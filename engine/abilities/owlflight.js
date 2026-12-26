@@ -57,7 +57,7 @@ export default {
         me.x = x; me.y = (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * c + k * k * end.y;
         me.s = Math.round(lerp(s, s1, k));               // (bigger or smaller there: a line of text)
         if (t < GLIDE) beat(me, now); else { p.variant = 'fly'; me.bob = 0; }
-        if (t < GLIDE && Math.random() < FEATHER) looseFeather(me, me.x - dir * 3 * s, me.y - 8 * s);
+        if (t < GLIDE && Math.random() < FEATHER) looseFeather(me, me.x - dir * 3 * s, me.y - me.shape.bh / 2 * s);
         if (t >= 1) break;
       }
       me.x = end.x; me.y = end.y;

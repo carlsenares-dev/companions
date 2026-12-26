@@ -27,7 +27,7 @@ const LEG = [[0, 0, '#F4EEDD'], [0, 1, '#F4EEDD'], [0, 2, '#D7D0BD'], [0, 3, '#7
 const FAR_LEG = LEG.map(([c, r, col]) => [c, r, col === '#F4EEDD' ? '#C1B9A7' : col]);
 
 export default {
-  label: 'Hides the cattle tracks',
+  label: 'Hides tracks',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

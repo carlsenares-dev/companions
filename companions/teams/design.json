@@ -6,53 +6,76 @@
   "body": {
     "kind": "art",
     "art": [
-      ".....HHH........",
-      "....HHHHL.......",
-      "....HHLLL...QQQ.",
-      "....HLLLL..QQQQq",
-      ".....LLL...Qqqqq",
-      "............qqq.",
-      "....hHHHHh......",
-      ".BBBBBBBhLLQQQq.",
-      "BBBBBBBBhLLQQQQq",
-      "BBWWWWWBhLLQQQQq",
-      "BBBBWBBBhLLQQQQq",
-      "BBBBWBBBhLLQQQQq",
-      "BBBBWBBBhLLQqqqq",
-      ".DDDWDDDhLLQqqq.",
-      "....lLLLLLLqqqq.",
-      ".....lllllqqqq.."
+      "....HHH.......",
+      "...HHHLL..QQQ.",
+      "...HHLLL.QQQQq",
+      "....LLL..Qqqqq",
+      "..........qqq.",
+      "...hHHHh......",
+      ".BBBBBBhLLQQQ.",
+      "BWWWWWBhLLQQQq",
+      "BBBWBBBhLLQQQq",
+      "BBBWBBBhLLQQqq",
+      ".DDWDDDhLLQqqq",
+      "....lLLLLLqqq.",
+      ".....llllqqq.."
     ],
     "palette": {
-      "H": "#9AAFFF", "h": "#8A8DFF", "L": "#8275F5", "l": "#6352DB",
-      "Q": "#8A70FC", "q": "#5943D2", "B": "#5145CA", "D": "#3825A7", "W": "#FFFFFF"
+      "H": "#9AAFFF",
+      "h": "#8A8DFF",
+      "L": "#8275F5",
+      "l": "#6352DB",
+      "Q": "#8A70FC",
+      "q": "#5943D2",
+      "B": "#5145CA",
+      "D": "#3825A7",
+      "W": "#FFFFFF"
     },
     "main": "L",
     "keep": ["W"],
     "tones": { "H": 0.18, "h": 0.09, "L": 0, "l": -0.11, "Q": 0.03, "q": -0.13, "B": -0.2, "D": -0.3 },
-    "eyes": { "style": "pupil", "at": [[8, 9], [12, 9]], "lid": "@L" },
-    "arms": { "style": "block", "row": 11, "width": 1, "length": 3, "color": "#625B80", "hand": "#625B80", "sleeve": 3 },
-    "legs": { "style": "block", "cols": [6, 11], "width": 1, "length": 2, "color": "#625B80" },
-    "clothesRow": 12,
+    "eyes": { "style": "pupil", "at": [[8, 7], [11, 7]], "lid": "@L" },
+    "arms": { "style": "block", "row": 9, "width": 1, "length": 3, "color": "#625B80", "hand": "#625B80", "sleeve": 3 },
+    "legs": { "style": "block", "cols": [5, 10], "width": 1, "length": 2, "color": "#625B80" },
+    "clothesRow": 10,
     "dress": ["L", "l", "Q", "q"],
-    "head": { "cols": [4, 9], "top": 0 },
+    "head": { "cols": [3, 7], "top": 0 },
     "side": {
       "art": [
-        "....HHH.....", "...HHHHL....", "...HHLLL.QQ.", "...HLLLLQQQq",
-        "....LLL.Qqqq", ".........qq.", "...hHHHh....", ".BBBBhLLQQq.",
-        "BBBBBhLLQQQq", "BWWWBhLLQQQq", "BBWBDhLLQQQq", "BBWBDhLLQQQq",
-        "BBWBDhLLQqqq", ".DWDDhLLQqq.", "...lLLLLqqq.", "....llllqq.."
+        "..HHH.....",
+        ".HHHLL.QQ.",
+        ".HHLLLQQQq",
+        "..LLL.Qqqq",
+        ".......qq.",
+        "..hHHh....",
+        ".BBBBhLQQ.",
+        "BWWWBhLQQq",
+        "BBWBDhLQQq",
+        "BBWBDhLQqq",
+        ".DWDDhLQqq",
+        "...lLLLqq.",
+        "....llqq.."
       ],
-      "eyes": [[8, 9]], "legs": [6, 8], "armCol": 7, "armRow": 11,
-      "back": { "col": 2, "rows": [7, 14] }, "head": { "cols": [3, 7], "top": 0 }
+      "eyes": [[7, 7]],
+      "legs": [4, 6],
+      "armCol": 5,
+      "armRow": 9,
+      "back": { "col": 1, "rows": [6, 11] },
+      "head": { "cols": [1, 5], "top": 0 }
     }
   },
   "moves": {
-    "walk": "profile", "pace": 1.05,
-    "travel": ["teamsjoin"], "attack": "teamsmute", "sleep": "teamspresence",
+    "walk": "profile",
+    "pace": 1.05,
+    "travel": ["teamsjoin"],
+    "attack": "teamsmute",
+    "sleep": "teamspresence",
     "idle": ["teamscall", "teamshand", "teamsreact", "teamsmute", "teamspresence"]
   },
-  "evil": { "eyes": { "white": "#FFD8E3", "iris": "#F23D65" }, "colors": { "H": "#A577C4", "h": "#895CA8", "L": "#6E419E", "l": "#4D2D70", "Q": "#A34B9A", "q": "#653067", "B": "#5B246E", "D": "#391B4B" } },
+  "evil": {
+    "eyes": { "white": "#FFD8E3", "iris": "#F23D65" },
+    "colors": { "H": "#A577C4", "h": "#895CA8", "L": "#6E419E", "l": "#4D2D70", "Q": "#A34B9A", "q": "#653067", "B": "#5B246E", "D": "#391B4B" }
+  },
   "outfits": ["head", "body"],
   "skins": {
     "gold": { "colors": { "B": "#AA731D", "D": "#805013", "W": "#FFF9E3" } },
@@ -63,17 +86,37 @@
       "colors": { "H": "#9198E8", "h": "#7B83DB", "L": "#7B83EB", "l": "#6268BC", "Q": "#5059C9", "q": "#464EB8", "B": "#5059C9", "D": "#464EB8" },
       "body": {
         "art": [
-          "......HHH.......", ".....HHHHL......", ".....HHLLL..QQQ.", ".....HLLLL.QQQQq",
-          "......LLL..Qqqqq", ".BBBBBBB....qqq.", "BBBBBBBBh.......", "BBWWWWWBhLLQQQq.",
-          "BBBBWBBBhLLQQQQq", "BBBBWBBBhLLQQQQq", "BBBBWBBBhLLQQQQq", "BBBBWBBBhLLQQQQq",
-          ".DDDDDDDhLLQqqqq", ".....lLLLLLQqqq.", "......lLLLL.qq..", ".......lll......"
+          "....HHH.......",
+          "...HHHLL..QQQ.",
+          "...HHLLL.QQQQq",
+          "....LLL..Qqqqq",
+          ".BBBBBB...qqq.",
+          "BBBBBBBh......",
+          "BWWWWWBhLLQQQ.",
+          "BBBWBBBhLLQQQq",
+          "BBBWBBBhLLQQQq",
+          "BBBWBBBhLLQQqq",
+          ".DDDDDDhLLQqqq",
+          "....lLLLLLqqq.",
+          ".....lLLL.qq.."
         ],
-        "side": { "art": [
-          ".....HHH....", "....HHHHL...", "....HHLLLQQ.", "....HLLLLQQq",
-          ".....LLLQqqq", ".BBBB....qq.", "BBBBBh......", "BWWWBhLLQQq.",
-          "BBWBDhLLQQQq", "BBWBDhLLQQQq", "BBWBDhLLQQQq", "BBWBDhLLQQQq",
-          ".DDDDhLLQqqq", "....lLLLQqq.", ".....lLL.qq.", "......ll...."
-        ] }
+        "side": {
+          "art": [
+            "..HHH.....",
+            ".HHHLL.QQ.",
+            ".HHLLLQQQq",
+            "..LLL.Qqqq",
+            ".BBBB..qq.",
+            "BBBBBh....",
+            "BWWWBhLQQ.",
+            "BBWBDhLQQq",
+            "BBWBDhLQQq",
+            "BBWBDhLQqq",
+            ".DDDDhLQqq",
+            "...lLLLqq.",
+            "....lL.qq."
+          ]
+        }
       }
     }
   }

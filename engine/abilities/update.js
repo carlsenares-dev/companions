@@ -16,7 +16,7 @@ const GREEN = '#3DDC84', DEEP = '#1E9E5A', TRACK = '#D3F2E0', INK = '#1F2328', E
 const SHINE = ['#FFFFFF', '#B8F5D2', GREEN];
 
 export default {
-  label: 'Installs an update',
+  label: 'Installs update',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, u = unitOf(s);
     standHere(me);

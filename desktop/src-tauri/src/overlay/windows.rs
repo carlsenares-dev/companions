@@ -27,11 +27,14 @@ use serde_json::{json, Value};
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller3, ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
 };
+use webview2_com::ProcessFailedEventHandler;
 use ::windows::core::Interface;
 
-use super::{Pointer, Rect};
+use super::{buttons, Pointer, Rect};
+use crate::system::shell::{whose, Whose};
 
 const CLICK_THROUGH: u32 = WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
 const SUBCLASS_ID: usize = 0xC0_4E;
@@ -178,6 +181,34 @@ pub fn memory_low(window: &WebviewWindow, low: bool) {
     });
 }
 
+/// Tells `ended` when the process of the window's page ended, and loads the page again if that says so. (macOS: `lib.rs`.) With the
+/// whole browser gone the webview can't load anything any more: then the page is only lost, until the app starts anew.
+pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool + 'static + Send) {
+    let of = window.clone();
+    let _ = window.with_webview(move |webview| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |core, args| {
+            let mut kind = Default::default();
+            // SAFETY: COM calls on the webview's own (main) thread, inside its event, with what the event brought.
+            unsafe {
+                if let Some(args) = args {
+                    args.ProcessFailedKind(&mut kind)?;
+                }
+                let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+                let again = (gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) && ended(&of);
+                match core {
+                    Some(core) if gone && again => core.Reload(),
+                    _ => Ok(()),
+                }
+            }
+        }));
+        let mut token = 0;
+        // SAFETY: as above, with its live controller.
+        unsafe {
+            let _ = webview.controller().CoreWebView2().and_then(|core| core.add_ProcessFailed(&handler, &mut token));
+        }
+    });
+}
+
 fn io_error(message: &str) -> tauri::Error {
     tauri::Error::Io(std::io::Error::other(message.to_string()))
 }
@@ -257,23 +288,6 @@ pub fn raise(native: &Native) {
     }
 }
 
-/// The shell's own pop-ups (Start, search, the notification center, Alt-Tab and Task View, the
-/// taskbar and its thumbnails, menus) come and go on top of everything; the overlays let them
-/// while one has the focus. A taskbar left in front is covered again once the focus goes
-/// elsewhere (`needs_raise`).
-const SHELL_CLASSES: [&str; 10] = [
-    "Shell_TrayWnd",
-    "Shell_SecondaryTrayWnd",
-    "Windows.UI.Core.CoreWindow",
-    "XamlExplorerHostIslandWindow",
-    "MultitaskingViewFrame",
-    "TaskListThumbnailWnd",
-    "NotifyIconOverflowWindow",
-    "TopLevelWindowForOverflowXamlIsland",
-    "ForegroundStaging",
-    "#32768",
-];
-
 fn class_of(hwnd: HWND) -> String {
     let mut buf = [0u16; 256];
     let n = unsafe { GetClassNameW(hwnd, &mut buf) }.max(0) as usize;
@@ -301,8 +315,8 @@ fn covers(front: &Front, area: &Rect, in_front: impl FnOnce() -> bool) -> bool {
 }
 
 /// Whether an overlay goes back on top now that `front` has the focus. Never while the shell has
-/// it (the taskbar, Start, search, flyouts, jump lists, task view: `SHELL_CLASSES`): those go
-/// over the companions. Otherwise when `front` covers the overlay (`covers`), or when a taskbar
+/// it (the taskbar, Start, search, flyouts, jump lists, task view: `system::shell`): those come
+/// and go over the companions. Otherwise when `front` covers the overlay (`covers`), or when a taskbar
 /// of the overlay's monitor is in front of it (`taskbar_in_front`, asked last: it walks the
 /// z-order). A click on the taskbar raises it over the overlays (both are topmost) and nothing
 /// else brings them back, so a companion inside its search box stayed hidden behind it.
@@ -312,7 +326,8 @@ fn needs_raise(
     front_in_front: impl FnOnce() -> bool,
     taskbar_in_front: impl FnOnce() -> bool,
 ) -> bool {
-    !SHELL_CLASSES.contains(&front.class) && (covers(front, area, front_in_front) || taskbar_in_front())
+    let shell = matches!(whose(front.class), Whose::Taskbar | Whose::PopUp);
+    !shell && (covers(front, area, front_in_front) || taskbar_in_front())
 }
 
 /// Whether `target` is in front of `from`, walking up the z-order with `prev` (the window just
@@ -363,10 +378,8 @@ pub fn should_raise(native: &Native, active: u64, area: Rect, taskbars: &[u64]) 
     }
 }
 
-fn buttons_down() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
-        .iter()
-        .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16 & 0x8000 != 0)
+fn buttons_down() -> u8 {
+    buttons([VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].map(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16 & 0x8000 != 0))
 }
 
 fn cursor() -> Option<(i32, i32)> {
@@ -375,10 +388,10 @@ fn cursor() -> Option<(i32, i32)> {
     Some((pt.x, pt.y))
 }
 
-/// The cursor in physical pixels (the app is per-monitor DPI aware) and the button state.
+/// The cursor in physical pixels (the app is per-monitor DPI aware) and the buttons that are down.
 pub fn pointer() -> Option<Pointer> {
     let (x, y) = cursor()?;
-    Some(Pointer { x, y, pressed: buttons_down() })
+    Some(Pointer { x, y, buttons: buttons_down() })
 }
 
 // ---------- measurements ----------
@@ -500,7 +513,7 @@ mod tests {
         assert!(needs_raise(&Front { click_through: true, ..notepad }, &area, || panic!("walked"), || true));
         // While the shell has the focus (the taskbar itself, the other monitor's, Start or search,
         // a flyout, a jump list, task view, a menu) the taskbar stays in front.
-        for class in SHELL_CLASSES {
+        for class in ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "ControlCenterWindow", "XamlExplorerHostIslandWindow", "#32768"] {
             assert!(!needs_raise(&Front { class, ..notepad }, &area, || true, || true), "{class}");
         }
     }

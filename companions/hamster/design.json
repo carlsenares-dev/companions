@@ -2,6 +2,7 @@
   "id": "hamster",
   "name": "Peanut",
   "group": "Critters",
+  "kind": "hamster",
   "about": "Peanut, a round golden hamster with big shiny eyes, tiny pink paws and cheeks that stretch. It patters about on its little legs, rolls off far in its hamster ball (and steps out a little dizzy), runs in its wheel (now and then the wheel runs away with it), gathers sunflower seeds into its cheeks and goes about with them full until it takes one out to nibble, washes its face, and burrows into a heap of bedding to sleep, emptying its cheeks into it first. A pest goes into a cheek too: it pulls a face and spits it out. With Pippin the hedgehog around, they share a snack.",
   "body": {
     "kind": "art",
@@ -48,7 +49,7 @@
       "foot": "#F29CA8"
     },
     "head": { "cols": [3, 11], "top": 2 },
-    "clothesRow": 6,
+    "clothesRow": 8,
     "variants": {
       "cheek": {
         "art": [
@@ -174,18 +175,18 @@
     "sized": {
       "14x12": {
         "art": [
-          "..gg.......gg.",
-          ".gPPg.....gPPg",
-          ".gPPhGGGGGhPPg",
-          "..gGGGhhhGGGg.",
-          "..GGHKGGGHKGG.",
-          ".GGGkkGWGkkGGG",
-          ".GWWWWWNWWWWWG",
-          ".gWBWWWMWWWBWg",
-          ".gGWWWFWFWWWGg",
-          "..gGWWWWWWWGg.",
-          "..gGWWWWWWWGg.",
-          "...ggWWWWWgg.."
+          "..gg......gg..",
+          ".gPPg....gPPg.",
+          ".gPPhGGGGhPPg.",
+          "..gGGGhhGGGg..",
+          "..GGHKGGHKGG..",
+          ".GGGkkWWkkGGG.",
+          ".GWWWWNNWWWWG.",
+          ".gWBWWMMWWBWg.",
+          ".gGWWWFFWWWGg.",
+          "..gGWWWWWWGg..",
+          "..gGWWWWWWGg..",
+          "...ggWWWWgg..."
         ]
       },
       "16x10": {
@@ -220,6 +221,7 @@
       "eyes": [[11, 4]],
       "legs": [4, 10],
       "head": { "cols": [8, 14], "top": 2 },
+      "clothesRow": 6,
       "back": { "col": 1, "rows": [3, 8] },
       "mouths": [[15, 7]],
       "variants": {
@@ -417,18 +419,18 @@
         "sized": {
           "14x12": {
             "art": [
-              "....vVVlVVv...",
-              "..VVVVVVVVVVV.",
-              ".RRRYRRRRRYRRR",
-              "RRYRRGhhhGRRYR",
-              "RRRRHKGGGHKRRR",
-              "RYRGkkGWGkkGRY",
-              "rRRWWWWNWWWWRR",
-              ".rrBWWWMWWWBrr",
-              ".gGWWWFWFWWWGg",
-              "..gGWWWWWWWGg.",
-              "..gGWWWWWWWGg.",
-              "...ggWWWWWgg.."
+              "....vVllVv....",
+              "..VVVVVVVVVV..",
+              ".RRRYRRRRYRRR.",
+              "RRYRRGhhGRRYRR",
+              "RRRRHKGGHKRRRR",
+              "RYRGkkWWkkGRYR",
+              "rRRWWWNNWWWRRr",
+              ".rrBWWMMWWBrr.",
+              ".gGWWWFFWWWGg.",
+              "..gGWWWWWWGg..",
+              "..gGWWWWWWGg..",
+              "...ggWWWWgg..."
             ]
           },
           "16x10": {
@@ -638,18 +640,18 @@
         "sized": {
           "14x12": {
             "art": [
-              "..XXX.....XXX.",
-              "..XZX.....XZX.",
-              ".QQQQQQQQQQQQQ",
-              "QQQQQGhhhGQQQQ",
-              "QQQQHKGGGHKQQQ",
-              "QQQGkkGWGkkGQQ",
-              "qQQWWWWNWWWWQQ",
-              ".qqBWWWMWWWBqq",
-              ".gGWWWFWFWWWGg",
-              "..gGWWWWWWWGg.",
-              "..gGWWWWWWWGg.",
-              "...ggWWWWWgg.."
+              "..XXX....XXX..",
+              "..XZX....XZX..",
+              ".QQQQQQQQQQQQ.",
+              "QQQQQGhhGQQQQQ",
+              "QQQQHKGGHKQQQQ",
+              "QQQGkkWWkkGQQQ",
+              "qQQWWWNNWWWQQq",
+              ".qqBWWMMWWBqq.",
+              ".gGWWWFFWWWGg.",
+              "..gGWWWWWWGg..",
+              "..gGWWWWWWGg..",
+              "...ggWWWWgg..."
             ]
           },
           "16x10": {

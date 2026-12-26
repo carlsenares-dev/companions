@@ -27,7 +27,7 @@ function jets(me, tips, angle, water) {
 }
 
 export default {
-  label: 'Thrusts its trident',
+  label: 'Trident thrust',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, water = waterOf(me);
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));

@@ -15,7 +15,7 @@ import { roomBeside } from './roombeside.js';
 const MOSS = { a: '#A6D86B', b: '#7DBB52', c: '#568F42', d: '#3D6B36' };
 // The cushion, and its three leaves standing up out of it: [column, height of its middle].
 const CUSHION = ['....bbabb....', '..babbbabbb..', '.bbbcbbbcbbb.', 'cbcbbcbcbbcbc', 'dcdccdcdccdcd'];
-const LEAVES = [[-4, 8], [0, 10], [4, 7]];
+const LEAVES = [[-4, 7], [0, 8], [4, 6]];
 const LEAF = ['.a.', 'aab', 'aab', 'abb', '.b.', '.c.'];
 const PALE = { a: '#F1F3D9', b: '#DDE3BE', c: '#C6D0A4' };
 
@@ -39,7 +39,7 @@ function mossProp(me, x, y) {
 }
 
 export default {
-  label: 'Sips moss',
+  label: 'Drinks moss',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -55,7 +55,7 @@ export default {
       me.rotAround = 'feet';
       const snout = () => pointOf(me, me.design.body.side.mouths[0]);
       for (const i of dir > 0 ? [0, 1, 2] : [2, 1, 0]) {
-        const lean = 0.04 + 0.02 * (dir > 0 ? i : 2 - i), step = (dir > 0 ? i : 2 - i) * 2.6 * s, x0 = me.x, home = me.anchor && moss.x - dir * 17 * s + dir * step;
+        const lean = 0.04 + 0.02 * (dir > 0 ? i : 2 - i), step = (dir > 0 ? i : 2 - i) * 2.6 * s, x0 = me.x, home = me.anchor && moss.x - dir * 14 * s + dir * step;
         // Over it leans, and sips.
         me.moving = true;
         await animate(520, g, t => { me.x = lerp(x0, home, easeInOut(t)); me.rot = dir * lean * easeInOut(t); p.legs = Math.floor(t * 4) % 2 ? 'walkA' : 'walkB'; });
@@ -64,7 +64,7 @@ export default {
         await animate(900, g, t => { moss.sipped[i] = t; me.bob = Math.round(Math.sin(t * Math.PI * 6) > 0.4 ? 1 : 0) * s * 0.5; });
         me.bob = 0;
         // Down it goes: in at the snout, along, and into the belly.
-        const a = snout(), b = { x: me.x - dir * 3 * s, y: me.y - 7 * s }, t0 = clockNow();
+        const a = snout(), b = { x: me.x - dir * 2 * s, y: me.y - 5 * s }, t0 = clockNow();
         sip = { kind: 'sip', owner: me, drawFront() {
           const t = Math.min(1, (clockNow() - t0) / 700), glow = clockNow() - t0 - 700, ctx = env.ctx, u = 2.2 * s;
           ctx.save();
@@ -72,7 +72,7 @@ export default {
           else if (glow < 900) {
             const k = Math.sin(Math.PI * glow / 900);
             ctx.fillStyle = '#9BE05C';
-            for (const [w, h, q] of [[9, 5, 0.22], [7, 7, 0.22], [5, 4, 0.3]]) { ctx.globalAlpha = q * k; ctx.fillRect(Math.round(b.x - w / 2 * s), Math.round(b.y - h / 2 * s), w * s, h * s); }
+            for (const [w, h, q] of [[8, 4, 0.22], [6, 6, 0.22], [4, 3, 0.3]]) { ctx.globalAlpha = q * k; ctx.fillRect(Math.round(b.x - w / 2 * s), Math.round(b.y - h / 2 * s), w * s, h * s); }
           } else props.delete(sip);
           ctx.restore();
         } };
@@ -81,7 +81,7 @@ export default {
         await wait(1050, g);
       }
       // Enough. It straightens up, and a small green bubble comes back.
-      const x1 = me.x, back = moss.x - dir * 17 * s, r0 = me.rot;
+      const x1 = me.x, back = moss.x - dir * 14 * s, r0 = me.rot;
       await animate(500, g, t => { me.x = lerp(x1, back, easeInOut(t)); me.rot = r0 * (1 - t); p.legs = Math.floor(t * 4) % 2 ? 'walkA' : 'walkB'; });
       Object.assign(me, { rot: 0, moving: false });
       p.legs = 'stand';

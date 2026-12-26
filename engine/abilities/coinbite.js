@@ -31,12 +31,12 @@ function inHandProp(me, side, px, dy = 0) {
 }
 
 export default {
-  label: 'Counts and bites his coins',
+  label: 'Counts coins',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
     if (me.anchor?.rest === 'lean') return;
-    const room = roomBeside(me, 3, { gap: 4 });
+    const room = roomBeside(me, 3, { gap: 6 });
     if (!room) return;
     const side = room.side, arm = 'arm' + (side > 0 ? 'R' : 'L');
     setShape(me, 'normal', 'front');

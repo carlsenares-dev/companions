@@ -1,0 +1,384 @@
+// What the app's settings page hands a menu, tried from outside: the rows of Settings on each system, hiding everyone, looking for
+// a newer version, and whose click opens the settings. The page is the real one in a headless Chrome, with a stand-in for the app
+// (fake-app.mjs); what it hands over is caught on its way to the menu.   node --test desktop/tests/settings-rows.test.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { test } from 'node:test';
+import { launchBrowser, sleep } from '../../web/test/harness.mjs';
+import { ICONS } from '../../ui/menu/icons.js';
+import { settings as TEXTS } from '../../ui/menu/texts/settings.js';
+import { APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
+import { servePages, startApp } from './fake-app.mjs';
+
+// Between the page and its menu. A path is a part of Settings and the rows on the way: ['walk', 'apps', 'app:notes'].
+const BETWEEN = `
+import { mountSettings as mount } from './panel-itself.js';
+import { hostRows } from './menu/host-rows.js';
+export * from './panel-itself.js';
+export const mountSettings = options => { window.given = options; return mount(options); };
+const plain = row => Object.fromEntries(Object.entries(row).map(([name, is]) => [name, name === 'rows' ? is().map(plain) : is instanceof Element ? { element: is.tagName } : typeof is === 'function' ? 'a function' : is]));
+window.rows = () => Object.fromEntries(Object.entries(given.settings).map(([part, list]) => [part, list().map(plain)]));
+const find = ([part, ...keys]) => keys.reduce((row, key) => (Array.isArray(row) ? row : row.rows()).find(one => one.key === key), given.settings[part]());
+window.turn = async (path, on) => { await find(path).set(on); };
+window.press = path => find(path).go();
+window.hide = on => Promise.resolve().then(() => given.everyone.hide(on)).then(() => 'done', () => 'refused');
+// What the menu makes of a part with every fold open: { key, focus, on } of each row, and what it does when one is switched there.
+window.drawn = part => {
+  const answers = new Map(), list = [], does = { place: { isOpen: () => true, still: () => answers }, setRow: (again, on) => again().set(on), redraw() {}, fold() {}, reveal() {} };
+  const all = tree => [tree, ...(tree?.children ?? []).flatMap(all)];
+  for (const tree of [hostRows(does, given.settings[part])].flat(Infinity).filter(Boolean)) {
+    const control = all(tree).find(one => one?.props?.['aria-checked'] || one?.props?.['data-focus']);
+    list.push({ key: tree.props['data-section'], focus: control?.props['data-focus'] ?? null, on: control?.props['aria-checked'] ?? null });
+  }
+  return list;
+};
+`;
+const server = await servePages({ instead: { 'ui/panel-itself.js': fs.readFileSync(new URL('../../ui/panel.js', import.meta.url), 'utf8'), 'ui/panel.js': BETWEEN } });
+const browser = await launchBrowser();
+test.after(async () => { await browser.close(); server.close(); });
+
+const SEEN = [{ app: 'com.example.notes', name: 'Notes' }, { app: 'com.example.fox', name: 'Fox', web: 'browser', engine: 'webkit' }, { app: 'com.example.chat', name: 'Chat', web: 'page', engine: 'webkit' }];
+const pagesOn = ['chromium', 'webkit'];
+const SYSTEMS = {
+  macOS: { dock: true, places: true, overFullScreenDefault: true, accessibility: true, desktopPictures: 'allowed', fineScreen: true, pagesOn },
+  Windows: { dock: false, places: true, overFullScreenDefault: null, accessibility: null, desktopPictures: null, fineScreen: false, pagesOn },
+  Linux: { dock: false, places: false, overFullScreenDefault: null, accessibility: null, desktopPictures: null, fineScreen: false },
+};
+// The rows there are, by their keys, with the ones in "Choose apps" and under an app.
+const APP_ROWS = ['apps', 'apps/app:com.example.notes', 'apps/app:com.example.fox', 'apps/app:com.example.fox/pages:com.example.fox', 'apps/app:com.example.chat'];
+const ROWS = {
+  macOS: { computer: ['start', 'fullscreen'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
+  Windows: { computer: ['start'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
+  Linux: { computer: ['start'], walk: [], size: [], about: ['version', 'licenses'] },
+};
+
+// The settings page as on that system. `store` is what is saved, `starts` whether the app starts with the computer.
+async function open(t, system, { store = {}, starts = false, hidden = false, config = {} } = {}) {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en', [APPS_SEEN]: JSON.stringify(SEEN), ...store }, cast: ['bit'] } });
+  t.after(() => app.close());
+  Object.assign(app, { config: { ...SYSTEMS[system], ...config }, starts, hidden });
+  const win = await app.openSettings(), evaluate = win.evaluate;
+  return {
+    app, win, evaluate,
+    rows: () => evaluate('rows()'),
+    turn: (path, on) => evaluate(`turn(${JSON.stringify(path.split('/'))}, ${on})`),
+    // What is saved, the start with the computer too.
+    saved: () => ({ ...app.kept.store, start: String(app.starts) }),
+    asked: command => app.asked.filter(one => one.command === command),
+  };
+}
+// Every row by its path, one after the other: 'walk/apps/app:com.example.notes' and so on.
+const flat = parts => Object.entries(parts).flatMap(([part, list]) => list.flatMap(row => under(part, row)));
+const under = (path, row) => [[`${path}/${row.key}`, row], ...(row.rows ?? []).flatMap(one => under(`${path}/${row.key}`, one))];
+const switches = parts => Object.fromEntries(flat(parts).filter(([, row]) => 'on' in row).map(([path, { on }]) => [path, on]));
+async function until(fits, what, ms = 4000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(10)) if (await fits()) return;
+  assert.fail(`not in time: ${what}`);
+}
+
+// ---------- which rows, and of what form ----------
+const CAN_HAVE = ['key', 'label', 'hint', 'off', 'icon'], words = is => typeof is === 'string' && is.trim() !== '';
+const KINDS = { on: ['on', 'set', 'rows'], go: ['text', 'go', 'meanwhile'], says: ['says', 'rows'] };
+function fits(path, row) {
+  assert.ok(words(row.key), `${path}: a key`);
+  if (row.element) return assert.deepEqual(row, { key: row.key, element: { element: row.element.element } }, `${path}: only its element`);
+  const kind = 'set' in row ? 'on' : 'go' in row ? 'go' : 'says';
+  assert.deepEqual(Object.keys(row).filter(name => ![...CAN_HAVE, ...KINDS[kind]].includes(name)), [], `${path}: nothing that no menu knows`);
+  assert.ok(words(row.label), `${path}: its name`);
+  if (kind === 'on') assert.deepEqual([typeof row.on, row.set], ['boolean', 'a function'], path);
+  if (kind === 'go') assert.deepEqual([words(row.text), row.go, row.meanwhile == null || words(row.meanwhile)], [true, 'a function', true], path);
+  if (kind === 'says') assert.ok(words(row.says) && Array.isArray(row.rows), `${path}: says how things stand, and opens`);
+  for (const name of ['hint', 'off']) assert.ok(row[name] == null || words(row[name]), `${path}: ${name}`);
+  assert.ok(row.icon == null || row.icon.element || Object.hasOwn(ICONS, row.icon), `${path}: its picture`);
+}
+for (const system of Object.keys(SYSTEMS)) {
+  test(`${system}: the rows that can do something there, each as a menu wants it`, { timeout: 60000 }, async t => {
+    const page = await open(t, system), rows = await page.rows();
+    assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([part, list]) => [part, flat({ x: list }).map(([path]) => path.slice(2))])), ROWS[system]);
+    for (const [path, row] of flat(rows)) fits(path, row);
+    const keys = flat(rows).map(([, { key }]) => key);
+    assert.equal(new Set(keys).size, keys.length, 'no two rows with one key');
+    // The menu draws every one of them, and each switch as it stands.
+    for (const [part, list] of Object.entries(rows)) {
+      const want = flat({ [part]: list }).map(([, row]) => [row.key, 'on' in row ? String(row.on) : null]);
+      assert.deepEqual((await page.evaluate(`drawn('${part}')`)).map(({ key, on }) => [key, on]), want, `${part}, drawn`);
+    }
+    assert.match(rows.about[0].label, /0\.9\.0/, 'the version the app has');
+    assert.deepEqual(page.app.errors, []);
+  });
+}
+
+// ---------- each says what is saved, and saves only that ----------
+const LISTS = [APPS_PAGES, APPS_PAGES_OFF];
+const SAVES = {
+  'computer/start': ['start'], 'computer/fullscreen': [KEYS.overFullScreen], 'size/extraSharp': [KEYS.extraSharp],
+  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:apps': [PLACES.apps], 'walk/place:byHand': [PLACES.byHand],
+  'walk/apps/app:com.example.notes': [APPS_OFF], 'walk/apps/app:com.example.fox': [APPS_OFF],
+  'walk/apps/app:com.example.fox/pages:com.example.fox': LISTS, 'walk/apps/app:com.example.chat': LISTS,
+};
+// Rows that are of use only while another is on.
+const NEEDS = { 'walk/place:apps': path => path.startsWith('walk/apps'), 'walk/place:icons': path => path === 'walk/pictures' };
+
+for (const system of Object.keys(SYSTEMS)) {
+  test(`${system}: a switch saves what it is for and nothing else, and all the others stay as they were`, { timeout: 60000 }, async t => {
+    const page = await open(t, system), start = await page.rows();
+    for (const [path, was] of Object.entries(switches(start))) {
+      for (const on of [!was, was]) {
+        const before = page.saved(), changed = () => { const now = page.saved(); return Object.keys({ ...before, ...now }).filter(key => before[key] !== now[key]); };
+        await page.turn(path, on);
+        await until(() => changed().length, `${path} ${on} is saved`);
+        await sleep(30);                                        // (time for what doesn't belong there)
+        assert.deepEqual(changed().filter(key => !SAVES[path].includes(key)), [], `${path} ${on}: nothing else is saved`);
+        const now = await page.rows(), gone = NEEDS[path] ?? (() => false), isOther = one => one !== path && !gone(one);
+        assert.equal(switches(now)[path], on, `${path} says ${on}`);
+        const others = parts => flat(parts).filter(([one]) => isOther(one)).map(([one, row]) => [one, row.on ?? null]);
+        assert.deepEqual(others(now), others(start), `${path} ${on}: the others`);
+      }
+      assert.deepEqual(await page.rows(), start, `${path}, there and back: everything as at the start`);
+    }
+    assert.deepEqual(page.app.errors, []);
+  });
+}
+
+test('what was saved the other way round is what the rows say when the page opens', { timeout: 60000 }, async t => {
+  const store = {
+    [KEYS.overFullScreen]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [PLACES.byHand]: 'false',
+    [APPS_OFF]: '["com.example.notes"]', [APPS_PAGES_OFF]: '["com.example.chat","com.example.fox"]',
+  };
+  const page = await open(t, 'macOS', { store, starts: true });
+  assert.deepEqual(switches(await page.rows()), {
+    'computer/start': true, 'computer/fullscreen': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
+    'walk/apps/app:com.example.notes': false, 'walk/apps/app:com.example.fox': true, 'walk/apps/app:com.example.fox/pages:com.example.fox': false, 'walk/apps/app:com.example.chat': false,
+    'walk/place:byHand': false, 'size/extraSharp': true,
+  });
+  assert.deepEqual(page.asked('store_set'), [], 'and looking at them saves nothing');
+});
+
+test('what another page saves is what a row says when it is asked for the next time', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS');
+  for (const [path, key, value, on] of [
+    ['computer/fullscreen', KEYS.overFullScreen, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
+    ['walk/apps/app:com.example.notes', APPS_OFF, '["com.example.notes"]', false], ['walk/apps/app:com.example.chat', APPS_PAGES_OFF, '["com.example.chat"]', false], ['size/extraSharp', KEYS.extraSharp, 'true', true],
+  ]) {
+    page.win.send({ type: 'stored', key, value });
+    await until(async () => switches(await page.rows())[path] === on, `${path} says ${on}`);
+  }
+  assert.deepEqual(page.asked('store_set'), [], 'and none of it is sent back');
+});
+
+test('starting with the computer: refused by the system, the row says what is so', { timeout: 60000 }, async t => {
+  for (const starts of [false, true]) {
+    const page = await open(t, 'Windows', { starts });
+    page.app.fail.set_start_with_windows = true;
+    await page.evaluate(`turn(['computer', 'start'], ${!starts}).catch(() => {})`);
+    await sleep(100);
+    assert.equal(switches(await page.rows())['computer/start'], starts);
+    page.app.fail.set_start_with_windows = false;
+    await page.turn('computer/start', !starts);
+    await until(async () => switches(await page.rows())['computer/start'] === !starts, 'the next time it works');
+    assert.equal(page.app.starts, !starts);
+  }
+});
+
+// ---------- rows that depend on each other ----------
+const keysOf = async (page, part) => (await page.rows())[part].map(({ key }) => key);
+
+test('"Inside apps" off takes "Choose apps" away, and on again every app is as it was', { timeout: 60000 }, async t => {
+  for (const system of ['macOS', 'Windows']) {
+    const page = await open(t, system, { store: { [APPS_OFF]: '["com.example.notes"]' } }), before = (await page.rows()).walk;
+    await page.turn('walk/place:apps', false);
+    assert.ok(!(await keysOf(page, 'walk')).includes('apps'), system);
+    await page.turn('walk/place:apps', true);
+    assert.deepEqual((await page.rows()).walk, before, system);
+  }
+});
+
+test('"Choose apps" says how the switches in it stand', { timeout: 60000 }, async t => {
+  const page = await open(t, 'Windows', { config: { pagesOn } }), says = async () => (await page.rows()).walk.find(({ key }) => key === 'apps').says;
+  const all = await says();
+  await page.turn('walk/apps/app:com.example.notes', false);
+  assert.match(await says(), /Notes/);
+  assert.doesNotMatch(await says(), /Fox|Chat/);
+  await page.turn('walk/apps/app:com.example.fox', false);
+  await page.turn('walk/apps/app:com.example.chat', false);
+  const none = await says();
+  assert.ok(none && none !== all, 'with every one off it does not say what it says with every one on');
+  for (const app of ['notes', 'fox', 'chat']) await page.turn(`walk/apps/app:com.example.${app}`, true);
+  assert.equal(await says(), all);
+});
+
+test('while no app was seen there is nothing to choose, and the row says so or is not there', { timeout: 60000 }, async t => {
+  const page = await open(t, 'Windows', { store: { [APPS_SEEN]: '[]' } }), row = (await page.rows()).walk.find(({ key }) => key === 'apps');
+  assert.ok(!row || row.rows.length || words(row.off), JSON.stringify(row));
+  page.win.send({ type: 'stored', key: APPS_SEEN, value: JSON.stringify(SEEN) });
+  await until(async () => (await keysOf(page, 'walk')).includes('apps'), 'it comes with the first app');
+});
+
+test('macOS: with the permission taken away only the icons and the permission are left, and with it they come back', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS'), all = await keysOf(page, 'walk');
+  // (A row is asked about the permission only while it can be seen.)
+  await page.evaluate(`__companions.panel.openApp('places') && 0`);
+  page.app.config.accessibility = false;
+  await until(async () => (await keysOf(page, 'walk')).length < all.length, 'the page hears of it');
+  assert.deepEqual(await keysOf(page, 'walk'), ['place:icons', 'accessibility']);
+  page.app.config.accessibility = true;
+  await until(async () => (await keysOf(page, 'walk')).length === all.length, 'and that it is given again');
+  assert.deepEqual(await keysOf(page, 'walk'), all);
+});
+
+test('macOS: the row for the pictures on the desktop is there only with the icons', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS', { store: { [PLACES.icons]: 'false' } });
+  assert.ok(!(await keysOf(page, 'walk')).includes('pictures'));
+  await page.turn('walk/place:icons', true);
+  assert.ok((await keysOf(page, 'walk')).includes('pictures'));
+});
+
+// ---------- hiding everyone ----------
+const isHidden = page => page.evaluate('given.everyone.hidden()');
+// The start of a request that waits in the app. `open()` lets it through.
+function hold(page, command) {
+  let through;
+  page.app.gates[command] = new Promise(done => { through = done; });
+  return { open() { delete page.app.gates[command]; through(); } };
+}
+
+test('everyone is hidden and shown from the page, and it follows the tray too', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS');
+  assert.equal(await isHidden(page), false);
+  for (const on of [true, false]) {
+    assert.equal(await page.evaluate(`hide(${on})`), 'done');
+    assert.deepEqual([await isHidden(page), page.app.hidden], [on, on]);
+  }
+  assert.deepEqual(page.asked('set_hidden').map(({ from, args }) => [from, args]), [['settings', { on: true }], ['settings', { on: false }]]);
+  for (const on of [true, false, true]) {
+    page.app.hide(on);
+    await until(async () => await isHidden(page) === on, `the tray: ${on}`);
+  }
+  assert.equal(page.asked('set_hidden').length, 2, 'and asks for nothing then');
+});
+
+test('a page that opens while everyone is hidden knows it', { timeout: 60000 }, async t => {
+  assert.equal(await isHidden(await open(t, 'macOS', { hidden: true })), true);
+});
+
+test('the same twice changes nothing', { timeout: 60000 }, async t => {
+  for (const on of [true, false]) {
+    const page = await open(t, 'macOS', { hidden: on });
+    assert.deepEqual(await page.evaluate(`Promise.all([hide(${on}), hide(${on})])`), ['done', 'done']);
+    assert.deepEqual([await isHidden(page), page.app.hidden], [on, on]);
+    assert.equal(await page.evaluate(`hide(${!on}).then(() => hide(${!on}))`), 'done');
+    assert.deepEqual([await isHidden(page), page.app.hidden], [!on, !on]);
+  }
+});
+
+test('refused, everyone is as before', { timeout: 60000 }, async t => {
+  for (const was of [false, true]) {
+    const page = await open(t, 'macOS', { hidden: was });
+    page.app.fail.set_hidden = 1;
+    assert.equal(await page.evaluate(`hide(${!was})`), 'refused');
+    assert.deepEqual([await isHidden(page), page.app.hidden], [was, was]);
+    assert.equal(await page.evaluate(`hide(${!was})`), 'done', 'and the next time it works');
+    assert.equal(await isHidden(page), !was);
+  }
+});
+
+test('refused while the tray did it meanwhile: what the app said last counts', { timeout: 60000 }, async t => {
+  for (const was of [false, true]) {
+    const page = await open(t, 'macOS', { hidden: was }), gate = hold(page, 'set_hidden');
+    page.app.fail.set_hidden = 1;
+    await page.evaluate(`{ window.answer = hide(${!was}); 0; }`);
+    await until(() => page.asked('set_hidden').length === 1, 'the page has asked');
+    page.app.hide(!was);
+    await sleep(50);
+    gate.open();
+    assert.equal(await page.evaluate('answer'), 'refused');
+    assert.deepEqual([page.app.hidden, await isHidden(page)], [!was, !was]);
+  }
+});
+
+test('the page, the tray and refusals in any order: in the end the page says what the app says', { timeout: 60000 }, async t => {
+  let seed = 7;
+  const next = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const page = await open(t, 'macOS');
+  for (let round = 1; round <= 40; round++) {
+    const did = [], gate = next() < 0.5 ? hold(page, 'set_hidden') : null;
+    page.app.eventsLate = next() < 0.3;
+    page.app.fail.set_hidden = next() < 0.5 ? 1 + Math.floor(next() * 2) : 0;
+    did.push(`${gate ? 'answers wait, ' : ''}${page.app.eventsLate ? 'events late, ' : ''}${page.app.fail.set_hidden} refused, ${page.app.hidden} before`);
+    await page.evaluate('{ window.answers = []; }');
+    for (let step = 1 + Math.floor(next() * 4); step > 0; step--) {
+      const on = next() < 0.5;
+      if (next() < 0.6) { did.push(`page ${on}`); await page.evaluate(`{ answers.push(hide(${on})); }`); }
+      else { did.push(`tray ${on}`); page.app.hide(on); }
+      if (next() < 0.4) await sleep(20);
+    }
+    gate?.open();
+    await page.evaluate('Promise.all(answers).then(() => 0)');
+    await sleep(page.app.eventsLate ? 100 : 25);
+    page.app.fail.set_hidden = 0;
+    assert.equal(await isHidden(page), page.app.hidden, `round ${round}: ${did.join(', ')}`);
+  }
+});
+
+// ---------- looking for a newer version ----------
+const look = page => page.evaluate(`press(['about', 'version'])`);
+// Which of these answers of the app are taken for one of the three, or for nothing at all, and what stands there then.
+async function wrongly(page, answers) {
+  const wrong = {};
+  for (const answer of answers) {
+    page.app.newer = answer;
+    const says = await look(page);
+    if (says !== TEXTS['settings.unknown']) wrong[JSON.stringify(answer)] = says ?? null;
+  }
+  return wrong;
+}
+
+test('the three answers about a newer version come through, and nothing but the question goes to the app', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS');
+  await sleep(100);
+  const { length } = page.app.asked;
+  for (const [answer, says] of [['newest', TEXTS['settings.newest']], ['newer', TEXTS['settings.newer']], ['unknown', TEXTS['settings.unknown']], ['newest', TEXTS['settings.newest']]]) {
+    page.app.newer = answer;
+    assert.equal(await look(page), says);
+  }
+  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command));
+  assert.deepEqual(asked.map(({ from, command, args }) => [from, command, args]), Array(4).fill(['settings', 'check_for_updates', {}]));
+});
+
+test("anything else, or an error, is \"couldn't check\"", { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS');
+  assert.deepEqual(await wrongly(page, ['', null, 0, 1, true, false, 'Newest', 'newer ', 'up to date', {}, { newer: true }, [], 'newer'.repeat(5000)]), {});
+  page.app.newer = 'newer';
+  page.app.fail.check_for_updates = 1;
+  assert.equal(await look(page), TEXTS['settings.unknown'], 'refused');
+  assert.equal(await look(page), TEXTS['settings.newer'], 'and the next time it hears the answer');
+});
+
+test('an answer that is no word of the three is none, whatever it is called or packed in', { timeout: 60000 }, async t => {
+  assert.deepEqual(await wrongly(await open(t, 'macOS'), ['constructor', 'toString', '__proto__', ['newer']]), {});
+});
+
+test('two questions at once both get an answer, however late it comes', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS'), gate = hold(page, 'check_for_updates');
+  await page.evaluate(`{ window.both = Promise.all([press(['about', 'version']), press(['about', 'version'])]); 0; }`);
+  await sleep(1200);
+  page.app.newer = 'newer';
+  gate.open();
+  assert.deepEqual(await page.evaluate('both'), Array(2).fill(TEXTS['settings.newer']));
+});
+
+// ---------- whose click opens the settings, in the page ----------
+test("whose click opens the settings: the page knows who is there, and the app has every choice", { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS', { store: { [CLICK_OPENS + 'clippy']: 'true', [CLICK_OPENS + 'my-000000000001']: 'true', [CLICK_OPENS + '__proto__']: 'true' } });
+  const opens = what => page.evaluate(`given.opens.${what}`), before = await opens('saved()');
+  assert.deepEqual(before, { rule: '', own: { clippy: true } }, 'only those there are');
+  assert.deepEqual([await opens(`of('bit')`), await opens(`of('clippy')`), await opens(`of('tux')`)], [true, true, false]);
+  await opens('all(false)');
+  await until(() => page.app.kept.store[CLICK_RULE] === 'none' && page.app.kept.store[CLICK_OPENS + 'clippy'] === '', 'the app has it');
+  assert.deepEqual([await opens(`of('bit')`), await opens(`of('clippy')`)], [false, false]);
+  await opens(`restore(${JSON.stringify(before)})`);
+  assert.deepEqual([await opens('saved()'), await opens(`of('bit')`), await opens(`of('clippy')`)], [before, true, true]);
+  await until(() => page.app.kept.store[CLICK_RULE] === '' && page.app.kept.store[CLICK_OPENS + 'clippy'] === 'true', 'and what was put back');
+  page.win.send({ type: 'stored', key: CLICK_RULE, value: 'all' });
+  await until(() => opens(`of('tux')`), 'another page chose it for all');
+});

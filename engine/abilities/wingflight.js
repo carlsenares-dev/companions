@@ -46,7 +46,7 @@ export async function flyAt(g, to, ms, { lift = 3 } = {}) {
 }
 
 export default {
-  label: 'Flutters on little wings',
+  label: 'Little wings',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -75,7 +75,7 @@ export default {
         me.bob = t < 1 ? bob(me, now) : 0;
         if (now > nextHeart && t < 0.85) {
           nextHeart = now + 700 + 600 * Math.random();
-          floatHeart(me, me.x - dir * 6 * s, me.y - 12 * s, { size: 0, vx: -dir * 3, vy: -3, life: 900 });
+          floatHeart(me, me.x - dir * 5 * s, me.y - 9 * s, { size: 0, vx: -dir * 3, vy: -3, life: 900 });
         }
         if (t >= 1) break;
       }

@@ -55,12 +55,12 @@ export function leaveTrail(me) {
       t.ghosts = t.ghosts.filter(q => now - q.t < LIFE);
       for (const q of t.ghosts) {
         ctx.globalAlpha = 0.4 * (1 - (now - q.t) / LIFE);
-        blit(q.px, q.x, q.y, q.s, now, me.look);
+        blit(q.px, q.x, q.y, q.s, now, q.look);
       }
       ctx.globalAlpha = 1;
     } };
     trails.set(me, t);
     props.add(t);
   }
-  if (me.rig) t.ghosts.push({ px: me.rig.px, x: me.x, y: me.y - me.jump + me.bob, s: me.s, t: clockNow() });
+  if (me.rig) t.ghosts.push({ px: me.rig.px, look: me.look, x: me.x, y: me.y - me.jump + me.bob, s: me.s, t: clockNow() });
 }

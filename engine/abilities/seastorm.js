@@ -15,7 +15,7 @@ const CLOUD = ['#4E5A68', '#66727F', '#8794A1', '#B3BDC7'];   // dark to light
 const PUFFS = [[-4, 0, 2.6], [0, -1, 3.4], [4, 0, 2.6], [-1.5, 1, 2.4], [2, 1, 2.4]];   // the cloud's puffs: x, y, radius (its pixels)
 
 export default {
-  label: 'Stirs up a little storm',
+  label: 'Small storm',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me);
     setShape(me, 'normal', 'front');
@@ -59,7 +59,7 @@ export default {
         }
         puddle.r = 7 * easeOut(Math.min(1, t * 1.6)); puddle.x = under().x;
         if (Math.random() < 0.25) drops(me, under().x + rand(-6, 6) * s, ground, water, { n: 1, speed: 8 });
-        if (Math.random() < 0.06) fx.emit({ kind: 'square', x: me.x + rand(-14, 14) * s, y: me.y - rand(4, 16) * s, vx: 40 * s, life: 260, size: 0.4, color: '#FFFFFF', fade: 0.6 });   // a gust
+        if (Math.random() < 0.06) fx.emit({ kind: 'square', x: me.x + rand(-14, 14) * s, y: me.y - rand(3, 12) * s, vx: 40 * s, life: 260, size: 0.4, color: '#FFFFFF', fade: 0.6 });   // a gust
         me.rot = Math.sin(t * 30) * 0.01;
       });
       me.rot = 0;

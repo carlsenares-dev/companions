@@ -6,18 +6,18 @@
 // (still slow), and the yawn's gust pushes the other back.
 
 import { wait, animate, lerp, chance, easeInOut } from '../core.js';
-import { setShape, handPoint } from '../companion.js';
+import { setShape, handPoint, pointOf } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
 import * as fx from '../particles.js';
 import { yawn } from './bigyawn.js';
 
 const HIGH = 2.7;                    // the arm raised, up and out over its head (radians out from hanging down)
 const LOW = 0.4;                     // ...and where the swipe ends: its claw down on the ground beside it
-const NEAR = 12;                     // where the pest is when the claw comes down (its pixels from its middle)
+const NEAR = 9;                      // where the pest is when the claw comes down (its pixels from its middle)
 const STREAK = ['#FFFFFF', '#F3EDE2'];
 
 const swipe = {
-  label: 'A slow-motion swipe',
+  label: 'Slow swipe',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     const slow = duel ? 0.45 : 1, arm = dir > 0 ? 'armR' : 'armL', hand = () => handPoint(me, dir > 0 ? 'R' : 'L');
@@ -56,17 +56,18 @@ const swipe = {
 };
 
 const yawnAway = {
-  label: 'A yawn that blows it away',
+  label: 'Big yawn',
   async attack(g, mite) {
     const me = g.me, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;
     // It lets it come right up, not bothered in the least...
-    await miteTo(g, mite, me.x + dir * 12 * s, 1100);
+    await miteTo(g, mite, me.x + dir * 10 * s, 1100);
     if (!mite.alive) return;
     await wait(500, g);
     // ...and yawns, so hugely that the pest is blown away, tumbling.
     await yawn(g, async () => {
+      const mouth = pointOf(me, me.design.body.mouths[0]);
       for (let i = 0; i < 6; i++) {
-        fx.emit({ kind: 'square', x: me.x + dir * 6 * s, y: me.y - (9 + (i % 3)) * s, vx: dir * 30 * s, vy: (i % 3 - 1) * 3 * s, life: 500, size: 0.6, color: '#F6F2EA', fade: 0.6 });
+        fx.emit({ kind: 'square', x: me.x + dir * 5 * s, y: mouth.y + (1 - i % 3) * s, vx: dir * 30 * s, vy: (i % 3 - 1) * 3 * s, life: 500, size: 0.6, color: '#F6F2EA', fade: 0.6 });
       }
       const x0 = mite.x, y0 = mite.y, far = (duel ? 10 : 24) * s;
       mite.ledge = null;
@@ -83,7 +84,7 @@ const yawnAway = {
 };
 
 export default {
-  label: 'A slow-motion swipe, or a yawn',
+  label: 'Slow attacks',
   range: 'near',
   moves: [
     { id: 'swipe', move: swipe, duel: 2 },

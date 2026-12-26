@@ -17,7 +17,7 @@ const SPEED = 62;                // its pixels a second at full stride
 const SWING = 0.5;               // how far the engine's side-on walk swings a leg (radians)
 
 export default {
-  label: 'Strides over everything on long legs',
+  label: 'Long legs',
   async travel(spot, g) {
     const me = g.me, p = me.pose, end0 = spotPoint(me, spot);
     if (!end0) return;

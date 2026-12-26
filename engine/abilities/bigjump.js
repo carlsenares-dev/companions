@@ -11,13 +11,13 @@ import { showLook, spriteJump } from './runner.js';
 import { groundProp } from './runnergame.js';
 
 const UP = 64, ACROSS = 110;     // one jump goes at most this high and this far (its pixels)
-const PAD = 26;                  // a stretch of ground to land on in between (its pixels)
+const PAD = 20;                  // a stretch of ground to land on in between (its pixels)
 
 // Gone in a moment.
 const fadeOut = (g, o) => animate(300, g, t => { o.alpha = 1 - t; }).finally(() => props.delete(o));
 
 export default {
-  label: 'A big jump',
+  label: 'Big jump',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     const end = spotPoint(me, spot);

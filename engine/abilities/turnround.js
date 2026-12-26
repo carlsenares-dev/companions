@@ -86,14 +86,14 @@ export async function askedNicely([g, f]) {
     await wait(250, g);
     await welcome(g, side);
     await say(g, 'Come in!', 1100);
-    for (const o of [me, friend]) fx.heart(o.x, (o.bbox?.t ?? o.y - 20 * o.s) - 2 * o.s, o.s);
+    for (const o of [me, friend]) fx.heart(o.x, (o.bbox?.t ?? o.y - 17 * o.s) - 2 * o.s, o.s);
     await happyHop(f, 1);
     await wait(400, g);
   } finally { tidy(me); friend.pose.eyes = 'center'; }
 }
 
 export default {
-  label: 'Turns its back until it\'s asked nicely',
+  label: 'Turns around',
   async idle(g) {
     const me = g.me;
     standHere(me);

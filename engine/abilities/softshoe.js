@@ -31,13 +31,16 @@ kkk
 // The hat in its hand.
 const HAT = sprite('.kkkk.\n.kkkk.\n.kkkk.\n.rrrr.\nkkkkkk', { k: '#1D1D22', r: '#D8344A' }, -3, -4);
 
-function caneProp(me) {
+// (Shorter for a short one, so it doesn't go into the ground: `long` of its pixels.)
+const longFor = tall => Math.max(3, Math.min(9, Math.round(tall * 0.41)));
+function caneProp(me, long) {
+  const px = CANE.filter(([, r]) => r < long - 1 || r === 8).map(([c, r, t]) => [c, r === 8 ? long - 1 : r, t]);
   const cane = { kind: 'cane', owner: me, rot: 0, at: null, drawFront(now) {
     const q = cane.at || handPoint(me, 'R'), ctx = env.ctx;
     ctx.save();
     ctx.translate(Math.round(q.x), Math.round(q.y - me.s));
     ctx.rotate(cane.rot);
-    blit(CANE, -me.s / 2, 0, me.s, now, null);
+    blit(px, -me.s / 2, 0, me.s, now, null);
     ctx.restore();
   } };
   props.add(cane);
@@ -50,15 +53,15 @@ function tap(me, dx) {
 }
 
 export default {
-  label: 'Dances a soft-shoe',
+  label: 'Show dance',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
-    const base = baseOf(me.anchor), keep = me.outfit.head, x0 = me.x, q = base.geom();
+    const base = baseOf(me.anchor), keep = me.outfit.head, x0 = me.x, q = base.geom(), { bw, bh, leg } = me.shapes.normal, tall = bh + leg, half = bw / 2, long = longFor(tall);
     // Room for a step either way; without it it dances on the spot.
-    const wide = q && x0 - (SIDE + 9) * s > q.x1 && x0 + (SIDE + 9) * s < q.x2 ? SIDE * s : 0;
+    const wide = q && x0 - (SIDE + half + 3) * s > q.x1 && x0 + (SIDE + half + 3) * s < q.x2 ? SIDE * s : 0;
     let cane = null;
     me.moving = true; me.rotAround = 'feet';
     try {
@@ -67,9 +70,9 @@ export default {
       p.armL = 'up'; p.eyes = 'up';
       await wait(200, g);
       me.outfit = { ...me.outfit, head: 'tophat' };
-      fx.star(me.x + 3 * s, me.y - 23 * s, 380);
-      cane = caneProp(me);
-      Object.assign(p, { armL: 'side', armR: 0.55, eyes: 'center' });
+      fx.star(me.x + 3 * s, me.y - (tall + 1) * s, 380);
+      cane = caneProp(me, long);
+      Object.assign(p, { armL: 'side', armR: 1, eyes: 'center' });
       pulse(me, 'squash');
       await wait(320, g);
       let k = 0;
@@ -87,7 +90,7 @@ export default {
         }
         // ...and kick, leaning back.
         p.legs = 'spread';
-        note(me, k, me.x + way * 7 * s, me.y - 9 * s, { vx: way * 3 });
+        note(me, k, me.x + way * (half + 1) * s, me.y - Math.round(tall * 0.41) * s, { vx: way * 3 });
         await animate(BEAT, g, t => { me.rot = -way * 0.12 * Math.sin(t * Math.PI); me.jump = Math.sin(t * Math.PI) * 2.4 * s; p.armL = 0.4 + 1.3 * Math.sin(t * Math.PI); cane.rot = way * 0.5 * Math.sin(t * Math.PI); });
         p.legs = 'stand'; me.jump = 0;
         k++;
@@ -105,19 +108,19 @@ export default {
       p.eyes = 'center'; p.variant = 'sing';
       p.legs = 'spread';
       const floor = me.y;
-      cane.at = { x: me.x + 9 * s, y: floor - 8 * s };
+      cane.at = { x: me.x + (half + 3) * s, y: floor - (long - 1) * s };
       p.armR = 1.05;
       me.outfit = { ...me.outfit, head: 'none' };
       const hat = { kind: 'hat', owner: me, drawFront(now) { const h = handPoint(me, 'L'); blit(HAT, h.x - s / 2, h.y, s, now, null); } };
       props.add(hat);
       await animate(220, g, t => { p.armL = lerp(0.4, 2.1, easeOut(t)); me.rot = 0.1 * easeOut(t); });
-      for (let i = 0; i < 4; i++) note(me, i, me.x + (i - 1.5) * 5 * s, me.y - 20 * s);
+      for (let i = 0; i < 4; i++) note(me, i, me.x + (i - 1.5) * 5 * s, me.y - (tall - 2) * s);
       await say(g, 'Ta-da!', 1000);
       props.delete(hat);
       me.outfit = { ...me.outfit, head: 'tophat' };
       await animate(180, g, t => { me.rot = 0.1 * (1 - t); p.armL = lerp(2.1, 0, t); });
       await wait(200, g);
-      fx.puff(me.x, me.y - 21 * s, s * 0.6);
+      fx.puff(me.x, me.y - (tall - 1) * s, s * 0.6);
     } finally {
       if (cane) props.delete(cane);
       me.outfit = { ...me.outfit, head: keep }; delete me.restoreHead;

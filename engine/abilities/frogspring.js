@@ -40,7 +40,7 @@ export async function spring(target, g, toScale = g.me.s, { over = 6, turns = 0 
 }
 
 export default {
-  label: 'Springs like a paper frog',
+  label: 'Paper frog',
   async hop(target, g, toScale = g.me.s) {
     const me = g.me, end = target();
     if (!end) return false;

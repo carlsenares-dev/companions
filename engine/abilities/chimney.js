@@ -18,21 +18,17 @@ import { EMPTY } from './weapons.js';
 // The chimney, its bottom middle at (0, 0): its dark mouth with snow on the rim (S, s), the cap
 // stones (Q, q) and the bricks (B, b) in their mortar (m).
 const ART = [
-  'SSsK.KKKK.KsSS',
-  'QQQQQQQQQQQQQQ',
-  'qqqqqqqqqqqqqq',
-  '.mmmmmmmmmmmm.',
-  '.BBBmBBBBBmBB.',
-  '.bbbmbbbbbmbb.',
-  '.mmmmmmmmmmmm.',
-  '.BmBBBBBmBBBB.',
-  '.bmbbbbbmbbbb.',
-  '.mmmmmmmmmmmm.',
-  '.BBBBmBBBBBmB.',
-  '.bbbbmbbbbbmb.',
-  '.mmmmmmmmmmmm.',
-  '.BBmBBBBBmBBB.',
-  '.bbmbbbbbmbbb.',
+  'SsKKKKKKsS',
+  'QQQQQQQQQQ',
+  'qqqqqqqqqq',
+  '.mmmmmmmm.',
+  '.BBmBBBmB.',
+  '.bbmbbbmb.',
+  '.mmmmmmmm.',
+  '.BmBBBmBB.',
+  '.bmbbbmbb.',
+  '.mmmmmmmm.',
+  '.BBmBBBmB.',
 ];
 const COLORS = { S: '#FFFFFF', s: '#DCE8F8', K: '#1E1A1C', Q: '#9A9496', q: '#6E686A', B: '#B5452F', b: '#93362A', m: '#D8C8B8' };
 const TALL = ART.length, WIDE = ART[0].length;
@@ -59,7 +55,7 @@ const topOf = ch => ({ x: ch.x, y: ch.y - ch.rise * TALL * ch.s });
 // A puff of soot out of its mouth (or off him).
 function soot(x, y, s, n = 8, up = 1) {
   for (let k = 0; k < n; k++) {
-    fx.emit({ kind: 'square', x: x + rand(-3, 3) * s, y: y - rand(0, 2) * s, vx: rand(-6, 6) * s, vy: -rand(6, 16) * s * up, g: -4 * s,
+    fx.emit({ kind: 'square', x: x + rand(-2.5, 2.5) * s, y: y - rand(0, 2) * s, vx: rand(-6, 6) * s, vy: -rand(6, 16) * s * up, g: -4 * s,
       life: rand(500, 900), size: rand(0.6, 1.1), color: pick(SOOT), shrink: true, fade: 0.85 });
   }
 }
@@ -135,7 +131,7 @@ async function dustOff(g) {
     await wait(120, g);
     p.armL = p.armR = 'side';
     for (let j = 0; j < 4; j++) {
-      fx.emit({ kind: 'square', x: me.x + rand(-8, 8) * s, y: me.y - rand(4, 16) * s, vx: rand(-3, 3) * s, vy: rand(0, 4) * s, g: 40 * s,
+      fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(3, 12) * s, vx: rand(-3, 3) * s, vy: rand(0, 4) * s, g: 40 * s,
         life: rand(400, 650), size: rand(0.4, 0.7), color: pick(SOOT), fade: 0.9 });
     }
     me.tint = sooty(0.55 * (1 - (k + 1) / 4));
@@ -145,7 +141,7 @@ async function dustOff(g) {
 }
 
 export default {
-  label: 'Comes down a chimney',
+  label: 'Chimney',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, s = me.s;

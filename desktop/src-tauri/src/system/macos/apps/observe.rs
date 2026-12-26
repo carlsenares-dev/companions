@@ -9,7 +9,7 @@ use std::ptr::NonNull;
 use objc2_application_services::{AXError, AXObserver, AXUIElement};
 use objc2_core_foundation::{kCFRunLoopDefaultMode, CFRetained, CFRunLoop, CFRunLoopSource, CFString};
 
-use super::ax::Element;
+use super::ax::Application;
 
 /// What an app said, as far as the finder cares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +46,7 @@ pub(super) fn take_heard() -> Vec<(u32, Heard)> {
 /// it (on the same thread) unregisters them and takes its source off the run loop.
 pub(super) struct Observer {
     observer: CFRetained<AXObserver>,
-    app: Element,
+    app: Application,
     names: Vec<CFRetained<CFString>>,
     source: CFRetained<CFRunLoopSource>,
     run_loop: CFRetained<CFRunLoop>,
@@ -55,7 +55,7 @@ pub(super) struct Observer {
 impl Observer {
     /// Observes `app` (the application element of `pid`) for what `wanted` lists; None when
     /// the app takes none of them (or isn't there).
-    pub fn new(pid: u32, app: &Element, wanted: &[Heard]) -> Option<Observer> {
+    pub fn new(pid: u32, app: &Application, wanted: &[Heard]) -> Option<Observer> {
         let run_loop = CFRunLoop::current()?;
         let mut raw: *mut AXObserver = std::ptr::null_mut();
         // SAFETY: `raw` is a live local; the observer follows the Create rule.
@@ -71,8 +71,7 @@ impl Observer {
                 continue;
             }
             let cf = CFString::from_static_str(name);
-            // SAFETY: the refcon is the pid, read back as a number (never dereferenced).
-            let e = unsafe { observer.add_notification(app, &cf, pid as usize as *mut c_void) };
+            let e = app.notify(&observer, &cf, pid as usize);
             if e == AXError::Success || e == AXError::NotificationAlreadyRegistered {
                 names.push(cf);
             }
@@ -91,8 +90,7 @@ impl Observer {
 impl Drop for Observer {
     fn drop(&mut self) {
         for name in &self.names {
-            // SAFETY: names this observer registered on this element.
-            let _ = unsafe { self.observer.remove_notification(&self.app, name) };
+            self.app.stop_notifying(&self.observer, name);
         }
         // SAFETY: reading CoreFoundation's mode constant.
         self.run_loop.remove_source(Some(&self.source), unsafe { kCFRunLoopDefaultMode });

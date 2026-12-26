@@ -653,17 +653,19 @@ test('a cut-off picture in a source leaves the drawing usable, and the import re
   assert.equal((await openSkin(skinBytes(cut))).refused?.code, 'damaged');
 });
 
-test('the file limit counts text units and deep JSON leaves the design usable', () => {
+test('the file limit counts bytes of UTF-8 and deep JSON leaves the design usable', () => {
   const good = file(courier);
-  const padded = good + ' '.repeat(LIMIT - good.length);
-  assert.equal(padded.length, LIMIT);
+  const padded = good + ' '.repeat(LIMIT - Buffer.byteLength(good));
+  assert.equal(Buffer.byteLength(padded), LIMIT);
   assert.deepEqual(readMade(padded, readSource), { design: courier, source: null });
   assert.deepEqual(readMade(padded + ' ', readSource), { problem: 'damaged' });
   const withText = file(courier, { outside: '' });
-  const wide = file(courier, { outside: '日'.repeat(LIMIT - withText.length) });
-  assert.equal(wide.length, LIMIT);
-  assert.ok(Buffer.byteLength(wide) > LIMIT);
+  const room = LIMIT - Buffer.byteLength(withText);
+  const wide = file(courier, { outside: '日'.repeat(Math.floor(room / 3)) + 'x'.repeat(room % 3) });
+  assert.equal(Buffer.byteLength(wide), LIMIT);
+  assert.ok(wide.length < LIMIT);
   assert.deepEqual(readMade(wide, readSource), { design: courier, source: null, locked: true });
+  assert.deepEqual(readMade(wide.replace('日', '日x'), readSource), { problem: 'damaged' });
   const deep = '['.repeat(30000) + '0' + ']'.repeat(30000);
   const withSource = good.slice(0, -1) + `,"source":${deep}}`;
   assert.deepEqual(readMade(withSource, readSource), { design: courier, source: null, locked: true });
@@ -675,8 +677,9 @@ test('reading a good file and dense files at the limit takes under 50 ms each', 
   const good = writeMade(await courierFile());
   const prefix = file(courier).slice(0, -1) + ',"source":{"outside":[';
   const entry = '{"a":0},';
-  const dense = prefix + entry.repeat(Math.floor((LIMIT - prefix.length - 4) / entry.length)) + '0]}}';
-  const padded = dense.padEnd(LIMIT, ' ');
+  const dense = prefix + entry.repeat(Math.floor((LIMIT - Buffer.byteLength(prefix) - 4) / entry.length)) + '0]}}';
+  const padded = dense + ' '.repeat(LIMIT - Buffer.byteLength(dense));
+  assert.ok(readMade(padded, readSource).locked, 'it is read, not refused for its length');
   const lateError = padded.slice(0, -1) + 'x';
   for (const [label, text] of [['normal', good], ['many objects', padded], ['error after many objects', lateError]]) {
     readMade(text, readSource);

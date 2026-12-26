@@ -12,7 +12,7 @@
 // (fire.js).
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, rand, pick, wait, animate, easeOut, easeInOut } from '../core.js';
+import { env, density, clamp, lerp, rand, pick, wait, animate, easeOut, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
@@ -58,7 +58,7 @@ const WHEEL = { c: [-2, 1], r: 4 };       // the wheel's middle (from the rider'
 const POLE = [[5, 1], [17, -6]];          // from under the box's front up to the horses' chests
 const LEAD = [14, -15];                   // the near horse's top-left, from the rider's feet
 const FAR = [4, -2];                      // the far horse, further on and a little higher
-const REINS = [[4, -9], [18, -9]];        // from the rider's hands to the near horse's mouth
+const REINS = [[4, -6], [18, -9]];        // from the rider's hands (chariotProp's `hands`, if it holds them elsewhere) to the near horse's mouth
 const LEATHER = '#3A2414';
 const SPAN = { l: -12, r: 46, t: -24, b: 10 };   // what's drawn lies within these, its pixels around the rider's feet
 
@@ -116,7 +116,7 @@ function drawChariot(c, x, y, now, back) {
     blit(wheelPx(c.turn), w.x - s / 2, w.y - s / 2, s, now, look);
   }
   if (c.reins) {                                                // the reins, from its hands to the bit
-    const [[c0, r0], [c1, r1]] = REINS, bob = Math.round(Math.sin(c.phase) * 0.6);
+    const [c0, r0] = c.hands, [c1, r1] = REINS[1], bob = Math.round(Math.sin(c.phase) * 0.6);
     blit(linePx(c0, r0, c1, r1 + bob, LEATHER), x, y, s, now, null);
   }
 }
@@ -126,7 +126,7 @@ function drawChariot(c, x, y, now, back) {
 // left, and squeezed narrow as it turns round.
 const canvases = { back: document.createElement('canvas'), front: document.createElement('canvas') };
 function place(c, now, back) {
-  const cv = canvases[back ? 'back' : 'front'], cx = cv.getContext('2d'), s = c.s, dpr = window.devicePixelRatio || 1;
+  const cv = canvases[back ? 'back' : 'front'], cx = cv.getContext('2d'), s = c.s, dpr = density();
   const w = (SPAN.r - SPAN.l) * s, h = (SPAN.b - SPAN.t) * s, ctx = env.ctx;
   cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -153,11 +153,11 @@ export function pointAt(c, dc, dr) {
 // (Exported, with ride and roughLength, for other chariots: Hades's out of the earth, Apollo's sun
 // chariot.) Another chariot can bring its horses' `coat` ([body, sheen, highlight]; `far` for the far
 // horse, else the coat a shade darker), their `fire` and its own `car`: car(c, x, y, now) draws the
-// front layer, its rider's feet at (x, y), facing right.
-export function chariotProp(me, x, y, dir, { coat, far = null, fire, car = null } = {}) {
+// front layer, its rider's feet at (x, y), facing right. hands: where its rider holds the reins.
+export function chariotProp(me, x, y, dir, { coat, far = null, fire, car = null, hands = REINS[0] } = {}) {
   coat = coat || ['U', 'u', 't'].map((k, i) => letterColor(me, k) || BLACK[i]);
   const c = { kind: 'chariot', owner: me, x, y, s: me.s, dir, pitch: 0, squeeze: 1, phase: 0, turn: 0, speed: 1, look: me.look,
-    coat, far, fire: fire || fireOf(me), car, alpha: 0, last: null, reins: false };
+    coat, far, fire: fire || fireOf(me), car, hands, alpha: 0, last: null, reins: false };
   c.draw = now => {
     const dt = c.last === null ? 0 : Math.min(0.05, (now - c.last) / 1000);
     c.last = now;
@@ -222,7 +222,7 @@ const SPEED = 56;  // its pixels per second through the air, about
 const TEAM = 16;   // from its rider to the middle of the team, which it turns round
 
 export default {
-  label: 'Rides a war chariot',
+  label: 'War chariot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

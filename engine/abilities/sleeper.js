@@ -10,14 +10,14 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { stringProp, unwind, throwLoop, windIn, sleeper, upright, rewound } from './yoyostring.js';
 
-const HIGH = 25;                 // how high over the ground the loop holds, its pixels
+const HIGH = 22;                 // how high over the ground the loop holds, its pixels
 const HANG = 2;                  // how far over the ground it hangs
 const TURN = 5200;               // ms for a turn, asleep
 
 export default {
-  label: 'Sleeps spinning on its string',
+  label: 'Spinning nap',
   sleep: {
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - me.jump - 13 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, s = me.s;
       setShape(me, 'normal', 'front');
@@ -36,7 +36,7 @@ export default {
       const nap = me.napGear;
       if (!nap) return;
       me.jump = (HANG + 0.5 * Math.sin(now / 1100)) * me.s;
-      if (nap.last) me.rot += (Math.min(60, now - nap.last) / TURN) * 2 * Math.PI;
+      if (nap.last) me.rot += (Math.min(250, now - nap.last) / TURN) * 2 * Math.PI;
       nap.last = now;
     },
     async wakeUp(g) {

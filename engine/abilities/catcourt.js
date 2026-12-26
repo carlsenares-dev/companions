@@ -149,7 +149,7 @@ async function jingle(g) {
 }
 
 export default {
-  label: 'Holds court',
+  label: 'Calls animals',
   async idle(g) {
     // On her own a court only now and then (and less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), always.

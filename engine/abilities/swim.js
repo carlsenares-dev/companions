@@ -18,14 +18,14 @@ const BEAT = 0.035;     // how far it rocks with each beat of its tail (radians)
 const RING = [[1, 0, '#F2FBFF'], [0, 1, '#F2FBFF'], [2, 1, '#A8E2F7'], [1, 2, '#A8E2F7']];
 export function bubble(x, y, s, big = false) {
   const k = Math.max(1, Math.round(s * (big ? 0.6 : 0.4)));
-  fx.emit({ kind: 'sprite', art: RING, x: x - 1.5 * k, y: y - 1.5 * k, vx: rand(-1, 1) * s, vy: -rand(4, 7) * s, life: rand(900, 1400), scale: k, wobble: true, fade: 0.9 });
+  fx.emit({ kind: 'sprite', art: RING, x: x - 1.5 * k, y: y - 1.5 * k, vx: rand(-1, 1) * s, vy: -rand(4, 7) * s, life: rand(900, 1400), scale: k, wobble: true, fade: 0.9, redraw: 'drift' });
 }
 
 // Its back end, a little above its middle (a whale's tail), where the bubbles come from.
 const tailOf = me => pointOf(me, [1, Math.floor(me.design.body.art.length * 0.45)]);
 
 export default {
-  label: 'Swims through the air',
+  label: 'Swims in air',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

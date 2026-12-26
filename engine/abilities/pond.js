@@ -179,7 +179,7 @@ function paintWater(ctx, prop, water, alpha = 1) {
 function steam(prop) {
   const s = prop.s, rim = rimOf(prop.r), c = rand(-prop.r + 1, prop.r - 1);
   fx.emit({ kind: 'square', x: prop.x + c * s, y: prop.y + (rim.cy - rim.reach(c) * rand(0, 1)) * s, vx: rand(-1.5, 1.5) * s, vy: -rand(5, 9) * s,
-    life: rand(900, 1500), size: rand(0.5, 0.9), color: '#FFFFFF', fade: 0.42, wobble: true, shrink: true });
+    life: rand(900, 1500), size: rand(0.5, 0.9), color: '#FFFFFF', fade: 0.42, wobble: true, shrink: true, redraw: 'drift' });
 }
 
 // Builds it up, a stone at a time with a little dust, then the water wells up and fills it.

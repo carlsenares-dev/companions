@@ -12,6 +12,7 @@ import { clockNow } from '../clock.js';
 import { wait, animate, rand, hash } from '../core.js';
 import { setShape } from '../companion.js';
 import { lookFor } from '../skins.js';
+import { layOver, liesOn, takeOff } from '../look-over.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 
@@ -31,10 +32,10 @@ function starPx(k, now) {
 
 // The sky over it: the moon rising and the stars around it, `alpha` to fade it.
 function sky(me) {
-  const s = me.s, back = -me.face, stars = Array.from({ length: 6 }, (_, k) => ({ dx: rand(-26, 26), dy: rand(-40, -24), k }));
+  const s = me.s, back = -me.face, stars = Array.from({ length: 6 }, (_, k) => ({ dx: rand(-20, 20), dy: rand(-32, -18), k }));
   const o = { kind: 'nightsky', owner: me, alpha: 0, rise: 0 };
   o.draw = now => {
-    blit(MOON_PX, me.x + back * 14 * s, me.y - (26 + 10 * o.rise) * s, s, now, null);
+    blit(MOON_PX, me.x + back * 11 * s, me.y - (18 + 9 * o.rise) * s, s, now, null);
     for (const st of stars) blit(starPx(st.k, now), me.x + st.dx * s, me.y + st.dy * s, s, now, null);
   };
   props.add(o);
@@ -44,22 +45,25 @@ function sky(me) {
 export default {
   label: 'Night falls',
   async idle(g) {
-    const me = g.me, own = me.look, drawn = !!own.design?.body && own.design.body.art !== me.design.body.art;
-    const other = drawn ? own : lookFor(me.design, own.key === 'night' ? 'original' : 'night');
+    const me = g.me;
+    let k = 0;
     // Drawn in the other colors where the change has reached (each pixel at a moment of its own);
     // what an outfit adds in colors of its own (a birthday cake) stays as it is.
-    const palette = me.design.body.palette, known = tag => tag[0] !== '@' || tag === '@main' || tag.slice(1) in palette;
-    let k = 0;
-    const look = Object.create(own);
-    look.color = (tag, c, r, now) => (hash(c + 90, r + 90, 7) < k && known(tag) ? other : own).color(tag, c, r, now);
-    me.look = look;
+    const night = { make(own, design) {
+      const { palette, art } = design.body, drawn = !!own.design?.body && own.design.body.art !== art;
+      const other = drawn ? own : lookFor(design, own.key === 'night' ? 'original' : 'night');
+      const known = tag => tag[0] !== '@' || tag === '@main' || tag.slice(1) in palette, look = Object.create(own);
+      look.color = (tag, c, r, now, ink) => (hash(c + 90, r + 90, 7) < k && known(tag) ? other : own).color(tag, c, r, now, ink);
+      return look;
+    } };
+    layOver(me, night);
     const o = sky(me);
     try {
       await animate(TURN, g, t => { k = t; o.alpha = t; o.rise = t; });
       // It looks up at the sky (turned toward the moon), and blinks now and then.
       setShape(me, 'side', 'side', -me.face);
       const t0 = clockNow();
-      while (clockNow() - t0 < STAY && me.look === look) {
+      while (clockNow() - t0 < STAY && liesOn(me, night)) {
         await wait(rand(900, 1600), g);
         me.pose.blink = true; await wait(130, g); me.pose.blink = false;
       }
@@ -67,7 +71,7 @@ export default {
     } finally {
       props.delete(o);
       me.pose.blink = false;
-      if (me.look === look) me.look = own;
+      takeOff(me, night);
     }
     setShape(me, 'normal', 'front');
   },

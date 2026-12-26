@@ -11,12 +11,12 @@ import { snakeHeads } from './snakehair.js';
 const REACH = 2.9;               // her arm's turn, reaching up to the top of her head
 
 export default {
-  label: 'Her snakes squabble',
+  label: 'Snakes argue',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.anchor?.rest === 'lean') return;                // (not while leaning on a wall)
     setShape(me, 'normal', 'front');
-    const top = () => { const h = snakeHeads(me); return h[1] || { x: me.x, y: me.y - 20 * s }; };
+    const top = () => { const h = snakeHeads(me); return h[1] || { x: me.x, y: me.y - 15 * s }; };
     try {
       // Face to face, tongues flicking.
       for (let k = 0; k < 6; k++) {

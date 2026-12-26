@@ -70,8 +70,8 @@ async function meteor(g, dir) {
     for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: rock.x + rand(-2, 2) * s, y: rock.y + rand(-2, 2) * s, vx: -dir * rand(4, 14) * s, vy: -rand(6, 20) * s, life: rand(180, 380), size: rand(0.7, 1.5), color: pick(FIRE), shrink: true, fade: 0.9 });
   });
   // Tock. Flat as a pancake...
-  const flat = t => { me.shape = { bw: n.bw + Math.round(5 * t), bh: n.bh - Math.round(7 * t), leg: Math.round(n.leg * (1 - t)) }; me.nextMorph = clockNow() + 60; };
-  fx.burst(me.x, me.y - 6 * s, s, FIRE, 14, 14, 20 * s, 420);
+  const flat = t => { me.shape = { bw: n.bw + Math.round(4 * t), bh: n.bh - Math.round(5 * t), leg: Math.round(n.leg * (1 - t)) }; me.nextMorph = clockNow() + 60; };
+  fx.burst(me.x, me.y - 5 * s, s, FIRE, 14, 14, 20 * s, 420);
   Object.assign(p, { eyes: 'closed', armR: 'none' });
   await animate(80, g, t => { flat(t); rock.y = top(); });
   await animate(160, g, () => { flat(1); rock.y = top(); });
@@ -118,7 +118,7 @@ async function frozen(g, dir) {
   p.legs = 'walkA';
   await animate(900, g, t => {
     ice.up = easeOut(t);
-    if (chance(0.3)) fx.emit({ kind: 'square', x: me.x + rand(-13, 13) * s, y: me.y - rand(4, 20) * s, vy: 4 * s, vx: rand(-2, 2) * s, life: 700, size: 0.6, color: pick(ICE), fade: 0.9, wobble: true });
+    if (chance(0.3)) fx.emit({ kind: 'square', x: me.x + rand(-10, 10) * s, y: me.y - rand(3, 15) * s, vy: 4 * s, vx: rand(-2, 2) * s, life: 700, size: 0.6, color: pick(ICE), fade: 0.9, wobble: true });
   });
   await wait(700, g);
   await blink(g, 300);
@@ -127,7 +127,7 @@ async function frozen(g, dir) {
   await animate(420, g, t => { ice.crack = Math.floor(t * 4) / 3; });
   await wait(180, g);
   props.delete(ice);
-  for (let k = 0; k < 26; k++) fx.emit({ kind: 'square', x: me.x + rand(-12, 12) * s, y: me.y - rand(1, 15) * s, vx: rand(-14, 14) * s, vy: -rand(2, 16) * s, g: 70 * s, life: rand(380, 720), size: rand(0.8, 2), color: pick(ICE), fade: 0.9 });
+  for (let k = 0; k < 26; k++) fx.emit({ kind: 'square', x: me.x + rand(-9, 9) * s, y: me.y - rand(1, 12) * s, vx: rand(-14, 14) * s, vy: -rand(2, 16) * s, g: 70 * s, life: rand(380, 720), size: rand(0.8, 2), color: pick(ICE), fade: 0.9 });
   p.legs = 'stand';
   await wait(260, g);
 }
@@ -136,7 +136,7 @@ async function frozen(g, dir) {
 const HOT = ['#FFFFFF', '#FFF6B0', '#FFD83A', '#6FCBFF', '#3E7BFF'], SOOT = ['#2A2522', '#3B3430', '#57504B'];
 async function struck(g, dir) {
   const me = g.me, s = me.s, p = me.pose;
-  const over = cloud(me, { x: me.x, y: me.y - high(me) - 20 * s, w: 24, h: 8, grow: 0, flicker: 0.05 });
+  const over = cloud(me, { x: me.x, y: me.y - high(me) - 17 * s, w: 19, h: 7, grow: 0, flicker: 0.05 });
   await animate(620, g, t => { over.grow = easeOut(t); });
   p.eyes = 'up';
   await wait(420, g);
@@ -144,7 +144,7 @@ async function struck(g, dir) {
   bolt(me, () => ({ x: over.x + dir * 2 * s, y: over.y + 3 * s }), head, { colors: HOT, hold: 220 });
   await wait(90, g);
   flash(me, head().x, head().y, 12, 260, HOT);
-  scorch(me, me.x, me.y, { wide: 7, life: 1500 });
+  scorch(me, me.x, me.y, { wide: 6, life: 1500 });
   // Black as soot, with two eyes.
   let soot = 1;
 me.tint = c => (c[0] === '#' && c.length >= 7 ? blendHex(c.slice(0, 7), c.slice(0, 7).toUpperCase() === '#FFFFFF' ? c.slice(0, 7) : SOOT[0], 0.86 * soot) + c.slice(7) : soot > 0.5 ? SOOT[0] : c);
@@ -160,7 +160,7 @@ me.tint = c => (c[0] === '#' && c.length >= 7 ? blendHex(c.slice(0, 7), c.slice(
   await animate(620, g, t => {
     soot = 1 - t;
     me.bob = Math.round(Math.sin(t * 40)) * 0.5 * s;
-    if (chance(0.7)) fx.emit({ kind: 'square', x: me.x + rand(-10, 10) * s, y: me.y - rand(2, 13) * s, vx: rand(-4, 4) * s, vy: rand(-3, 3) * s, g: 40 * s, life: rand(300, 520), size: rand(0.6, 1.1), color: pick(SOOT), fade: 0.9 });
+    if (chance(0.7)) fx.emit({ kind: 'square', x: me.x + rand(-8, 8) * s, y: me.y - rand(2, 10) * s, vx: rand(-4, 4) * s, vy: rand(-3, 3) * s, g: 40 * s, life: rand(300, 520), size: rand(0.6, 1.1), color: pick(SOOT), fade: 0.9 });
   });
   me.tint = null; me.bob = 0;
   await wait(200, g);
@@ -168,9 +168,9 @@ me.tint = c => (c[0] === '#' && c.length >= 7 ? blendHex(c.slice(0, 7), c.slice(
 
 // ---------- out in space ----------
 async function space(g, dir) {
-  const me = g.me, s = me.s, p = me.pose, R = 23;
+  const me = g.me, s = me.s, p = me.pose, R = 19;
   const stars = Array.from({ length: 34 }, () => { const a = rand(0, 2 * Math.PI), r = Math.sqrt(rand(0, 1)) * (R - 2); return { c: Math.round(Math.cos(a) * r), r: Math.round(Math.sin(a) * r), ph: rand(0, 6), color: pick(['#FFFFFF', '#FFFFFF', '#CFE4FF', '#FFE9B0', '#FFC9DC']) }; });
-  const mid = { x: me.x, y: me.y - 20 * s };
+  const mid = { x: me.x, y: me.y - 17 * s };
   const sky = { kind: 'space', owner: me, k: 0, draw(now) {
     const ctx = env.ctx, r = Math.round(R * sky.k);
     if (r < 1) return;
@@ -185,7 +185,7 @@ async function space(g, dir) {
     for (const st of stars) if (inside(st.c, st.r)) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 300 + st.ph); ctx.fillStyle = st.color; ctx.fillRect(Math.round(mid.x + st.c * s), Math.round(mid.y + st.r * s), s, s); }
     ctx.globalAlpha = 1;
     // The Earth: blue, a bit green, white clouds, lit from one side.
-    const E = 5, ex = -dir * 12, ey = 10;
+    const E = 4, ex = -dir * 10, ey = 9;
     for (let y = -E; y < E; y++) for (let x = -E; x < E; x++) {
       const d = Math.hypot(x + 0.5, y + 0.5);
       if (d > E || !inside(x + ex, y + ey)) continue;
@@ -195,7 +195,7 @@ async function space(g, dir) {
     }
   } };
   props.add(sky);
-  const lift = 14 * s;
+  const lift = 11 * s;
   p.legs = 'spread';
   me.rotAround = 'center';
   await animate(900, g, t => { sky.k = easeOut(t); me.jump = lift * easeInOut(t); });
@@ -227,12 +227,12 @@ export async function trial(g, name) {
   // Toward where there's more room.
   const dir = onSurface(me, me.x + 40 * s) - me.x > me.x - onSurface(me, me.x - 40 * s) ? 1 : me.x - onSurface(me, me.x - 40 * s) > 30 * s ? me.face || 1 : 1;
   try {
-    await plod(g, dir, 5, 1300);
+    await plod(g, dir, 4, 1300);
     await TRIALS[name](g, dir);
     me.shrugged = (me.shrugged || 0) + 1;
     if (chance(0.3)) say(g, 'Still here.', 1300).catch(() => {});
     else count(me);
-    await plod(g, dir, 6, 1500);
+    await plod(g, dir, 5, 1500);
     await wait(400, g);
   } finally {
     Object.assign(me, { tint: null, jump: 0, bob: 0, rot: 0, rotAround: 'feet' });
@@ -242,7 +242,7 @@ export async function trial(g, name) {
 }
 
 export default {
-  label: 'Shrugs off whatever happens to it',
+  label: 'Nothing hurts',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -63,9 +63,8 @@ export async function waftTo(g, spot, { solid = 1 } = {}) {
       if (turned && now > nextWisp) { nextWisp = now + 120; wisp(me, dir); }
       if (t >= 1) break;
     }
-    me.alpha = solid;
   } finally {
-    Object.assign(me, { bob: 0, rot: 0 });
+    Object.assign(me, { bob: 0, rot: 0, alpha: solid });
     p.pace = 1;
   }
   setShape(me, 'normal', 'front');
@@ -73,6 +72,6 @@ export async function waftTo(g, spot, { solid = 1 } = {}) {
 }
 
 export default {
-  label: 'Floats through windows',
+  label: 'Through windows',
   travel: (spot, g) => waftTo(g, spot),
 };

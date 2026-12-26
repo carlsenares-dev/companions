@@ -9,7 +9,7 @@ import { props } from '../stage.js';
 import { band, sized } from './shadowcast.js';
 
 export default {
-  label: 'Stretches out like an evening shadow',
+  label: 'Long shadow',
   async travel(spot, g) {
     const me = g.me, { bw, bh } = me.shapes.normal, x0 = me.x, y0 = me.y, s0 = me.s;
     let end = spotPoint(me, spot);

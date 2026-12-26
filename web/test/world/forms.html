@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Booking form fixture</title>
+<link rel="stylesheet" href="fixtures.css">
+<link rel="stylesheet" href="forms.css">
+<script type="module" src="host.js"></script>
+</head>
+<body>
+<!-- A form hides its own properties behind fields of the same name: form.children is the field "children" here. The check
+     (web/test/forms.js) also gives the last field, #any, every other name a form and the document have. -->
+<main class="column">
+<h1 id="title">Book a room</h1>
+<form id="booking" class="roomy">Your stay with us
+<h2 id="stay">Your stay</h2>
+<p id="nights">Two nights.</p>
+<label id="guests">Children <input type="number" name="children" value="1"></label>
+<select id="room" name="parentElement"><option>A room with a view</option></select>
+<div class="card" id="card"><h3 id="who">Who comes</h3><p id="names">You and a friend.</p></div>
+<input type="hidden" name="childNodes"><input type="hidden" name="contains"><input type="hidden" name="id"><input type="hidden" name="style">
+<input type="hidden" name="getAttribute"><input type="hidden" name="matches"><input type="hidden" name="closest"><input type="hidden" name="tagName">
+<input type="hidden" name="shadowRoot"><input type="hidden" name="localName"><input type="hidden" name="nodeType"><input type="hidden" name="getBoundingClientRect">
+<button id="send" type="button">Book this room</button>
+</form>
+<form id="plain" class="roomy"><input type="hidden" id="any" name="guests">Words of the form itself
+<p id="line">A line in a form.</p>
+<div class="card" id="box"><p id="inside">Words in a card.</p></div>
+</form>
+<div id="after" class="roomy"><p id="last">The last line.</p></div>
+</main>
+</body>
+</html>

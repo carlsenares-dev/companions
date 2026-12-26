@@ -58,7 +58,7 @@ async function lookAtYou(g, eyes = 'center', ms = 700) {
 }
 
 export default {
-  label: 'Knocks things off edges',
+  label: 'Drops vase',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

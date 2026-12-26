@@ -1,84 +1,113 @@
 {
   "id": "recycle-bin",
   "name": "Binny",
-  "group": "Apps",
-  "about": "The Recycle Bin, brought to life: the see-through bin with the green arrows. It eats files (it opens wide to catch them in file basketball), burps up a crumpled paper now and then, empties itself out, swallows a pest whole, and snores paper in its sleep.",
+  "group": "Originals",
+  "kind": "wastebasket",
+  "about": "A waste-paper basket, brought to life. It can't throw anything away, not really. It eats files (it opens wide to catch them in file basketball), burps up paper, finds a dodo in itself, makes a crown out of a friend's crumpled note, and goes far by crumpling itself up and landing in another basket.",
   "body": {
     "kind": "art",
     "art": [
-      ".RRRRRRRRRR.",
-      "RIIIIIIIIIIr",
+      "..PPp.......",
+      ".RPPPpRRRRR.",
+      "RIPpPpIIIIIr",
       "RRRRRRRRRRRr",
       ".HBBBBBBBBb.",
       ".HBBBBBBBBb.",
       ".HBBBBBBBBb.",
-      ".HBBBBBBBBb.",
-      ".HBBBGGGBBb.",
-      ".HGGBBBGGBb.",
-      ".HGGBBBgGBb.",
-      ".HGBBBBBBBb.",
-      "..GBBBBBBb..",
-      "..HBBGGGGb..",
-      "..BBBgGBbb..",
-      "...bbbbbb..."
+      ".GGBGGBGGBb.",
+      "..BGGBGGBb..",
+      "..GGBGGBGb..",
+      "..bbbbbbbb.."
     ],
     "palette": {
-      "R": "#DCE7F2",
-      "r": "#A9BCD0",
-      "I": "#5D7590",
-      "P": "#F4F4EE",
-      "B": "#C4D8EC",
-      "H": "#EEF5FC",
-      "b": "#9CB4CC",
-      "G": "#3BAA4A",
-      "g": "#23803A"
+      "R": "#EBCB95",
+      "r": "#B98A4E",
+      "I": "#5E4024",
+      "P": "#FFFDF6",
+      "p": "#CFC6B8",
+      "B": "#D3A262",
+      "H": "#E3B878",
+      "b": "#A97B42",
+      "G": "#946733"
     },
     "main": "B",
-    "keep": ["G", "g", "P"],
-    "opacity": { "B": 0.88, "H": 0.88, "b": 0.9 },
-    "eyes": { "style": "pupil", "at": [[3, 3], [7, 3]] },
-    "arms": { "row": 6, "color": "#7F96AD" },
-    "legs": { "cols": [4, 7], "color": "#6E849B" },
+    "keep": ["P", "p"],
+    "head": { "cols": [0, 11], "top": 1 },
+    "eyes": { "style": "pupil", "at": [[3, 4], [7, 4]] },
+    "arms": { "row": 6, "at": 1, "color": "#8A6034" },
+    "legs": { "cols": [3, 8], "color": "#8A6034" },
     "variants": {
       "open": {
         "art": [
+          "............",
           ".RRRRRRRRRR.",
           "RIIIIIIIIIIr",
-          "RIIPIIIIPIIr",
+          "RIIIIPPpIIIr",
+          "RRRRRRRRRRRr",
+          ".HBBBBBBBBb.",
+          ".HBBBBBBBBb.",
+          ".GGBGGBGGBb.",
+          "..BGGBGGBb..",
+          "..GGBGGBGb..",
+          "..bbbbbbbb.."
+        ],
+        "eyes": [[3, 5], [7, 5]]
+      },
+      "empty": {
+        "art": [
+          "............",
+          ".RRRRRRRRRR.",
+          "RIIIIIIIIIIr",
           "RRRRRRRRRRRr",
           ".HBBBBBBBBb.",
           ".HBBBBBBBBb.",
           ".HBBBBBBBBb.",
-          ".HBBBGGGBBb.",
-          ".HGGBBBGGBb.",
-          ".HGGBBBgGBb.",
-          ".HGBBBBBBBb.",
-          "..GBBBBBBb..",
-          "..HBBGGGGb..",
-          "..BBBgGBbb..",
-          "...bbbbbb..."
+          ".GGBGGBGGBb.",
+          "..BGGBGGBb..",
+          "..GGBGGBGb..",
+          "..bbbbbbbb.."
+        ]
+      },
+      "still": {
+        "art": [
+          "............",
+          ".RRRRRRRRRR.",
+          "RIIIIIIIIIIr",
+          "RRRRRRRRRRRr",
+          ".HBBBBBBBBb.",
+          ".HBBBBBBBBb.",
+          ".HBBBBBBBBb.",
+          ".GGBGGBGGBb.",
+          "..BGGBGGBb..",
+          "..GGBGGBGb..",
+          "..bbbbbbbb.."
         ],
-        "eyes": [[3, 4], [7, 4]]
+        "eyes": []
       }
     }
   },
   "moves": {
+    "travel": ["throwsitself"],
     "attack": "swallow",
     "sleep": "snore",
-    "idle": ["burp", "empty"]
+    "idle": ["burp", "empty", "forgood", "bringsback", "goodasnew"]
+  },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true
   },
   "outfits": ["head", "body"],
   "skins": {
-    "classic": {
-      "label": "Windows 98",
-      "colors": { "R": "#FFFFFF", "r": "#808080", "I": "#808080", "B": "#C0C0C0", "H": "#DFDFDF", "b": "#909090", "G": "#008000", "g": "#005A00",
-        "arms": "#808080", "legs": "#606060" },
-      "opacity": {}
+    "enamel": {
+      "label": "Enamel",
+      "colors": { "R": "#3F62AE", "r": "#2C4784", "I": "#1E2B4F", "B": "#F5EFE1", "H": "#FFFFFF", "b": "#D6CDBB", "G": "#E6DECB", "arms": "#3F62AE", "legs": "#3F62AE" }
     },
-    "eleven": {
-      "label": "Windows 11",
-      "colors": { "R": "#FBFCFD", "r": "#C3CBD5", "I": "#8A96A6", "B": "#EEF2F6", "H": "#FFFFFF", "b": "#CDD5DE", "G": "#1F8FEA", "g": "#0E62C4",
-        "arms": "#9AA6B4", "legs": "#86919F" }
+    "wire": {
+      "label": "Wire",
+      "colors": { "R": "#8D96A8", "r": "#5C6577", "I": "#1E222C", "B": "#4A5263", "H": "#626B7E", "b": "#363D4B", "G": "#8D96A8", "arms": "#363D4B", "legs": "#363D4B" }
     }
   }
 }

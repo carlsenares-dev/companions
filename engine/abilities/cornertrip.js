@@ -66,7 +66,7 @@ function tripEdges(me, spot, start, end) {
 }
 // Where on `ledge` it may come down: with room to stand, and in any case where it's going (`x`).
 function landingStrip(me, ledge, x) {
-  const q = ledge.geom(), m = q ? Math.min(9 * me.s, (q.x2 - q.x1) / 2) : 0;
+  const q = ledge.geom(), m = q ? Math.min(7 * me.s, (q.x2 - q.x1) / 2) : 0;
   return q && { l: Math.min(q.x1 + m, x), r: Math.max(q.x2 - m, x) };
 }
 // Coming down onto `ledge` between l and r: how far on that is, within d.
@@ -86,7 +86,7 @@ function wayTo(me, spot, start, end, edgesNow, speed) {
   // if that's where it may land; if not, it still tells how far off that was.)
   const attempt = (off, to) => {
     const x0 = me.x + off;
-    if (off && (x0 < q.x1 + 9 * s || x0 > q.x2 - 9 * s || !visibleOn(start, x0, q.y, s))) return null;
+    if (off && (x0 < q.x1 + 7 * s || x0 > q.x2 - 7 * s || !visibleOn(start, x0, q.y, s))) return null;
     const trip = follow(space, body, x0, me.y, to, LONGEST * speed * s, way => {
       const down = downOn(ledge, { l: whole.x1, r: whole.x2 }, way, way.touch.d);
       return down != null ? { at: way.at + down, x: way.x + way.to.x * down } : way.touch.d < 1 && !way.at ? { at: Infinity } : null;
@@ -107,7 +107,7 @@ function wayTo(me, spot, start, end, edgesNow, speed) {
 }
 
 export default {
-  label: 'Bounces there in straight lines',
+  label: 'Zigzags',
   hop,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot), target = baseOf(spot), start = from?.geom() ? from : null;

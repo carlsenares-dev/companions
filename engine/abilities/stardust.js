@@ -31,7 +31,7 @@ const sparkles = me => [...starlightOf(me).slice(0, 2), ...RAINBOW];
 
 // ---------- the pinwheel ----------
 const pinwheel = {
-  label: 'Whirls into it like a pinwheel',
+  label: 'Spin attack',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     await miteTo(g, mite, me.x + dir * 20 * s, 700);         // it comes closer
@@ -83,7 +83,7 @@ const pinwheel = {
 
 // ---------- the twinkle toss ----------
 const toss = {
-  label: 'Flicks a twinkling star at it',
+  label: 'Star throw',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     await miteTo(g, mite, me.x + dir * 24 * s, 600);         // it comes a little closer
@@ -132,7 +132,7 @@ const toss = {
 
 // ---------- the glitter ----------
 const glitter = {
-  label: 'Showers it with glitter',
+  label: 'Glitter rain',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, RISE = 10 * s;
     await miteTo(g, mite, me.x + dir * 16 * s, 700);         // it comes closer
@@ -189,7 +189,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'A pinwheel, a twinkle or glitter',
+  label: 'Stardust',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

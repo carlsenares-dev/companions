@@ -10,7 +10,7 @@
 // her outfit; the hinds are deer.js's and the light is her outfit's (moonlight.js).
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, rand, pick, wait, animate, easeOut } from '../core.js';
+import { env, density, clamp, lerp, rand, pick, wait, animate, easeOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
@@ -37,7 +37,7 @@ const CAR_LEFT = -6, FLOOR = 4;                 // the car's left column, and th
 const WHEEL = { c: [0, 2], r: 3 };              // the wheel's middle (from her feet) and its radius
 const TEAM = [[21, 3], [17, 3]];                // where each hind stands (far, near): x from her middle, the ground y from her feet
 const POLE = [[6, 0], [12, -6]];                // from the car's front up to the near hind's chest
-const HAND = [3, -7];                           // her hands, where the reins start
+const HAND = [2, -5];                           // her hands, where the reins start
 const SPAN = { l: -10, r: 34, t: -24, b: 8 };   // what's drawn lies within these, her pixels around her feet
 const HOVER = 5, SPEED = 58;                    // how far above a surface it hangs, and its pixels per second through the air
 
@@ -83,7 +83,7 @@ function drawChariot(c, x, y, now, back) {
 // place: pitched with the climb (a smooth turn of the whole drawing) and mirrored to face left.
 const canvases = { back: document.createElement('canvas'), front: document.createElement('canvas') };
 function place(c, now, back) {
-  const cv = canvases[back ? 'back' : 'front'], cx = cv.getContext('2d'), s = c.s, dpr = window.devicePixelRatio || 1;
+  const cv = canvases[back ? 'back' : 'front'], cx = cv.getContext('2d'), s = c.s, dpr = density();
   const w = (SPAN.r - SPAN.l) * s, h = (SPAN.b - SPAN.t) * s, ctx = env.ctx;
   cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -138,7 +138,7 @@ function chariotProp(me, x, y, dir) {
 }
 
 export default {
-  label: 'Rides her chariot drawn by golden-horned deer',
+  label: 'Deer chariot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

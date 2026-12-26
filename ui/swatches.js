@@ -1,3 +1,5 @@
+import { lookFor } from '../engine/skins.js';
+
 // What a look's round swatch shows, in one place for the panel and for hosts' own menus: shared
 // skins show their color, like paint chips; a companion's own colors and its own skins a pie of
 // their main colors; moving skins a picture of their own.
@@ -20,6 +22,17 @@ export function stillSwatch(look) {
   let at = 0;
   return top.length === 1 ? top[0][0]
     : `conic-gradient(${top.map(([color, share]) => `${color} ${at}deg ${(at += (share / total) * 360)}deg`).join(', ')})`;
+}
+
+// The colors somebody sees on a companion in a look, each once, as "#rrggbb": those of its front, the largest first, then
+// what only its arms, legs and eyes have. In a rainbow, whose colors never stay, those it has without it.
+export function colorsOf(design, look) {
+  if (['rainbow', 'aurora'].includes(look.fx)) look = lookFor(design);
+  const body = (look.design ?? design).body, { arms, legs } = body, eyes = { ...body.eyes, ...look.eyes };
+  const still = color => (typeof color === 'string' && color[0] === '@' ? (look.has(color) ? look.color(color, 0, 0, 0) : null) : color);
+  const seen = [...look.shares.map(([color]) => color), ...[arms, arms?.right, legs].flatMap(limb => [limb?.color, limb?.hand, limb?.foot]),
+    ...eyes.style === 'none' ? [] : [eyes.style === 'block' ? null : look.eye, eyes.white, eyes.iris]];
+  return [...new Set(seen.map(still).filter(color => /^#[0-9a-f]{6}$/i.test(color ?? '')).map(color => color.toLowerCase()))];
 }
 
 // Any look's swatch as a CSS background (a moving skin without a picture of its own shows its colors).

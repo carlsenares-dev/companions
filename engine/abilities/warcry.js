@@ -67,17 +67,21 @@ function mouth(me) {
 // The cry itself: n rings one after another, each growing and fading, behind it (a prop, so they
 // burst out around it rather than over its face); dust waves along the ground both ways; it
 // shakes with it, and Phobos and Deimos fly (toward `way`, or both ways). The wave rolls out `far`
-// of its pixels; onWave(x) is told how far it has got.
-async function roar(g, ms, onWave = () => {}, far = 30, way = 0) {
+// of its pixels; onWave(x) is told how far it has got. The rings go no further than wall() ({ x, side }: whoever stands in their
+// way, on that side), if there is one.
+async function roar(g, ms, onWave = () => {}, far = 30, way = 0, wall = () => null) {
   const me = g.me, s = me.s, t0 = clockNow(), from = mouth(me), n = 5, life = 520;
   const rings = { kind: 'rings', owner: me, draw(now) {
-    const ctx = env.ctx, age = now - t0;
+    const ctx = env.ctx, age = now - t0, w = wall();
+    ctx.save();
+    if (w) { ctx.beginPath(); ctx.rect(w.side > 0 ? w.x - 1e5 : w.x, -1e5, 1e5, 2e5); ctx.clip(); }
     for (let i = 0; i < n; i++) {
       const t = (age - (i * ms) / n) / life;
       if (t < 0 || t >= 1) continue;
       ctx.globalAlpha = t < 0.4 ? 1 : (1 - t) / 0.6;
       blit(ringArt(Math.round(lerp(2, 15, easeOut(t)) * 2) / 2), from.x - s / 2, from.y - s / 2, s, now, null);
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
   } };
   // The spirits: behind it while they circle round its back, in front the rest of the time.
@@ -119,7 +123,7 @@ async function roar(g, ms, onWave = () => {}, far = 30, way = 0) {
 }
 
 // Up go the weapon and the shield, it draws itself up, and roars (onRoar: as it starts).
-async function cry(g, onWave, onRoar = () => {}, far = 30, way = 0) {
+async function cry(g, onWave, onRoar = () => {}, far = 30, way = 0, wall) {
   const me = g.me, p = me.pose;
   setShape(me, 'normal', 'front');
   Object.assign(p, { armR: 'up', armL: 'hold', eyes: 'center' });
@@ -129,7 +133,7 @@ async function cry(g, onWave, onRoar = () => {}, far = 30, way = 0) {
   pulse(me, 'squash');
   setShape(me, 'normal');
   onRoar();
-  await roar(g, 900, onWave, far, way);
+  await roar(g, 900, onWave, far, way, wall);
   p.eyes = 'center';
   await wait(250, g);
   Object.assign(p, { armR: 'side', armL: 'side' });
@@ -149,7 +153,7 @@ export function startle(me, range = 160) {
 }
 
 export default {
-  label: 'War cry',
+  label: 'Shouts',
   range: 'far',
   // The pest is blown off its feet when the wave reaches it, and gone.
   async attack(g, mite) {
@@ -157,6 +161,8 @@ export default {
     me.pose.eyes = dir > 0 ? 'right' : 'left';
     let blown = null;
     const far = Math.max(30, Math.abs(mite.x - me.x) / s + 4);   // the wave rolls out to it, however far
+    // (In a duel the rings break on the other one, not behind it: both can be told apart.)
+    const wall = () => { const b = !mite.missed && mite.foe?.bbox; return b ? { x: dir > 0 ? b.l - s : b.r + s, side: dir } : null; };
     await cry(g, reach => {
       if (blown || !mite.alive || Math.abs(mite.x - me.x) > reach + 2 * s) return;
       mite.hit = 1;
@@ -165,7 +171,7 @@ export default {
         killMite(mite);
       })();
       blown.catch(() => {});
-    }, undefined, far, dir);
+    }, undefined, far, dir, wall);
     if (blown) await blown;
     if (mite.alive) killMite(mite);                               // (it moved off out of the wave's way)
   },

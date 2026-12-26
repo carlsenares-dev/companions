@@ -16,10 +16,18 @@ const engine = await loadEngine(ROOT);
 const designs = ['bit', 'duck'].map(id => JSON.parse(fs.readFileSync(path.join(ROOT, 'companions', id, 'design.json'), 'utf8')));
 const changes = other => Object.fromEntries([...compareEngines(engine, { ...engine, ...other }, designs).changed].map(([id, what]) => [id, [...what]]));
 
-test('the same engine draws the same, and everything could be drawn', () => {
+test('the same engine draws the same, however much time goes by between two drawings, and everything could be drawn', t => {
+  let at = 0; t.mock.method(performance, 'now', () => (at += 397));
   const { drawings, marks, broken, changed } = compareEngines(engine, engine, designs);
   assert.ok(drawings > 100 && marks > 100);
   assert.deepEqual([broken.size, changed.size], [0, 0]);
+});
+
+test('the time that passes between two drawings changes nothing', () => {
+  const now = performance.now;
+  let time = 0;
+  performance.now = () => (time += 40);                       // (a busy computer: the duck bobs, so it was somewhere else in the second one)
+  try { assert.deepEqual(compareEngines(engine, engine, designs).changed.size, 0); } finally { performance.now = now; }
 });
 
 test('one pixel in one shape, a mark or the room is noticed, for the companion it happens to', () => {
@@ -56,6 +64,7 @@ test('run on a repository: broken fails, different and not compared only warn', 
   // A stand-in for the engine that draws one pixel, or fails.
   write('package.json', '{ "type": "module" }');
   write('companions/index.json', '["dot"]'); write('companions/dot/design.json', '{ "id": "dot", "body": { "art": ["B"] } }');
+  write('engine/clock.js', 'export const useClock = () => {};');
   write('engine/skins.js', 'export const skinsFor = () => []; export const lookFor = () => ({});');
   write('engine/companion.js', 'export const makeCompanion = design => ({ design, pose: {} }); export const pointOf = () => ({ x: 0, y: 0 }); export const reachOf = () => 1; export const heightOf = () => 1;');
   write('engine/abilities/heads.js', 'export const cellPoint = () => ({ x: 0, y: 0 });');

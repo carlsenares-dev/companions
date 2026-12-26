@@ -6,10 +6,12 @@
 
 import { wait, hash } from '../core.js';
 import { setShape } from '../companion.js';
+import { changesBy } from '../changes.js';
 import * as fx from '../particles.js';
 import { light, sputter, smoke, flare, wickOf } from './candlelight.js';
 
 const naps = new WeakMap();       // me -> its candle while it sleeps
+const glows = now => (Math.sin(now / 1400) > 0.82 && hash(Math.floor(now / 160), 5, 2) < 0.8 ? 'ember' : 'out');
 
 export default {
   label: 'Lights out',
@@ -35,13 +37,12 @@ export default {
       candle.level = 'out';
       for (let k = 0; k < 6; k++) { smoke(me, 1 - k * 0.08); await wait(110, g); }
       await wait(300, g);
+      changesBy(candle, glows);
     },
     // Asleep in the dark; its ember glows faintly now and then, as it breathes.
     sleeping(me, now) {
       const candle = naps.get(me);
-      if (!candle) return;
-      const breath = Math.sin(now / 1400);
-      candle.level = breath > 0.82 && hash(Math.floor(now / 160), 5, 2) < 0.8 ? 'ember' : 'out';
+      if (candle) candle.level = glows(now);
     },
     async wakeUp(g) {
       const me = g.me, candle = naps.get(me) || light(me, 'out');

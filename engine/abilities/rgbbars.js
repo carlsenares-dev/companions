@@ -18,12 +18,15 @@ import { env, animate, lerp, clamp } from '../core.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { evilLook } from '../skins.js';
+import { inkAt, inked } from '../ink.js';
 import { dim } from './sleepmode.js';
 
 const N = 3;
-export const W = 5;              // a bar's width, its pixels
+export const W = 4;              // a bar's width, its pixels
 const GAP = 1;                   // between two bars standing together
-const EYES = [1, 3], EYE_ROW = 5;
+const EYES = [0, 2], EYE_ROW = 3;
+// Which of the drawing's columns show in a bar squashed wider or stretched narrower, so its mouth stays between its eyes.
+const COLUMNS = { 3: [0, 1, 3], 5: [0, 1, 2, 2, 3], 6: [0, 1, 1, 2, 2, 3] };
 
 // Each bar's letters (light, main, dark, darkest), and the letters of the colors they make together.
 const OWN = [['r', 'R', 'q', 'Q'], ['g', 'G', 'f', 'F'], ['u', 'U', 'v', 'V']];
@@ -43,15 +46,15 @@ export const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 // Bar i's pixels from its top left, w by h of its pixels (resized by whole rows and columns, the
 // way the rig does), its letters swapped for `mix`, with its eyes.
 function barPixels(me, i, { mix, eyes, w, h }, look) {
-  const art = (look.design || me.design).body.art, H = art.length, col0 = i * (W + GAP);
+  const { body } = look.design || me.design, { art } = body, H = art.length, col0 = i * (W + GAP);
   const swap = mix ? Object.fromEntries(OWN[i].map((k, j) => [k, MIXES[mix][j]])) : null;
   const px = [];
   for (let r = 0; r < h; r++) {
-    const row = art[Math.min(H - 1, Math.floor((r + 0.5) * H / h))];
+    const from = Math.min(H - 1, Math.floor((r + 0.5) * H / h)), row = art[from];
     for (let c = 0; c < w; c++) {
-      const ch = row[col0 + Math.min(W - 1, Math.floor((c + 0.5) * W / w))];
+      const at = col0 + (COLUMNS[w]?.[c] ?? Math.min(W - 1, Math.floor((c + 0.5) * W / w))), ch = row[at], shown = swap?.[ch] || ch;
       if (!ch || ch === '.') continue;
-      px.push([c, r, '@' + (swap?.[ch] || ch)]);
+      px.push([c, r, '@' + shown, inked(inkAt(body, 'front', at, from), shown === ch)]);
     }
   }
   // Its eyes, where the drawing has them (scaled with it).
@@ -59,35 +62,38 @@ function barPixels(me, i, { mix, eyes, w, h }, look) {
   const [dx, dy] = LOOK[eyes] || [0, 0];
   const er = Math.round(EYE_ROW * h / H), top = eyes === 'wide' ? -1 : 0;
   EYES.forEach((ec0, n) => {
-    const ec = clamp(Math.round(ec0 * w / W), 0, w - 1);
+    const ec = COLUMNS[w]?.indexOf(ec0) ?? clamp(Math.round(ec0 * w / W), 0, w - 1);
     if (eyes === 'shut') px.push([ec, er + 1, iris]);
     else if (eyes === 'cross') px.push([ec, er + 1, iris], [ec, er + 2, iris], [ec + (n ? -1 : 1), er, iris]);   // narrowed, brows down
-    else for (let r = top; r < 3; r++) px.push([ec + dx, er + dy + r, r === top ? white : iris]);
+    else for (let r = top; r < 3; r++) px.push([clamp(ec + dx, 0, w - 1), er + dy + r, r === top ? white : iris]);
   });
   return px;
 }
-const LOOK = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+const LOOK = { left: [0, 0], right: [1, 0], up: [0, -1], down: [0, 1] };             // (to the left its first eye is at the edge already)
+const PIXEL_LOOK = { ...LOOK, left: [-1, 0] };
 
 // The huddled pixel's pixels from its top left (the design's "pixel" look, without its empty edge
 // columns), its letters swapped by `letters` (to draw it in someone else's colors). Its eyes are
 // shut happily as drawn, or open (eyes: 'open', 'left', 'right', 'up'), big like Bit's.
 function pixelPixels(me, look, letters, eyes) {
-  const art = ((look.design || me.design).body.variants?.pixel || me.design.body.variants.pixel).art, px = [];
+  const { body } = look.design || me.design, art = (body.variants?.pixel || me.design.body.variants.pixel).art, px = [];
   const open = eyes && eyes !== 'shut';
-  art.forEach((row, r) => [...row].forEach((ch, c) => {
-    if (ch === '.') return;
+  art.forEach((row, r) => [...row].forEach((drawn, c) => {
+    if (drawn === '.') return;
+    let ch = drawn;
     if (open && r === SHUT_ROW && ch === 'm') ch = 'W';                 // (its shut eyes' lines)
-    px.push([c - 1, r, '@' + (letters?.[ch] || ch)]);
+    ch = letters?.[ch] || ch;
+    px.push([c - 1, r, '@' + ch, inked(inkAt(body, 'front.pixel', c, r), ch === drawn)]);
   }));
   if (open) {
-    const e = look.eyes || {}, [dx, dy] = LOOK[eyes] || [0, 0];
+    const e = look.eyes || {}, [dx, dy] = PIXEL_LOOK[eyes] || [0, 0];
     for (const c0 of PIXEL_EYES) for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
-      px.push([c0 + c + dx, 5 + r + dy, r === 0 && c === 0 ? e.white || '#FFFFFF' : e.iris || 'E']);
+      px.push([c0 + c + dx, SHUT_ROW - 2 + r + dy, r === 0 && c === 0 ? e.white || '#FFFFFF' : e.iris || 'E']);
     }
   }
   return px;
 }
-const SHUT_ROW = 7, PIXEL_EYES = [3, 10];
+const SHUT_ROW = 5, PIXEL_EYES = [2, 8];
 
 // A bar's place on screen (its bottom middle) and size.
 function placeOf(me, b) {

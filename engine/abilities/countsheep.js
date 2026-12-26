@@ -11,7 +11,7 @@
 // moves (the pest that's counted out: countout.js, the dream in woolnap.js).
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, easeOut, easeInOut, isCurrent } from '../core.js';
+import { env, wait, animate, clamp, easeOut, easeInOut, isCurrent, readable } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -29,25 +29,23 @@ import { springUp, bounceTo, springOff } from './tailspring.js';
 import { ding } from './cowbell.js';
 
 const AGAIN = 5 * 60000;         // they line up for it at most once in this long (ms), at normal activity
-const BEFORE = 29, AFTER = 24;   // the room each of them takes in the line, side-on, and behind the fence, facing you (the sheep's pixels)
+const BEFORE = 24, AFTER = 18;   // the room each of them takes in the line, side-on, and behind the fence, facing you (the sheep's pixels)
 const TIGHT = 0.8;               // how much closer they stand, at most, where there's less room than that
-const HALF = 7;                  // from the fence's middle to where a jump over it may start or end
+const HALF = 6;                  // from the fence's middle to where a jump over it may start or end
 const WOOD = { a: '#D3A56C', b: '#A97B49', c: '#8C6238' };
 
 const FENCE = sprite(`
-.a......a..
-aab....aab.
-aaaaaaaaaaa
-aabbbbbaabb
-aab....aab.
-aaaaaaaaaaa
-aabbbbbaabb
-aac....aac.`, WOOD, -5, -8);
+.a....a..
+aab..aab.
+aaaaaaaaa
+aab..aab.
+aaaaaaaaa
+aac..aac.`, WOOD, -4, -6);
 
 // The fence on `ledge` at x (its middle): it comes up out of the ground (up, 0..1).
 export function fenceProp(me, ledge, x) {
   const q = ledge.geom(), f = { kind: 'fence', owner: me, ledge, dx: x - q.x1, x, y: q.y, up: 0, draw(now) {
-    const n = Math.round((1 - f.up) * 8), s = me.s;
+    const n = Math.round((1 - f.up) * 6), s = me.s;
     blit(FENCE.filter(([, r]) => r + n < 0).map(([c, r, color]) => [c, r + n, color]), f.x - s / 2, f.y, s, now, null);
   } };
   props.add(f);
@@ -59,15 +57,16 @@ export function number(me, n, x, y, color = '#6F7BC8') {
   const t0 = clockNow(), prop = { kind: 'tally', owner: me, drawFront(now) {
     const t = (now - t0) / 1100;
     if (t >= 1) { props.delete(prop); return; }
-    const k = Math.max(1, Math.round(env.S * (t < 0.1 ? 1.4 : 1))), ctx = env.ctx, a = ctx.globalAlpha, w = textWidth(String(n)) * k;
+    const r = readable(), k = Math.max(1, Math.round(r * (t < 0.1 ? 1.4 : 1))), ctx = env.ctx, a = ctx.globalAlpha, w = textWidth(String(n)) * k;
     ctx.globalAlpha = a * (t > 0.65 ? (1 - t) / 0.35 : 1);
-    drawText(ctx, String(n), Math.round(x - w / 2), Math.round(y - easeOut(t) * 7 * me.s), k, color);
+    drawText(ctx, String(n), Math.round(x - w / 2), Math.round(y - 5 * (r - env.S) - easeOut(t) * 7 * me.s), k, color);
     ctx.globalAlpha = a;
   } };
   props.add(prop);
 }
 
-const landed = me => me.y - (me.shape.bh + me.shape.leg + 7) * me.s;
+// Over the head of one that has just landed.
+export const landed = me => me.y - (me.shape.bh + me.shape.leg + 7) * me.s;
 
 // Asleep on its feet for ms: its eyes shut, its head sinking, a z now and then.
 async function nodOff(g, ms) {
@@ -77,7 +76,7 @@ async function nodOff(g, ms) {
   let next = t0 + 300;
   await animate(ms, g, t => {
     me.rot = 0.05 * Math.sin(t * Math.PI * 2.5);
-    if (clockNow() > next) { next += 700; fx.zed(me.x + 6 * s, me.y - 18 * s, s); }
+    if (clockNow() > next) { next += 700; fx.zed(me.x + 5 * s, me.y - (me.shape.bh + me.shape.leg + 1) * s, s); }
   });
   me.rot = 0;
 }
@@ -121,7 +120,7 @@ async function alone(g) {
       pulse(me, 'sideSquash');
       await wait(110, g);
       if (n === 3) p.eyes = 'closed';
-      await leap(g, at(to), { over: 17 - n * 1.5, ms: 520 + n * 110 });
+      await leap(g, at(to), { over: 14 - n * 1.5, ms: 480 + n * 110 });
       number(me, n, me.x, landed(me));
       pulse(me, 'sideSquash');
       p.eyes = n === 1 ? 'center' : 'closed';
@@ -160,16 +159,16 @@ function lineUp(me, friends) {
 const OVER = {
   async pig(g, x) {
     const spring = await springUp(g);
-    try { await bounceTo(g, spring, x, { over: 21, ms: 760, wind: 220 }); await springOff(g, spring); } finally { props.delete(spring); }
+    try { await bounceTo(g, spring, x, { over: 17, ms: 720, wind: 220 }); await springOff(g, spring); } finally { props.delete(spring); }
   },
   async cow(g, x) {
     const me = g.me, p = me.pose;
     p.legs = 'spread';
     ding(me, 2);
-    await leap(g, x, { over: 32, ms: 1150, tilt: 0.24, dust: 12, onAir: () => { p.tail = 1; } });
+    await leap(g, x, { over: 26, ms: 1100, tilt: 0.24, dust: 12, onAir: () => { p.tail = 1; } });
     Object.assign(p, { tail: 0, legs: 'stand' });
   },
-  async sheep(g, x) { await leap(g, x, { over: 16, ms: 620 }); },
+  async sheep(g, x) { await leap(g, x, { over: 13, ms: 580 }); },
 };
 
 // The whole of it: the sheep's run token first, then its friends'.
@@ -223,7 +222,7 @@ export async function countAll([gS, ...gF]) {
     await wait(900, gS);
     for (const g of here()) if (g !== gS) g.me.pose.eyes = S.x < g.me.x ? 'left' : 'right';
     await wait(500, gS);
-    fx.heart(S.x, S.y - 20 * s, s);
+    fx.heart(S.x, S.y - (S.shape.bh + S.shape.leg + 3) * s, s);
     await doze;
     await animate(300, gS, t => { fence.up = 1 - easeInOut(t); });
   } finally {

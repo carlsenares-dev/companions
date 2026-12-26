@@ -16,6 +16,7 @@ import * as fx from '../particles.js';
 import { beside, free, sameSurface } from './company.js';
 import { turnTo } from './jump.js';
 import { topAt } from './ontop.js';
+import { holding } from './footing.js';
 import { fret } from './deepbreath.js';
 import { worriesOf, count, setCount, relieved } from './worries.js';
 
@@ -39,6 +40,7 @@ export async function perch([g, gO]) {
   await wait(350, g);
   // Up it hops and sits down. (Up there it's on its way, but to nowhere of its own.)
   me.anchor = null; me.moving = true; me.dest = null;
+  holding(me, o);
   let done = false, riding = Promise.resolve();
   try {
     await hopTo(() => corner(o), g);
@@ -94,7 +96,7 @@ export async function perch([g, gO]) {
 }
 
 export default {
-  label: 'Sits at a friend\'s top right corner',
+  label: 'Sits on friend',
   partners: ['clawd', 'mail', 'bit'],
   async idle(g) {
     const me = g.me;

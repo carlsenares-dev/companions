@@ -17,7 +17,7 @@ export const LEAVES = ['#E8902E', '#C8582A', '#F2B441', '#A8452A', '#D9A23A', '#
 // The heap on `ledge` at x (its middle), w x h of the sleeper's pixels at scale s.
 export function nestProp(owner, colors, { ledge, x, w, h, s }) {
   const q = ledge.geom(), seed = Math.floor(rand(0, 9999));
-  const p = { kind: 'nest', owner, ledge, dx: x - q.x1, x, y: q.y, s, w, h, grown: 0, breath: 0 };
+  const p = { kind: 'nest', redraw: () => owner.sleeping && 'calm', owner, ledge, dx: x - q.x1, x, y: q.y, s, w, h, grown: 0, breath: 0 };
   const dark = colors.map(c => mixHex(c, 0.8));
   p.draw = () => heap(p, dark, p.h + 1.5, p.w - 2, seed + 7);   // behind the sleeper
   p.drawFront = () => heap(p, colors, p.h, p.w, seed);

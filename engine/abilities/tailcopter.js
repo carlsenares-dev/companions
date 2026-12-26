@@ -16,7 +16,7 @@ const SPEED = 32;                // its pixels per second
 const HANG = 0.42;               // how far its nose hangs down (radians)
 
 export default {
-  label: 'Flies on its curly tail',
+  label: 'Tail flight',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);
@@ -38,7 +38,7 @@ export default {
         rotor.spin = 1 + 9 * t * t;
         p.stride = t * 14;
         tip(HANG * easeInOut(clamp((t - 0.35) / 0.65, 0, 1)));
-        if (t > 0.5 && chance(0.35)) fx.emit({ kind: 'square', x: me.x + rand(-9, 9) * s, y: me.y - s, vx: rand(-10, 10) * s, vy: -rand(0, 4) * s, life: 300, size: 0.6, color: pick(DUST), fade: 0.8 });
+        if (t > 0.5 && chance(0.35)) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-10, 10) * s, vy: -rand(0, 4) * s, life: 300, size: 0.6, color: pick(DUST), fade: 0.8 });
       });
       const lift = me.jump;
       fx.burst(me.x, me.y, s, DUST, 8, 7, 0, 340);

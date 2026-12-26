@@ -2,6 +2,7 @@
   "id": "ferris",
   "name": "Ferris",
   "group": "Mascots",
+  "kind": "crab",
   "about": "Ferris the crab, the Rust programming language's unofficial mascot: an orange-red dome with spikes along the top, big black eyes, a little smile, the darker underside, claws up and thin legs splayed out. It scuttles sideways, pinches pests, throws a crab rave now and then and challenges Clawd to races.",
   "body": {
     "kind": "art",
@@ -56,6 +57,7 @@
       "color": "#E04500",
       "splay": { "hip": 9, "reach": [-5, -4, -3, 3, 4, 5] }
     },
+    "clothesRow": 9,
     "head": { "cols": [3, 12], "top": 1 },
     "variants": {
       "tucked": {

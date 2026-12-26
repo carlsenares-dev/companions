@@ -17,7 +17,7 @@ const LEVEL = Math.PI / 2 + 0.22;                 // the spear at the ready: poi
 const STREAK = ['#FFFFFF', '#F4F1EA', '#E0DCD4'];
 
 export default {
-  label: 'Thrusts its spear',
+  label: 'Spear thrust',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));

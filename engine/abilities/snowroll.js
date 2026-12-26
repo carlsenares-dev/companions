@@ -14,7 +14,7 @@ import { settle } from './curlroll.js';
 import { bigSnowball } from './snowball.js';
 import { snowBits, sprinkle } from './snowfall.js';
 
-const R = 11;                    // the ball's radius, its pixels
+const R = 8;                     // the ball's radius, its pixels
 
 // The ball in its skin, with the bits of him sticking out: his nose the way he's going, a twig up
 // behind, his hat's brim on top.
@@ -26,7 +26,7 @@ function packed(me, dir) {
 }
 
 export default {
-  label: 'Rolls up into a snowball',
+  label: 'Snowball ride',
   async travel(spot, g, from) {
     const me = g.me, s = me.s, end = spotPoint(me, spot);
     if (!end) return;
@@ -37,7 +37,7 @@ export default {
     try {
       // The snow swirls up and packs round him.
       me.pose.eyes = 'up';
-      for (let k = 0; k < 3; k++) sprinkle(me, me.x + (k - 1) * 6 * s, me.y - 2 * s, 4, 1.2);
+      for (let k = 0; k < 3; k++) sprinkle(me, me.x + (k - 1) * 4 * s, me.y - 2 * s, 4, 1.2);
       await animate(560, g, t => { big.r = R * easeOut(t); if (t > 0.7) me.alpha = 0; });
       me.alpha = 0;
       await wait(160, g);
@@ -53,7 +53,7 @@ export default {
       await rollTo(spot, g, from, ball);
       await settle(g, ball);
       // It bursts, and there he is.
-      for (let k = 0; k < 4; k++) sprinkle(me, me.x + (k - 1.5) * 5 * me.s, me.y - R * me.s, 5, 1.6);
+      for (let k = 0; k < 4; k++) sprinkle(me, me.x + (k - 1.5) * 4 * me.s, me.y - R * me.s, 5, 1.6);
     } finally {
       props.delete(big);
       me.alpha = 1; me.jump = 0; me.rot = 0; me.rotAround = 'feet';

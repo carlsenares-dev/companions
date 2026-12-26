@@ -50,14 +50,14 @@ export async function leapTo(g, target, { over = 14, ms = null, toScale = g.me.s
 }
 
 export default {
-  label: 'Leaps over on a strand of wool',
+  label: 'Wool jump',
   async travel(spot, g) {
     const me = g.me, s = me.s, end = spotPoint(me, spot);
     if (!end) return;
     const dir = Math.sign(end.x - me.x) || me.face, dist = Math.hypot(end.x - me.x, end.y - me.y);
     await wiggle(g, dir);
     // The strand: where it has been in the air, sagging and fading once it's down.
-    const strand = { kind: 'strand', owner: me, points: [pointOf(me, [1, 5])], down: null, draw(now) {
+    const strand = { kind: 'strand', owner: me, points: [pointOf(me, [1, 4])], down: null, draw(now) {
       const k = strand.down === null ? 0 : (now - strand.down) / 900;
       if (k >= 1) { props.delete(strand); return; }
       drawStrand(me, strand.points.map((q, i) => ({ x: q.x, y: q.y + k * k * 10 * s * Math.sin(Math.PI * i / Math.max(1, strand.points.length - 1)) })), 1 - k);
@@ -65,7 +65,7 @@ export default {
     props.add(strand);
     fx.burst(me.x, me.y, s, FLUFF, 7, 6, 0, 320);
     await leapTo(g, () => spotPoint(me, spot), { over: clamp(dist / s * 0.2, 8, 24), toScale: spotScale(me, spot), onStep() {
-      const back = pointOf(me, [1, 5]), last = strand.points.at(-1);
+      const back = pointOf(me, [1, 4]), last = strand.points.at(-1);
       if (Math.hypot(back.x - last.x, back.y - last.y) > 2 * s) strand.points.push({ x: back.x, y: back.y });
     } });
     strand.down = clockNow();

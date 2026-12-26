@@ -17,7 +17,7 @@ const TOSSES = [16, 22, 30];        // how high each toss goes, its pixels
 const SMOKE = ['#8C8792', '#6E6A72', '#B4B0B8'];
 
 export default {
-  label: 'Juggles a crackling bolt',
+  label: 'Juggles',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), a0 = carryAngle(me), dir = Math.random() < 0.5 ? 1 : -1;
     setShape(me, 'side', 'side', dir);
@@ -49,13 +49,13 @@ export default {
         if (!last) { await wait(120, g); continue; }
         // The last one bites back: a jolt, a crackle all over its head, a puff of smoke.
         flash(me, c.x, c.y - 2 * s, 6, 220, colors);
-        const jolt = crackle(me, () => ({ x: me.x, y: me.y - 16 * s }), { r: 7, every: 50, colors, sparks: 0.5, ms: 450 });
+        const jolt = crackle(me, () => ({ x: me.x, y: me.y - 10 * s }), { r: 6, every: 50, colors, sparks: 0.5, ms: 450 });
         p.eyes = 'wide';
         pulse(me, 'stretch');
         await animate(450, g, t => { me.bob = Math.round(Math.sin(t * 60) * 0.5 * s); });
         me.bob = 0;
         jolt.stop();
-        for (let k = 0; k < 6; k++) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(18, 22) * s, vx: rand(-2, 2) * s, vy: -rand(4, 8) * s, life: rand(600, 900), size: rand(0.8, 1.3), color: pick(SMOKE), shrink: true, fade: 0.7 });
+        for (let k = 0; k < 6; k++) fx.emit({ kind: 'square', x: me.x + rand(-5, 5) * s, y: me.y - rand(12, 16) * s, vx: rand(-2, 2) * s, vy: -rand(4, 8) * s, life: rand(600, 900), size: rand(0.8, 1.3), color: pick(SMOKE), shrink: true, fade: 0.7 });
         // It shakes out its hand.
         for (let k = 0; k < 3; k++) await animate(140, g, t => holdAt(me, HOLD - 0.5 + 0.35 * Math.sin(t * Math.PI), 0.4 * Math.sin(t * Math.PI * 2)));
         p.eyes = 'center';

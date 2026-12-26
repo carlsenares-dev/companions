@@ -129,7 +129,7 @@ function friendsFor(me) {
 }
 
 export default {
-  label: 'Spells words with friends',
+  label: 'Spells words',
   async idle(g) {
     const me = g.me;
     standHere(me);

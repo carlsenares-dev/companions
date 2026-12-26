@@ -11,13 +11,13 @@ const SPARKS = ['#FFFFFF', '#FFF3B0', '#FFD54A', '#FFA024'];
 const STROKES = 5;
 
 export default {
-  label: 'Sharpens its spear',
+  label: 'Sharpens spear',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
     setShape(me, 'normal', 'front');
     await wait(150, g);
     // Where the spear meets the shield: the top of its rim, on the near side.
-    const rim = () => { const h = handPoint(me, 'L'); return { x: h.x + 3 * s, y: h.y - 3 * s }; };
+    const rim = () => { const h = handPoint(me, 'L'); return { x: h.x + 2 * s, y: h.y - 2 * s }; };
     // The spear held so it crosses the rim, from a fist turned `out`.
     const aimAt = out => {
       p.armR = out;

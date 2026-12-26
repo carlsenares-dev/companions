@@ -2,6 +2,7 @@
   "id": "otter",
   "name": "Pebble",
   "group": "Critters",
+  "kind": "otter",
   "about": "Pebble, a little otter with a cream face, big shiny eyes and a favorite pebble it keeps under its arm. It lopes along, belly-slides anywhere long or down, and swims far along a stream of water. It juggles its pebble, floats on its back in a little pond cracking a clam on its belly, lobs its pebble at pests, and sleeps floating, wrapped in kelp. With Yuzu the capybara about, it floats over and holds its paw, or naps on its back.",
   "body": {
     "kind": "art",

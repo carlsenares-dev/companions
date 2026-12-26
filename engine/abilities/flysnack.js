@@ -26,30 +26,30 @@ function flyProp(me, x, y) {
 }
 
 export default {
-  label: 'Catches a fly, the second time',
+  label: 'Catches fly',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
     plainLook(me);
     const dir = chance(0.5) ? 1 : -1, high = me.shapes.normal.bh, mid = { x: me.x, y: me.y - (high + 4) * s };
-    const fly = flyProp(me, me.x - dir * 34 * s, mid.y - 9 * s);
+    const fly = flyProp(me, me.x - dir * 32 * s, mid.y - 8 * s);
     // It goes to a point in a wobbly line, its eyes (the frog's) on it.
     const goes = async (x, y, ms) => {
       const from = { x: fly.x, y: fly.y };
       await animate(ms, g, t => {
         fly.x = lerp(from.x, x, t) + 1.5 * s * Math.sin(clockNow() / 60); fly.y = lerp(from.y, y, t) + 1.5 * s * Math.sin(clockNow() / 85);
-        p.eyes = fly.x < me.x - 5 * s ? 'left' : fly.x > me.x + 5 * s ? 'right' : 'up';
+        p.eyes = fly.x < me.x - 4 * s ? 'left' : fly.x > me.x + 4 * s ? 'right' : 'up';
       });
     };
-    const ahead = { x: me.x + dir * 19 * s, y: me.y - 10 * s };
+    const ahead = { x: me.x + dir * 17 * s, y: me.y - 8 * s };
     try {
-      await goes(me.x - dir * 12 * s, mid.y, 700);
+      await goes(me.x - dir * 10 * s, mid.y, 700);
       // Round and round its head.
       for (let n = 0; n < 2; n++) {
         await animate(850, g, t => {
           const a = Math.PI + t * Math.PI * 2;
-          fly.x = mid.x + dir * Math.cos(a) * 12 * s; fly.y = mid.y - Math.sin(t * Math.PI * 2) * 5 * s;
+          fly.x = mid.x + dir * Math.cos(a) * 10 * s; fly.y = mid.y - Math.sin(t * Math.PI * 2) * 5 * s;
           p.eyes = Math.abs(Math.cos(a)) < 0.4 ? 'up' : Math.cos(a) * dir > 0 ? 'right' : 'left';
         });
       }
@@ -82,7 +82,7 @@ export default {
       await gulp(g);
       plainLook(me);
       Object.assign(p, { variant: 'beam', eyes: 'closed' });
-      fx.star(me.x + 8 * s, me.y - (high + 1) * s, 450);
+      fx.star(me.x + 7 * s, me.y - (high + 1) * s, 450);
       await wait(700, g);
     } finally {
       props.delete(fly);

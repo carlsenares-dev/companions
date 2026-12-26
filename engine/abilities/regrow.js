@@ -18,11 +18,11 @@ import { crownOf, friendToDress, wearAWhile } from './wearawhile.js';
 const NEAR = 60;                 // a friend this close gets the old gill as a flower (its pixels)
 const WORN = 20000;              // ms the friend wears it
 // The gill on its own, lying: its root on the left. In its own colors, so its skins color it.
-const GILL = [[0, 0, '@g'], [1, -1, '@G'], [1, 0, '@g'], [1, 1, '@G'], [2, -1, '@o'], [2, 0, '@G'], [2, 1, '@o'], [3, 0, '@g'], [4, -1, '@o'], [4, 0, '@G'], [4, 1, '@o'], [5, 0, '@o']];
+const GILL = [[0, 0, '@g'], [1, 0, '@G'], [2, -1, '@o'], [2, 0, '@G'], [2, 1, '@o'], [3, 0, '@o']];
 const UP = GILL.map(([c, r, t]) => [r, -c, t]);   // standing up, worn like a flower
 
 export default {
-  label: 'Grows back a lost gill',
+  label: 'Grows back',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

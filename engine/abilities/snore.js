@@ -1,4 +1,4 @@
-// Snoring paper, the Recycle Bin's way of sleeping: it settles down with its eyes shut, and with
+// Snoring paper, a waste-paper basket's way of sleeping: it settles down with its eyes shut, and with
 // every snore a scrap of paper floats up out of its open top on the breath out and sinks back in
 // on the breath in. Waking with a start, it coughs the scrap out and away.
 //
@@ -7,6 +7,7 @@
 import { wait } from '../core.js';
 import { pulse } from '../companion.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { mouthOf, PAPER_BITS } from './burp.js';
@@ -32,6 +33,7 @@ export default {
         const m = mouthOf(me), up = lift(now), sway = Math.sin(now / 300) * up * 0.3;
         blit(SCRAP, m.x - me.s + sway * me.s, m.y + (1 - up) * me.s, me.s, now, null);
       };
+      changesBy(scrap, now => (lift(now) > 0 ? now : 0));
       naps.set(me, scrap);
       props.add(scrap);
     },

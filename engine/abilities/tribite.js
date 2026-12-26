@@ -15,7 +15,7 @@ const FRONT = 12;                // how far ahead of its middle the pest gets bi
 const SNAP = ['#FFFFFF', '#F2EEE6'];
 
 export default {
-  label: 'Bites with all three heads',
+  label: 'Triple bite',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'side', 'side', dir);

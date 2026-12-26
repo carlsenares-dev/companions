@@ -1,0 +1,258 @@
+// Who makes a snowball for the person (ball.js), and when: somebody who stands in the snow, has nothing else to do and may ("In the weather" among its
+// actions), and only where so much snow is drawn that everybody sees what it is made of. Twice there is a reason. When enough of it lies for the first time in a snowfall somebody makes one, wherever the pointer is, as soon as somebody can. And
+// while snow lies there is another one whenever the pointer comes to rest beside somebody, but none as long as a ball of the person's own lies on the page. The numbers are `offers` in snow.js.
+//
+// Where nobody stands in the snow when the first one is due, somebody goes up into it for that (goingup.js).
+//
+// It scoops up snow, hops for joy and holds the ball out beside the pointer, never under it. One without hands pushes it together beside its feet, and there it
+// lies. If somebody takes it, it hops for joy again: the ball is theirs. If nobody does within a while, that offer is over, and whoever made it has the ball for something else (endings.js): it never comes to lie anywhere. And if anything ends this
+// before, it is picked up, clicked or sent off, the ball bursts where it is.
+//
+// It is asked for as a companion rests (notice in engine/acts.js), so nobody is ever stopped in the middle of something for it. One that was hit makes its
+// ball here, too, and throws it back (throwback.js).
+import { env, tick, animate, lerp, pick, easeOut, isCurrent } from '../core.js';
+import { clockNow } from '../clock.js';
+import { hooks } from '../hooks.js';
+import { handPoint, spanOf, baseOf, bodyHere } from '../companion.js';
+import { can } from '../catalog.js';
+import { armOf, armsKind } from '../arms.js';
+import { speak } from '../speech.js';
+import { props } from '../stage.js';
+import { standHere, happyHop } from '../acts.js';
+import { pointerAt, calm, restingFor, distanceTo, clearOf, eyesOn } from '../pointer.js';
+import * as world from '../world.js';
+import { eyeOut } from './reactions.js';
+import { handless } from '../abilities/snowballfight.js';
+import { drops, makes, yardOn } from './fight.js';
+import { showsAt, snowFor, standsInIt } from './moves.js';
+
+const OUT = 300;                                         // how long it takes to hold it out (ms)
+
+// `ball`: ball.js. idle(): how long nobody has touched the computer, resting(): how long the person hasn't worked. hint(): whether "Throw it!" may be said.
+// goingUp: goingup.js. ends(g, ball, how): what becomes of one that nobody took (endings.js).
+export function createOffers({ kind, ball, cast, idle, resting = () => Infinity, hint, goingUp = null, ends = async () => {} }) {
+  const own = kind.offers, size = kind.ball.size, there = kind.noticing.there;
+  let frame = 0, at = 0, field = null, snowfall = null;
+  const asked = new WeakMap();                           // a companion -> the frame in which it last asked whether there is something: it rests
+  let turn = null;                                       // whose turn it is in this frame: { me, side, first, spot: where it goes up for it }
+  let climbs = 0, sought = -Infinity;                    // how many went up for the first one of this snowfall, and when somebody was looked for who could
+  let used = null, quiet = -Infinity, missed = 0;        // where the pointer was given one already, and until when that counts; when there is another one after one that nobody took, and how many those were since the last that somebody did
+  let first = null, enough = false, looked = -Infinity;  // the snowfall that had its first one; whether there is enough snow for that, looked for when
+  let hinted = null;                                     // the snowfall in which "Throw it!" was said
+  let maker = null, still = null, gifts = 0;             // whoever makes one or holds it out (their run's token); whoever does something else with one that nobody took; and how many were held out by now
+
+  const radius = () => size * env.S, boxOf = ({ x, y, r }) => { const R = (r + 1) * env.S; return { l: x - R, t: y - R, r: x + R, b: y + R }; };
+  // Nobody makes one, and none is held out, in the hand or on its way. (One that only lies there doesn't count here.)
+  const has = () => !!maker || (still !== null && isCurrent(still));
+  const nobodyHas = () => !maker && (ball.now()?.state ?? 'lying') === 'lying';
+  // Where a ball is beside it on that side: held out, and then on the ground. (`at`: where it stands, { ledge, x, y }.)
+  const standing = me => ({ ledge: baseOf(me.anchor), x: me.x, y: me.y });
+  function ballsAt(me, side, { x, y }) {
+    const R = radius(), ground = { x: x + side * ((me.shape.bw / 2 + 1) * me.s + R), y: y - R };
+    return [handless(me) ? ground : { x: x + side * (Math.abs(spanOf(me)[side > 0 ? 1 : 0]) * me.s + 0.5 * R), y: y - (me.shape.leg + me.shape.bh * 0.4) * me.s }, ground];
+  }
+  const groundX = (me, side) => ballsAt(me, side, me)[1].x;
+  // Whether it fits there both times, on the surface and the screen, and clear of the pointer, and there is snow to be seen to make it of.
+  function roomAt(me, side, p, at = standing(me)) {
+    const { ledge } = at, g = ledge.geom(), R = radius(), { body } = me.look?.design || me.design;
+    if (!g || !snowFor(me, side, at) || (!handless(me) && armsKind(body) === 'block' && armOf(body.arms, side > 0 ? 'R' : 'L').missing)) return false;
+    const balls = ballsAt(me, side, at), { x } = balls[1];
+    return x > g.x1 && x < g.x2 && balls.every(ball => ball.x >= R && ball.x <= env.W - R) && world.showsAt(ledge, x, g.y + 1) && !(p && balls.some(ball => Math.hypot(p.x - ball.x, p.y - ball.y) < R + own.clear * env.S));
+  }
+  // And whether it is in front of nobody else there, or so close that it nearly is.
+  function hidesNobody(me, side, at = standing(me)) {
+    const near = radius() + env.S, others = cast().filter(o => o !== me && !o.atHome && (o.bbox || o.anchor)).map(bodyHere);
+    return !ballsAt(me, side, at).some(({ x, y }) => others.some(({ l, r, t, b }) => x + near > l && x - near < r && y + near > t && y - near < b));
+  }
+  // The side for it, 0: neither. One where it hides nobody comes before the pointer's, and that before the other.
+  function sideFor(me, p) {
+    const to = (p ? Math.sign(p.x - me.x) : Math.sign(me.face)) || 1, sides = [to, -to].filter(side => roomAt(me, side, p));
+    return sides.find(side => hidesNobody(me, side)) ?? sides[0] ?? 0;
+  }
+  // Those who can have it beside them, { me, side }: only if none of them can without hiding somebody, any of them.
+  function whoFor(p, free) {
+    const all = free.map(me => ({ me, side: sideFor(me, p) })).filter(({ side }) => side), best = all.filter(({ me, side }) => hidesNobody(me, side));
+    return best.length ? best : all;
+  }
+  const nearestTo = (p, all) => all.reduce((a, b) => (distanceTo(b.me, p) < distanceTo(a.me, p) ? b : a));
+  const may = me => can(me, 'weather') && !me.evil && standsInIt(me) && (hooks.joins?.(me, null) ?? true);
+  // The pointer is beside this one (not on it: the person may be about to pick it up).
+  function beside(me, p) { const d = distanceTo(me, p); return d > clearOf(me) && d < own.near * me.s; }
+  // A pointer that could be given one: somebody there, not busy with it, and with none already. (One that lies somewhere is the person's: while they have that nobody makes them another.)
+  const wants = p => !!p?.hover && !used && at >= quiet && !!field && calm() && resting() >= own.free && restingFor() <= own.until && !has() && !ball.now();
+  const isNear = (it, p) => Math.hypot(it.x - p.x, it.y - p.y) <= own.away * env.S;
+  // Nobody took one: the next comes later each time.
+  function wasLeft() {
+    quiet = clockNow() + own.ignored[Math.min(missed++, own.ignored.length - 1)];
+    if (used) used.until = quiet;
+  }
+
+  // Whoever takes one gets the next as soon as the pointer rests beside somebody again.
+  function wasTaken() { used = null; quiet = -Infinity; missed = 0; }
+
+  // `began`: the snowfall that is on, or null.
+  function step(now, snow, began) {
+    if (began !== null && began !== snowfall) missed = climbs = 0;
+    frame++; at = now; field = snow; snowfall = began ?? snowfall; turn = null;
+    const p = pointerAt(), state = ball.now()?.state;
+    if (state === 'inHand') wasTaken();
+    if (used && (!p || !isNear(used, p) || at >= used.until)) used = null;
+    if (restingFor() >= own.rests && wants(p)) {
+      const all = whoFor(p, cast().filter(me => asked.get(me) === frame - 1 && beside(me, p) && may(me)));
+      if (all.length) turn = { ...nearestTo(p, all), first: false };
+    }
+    if (!turn && began !== null && first !== began) firstOne(p);
+  }
+  // The first one of a snowfall is for whoever is there, wherever the pointer is. Nobody can just now: then as soon as somebody can, as long as it snows. (The person has made one themselves: that was it.)
+  function firstOne(p) {
+    if (idle() >= there) return;                         // (nobody there to throw it: when they are back)
+    if (ball.now()) { first = snowfall; return; }
+    if (has() || resting() < own.free) return;           // (somebody at work: once they pause)
+    if (at - looked >= own.looksFor) { looked = at; enough = isEnough(); }
+    if (!enough) return;
+    const free = whoFor(p, cast().filter(me => asked.get(me) === frame - 1 && may(me)));
+    turn = free.length ? { ...(p ? nearestTo(p, free) : pick(free)), first: true } : goesUp(p);
+  }
+  // Nobody stands in it: one goes up for it, the nearest to the pointer that has a place beside that. (Looked for now and then only.)
+  function goesUp(p) {
+    if (!goingUp || climbs >= own.climbs || at - sought < 1000) return null;
+    sought = at;
+    const free = cast().filter(me => asked.get(me) === frame - 1 && can(me, 'weather') && !me.evil && !standsInIt(me) && (hooks.joins?.(me, null) ?? true));
+    if (p) free.sort((a, b) => distanceTo(a, p) - distanceTo(b, p));
+    // (There, too, not where the ball could only be in front of somebody, unless that is so everywhere.)
+    const clearAt = (me, at) => { const sides = [1, -1].filter(side => roomAt(me, side, p, at)); return !sides.length || sides.some(side => hidesNobody(me, side, at)); };
+    for (const me of free.slice(0, 2)) { const spot = goingUp.placeBeside(me, p, at => clearAt(me, at)); if (spot) return { me, first: true, spot }; }
+    return null;
+  }
+  // Whether so much lies on so many columns side by side anywhere.
+  function isEnough() {
+    for (const heap of field.heaps.values()) {
+      if (heap.goneAt != null) continue;
+      for (let c = 0, n = 0; c < heap.n; c++) { n = heap.show[c] && heap.h[c] >= own.deep ? n + 1 : 0; if (n >= own.columns) return true; }
+    }
+    return false;
+  }
+
+  // Asked by one that rests: its script, or null.
+  function notice(me) {
+    asked.set(me, frame);
+    if (turn?.me !== me) return null;
+    const { side, first: its, spot } = turn, now = snowfall, p = pointerAt();
+    turn = null;
+    // It didn't come to that: then somebody else makes the first one, and a pointer that still rests there gets another one after a while. (`bare`: only that there was no snow any more. That is no reason to wait.)
+    const never = (bare = false) => { if (its) { if (first === now) first = null; } else if (used?.until === Infinity) { used = null; if (!bare) quiet = clockNow() + own.ignored[0]; } };
+    if (its) first = now; else used = { x: p.x, y: p.y, until: Infinity };
+    const gives = (g, to) => holdOut(g, to, {
+      never,
+      // (The first one is for whoever is there: one that was held out somewhere else nobody has turned down.)
+      left: () => { const q = pointerAt(), has = ball.now(); if (!its || (q && has && isNear(has, q))) wasLeft(); },
+    });
+    if (!spot) return g => gives(g, side);
+    climbs++;
+    return async g => {
+      let there = false;
+      maker = g;
+      try { there = await goingUp.goesUp(g, spot); } finally { if (maker === g) maker = null; if (!there) never(); }
+      const to = there && nobodyHas() && resting() >= own.free ? sideFor(me, pointerAt()) : 0;
+      if (to) await gives(g, to); else if (there) never();
+    };
+  }
+  // One will come for the pointer if it goes on resting beside this one, so that it doesn't begin to play with it first.
+  const waits = me => { const p = pointerAt(); return wants(p) && beside(me, p) && may(me) && sideFor(me, p) !== 0; };
+
+  // Makes one and holds it out on that side; and if nobody takes it, it does something else with it. never(bare): it didn't come to that, `bare` where the snow for it was gone as it bent down. left(): nobody took it. throws({ arm, low, keeps, inHand,
+  // atFeet }): throws it first, once it has it in that arm's hand (inHand(): where that is), or beside its feet (`low`: it has no hands or is smaller than its ball; atFeet()); keeps(at):
+  // the ball is at at() from now on. Then it's held out only if that says so. (All of the offer is over before anything else begins, in the same moment: a ball is always there, and never two.)
+  async function holdOut(g, side, how) {
+    const its = await holds(g, side, how);
+    if (!its) return;
+    still = g;
+    try { await ends(g, its.ball, its); } finally { if (still === g) still = null; }
+  }
+  async function holds(g, side, { never = () => {}, left = wasLeft, throws = null }) {
+    const { me } = g, p = me.pose, arm = side > 0 ? 'armR' : 'armL', hand = side > 0 ? 'R' : 'L', bare = handless(me), offer = { g, r: 1, ready: false, at: null, taken: false }, yard = yardOn(baseOf(me.anchor));
+    let none = false, given = false, taken = false, kept = null, bubble = null;
+    const look = () => { const q = pointerAt(); if (q) eyesOn(me, q); else p.eyes = side > 0 ? 'right' : 'left'; };
+    // On the ground beside it (as deep in the snow as it will lie there), and at the end of the arm it holds out.
+    const ground = () => { const x = groundX(me, side); return { x, y: me.y - (offer.r + ball.seatOn(baseOf(me.anchor), x)) * env.S }; };
+    // (One that is smaller than its ball stands beside it, a little further off, so that what it says can be read.)
+    const tooSmall = () => me.bbox && me.y - me.bbox.t < 2 * offer.r * env.S;
+    const inHand = () => { const h = handPoint(me, hand), R = offer.r * env.S, y = Math.min(ground().y, h.y - 0.7 * R); return { x: besideEyes(h.x + side * 0.5 * R, y, R), y }; };
+    // Far enough out that it hides none of its eyes: a short arm right under a wide face would hold it there.
+    const besideEyes = (x, y, R) => {
+      const eye = eyeOut(me, side), off = eye ? Math.max(0, eye.top - y, y - eye.bottom) : R;
+      return off >= R ? x : side * Math.max(side * x, side * eye.x + Math.sqrt(R * R - off * off));
+    };
+    const atFeet = () => { const { x, y } = ground(); return { x: bare ? x : x + side * 0.5 * offer.r * env.S, y }; };
+    const held = () => (tooSmall() ? atFeet() : inHand());
+    // The ball is at at() from now on. (Where it was, once its surface is gone: this run is about to end.)
+    const keeps = at => { let was = at(); offer.at = () => (me.anchor ? was = at() : was); };
+    // From one of these places to another, in so many ms.
+    const goes = (from, to, ms, each = () => {}) => {
+      let part = 0;
+      keeps(() => { const a = from(), b = to(), k = easeOut(part); return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) }; });
+      return () => animate(ms, g, t => { part = t; each(t); });
+    };
+    maker = g;
+    standHere(me);
+    try {
+      const made = await makes(yard, { g, me, dir: side, bare, there: x => showsAt(yard.ledge, x) });
+      if (!made) { none = true; return null; }
+      offer.units = made.units;
+      const q = made.held(), small = 1.5 * me.s / env.S;
+      const out = goes(() => q, bare ? ground : held, OUT, t => { offer.r = lerp(small, size, t); });
+      offer.r = small;
+      if (!ball.offer(offer)) return null;
+      given = true; gifts++;
+      yard.balls.delete(made); props.delete(made);
+      if (!bare) p[arm] = 'hold';
+      look();
+      await out();
+      const thrown = !!throws && !await throws({ arm, low: bare || !!tooSmall(), keeps, inHand, atFeet });
+      if (!thrown && ball.offeredBy(g)) {
+        // Look what it has! (Before it can be taken: nobody could click on one that goes up and down.)
+        p.eyes = 'closed';
+        await happyHop(g, 1);
+        look();
+        offer.ready = true;
+        const until = clockNow() + own.holds, says = hint() && hinted !== snowfall;
+        if (says) { hinted = snowfall; bubble = await speak(g, 'Throw it!', { hint: true, clear: () => (ball.offeredBy(g) ? boxOf(ball.now()) : null) }); }
+        const quietAt = clockNow() + own.says;
+        while (clockNow() < until && ball.offeredBy(g) && can(me, 'weather')) {
+          look();
+          if (bubble && clockNow() >= quietAt) { const said = bubble; bubble = null; await said.close(); }
+          await tick(g);
+        }
+      }
+      // Nobody wants it now. (Once no click can come for it any more.)
+      offer.ready = false;
+      while (ball.offeredBy(g) && ball.open()) await tick(g);
+      if (bubble) { const said = bubble; bubble = null; await said.close(); }
+      taken = !ball.offeredBy(g);
+      if (!taken) {
+        if (!me.anchor) return null;
+        left();
+        kept = { ball: ball.gives(g), side, low: bare || !!tooSmall(), inHand };
+        return kept;
+      }
+      if (!thrown) wasTaken();
+      if (!(thrown || offer.taken) || !ball.now()) return null;      // (it is gone already: they have made another one, or there is no weather any more)
+      p[arm] = 'side'; p.eyes = 'closed';
+      await happyHop(g, 1);
+    } finally {
+      for (const one of yard.balls) drops(yard, one, { power: 0.4 });      // (it hasn't come to be the page's one yet: its snow is where it was)
+      if (yard.loose) yard.puts(yard.loose.at().x, yard.loose.units);
+      if (bubble) props.delete(bubble);
+      if (!given) never(none); else if (ball.offeredBy(g)) left();
+      ball.leave(g);
+      if (maker === g) maker = null;
+      if (!kept) {                                       // (else it still has that arm out)
+        Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', eyes: 'center', grip: null, blink: false });
+        Object.assign(me, { rot: 0, jump: 0 });
+      }
+    }
+    return null;
+  }
+
+  return { step, notice, waits, nobodyHas, makes: me => maker?.me === me, has, held: () => gifts, sideFor, holdOut };
+}

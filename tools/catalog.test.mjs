@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { live, designs, WINDOW } from './lib/live.mjs';
-import { ACTIONS, can, ownTravel, ownIdle } from '../engine/catalog.js';
+import { ACTIONS, ALWAYS, can, ownTravel, ownIdle } from '../engine/catalog.js';
 
 const { travelTo } = await import('../engine/travel.js');
 const { discoverLedges } = await import('../engine/world.js');
@@ -17,7 +17,7 @@ test('whether a companion does something can be asked of any of them', () => {
 });
 
 test('the code only asks about actions there are', () => {
-  const known = new Set([...ACTIONS.map(a => a.id), ...own]), unknown = [];
+  const known = new Set([...[...ACTIONS, ...ALWAYS].map(a => a.id), ...own]), unknown = [];
   let asked = 0;
   for (const folder of ['engine', 'engine/abilities', 'runtime']) {
     for (const file of readdirSync(new URL(`../${folder}/`, import.meta.url)).filter(name => name.endsWith('.js'))) {

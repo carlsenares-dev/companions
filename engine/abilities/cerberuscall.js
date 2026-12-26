@@ -7,7 +7,7 @@
 // as a prop, wearing the skin of the one on screen if it's there. callUp() brings one up for other
 // moves too (Hades's idle: Cerberus at his feet).
 
-import { wait, animate, lerp, clamp, rand, pick, isCurrent, easeOut, easeInOut } from '../core.js';
+import { wait, animate, lerp, clamp, rand, pick, isCurrent, paced, easeOut, easeInOut } from '../core.js';
 import { cast, makeCompanion, drawCompanion, morph, setShape, pulse, scaleOf } from '../companion.js';
 import { arrive, baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -39,8 +39,8 @@ export function puppet(g, design, s, look = null) {
 
 // Up out of a crack in the earth at x on `ledge` (beside `me`), facing `face`: the ground cracks,
 // glows, and the hound bursts out in a leap. Returns the puppet, standing there; null if there's
-// no Cerberus.
-export async function callUp(g, ledge, x, face) {
+// no Cerberus. (pace: 0.6 takes 0.6 of the time, here and in sendBack.)
+export async function callUp(g, ledge, x, face, pace = 1) {
   const me = g.me, design = cerberusDesign();
   if (!design || !ledge?.geom()) return null;
   const here = cast.find(o => o.design.id === 'cerberus');
@@ -54,7 +54,7 @@ export async function callUp(g, ledge, x, face) {
   pup.crack = crack;
   try {
     // The ground cracks open and glows...
-    await animate(520, g, t => { crack.open = easeOut(t); if (Math.random() < 0.5) fx.emit({ kind: 'square', x: x + rand(-8, 8) * s, y: q.y - s, vx: rand(-3, 3) * s, vy: -rand(4, 10) * s, g: 40 * s,
+    await animate(520 * pace, g, t => { crack.open = easeOut(t); if (Math.random() < 0.5) fx.emit({ kind: 'square', x: x + rand(-8, 8) * s, y: q.y - s, vx: rand(-3, 3) * s, vy: -rand(4, 10) * s, g: 40 * s,
       life: rand(300, 500), size: rand(0.5, 0.9), color: pick(['#8C7B6B', '#6E5F51', '#A89584']), fade: 1 }); });
     // ...and out it bursts in a leap, in a burst of fire.
     const fire = fireOf(c);
@@ -62,7 +62,7 @@ export async function callUp(g, ledge, x, face) {
     fx.burst(x, q.y - s, s, ['#8C7B6B', '#6E5F51', '#A89584', '#C4B9AA'], 12, 13, 50, 520);
     c.alpha = 1; c.moving = true;
     Object.assign(c.pose, { legs: 'walk', stride: 1.2 });
-    await animate(480, g, t => {
+    await animate(480 * pace, g, t => {
       c.sink = clamp(1 - t * 2.2, 0, 1);
       c.jump = 18 * s * Math.sin(Math.PI * t);
       c.rot = face * lerp(-0.35, 0.2, t);
@@ -78,14 +78,14 @@ export async function callUp(g, ledge, x, face) {
 }
 
 // Back down into the crack it came out of (at x), in a leap, and the crack closes after it.
-export async function sendBack(g, pup, x) {
+export async function sendBack(g, pup, x, pace = 1) {
   const c = pup.c, s = c.s, crack = pup.crack, face = Math.sign(x - c.x) || c.face, x0 = c.x, fire = fireOf(c);
   try {
     setShape(c, 'side', 'side', face);
-    await wait(260, g);
+    await wait(260 * pace, g);
     c.moving = true;
     Object.assign(c.pose, { legs: 'walk', stride: 1.2 });
-    await animate(520, g, t => {
+    await animate(520 * pace, g, t => {
       c.x = lerp(x0, x, t);
       c.jump = 14 * s * Math.sin(Math.PI * Math.min(1, t * 1.15));
       c.sink = clamp((t - 0.7) / 0.3, 0, 1);
@@ -93,7 +93,7 @@ export async function sendBack(g, pup, x) {
     });
     fx.burst(x, c.y - 2 * s, s, fire.slice(0, 4), 16, 13, -10, 480);
     c.alpha = 0;
-    if (crack) await animate(420, g, t => { crack.open = 1 - easeInOut(t); });
+    if (crack) await animate(420 * pace, g, t => { crack.open = 1 - easeInOut(t); });
   } finally {
     pup.remove();
     if (crack) props.delete(crack);
@@ -104,24 +104,28 @@ export default {
   label: 'Cerberus',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
-    // It comes up beyond the pest, facing back at it (and its master).
+    const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
+    // It comes up beyond the pest, facing back at it (and its master). (In a duel before the other, and out of its leap
+    // right at it: nobody waits there for it to bark.)
     const ledge = ledgeOf(mite) || (me.anchor ? baseOf(me.anchor) : null);
-    const at = onSurfaceOf(mite, mite.x + dir * 20 * s, 12 * s);
-    const pup = await callUp(g, ledge, at, Math.sign(mite.x - at) || -dir);
+    const at = onSurfaceOf(mite, mite.x + (duel ? -18 : 20) * dir * s, 12 * s);
+    const pup = await callUp(g, ledge, at, Math.sign(mite.x - at) || -dir, duel ? 0.65 : 1);
     if (!pup) return;
     const { c, gC } = pup;
     try {
-      // A bark from all three heads, and at it.
-      const heads = headsOf(c);
-      try {
-        for (const [i, h] of heads.st.entries()) { h.open = 1; barkLines(c, i, c.face); }
-        await wait(260, g);
-      } finally { heads.done(); }
-      await wait(120, g);
-      await hellhound.attack(gC, mite);
+      if (duel) await hellhound.attack(paced(gC, () => (mite.alive ? 0.6 : 0.35)), mite);
+      else {
+        // A bark from all three heads, and at it.
+        const heads = headsOf(c);
+        try {
+          for (const [i, h] of heads.st.entries()) { h.open = 1; barkLines(c, i, c.face); }
+          await wait(260, g);
+        } finally { heads.done(); }
+        await wait(120, g);
+        await hellhound.attack(gC, mite);
+      }
       // Back into its crack it goes.
-      await sendBack(g, pup, at);
+      await sendBack(g, pup, at, duel ? 0.4 : 1);
     } finally { pup.remove(); if (pup.crack) props.delete(pup.crack); }
   },
 };

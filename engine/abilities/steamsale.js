@@ -7,7 +7,7 @@ import { clientCard } from './steamparts.js';
 import { popIn } from './badge.js';
 
 export default {
-  label: 'Finds a sale',
+  label: 'Finds sale',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

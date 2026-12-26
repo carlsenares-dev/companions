@@ -44,7 +44,7 @@ function butterfly(me, colors) {
 }
 
 export default {
-  label: 'Oops: a butterfly turns to stone',
+  label: 'Stone butterfly',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, side = pick([-1, 1]);
     if (me.anchor?.rest === 'lean') return;                // (not while leaning on a wall)
@@ -53,8 +53,8 @@ export default {
     try {
       // It flutters in and lands on her snakes.
       b = butterfly(me, pick(WINGS));
-      const top = () => ({ x: me.x + side * s, y: (me.bbox ? me.bbox.t : me.y - 21 * s) - 1 * s });
-      const x0 = me.x + side * 40 * s, y0 = me.y - 30 * s;
+      const top = () => ({ x: me.x + side * s, y: (me.bbox ? me.bbox.t : me.y - 16 * s) - 1 * s });
+      const x0 = me.x + side * 40 * s, y0 = me.y - 25 * s;
       p.eyes = side > 0 ? 'right' : 'left';
       await animate(1800, g, t => {
         const q = top(), k = easeInOut(t);

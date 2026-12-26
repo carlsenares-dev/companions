@@ -31,7 +31,7 @@ function thoughtProp(me) {
       px.push([c, r, r === h - 1 || (r === h - 2 && (c === 0 || c === w - 1)) ? RIM : PAPER]);
     }
     px.push([-1, h + 1, PAPER], [0, h + 1, PAPER], [-1, h + 2, RIM], [0, h + 2, RIM], [-3, h + 4, PAPER]);
-    const x = Math.min(me.x + 5 * s, env.W - (w + 1) * s), y = Math.max(s, me.y - me.jump - (17 + h) * s);
+    const x = Math.min(me.x + 4 * s, env.W - (w + 1) * s), y = Math.max(s, me.y - me.jump - (14 + h) * s);
     blit(px, x, y, s, now, null);
     if (bubble.idea) blit(PICTURES[bubble.idea].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c + 2, r + 2, '@' + ch]]))), x, y, s, now, me.look);
     else [3, 6, 9].forEach((c, i) => blit([[c, 5, i === Math.floor(now / 200) % 3 ? '#4A403A' : '#BDB2A7']], x, y, s, now, null));
@@ -62,7 +62,7 @@ async function comeUndone(g) {
 }
 
 export default {
-  label: 'Folds itself into something else',
+  label: 'New shape',
   fall: g => comeUndone(g),
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
@@ -85,15 +85,15 @@ export default {
       await sway(500);
       bubble.idea = next;
       pulse(me, 'stretch');
-      fx.star(me.x + 11 * s, me.y - 27 * s, 420);
+      fx.star(me.x + 10 * s, me.y - 24 * s, 420);
       await wait(800, g);
       props.delete(bubble); bubble = null;
       me.rot = 0;
       await foldUp(g, next, { open: true, ms: SLOW });
       // Done, and pleased with it.
       p.eyes = 'closed';
-      fx.star(me.x - 7 * s, me.y - 14 * s, 420);
-      fx.star(me.x + 8 * s, me.y - 9 * s, 520);
+      fx.star(me.x - 6 * s, me.y - 11 * s, 420);
+      fx.star(me.x + 7 * s, me.y - 7 * s, 520);
       await animate(280, g, t => { me.jump = 3 * s * easeInOut(Math.sin(Math.PI * t)); });
       await wait(400, g);
     } finally {

@@ -11,7 +11,7 @@ import { env, wait, animate, lerp, rand, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { activityOf } from '../activity.js';
-import { duelOn } from '../fights.js';
+import { duelOn } from '../duel.js';
 import { bringClothes } from '../outfits.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
@@ -286,7 +286,7 @@ function roomFor(me) {
 
 const rested = new WeakMap();                     // until when it isn't hungry
 export default {
-  label: 'Goes for the cake in armor from the kitchen',
+  label: 'Kitchen armor',
   async idle(g) {
     const me = g.me, asked = !me.idle, now = clockNow();
     if (duelOn()?.f.has(me)) return;

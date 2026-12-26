@@ -12,10 +12,10 @@ import { tuckIn, comeOut } from './snailshell.js';
 
 const FALL = 300;                    // how fast it falls, its pixels per second per second
 const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
-const ROLL = 7;                      // how far it rolls on after the bounce, its pixels
+const ROLL = 6;                      // how far it rolls on after the bounce, its pixels
 
 export default {
-  label: 'Drops down in its shell',
+  label: 'Shell drop',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

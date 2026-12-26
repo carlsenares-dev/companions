@@ -31,7 +31,7 @@ function drawSun(x, y, s, low, now, k) {
 }
 
 export default {
-  label: 'A day as a shadow',
+  label: 'Day goes by',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, { bw, bh } = me.shapes.normal;
     standHere(me);

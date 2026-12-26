@@ -96,7 +96,7 @@ async function tryOut(g) {
 }
 
 export default {
-  label: 'Licks and says boo',
+  label: 'Surprise lick',
   async idle(g) {
     // A friend only now and then (less often, or never, as the screen's pace for getting together
     // says); asked to (Show me), whenever there's one.

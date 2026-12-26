@@ -4,7 +4,8 @@
 // coarser and blink out one by one, and it's gone.
 //
 // In a duel it fights up close ("range": "near") and picks among the three: the flicked pixels still
-// land from afar (reach), and the mosaic is its big one (it costs the other two hits).
+// land from afar (reach), and the mosaic is its big one (it costs the other two hits): the other itself turns into
+// coarse pixels where it stands, coarser and coarser, until they burst off it.
 
 import { env, wait, animate, lerp, clamp, hash, weighted } from '../core.js';
 import { pointOf } from '../companion.js';
@@ -14,6 +15,7 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, wobble, turn, arcHeight } from './bounce.js';
+import { handful, pixelateOther } from './pixelduel.js';
 
 const FAR = 20;                  // a pest further off than this (its pixels) is far
 const AFAR = 64;                 // how far apart its flicked pixels still land in a duel (screen-size pixels)
@@ -28,7 +30,7 @@ function stayHere(me, base) {
 // Up close: down it squashes, springs over onto the pest and lands on it flat as a pancake. A bug is
 // squashed (in a duel the other is knocked back), and it springs back off and wobbles into shape.
 const squashFlat = {
-  label: 'Squashes it flat',
+  label: 'Squash',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();
@@ -75,15 +77,19 @@ const squashFlat = {
   },
 };
 
-// A pixel in flight, drawn in front of everyone: a square of `color` at (x, y), `s` big.
+// A pixel in flight, drawn in front of everyone: a square of `color` at (x, y), `s` big (a big one is lit from above).
 function pixelProp(me) {
   const pixels = [];
   const prop = { kind: 'flickedPixels', owner: me, pixels, drawFront(now) {
     const ctx = env.ctx;
     for (const q of pixels) {
       if (!q.flying) continue;
+      const x = Math.round(q.x - q.s / 2), y = Math.round(q.y - q.s / 2), e = me.s;
       ctx.fillStyle = q.color(now);
-      ctx.fillRect(Math.round(q.x - q.s / 2), Math.round(q.y - q.s / 2), q.s, q.s);
+      ctx.fillRect(x, y, q.s, q.s);
+      if (q.s < 3 * e) continue;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; ctx.fillRect(x, y, q.s, e);
+      ctx.fillStyle = 'rgba(0, 20, 60, 0.28)'; ctx.fillRect(x, y + q.s - e, q.s, e);
     }
   } };
   props.add(prop);
@@ -93,7 +99,7 @@ function pixelProp(me) {
 // From afar: three of its pixels, flicked off its top corner one after another, each in a little
 // arc at the pest; the last one knocks it over.
 const flick = {
-  label: 'Flicks pixels at it',
+  label: 'Pixel shots',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
@@ -103,7 +109,8 @@ const flick = {
     try {
       squish(me, 1);
       await wait(200, g);
-      for (let k = 0; k < 3; k++) {
+      if (mite.foe) await handful(g, mite, shots, () => pointOf(me, [corner, 1]));
+      else for (let k = 0; k < 3; k++) {
         const from = pointOf(me, [corner, 1]), shot = { x: from.x, y: from.y, s, color, flying: true };
         shots.pixels.push(shot);
         squish(me, -1);
@@ -137,8 +144,7 @@ const flick = {
 };
 
 // The big one: its eyes go wide and the pest pixelates. A coarse mosaic of the pest's own colors
-// covers it, the blocks jitter and grow coarser, and blink out one by one; the pest is gone with them
-// (in a duel the other takes a hard blow and pops back).
+// covers it, the blocks jitter and grow coarser, and blink out one by one; the pest is gone with them.
 function mosaicProp(me, at, cols, rows, colors) {
   const prop = { kind: 'mosaic', owner: me, k: 0, gone: 0, drawFront(now) {
     const ctx = env.ctx, base = ctx.globalAlpha, s = me.s, size = Math.round(lerp(2, 3, prop.k)) * s;
@@ -157,11 +163,12 @@ function mosaicProp(me, at, cols, rows, colors) {
 }
 
 const pixelate = {
-  label: 'Pixelates it',
+  label: 'Pixelate',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
+    if (mite.foe) { await pixelateOther(g, mite); return; }
     await miteTo(g, mite, me.x + dir * 16 * s, 500);
     let mosaic = null;
     try {
@@ -170,21 +177,17 @@ const pixelate = {
       squish(me, 1);
       await wait(260, g);
       squish(me, -1);
-      // The mosaic: over the pest (or the other companion), in its colors.
-      const foe = mite.foe, b = foe?.bbox;
-      const at = () => (foe && foe.bbox ? { x: (foe.bbox.l + foe.bbox.r) / 2, y: (foe.bbox.t + foe.bbox.b) / 2 } : { x: mite.x, y: mite.y - 2 * mite.s });
-      const cols = b ? clamp(Math.round((b.r - b.l) / (2 * s)), 3, 8) : 4, rows = b ? clamp(Math.round((b.b - b.t) / (2 * s)), 3, 9) : 3;
-      mosaic = mosaicProp(me, at, cols, rows, mite.colors);
+      // The mosaic: over the pest, in its colors.
+      const at = () => ({ x: mite.x, y: mite.y - 2 * mite.s });
+      mosaic = mosaicProp(me, at, 4, 3, mite.colors);
       await wait(200, g);
-      // The pest is all mosaic now: gone. (In a duel: the blow.)
-      if (foe) mite.hit = 1;
-      else { mite.alive = false; props.delete(mite); }
+      // The pest is all mosaic now: gone.
+      mite.alive = false; props.delete(mite);
       squish(me, 0);
       await animate(420, g, t => { mosaic.k = t; });
       // The blocks blink out one by one.
       await animate(520, g, t => { mosaic.gone = t; });
       fx.burst(at().x, at().y, s, SPARK, 8, 8, 0, 300);
-      if (foe) mite.hit = 0;
       p.eyes = 'center';
       await wait(300, g);
     } finally {
@@ -203,7 +206,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Squashes, flicks pixels, pixelates',
+  label: 'Pixel attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

@@ -20,7 +20,7 @@ const LIFT = 12;           // how high the vine lifts it, its pixels over the gr
 const TOSS = 22;           // how far off it's tossed, its pixels
 
 export default {
-  label: 'Vines that wrap and toss',
+  label: 'Vine throw',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, colors = bloomOf(me), winter = seasonOf(me) === 'winter';

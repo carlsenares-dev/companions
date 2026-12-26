@@ -23,16 +23,16 @@ export const brew = me => { const c = ink(me, 'c'), K = ink(me, 'K'), k = ink(me
 export const steamInks = me => [ink(me, 's'), ink(me, 't')];
 
 // The middle of the drink on screen, turned with the mug.
-export const brim = me => bodyPoint(me, [(me.shape.bw - 1) / 2, 2]);
+export const brim = me => bodyPoint(me, [(me.shape.bw - 1) / 2, 1]);
 
 // A drop hops up out of it and falls back in (dir: which way it leans, 0 none).
 export function hopDrop(me, dir = 0, high = 5) {
   const s = me.s, at = brim(me), g = 90 * s, vy = -Math.sqrt(2 * g * high * s);
-  fx.emit({ kind: 'square', x: at.x + rand(-2, 2) * s - dir * s, y: at.y, vx: dir * 3 * s, vy, g, life: (-2 * vy / g) * 1000, size: 0.9, color: pick([ink(me, 'K'), ink(me, 'c')]), fade: 1 });
+  fx.emit({ kind: 'square', x: at.x + rand(-1.5, 1.5) * s - dir * s, y: at.y, vx: dir * 3 * s, vy, g, life: (-2 * vy / g) * 1000, size: 0.9, color: pick([ink(me, 'K'), ink(me, 'c')]), fade: 1 });
 }
 
 // Puffs of steam off the drink, n of them, rising and thinning.
-export function puffs(me, n = 4, { spread = 4, rise = 9 } = {}) {
+export function puffs(me, n = 4, { spread = 3, rise = 8 } = {}) {
   const s = me.s, at = brim(me), inks = steamInks(me);
   for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: at.x + rand(-spread, spread) * s, y: at.y - rand(0, 2) * s, vx: rand(-1.5, 1.5) * s, vy: -rand(0.6, 1) * rise * s,
     life: rand(700, 1200), size: rand(1, 1.7), color: pick(inks), wobble: true, shrink: true, fade: 0.7 });

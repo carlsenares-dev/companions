@@ -16,7 +16,7 @@ const BONE = ['B.....B', 'BbbbbbB', 'B.....B'].flatMap((row, r) => [...row].flat
 const CRUMBS = ['#F2EEE2', '#C9C2B0', '#E0D8C4'];
 
 export default {
-  label: 'Its heads squabble over a bone',
+  label: 'Bone fight',
   async idle(g) {
     const me = g.me, s = me.s, dir = chance(0.5) ? 1 : -1;
     if (me.anchor?.rest !== 'stand') return;

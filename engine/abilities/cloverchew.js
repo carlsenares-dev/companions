@@ -35,7 +35,7 @@ function sprigProp(me, lucky, side) {
 }
 
 export default {
-  label: 'Chews a clover',
+  label: 'Eats clover',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, lucky = chance(0.2), face = chance(0.5) ? 1 : -1;
     standHere(me);
@@ -72,9 +72,9 @@ export default {
       await wait(420, g);
       if (lucky) {
         p.eyes = 'wide';
-        fx.burst(me.x, me.y - 12 * s, s, ['#FFFFFF', ...GOLD], 16, 12, 6, 620);
+        fx.burst(me.x, me.y - 9 * s, s, ['#FFFFFF', ...GOLD], 16, 12, 6, 620);
         await happyHop(g, 2);
-      } else fx.heart(me.x, me.y - 20 * s, s);
+      } else fx.heart(me.x, me.y - (me.shapes.normal.bh + 4) * s, s);
       await wait(420, g);
     } finally {
       if (sprig) props.delete(sprig);

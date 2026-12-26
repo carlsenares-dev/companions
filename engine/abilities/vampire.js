@@ -13,7 +13,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Cape swirl and a little nibble',
+  label: 'Vampire attacks',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),   // (each on its own on its moves sheet)
   async attack(g, mite) {

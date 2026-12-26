@@ -26,7 +26,7 @@ const EVERY = 120000;            // ms between snacks at the most
 const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
 
 export default {
-  label: 'Shares a snack with its friend',
+  label: 'Shares snack',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['hamster', 'hedgehog'],
   async idle(g) {

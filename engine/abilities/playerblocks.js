@@ -20,6 +20,7 @@ import { mainColors } from '../maincolors.js';
 import { props } from '../stage.js';
 import { surfaceBelow } from '../world.js';
 import { evilLook } from '../skins.js';
+import { inkAt } from '../ink.js';
 import { PLANS } from '../plans.js';
 import * as fx from '../particles.js';
 import { useGift, putBack } from './playergift.js';
@@ -45,13 +46,13 @@ export function ownColor(me, part, n = 0) {
   return k ? look.color('@' + k, n * 3, part === 'main' ? 0 : 2, clockNow()) : PALE[part];
 }
 
-// Its shirt, row by row in its palette's letters: the body from under the head (where the arms are)
+// Its shirt, row by row in its palette's letters, each with its paint (ink.js): the body from under the head (where the arms are)
 // down to the legs. Nothing for a body that isn't drawn like that.
 const shirts = new WeakMap();
 function shirtOf(design) {
   if (!shirts.has(design)) {
     const { art, arms, palette } = design.body, rows = art && arms?.row > 0 ? art.slice(arms.row) : [];
-    shirts.set(design, rows.map(row => [...row].filter(k => palette[k])).filter(row => row.length > 3));
+    shirts.set(design, rows.map((row, r) => [...row].map((k, c) => [k, inkAt(design.body, 'front', c, arms.row + r)]).filter(([k]) => palette[k])).filter(row => row.length > 3));
   }
   return shirts.get(design);
 }
@@ -84,9 +85,9 @@ const DRAWN = {
     const main = ownColor(me, 'main', n), list = plump(w, h, main), look = lookOf(me), shirt = shirtOf(look.design || me.design), now = clockNow();
     const from = n % 2 ? 5 : 1, tall = shirt.length;
     for (let r = 1; tall && r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
-      const row = shirt[Math.min(tall - 1, Math.round((r - 1) * (tall - 1) / Math.max(1, h - 3)))], k = row[(c + from) % row.length];
+      const row = shirt[Math.min(tall - 1, Math.round((r - 1) * (tall - 1) / Math.max(1, h - 3)))], [k, ink] = row[(c + from) % row.length];
       const over = c < w - 2 || r < h - 2 ? 2 : 1;             // (each reaches under the next, so no seams show when it's turned)
-      if (k) list.push([c, r, over, over, look.color('@' + k, c + n * 3, r, now)]);
+      list.push([c, r, over, over, look.color('@' + k, c + n * 3, r, now, ink)]);
     }
     return [...list, ...corded(w, h, cordOf(main))];
   },

@@ -6,22 +6,16 @@
   "body": {
     "kind": "art",
     "art": [
-      ".....LLLLLLVVV..",
-      "....HLLLLLLLVVV.",
-      "...HHLLLLLLLVVVV",
-      "...HLLLLLLLLVVVV",
-      "...HLLLLLLLVVVVV",
-      "...HMMMMMPPPVVV.",
-      "...MMMMMMPPPPPPP",
-      ".TTTTTTTtMPPPPPP",
-      "TWTTTTTWtMPPPPPP",
-      "TWTTTTTWtMPPPPPP",
-      "tWttWttWdBBBBBBB",
-      "tWtWtWtWdBBBBBBB",
-      "ttWWtWWtdBBBBBBB",
-      "tttWtWttdBBBBBBB",
-      ".tdddddd.ddDDDD.",
-      ".....DDDDDDDDD.."
+      "...LLLLVVV..",
+      "..HLLLLLVVV.",
+      "..HLLLLVVVVV",
+      "..MMMMPPPVV.",
+      "TTTTTTTtPPPP",
+      "TWTTTWTdPPPP",
+      "TWTWTWTdBBBB",
+      "TWTWTWTdBBBB",
+      "tTWtWTtdBBBB",
+      "tttttttdDDD."
     ],
     "palette": {
       "H": "#83E2F5",
@@ -38,124 +32,44 @@
       "F": "#FFFFFF"
     },
     "main": "M",
-    "keep": [
-      "W",
-      "F"
-    ],
-    "eyes": {
-      "style": "pupil",
-      "at": [
-        [
-          6,
-          2
-        ],
-        [
-          11,
-          2
-        ]
-      ]
-    },
-    "arms": {
-      "style": "block",
-      "row": 10,
-      "width": 1,
-      "length": 4,
-      "sleeve": 1,
-      "color": "#31558B",
-      "hand": "#4975A5"
-    },
-    "legs": {
-      "style": "block",
-      "cols": [
-        5,
-        11
-      ],
-      "width": 1,
-      "length": 2,
-      "color": "#31558B",
-      "foot": "#23436F",
-      "footRows": 1
-    },
-    "head": {
-      "cols": [
-        4,
-        14
-      ],
-      "top": 0
-    },
-    "clothesRow": 10,
+    "keep": ["W", "F"],
+    "eyes": { "style": "pupil", "at": [[4, 1], [8, 1]] },
+    "arms": { "style": "block", "row": 6, "width": 1, "length": 3, "sleeve": 1, "color": "#31558B", "hand": "#4975A5" },
+    "legs": { "style": "block", "cols": [4, 9], "width": 1, "length": 1, "color": "#31558B" },
+    "head": { "cols": [2, 10], "top": 0 },
+    "clothesRow": 7,
     "side": {
       "art": [
-        "...LLLLVV..",
-        "..HLLLLVVV.",
-        ".HHLLLLVVVV",
-        ".HLLLLLVVVV",
-        ".HLLLLVVVVV",
-        ".HMMMPPVVV.",
-        ".MMMMPPPPPP",
-        ".MMTTTTTTt.",
-        ".MMTWTTTWt.",
-        ".MMTWTTTWt.",
-        ".BBtWtWtWd.",
-        ".BBttWWWtd.",
-        ".BBttWtWtd.",
-        ".BBtdddddd.",
-        "..DDDDDDD..",
-        "...DDDDD..."
+        "..LLLVVV.",
+        ".HLLLLVVV",
+        ".HLLLVVVV",
+        ".MMMPPPV.",
+        "MMTTTTTTt",
+        "MMTWTTTWd",
+        "BBTWTWTWd",
+        "BBTWTWTWd",
+        "BBtTWtWTd",
+        ".DDttttd."
       ],
-      "eyes": [
-        [
-          7,
-          2
-        ]
-      ],
-      "legs": [
-        4,
-        7
-      ],
-      "armCol": 7,
-      "armRow": 10,
-      "head": {
-        "cols": [
-          2,
-          9
-        ],
-        "top": 0
-      },
-      "back": {
-        "col": 1,
-        "rows": [
-          4,
-          13
-        ]
-      }
-    }
+      "eyes": [[6, 1]],
+      "legs": [2, 6],
+      "armRow": 6,
+      "armCol": 8,
+      "head": { "cols": [1, 8], "top": 0 },
+      "back": { "col": 0, "rows": [1, 8] }
+    },
+    "fit": "careful"
   },
   "moves": {
     "walk": "patter",
     "pace": 1.1,
-    "travel": [
-      "wordbreak"
-    ],
+    "travel": ["wordbreak"],
     "attack": "wordspell",
     "sleep": "wordnap",
-    "idle": [
-      "wordtype",
-      "wordart",
-      "wordformat",
-      "wordclippy"
-    ]
+    "idle": ["wordtype", "wordart", "wordformat", "wordclippy"]
   },
-  "outfits": [
-    "head",
-    "body"
-  ],
-  "evil": {
-    "eyes": {
-      "white": "#FFD9DD",
-      "iris": "#F01838"
-    }
-  },
+  "outfits": ["head", "body"],
+  "evil": { "eyes": { "white": "#FFD9DD", "iris": "#F01838" } },
   "skins": {
     "classic": {
       "label": "Classic (2019)",
@@ -173,41 +87,29 @@
       },
       "body": {
         "art": [
-          "....LLLLLLLLLLL.",
-          "...LLLLLLLLLLLLL",
-          "...LLLLLLLLLLLLL",
-          "...LLLLLLLLLLLLL",
-          "...MMMMMMMMMMMMM",
-          ".TTTTTTTtMMMMMMM",
-          "TWTTTTTWtMMMMMMM",
-          "TWTTTTTWtMMMMMMM",
-          "tWttWttWdBBBBBBB",
-          "tWtWtWtWdBBBBBBB",
-          "ttWWtWWtdBBBBBBB",
-          "tttWtWttdBBBBBBB",
-          ".tdddddd.DDDDDDD",
-          "...DDDDDDDDDDDDD",
-          "...DDDDDDDDDDDDD",
-          "....DDDDDDDDDDD."
+          "..LLLLLLLLL.",
+          "..LLLLLLLLLL",
+          "..LLLLLLLLLL",
+          "..MMMMMMMMMM",
+          "TTTTTTTtMMMM",
+          "TWTTTWTdMMMM",
+          "TWTWTWTdBBBB",
+          "TWTWTWTdBBBB",
+          "tTWtWTtdBBBB",
+          "tttttttdDDD."
         ],
         "side": {
           "art": [
-            "..LLLLLLLL.",
-            ".LLLLLLLLLL",
-            ".LLLLLLLLLL",
-            ".LLLLLLLLLL",
-            ".MMMMMMMMMM",
-            ".MMTTTTTTt.",
-            ".MMTWTTTWt.",
-            ".MMTWTTTWt.",
-            ".BBtWtWtWd.",
-            ".BBttWWWtd.",
-            ".BBttWtWtd.",
-            ".BBttWtWtd.",
-            ".DDtdddddd.",
-            ".DDDDDDDDD.",
-            ".DDDDDDDDD.",
-            "..DDDDDDD.."
+            ".LLLLLLL.",
+            "LLLLLLLLL",
+            "LLLLLLLLL",
+            "MMMMMMMMM",
+            "MMTTTTTTt",
+            "MMTWTTTWd",
+            "BBTWTWTWd",
+            "BBTWTWTWd",
+            "BBtTWtWTd",
+            ".DDttttd."
           ]
         }
       }
@@ -227,92 +129,40 @@
         "d": "#1B3975"
       },
       "body": {
-        "head": { "cols": [1, 8], "top": 0 },
+        "head": { "cols": [0, 6], "top": 0 },
         "art": [
-          "...TTTTTT.......",
-          "..TTTTTTTLLLLLL.",
-          ".TTTTTTTTLLLLLLL",
-          "TTTTTTTTTLLLLLLL",
-          "TTTTTTTTTLLTTTTL",
-          "TWTTTTTWTLLLLLLL",
-          "TWTTTTTWTLLTTTTL",
-          "TWttWttWTLLLLLLL",
-          "TWtWtWtWTLLTTTTL",
-          "TtWWtWWtTLLLLLLL",
-          "TttWtWttTLLTTTTL",
-          "TTTTTTTTTLLLLLLL",
-          "TTTTTTTTTLLTTTTL",
-          ".TTTTTTTTLLLLLLL",
-          "..TTTTTTTDDDDDD.",
-          "...TTTTTT......."
+          "..TTTTT.....",
+          "TTTTTTTLLLLL",
+          "TTTTTTTLLLLL",
+          "TTTTTTTLTTTL",
+          "TTTTTTTLLLLL",
+          "TWTTTWTLTTTL",
+          "TWTWTWTLLLLL",
+          "TWTWTWTLTTTL",
+          "tTWtWTtLLLLL",
+          "..tttttDDDDD"
         ],
-        "eyes": {
-          "at": [
-            [
-              2,
-              2
-            ],
-            [
-              6,
-              2
-            ]
-          ]
-        },
+        "eyes": { "at": [[1, 2], [4, 2]] },
         "side": {
-          "head": { "cols": [0, 6], "top": 0 },
+          "head": { "cols": [2, 8], "top": 0 },
           "art": [
-            "..TTTTT....",
-            ".TTTTTTLLL.",
-            "TTTTTTTLLLL",
-            "TTTTTTTLLLL",
-            "TTTTTTTLTTL",
-            "TWTTTWTLLLL",
-            "TWTTTWTLTTL",
-            "TWtWtWTLLLL",
-            "TtWWWtTLTTL",
-            "TtWtWtTLLLL",
-            "TtWtWtTLTTL",
-            "TTTTTTTLLLL",
-            "TTTTTTTLTTL",
-            "TTTTTTTLLLL",
-            ".TTTTTTDDD.",
-            "..TTTTT...."
+            "..TTTTTT.",
+            "LLTTTTTTT",
+            "LLTTTTTTT",
+            "TLTTTTTTT",
+            "LLTTTTTTT",
+            "TLTWTTTWT",
+            "LLTWTWTWT",
+            "TLTWTWTWT",
+            "LLtTWtWTt",
+            "DDtttttt."
           ],
-          "eyes": [
-            [
-              4,
-              2
-            ]
-          ]
+          "eyes": [[6, 2]]
         }
       }
     },
-    "gold": {
-      "colors": {
-        "H": "#FFF2B5",
-        "L": "#F7D76D",
-        "V": "#FFE6A0",
-        "T": "#A87919",
-        "t": "#8C6415",
-        "d": "#694710"
-      }
-    },
-    "rainbow": {
-      "colors": {
-        "T": "#294DA9",
-        "t": "#213D8A",
-        "d": "#162A64"
-      }
-    },
-    "sparkle": {
-      "colors": {
-        "H": "#F5ECFF",
-        "L": "#DBCCFF",
-        "V": "#E9DBFF",
-        "T": "#8070B8",
-        "t": "#665299",
-        "d": "#4D3B7A"
-      }
-    }
+    "gold": { "colors": { "H": "#FFF2B5", "L": "#F7D76D", "V": "#FFE6A0", "T": "#A87919", "t": "#8C6415", "d": "#694710" } },
+    "rainbow": { "colors": { "T": "#294DA9", "t": "#213D8A", "d": "#162A64" } },
+    "sparkle": { "colors": { "H": "#F5ECFF", "L": "#DBCCFF", "V": "#E9DBFF", "T": "#8070B8", "t": "#665299", "d": "#4D3B7A" } }
   }
 }

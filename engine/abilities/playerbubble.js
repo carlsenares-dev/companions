@@ -204,7 +204,7 @@ export async function floatDown(spot, g, from, plan = bubbleSpot(g.me, spot, fro
 }
 
 export default {
-  label: 'Floats down in a soap bubble, with hiccups',
+  label: 'Soap bubble',
   down: true,
   often: 2.5,
   travel: (spot, g, from) => floatDown(spot, g, from),

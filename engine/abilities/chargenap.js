@@ -22,13 +22,13 @@ const naps = new WeakMap();
 
 // Where its cord comes out (the back of its side view, low down) and where the socket is: on the
 // surface just behind it.
-const port = me => pointOf(me, [0, 11]);
+const port = me => pointOf(me, [0, 9]);
 const socketAt = (me, back) => ({ x: me.x + back * (me.shapes.side.bw / 2 + 2.5) * me.s, y: me.y });
 
 // The socket and the cord, drawn behind it: the cord sags from its back to the socket, `reach` of
 // the way out (0..1), with the plug on its end.
 function cordProp(me, back) {
-  const prop = { kind: 'chargeCord', owner: me, reach: 0, at: socketAt(me, back), draw(now) {
+  const prop = { kind: 'chargeCord', redraw: 'still', owner: me, reach: 0, at: socketAt(me, back), draw(now) {
     const s = me.s, a = port(me), b = { x: prop.at.x, y: prop.at.y - 2.5 * s };
     blit(SOCKET, prop.at.x - 2 * s, prop.at.y - 4 * s, s, now, null);
     if (prop.reach <= 0) return;
@@ -48,7 +48,7 @@ function cordProp(me, back) {
 }
 
 export default {
-  label: 'Plugs in to charge',
+  label: 'Charging nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
@@ -98,7 +98,7 @@ export default {
       // Charged up: it beams.
       setShape(me, 'normal', 'front');
       me.pose.variant = 'happy';
-      fx.star(me.x + 4 * me.s, (me.bbox ? me.bbox.t : me.y - 18 * me.s), 420);
+      fx.star(me.x + 3 * me.s, (me.bbox ? me.bbox.t : me.y - 14 * me.s), 420);
       await wait(700, g);
       me.pose.variant = null;
     },

@@ -16,7 +16,7 @@ export const MOVES = [
 const FAR = 24;
 
 export default {
-  label: 'A horn charge or a rainbow beam',
+  label: 'Horn attacks',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

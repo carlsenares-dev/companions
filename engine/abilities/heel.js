@@ -19,7 +19,7 @@ import { wag } from './wag.js';
 import { headsOf, layout, cellPoint } from './heads.js';
 import { callUp, sendBack } from './cerberuscall.js';
 
-export const BESIDE = 17;               // where the hound sits: its middle this far from Hades's, its pixels
+export const BESIDE = 16;               // where the hound sits: its middle this far from Hades's, its pixels
 
 // Free to come: on screen, standing somewhere, not busy, asleep or away.
 const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && o.idle !== false && baseOf(o.anchor).geom();
@@ -78,7 +78,7 @@ export async function patHeads(gH, gC, side) {
 }
 
 export default {
-  label: 'Cerberus at its feet',
+  label: 'Calls Cerberus',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, real = freeCerberus(me), side = sideFor(me, real ? Math.sign(real.x - me.x) || -1 : -1);
     if (!side || me.anchor?.rest === 'lean') return;
@@ -88,7 +88,7 @@ export default {
     standHere(me);
     hooks.makeRoom?.([me, { x: me.x + side * BESIDE * s, y: me.y }], 16 * s);
     setShape(me, 'normal', 'front');
-    const stuck = await plantSpear(g, -side * 10);
+    const stuck = await plantSpear(g, -side * 8);
     let pup = null;
     try {
       // It calls (its crown flares); one comes up out of the earth at its side.
@@ -108,7 +108,7 @@ export default {
 
 // Its call: the flames of its crown flare up.
 function callOut(H) {
-  const s = H.s, fire = fireOf(H), top = H.bbox ? H.bbox.t : H.y - 22 * s;
+  const s = H.s, fire = fireOf(H), top = H.bbox ? H.bbox.t : H.y - 17 * s;
   fx.burst(H.x, top + 2 * s, s, fire.slice(0, 3), 12, 8, -10, 380);
   fx.star(H.x, top, 360);
 }
@@ -119,7 +119,7 @@ async function comeToHeel(gH, gC, side) {
   standHere(H); standHere(C);
   hooks.makeRoom?.([H, C, { x: H.x + side * BESIDE * s, y: H.y }], 16 * s);   // (anyone standing where it'll sit moves aside)
   setShape(H, 'normal', 'front');
-  const stuck = await plantSpear(gH, -side * 10);
+  const stuck = await plantSpear(gH, -side * 8);
   try {
     H.pose.eyes = C.x < H.x ? 'left' : 'right';
     const q = baseOf(H.anchor).geom();

@@ -18,7 +18,7 @@ const COOKIE = [art(['DkD', 'dDk'], [-1, -2]), art(['Dk.', 'dD.'], [-1, -2])];
 const CRUMBS = ['#D9A066', '#B87A40', '#5A3418'];
 const ON_PLATE = [[-2, -2], [2, -2], [0, -4]];   // where its cookies sit on the plate
 const GLASS_AT = [5, -2];                        // where the glass stands on it
-const MOUTH = [9.5, 11];                         // his mouth, from the front
+const MOUTH = [5.5, 9];                          // his mouth, from the front
 const FOLD = -0.55;                              // his hands on his belly
 
 // A glass of milk (its bottom middle at (0, 0)), full `level` rows of 4.
@@ -58,7 +58,7 @@ const crumbs = (me, n = 4) => {
 };
 
 export default {
-  label: 'Has milk and cookies',
+  label: 'Eats cookies',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -117,7 +117,7 @@ export default {
       for (let k = 0; k < 2; k++) {
         await animate(220, g, t => { p.armL = FOLD + 0.25 * Math.sin(Math.PI * t); });
       }
-      fx.heart(me.x, me.y - 24 * s, s);
+      fx.heart(me.x, me.y - 17 * s, s);
       await wait(500, g);
     } finally {
       if (plate) props.delete(plate);

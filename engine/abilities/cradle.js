@@ -11,13 +11,13 @@ import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 import { stringProp, unwind, throwLoop, windIn, upright, rewound } from './yoyostring.js';
 
-const HIGH = 36;                 // how high over the ground the loop holds, its pixels
-const TALL = 25, WIDE = 13;      // the triangle: how far its base is below the loop, and half how wide that is
+const HIGH = 32;                 // how high over the ground the loop holds, its pixels
+const TALL = 22, WIDE = 11;      // the triangle: how far its base is below the loop, and half how wide that is
 const HANG = 4;                  // how far over the ground it hangs in it
 const SWINGS = 4, ROCK = 0.42;   // how often it swings, and how far to a side at first (radians)
 
 export default {
-  label: 'Rocks itself in a cradle of string',
+  label: 'String swing',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
@@ -54,7 +54,7 @@ export default {
         me.rot = -a; tilt = -a * 0.25;
         if (t * SWINGS > note + 0.5) {
           const right = note % 2 === 1, color = me.look.color(right ? '@S' : '@main', 0, 0, 0);
-          fx.emit({ kind: 'sprite', art: NOTES[note % NOTES.length].map(([c, r]) => [c, r, color]), x: me.x + (right ? 8 : -11) * s, y: me.y - me.jump - 15 * s,
+          fx.emit({ kind: 'sprite', art: NOTES[note % NOTES.length].map(([c, r]) => [c, r, color]), x: me.x + (right ? 7 : -10) * s, y: me.y - me.jump - 13 * s,
             vx: (right ? 2 : -2) * s, vy: -5 * s, life: 1300, scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
           note++;
         }

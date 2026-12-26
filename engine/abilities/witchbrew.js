@@ -19,7 +19,7 @@ const BREWS = [
 ];
 
 export default {
-  label: 'Something\'s cooking',
+  label: 'Magic cooking',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

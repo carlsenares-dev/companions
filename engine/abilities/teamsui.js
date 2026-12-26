@@ -39,7 +39,7 @@ const STATUS = {
   away: { color: '#DCAA37', cells: [[0, -1], [0, 0], [1, 0]] },
 };
 export function status(me, state) {
-  const dot = { kind: 'teams-status', owner: me, state, drawFront(now) {
+  const dot = { kind: 'teams-status', redraw: 'still', owner: me, state, drawFront(now) {
     const [w, h] = [me.design.body.art[0].length, me.design.body.art.length];
     const at = pointOf(me, [w - 1, h - 2]), u = Math.max(1, Math.round(me.s * 0.7));
     const { color, cells } = STATUS[dot.state], pixels = [];

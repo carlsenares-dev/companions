@@ -48,10 +48,10 @@ function figureProp(me, at) {
       ctx.translate(i === 2 ? fig.head.dx * u : 0, mid);
       ctx.scale(size, size);
       let px = rig.px.filter(mine);
-      if (i === 2 && fig.head.rot === Math.PI) px = px.map(([c, r, tag]) => [-1 - c, rig.top + neck - 1 - r, tag]);   // (upside down, as crisp as the rest)
+      if (i === 2 && fig.head.rot === Math.PI) px = px.map(([c, r, tag, ink]) => [-1 - c, rig.top + neck - 1 - r, tag, ink]);   // (upside down, as crisp as the rest)
       else if (i === 2 && fig.head.rot) {
         ctx.rotate(fig.head.rot); ctx.translate(0, -mid);
-        for (const [c, r, tag] of px) { ctx.fillStyle = colorOf(tag, c, r, now, look); ctx.fillRect(c * u, r * u, u + 0.6, u + 0.6); }   // (each reaches under the next: no seams)
+        for (const [c, r, tag, ink] of px) { ctx.fillStyle = colorOf(tag, c, r, now, look, ink); ctx.fillRect(c * u, r * u, u + 0.6, u + 0.6); }   // (each reaches under the next: no seams)
         px = [];
       }
       if (px.length) { ctx.translate(0, -mid); blit(px, 0, 0, u, now, look); }
@@ -249,6 +249,6 @@ const ENDS = {
 };
 
 export default {
-  label: 'Builds a figure of itself',
+  label: 'Builds figure',
   async idle(g) { await likeness(g); },
 };

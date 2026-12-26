@@ -12,7 +12,7 @@ import { groundOf, onSurfaceOf } from './weapons.js';
 import { legsTo, settle, getUp, wiggle, puff, LIGHT, DUST } from './hutparts.js';
 
 export default {
-  label: 'Sits down on it',
+  label: 'House drop',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -22,7 +22,7 @@ export default {
       // Its window goes dark with a frown, down on its knees...
       p.swap = LIGHT.low;
       await wait(260, g);
-      for (const n of [4, 3, 2]) { legsTo(me, n); await wait(70, g); }
+      for (const n of [3, 2]) { legsTo(me, n); await wait(100, g); }
       await wait(160, g);
       // ...and up, over it.
       const x0 = me.x, y0 = me.y;
@@ -35,7 +35,7 @@ export default {
         const u = hang(t);
         me.x = lerp(x0, to.x, clamp(u * 1.15, 0, 1)); me.y = lerp(y0, to.y, u);
         me.jump = 4 * 15 * s * u * (1 - u);
-        legsTo(me, t < 0.75 ? 6 : 3);
+        legsTo(me, t < 0.75 ? 5 : 2);
       });
       me.jump = 0;
       p.legs = 'stand';

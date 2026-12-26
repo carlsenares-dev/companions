@@ -24,7 +24,7 @@ function glints(me, x, y, n = 5) {
 }
 
 export default {
-  label: 'The golden apple',
+  label: 'Golden apple',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;
@@ -64,7 +64,7 @@ export default {
       p.eyes = 'closed';
       pulse(me, 'stretch');
       await wait(400, g);
-      floatHeart(me, me.x - 4 * s, me.y - 22 * s, { size: 1 });
+      floatHeart(me, me.x - 4 * s, me.y - 18 * s, { size: 1 });
       glints(me, fist(me).x, fist(me).y - 3 * s, 4);
       await wait(700, g);
       // Another twinkle: it's gone, and her rose is back.

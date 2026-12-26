@@ -198,7 +198,7 @@ async function bush(g) {
 }
 
 export default {
-  label: 'Plays the leaf trick',
+  label: 'Leaf trick',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;

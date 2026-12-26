@@ -8,21 +8,24 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{apply, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State};
+use super::{
+    any_fine, apply, page_gone, platform, start_tracker, Halves, HostEvent, Look, Overlay, Overlays, Pointer, Shared, State, HALVES_CANVAS,
+};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
-use crate::system::{self, Monitor, Snapshot, World};
+use crate::system::{self, AppWindow, Monitor, Snapshot, World};
 
 /// The page that runs the runtime in every overlay (staged into dist/ by scripts/stage.mjs).
 const PAGE: &str = "app/overlay.html";
 
 /// Logical pixels trimmed from both ends of a window's top edge: nobody sits on a rounded corner.
 const EDGE_INSET: f64 = 4.0;
-/// The floor stays at least this many page pixels above the overlay's bottom (system::to_world's
-/// margin).
-const FLOOR_MARGIN: f64 = 2.0;
+
+/// How long the page of an overlay that is taken down has to finish with what was in the hand there.
+const FINISHES: Duration = Duration::from_millis(150);
 
 /// Raising the overlays again after another window was activated on top of them: at most once a
 /// second and six times a minute, and only when the focus moves, never because a window raised
@@ -58,6 +61,13 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         st.snapshot = Some(Arc::new(first));
         let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(super::OVER_FULL_SCREEN));
         st.over_full_screen = super::over_full_screen(saved.as_deref());
+        for key in [super::WEATHER, super::WEATHER_BALLS] {
+            let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(key));
+            st.snowballs.set(key, saved.as_deref());
+        }
+        for (key, value) in app.try_state::<crate::settings::Settings>().map(|s| s.values()).unwrap_or_default() {
+            st.sizes.set(&key, &value);
+        }
     }
     rebuild(&shared, app)?;
     let over_full_screen = shared.lock().over_full_screen;
@@ -71,6 +81,11 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
     let options = system::WatchOptions { apps: shared.config.apps_parts(), control: shared.apps.clone() };
     shared.log(json!({ "kind": "apps", "on": options.apps }));
     let windows = system::watch(options, move |snapshot| {
+        #[cfg(target_os = "macos")]
+        {
+            crate::macos::accessibility::notice(&on_change);
+            crate::macos::desktop_pictures::notice(&on_change);
+        }
         on_change.state::<crate::places::Places>().saw(&on_change, snapshot);
         on_change.state::<Overlays>().snapshot(&on_change, snapshot.clone());
     });
@@ -135,7 +150,7 @@ fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
 /// gone or moved or changed scale are closed, new ones open, and companions whose monitor is gone
 /// appear on the primary. Runs on the main thread (window creation and the Win32 subclass need it).
 fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
-    let (close, open, shows) = {
+    let (close, open, shows, fine) = {
         let mut st = shared.lock();
         st.rebuild = false;
         let Some(snapshot) = st.snapshot.clone() else { return Ok(()) };
@@ -144,15 +159,23 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
             return Ok(()); // no monitor for a moment: keep what is there
         }
         let inset = shared.config.inset;
+        let gone = |o: &Overlay| !wanted.iter().any(|m| same_monitor(m, &o.monitor));
+        let gone: Vec<String> = st.overlays.iter().filter(|o| gone(o)).map(|o| o.label.clone()).collect();
+        let closing = closing(shared, &mut st, &gone);
         let mut kept = Vec::new();
-        let mut close = Vec::new();
         for mut o in std::mem::take(&mut st.overlays) {
             match wanted.iter().find(|m| same_monitor(m, &o.monitor)) {
                 Some(m) => {
                     o.monitor = m.clone(); // the work area or the primary may have changed
                     kept.push(o);
                 }
-                None => close.push(o.label),
+                None => {
+                    // (What another thread still wants to show doesn't bring it back while it goes.)
+                    if let Some(native) = &o.native {
+                        platform::want_shown(native, false);
+                    }
+                    // (It is one of `closing`.)
+                }
             }
         }
         let mut overlays = Vec::new();
@@ -171,9 +194,6 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         }
         st.overlays = overlays;
         st.monitors = wanted;
-        if st.drag.as_ref().is_some_and(|d| close.iter().any(|l| d.involves(l))) {
-            st.drag = None;
-        }
         let State { cast, overlays, monitors, .. } = &mut *st;
         let moved = cast.rehome(monitors);
         for id in &moved {
@@ -188,26 +208,43 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         }
         let shows = shared.sync_pause(&mut st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
-        shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": close, "moved": moved }));
-        (close, open, shows)
+        shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
+        (closing, open, shows, any_fine(HALVES_CANVAS, &st.monitors))
     };
-    for label in close {
-        if let Some(window) = app.get_webview_window(&label) {
-            let _ = window.destroy();
+    for (label, held) in close {
+        let Some(window) = app.get_webview_window(&label) else { continue };
+        if held {
+            // Its page heard that the grab is over: a moment for it, out of sight.
+            let _ = window.hide();
+            let later = window.clone();
+            if std::thread::Builder::new()
+                .name("companions-closing".into())
+                .spawn(move || {
+                    std::thread::sleep(FINISHES);
+                    crate::take_down::take_down(later);
+                })
+                .is_ok()
+            {
+                continue;
+            }
         }
+        crate::take_down::take_down(window);
     }
     show(shows);
+    app.state::<crate::panel::Panel>().fine_screen(fine);
     for (label, area, scale) in open {
         let window = build_window(app, &label, area, scale)?;
         // Before its page loads (pages are served from this thread, which is busy here).
         let device_pixels = platform::device_pixels(&window);
         let native = platform::attach(&window, area)?;
+        #[cfg(windows)]
+        platform::watch_page(&window, |window| window.state::<Overlays>().page_ended(window.label()));
         let mut st = shared.lock();
         let over = st.over_full_screen;
         let Some(o) = st.overlays.iter_mut().find(|o| o.label == label) else {
             // Gone again before it was ready (a monitor unplugged right after it came).
             drop(st);
-            let _ = window.destroy();
+            crate::take_down::take_down(window);
             continue;
         };
         let hidden = o.hidden(over);
@@ -235,6 +272,16 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The overlays `gone` lose their monitor: what they hold or were playing is over. Their labels, each with whether its page
+/// had something in the hand until now.
+pub(super) fn closing(shared: &Shared, st: &mut State, gone: &[String]) -> Vec<(String, bool)> {
+    let holder = st.hand.grab.as_ref().map(|g| g.holder.clone());
+    for label in gone {
+        page_gone(shared, st, label, "its monitor is gone");
+    }
+    gone.iter().map(|label| (label.clone(), holder.as_ref() == Some(label))).collect()
+}
+
 fn build_window(app: &AppHandle, label: &str, area: Rect, scale: f64) -> tauri::Result<WebviewWindow> {
     let (w, h) = (f64::from(area.width()) / scale, f64::from(area.height()) / scale);
     WebviewWindowBuilder::new(app, label, WebviewUrl::App(PAGE.into()))
@@ -258,6 +305,12 @@ fn build_window(app: &AppHandle, label: &str, area: Rect, scale: f64) -> tauri::
         .additional_browser_args(crate::BROWSER_ARGS)
         // Shown by the platform code without activation, once its styles and bounds are set.
         .visible(false)
+        // Before anything of the new page runs (the first one, too, which has nothing to lose yet).
+        .on_page_load(|window, load| {
+            if load.event() == PageLoadEvent::Started {
+                window.state::<Overlays>().page_lost(window.label(), "loads anew");
+            }
+        })
         .build()
 }
 
@@ -287,12 +340,14 @@ pub(super) fn on_snapshot(shared: &Arc<Shared>, app: &AppHandle, snapshot: Snaps
         let changed = !monitors.is_empty() && !same_monitors(&st.monitors, &monitors);
         let rebuild_now = changed && !st.rebuild;
         st.rebuild |= changed;
+        let dragged = dragged(&mut st, &snapshot);
+        let at = snapshot.seen.0.map_or(0.0, |seen| seen.saturating_duration_since(shared.started).as_secs_f64() * 1000.0);
         for o in st.overlays.iter_mut() {
             if o.events.is_some() {
                 let world = world_for(o, &snapshot);
                 if world.is_some() && world != o.world {
                     if let Some(w) = &world {
-                        o.send(HostEvent::World { world: w.clone() });
+                        o.send(HostEvent::World { world: w.clone(), look: dragged.map(|(id, bounds)| look_at(o, id, bounds, at)) });
                         if shared.logging() {
                             shared.log(json!({ "kind": "world", "overlay": o.label, "world": w }));
                         }
@@ -336,8 +391,91 @@ pub(super) fn world_for(o: &Overlay, snapshot: &Snapshot) -> Option<World> {
     let mut world = system::to_world_in(snapshot, &o.monitor.id, EDGE_INSET * o.pixel_scale(), s)?;
     world.viewport.width = f64::from(o.area.width()) / s;
     world.viewport.height = f64::from(o.area.height()) / s;
-    world.floor.y = world.floor.y.min((world.viewport.height - FLOOR_MARGIN).max(0.0));
+    world.floor.y = world.floor.y.min(world.viewport.height);
     Some(world)
+}
+
+// ---------- the window in the person's hand ----------
+
+/// How far beside the pointer's way a window may be that goes along with it, in logical pixels: the pointer goes a few on its own first.
+const ALONG: f64 = 8.0;
+/// How long ago the pointer may have been where the window is by now.
+const BEHIND: Duration = Duration::from_millis(100);
+
+/// A press that is down. It drags the window in front when that goes the way the pointer went since. Any other one that moves meanwhile is
+/// moved by its program or by the system: a window in the back, one that is put into a half of the screen, a Dock.
+pub(super) struct Drag {
+    /// What was on screen when it began.
+    before: Option<Arc<Snapshot>>,
+    from: (f64, f64),
+    /// The pointer's way, the newest last: no more of it than a window can be behind.
+    way: VecDeque<(Instant, (f64, f64))>,
+}
+
+impl Drag {
+    fn new(p: Pointer, before: Option<Arc<Snapshot>>, now: Instant) -> Drag {
+        let from = (f64::from(p.x), f64::from(p.y));
+        Drag { before, from, way: VecDeque::from([(now, from)]) }
+    }
+
+    fn goes(&mut self, p: Pointer, now: Instant) {
+        self.way.push_back((now, (f64::from(p.x), f64::from(p.y))));
+        // (The last one before that stays: from there the pointer came.)
+        while self.way.get(1).is_some_and(|(at, _)| now.saturating_duration_since(*at) > BEHIND) {
+            self.way.pop_front();
+        }
+    }
+
+    /// The window it drags in `snapshot`, if it does. One that has another size than before isn't dragged any more, but resized, zoomed or
+    /// put somewhere by the system.
+    fn window<'a>(&self, snapshot: &'a Snapshot, along: f64) -> Option<&'a AppWindow> {
+        let front = snapshot.foreground?;
+        let is = snapshot.windows.iter().find(|w| w.id == front)?;
+        let was = self.before.as_ref()?.windows.iter().find(|w| w.id == front)?;
+        if (is.bounds.width(), is.bounds.height()) != (was.bounds.width(), was.bounds.height()) {
+            return None;
+        }
+        // Where the pointer was when the window was there.
+        let moved = (f64::from(is.bounds.left - was.bounds.left), f64::from(is.bounds.top - was.bounds.top));
+        let there = (self.from.0 + moved.0, self.from.1 + moved.1);
+        let on = |a: (f64, f64), b: (f64, f64)| beside(there, a, b) <= along;
+        let points = || self.way.iter().map(|(_, at)| *at);
+        (points().any(|at| on(at, at)) || points().zip(points().skip(1)).any(|(a, b)| on(a, b))).then_some(is)
+    }
+}
+
+/// How far a point is from the straight way between two others.
+fn beside(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let long = dx * dx + dy * dy;
+    let part = if long > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / long).clamp(0.0, 1.0) } else { 0.0 };
+    (p.0 - a.0 - part * dx).hypot(p.1 - a.1 - part * dy)
+}
+
+/// The tracker saw where the pointer is, and whether a button is down.
+pub(super) fn pointer_went(st: &mut State, p: Pointer, now: Instant) {
+    if !p.pressed() {
+        st.drag = None;
+    } else if let Some(drag) = st.drag.as_mut() {
+        drag.goes(p, now);
+    } else {
+        st.drag = Some(Drag::new(p, st.snapshot.clone(), now));
+    }
+}
+
+/// The window a person drags just now, and where it is in `snapshot`.
+fn dragged(st: &mut State, snapshot: &Snapshot) -> Option<(u64, Rect)> {
+    let drag = st.drag.as_mut()?;
+    // (The tracker looked a moment before the windows were read: one that keeps up with the pointer is further on than that already.)
+    drag.goes(platform::pointer().filter(|p| p.pressed())?, Instant::now());
+    let scale = snapshot.monitors.iter().map(|m| m.scale).filter(|s| s.is_finite()).fold(1.0, f64::max);
+    drag.window(snapshot, ALONG * scale).map(|w| (w.id, w.bounds))
+}
+
+/// That window as the page of an overlay hears of it.
+fn look_at(o: &Overlay, id: u64, bounds: Rect, at: f64) -> Look {
+    let (x, y) = o.to_page(bounds.left, bounds.top);
+    Look { id: system::window_key(id), at, x, y, w: f64::from(bounds.width()) / o.unit(), h: f64::from(bounds.height()) / o.unit() }
 }
 
 // ---------- staying on top ----------
@@ -457,7 +595,7 @@ pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Region;
+    use super::super::{Pointer, Region};
     use super::*;
     use crate::system::{AppWindow, Edge, Taskbar};
 
@@ -473,14 +611,127 @@ mod tests {
                 dpr: 1.25,
                 cutouts: Vec::new(),
             }],
-            windows: vec![AppWindow { id: 7, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(800, 300, 1200, 700), z: 1 }],
-            taskbars: vec![Taskbar { id: 9, monitor: "L".into(), bounds: Rect::new(0, 1020, 1920, 1080), edge: Edge::Bottom, auto_hide: false, z: 2 }],
+            windows: vec![AppWindow { id: 7, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(800, 300, 1200, 700), z: 1, in_parts: None }],
+            taskbars: vec![Taskbar { id: 9, monitor: "L".into(), bounds: Rect::new(0, 1020, 1920, 1080), edge: Edge::Bottom, auto_hide: false, z: 2, slide: None }],
             foreground: None,
             active: None,
             fullscreen: vec!["L".into()],
             spots: Vec::new(),
+            by_hand: false,
             web: Vec::new(),
+            over: Vec::new(),
+            widgets: Vec::new(),
+            desktops: Vec::new(),
+            seen: system::Seen::default(),
         }
+    }
+
+    /// A press at (900, 310), on the title bar of the window in front, with another window behind it; then the pointer every 8 ms.
+    struct Hand {
+        drag: Drag,
+        now: Instant,
+    }
+    const TITLE: (i32, i32) = (900, 310);
+
+    impl Hand {
+        fn new() -> Hand {
+            let now = Instant::now();
+            Hand { drag: Drag::new(Hand::at(TITLE), Some(Arc::new(two((0, 0), (0, 0)))), now), now }
+        }
+        fn at((x, y): (i32, i32)) -> Pointer {
+            Pointer { x, y, buttons: 1 }
+        }
+        /// The pointer goes to these places, so far from where it pressed.
+        fn goes(&mut self, way: &[(i32, i32)]) -> &mut Hand {
+            for (x, y) in way {
+                self.now += Duration::from_millis(8);
+                self.drag.goes(Hand::at((TITLE.0 + x, TITLE.1 + y)), self.now);
+            }
+            self
+        }
+        fn drags(&self, snapshot: &Snapshot) -> Option<u64> {
+            self.drag.window(snapshot, ALONG).map(|w| w.id)
+        }
+    }
+
+    /// Two windows, so far from where they were: 7 in front, 8 behind it.
+    fn two(front: (i32, i32), back: (i32, i32)) -> Snapshot {
+        let win = |id: u64, z: u32, (x, y): (i32, i32)| AppWindow {
+            id,
+            pid: id as u32,
+            owner: "a.exe".into(),
+            class: "A".into(),
+            bounds: Rect::new(800 + x, 300 + y, 1200 + x, 700 + y),
+            z,
+            in_parts: None,
+        };
+        Snapshot { windows: vec![win(7, 2, front), win(8, 1, back)], foreground: Some(7), ..laptop() }
+    }
+
+    #[test]
+    fn the_window_in_front_that_goes_the_way_of_the_pointer_is_dragged() {
+        let mut hand = Hand::new();
+        // Quickly to the right and back again: where the pointer is, where it was a moment ago, and between two looks at it.
+        hand.goes(&[(20, 0), (44, 2), (68, 4), (92, 4), (70, 4), (48, 4)]);
+        for at in [(48, 4), (70, 4), (92, 4), (80, 4), (32, 1), (44, 9)] {
+            assert_eq!(hand.drags(&two(at, (0, 0))), Some(7), "{at:?}");
+        }
+        // Not where the pointer never was.
+        for at in [(120, 4), (60, 30), (-20, 0), (70, -200)] {
+            assert_eq!(hand.drags(&two(at, (0, 0))), None, "{at:?}");
+        }
+    }
+
+    #[test]
+    fn a_window_that_moves_by_itself_while_a_button_is_down_is_not_dragged() {
+        // The pointer rests, or goes on its own: a program moves its window, the system puts it into a half.
+        let mut hand = Hand::new();
+        hand.goes(&[(1, 0), (1, 1)]);
+        assert_eq!(hand.drags(&two((60, 0), (0, 0))), None);
+        assert_eq!(hand.drags(&two((-300, 0), (0, 0))), None);
+        // One behind the window in front that goes the pointer's way, and nothing in front at all.
+        let way: Vec<(i32, i32)> = (1..=20).map(|n| (3 * n, 0)).collect();
+        hand.goes(&way);
+        assert_eq!(hand.drags(&two((0, 0), (60, 0))), None);
+        let nothing = Snapshot { foreground: None, ..two((60, 0), (0, 0)) };
+        assert_eq!(hand.drags(&nothing), None);
+        // One that wasn't there when the button went down.
+        let mut new = two((60, 0), (0, 0));
+        new.windows[0].id = 9;
+        new.foreground = Some(9);
+        assert_eq!(hand.drags(&new), None);
+    }
+
+    #[test]
+    fn a_window_of_another_size_is_not_dragged_any_more_and_one_far_behind_the_pointer_neither() {
+        let mut hand = Hand::new();
+        hand.goes(&[(30, 0), (60, 0)]);
+        let mut half = two((60, 0), (0, 0));
+        half.windows[0].bounds.bottom += 40;
+        assert_eq!(hand.drags(&half), None, "higher, and as wide as before");
+        // The pointer went on: the window stayed where it was a while ago.
+        let way: Vec<(i32, i32)> = (1..=20).map(|n| (60 + 20 * n, 0)).collect();
+        hand.goes(&way);
+        assert_eq!(hand.drags(&two((60, 0), (0, 0))), None);
+        assert_eq!(hand.drags(&two((440, 0), (0, 0))), Some(7));
+    }
+
+    #[test]
+    fn a_page_hears_where_the_dragged_window_really_is_and_when() {
+        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
+        let bounds = Rect::new(-250, 500, 750, 1500);
+        // Beside its monitor, too, and as high as it is.
+        let look = |x, y, w, h| Look { id: "win:7".into(), at: 1234.5, x, y, w, h };
+        assert_eq!(look_at(&o, 7, bounds, 1234.5), look(-200.0, 400.0, 800.0, 800.0));
+        o.device_pixels = true;
+        assert_eq!(look_at(&o, 7, bounds, 1234.5), look(-250.0, 500.0, 1000.0, 1000.0));
+    }
+
+    #[test]
+    fn when_a_snapshot_was_taken_is_no_change() {
+        let now = Snapshot { seen: system::Seen::now(), ..laptop() };
+        assert!(now.seen.0.is_some());
+        assert_eq!(now, laptop());
     }
 
     #[test]
@@ -514,12 +765,12 @@ mod tests {
         assert_eq!(world.viewport.width, 1536.0);
         assert!((world.viewport.height - 1079.0 / 1.25).abs() < 1e-9);
         assert_eq!(world.floor.y, 816.0);
-        // Without a taskbar the floor stays above the window's bottom.
+        // Without a taskbar the floor is the window's bottom.
         let mut bare = snap.clone();
         bare.taskbars.clear();
         bare.monitors[0].work = bare.monitors[0].bounds;
         let world = world_for(&o, &bare).unwrap();
-        assert!(world.floor.y <= world.viewport.height - FLOOR_MARGIN);
+        assert_eq!(world.floor.y, world.viewport.height);
     }
 
     #[test]
@@ -539,7 +790,7 @@ mod tests {
         assert_eq!((win.l, win.t, win.r, win.b), (800.0, 300.0, 1200.0, 700.0));
         // Points both ways: the cursor in page pixels, hit regions back to the desktop.
         assert_eq!(o.to_page(810, 310), (810.0, 310.0));
-        let r = o.to_physical(&Region { id: "c".into(), x: 100.0, y: 200.0, width: 30.0, height: 40.0 }).unwrap();
+        let r = o.to_physical(&Region { id: "c".into(), x: 100.0, y: 200.0, width: 30.0, height: 40.0, exact: false }).unwrap();
         // The 2 logical pixels of margin are 2.5 device pixels, rounded outwards.
         assert_eq!(r, Rect::new(97, 197, 133, 243));
         // Without device pixels, all of it stays logical.
@@ -548,6 +799,85 @@ mod tests {
         assert_eq!(o.to_page(810, 310), (648.0, 248.0));
         let logical = world_for(&o, &snap).unwrap();
         assert_eq!((logical.viewport.width, logical.viewport.dpr), (1536.0, 1.25));
+    }
+
+    #[test]
+    fn the_cursor_between_two_parts_of_a_companion_is_over_neither() {
+        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
+        let part = |id: &str, x: f64, y: f64| Region { id: id.into(), x, y, width: 30.0, height: 40.0, exact: false };
+        // At 125 %, in device pixels and in logical ones: two parts of one companion with a hole between
+        // them, a third below that touches the first, and another companion's.
+        for device_pixels in [true, false] {
+            o.device_pixels = device_pixels;
+            let regions = [part("a", 100.0, 200.0), part("a", 160.0, 200.0), part("a", 100.0, 240.0), part("b", 400.0, 200.0)];
+            let boxes = regions.iter().filter_map(|r| o.to_physical(r)).collect();
+            o.lease.begin(1);
+            assert!(o.lease.renew((1, 0, 1), boxes, Instant::now()) && o.lease.boxes().len() == 4);
+            let (unit, room) = (o.unit(), super::super::MARGIN * o.pixel_scale());
+            let over = |x: f64, y: f64| o.over(Pointer { x: (x * unit).round() as i32, y: (y * unit).round() as i32, buttons: 0 });
+            for r in &regions {
+                assert!(over(r.x + 1.0, r.y + 1.0) && over(r.x + r.width - 1.0, r.y + r.height - 1.0), "{} at {}", r.id, r.x);
+            }
+            assert!(over(115.0, 240.0), "where two parts meet");
+            assert!(!over(145.0, 220.0) && !over(145.0, 260.0) && !over(175.0, 260.0) && !over(300.0, 220.0), "in the holes");
+            // Around each part there is the margin, rounded to whole pixels, and no more.
+            assert!(over(130.0 + room - 1.0, 220.0) && over(160.0 - room + 1.0, 220.0));
+            assert!(!over(130.0 + room + 2.0, 220.0) && !over(160.0 - room - 2.0, 220.0));
+        }
+    }
+
+    #[test]
+    fn what_is_taken_for_a_thing_is_within_what_the_page_has_of_it() {
+        // Boxes of whole page pixels (desktop/app/regions.js), on a monitor left of and above the primary.
+        let bounds = Rect::new(-1500, -900, 420, 180);
+        let mut rng = crate::cast::Rng::new(5);
+        let mut some = |most: f64| (rng.unit() * most).floor();
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            // The page in device pixels, in logical ones, and on a system whose desktop units are logical.
+            for (dpr, device_pixels) in [(scale, true), (scale, false), (1.0, true)] {
+                let monitor = Monitor { id: "M".into(), primary: false, bounds, work: bounds, scale, dpr, cutouts: Vec::new() };
+                let mut o = Overlay::new("overlay-0".into(), monitor, 1);
+                o.device_pixels = device_pixels;
+                let mut taken = 0;
+                for _ in 0..300 {
+                    let r = Region { id: "ball".into(), x: some(1900.0), y: some(1060.0), width: 1.0 + some(40.0), height: 1.0 + some(40.0), exact: true };
+                    let Some(rect) = o.to_physical(&r) else { continue };
+                    taken += 1;
+                    let corners = [(rect.left, rect.top), (rect.right - 1, rect.top), (rect.left, rect.bottom - 1), (rect.right - 1, rect.bottom - 1)];
+                    for (x, y) in corners {
+                        assert!(o.area.contains_point(x, y));
+                        let (px, py) = o.to_page(x, y);
+                        let within = |p: f64, from: f64, size: f64| p >= from - 1e-6 && p <= from + size + 1e-6;
+                        assert!(within(px, r.x, r.width) && within(py, r.y, r.height), "{scale} {dpr}: {px}, {py} for {r:?}");
+                    }
+                    // And no whole pixel less than there is room for, but where the overlay ends.
+                    let (left, right) = (o.area.left + (r.x * o.unit()).ceil() as i32, o.area.left + ((r.x + r.width) * o.unit()).floor() as i32);
+                    assert_eq!((rect.left, rect.right), (left, right.min(o.area.right)));
+                }
+                assert!(taken > 40, "{scale} {dpr}: {taken}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_thing_gets_no_margin_and_one_smaller_than_a_pixel_takes_nothing() {
+        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
+        let part = |x: f64, width: f64, exact: bool| Region { id: "ball".into(), x, y: 100.0, width, height: 20.0, exact };
+        o.device_pixels = true;
+        assert_eq!(o.to_physical(&part(100.0, 30.0, true)), Some(Rect::new(100, 100, 130, 120)));
+        assert_eq!(o.to_physical(&part(100.0, 30.0, false)), Some(Rect::new(97, 97, 133, 123)));
+        assert_eq!(o.to_physical(&part(1910.0, 30.0, true)), Some(Rect::new(1910, 100, 1920, 120)), "cut off where the overlay ends");
+        assert_eq!(o.to_physical(&part(100.2, 0.6, true)), None);
+        // In logical pixels at 125 %: 101 to 131 are 126.25 to 163.75.
+        o.device_pixels = false;
+        assert_eq!(o.to_physical(&part(101.0, 30.0, true)), Some(Rect::new(127, 125, 163, 150)));
+    }
+
+    #[test]
+    fn a_region_says_whether_it_is_a_thing() {
+        let read = |text: &str| serde_json::from_str::<Region>(text).unwrap().exact;
+        assert!(!read(r#"{ "id": "bit", "x": 1, "y": 2, "width": 3, "height": 4 }"#));
+        assert!(read(r#"{ "id": "ball", "x": 1, "y": 2, "width": 3, "height": 4, "exact": true }"#));
     }
 
     #[test]
@@ -564,7 +894,7 @@ mod tests {
         assert_eq!(main.to_page(100, 50), (100.0, 50.0));
         assert_eq!(laptop.to_page(-1820, 170), (100.0, 50.0));
         // A region a page reports comes back to the desktop where that page drew it.
-        let region = Region { id: "c".into(), x: 100.0, y: 50.0, width: 60.0, height: 40.0 };
+        let region = Region { id: "c".into(), x: 100.0, y: 50.0, width: 60.0, height: 40.0, exact: false };
         assert_eq!(main.to_physical(&region), Some(Rect::new(98, 48, 162, 92)));
         assert_eq!(laptop.to_physical(&region), Some(Rect::new(-1823, 167, -1757, 213)));
         // The cursor dragging a companion across the shared edge: just right of it on the main

@@ -13,7 +13,7 @@ const AIR = 230;                 // ms springing along
 const HEIGHT = 1.2;              // how high it springs, its pixels
 
 export default {
-  label: 'Scoots along, squishy',
+  label: 'Wobbles',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

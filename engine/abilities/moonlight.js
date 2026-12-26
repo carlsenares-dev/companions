@@ -10,6 +10,7 @@
 import { clockNow } from '../clock.js';
 import { env, clamp, rand, pick, hash } from '../core.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
@@ -25,12 +26,11 @@ export function moonOf(me) {
 // A glint of light at (x, y): a little four-pointed star that flares and fades over `life` ms,
 // `arm` of its pixels long at its brightest. Drawn in front of everyone.
 export function glint(me, x, y, { color = moonOf(me)[0], life = 520, arm = 2, delay = 0 } = {}) {
-  const s = me.s, t0 = clockNow() + delay;
+  const s = me.s, t0 = clockNow() + delay, longAt = now => Math.round(Math.sin(Math.PI * (now - t0) / life) * arm);
   const prop = { kind: 'glint', owner: me, alpha: 1, drawFront(now) {
-    const t = (now - t0) / life;
-    if (t < 0) return;
-    if (t >= 1) { props.delete(prop); return; }
-    const k = Math.sin(Math.PI * t), n = Math.round(k * arm), u = Math.max(1, Math.round(s * 0.6)), ctx = env.ctx;
+    if (now < t0) return;
+    if (now >= t0 + life) { props.delete(prop); return; }
+    const n = longAt(now), u = Math.max(1, Math.round(s * 0.6)), ctx = env.ctx;
     const cx = Math.round(x - u / 2), cy = Math.round(y - u / 2);
     ctx.fillStyle = color;
     ctx.fillRect(cx, cy, u, u);
@@ -41,6 +41,7 @@ export function glint(me, x, y, { color = moonOf(me)[0], life = 520, arm = 2, de
     }
     ctx.globalAlpha = 1;
   } };
+  changesBy(prop, now => (now < t0 || now >= t0 + life ? -1 : longAt(now)));
   props.add(prop);
   return prop;
 }
@@ -87,7 +88,7 @@ export function moonPx(r, light, { phase = 0, tilt = 0 } = {}) {
 // tilt make it a crescent, see moonPx), with a soft glow around it; `alpha` fades it. Drawn
 // behind the companions, or in front with front: true.
 export function moonProp(me, { x, y, r = 6, phase = 0, tilt = 0, glow = 1, front = false, alpha = 1 } = {}) {
-  const prop = { kind: 'moon', owner: me, x, y, r, phase, tilt, glow, alpha, light: moonOf(me), s: me.s };
+  const prop = { kind: 'moon', redraw: 'still', owner: me, x, y, r, phase, tilt, glow, alpha, light: moonOf(me), s: me.s };
   const draw = now => {
     const { s, light } = prop, ctx = env.ctx, a = ctx.globalAlpha;
     if (prop.glow > 0) {                                       // its glow: two soft rings of light around it

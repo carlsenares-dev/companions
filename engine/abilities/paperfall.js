@@ -58,7 +58,7 @@ export async function flutterTo(spot, g) {
 }
 
 export default {
-  label: 'Flutters down like paper',
+  label: 'Floats down',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

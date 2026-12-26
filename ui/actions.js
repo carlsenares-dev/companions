@@ -1,12 +1,12 @@
 // A companion's actions on its page: every action it can do as a switch (does it on its own or
-// not) with its Show me buttons, in six groups. Its attacks are with the pests and fights; parties
-// and games are actions like the rest. Show me's buttons come from the runtime (runtime.showMe:
+// not) with its Show me buttons, in six groups. Its attacks are with the pests and fights. Show me's buttons come from the runtime (runtime.showMe:
 // which keys a companion has, for which action, and who could be its partner); the menu has their
 // labels, and plays one through the host's showMe hook.
-import { actionsFor, can, ownIdle, ownTravel } from '../engine/catalog.js';
+import { actionsFor, can, hasSwitch, ownIdle, ownTravel, turn } from '../engine/catalog.js';
 import { keepsStill } from '../engine/activity.js';
+import { asChosen } from '../engine/settings.js';
 import { t, STRINGS } from './strings.js';
-import { actionName, attackName, sleepName, walkName, hopName, companionName } from './content.js';
+import { actionName, attackName, walkName, hopName, companionName } from './content.js';
 import { h, icon, card, switchButton, hint, oneStop } from './dom.js';
 import { language } from '../engine/i18n.js';
 import { smallPicture, LIST_BOX } from './portrait.js';
@@ -29,7 +29,7 @@ function showLabel(key) {
 }
 
 // The menu's model of a companion's actions: six groups of rows. A row is an action with its
-// switch, or something it always does (walking and hopping, going home) with only Show me, or a
+// switch, or something it always does (walking and hopping, file basketball, going home) with only Show me, or a
 // host's own row (extra: [{ group, label, sub, buttons: [{ label, title, run() }] }], the preview's
 // chat with Clawd). Its own ways and things come first; `only` marks those nobody else in
 // `everyone` can do.
@@ -37,33 +37,35 @@ export function menuOf(me, keys, extra = [], everyone = []) {
   const design = me.design, groups = Object.fromEntries(MENU_GROUPS.map(g => [g, []]));
   const keysOf = action => keys.filter(k => (k.action ?? null) === action);
   const loose = keysOf(null);
-  const walk = loose.filter(k => k.key === 'near' || k.key === 'far'), home = loose.filter(k => k.key === 'home' || k.key === 'out');
+  const walk = loose.filter(k => k.key === 'near' || k.key === 'far'), home = loose.filter(k => k.key === 'home' || k.key === 'out'), ball = loose.filter(k => k.key.startsWith('basketball.'));
   groups.travel.push({ id: 'walk', always: true, label: t('walksHops'), sub: [walkName(design), hopName(design)].filter(Boolean).join(' · '), keys: walk });
-  const list = actionsFor(design);
+  const list = actionsFor(design).filter(a => hasSwitch(a.id));
   const others = new Set(everyone.filter(o => o !== me).flatMap(o => [...ownTravel(o.design), ...ownIdle(o.design)]));
   for (const a of [...list.filter(a => a.own), ...list.filter(a => !a.own)]) {
+    if (a.id === 'weather' && !keysOf(a.id).length) continue;   // (a host without weather, like the website)
     const row = { id: a.id, action: a, label: actionName(a), only: a.own && !others.has(a.id), sub: '', keys: keysOf(a.id) };
     if (a.id === 'pests') row.sub = t('pestsFight', { attack: attackName(design) });
-    if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in a bed" …
     const group = a.id === 'pests' || a.id.startsWith('fight.') ? 'fight' : a.group === 'together' ? 'games' : a.group;
     groups[group].push(row);
   }
+  if (ball.length) groups.games.push({ id: 'basketball', always: true, label: t('playsBasketball'), sub: '', keys: ball });
   if (home.length) groups.travel.push({ id: 'home', always: true, label: t('homeOut'), sub: '', keys: home });
   extra.forEach((x, i) => groups[MENU_GROUPS.includes(x.group) ? x.group : 'idle'].push({ id: `host:${i}`, always: true, label: x.label, sub: x.sub || '', keys: [], buttons: x.buttons || [] }));
   return MENU_GROUPS.map(key => ({ key, title: t('group.' + key), rows: groups[key] })).filter(g => g.rows.length);
 }
 export const switchable = group => group.rows.filter(r => !r.always);
-export const countOn = (me, group) => switchable(group).filter(r => can(me, r.id)).length;
+export const countOn = (me, group) => switchable(group).filter(r => can(asChosen(me), r.id)).length;
 
 // The cards of its actions. ctx: { runtime, play(id, key, options) → promise of true/false or
-// { played, reason }, refused (the Show me that couldn't be played: { id, key, text }), setDoes(edit),
+// { played, reason }, refused (the Show me that couldn't be played: { id, key, text }), playing (what is
+// under way and its button: playingOf), setDoes(edit),
 // setMany(from, what, edit), undo(…keys), pop, setPop(key), columns: 1|2, rerender }.
 export function actionCards(ctx, me, menu) {
-  const resting = keepsStill(me);
+  const resting = keepsStill(asChosen(me));
   return menu.map(g => {
     const n = countOn(me, g), m = switchable(g).length;
     const all = (key, text, on) => h('button', { type: 'button', 'aria-label': `${text}: ${g.title}`, 'data-focus': `${key}:${g.key}`,
-      onclick: () => ctx.setMany(`${key}:${g.key}`, `${text}: ${g.title}`, does => { for (const r of switchable(g)) does[r.id] = on; }) }, text);
+      onclick: () => ctx.setMany(`${key}:${g.key}`, `${text}: ${g.title}`, does => { for (const r of switchable(g)) turn(me.design, does, r.id, on); }) }, text);
     return card({ section: g.key, icon: ICONS[g.key], title: g.title, extra: [
       m ? h('span', { class: 'count' }, t('countOn', { n, m })) : null,
       m > 1 ? h('span', { class: 'bulk' }, all('allOn', t('allOn'), true), all('allOff', t('allOff'), false)) : null,
@@ -76,10 +78,10 @@ export function actionCards(ctx, me, menu) {
 }
 
 function actionRow(ctx, me, row) {
-  const id = me.design.id, on = row.always || can(me, row.id);
+  const id = me.design.id, on = row.always || can(asChosen(me), row.id);
   const wide = ctx.columns === 2 && (row.keys.length > 1 || row.sub.length > 40);
   const toggle = switchButton({ on, title: on ? t('doesIt') : t('doesntDoIt'), label: row.label, focus: `does:${row.id}`,
-    onToggle: v => ctx.setDoes(does => { does[row.id] = v; }) });
+    onToggle: v => ctx.setDoes(does => turn(me.design, does, row.id, v)) });
   return h('div', { class: 'act' + (on ? '' : ' off') + (wide ? ' wide' : '') + (row.always ? ' always' : '') },
     row.always ? h('span', { class: 'always-dot', 'aria-hidden': 'true' }) : toggle,
     h('div', { class: 'act-text' },
@@ -95,8 +97,8 @@ function actionRow(ctx, me, row) {
 // A Show me button. One that needs a partner opens the list of who could take part.
 export function showButton(ctx, me, row, k) {
   const label = showLabel(k.key), open = ctx.pop === `${row.id}|${k.key}`;
-  const failed = refused(ctx, me, k);
-  const button = h('button', { type: 'button', class: 'show' + (open ? ' open' : '') + (failed ? ' failed' : ''), title: failed ? ctx.refused.text : t('showMeHint'),
+  const failed = refused(ctx, me, k), playing = ctx.playing?.get(playingOf(me, k.key));
+  const button = h('button', { type: 'button', class: 'show' + (open ? ' open' : '') + (failed ? ' failed' : '') + (playing ? ' busy' : ''), title: failed ? ctx.refused.text : t('showMeHint'),
     'aria-label': `${label}: ${row.label}`, 'aria-haspopup': k.partner ? 'dialog' : null, 'aria-expanded': k.partner ? String(open) : null,
     'data-focus': `show:${row.id}:${k.key}`,
     onclick: e => {
@@ -104,15 +106,20 @@ export function showButton(ctx, me, row, k) {
       if (k.partner) { ctx.setPop(open ? null : `${row.id}|${k.key}`); return; }
       play(ctx, me, k.key, {}, button);
     } }, icon('play', 'play'), h('span', {}, label), k.partner ? icon('down') : null);
+  if (playing) playing.button = button;
   return button;
 }
 // Plays one. When it couldn't, its row says why (ctx.refused) until the next one is played: only
 // the answer to the latest click counts (ctx.clicks), an earlier one may come after it. The
 // host answers true or false, or { played, reason }, with a sentence for some reasons ('reason.room').
+// Its button is busy meanwhile, also the new one when the page is drawn again (one that isn't on screen comes for its
+// Show me, and that draws it).
 function play(ctx, me, key, options, button) {
   button?.closest('.page')?.querySelectorAll('.why').forEach(note => note.remove());
   button?.classList.remove('failed');
   button?.classList.add('busy');
+  const name = playingOf(me, key), playing = { button };
+  if (button) (ctx.playing ??= new Map()).set(name, playing);
   ctx.refused = null;
   const click = ctx.clicks = (ctx.clicks ?? 0) + 1;
   Promise.resolve(ctx.play(me.design.id, key, options)).then(answer => {
@@ -121,8 +128,13 @@ function play(ctx, me, key, options, button) {
     const sentence = 'reason.' + reason;
     ctx.refused = { id: me.design.id, key, text: Object.hasOwn(STRINGS, sentence) ? t(sentence) : t('showFailed') };
     ctx.rerender();
-  }, e => console.error(e)).finally(() => button?.classList.remove('busy'));
+  }, e => console.error(e)).finally(() => {
+    if (ctx.playing?.get(name) !== playing) return;            // (pressed again: that one is under way)
+    ctx.playing.delete(name);
+    playing.button.classList.remove('busy');
+  });
 }
+const playingOf = (me, key) => `${me.design.id}|${key}`;
 const refused = (ctx, me, k) => ctx.refused?.id === me.design.id && ctx.refused.key === k.key;
 
 // The partner list's title: who takes the other part (a duel's foe, the catcher, the party's host).

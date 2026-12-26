@@ -44,7 +44,7 @@ function trailProp(me, fire) {
 export const ablaze = (fire, k) => c => (c[0] === '#' ? blendHex(c.slice(0, 7), fire[0].slice(0, 7), k * (0.75 + 0.25 * Math.sin(clockNow() / 40))) : c);
 
 export default {
-  label: 'Streaks across the sky in fire',
+  label: 'Fire dash',
   async travel(spot, g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     let end = spotPoint(me, spot);

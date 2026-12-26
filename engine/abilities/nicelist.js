@@ -58,7 +58,7 @@ function listProp(me, top, ground, out, room) {
   return L;
 }
 export default {
-  label: 'Checks his list',
+  label: 'Checks list',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -84,7 +84,7 @@ export default {
       await animate(1100, g, t => { list.len = full() * easeOut(t); });
       // He reads down it, ticking off names, nodding along.
       const evil = naughtyOf(me);
-      const rows = Math.floor((me.y - top().y) / s) - 2, ticks = [2, 5, 8, 11].filter(r => r < rows - 3 && chance(0.85));
+      const rows = Math.floor((me.y - top().y) / s) - 2, ticks = [1, 3].filter(r => r <= rows && chance(0.85));
       for (const r of ticks) {
         await animate(380, g, t => { me.bob = Math.round(Math.sin(Math.PI * t) * 0.6 * s); });
         list.ticks.push(r);
@@ -95,7 +95,7 @@ export default {
         const at = Math.sign(evil.x - me.x) || 1;
         p.eyes = at > 0 ? 'right' : 'left';
         pulse(me, 'stretch');
-        list.crosses.push(Math.max(3, rows - 2));
+        list.crosses.push(Math.max(2, rows));
         await wait(300, g);
         for (const tell of onNaughty) { try { tell(me, evil); } catch (e) { console.error(e); } }
         const word = say(g, 'Naughty!', 1000).catch(() => {});

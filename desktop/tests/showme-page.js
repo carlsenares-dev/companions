@@ -20,7 +20,7 @@ const icon = (n, x, y) => ({ id: `desktop:icon${n}:top`, ownerId: 'desktop', kin
 function desktop({ windows = [], icons = [], floor = {} } = {}) {
   const f = { x1: 0, x2: W, y: DOCK, z: DOCK_Z, weight: 0.4, ...floor };
   const dock = { id: 'taskbar:dock', z: f.z, l: f.x1, t: f.y + 2, r: f.x2, b: H };
-  return { viewport: { width: W, height: H, dpr: 1 }, floor: f,
+  return { viewport: { width: W, height: H, dpr: 1 }, ceiling: MENU_BAR, floor: f,
     surfaces: [...windows.map(w => w.surface), ...icons],
     occluders: [...windows.map(w => w.occluder), dock, ...(icons.length ? [{ id: 'desktop', z: 0, l: 0, t: 0, r: 0, b: 0 }] : [])] };
 }
@@ -101,10 +101,15 @@ export async function open(name, ids, { on = 'floor', at = 0.5, n = 1, options =
   runtime.start();
   await pump(90);
   const cast = runtime.inspect.cast;
+  // (Whoever found no place of its own at the start is out of sight until there is one, and takes none from anybody: here each
+  // gets its place by hand, so it stops waiting first, and is to be seen.)
+  for (const me of cast) runtime.commands.run(me, async () => {});
+  await pump(5);
   cast.forEach((me, i) => {
     const ledge = (i === 0 && discoverLedges().find(l => l.id === on)) || FLOOR, g = ledge.geom();
     const x = [at].flat()[i] ?? (i + 0.5) / cast.length;
-    arrive(me, { ledge, dx: (g.x2 - g.x1) * x, rest: 'stand' }); snapShape(me);
+    // (In a run of its own: one that has just set off for a better place would go on.)
+    runtime.commands.run(me, async () => { arrive(me, { ledge, dx: (g.x2 - g.x1) * x, rest: 'stand' }); snapShape(me); });
   });
   await pump(5);
   return { runtime, saved, pump, set world(w) { current = w; }, get world() { return current; }, close: () => runtime.destroy() };

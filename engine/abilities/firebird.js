@@ -20,7 +20,7 @@ export const MOVES = [
 const FAR = 26;
 
 export default {
-  label: 'Feathers, a dive and embers',
+  label: 'Fire attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

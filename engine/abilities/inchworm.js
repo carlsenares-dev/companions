@@ -23,7 +23,7 @@ export function wear(me, name, view = me.view, face = me.face) {
 const heel = sh => Math.floor(sh.bw / 2), toes = sh => sh.bw - Math.floor(sh.bw / 2);
 
 export default {
-  label: 'Creeps along like an inchworm',
+  label: 'Creeps along',
   async walk(ledge, toX, g) {
     const me = g.me, s = me.s;
     let geo = ledge.geom();

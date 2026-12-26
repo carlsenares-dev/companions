@@ -2,7 +2,8 @@
   "id": "vscode",
   "name": "Codi",
   "group": "Apps",
-  "about": "VS Code, brought to life: the blue ribbon with its eyes on the bar. It writes code in a little editor and runs it, debugs pests (breakpoint, squiggle, quick fix), gets around by cutting and pasting itself and dims like a screen to sleep, its z's in a code comment.",
+  "kind": "code editor",
+  "about": "VS Code, brought to life: the blue ribbon with its eyes on the bar. It writes code in a little editor, gets about by cutting and pasting itself, or in one big jump that stops at every red dot, and wants everybody straight and in step, itself most of all. Now and then two versions of it disagree.",
   "body": {
     "kind": "art",
     "art": [
@@ -103,6 +104,83 @@
         ],
         "top": 0
       }
+    },
+    "variants": {
+      "tidy": {
+        "art": [
+          "LLLLLLLLLLLL",
+          "LLLLLLLLLLLL",
+          "LLLLLLLLLLLL",
+          "LLLLLLLLLLLL",
+          "LLLLLLLLLLLL",
+          "MMMMMMMMMMMM",
+          "MMMMMMMMMMMM",
+          "MMMMMMMMMMMM",
+          "DDDDDDDDDDDD",
+          "DDDDDDDDDDDD"
+        ],
+        "eyes": [
+          [
+            3,
+            2
+          ],
+          [
+            7,
+            2
+          ]
+        ],
+        "legs": [
+          3,
+          8
+        ],
+        "arms": false,
+        "head": {
+          "cols": [
+            0,
+            11
+          ],
+          "top": 0
+        }
+      },
+      "both": {
+        "art": [
+          ".........DLLLLLLLD.........",
+          "........DDLLLLLLLDD........",
+          ".......DDDLLLLLLLDDD.......",
+          ".M....DDDDLLLLLLLDDDD....M.",
+          "MMM..DDDD.LLLLLLL.DDDD..MMM",
+          ".MMMDDDD..LLLLLLL..DDDDMMM.",
+          "..MMMDD...LLLLLLL...DDMMM..",
+          "..MMMMM...LLLLLLL...MMMMM..",
+          ".DDDMMMM..LLLLLLL..MMMMDDD.",
+          "DDD..MMMM.LLLLLLL.MMMM..DDD",
+          ".D....MMMMLLLLLLLMMMM....D.",
+          ".......MMMLLLLLLLMMM.......",
+          "........MMLLLLLLLMM........",
+          ".........MLLLLLLLM........."
+        ],
+        "eyes": [
+          [
+            11,
+            4
+          ],
+          [
+            14,
+            4
+          ]
+        ],
+        "legs": [
+          11,
+          15
+        ],
+        "head": {
+          "cols": [
+            9,
+            17
+          ],
+          "top": 0
+        }
+      }
     }
   },
   "outfits": [
@@ -111,12 +189,16 @@
   ],
   "moves": {
     "travel": [
-      "cutpaste"
+      "cutpaste",
+      "stepthrough"
     ],
     "attack": "quickfix",
     "sleep": "sleepmode",
     "idle": [
-      "coding"
+      "coding",
+      "straighten",
+      "mergeconflict",
+      "multicursor"
     ]
   },
   "skins": {

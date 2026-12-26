@@ -19,6 +19,7 @@ import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { headTop } from './ontop.js';
 import { free, beside, sameSurface } from './company.js';
+import { holding } from './footing.js';
 
 const AGAIN = 2.5 * 60000;       // a ride at most once in this long (ms), at normal activity
 const TRIP = 36;                 // how far they roll together, its pixels
@@ -71,6 +72,7 @@ export async function giveRide(gR, gB) {
   await wait(250, gB);
   // Up Bit hops onto its head. (Riding, it's on its way, but to nowhere of its own.)
   B.anchor = null; B.moving = true; B.dest = null;
+  holding(B, R);
   await hopTo(() => headTop(R), gB);
   setShape(B, 'normal', 'front');
   // Off they roll, the way there's more room.
@@ -82,7 +84,7 @@ export async function giveRide(gR, gB) {
   turnTo(B, Math.sign(R.x - B.x) || 1);
   R.pose.eyes = R.x > B.x ? 'left' : 'right';
   R.pose.variant = 'happy';
-  fx.heart((R.x + B.x) / 2, Math.min(R.y, B.y) - 20 * s, s);
+  fx.heart((R.x + B.x) / 2, Math.min(R.y, B.y) - 17 * s, s);
   await wait(900, gR);
   R.pose.variant = null;
   R.pose.eyes = 'center';
@@ -90,7 +92,7 @@ export async function giveRide(gR, gB) {
 }
 
 export default {
-  label: 'Gives Bit a ride',
+  label: 'Carries Bit',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

@@ -14,6 +14,7 @@ import { visibleOn } from '../world.js';
 import { props } from '../stage.js';
 import { hooks, clicked, dragged, lookAround } from '../acts.js';
 import { become, asArrow, clickRing } from './cursorshapes.js';
+import { holding } from './footing.js';
 
 const AGAIN = 2 * 60000;         // on its own, a friend at most once in this long (ms), at normal activity
 const SIGHT = '#3D7FE0';
@@ -72,6 +73,7 @@ export async function clickOn(gC, gF, how = null) {
     const hold = () => { C.x = ptr.x; C.y = ptr.y + 1 * s; };
     const carried = dragged(gF, ptr, async () => { arrive(F, home); pulse(F, 'squash'); });
     carried.catch(() => {});
+    holding(F, C);
     try {
       await animate(250, gC, t => { C.x = lerp(C.x, ptr.x, t); C.y = lerp(C.y, ptr.y + s, t); });
       const x0 = ptr.x, y0 = ptr.y;
@@ -103,7 +105,7 @@ export async function clickOn(gC, gF, how = null) {
 }
 
 export default {
-  label: 'Clicks on friends',
+  label: 'Clicks friends',
   async idle(g) {
     // On its own a friend only now and then (less often, or never, as the screen's pace for getting
     // together says); asked to (Show me), it always looks for one.

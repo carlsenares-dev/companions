@@ -1,4 +1,4 @@
-//! Tests from outside: written from what `updates.rs` and `starts.rs` promise, by somebody who hadn't seen their code.
+//! What `updates.rs` and `starts.rs` promise, tested with a made-up feed, clock and installer.
 
 use crate::starts::*;
 use crate::updates::*;

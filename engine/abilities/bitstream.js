@@ -10,14 +10,14 @@ import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
-import { cellOrigin, cellsProp } from './bitcells.js';
+import { CELL, cellOrigin, cellsProp } from './bitcells.js';
 
 const SPEED = 150;               // each cell's speed on its way, its pixels per second
 const GAP = 120;                 // ms from one cell leaving to the next
 const POP = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
 
 export default {
-  label: 'Streams over bit by bit',
+  label: 'Bit parade',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -32,7 +32,7 @@ export default {
       squish(me, 0);
       const x0 = me.x, y0 = me.y, s0 = me.s, s1 = spotScale(me, spot), dist = Math.hypot(end.x - x0, end.y - y0);
       const fly = clamp(dist / (SPEED * s0), 0.55, 1.3) * 1000, rise = clamp(dist * 0.25, 10 * s0, 50 * s0);
-      fx.burst(x0, y0 - 7 * s0, s0, POP, 12, 9, 0, 380);
+      fx.burst(x0, y0 - 5 * s0, s0, POP, 12, 9, 0, 380);
       // Each cell: in its place until it leaves, then over in an arc (a bezier whose middle rises
       // above the higher end), then in its place over there.
       const t0 = clockNow(), done = 7 * GAP + fly;
@@ -52,20 +52,20 @@ export default {
         end = spotPoint(me, spot) || end;
         while (landed < 8 && t >= landed * GAP + fly) {
           const q = where(landed, clockNow());
-          fx.burst(q.x + 3.5 * s1, q.y + 3.5 * s1, s1, POP, 4, 5, 0, 220);
+          fx.burst(q.x + CELL / 2 * s1, q.y + CELL / 2 * s1, s1, POP, 4, 5, 0, 220);
           landed++;
         }
         if (t >= done) break;
         if (Math.random() < 0.3) {
           const q = where(Math.floor(rand(0, 8)), clockNow());
-          fx.emit({ kind: 'square', x: q.x + 3.5 * q.s, y: q.y + 3.5 * q.s, vx: rand(-3, 3) * s0, vy: rand(-3, 3) * s0, life: 260, size: 0.5,
+          fx.emit({ kind: 'square', x: q.x + CELL / 2 * q.s, y: q.y + CELL / 2 * q.s, vx: rand(-3, 3) * s0, vy: rand(-3, 3) * s0, life: 260, size: 0.5,
             color: '#FFFFFF', shrink: true, fade: 0.9 });
         }
       }
       // All there: it's whole again, with a click, and wobbles into shape.
       Object.assign(me, { x: end.x, y: end.y, s: s1, alpha: 1 });
       props.delete(cells); cells = null;
-      fx.star(me.x + 10 * me.s, me.y - 15 * me.s, 420);
+      fx.star(me.x + 8 * me.s, me.y - 10 * me.s, 420);
       squish(me, 2);
       await wait(70, g);
       await wobble(g, 2);

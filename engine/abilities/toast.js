@@ -23,11 +23,11 @@ const smoulder = (s, x, y) => fx.emit({ kind: 'square', x: x + rand(-1.5, 1.5) *
   life: rand(450, 700), size: rand(0.5, 0.9), color: pick(Math.random() < 0.3 ? SOOT : SMOKE), shrink: true, fade: 0.8, wobble: true });
 
 export default {
-  label: 'Toasts it with a tiny flame',
+  label: 'Small flame',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1, fire = fireOf(me);
     turnTo(me, dir);
-    await miteTo(g, mite, me.x + dir * 20 * s, 600);             // (a pest comes a little closer; in a duel nobody comes)
+    await miteTo(g, mite, me.x + dir * 18 * s, 600);             // (a pest comes a little closer; in a duel nobody comes)
     try {
       // Cheeks full, the fire building up: a wiggle, smoke from its nose.
       p.variant = 'puff';

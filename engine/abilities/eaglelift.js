@@ -16,7 +16,7 @@ import { upInstead } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { eagleProp } from './eagle.js';
-import { cloud, WHITE_CLOUD } from './lightning.js';
+import { cloud, WHITE_CLOUD } from './cloud.js';
 
 const G = 260;            // gravity, its pixels per second squared
 const SINK = 20;          // how fast the eagle lets it down, its pixels per second (a parachute: 19)
@@ -27,13 +27,13 @@ const FEATHERS = ['#4E3420', '#6E4B2D', '#E8BC62'];
 
 // Where the eagle's talons go: its shoulders, the eagle behind it, so its wings spread out behind
 // its head and the eagle's head shows over its crown.
-const shoulders = me => ({ x: me.x, y: me.y - me.jump - (me.shape.bh + me.shape.leg - 14.5) * me.s });
+const shoulders = me => ({ x: me.x, y: me.y - me.jump - (me.shape.bh + me.shape.leg - 11.5) * me.s });
 
 // A little cloud puffs up under its feet and lets it down onto the spot.
 async function onAPuff(g, spot, end) {
   const me = g.me, s = me.s, p = me.pose;
   Object.assign(p, { legs: 'stand', armL: 'up', armR: 'up', eyes: 'down' });
-  const c = cloud(me, { x: me.x, y: me.y + 2 * s, w: 16, h: 5, colors: WHITE_CLOUD, grow: 0.3 });
+  const c = cloud(me, { x: me.x, y: me.y + 2 * s, w: 14, h: 5, colors: WHITE_CLOUD, grow: 0.3 });
   try {
     const y0 = me.y, x0 = me.x, ms = clamp((end.y - y0) / (40 * s), 0.3, 0.8) * 1000;
     await animate(ms, g, t => {
@@ -105,7 +105,7 @@ async function byEagle(g, spot, end, from) {
 }
 
 export default {
-  label: 'Its eagle lowers it down',
+  label: 'Eagle flight',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

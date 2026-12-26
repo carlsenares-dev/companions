@@ -13,7 +13,7 @@ const WORD = 'HI';
 const SAID = 'Hi!';
 
 export default {
-  label: 'Says hi in binary',
+  label: 'Blinks hello',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);

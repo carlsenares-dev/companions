@@ -10,6 +10,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { starlightOf } from './starlight.js';
 import { pointsOf } from './twinkle.js';
+import { painted } from './anybody.js';
 
 // The pictures: stars at [col, row] (its pixels) and the lines between them (indexes).
 const loop = n => Array.from({ length: n }, (_, i) => [i, (i + 1) % n]);
@@ -58,10 +59,11 @@ export function skyProp(me, pic, at, light) {
 }
 
 export default {
-  label: 'Draws a constellation',
+  label: 'Draws stars',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
-    const names = Object.keys(PICTURES).filter(n => n !== me.lastPicture), name = names[Math.floor(Math.random() * names.length)];
+    // (Somebody painted draws no Bit: it's the one picture that isn't known without its name.)
+    const names = Object.keys(PICTURES).filter(n => n !== me.lastPicture && !(n === 'bit' && painted(me))), name = names[Math.floor(Math.random() * names.length)];
     me.lastPicture = name;
     const pic = PICTURES[name], W = Math.max(...pic.stars.map(q => q[0])) + 1, H = Math.max(...pic.stars.map(q => q[1])) + 1;
     // Above it, on screen.

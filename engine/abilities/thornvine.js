@@ -79,7 +79,7 @@ function vineProp(me, from, to, { w = 9, h = 5 } = {}) {
 }
 
 export default {
-  label: 'A thorny rose vine',
+  label: 'Thorny rose',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;

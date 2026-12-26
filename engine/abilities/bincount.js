@@ -16,7 +16,7 @@ const RUSH = 2200;               // ms from there up to 255, faster and faster
 const SPARK = ['#FFFFFF', '#E9F8FF', '#BDE6FA', '#FFE38A'];
 
 export default {
-  label: 'Counts up in binary',
+  label: 'Counts up',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);
@@ -40,7 +40,7 @@ export default {
       squish(me, -1);
       for (let k = 0; k < 3; k++) {
         showBits(me, 0, { white: ALL });
-        if (k === 0) fx.burst(me.x, me.y - 7 * s, s, SPARK, 16, 12, 0, 500);
+        if (k === 0) fx.burst(me.x, me.y - 5 * s, s, SPARK, 16, 12, 0, 500);
         await wait(90, g);
         showBits(me, 0);
         await wait(70, g);
@@ -52,7 +52,7 @@ export default {
       await wait(180, g);
       p.eyes = 'center';
       showBits(me, ALL);
-      fx.star(me.x + 10 * s, me.y - 15 * s, 400);
+      fx.star(me.x + 8 * s, me.y - 10 * s, 400);
       await animate(360, g, t => { me.rot = 0.05 * Math.sin(t * Math.PI * 4) * (1 - t); });
       me.rot = 0;
       await wobble(g, 1);

@@ -4,7 +4,7 @@
   "private": true,
   "description": "The website embed of the companions: one script tag.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "build": "node build.mjs",
     "check": "node check.mjs"

@@ -17,13 +17,13 @@ const SIZE = 1.5;            // how much bigger than her little owl
 
 // A puff of feathers and light at her middle.
 function poof(me) {
-  const s = me.s, x = me.x, y = me.y - 9 * s;
+  const s = me.s, x = me.x, y = me.y - 7 * s;
   fx.burst(x, y, s, FEATHERS, 14, 12, 30, 520);
   sparkle(me, x, y, 6, 6, starlightOf(me));
 }
 
 export default {
-  label: 'Flies as her owl',
+  label: 'Owl flight',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -61,7 +61,7 @@ export default {
       pulse(me, 'squash');
       await wait(260, g);
       Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
-      molt({ owner: me, x: me.x, y: me.y - 10 * me.s }, 1);
+      molt({ owner: me, x: me.x, y: me.y - 8 * me.s }, 1);
       await wait(260, g);
     } finally {
       if (owl) props.delete(owl);

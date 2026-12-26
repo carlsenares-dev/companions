@@ -12,7 +12,7 @@
 // then the friend's, if one comes), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, rand, pick, chance } from '../core.js';
+import { env, wait, animate, lerp, clamp, rand, pick, chance, readable } from '../core.js';
 import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { hooks, standHere, lookAround } from '../acts.js';
@@ -28,7 +28,7 @@ import { free } from './company.js';
 import { turnTo } from './jump.js';
 
 const AGAIN = 4 * 60000;         // a friend comes nosing about at most once in this long (ms), at normal activity
-const POT = 21, STACK = 10;      // how far from him the pot and the stack of coins stand (its pixels)
+const POT = 19, STACK = 9;       // how far from him the pot and the stack of coins stand (its pixels)
 const NOTE = ['#2E9E4A', '#D9A21E'];
 
 // Another companion close enough to see his gold (by him or by the pot), or null.
@@ -49,12 +49,12 @@ export function stackProp(owner, ledge, x, s) {
     blit(px, st.x - s / 2, st.y, s, now, null);
   };
   st.drawFront = now => {
-    const ctx = env.ctx, k = Math.max(1, Math.round(s * 0.5)), a = ctx.globalAlpha;
+    const ctx = env.ctx, r = readable(s), k = Math.max(1, Math.round(r * 0.5)), a = ctx.globalAlpha;
     for (const c of st.counted) {
       const age = (now - c.at) / 1000;
       if (age > 0.9) continue;
       ctx.globalAlpha = a * (age > 0.6 ? (0.9 - age) / 0.3 : 1);
-      drawText(ctx, String(c.n), st.x - k * 1.5, st.y - (st.n + 4) * s - age * 6 * s, k, age < 0.12 ? '#FFFFFF' : GOLD.j);
+      drawText(ctx, String(c.n), st.x - k * 1.5, st.y - st.n * s - 4 * r - age * 6 * s, k, age < 0.12 ? '#FFFFFF' : GOLD.j);
     }
     ctx.globalAlpha = a;
   };
@@ -75,7 +75,7 @@ export async function hopCoin(g, a, b, ms, h = 6) {
 function setUp(me) {
   const s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom();
   if (!q) return null;
-  const room = d => (d > 0 ? q.x2 - me.x : me.x - q.x1) > (POT + 11) * s;
+  const room = d => (d > 0 ? q.x2 - me.x : me.x - q.x1) > (POT + 9) * s;
   const first = chance(0.5) ? 1 : -1, dir = room(first) ? first : room(-first) ? -first : 0;
   if (!dir) return null;
   const pot = potProp(me, { ledge: base, x: me.x + dir * POT * s, s });
@@ -142,7 +142,7 @@ async function hide(g, { pot, stack, dir, base }, watch) {
     const now = clockNow();
     if (now > note) {
       note = now + rand(420, 640);
-      const m = pointOf(me, [10.5, 11]);
+      const m = pointOf(me, [7, 8]);
       fx.emit({ kind: 'sprite', art: pick(NOTES).map(([c, r]) => [c, r, pick(NOTE)]), x: m.x + 2 * s, y: m.y - 3 * s, vx: rand(2, 5) * s, vy: -rand(4, 7) * s,
         life: 900, scale: Math.max(1, Math.round(s * 0.55)) });
     }
@@ -178,7 +178,7 @@ export function spotToSee(o, me, { pot, dir, base }) {
   const s = me.s, q = base.geom();
   if (!q) return null;
   const side = Math.sign(o.x - me.x) || -dir, gap = (o.shape.bw / 2 + 4) * s;
-  const x = clamp(side === dir ? pot.x + dir * (10 * s + gap) : me.x + side * (9 * s + gap), q.x1 + gap, q.x2 - gap);
+  const x = clamp(side === dir ? pot.x + dir * (8 * s + gap) : me.x + side * (7 * s + gap), q.x1 + gap, q.x2 - gap);
   return { ledge: base, dx: x - q.x1, rest: 'stand' };
 }
 
@@ -233,7 +233,7 @@ export async function counting([g, gF], visitor = visit) {
 }
 
 export default {
-  label: 'Counts his gold',
+  label: 'Counts gold',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

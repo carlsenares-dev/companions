@@ -211,7 +211,7 @@ export async function race([gA, gB], track) {
 }
 
 export default {
-  label: 'Races a friend over two bridges',
+  label: 'Bridge race',
   partners: ['cat', 'clawd', 'bit', 'duck', 'fox'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - last > AGAIN * gatherings().wait;

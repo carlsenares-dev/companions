@@ -1,4 +1,4 @@
-// Burping up paper, like an overfull Recycle Bin: now and then it hiccups, its top opens wide and up
+// Burping up paper, like an overfull waste-paper basket: now and then it hiccups, its top opens wide and up
 // comes a crumpled paper ball. The ball bounces onto the ground beside it, rolls a little, lies
 // there a moment and crumples away. With no room beside it, the ball drops right back in.
 //
@@ -28,7 +28,7 @@ export function paperBall(me, x, y, art = CRUMPLE) {
 export const mouthOf = me => ({ x: me.x, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s });
 
 export default {
-  label: 'Burps up paper',
+  label: 'Burps paper',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const geo = me.anchor && baseOf(me.anchor).geom();

@@ -10,16 +10,17 @@
 // companion has (where it is, walking, a pose, its right arm): it works whatever Ares carries.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, chance, easeOut, easeInOut } from '../core.js';
+import { wait, animate, lerp, clamp, chance, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
 import { sprite } from '../pixels.js';
 import * as fx from '../particles.js';
-import { weaponOf, holdAt, carryAngle, shove } from './weapons.js';
+import { weaponOf, itemPx, reachOf, holdAt, carryAngle, shove } from './weapons.js';
 import { sparkle } from './starlight.js';
 
-const GAP = 24;                 // between the two of them, face to face (her pixels)
+const GAP = 22;                 // between the two of them, face to face (her pixels)
+const SHIELD = 6;               // its shield's face, this far ahead of its middle
 const AGAIN = 120000;           // on her own, at most one meeting with Ares in this long (ms)
 const CLANG = ['#FFFFFF', '#FFF1C1', '#FFD54A', '#C9D3E0'];
 const LEVEL = Math.PI / 2 + 0.1;     // a spear levelled at the other
@@ -38,15 +39,16 @@ const at = (ledge, x) => { const q = ledge.geom(); return q && { ledge, dx: x - 
 const both = (...runs) => { runs.forEach(r => r.catch(() => {})); return Promise.all(runs); };
 const above = me => ({ x: me.x, y: (me.bbox ? me.bbox.t : me.y - 22 * me.s) - 3 * me.s });
 
-// Its spear levelled at the other (dir), drawn back, driven forward a step and back again.
+// Its spear levelled at the other (dir), drawn back, driven forward a step (so far that it meets the other's shield: a
+// short spear takes a longer one) and back again.
 async function lunge(g, dir) {
-  const me = g.me, p = me.pose, a0 = carryAngle(me), s = me.s;
+  const me = g.me, p = me.pose, a0 = carryAngle(me), s = me.s, step = clamp(GAP - SHIELD - 1 - reachOf(itemPx(me, weaponOf(me))), 2, 5);
   p.grip = weaponOf(me);
   try {
     await animate(160, g, t => holdAt(me, lerp(0, -0.2, t), lerp(a0, LEVEL, easeOut(t))));
-    await shove(g, me.x + dir * 3 * s, 120, t => t * t, t => holdAt(me, lerp(-0.2, 0.9, t * t), LEVEL));
+    await shove(g, me.x + dir * step * s, 120, t => t * t, t => holdAt(me, lerp(-0.2, 0.9, t * t), LEVEL));
     await wait(140, g);
-    await shove(g, me.x - dir * 3 * s, 220, easeInOut, t => holdAt(me, lerp(0.9, 0, t), lerp(LEVEL, a0, t)));
+    await shove(g, me.x - dir * step * s, 220, easeInOut, t => holdAt(me, lerp(0.9, 0, t), lerp(LEVEL, a0, t)));
   } finally { Object.assign(p, { grip: null, wrist: 0, armR: 'side' }); }
 }
 
@@ -62,7 +64,7 @@ async function parry(g, ms) {
 
 // A clang where a spear meets a shield: in front of `def` (or between them), at chest height.
 function clang(A, B, big = false, def = null) {
-  const s = A.s, x = def ? def.x + Math.sign((def === A ? B : A).x - def.x) * 6 * s : (A.x + B.x) / 2, y = Math.min(A.y, B.y) - 9 * s;
+  const s = A.s, x = def ? def.x + Math.sign((def === A ? B : A).x - def.x) * SHIELD * s : (A.x + B.x) / 2, y = Math.min(A.y, B.y) - 7 * s;
   fx.burst(x, y, s, CLANG, big ? 18 : 10, big ? 16 : 11, 0, big ? 460 : 320);
   fx.star(x, y - 2 * s, 380);
   if (big) fx.star(x + 3 * s, y + 2 * s, 320);
@@ -91,7 +93,7 @@ export async function faceOff(gA, gB) {
 async function partWays(gA, gB, side) {
   const A = gA.me, B = gB.me, s = A.s, base = baseOf(A.anchor);
   setShape(A, 'side', 'side', -side); setShape(B, 'side', 'side', side);
-  fx.puff(B.x + side * 3 * s, B.y - 18 * s, s * 0.5);              // hmph
+  fx.puff(B.x + side * 3 * s, B.y - (B.shape.bh + B.shape.leg - 3) * s, s * 0.5);   // hmph
   await wait(350, gA);
   await both(travelTo(at(base, A.x - side * 8 * s), gA, 'walk'), travelTo(at(base, B.x + side * 8 * s), gB, 'walk'));
 }
@@ -115,7 +117,7 @@ export async function spar(gA, gB) {
     // Neither has won. A grudging salute: their spears raised, crossed over the middle.
     for (const [g, dir] of [[gA, side], [gB, -side]]) { g.me.pose.grip = weaponOf(g.me); g.me.pose.eyes = dir > 0 ? 'right' : 'left'; }
     await both(...[gA, gB].map(g => animate(320, g, t => holdAt(g.me, lerp(0, SALUTE[0], easeOut(t)), lerp(carryAngle(g.me), SALUTE[1], easeOut(t))))));
-    sparkle(A, (A.x + B.x) / 2, Math.min(A.y, B.y) - 26 * s, 6, 3);
+    sparkle(A, (A.x + B.x) / 2, Math.min(A.y, B.y) - 21 * s, 6, 3);
     await wait(800, gA);
     await both(...[gA, gB].map(g => animate(260, g, t => holdAt(g.me, lerp(SALUTE[0], 0, easeInOut(t)), lerp(SALUTE[1], carryAngle(g.me), t)))));
   } finally {
@@ -156,7 +158,7 @@ async function drill(g) {
     p.grip = weaponOf(me);
     await animate(700, g, t => holdAt(me, 1.2 * Math.sin(Math.PI * t), a0 + dir * 2 * Math.PI * easeInOut(t)));
     await animate(280, g, t => holdAt(me, lerp(0, 2.8, easeOut(t)), lerp(a0, 0.1, easeOut(t))));
-    sparkle(me, me.x + dir * 4 * s, me.y - 24 * s, 4, 2);
+    sparkle(me, me.x + dir * 3 * s, me.y - 19 * s, 4, 2);
     await wait(500, g);
     await animate(240, g, t => holdAt(me, lerp(2.8, 0, t), lerp(0.1, a0, t)));
   } finally { Object.assign(p, { grip: null, wrist: 0, armR: 'side' }); }
@@ -165,7 +167,7 @@ async function drill(g) {
 }
 
 export default {
-  label: 'Spars with Ares, or drills',
+  label: 'Fights Ares',
   async idle(g) {
     const me = g.me, ares = cast.find(o => o.design.id === 'ares' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;

@@ -49,7 +49,7 @@ const found = [], notes = [`${system} ${os.release()}, ${os.cpus().length} cores
   'From the click until the page is there with its name and picture, has been drawn, and nothing holds the window up any more.', ...(arg('--note') ? [arg('--note')] : [])];
 let broke = null;
 try {
-  await measure({ skin, small: { id, name }, rounds, clock: { now: Date.now, sleep },
+  await measure({ skin, small: { id, name }, rounds, clock: { now: Date.now, sleep }, note: text => notes.push(text),
     startApp(state, options) {
       const folder = path.join(out, state);
       fs.mkdirSync(folder, { recursive: true });

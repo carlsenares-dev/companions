@@ -12,10 +12,9 @@
 
 import { clockNow } from '../clock.js';
 import { wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
-import { cast, pointOf, applyRest, setShape } from '../companion.js';
+import { cast, pointOf, setShape, sitsToSleep } from '../companion.js';
 import { BANG } from '../props.js';
 import { props } from '../stage.js';
-import { FLOOR } from '../world.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { miteTo, killMite } from '../acts.js';
@@ -97,7 +96,7 @@ export async function ring(g) {
 }
 
 export default {
-  label: 'Rings its alarm',
+  label: 'Rings alarm',
   range: 'far',
   async idle(g) {
     const me = g.me;
@@ -112,7 +111,7 @@ export default {
     // It winds down like a wind-up toy running out: a few wobbles, slower and smaller, then still.
     async fallAsleep(g) {
       const me = g.me;
-      if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
+      sitsToSleep(me);
       me.alarmDue = false;
       me.pose.eyes = 'closed';
       me.rotAround = 'feet';

@@ -11,7 +11,7 @@
 // Turned evil, its sea is a dark storm sea.
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, rand, pick, easeOut } from '../core.js';
+import { env, clamp, lerp, rand, pick, easeOut, density, onPixel } from '../core.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
@@ -238,8 +238,8 @@ export function stream(me, path, water, { from = 0, to = 0, w = 3, front = false
         if (!seen.has(key) || across < seen.get(key)[3]) seen.set(key, [c, r, colorAt(across, glint), across]);
       }
     }
-    const ctx = env.ctx;
-    for (const [c, r, color] of seen.values()) { ctx.fillStyle = color; ctx.fillRect(c * s - s / 2, r * s - s / 2, s, s); }
+    const ctx = env.ctx, d = density();
+    for (const [c, r, color] of seen.values()) { ctx.fillStyle = color; ctx.fillRect(onPixel(c * s - s / 2, d), onPixel(r * s - s / 2, d), s, s); }
     if (Math.random() < 0.5) {                                       // drops falling off it
       const p = path(lerp(a, b, Math.random()));
       fx.emit({ kind: 'square', x: p.x, y: p.y + half * s, vx: rand(-2, 2) * s, vy: rand(0, 6) * s, g: 70 * s, life: rand(300, 520), size: rand(0.35, 0.6), color: pick([water[1], water[2]]), fade: 1 });

@@ -25,12 +25,12 @@ async function hookOn(g, ledge, spot) {
   if (!q || !end) return null;
   const dir = end.x > q.x2 ? 1 : end.x < q.x1 ? -1 : end.x - q.x1 < q.x2 - end.x ? -1 : 1;
   const edge = () => { const e = ledge.geom(); return e ? { x: dir > 0 ? e.x2 : e.x1, y: e.y } : null; };
-  if (!(await walkOn(ledge, edge().x - dir * 5 * s, g)) || !edge()) return null;
+  if (!(await walkOn(ledge, edge().x - dir * 4 * s, g)) || !edge()) return null;
   return { edge, dir };
 }
 
 export default {
-  label: 'Lets itself down on its string',
+  label: 'String drop',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, s = me.s;

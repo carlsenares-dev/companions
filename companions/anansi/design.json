@@ -2,140 +2,134 @@
   "id": "anansi",
   "name": "Anansi",
   "group": "Mythology",
+  "kind": "spider",
   "about": "The spider of the Akan people of Ghana, small, round and cleverer than anyone. The old tales tell how all stories once belonged to Nyame, the Sky God, and how Anansi paid the price for them with wits instead of strength. He has them in a golden box: he opens it, and a tale rises out, one little picture at a time.",
   "body": {
     "kind": "art",
     "art": [
-      "....LLLLLLL....",
-      "..LLBBeBeBBLL..",
-      ".LBBeBBBBBeBBB.",
-      ".BBBBBBBBBBBBB.",
-      "BBDDDDBBBDDDDBB",
-      "BBWWWWBBBWWWWBB",
-      "BBBWWBBBBBWWBBB",
-      "BBBBBBBBmBBBBBB",
-      "BGYGYBmmBBGYGYB",
-      "BYRYGGBBBGGYRYB",
-      ".GYGYYBBBYYGYG.",
-      ".YGYGGBBBGGYGY.",
-      "...DDDDDDDDD..."
+      "...LLLLLLL...",
+      ".LLBBeBeBBLL.",
+      ".LBeBBBBBeBB.",
+      "BBDDDBBBDDDBB",
+      "BBWWWBBBWWWBB",
+      "BBBWBBBBBWBBB",
+      "BBBBBBBmBBBBB",
+      "BGYGBmmBBGYGB",
+      "BYRYGBBBGYRYB",
+      ".GYGYBBBYGYG.",
+      "...DDDDDDD..."
     ],
-    "palette": { "B": "#6E3B4E", "L": "#8C5063", "D": "#4B2536", "W": "#FFFFFF", "e": "#FFD977", "m": "#2A1020", "G": "#1E8F57", "Y": "#F4B92C", "R": "#D4482F" },
+    "palette": {
+      "B": "#6E3B4E",
+      "L": "#8C5063",
+      "D": "#4B2536",
+      "W": "#FFFFFF",
+      "e": "#FFD977",
+      "m": "#2A1020",
+      "G": "#1E8F57",
+      "Y": "#F4B92C",
+      "R": "#D4482F"
+    },
     "main": "B",
-    "keep": [
-      "W",
-      "e",
-      "m",
-      "G",
-      "Y",
-      "R"
-    ],
+    "keep": ["W", "e", "m", "G", "Y", "R"],
     "eyes": {
       "style": "block",
-      "at": [
-        [2, 5],
-        [9, 5]
-      ],
-      "w": 4,
+      "at": [[2, 4], [8, 4]],
+      "w": 3,
       "look": "middle",
       "iris": "#2A1020",
       "color": "#2A1020",
       "lid": "@m",
       "closed": { "W": "B" }
     },
-    "arms": {
-      "style": "block",
-      "row": 8,
-      "width": 1,
-      "length": 5,
-      "sleeve": 4,
-      "color": "#4B2536",
-      "hand": "#8C5063"
-    },
+    "arms": { "style": "block", "row": 7, "width": 1, "length": 4, "sleeve": 3, "color": "#4B2536", "hand": "#8C5063" },
     "legs": {
       "style": "block",
-      "cols": [1, 2, 4, 10, 12, 13],
+      "cols": [1, 2, 3, 9, 10, 11],
       "width": 1,
-      "length": 4,
+      "length": 3,
       "color": "#4B2536",
-      "splay": {
-        "hip": 9,
-        "reach": [-13, -10, -8, 8, 10, 13]
-      }
+      "splay": { "hip": 7, "reach": [-9, -7, -6, 6, 7, 9] }
     },
-    "head": {
-      "cols": [3, 11],
-      "top": 0
-    },
-    "clothesRow": 8,
+    "head": { "cols": [2, 10], "top": 0 },
+    "clothesRow": 7,
     "side": {
       "art": [
-        "....LLLLLL.....",
-        "..LLBBBBBBeB...",
-        ".LBBBBBBeBBBeB.",
-        ".BBBBBBBBBBBBB.",
-        "LBBBBBBBBDDDDB.",
-        "BBBBBBBBBWWWWBB",
-        "BBBBBBBBBBWWBBB",
-        "BBBBBBBBBBBBBBB",
-        "BGYGYGYGYGBBmmB",
-        "BYRYGYRYGYBBBBB",
-        ".GYGYGYGYGYBBB.",
-        ".YGYGYGYGYGBBB.",
-        "...DDDDDDDDD..."
+        "...LLLLLL....",
+        ".LLBBBBBeBB..",
+        ".LBBBBBeBBBeB",
+        "LBBBBBBBDDDBB",
+        "BBBBBBBBWWWBB",
+        "BBBBBBBBBWBBB",
+        "BBBBBBBBBBBBB",
+        "BGYGYGYGYBmmB",
+        "BYRYGYRYGBBBB",
+        ".GYGYGYGYBBB.",
+        "...DDDDDDD..."
       ],
-      "eyes": [
-        [9, 5]
-      ],
-      "legs": [3, 5, 6, 8, 9, 11],
-      "splay": {
-        "hip": 9,
-        "reach": [-12, -9, -8, 8, 9, 12]
-      },
-      "armCol": 10,
-      "head": {
-        "cols": [4, 12],
-        "top": 0
-      },
-      "clothesRow": 8,
-      "back": {
-        "col": 0,
-        "rows": [4, 9]
-      }
+      "eyes": [[8, 4]],
+      "legs": [2, 4, 5, 7, 8, 10],
+      "splay": { "hip": 7, "reach": [-8, -7, -6, 6, 7, 8] },
+      "armCol": 9,
+      "head": { "cols": [3, 10], "top": 0 },
+      "clothesRow": 7,
+      "back": { "col": 0, "rows": [3, 8] }
     }
   },
-  "outfits": [
-    "head"
-  ],
+  "outfits": ["head"],
   "moves": {
     "walk": "profile",
-    "travel": [
-      "webthread"
-    ],
-    "no": [
-      "jetpack",
-      "parachute"
-    ],
+    "travel": ["webthread"],
+    "no": ["jetpack", "parachute"],
     "attack": "webwrap",
     "sleep": "webhammock",
-    "idle": [
-      "storybox",
-      "threadswing"
-    ]
+    "idle": ["storybox", "threadswing"]
   },
   "skins": {
     "nightweb": {
       "label": "Night web",
-      "colors": { "B": "#2F2A44", "L": "#48416A", "D": "#1D1930", "G": "#17151F", "Y": "#F1EDE2", "R": "#B9B2D6", "e": "#CFE3FF", "legs": "#1D1930", "arms": "#1D1930", "hands": "#48416A" }
+      "colors": {
+        "B": "#2F2A44",
+        "L": "#48416A",
+        "D": "#1D1930",
+        "G": "#17151F",
+        "Y": "#F1EDE2",
+        "R": "#B9B2D6",
+        "e": "#CFE3FF",
+        "legs": "#1D1930",
+        "arms": "#1D1930",
+        "hands": "#48416A"
+      }
     },
     "golddust": {
       "label": "Gold dust",
       "fx": "sparkle",
-      "colors": { "B": "#8A5A1E", "L": "#B57F2C", "D": "#5E3A10", "G": "#7A1F2B", "Y": "#FFD45A", "R": "#FFF1B8", "e": "#FFF1B8", "legs": "#5E3A10", "arms": "#5E3A10", "hands": "#B57F2C" }
+      "colors": {
+        "B": "#8A5A1E",
+        "L": "#B57F2C",
+        "D": "#5E3A10",
+        "G": "#7A1F2B",
+        "Y": "#FFD45A",
+        "R": "#FFF1B8",
+        "e": "#FFF1B8",
+        "legs": "#5E3A10",
+        "arms": "#5E3A10",
+        "hands": "#B57F2C"
+      }
     },
     "indigo": {
       "label": "Indigo",
-      "colors": { "B": "#7A4A3A", "L": "#9A6350", "D": "#523025", "G": "#22408F", "Y": "#F3EFE6", "R": "#5E8BE0", "legs": "#523025", "arms": "#523025", "hands": "#9A6350" }
+      "colors": {
+        "B": "#7A4A3A",
+        "L": "#9A6350",
+        "D": "#523025",
+        "G": "#22408F",
+        "Y": "#F3EFE6",
+        "R": "#5E8BE0",
+        "legs": "#523025",
+        "arms": "#523025",
+        "hands": "#9A6350"
+      }
     }
   }
 }

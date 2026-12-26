@@ -7,7 +7,7 @@
 //
 // It needs block arms and a spear among its own items (weapons.js).
 
-import { wait, animate, lerp, pick, easeOut } from '../core.js';
+import { wait, animate, lerp, pick, easeOut, onPixel } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -20,9 +20,9 @@ import { besideHer } from './olivetree.js';
 const COLORS = { K: '#5A4330', k: '#8A6A48', j: '#B08A5E', w: '#E8E0CC', o: '#7A746C',
   u: '#2F5FA8', c: '#F2E6C8', B: '#8C6A48', b: '#5C4330', C: '#EFE4CC', Y: '#FFD23F', z: '#1A120C', O: '#E8A23A',
   L: '#4E6B3A', l: '#7C9A5E', P: '#3A2440', W: '#FAF7F0', g: '#D9CFB8', R: '#B8322E', r: '#1E1A17', S: '#8FC0EE' };
-// The loom, facing you: its beam, posts, warp threads and their weights; the middle of its foot at (6.5, 15).
+// The loom, facing you: its beam, posts, warp threads and their weights; the middle of its foot at (6.5, 15), so it is drawn half a square to the left.
 const FRAME = ['KkkkkkkkkkkkK', ...Array(10).fill('k.w.w.w.w.w.k'), 'k.o.o.o.o.o.k', 'k...........k', 'k...........k', 'K...........K'];
-const AT = [6.5, 15], CLOTH = [2, 1];          // where the cloth's first row starts in the frame
+const AT = [6, 15], CLOTH = [2, 1];          // where the cloth's first row starts in the frame
 const PICTURES = [
   ['uub...buu', 'uubBBBbuu', 'uBCCBCCBu', 'uBYzBzYBu', 'uBCCOCCBu', 'uuBCcCBuu', 'uuBcCcBuu', 'uuubBbuuu', 'uuuOuOuuu'],
   ['ccccccccc', 'ccclcccPc', 'cclLlclcc', 'cPcLclLlc', 'ccclLlccc', 'cclLcPccc', 'ccLcccccc', 'cLccccccc', 'ccccccccc'],
@@ -45,19 +45,19 @@ function loomProp(me, where, picture) {
       const c = CLOTH[0] - AT[0] + Math.round(loom.shuttle * 8), r = CLOTH[1] - AT[1] + loom.rows;
       px.push([c - 1, r, COLORS.j], [c, r, COLORS.K], [c + 1, r, COLORS.j]);
     }
-    blit(px.filter(([, r]) => r >= -loom.reveal), loom.x, loom.y, s, now, null);
+    blit(px.filter(([, r]) => r >= -loom.reveal), onPixel(loom.x - s / 2), loom.y, s, now, null);
   };
   props.add(loom);
   return loom;
 }
 
 export default {
-  label: 'Weaves at her loom',
+  label: 'Weaves',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     standHere(me);
-    const spot = besideHer(me, 14, 7);
+    const spot = besideHer(me, 13, 7);
     if (!spot) return;
     const side = spot.side, picture = pick(PICTURES);
     setShape(me, 'normal', 'front');
@@ -92,7 +92,7 @@ export default {
       p.eyes = 'closed';
       pulse(me, 'stretch');
       sparkle(me, loom.x, loom.y - 9 * s, 8, 5);
-      fx.heart(me.x, me.y - 22 * s, s);
+      fx.heart(me.x, me.y - 16 * s, s);
       await wait(900, g);
       p.eyes = side > 0 ? 'right' : 'left';
       await wait(600, g);

@@ -64,7 +64,7 @@ export async function flyDove(g, o, to, ms, { lift = 0, land = true, fn = () => 
 export const skyBy = (me, side) => ({ x: me.x + side * rand(60, 85) * me.s, y: Math.max(-20 * me.s, me.y - rand(70, 90) * me.s) });
 
 export default {
-  label: 'Her doves',
+  label: 'White doves',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;
@@ -77,7 +77,7 @@ export default {
       await wait(250, g);
       const hand = () => { const h = handPoint(me, 'R'); return { x: h.x + s / 2, y: h.y - s / 2 }; };
       const arm = () => { const h = handPoint(me, 'R'); return { x: h.x - 3 * s, y: h.y - s / 2 }; };
-      const crown = () => ({ x: me.x - s, y: me.bbox ? me.bbox.t + s : me.y - 19 * s });
+      const crown = () => ({ x: me.x - s, y: me.bbox ? me.bbox.t + s : me.y - 15 * s });
       a = doveProp(me, { ...skyBy(me, 1), dir: -1 });
       b = doveProp(me, { ...skyBy(me, -1), dir: 1 });
       const fa = flyDove(g, a, hand, 1500, { lift: -10 });

@@ -6,7 +6,7 @@ import * as fx from '../particles.js';
 import { note, brackets, colorsOf } from './obsidianparts.js';
 
 export default {
-  label: 'Writes a linked note',
+  label: 'Writes note',
   async idle(g) {
     const me = g.me, s = me.s;
     setShape(me, 'normal', 'front');

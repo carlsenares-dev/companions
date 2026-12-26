@@ -23,7 +23,7 @@ const UP = 2.3;                  // ...and held up high
 const HOLD = -1.15;              // both hands at its chest, holding it (seen from the front)
 
 export default {
-  label: 'Washes its food',
+  label: 'Washes food',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -41,13 +41,13 @@ export default {
     try {
       await rise(g, water);
       // To the edge, squatting down facing the water, an apple in its hands.
-      if (!(await walkOver(g, room.ledge, room.x - side * (R + 7) * s))) return;
+      if (!(await walkOver(g, room.ledge, room.x - side * (R + 6) * s))) return;
       turnTo(me, side);
       await wait(250, g);
       food = { kind: 'apple', owner: me, bites: 0, shine: false };
       food.drawFront = now => {
         const at = me.view === 'side' ? handPoint(me, 'R') : pawsOf(me);
-        blit(APPLE[food.bites], at.x, at.y + 3 * s, s, now, null);
+        blit(APPLE[food.bites], at.x, Math.min(at.y + 3 * s, me.y), s, now, null);
       };
       props.add(food);
       fx.star(handPoint(me, 'R').x, handPoint(me, 'R').y - 2 * s, 360);
@@ -77,7 +77,7 @@ export default {
       for (let b = 1; b < APPLE.length; b++) {
         for (let k = 0; k < 2; k++) {
           p.variant = 'munch';
-          crumbs(me.x, me.y - 6 * s, s, 'apple', 3);
+          crumbs(me.x, me.y - 5 * s, s, 'apple', 3);
           await wait(200, g);
           p.variant = null;
           await wait(170, g);
@@ -87,7 +87,7 @@ export default {
       p.eyes = 'closed';
       await wait(400, g);
       props.delete(food); food = null;
-      fx.heart(me.x, me.y - 16 * s, s);
+      fx.heart(me.x, me.y - 14 * s, s);
       Object.assign(p, { armsFront: false, armL: 'side', armR: 'side' });
       await wait(300, g);
       await sink(g, water);

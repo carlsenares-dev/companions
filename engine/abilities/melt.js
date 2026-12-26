@@ -9,7 +9,9 @@ import { env, wait, animate, rand, lerp, easeOut } from '../core.js';
 import { setShape, snapShape, handPoint } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { lookAround } from '../acts.js';
 import { designOf } from './weapons.js';
+import { isSnowy } from './insnow.js';
 import { sweat } from './scared.js';
 import { sprinkle } from './snowfall.js';
 
@@ -21,7 +23,7 @@ const RAYS = 8;
 function sunProp(me) {
   const k = { kind: 'sun', owner: me, alpha: 0 };
   k.drawFront = now => {
-    const s = me.s, ctx = env.ctx, X = Math.round(me.x + 7 * s), Y = Math.round(me.y - 31 * s), feet = Math.round(me.y);
+    const s = me.s, ctx = env.ctx, X = Math.round(me.x + 6 * s), Y = Math.round(me.y - 24 * s), feet = Math.round(me.y);
     if (k.alpha <= 0) return;
     // The light: a soft warm beam widening down onto it.
     ctx.globalAlpha = 0.16 * k.alpha;
@@ -67,7 +69,7 @@ function puddleProp(me) {
 // A drop running off its side, down into the puddle.
 function drip(me) {
   const s = me.s, side = Math.random() < 0.5 ? -1 : 1, half = (me.shape.bw / 2 - 1) * s;
-  fx.emit({ kind: 'square', x: me.x + side * rand(half * 0.6, half), y: me.y - rand(3, 8) * s, vy: 4 * s, g: 120 * s, life: 420, size: 0.5, color: WATER[0], fade: 1 });
+  fx.emit({ kind: 'square', x: me.x + side * rand(half * 0.6, half), y: me.y - rand(2, 6) * s, vy: 4 * s, g: 120 * s, life: 420, size: 0.5, color: WATER[0], fade: 1 });
 }
 
 // Into one of its looks (null: itself), at that look's own size at once.
@@ -79,10 +81,11 @@ function lookAs(me, name) {
 }
 
 export default {
-  label: 'Melts a little in the sun',
+  label: 'Melts',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, rest = designOf(me).body.arms?.rest ?? 0;
     if (!designOf(me).body.variants?.melt2) return;
+    if (me.idle && isSnowy(me)) return lookAround(g);        // (no sun comes out over him while there is snow)
     setShape(me, 'normal', 'front');
     snapShape(me);
     const sun = sunProp(me), puddle = puddleProp(me), wide = designOf(me).body.art[0].length;
@@ -117,7 +120,7 @@ export default {
       }
       Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', eyes: 'closed' });
       await animate(400, g, t => { puddle.w = lerp(puddle.w, 0, t); });
-      fx.star(me.x + 6 * s, me.y - 18 * s, 450);
+      fx.star(me.x + 5 * s, me.y - 12 * s, 450);
       await wait(500, g);
     } finally {
       props.delete(sun); props.delete(puddle);

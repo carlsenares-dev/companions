@@ -23,14 +23,14 @@ const FAR = 40;                  // nearer than this (its pixels) it floats over
 // Its tail, drawn behind everyone: where its middle was over the last `life` ms, widest and white-hot
 // just behind it, then through the rainbow, thinner and thinner. Its squares sit on a grid of the
 // star's own pixel size, so the tail stays as crisp as the star. Add points with add(x, y, t).
-export function tailProp(me, life = TAIL) {
+export function tailProp(me, life = TAIL, wide = WIDE) {
   const points = [], hot = starlightOf(me)[0];
   const prop = { kind: 'startail', owner: me, alpha: 1, points, draw(now) {
     while (points.length && now - points[0].t > life) points.shift();
     const ctx = env.ctx, s = me.s, base = ctx.globalAlpha;
     ctx.globalAlpha = base * prop.alpha;
     for (const q of points) {                                   // oldest first, so the newest is on top
-      const a = (now - q.t) / life, r = WIDE * (1 - a) + 0.3, n = Math.ceil(r);
+      const a = (now - q.t) / life, r = wide * (1 - a) + 0.3, n = Math.ceil(r);
       ctx.fillStyle = a < 0.1 ? hot : BRIGHT[Math.min(BRIGHT.length - 1, Math.floor(((a - 0.1) / 0.9) * BRIGHT.length))];
       for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
         if (x * x + y * y <= r * r) ctx.fillRect(Math.round(q.x / s + x) * s, Math.round(q.y / s + y) * s, s, s);
@@ -50,7 +50,7 @@ export function tailProp(me, life = TAIL) {
 }
 
 export default {
-  label: 'Shoots across like a shooting star',
+  label: 'Shooting star',
   goes: (me, spot) => tripLength(me, spot) >= FAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

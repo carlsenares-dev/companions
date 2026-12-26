@@ -23,8 +23,8 @@ export const ACTIVITY = {
 // things get at that level, so they stay a little rarer than those.
 
 // A host can make parties and games rarer still, or a little more frequent (the website's
-// data-gatherings): how much longer they wait (never: they don't happen on their own). The menu
-// doesn't offer it: parties and games are switches in each companion's actions.
+// data-gatherings): how much longer they wait (never: they don't happen on their own). Where a host
+// says nothing, it's the person's to choose in the menu (all but never: the switches there say that).
 export const GATHERINGS = {
   often:     { label: 'Often',     wait: 0.5 },
   normal:    { label: 'Normal',    wait: 1 },
@@ -48,6 +48,12 @@ export const keepsStill = me => me?.activity === STILL;
 
 // The levels in use. Whoever runs the companions (the preview, the desktop app, a website) sets them.
 export const pace = { activity: 'normal', gatherings: 'normal' };
+
+// What a person switched on or off for everyone at once, by event: { parties, fights, bugs, evil }, each true or false, and only
+// those somebody switched. What an event is made of, and what each of the two does, is in catalog.js (can). The runtime
+// sets it (its option `events`).
+export const forAll = { events: {} };
+
 const levelOf = (levels, key) => (Object.hasOwn(levels, key) ? levels[key] : null);
 // The screen's level, for everything that concerns the whole screen.
 export const activity = () => levelOf(ACTIVITY, pace.activity) || ACTIVITY.normal;

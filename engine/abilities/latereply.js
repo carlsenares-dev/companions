@@ -64,7 +64,7 @@ export async function lateHello([gL, gF]) {
   let ring = null;
   try {
     // Over the friend comes, unless they're next to it already.
-    if (!sameSurface(me, F) || Math.abs(F.x - me.x) > 34 * me.s) await travelTo(beside(me, Math.sign(F.x - me.x) || 1), gF);
+    if (!sameSurface(me, F) || Math.abs(F.x - me.x) > 30 * me.s) await travelTo(beside(me, Math.sign(F.x - me.x) || 1), gF);
     if (!me.anchor || !F.anchor) return;
     toward(F, me.x); toward(me, F.x);
     await wait(250, gF);
@@ -124,7 +124,7 @@ async function outOfSync(g) {
 }
 
 export default {
-  label: 'Answers too late',
+  label: 'Late answer',
   async idle(g) {
     const me = g.me;
     standHere(me);

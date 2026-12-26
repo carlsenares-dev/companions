@@ -40,16 +40,32 @@ for (const some of groups) test(`at both ends of a surface: ${some.join(', ')}`,
     const near = findSpots(me, { filter: l => l.id === surface, near: { x, y: at.geom().y } }).filter(c => c.spot.rest !== 'lean');
     assert.equal(near.length, 1, `${id} finds a place at ${x} on ${surface}`);
     whole(near[0].x, `going to ${x} on ${surface}`);
-    // Short walks from the very end: some lead back to it.
+    // Short walks from the very end.
     for (let k = 0; k < 4; k++) {
       world.place(id, surface, x);
       let there = false;
-      world.runtime.commands.run(me, async g => { await shuffle(g); there = true; });
+      world.runtime.commands.run(me, async g => { alone(id, some, world); await shuffle(g); there = true; });
       await world.until(() => there);
       whole(me.x, `a short walk at ${x} on ${surface}`);
     }
   }
 }));
+
+// (Whoever stood a few points before an end walked those few points, or none, every other time.)
+test('a short walk that starts close to an end goes the other way, and never only a few steps', async () => {
+  const world = await live(['bit'], { width: WIDTH, surfaces: [FULL] });
+  try {
+    const me = world.me('bit');
+    for (const surface of ['floor', 'full']) for (const from of [0, WIDTH]) for (const off of [0, 30, 36, 48]) for (let k = 0; k < 6; k++) {
+      world.place('bit', surface, Math.abs(from - off));
+      const start = me.x;
+      let there = false;
+      world.runtime.commands.run(me, async g => { await shuffle(g); there = true; });
+      await world.until(() => there);
+      assert.ok(Math.abs(me.x - start) >= 8 * me.s - 1, `${surface}, from ${start} to ${me.x}`);
+    }
+  } finally { await world.close(); }
+});
 
 // Floors with room for the margins and little more: the companions' own pixels are 3 here, so 54 for both margins.
 const PHONE = { width: 320, height: 640, size: 3, surfaces: [] };

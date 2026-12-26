@@ -123,7 +123,7 @@ async function checkSack(g) {
 }
 
 export default {
-  label: 'Hands out presents',
+  label: 'Gives presents',
   async idle(g) {
     const me = g.me, now = clockNow();
     const friends = cast.filter(o => free(me, o));

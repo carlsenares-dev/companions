@@ -29,7 +29,7 @@ async function flipCap(g, up, to) {
 }
 
 export default {
-  label: 'Naps with its cap on',
+  label: 'Cap nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

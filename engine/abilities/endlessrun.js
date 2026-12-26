@@ -12,15 +12,15 @@ import { blit } from '../pixels.js';
 import { runLook, spriteJump } from './runner.js';
 import { groundProp, cactusPx, kick } from './runnergame.js';
 
-const SPEED = 34;                // its pixels per second
-const STEP = 3;                  // its pixels per frame of its legs
-const AHEAD = 24, BEHIND = 34;   // the ground, ahead of its middle and behind it (its pixels)
-const LAND = 24;                 // it jumps for the spot from this far before it (its pixels across)
-const JUMP = 800, HIGH = 30;     // its jump over a cactus: ms in the air, and how high
-const LEAP_AT = 14;              // it jumps as the cactus gets this close
+const SPEED = 30;                // its pixels per second
+const STEP = 2.4;                // its pixels per frame of its legs
+const AHEAD = 20, BEHIND = 26;   // the ground, ahead of its middle and behind it (its pixels)
+const LAND = 18;                 // it jumps for the spot from this far before it (its pixels across)
+const JUMP = 800, HIGH = 22;     // its jump over a cactus: ms in the air, and how high
+const LEAP_AT = 11;              // it jumps as the cactus gets this close
 
 export default {
-  label: 'The endless run',
+  label: 'Endless run',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);
@@ -50,7 +50,7 @@ export default {
           const hi = dir > 0 ? front : Math.min(back, start + 8 * s);
           Object.assign(ground, { x: lo, w: Math.max(0, hi - lo), scroll: lo / s });
           // A cactus pops up ahead on a long run, and it jumps it.
-          if (!cactus && left > 70 * s && chance(dt * 0.5)) {
+          if (!cactus && left > 56 * s && chance(dt * 0.5)) {
             cactus = { kind: 'cactus', owner: me, x: front - dir * 3 * s, y, rise: 0 };
             cactus.draw = now2 => blit(cactusPx('small', cactus.rise), cactus.x, cactus.y, s, now2, me.look);
             props.add(cactus);

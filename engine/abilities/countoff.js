@@ -7,7 +7,7 @@
 // The design's "vcount" look: a finger up and its mouth open.
 
 import { clockNow } from '../clock.js';
-import { env, rand, wait, animate, lerp } from '../core.js';
+import { env, rand, wait, animate, lerp, readable } from '../core.js';
 import { setShape, pulse, cast } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -27,12 +27,12 @@ const LITTLE = [
 // Words popping up and floating off: each { text, x, y, at } drawn in front of everyone.
 function wordsProp(me) {
   const prop = { kind: 'count', owner: me, alpha: 1, words: [], drawFront(now) {
-    const k = Math.max(1, Math.round(me.s * 0.5)), color = me.look.color('@R', 0, 0, now);
+    const r = readable(me.s), k = Math.max(1, Math.round(r * 0.5)), color = me.look.color('@R', 0, 0, now);
     for (const w of prop.words) {
       const age = (now - w.at) / 1000;
       if (age > 1.4) continue;
       env.ctx.globalAlpha = age > 1 ? (1.4 - age) / 0.4 : 1;
-      drawText(env.ctx, w.text, Math.round(w.x - textWidth(w.text, k) / 2), Math.round(w.y - Math.min(1, age * 5) * 3 * k - age * 4 * k), k, age < 0.15 ? '#FFFFFF' : color);
+      drawText(env.ctx, w.text, Math.round(w.x - textWidth(w.text, k) / 2), Math.round(w.y - 2.5 * (r - me.s) - Math.min(1, age * 5) * 3 * k - age * 4 * k), k, age < 0.15 ? '#FFFFFF' : color);
     }
     env.ctx.globalAlpha = 1;
   } };
@@ -56,7 +56,7 @@ function batsProp(me, n, dir) {
 }
 
 export default {
-  label: 'Counts, like the Count',
+  label: 'Counts friends',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

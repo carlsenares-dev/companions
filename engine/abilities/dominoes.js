@@ -138,7 +138,7 @@ export async function fallInARow([g, ...others]) {
     } finally { Object.assign(o, { rot: 0, rotAround: 'feet', jump: 0 }); o.pose.eyes = 'center'; }
   }));
   const mid = falls.reduce((sum, gg) => sum + gg.me.x, 0) / falls.length;
-  fx.heart(mid, me.y - 18 * s, s);
+  fx.heart(mid, me.y - 16 * s, s);
   for (const gg of falls) if (isCurrent(gg)) pulse(gg.me, 'stretch');
   await wait(500, g);
 }
@@ -159,7 +159,7 @@ async function upAgain(g, dir) {
 }
 
 export default {
-  label: 'Plays dominoes',
+  label: 'Dominoes',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

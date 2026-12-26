@@ -12,7 +12,7 @@ import { rand } from '../core.js';
 import { standHere } from '../acts.js';
 import { activityOf } from '../activity.js';
 import { toLab } from '../color.js';
-import { duelOn } from '../fights.js';
+import { duelOn } from '../duel.js';
 import { idleIsHeld } from '../companion.js';
 import { bringClothes } from '../outfits.js';
 import { baseOf } from '../travel.js';
@@ -111,7 +111,7 @@ export const undress = (g, set = wornBy(g.me)) => shakeOff(g, set, LIVES[set.id]
 
 const rested = new WeakMap();                    // until when it doesn't feel like it
 export default {
-  label: 'Puts on its armor',
+  label: 'Puts on armor',
   async idle(g) {
     const me = g.me, asked = !me.idle, on = wornBy(me), now = clockNow();
     if (duelOn()?.f.has(me)) return;

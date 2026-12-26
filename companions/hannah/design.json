@@ -2,6 +2,7 @@
   "id": "hannah",
   "name": "Hannah",
   "group": "Mascots",
+  "kind": "bird",
   "about": "Hannah the Honeyguide, the young bird from bpftool's logo, yellow throat and all. She knows where the honey is and wants you to come along: she flits ahead, looks back, calls, and sits down on the nest, because someone else has to open it. She studies a map far too big for her, and leads pests straight into a puddle of honey.",
   "body": {
     "kind": "art",
@@ -485,7 +486,7 @@
       }
     },
     "penguin": {
-      "label": "Raised by penguins",
+      "label": "Penguin",
       "colors": {
         "K": "#12161F",
         "C": "#12161F",
@@ -499,7 +500,7 @@
       }
     },
     "honeydip": {
-      "label": "Head first in honey",
+      "label": "Honey",
       "colors": {
         "C": "#F9C846",
         "c": "#E9A21A",

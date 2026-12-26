@@ -21,13 +21,13 @@ const RULES = [
   [/^desktop\//, ['code', 'desktop']],
   [/^preview\//, ['code', 'web', 'gallery']],
   [/^tools\/gallery/, ['code', 'web', 'gallery']],
-  [/^tools\/(check-menu\.|webkit\/|skin\/)/, ['code', 'web', 'desktop']],   // (the live test drops one of tools/skin's files)
+  [/^tools\/(check-(menu|editor)\.|webkit\/|skin\/)/, ['code', 'web', 'desktop']],   // (the live test drops one of tools/skin's files)
   [/^tools\//, ['code', 'web']],
   [/^web\/test\/(png|harness)\.mjs$/, ['code', 'web', 'desktop']],
   [/^web\//, ['code', 'web']],
 ];
 // Which area each job of the workflow tests.
-export const JOBS = { checks: 'code', idle: 'code', web: 'web', gallery: 'gallery', 'desktop-tests': 'desktop', app: 'desktop' };
+export const JOBS = { checks: 'code', idle: 'code', web: 'web', gallery: 'gallery', 'desktop-tests': 'desktop', menu: 'desktop', app: 'desktop' };
 
 export function areasOf(files) {
   const hit = new Set(files.flatMap(file => (RULES.find(([like]) => like.test(file)) ?? [null, AREAS])[1]));

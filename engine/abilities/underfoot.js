@@ -11,10 +11,10 @@ import { free, sameSurface } from './company.js';
 import { underneath, lieFlat, getUp } from './mimic.js';
 
 const NEAR = 90;                 // how far it goes for one, its pixels
-const naps = new WeakMap();      // companion -> { friend, peek }
+const naps = new WeakMap();      // companion -> { peek }: until when it looks after somebody who left
 
 export default {
-  label: 'Sleeps under someone',
+  label: 'Shadow nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
@@ -25,12 +25,13 @@ export default {
       if (friend) await travelTo(underneath(friend), g, 'walk');
       await lieFlat(g);
       await wait(350, g);
-      naps.set(me, { friend: friend && Math.abs(friend.x - me.x) < 8 * me.s ? friend : null, peek: 0 });
+      if (friend && Math.abs(friend.x - me.x) < 8 * me.s) me.beneath = friend;   // (so neither of them steps aside: apart.js)
+      naps.set(me, { peek: 0 });
     },
     sleeping(me, now) {
       const nap = naps.get(me);
       if (!nap) return;
-      if (nap.friend && Math.abs(nap.friend.x - me.x) > 14 * me.s) { nap.friend = null; nap.peek = now + 1800; }   // hey
+      if (me.beneath && Math.abs(me.beneath.x - me.x) > 14 * me.s) { me.beneath = null; nap.peek = now + 1800; }   // hey
       me.pose.eyes = now < nap.peek ? 'center' : 'sleep';
     },
     zeds: me => (clockNow() < (naps.get(me)?.peek || 0) ? false : { x: me.x + 10 * me.s, y: me.y - 5 * me.s }),

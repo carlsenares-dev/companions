@@ -13,7 +13,7 @@ import { turnTo } from './jump.js';
 import { featherPuff } from './henflap.js';
 
 const DIRT = ['#A87B4F', '#8A6240', '#C49A6C'];
-const PECK = 6.5;                 // how far ahead of her middle her beak meets the ground, her pixels
+const PECK = 5;                 // how far ahead of her middle her beak meets the ground, her pixels
 const KERNEL = sprite(['.YY.', 'YHYo', 'YYYo', '.WW.'].join('\n'), { Y: '#FFC93C', H: '#FFF0A8', o: '#E59A1B', W: '#FFF3CF' }, -2, -4);
 const HOT = sprite(['.OO.', 'OHOr', 'OOOr', '.WW.'].join('\n'), { O: '#FF9A2E', H: '#FFE08A', r: '#E0601B', W: '#FFE3B0' }, -2, -4);
 const POPPED = sprite(['.WW.WW.', 'WWWWWCW', 'WCWWWWW', '.WWYWWC', 'WWWWYWW', 'WCWW.W.'].join('\n'), { W: '#FFFDF4', C: '#EBDDB8', Y: '#FFC93C' }, -3, -6);
@@ -44,13 +44,13 @@ async function scratch(g, dir, foot) {
 }
 
 export default {
-  label: 'Scratches up corn that pops',
+  label: 'Finds popcorn',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q) return;
-    const room = d => (d > 0 ? q.x2 - me.x : me.x - q.x1) > 11 * s, face = me.view === 'side' ? me.face : chance(0.5) ? 1 : -1;
+    const room = d => (d > 0 ? q.x2 - me.x : me.x - q.x1) > 9 * s, face = me.view === 'side' ? me.face : chance(0.5) ? 1 : -1;
     const dir = room(face) ? face : -face;
     turnTo(me, dir);
     await wait(300, g);
@@ -84,9 +84,9 @@ export default {
       featherPuff(me, 2);
       let open = false;
       await animate(950, g, t => {
-        const mouth = pointOf(me, [8, 7]);
+        const mouth = pointOf(me, [6, 5]);
         corn.x = lerp(from.x, mouth.x, t);
-        corn.y = lerp(from.y, mouth.y + 3 * s, t) - 4 * 19 * s * t * (1 - t);
+        corn.y = lerp(from.y, mouth.y + 3 * s, t) - 4 * 16 * s * t * (1 - t);
         me.jump = t < 0.3 ? 3 * s * Math.sin(Math.PI * t / 0.3) : 0;
         if (!open && t > 0.6) { open = true; p.variant = 'bawk'; }
       });
@@ -96,11 +96,11 @@ export default {
       p.eyes = 'closed';
       for (let k = 0; k < 3; k++) {
         pulse(me, 'squash');
-        const m = pointOf(me, [8, 7]);
+        const m = pointOf(me, [6, 5]);
         fx.burst(m.x, m.y, s, ['#FFFDF4', '#EBDDB8', '#FFC93C'], 3, 7, 50, 320);
         await wait(230, g);
       }
-      fx.heart(me.x, me.y - 19 * s, s);
+      fx.heart(me.x, me.y - 16 * s, s);
       await wait(500, g);
     } finally {
       props.delete(corn);

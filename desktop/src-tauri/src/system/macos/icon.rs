@@ -8,6 +8,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{kCGColorSpaceSRGB, CGBitmapContextCreate, CGColorSpace, CGContext, CGImageAlphaInfo};
 use objc2_foundation::NSString;
 
+use super::super::picture::unpremultiply;
 use super::super::AppWindow;
 
 /// The app bundle of the window's process (`/System/Applications/TextEdit.app`), or None (no
@@ -57,18 +58,6 @@ pub(super) fn local_app(file: &str) -> bool {
         && !file.split('/').any(|part| part == "..")
 }
 
-/// Premultiplied RGBA (what CoreGraphics draws) to straight RGBA (what the page's ImageData is).
-pub(super) fn unpremultiply(pixels: &mut [u8]) {
-    for p in pixels.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a > 0 && a < 255 {
-            for c in &mut p[..3] {
-                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,14 +70,6 @@ mod tests {
         for file in ["/Volumes/Share/X.app", "/Network/Servers/x/X.app", "/Applications/../Volumes/S/X.app", "X.app", "/bin/ls", ""] {
             assert!(!local_app(file), "{file}");
         }
-    }
-
-    #[test]
-    fn pixels_come_out_straight() {
-        // Opaque, half covered red, nothing.
-        let mut px = [10, 20, 30, 255, 128, 0, 0, 128, 0, 0, 0, 0];
-        unpremultiply(&mut px);
-        assert_eq!(px, [10, 20, 30, 255, 255, 0, 0, 128, 0, 0, 0, 0]);
     }
 
     /// TextEdit's icon, drawn as the settings window asks for it.

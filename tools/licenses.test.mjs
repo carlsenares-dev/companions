@@ -25,6 +25,15 @@ test('it holds LICENSE, NOTICE.md and the license text of every companion that h
   }
 });
 
+test('every place that names the license of the code names the one in LICENSE', () => {
+  const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8'), ID = 'AGPL-3.0-only';
+  assert.match(read('LICENSE'), /^\s*GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3, 19 November 2007/);
+  for (const file of ['web/package.json', 'desktop/package.json']) assert.equal(JSON.parse(read(file)).license, ID, file);
+  assert.ok(read('desktop/src-tauri/Cargo.toml').includes(`\nlicense = "${ID}"\n`));
+  assert.ok(read('README.md').includes(`(${ID})`));
+  assert.ok(read('NOTICE.md').includes('[GNU Affero General Public License v3.0 only](LICENSE)'));
+});
+
 test('a new text comes along on its own, a build adds its own parts, and a missing text stops the build', t => {
   const root = temp(t), write = (file, text) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), text); };
   write('LICENSE', 'the code\r\nits second line\r\n');
@@ -42,7 +51,7 @@ test("the website's build puts it next to the script, whose first line names it"
   const out = path.join(temp(t), 'companions.min.js');
   execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', out], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   assert.equal(fs.readFileSync(path.join(path.dirname(out), 'LICENSES.txt'), 'utf8'), licenses());
-  assert.match(fs.readFileSync(out, 'utf8').split('\n')[0], /^\/\*!.*LICENSES\.txt/);
+  assert.match(fs.readFileSync(out, 'utf8').split('\n')[0], /^\/\*!.*AGPL-3\.0-only.*source: https:\/\/github\.com\/carlsenares-dev\/companions .*LICENSES\.txt/, 'and says whose it is and where its source is');
 });
 
 test("the website's build stops when the script would have its name", t => {

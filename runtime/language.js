@@ -1,5 +1,5 @@
-// The language of the menu (and later of what the companions say): 'auto', the host's preferred
-// languages (a browser's, the system's), or one of engine/i18n.js's LANGUAGES. English is built in;
+// The language of the menu (and later of what the companions say): 'auto', the page's own language and
+// then the host's preferred ones (a browser's, the system's), or one of engine/i18n.js's LANGUAGES. English is built in;
 // any other language is a table of texts the host loads, `load(code)` resolving to `{ key: text }`
 // (i18n/<code>.json in the repository). Without a loader, or when a table is missing or broken, it
 // is English, with one console warning per language: never an error.
@@ -14,9 +14,10 @@ const isTable = table => !!table && typeof table === 'object' && !Array.isArray(
   && Object.values(table).every(text => typeof text === 'string'
     || (!!text && typeof text === 'object' && !Array.isArray(text) && Object.values(text).every(form => typeof form === 'string')));
 
-// `preferred()`: the host's languages, best first (navigator.languages by default). `load(code)`:
-// that language's table (a promise; null or a rejection when there is none).
-export function createLanguage({ preferred = () => globalThis.navigator?.languages || [], load = null } = {}) {
+// `preferred()`: the host's languages, best first (navigator.languages by default). `page()`: for a host
+// that is a guest on somebody's page, the languages that page says it's in; they go before the others.
+// `load(code)`: that language's table (a promise; null or a rejection when there is none).
+export function createLanguage({ page = () => [], preferred = () => globalThis.navigator?.languages || [], load = null } = {}) {
   let choice = AUTO, latest = 0;
   const warned = new Set();
   const warn = (code, why) => {
@@ -24,10 +25,10 @@ export function createLanguage({ preferred = () => globalThis.navigator?.languag
     warned.add(code);
     console.warn(`Companions: no texts for ${LANGUAGES[code]} (${code}): ${why}; using English.`);
   };
+  // The first of them there is, or null.
+  const first = tags => { try { return matchLanguage([...(tags() || [])], null); } catch { return null; } };
   // What 'auto' picks here.
-  const system = () => {
-    try { return matchLanguage([...(preferred() || [])]); } catch { return 'en'; }
-  };
+  const system = () => first(page) ?? first(preferred) ?? 'en';
   async function tableOf(code) {
     if (code === 'en') return {};
     if (!load) { warn(code, 'the host loads no languages'); return null; }
@@ -43,6 +44,8 @@ export function createLanguage({ preferred = () => globalThis.navigator?.languag
   return {
     get choice() { return choice; },
     system,
+    // Where that comes from: 'page' or 'system'.
+    systemFrom: () => (first(page) ? 'page' : 'system'),
     // Uses `next` ('auto' or a code): resolves once its table is in and in use (true), or false
     // when another choice came meanwhile.
     async use(next) {

@@ -1,13 +1,14 @@
 {
   "id": "terminal",
   "name": "Termi",
-  "group": "Apps",
-  "about": "The Terminal, brought to life. Its cursor never stops blinking.",
+  "group": "Originals",
+  "kind": "terminal",
+  "about": "A terminal window, brought to life. Whatever it types on its little line happens: two hops, a walk through a pipe, a steam train made of letters. It isn't a very good typist, so it's often one key too many. Its cursor never stops blinking, not even when it gets away.",
   "body": {
     "kind": "art",
     "art": [
       ".LLLLLLLLLL.",
-      "LLLLLLLLLLLL",
+      "LbLbLLLLLLLL",
       "DDDDDDDDDDDD",
       "DDDDDDDDDDDD",
       "DDDDDDDDDDDD",
@@ -17,78 +18,45 @@
       ".DDDDDDDDDD."
     ],
     "palette": {
-      "L": "#4D4D57",
-      "D": "#1E1E24",
-      "P": "#CFCFD6",
-      "C": "#CFCFD6"
+      "L": "#C56BD6",
+      "b": "#F3D4F8",
+      "D": "#231C33",
+      "P": "#F2DDF7",
+      "C": "#F2DDF7"
     },
-    "eyes": {
-      "style": "pupil",
-      "at": [
-        [
-          3,
-          2
-        ],
-        [
-          7,
-          2
-        ]
-      ]
-    },
-    "arms": {
-      "row": 5,
-      "color": "#3A3A44"
-    },
-    "legs": {
-      "cols": [
-        3,
-        8
-      ],
-      "color": "#3A3A44"
-    },
-    "blink": {
-      "letter": "C",
-      "off": "D",
-      "period": 530
-    }
+    "eyes": { "style": "pupil", "at": [[3, 2], [7, 2]] },
+    "arms": { "row": 5, "color": "#4A3A63" },
+    "legs": { "cols": [3, 8], "color": "#4A3A63" },
+    "blink": { "letter": "C", "off": "D", "period": 530 }
   },
-  "outfits": [
-    "head",
-    "body"
-  ],
+  "outfits": ["head", "body"],
+  "moves": {
+    "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol"],
+    "travel": ["lettertrain"]
+  },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true
+  },
   "skins": {
     "black": {
       "off": true
     },
     "greenscreen": {
       "label": "Green screen",
-      "colors": {
-        "L": "#1F3A24",
-        "D": "#0B140D",
-        "P": "#39FF6A",
-        "C": "#39FF6A"
-      }
+      "colors": { "L": "#1F5A33", "b": "#39FF6A", "D": "#0B140D", "P": "#39FF6A", "C": "#39FF6A", "arms": "#1F4A2C", "legs": "#1F4A2C" }
     },
-    "powershell": {
-      "label": "PowerShell",
-      "colors": {
-        "L": "#2B5797",
-        "D": "#012456",
-        "P": "#EEEDF0",
-        "C": "#EEEDF0"
-      }
+    "amberscreen": {
+      "label": "Amber screen",
+      "colors": { "L": "#8A5420", "b": "#FFB547", "D": "#1C120A", "P": "#FFB547", "C": "#FFB547", "arms": "#5E3C1B", "legs": "#5E3C1B" }
     },
     "matrix": {
-      "label": "Matrix",
+      "label": "Code rain",
       "fx": "matrix",
-      "colors": {
-        "L": "#0B1A0F",
-        "D": "#050805",
-        "P": "#6BFF95",
-        "C": "#6BFF95",
-        "arms": "#123A1E",
-        "legs": "#123A1E"
-      }
+      "colors": { "L": "#0B1A0F", "b": "#6BFF95", "D": "#050805", "P": "#6BFF95", "C": "#6BFF95", "arms": "#123A1E", "legs": "#123A1E" }
     }
   }
 }

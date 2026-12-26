@@ -63,7 +63,7 @@ export async function swapDimensions(gV, gB) {
   try {
     // The swap: Voxel's depth folds away, and Bit's grows.
     V.pose.eyes = B.pose.eyes = 'closed';
-    fx.burst((V.x + B.x) / 2, V.y - 10 * s, s, ['#FFFFFF', '#E9F8FF'], 10, 9, 0, 380);
+    fx.burst((V.x + B.x) / 2, V.y - 7 * s, s, ['#FFFFFF', '#E9F8FF'], 10, 9, 0, 380);
     await animate(700, gV, t => { mine.depth = 1 - t; its.depth = t; });
     // Bit, a cube, looks itself over, amazed, and hops for joy...
     B.pose.eyes = 'wide';
@@ -90,7 +90,7 @@ export async function swapDimensions(gV, gB) {
     props.delete(its);
     V.rot = 0; B.jump = 0;
   }
-  fx.heart((V.x + B.x) / 2, Math.min(V.y, B.y) - 18 * s, s);
+  fx.heart((V.x + B.x) / 2, Math.min(V.y, B.y) - 16 * s, s);
   V.pose.eyes = toBit; B.pose.eyes = toIt;
   await Promise.all([[gV, V], [gB, B]].map(([g, o]) => animate(300, g, t => { o.jump = 4 * 2.5 * s * t * (1 - t); }).then(() => { o.jump = 0; })));
   squish(V, 1);
@@ -101,7 +101,7 @@ export async function swapDimensions(gV, gB) {
 }
 
 export default {
-  label: 'Swaps dimensions with Bit',
+  label: 'Swaps with Bit',
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

@@ -10,11 +10,11 @@ import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 
-const TIP = 8;                   // where the tip of her tail lands, her pixels behind her middle
+const TIP = 6;                   // where the tip of her tail lands, her pixels behind her middle
 const DUST = ['#E9E2D8', '#D8CFC2', '#C9BEB0'];
 
 export default {
-  label: 'Lashes out with its tail',
+  label: 'Tail slam',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     // Her back to it, it behind her where her tail will come down.

@@ -5,7 +5,7 @@ import { standHere } from '../acts.js';
 import { say } from '../speech.js';
 
 export default {
-  label: 'Waves Hello, World!',
+  label: 'Waves',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

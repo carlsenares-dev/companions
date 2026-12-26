@@ -1,4 +1,4 @@
-// Office colleagues compare heights; Clippy jumps, so its column briefly wins.
+// Office colleagues compare heights; Clippy jumps, so its column shoots up for a moment.
 import { clockNow } from '../clock.js';
 import { wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
@@ -61,7 +61,7 @@ export async function chartWith(gE,gF) {
 }
 
 export default {
-  label: 'Makes a chart with Clippy', partners:['clippy'],
+  label: 'Makes chart', partners:['clippy'],
   async idle(g) {
     const me=g.me;
     const due=!me.idle||clockNow()-(me.excelChartAt??-Infinity)>AGAIN*gatherings().wait;

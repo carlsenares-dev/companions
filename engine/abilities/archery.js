@@ -15,7 +15,8 @@ import { moonOf, trail, glint } from './moonlight.js';
 
 export const UP = 'bowUp', DRAWN = 'bowDrawn';
 const LOW = 0.35;                    // the arm held a little out, the bow ready
-const TIP = 3, NOCK = 5;             // on the drawn bow: from the hand to the arrow's tip, and back to its nock
+// On the drawn bow, in its pixels: from the hand to the arrow's tip, and back to its nock (the hand that draws is right behind it).
+const drawn = me => { const cols = itemPx(me, DRAWN).map(([c]) => c); return { tip: Math.max(0, ...cols), nock: Math.max(0, -1 - Math.min(0, ...cols)) }; };
 
 // Turns side-on the way `dir` says and takes up the bow: off her back into her near hand, held
 // low, ready. (Its string at rest: "bowUp", the arrow not yet on it.)
@@ -45,8 +46,8 @@ export const swing = (g, out, ms = 260, ease = easeInOut) => { const p = g.me.po
 
 // The way an arrow on her bow points (from pointing up, clockwise, on screen), and where its tip is.
 export const arrowAngle = me => gripAngle(me) + me.face * Math.PI / 2;
-export const arrowTip = me => along(me, fist(me), arrowAngle(me), TIP);
-export const nockOf = me => along(me, fist(me), arrowAngle(me), -NOCK);
+export const arrowTip = me => along(me, fist(me), arrowAngle(me), drawn(me).tip);
+export const nockOf = me => along(me, fist(me), arrowAngle(me), -drawn(me).nock);
 
 // The string drawn back (with an arrow on it), held a moment.
 export async function drawBow(g, ms = 360) {

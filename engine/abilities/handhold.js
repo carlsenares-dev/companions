@@ -26,8 +26,8 @@ import { topLedge, headTop } from './ontop.js';
 import { onBack, floatHeight, bobbing, floatOut } from './backfloat.js';
 
 const AGAIN = 2.5 * 60000;            // at most once in this long (ms), at normal activity
-const R = 22;                         // the spring for two: its water either side of its middle (their pixels)
-const APART = 20;                     // the otter's middle from the capybara's, holding paws (their pixels)
+const R = 21;                         // the spring for two: its water either side of its middle (their pixels)
+const APART = 19;                     // the otter's middle from the capybara's, holding paws (their pixels)
 const DOZE = [4500, 6500];            // how long they doze off together (ms)
 
 // Waits for all of them, then passes on the first error (one of them was interrupted).
@@ -161,7 +161,7 @@ export async function nap(gO, gC) {
 }
 
 export default {
-  label: 'Holds hands with the capybara',
+  label: 'Holds hands',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['capybara'],
   async idle(g) {

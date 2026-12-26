@@ -20,7 +20,7 @@ function fling(a, b, ms, s) {
 }
 
 export default {
-  label: 'A shower of coins',
+  label: 'Coin rain',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || me.face || 1;

@@ -15,7 +15,7 @@ import * as fx from '../particles.js';
 import { arcHeight } from './bounce.js';
 import { turnTo } from './jump.js';
 
-const STEP = 7;                      // its pixels per hop
+const STEP = 6;                      // its pixels per hop
 const AIR = 230, GROUND = 130;       // ms in the air and on the ground, per hop
 const HEIGHT = 3;                    // how high a hop goes, its pixels
 const STRAIGHT = Math.PI / 2;        // its arms, straight out
@@ -70,7 +70,7 @@ export async function stiffJump(g, target, { over = HEIGHT, ms = null, toScale =
 const settle = (g, ms, k = 0.3) => animate(ms, g, t => { dip(g.me, k * Math.sin(Math.PI * t)); });
 
 export default {
-  label: 'Hops along, stiff as a board',
+  label: 'Stiff jumps',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me;
     let geo = ledge.geom();

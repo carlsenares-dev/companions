@@ -1,7 +1,7 @@
-// Emptying itself, like "Empty Recycle Bin": it tips over upside down (a smooth half turn, resting on
-// its rim) and gives itself a good shake, and out tumbles everything inside, crumpled papers and old
-// files, into a little pile beside it. The pile crumples away to nothing, and it flips back up,
-// clean, with a sparkle.
+// Emptying itself: it tips over upside down (a smooth half turn, resting on its rim) and gives itself
+// a good shake, and out tumbles everything inside, crumpled papers and old files, into a little pile
+// beside it. The pile crumples away to nothing, and it flips back up, clean, with a sparkle. And then
+// there's a paper in it again. (Its look "empty" is its drawing with nothing in it.)
 
 import { clockNow } from '../clock.js';
 import { wait, animate, easeInOut, rand, clamp, pick, tick, isCurrent } from '../core.js';
@@ -12,7 +12,7 @@ import { shift } from '../pixels.js';
 import { FILE } from '../props.js';
 import * as fx from '../particles.js';
 import { groundLift } from './roll.js';
-import { CRUMPLE, PAPER_BITS, paperBall } from './burp.js';
+import { CRUMPLE, PAPER_BITS, mouthOf, paperBall } from './burp.js';
 
 const JUNK = [CRUMPLE, CRUMPLE, shift(FILE, -1, -2)];   // a file lies with its bottom on the ground
 const GRAVITY = 140;                                    // its pixels per second²
@@ -25,7 +25,7 @@ const turn = (g, from, to, ms) => animate(ms, g, t => {
 });
 
 export default {
-  label: 'Empties itself',
+  label: 'Empties out',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, base = me.anchor && baseOf(me.anchor), geo = base?.geom();
     if (!geo || me.anchor.rest === 'lean') return;
@@ -39,6 +39,7 @@ export default {
       // Over it goes, onto its rim.
       await turn(g, 0, dir * Math.PI, 650);
       p.eyes = 'up';                                     // looking down at what falls out, upside down
+      p.variant = 'empty';
       // A good shake, and out it all comes, bouncing to a stop on the ground.
       let next = 0;
       const t0 = clockNow(), ground = me.y;
@@ -79,13 +80,25 @@ export default {
       for (const b of junk) props.delete(b);
       if (isCurrent(g)) { me.rot = 0; me.rotAround = 'feet'; me.jump = 0; }   // (a new action has set its own)
     }
-    pulse(me, 'squash');
-    const top = me.bbox ? me.bbox.t : me.y - 14 * s;
-    fx.star(me.x - 4 * s, top + 2 * s, 520);
-    await wait(180, g);
-    fx.star(me.x + 4 * s, top + 4 * s, 520);
-    p.eyes = 'wide';
-    await wait(500, g);
-    p.eyes = 'center';
+    try {
+      pulse(me, 'squash');
+      const top = me.bbox ? me.bbox.t : me.y - 14 * s;
+      fx.star(me.x - 4 * s, top + 2 * s, 520);
+      await wait(180, g);
+      fx.star(me.x + 4 * s, top + 4 * s, 520);
+      p.eyes = 'closed';
+      await wait(900, g);
+      // Pop. There's one in it again.
+      p.variant = null; p.eyes = 'wide';
+      pulse(me, 'stretch');
+      const q = mouthOf(me);
+      fx.burst(q.x, q.y - s, s, PAPER_BITS, 5, 7, 20, 300);
+      await wait(500, g);
+      p.eyes = 'up';
+      await wait(500, g);
+      p.eyes = 'center';
+    } finally {
+      if (isCurrent(g) && p.variant === 'empty') p.variant = null;
+    }
   },
 };

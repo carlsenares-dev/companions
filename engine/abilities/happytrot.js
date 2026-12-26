@@ -5,7 +5,7 @@ import { clockNow } from '../clock.js';
 import { bobWalk } from './patter.js';
 
 export default {
-  label: 'Trots along, wagging its tail',
+  label: 'Trots',
   async walk(ledge, toX, g, opts) {
     const me = g.me;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();    // already there

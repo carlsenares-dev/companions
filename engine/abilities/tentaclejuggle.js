@@ -18,13 +18,13 @@ const THINGS = [
   sprite('.P.\nPpP\nppp', { P: '#FFC2D2', p: '#EE92AC' }, -1, -3),               // a shell
 ];
 const CYCLE = 1500;               // ms for one thing to go round once
-const HIGH = 15;                  // how high they go over its head (its pixels)
+const HIGH = 13;                  // how high they go over its head (its pixels)
 
 // Where a tentacle holds up what it juggles, on side `dir`, dipping `dip` of its pixels as it catches.
-const tipOf = (me, dir, dip = 0) => ({ x: me.x + dir * (me.shape.bw / 2 + 4) * me.s, y: me.y - (8 - dip) * me.s });
+const tipOf = (me, dir, dip = 0) => ({ x: me.x + dir * (me.shape.bw / 2 + 4) * me.s, y: me.y - (7 - dip) * me.s });
 
 export default {
-  label: 'Juggles with its tentacles',
+  label: 'Juggles',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

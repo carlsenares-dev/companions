@@ -10,7 +10,7 @@ import { drawIcon } from './badge.js';
 // Concise localized warnings need up to 31 font pixels, plus the cell's inset.
 const NARROW = 33, WIDE = 37;
 export default {
-  label: 'Fixes spreadsheet errors',
+  label: 'Fixes errors',
   async idle(g) {
     const me=g.me,p=me.pose;
     standHere(me); setShape(me,'normal','front');
@@ -29,7 +29,7 @@ export default {
       p.armR='reach'; await animate(650,g,t=>{width=lerp(NARROW,WIDE,t);}); phase=2;
       await wait(700,g); phase=1; p.eyes='wide'; await wait(650,g);
       p.armL='hold'; p.armR='hold'; await wait(400,g); fixed=true; phase=2;
-      fx.star(me.x, (me.bbox?.t??me.y-18*me.s)-3*me.s,450);
+      fx.star(me.x, (me.bbox?.t??me.y-12*me.s)-3*me.s,450);
       p.eyes='closed'; p.armL='side'; p.armR='up'; await wait(1000,g);
       await animate(220,g,t=>{sheet.alpha=1-t;});
     } finally {props.delete(sheet); p.armL=p.armR='side'; p.eyes='center';}

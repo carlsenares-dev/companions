@@ -16,7 +16,7 @@ export { sunOf };
 // (a y on screen) only what's above that line shows, so it can rise from behind a surface or set
 // behind it. Drawn behind the companions, or in front with front: true.
 export function sunProp(me, { x, y, r = 5, rays: reach = 1, glow = 1, alpha = 1, front = false, horizon = null } = {}) {
-  const prop = { kind: 'sun', owner: me, x, y, r, rays: reach, glow, alpha, horizon, sun: sunOf(me), s: me.s };
+  const prop = { kind: 'sun', redraw: 'still', owner: me, x, y, r, rays: reach, glow, alpha, horizon, sun: sunOf(me), s: me.s };
   const draw = now => {
     const { s, sun } = prop, ctx = env.ctx, a = ctx.globalAlpha, clip = prop.horizon != null;
     if (clip) { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, prop.horizon + 1e5); ctx.clip(); }

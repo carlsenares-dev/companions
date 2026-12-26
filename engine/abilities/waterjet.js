@@ -18,7 +18,7 @@ import { waterOf, splash, drops, orb, stream } from './water.js';
 const OUT = 1.2;                 // the arm held out (radians out from hanging, forward)
 
 export default {
-  label: 'A jet of water',
+  label: 'Water jet',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, water = waterOf(me);

@@ -11,7 +11,7 @@ import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { BARS, LIT, note, barColor } from './bonepieces.js';
 
-const REACH = [1.5, 1.22, 0.92, 0.55];       // how far an arm turns in to put its hand on each bar
+const REACH = [1.48, 1.18, 0.82, 0.38];       // how far an arm turns in to put its hand on each bar
 const LIFT = 0.42;                           // ...and how far back off it before the stroke
 const TUNES = [
   [3, 2, 1, 0, 1, 2, 3, null, 3, 1, 2, 0, null, 0],
@@ -20,7 +20,7 @@ const TUNES = [
 ];
 
 // Where bar k is on screen.
-export const barAt = (me, k) => pointOf(me, [(me.view === 'side' ? 6 : 5), 10 + 2 * k]);
+export const barAt = (me, k) => pointOf(me, [5, 8 + 2 * k]);
 
 // Lights bar k up for a moment; the bars that are lit are in me.lit, read as it's drawn.
 export function lightBar(me, k, on) {
@@ -36,7 +36,7 @@ export async function strike(g, k, hand, ms = 210) {
   p[arm] = turn * REACH[k];
   lightBar(me, k, true);
   const q = barAt(me, k), out = side ? me.face : hand === 'L' ? -1 : 1;
-  note(me, k, q.x + out * 5 * s, q.y - s, { vx: out * 4 });
+  note(me, k, q.x + out * 4 * s, q.y - s, { vx: out * 4 });
   fx.emit({ kind: 'square', x: q.x + out * 2 * s, y: q.y, vx: 0, vy: -3 * s, life: 160, size: 0.8, color: '#FFFFFF', fade: 1 });
   me.bob = Math.round(0.4 * s);
   await wait(ms * 0.2, g);
@@ -68,7 +68,7 @@ export function handsDown(me) {
 }
 
 export default {
-  label: 'Plays its ribs',
+  label: 'Plays ribs',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -83,7 +83,7 @@ export default {
       for (let k = 0; k < 4; k++) {
         lightBar(me, k, true);
         const a = -Math.PI / 2 + (k - 1.5) * 0.55, color = barColor(me, k);
-        fx.emit({ kind: 'square', x: me.x + Math.cos(a) * 6 * s, y: me.y - 18 * s, vx: Math.cos(a) * 9 * s, vy: Math.sin(a) * 9 * s, g: 12 * s, life: 700, size: 1, color, fade: 1 });
+        fx.emit({ kind: 'square', x: me.x + Math.cos(a) * 5 * s, y: me.y - 15 * s, vx: Math.cos(a) * 9 * s, vy: Math.sin(a) * 9 * s, g: 12 * s, life: 700, size: 1, color, fade: 1 });
       }
       await wait(900, g);
     } finally { handsDown(me); }

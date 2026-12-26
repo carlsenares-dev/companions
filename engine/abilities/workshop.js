@@ -22,19 +22,18 @@ import { jingle, GOLD } from './jingle.js';
 // The bench, side-on, from its near end (column 0) out in front of the elf: its top (T, the edge t),
 // its legs (d), a paint pot (P, its rim p) and a few nails (n) at the far end.
 const BENCH = [
-  '...........pp.',
-  '........n.nPP.',
-  'TTTTTTTTTTTTTT',
-  'tttttttttttttt',
-  '.dd.......dd..',
-  '.dd.......dd..',
+  '.........pp',
+  '.......n.PP',
+  'TTTTTTTTTTT',
+  'ttttttttttt',
+  '.d.......d.',
 ];
 const WOOD = { T: '#C99A62', t: '#8C5E34', d: '#6E4626', P: '#E23B3B', p: '#FFFFFF', n: '#8A939D' };
 const BENCH_PX = BENCH.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - BENCH.length, WOOD[ch]]])));
-const NEAR = 4;                  // where the bench starts in front of it (its pixels from its middle)
-const TOP = 4;                   // how high the bench's top is
-const TOY_AT = 7;                // where the toy stands on it
-const FIST = [2.7, -7];          // where its fist is with its arm raised forward (RAISE), facing right
+const NEAR = 6;                  // where the bench starts in front of it (its pixels from its middle)
+const TOP = 3;                   // how high the bench's top is
+const TOY_AT = 9;                // where the toy stands on it
+const FIST = [3, -4.3];          // where its fist is with its arm raised forward (RAISE), facing right
 const RAISE = 2.1;
 const KINDS = ['teddy', 'train', 'top', 'duck', 'horse', 'soldier'];
 const CHIPS = ['#E8C79A', '#C99A62', '#FFFFFF'];
@@ -116,7 +115,7 @@ function roomFor(me, ledge, need) {
   if (!q) return 0;
   for (const dir of [chance(0.5) ? 1 : -1].flatMap(d => [d, -d])) {
     const far = me.x + dir * need * s;
-    if (far > q.x1 + 2 * s && far < q.x2 - 2 * s && visibleOn(ledge, me.x + dir * (NEAR + 7) * s, q.y, s)) return dir;
+    if (far > q.x1 + 2 * s && far < q.x2 - 2 * s && visibleOn(ledge, me.x + dir * (NEAR + 5.5) * s, q.y, s)) return dir;
   }
   return 0;
 }
@@ -127,7 +126,7 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
   standHere(me);
   const ledge = me.anchor && baseOf(me.anchor);
   if (!ledge?.geom()) return;
-  const room = windUp ? roomFor(me, ledge, 50) : 0, dir = room || roomFor(me, ledge, NEAR + 16);
+  const room = windUp ? roomFor(me, ledge, 50) : 0, dir = room || roomFor(me, ledge, NEAR + 13);
   if (!dir) return;
   windUp = !!room;
   const s = me.s;
@@ -136,7 +135,7 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
     // Up comes the bench in a puff, and it turns to it, hammer in hand.
     setShape(me, 'side', 'side', dir);
     bench = benchProp(me, ledge, me.x + dir * NEAR * s, dir);
-    fx.puff(me.x + dir * (NEAR + 7) * s, me.y - 3 * s, s);
+    fx.puff(me.x + dir * (NEAR + 5.5) * s, me.y - 2 * s, s);
     await animate(320, g, t => { bench.up = easeOut(t); });
     bench.up = 1;
     Object.assign(p, { grip: 'hammer', eyes: dir > 0 ? 'right' : 'left' });
@@ -166,7 +165,7 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
       }
       p.armR = 'side';
       // ...and down it hops off the far end, and off it marches.
-      const x0 = toy.x, y0 = toy.y, x1 = me.x + dir * (NEAR + 16) * s;
+      const x0 = toy.x, y0 = toy.y, x1 = me.x + dir * (NEAR + 14) * s;
       await animate(380, g, t => { toy.x = lerp(x0, x1, t); toy.y = lerp(y0, me.y, t) - Math.sin(Math.PI * t) * 6 * s; });
       toy.y = me.y;
       jingle(me);
@@ -183,7 +182,7 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
       sheet = null;
       // ...it admires its work...
       Object.assign(p, { eyes: 'closed', variant: 'cheer' });
-      fx.heart(me.x + dir * 3 * s, me.y - 22 * s, s);
+      fx.heart(me.x + dir * 3 * s, me.y - 16 * s, s);
       jingle(me);
       await wait(700, g);
       Object.assign(p, { eyes: dir > 0 ? 'right' : 'left', variant: null });
@@ -194,7 +193,7 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
     // The bench folds away.
     await wait(250, g);
     await animate(280, g, t => { bench.up = 1 - t; });
-    fx.puff(bench.x + dir * 7 * s, bench.y - 2 * s, s);
+    fx.puff(bench.x + dir * 5.5 * s, bench.y - 2 * s, s);
     props.delete(bench); bench = null;
   } finally {
     for (const o of [bench, toy, sheet, box]) if (o) props.delete(o);
@@ -205,6 +204,6 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
 }
 
 export default {
-  label: 'Builds and wraps presents',
+  label: 'Toy workshop',
   idle: g => workshop(g),
 };

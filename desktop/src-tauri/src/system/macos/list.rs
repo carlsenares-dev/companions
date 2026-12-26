@@ -1,5 +1,5 @@
-//! The window list: `CGWindowListCopyWindowInfo` (on-screen windows without the desktop's, front
-//! to back) read into plain values, and the frontmost app. Thread-safe; no titles are read.
+//! The window list: `CGWindowListCopyWindowInfo` (on-screen windows, the desktop's own among them,
+//! front to back) read into plain values, and the frontmost app. Thread-safe; no titles are read.
 
 use std::collections::HashMap;
 use std::ffi::{c_int, c_void};
@@ -7,16 +7,14 @@ use std::sync::{LazyLock, Mutex};
 
 use objc2_app_kit::NSWorkspace;
 use objc2_core_foundation::{CFArray, CFDictionary, CFIndex, CFNumber, CFString, CFType, CGRect};
-use objc2_core_foundation::CFBoolean;
 use objc2_core_graphics::{
-    kCGDesktopIconWindowLevel, kCGNullWindowID, kCGWindowAlpha, kCGWindowBounds, kCGWindowIsOnscreen, kCGWindowLayer,
-    kCGWindowNumber, kCGWindowOwnerName, kCGWindowOwnerPID, CGRectMakeWithDictionaryRepresentation,
-    CGWindowListCopyWindowInfo, CGWindowListOption,
+    kCGNullWindowID, kCGWindowAlpha, kCGWindowBounds, kCGWindowLayer, kCGWindowNumber, kCGWindowOwnerName,
+    kCGWindowOwnerPID, CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption,
 };
 
 use super::super::Rect;
 use super::display::rect;
-use super::NORMAL_LAYER;
+use super::{ICONS_LAYER, NORMAL_LAYER, OVER_LAYERS, WIDGETS_LAYER};
 
 /// One entry of the window list.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,17 +29,22 @@ pub(super) struct Listed {
     pub bounds: Rect,
     /// The app's name as people see it (localized: "Aperçu" for Preview).
     pub owner: String,
-    /// The process's executable file name (not localized), for windows at layer 0; else empty.
+    /// The process's executable file name (not localized) where it matters (`names_program`); else empty.
     pub exe: String,
+}
+
+/// The layers whose windows are told apart by their program: apps' windows, those above them that our overlays still
+/// cover, and the desktop's icons and widgets.
+pub(super) fn names_program(layer: i32) -> bool {
+    layer == NORMAL_LAYER || OVER_LAYERS.contains(&layer) || layer == ICONS_LAYER || layer == WIDGETS_LAYER
 }
 
 /// Executable names by pid from the last listing (about 5 us each to ask).
 static EXES: LazyLock<Mutex<HashMap<u32, String>>> = LazyLock::new(Default::default);
 
-/// The on-screen windows, front to back.
+/// The on-screen windows, front to back. (With `ExcludeDesktopElements` the wallpaper would stay out, but the icons' windows, too.)
 pub(super) fn windows() -> Vec<Listed> {
-    let options = CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
-    let Some(array) = CGWindowListCopyWindowInfo(options, kCGNullWindowID) else { return Vec::new() };
+    let Some(array) = CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, kCGNullWindowID) else { return Vec::new() };
     // SAFETY: the window list is an array of dictionaries with string keys.
     let array: &CFArray<CFDictionary<CFString, CFType>> = unsafe { array.cast_unchecked() };
     let mut known = std::mem::take(&mut *EXES.lock().unwrap_or_else(|e| e.into_inner()));
@@ -51,7 +54,7 @@ pub(super) fn windows() -> Vec<Listed> {
         // SAFETY: `i` is in range and nothing mutates the array, which we own.
         let entry = unsafe { array.get_unchecked(i as CFIndex) };
         let Some(mut w) = listed(entry) else { continue };
-        if w.layer == NORMAL_LAYER {
+        if names_program(w.layer) {
             let pid = w.pid;
             let exe = used.entry(pid).or_insert_with(|| known.remove(&pid).unwrap_or_else(|| exe_name(pid)));
             w.exe = exe.clone();
@@ -86,42 +89,6 @@ fn listed(entry: &CFDictionary<CFString, CFType>) -> Option<Listed> {
         owner: value(owner).and_then(|v| v.downcast_ref::<CFString>()).map(|s| s.to_string()).unwrap_or_default(),
         exe: String::new(),
     })
-}
-
-/// Whether Finder's desktop icons are on screen: a window of Finder's at the desktop icon level
-/// (`kCGDesktopIconWindowLevel`) that the window server shows. Stage Manager (with desktop items
-/// off) and full-screen Spaces take it off screen, while Accessibility still reports the icons.
-/// `known` keeps those windows' ids between calls: with them, each id's own entry is read (a few
-/// microseconds); without (the first call, Finder restarted), the whole list once.
-pub(super) fn desktop_icons_shown(finder: u32, known: &mut Vec<u32>) -> bool {
-    let icons = |w: &(Listed, bool)| w.0.pid == finder && w.0.layer == kCGDesktopIconWindowLevel;
-    if !known.is_empty() {
-        let entries: Vec<Option<(Listed, bool)>> = known.iter().map(|&id| entries(CGWindowListOption::OptionIncludingWindow, id).pop()).collect();
-        if entries.iter().all(|e| e.as_ref().is_some_and(icons)) {
-            return entries.iter().flatten().any(|(_, on)| *on);
-        }
-    }
-    let all = entries(CGWindowListOption::OptionAll, kCGNullWindowID);
-    *known = all.iter().filter(|w| icons(w)).map(|(w, _)| w.id).collect();
-    all.iter().any(|w| icons(w) && w.1)
-}
-
-/// The entries of a window list (any options) with whether each is on screen.
-fn entries(options: CGWindowListOption, relative_to: u32) -> Vec<(Listed, bool)> {
-    let Some(array) = CGWindowListCopyWindowInfo(options, relative_to) else { return Vec::new() };
-    // SAFETY: the window list is an array of dictionaries with string keys.
-    let array: &CFArray<CFDictionary<CFString, CFType>> = unsafe { array.cast_unchecked() };
-    (0..array.len())
-        .filter_map(|i| {
-            // SAFETY: `i` is in range and nothing mutates the array, which we own.
-            let entry = unsafe { array.get_unchecked(i as CFIndex) };
-            // SAFETY: CoreGraphics' key constant; the value lives as long as the entry.
-            let on = unsafe { entry.get_unchecked(kCGWindowIsOnscreen) }
-                .and_then(|v| v.downcast_ref::<CFBoolean>())
-                .is_some_and(|b| b.as_bool());
-            listed(entry).map(|w| (w, on))
-        })
-        .collect()
 }
 
 extern "C" {

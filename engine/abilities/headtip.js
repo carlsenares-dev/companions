@@ -27,7 +27,7 @@ export async function tipHead(g, dir, words = pick(HELLO)) {
     pulse(me, 'sideSquash');
     // ...and off it comes.
     await animate(260, g, t => { p.nod = easeOut(t); me.rot = dir * 0.07 * (1 - t); });
-    const q = { x: me.x, y: me.y - 7 * s };
+    const q = { x: me.x, y: me.y - 5 * s };
     fx.emit({ kind: 'square', x: q.x, y: q.y, vx: -dir * 4 * s, vy: -3 * s, g: 30 * s, life: 420, size: 0.6, color: '#CFC3A8', fade: 1 });
     await say(g, words, 1100);
     // Back on, a bit askew...
@@ -36,7 +36,7 @@ export async function tipHead(g, dir, words = pick(HELLO)) {
     // ...and straight.
     await animate(140, g, t => { p.nod = 0.22 * (1 - easeInOut(t)); });
     p.nod = 0; p.variant = null;
-    fx.star(me.x + dir * 4 * s, me.y - 17 * s, 300);
+    fx.star(me.x + dir * 4 * s, me.y - 13 * s, 300);
     await animate(200, g, t => { p.armR = 2.9 * (1 - easeOut(t)); });
   } finally {
     me.rot = 0;
@@ -45,7 +45,7 @@ export async function tipHead(g, dir, words = pick(HELLO)) {
 }
 
 export default {
-  label: 'Tips his head',
+  label: 'Takes head off',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

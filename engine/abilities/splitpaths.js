@@ -18,7 +18,7 @@ const GAP = 170;                 // ms from one bar leaving to the next
 const WAYS = [{ rise: 1.25, quick: 1 }, { rise: 0.35, quick: 1.3 }, { rise: 0.75, quick: 0.9, flip: true }];
 
 export default {
-  label: 'Splits up and meets again over there',
+  label: 'Three ways',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -83,8 +83,8 @@ export default {
       const white = mixColor(look, 'white', clockNow());
       for (const b of t.bars) b.alpha = 0;
       t.pixel = { a: 1, glow: { color: white, a: 1 } };
-      fx.burst(me.x, me.y - 8 * s1, s1, [white, '#FFFFFF', color(0), color(1), color(2)], 14, 11, 0, 420);
-      fx.star(me.x + 7 * s1, me.y - 15 * s1, 420);
+      fx.burst(me.x, me.y - 5 * s1, s1, [white, '#FFFFFF', color(0), color(1), color(2)], 14, 11, 0, 420);
+      fx.star(me.x + 6 * s1, me.y - 10 * s1, 420);
       await animate(380, g, u => { t.pixel.glow.a = 1 - u; });
     } finally {
       t?.end();

@@ -8,7 +8,8 @@
 //! - Dragging across: the overlay where the press started keeps the mouse until release (it has
 //!   the pointer capture), so when the cursor crosses onto another monitor the companion is
 //!   handed over (`Remove` there, `Hold` here) and the cursor is fed to the new page once a frame
-//!   (`Pointer`) until the button goes up (`PointerUp`): it lands where it was dropped.
+//!   (`Pointer`) until the button goes up (`Release`): it lands where it was dropped. `press.rs`
+//!   knows what is in the hand, and ends it.
 
 use std::time::{Duration, Instant};
 
@@ -20,106 +21,33 @@ use crate::cast::{across, entry_at, Side};
 /// A wander nobody answered (its page went away) is forgotten after this.
 const ANSWER_WITHIN: Duration = Duration::from_secs(180);
 
-/// A companion held by the mouse.
-#[derive(Clone, Debug)]
-pub(super) struct Drag {
-    pub id: String,
-    /// The overlay where the press started: it has the mouse until release.
-    pub press: String,
-    /// The overlay showing the companion now.
-    pub host: String,
-}
-
-impl Drag {
-    pub fn involves(&self, label: &str) -> bool {
-        self.press == label || self.host == label
-    }
-}
-
-/// The overlay showing a companion dragged in from another one (the cursor is fed to it).
-pub(super) fn drag_host(st: &State) -> Option<String> {
-    st.drag.as_ref().filter(|d| d.host != d.press).map(|d| d.host.clone())
-}
-
-/// A page grabbed one of its companions (pointer capture) or let go. With a companion, letting go means
-/// that this one isn't held any more though the button may still be down: it has another design now, or
-/// it stopped. Then the overlay that shows it says so, whichever has the mouse.
-pub(super) fn captured(shared: &Shared, st: &mut State, label: &str, active: bool, companion: Option<String>) {
-    if active {
-        if let Some(id) = companion.filter(|id| st.cast.get(id).is_some()) {
-            st.drag = Some(Drag { id, press: label.to_string(), host: label.to_string() });
-        }
-        return;
-    }
-    let Some(d) = &st.drag else { return };
-    if let Some(id) = companion {
-        if d.id == id && d.host == label {
-            st.drag = None;
-        }
-        return;
-    }
-    if d.press != label {
-        return;
-    }
-    if d.host == d.press {
-        st.drag = None; // its own page saw the release
-        return;
-    }
-    // Held over another monitor: dropped there when the tracker sees the button go up, or now
-    // if it is up already.
-    if !st.pointer.is_some_and(|p| p.pressed) {
-        drop_held(shared, st);
-    }
-}
-
-/// The drag ends; a companion held over another monitor than the press drops there.
-fn drop_held(shared: &Shared, st: &mut State) {
-    let Some(d) = st.drag.take() else { return };
-    if d.host == d.press {
-        return;
-    }
-    let (Some(o), Some(p)) = (st.overlays.iter().find(|o| o.label == d.host), st.pointer) else { return };
-    let (x, y) = o.to_page(p.x, p.y);
-    o.send(HostEvent::PointerUp { x, y });
-    shared.log(json!({ "kind": "transfer", "how": "drop", "id": d.id, "overlay": o.label, "x": x, "y": y }));
-}
-
-/// The cursor moved (or a button changed) while a companion may be held: hand it to the overlay
-/// under the cursor when that is another one, drop it on release.
-pub(super) fn follow(shared: &Shared, st: &mut State, p: super::Pointer, release: bool) {
-    if release {
-        drop_held(shared, st);
-        return;
-    }
-    let Some(d) = st.drag.clone() else { return };
-    if !p.pressed {
-        return;
-    }
+/// The cursor moved while a companion may be in the hand: over another monitor, the overlay there holds it from now on.
+pub(super) fn carry(shared: &Shared, st: &mut State, p: super::Pointer) {
+    let Some(g) = &st.hand.grab else { return };
+    let (Some(id), from) = (g.companion.clone(), g.holder.clone()) else { return };
     let Some(t) = st.overlays.iter().position(|o| o.monitor.bounds.contains_point(p.x, p.y)) else { return };
-    if st.overlays[t].label == d.host {
-        return;
-    }
     // A paused (full screen) or loading overlay doesn't take it: it waits at the edge.
-    if st.overlays[t].paused || st.overlays[t].events.is_none() {
+    if st.overlays[t].label == from || st.overlays[t].paused || st.overlays[t].events.is_none() {
         return;
-    }
-    if let Some(from) = st.overlays.iter().find(|o| o.label == d.host) {
-        from.send(HostEvent::Remove { id: d.id.clone() });
     }
     let target = &mut st.overlays[t];
     let (x, y) = target.to_page(p.x, p.y);
-    target.send(HostEvent::Hold { id: d.id.clone(), x, y });
     target.feed_at = Some(Instant::now());
-    target.feed_seen = Some((p.x, p.y, p.pressed)); // it is held right there
+    target.feed_seen = Some((p.x, p.y, p.pressed())); // it is held right there
     target.feed_out = false;
     let (label, monitor) = (target.label.clone(), target.monitor.id.clone());
-    if let Some(m) = st.cast.get_mut(&d.id) {
+    let Some(g) = &mut st.hand.grab else { return };
+    g.turn += 1;
+    g.holder = label.clone();
+    let (grab, turn) = (g.id, g.turn);
+    if let Some(m) = st.cast.get_mut(&id) {
         m.moves_to(monitor);
     }
-    shared.log(json!({ "kind": "transfer", "how": "hold", "id": d.id, "from": d.host, "to": label, "x": x, "y": y }));
-    if let Some(drag) = &mut st.drag {
-        drag.host = label;
+    if let Some(o) = st.overlays.iter().find(|o| o.label == from) {
+        o.send(HostEvent::Remove { id: id.clone(), grab });
     }
+    st.overlays[t].send(HostEvent::Hold { id: id.clone(), x, y, grab, turn });
+    shared.log(json!({ "kind": "transfer", "how": "hold", "id": id, "from": from, "to": label, "x": x, "y": y, "grab": grab, "turn": turn }));
 }
 
 /// Once a second: is it someone's time to wander to another monitor?
@@ -133,10 +61,10 @@ pub(super) fn wander(shared: &Shared, st: &mut State) {
     if st.pause.any() || st.overlays.len() < 2 {
         return;
     }
-    let State { cast, overlays, monitors, rng, drag, .. } = &mut *st;
+    let State { cast, overlays, monitors, rng, hand, .. } = &mut *st;
     let ready = |id: &str| overlays.iter().any(|o| o.monitor.id == id && o.events.is_some() && !o.paused);
     let Some((id, side, to)) = cast.wanderer(monitors, now, rng, ready) else { return };
-    if drag.as_ref().is_some_and(|d| d.id == id) {
+    if hand.has(&id) {
         return; // in someone's hand
     }
     let Some(m) = cast.get_mut(&id) else { return };

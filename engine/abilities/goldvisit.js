@@ -41,7 +41,7 @@ async function midasVisit(gM, L, set) {
   try {
     // His eyes shine at all that gold.
     p.eyes = toward > 0 ? 'right' : 'left';
-    for (const cell of [[6, 5.5], [12, 5.5]]) { const q = cellPoint(M, cell); fx.star(q.x, q.y, 520); }
+    for (const cell of [[2.5, 4.5], [6.5, 4.5]]) { const q = cellPoint(M, cell); fx.star(q.x, q.y, 520); }
     p.swap = { M: 'o' };
     say(gM, 'Gold?', 1200).catch(() => {});
     // He rubs his hands.
@@ -52,7 +52,7 @@ async function midasVisit(gM, L, set) {
     await wait(500, gM);
     // Up close to the pot (the leprechaun sitting on it by now), a lean in, a finger out toward
     // it... and he thinks better of it.
-    const q = set.base.geom(), near = set.pot.x - toward * (M.shapes.normal.bw / 2 + 11) * s;
+    const q = set.base.geom(), near = set.pot.x - toward * (M.shapes.normal.bw / 2 + 13) * s;
     if (q && Math.abs(near - M.x) > 3 * s && near > q.x1 + 6 * s && near < q.x2 - 6 * s) await travelTo({ ledge: set.base, dx: near - q.x1, rest: 'stand' }, gM, 'walk');
     setShape(M, 'side', 'side', toward);
     M.rotAround = 'feet';
@@ -129,7 +129,7 @@ async function daydream(g) {
       await wait(450, g);
     }
     p.eyes = 'closed';
-    fx.heart(me.x, me.y - 22 * me.s, me.s);
+    fx.heart(me.x, headTop(me).y, me.s);
     await wait(700, g);
     p.swap = null;
     p.eyes = 'up';
@@ -144,7 +144,7 @@ async function daydream(g) {
 }
 
 export default {
-  label: 'The leprechaun\'s gold',
+  label: 'Wants more gold',
   // Who it does this with (Show me brings him on screen when he isn't: runtime/showme.js).
   partners: ['leprechaun'],
   async idle(g) {

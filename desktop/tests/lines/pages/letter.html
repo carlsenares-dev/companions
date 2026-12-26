@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Letter</title>
+<!-- A letter in a text editor: menus, a toolbar in a rounded band, a ruler, a sheet of paper on a grey desk, notes beside it. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;color:#222;background:#f3f4f7;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button,select{border:0;background:none;font:inherit;height:30px;min-width:32px;border-radius:4px}
+.menus{height:56px;display:flex;align-items:center;gap:4px;padding:0 16px}.menus b{font-size:17px;margin-right:18px}.menus .go{margin-left:auto;background:#c9dcfb;border-radius:18px;height:36px;padding:0 22px}
+.tools{height:40px;margin:0 16px 8px;border-radius:20px;background:#e6ebf5;display:flex;align-items:center;gap:2px;padding:0 14px}.tools i{width:1px;height:20px;background:#b9c0cf;margin:0 6px}
+.desk{flex:1;overflow:auto;display:flex;justify-content:center;gap:28px;border-top:1px solid #cfd3dc;padding-top:22px}
+.sheet{width:760px;height:1000px;background:#fff;border:1px solid #cdd0d8;padding:80px 90px;font:16px/1.7 Georgia,serif;outline:0;flex:none}.sheet h1{font-size:26px;margin:0 0 18px}
+.notes{width:260px}.note{background:#fff;border-radius:10px;border:1px solid #d9dce4;padding:12px 14px;margin-bottom:16px}.note p{margin:6px 0 0}
+</style>
+<div class="menus" role="menubar" aria-label="Menus"><b>A letter</b><button role="menuitem">File</button><button role="menuitem">Edit</button><button role="menuitem">View</button><button role="menuitem">Insert</button><button class="go">Share</button></div>
+<div class="tools" role="toolbar" aria-label="Tools"><button aria-label="Back">↶</button><button aria-label="Again">↷</button><i role="separator" aria-orientation="vertical"></i><select aria-label="Type"><option>Georgia<option>Plain</select><i role="separator" aria-orientation="vertical"></i><button>B</button><button>I</button><button>U</button><i role="separator" aria-orientation="vertical"></i><button aria-label="Left">≡</button><button aria-label="Middle">≣</button><button aria-label="List">☰</button></div>
+<div class="desk"><div class="sheet" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Letter"><h1>Dear neighbours</h1><p>The apple tree in the yard needs a trim before the winter, and I would like to do it together with you. Two ladders are there already, and a saw.</p><p>We could meet on the first dry Saturday. Whoever brings a cake may choose the branches.</p><p>If you can't come, please put a note on the board, so that nobody waits. The apples are in the crate by the door, take as many as you like.</p><p>See you soon,<br>Robin</p></div>
+<div class="notes"><div class="note" role="article" aria-label="Note"><b>Mira</b><p>The saw is blunt, I bring mine.</p></div><div class="note" role="article" aria-label="Note"><b>Tobi</b><p>Saturday is fine. I make a plum cake and coffee for all of us.</p></div></div></div></html>

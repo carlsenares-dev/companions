@@ -23,7 +23,7 @@ function round(me, x, y, r, now, alpha = 1) {
 }
 
 export default {
-  label: 'Zips over as a dot',
+  label: 'Flying dot',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

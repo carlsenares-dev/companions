@@ -19,7 +19,7 @@ const { openingOf, skyWindowsFit } = await import('../engine/skywindows.js');
 const fx = await import('../engine/particles.js');
 
 // Flat and wide, tall and narrow, big, tiny, floating without legs, see-through.
-const BODIES = ['clawd', 'skeleton', 'krampus', 'usb', 'ghost', 'slime'];
+const BODIES = ['clawd', 'skeleton', 'koro', 'usb', 'ghost', 'slime'];
 const read = async id => JSON.parse(await readFile(new URL(`../companions/${id}/design.json`, import.meta.url)));
 const designs = Object.fromEntries(await Promise.all(BODIES.map(async id => [id, await read(id)])));
 await loadAbilities(designs);
@@ -154,7 +154,7 @@ test('behind the first and the last sill nothing of it shows below', async () =>
 });
 
 test('cut short at any moment it leaves nothing behind', async () => {
-  for (const id of ['clawd', 'krampus']) for (let stopAt = 40; stopAt < 4600; stopAt += 190) {
+  for (const id of ['clawd', 'koro']) for (let stopAt = 40; stopAt < 4600; stopAt += 190) {
     const { all: [me], ended: [end], left } = await play([{ id, from: 200, to: 1000, how: 'skywindows', stopAt }], SCREENS.usual);
     if (end !== 'cut') { assert.ok(stopAt > 3500); break; }
     clean(me, left);
@@ -192,14 +192,14 @@ test('one set down elsewhere since it was drawn last is as wide as before', asyn
 
 test('too close for two windows it hops', async () => {
   let windows = 0;
-  const { all: [me], left } = await play([{ id: 'krampus', from: 600, to: ['floor', 690], how: 'skywindows' }], SCREENS.usual, { onFrame: (t, [one], open) => { windows += open(one).length; } });
+  const { all: [me], left } = await play([{ id: 'koro', from: 600, to: ['floor', 690], how: 'skywindows' }], SCREENS.usual, { onFrame: (t, [one], open) => { windows += open(one).length; } });
   assert.equal(windows, 0);
   assert.equal(me.x, 690);
   clean(me, left);
 });
 
 test('while someone is at it, another picks another way, unless it has none', async () => {
-  const only = { hook: false, wormhole: false, parachute: false, jetpack: false }, both = { ...only, jetpack: true };
+  const only = { todosteps: false, hook: false, wormhole: false, parachute: false, jetpack: false }, both = { ...only, jetpack: true };
   const picks = async (does, seed) => {
     let used = false;
     await play([{ id: 'clawd', from: 150, to: 1200, how: 'skywindows' }, { id: 'clawd', does, from: 700, to: 950, at: 900, stopAt: 1700 }], SCREENS.usual,

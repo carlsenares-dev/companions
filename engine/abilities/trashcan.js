@@ -108,7 +108,7 @@ function canX(ledge, x, s) {
 }
 
 export default {
-  label: 'Goes by trash can',
+  label: 'Trash can',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

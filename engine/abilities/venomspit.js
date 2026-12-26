@@ -27,7 +27,7 @@ function glob(me) {
 }
 
 export default {
-  label: 'Her snakes spit venom',
+  label: 'Poison spit',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
@@ -40,7 +40,7 @@ export default {
       // The top snake draws back, and spits.
       p.variant = 'hiss';
       await animate(160, g, t => { me.rot = -dir * 0.05 * easeOut(t); });
-      const from = snakeHeads(me)[0] || { x: me.x + dir * 4 * s, y: me.y - 18 * s };
+      const from = snakeHeads(me)[0] || { x: me.x + dir * 4 * s, y: me.y - 15 * s };
       me.rot = dir * 0.03;
       pulse(me, 'sideSquash');
       blob = glob(me);

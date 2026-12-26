@@ -16,7 +16,7 @@ import { sitDown, standUp } from './sitdown.js';
 import { leap } from './nekoleap.js';
 import { stalk, bigEyes } from './bunnykick.js';
 
-const RUN = 26;                  // how far off the dot goes, its pixels
+const RUN = 23;                  // how far off the dot goes, its pixels
 
 // The dot on the ground, glowing: 3 wide with its corners off, wobbling as a hand would hold it.
 function dotProp(me, x, y) {
@@ -31,13 +31,13 @@ function dotProp(me, x, y) {
 }
 
 export default {
-  label: 'Hunts a red dot',
+  label: 'Hunts red dot',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q) return;
-    const lo = q.x1 + 11 * s, hi = (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 11 * s;
+    const lo = q.x1 + 9 * s, hi = (base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 9 * s;
     if (hi - lo < 14 * s) return;
     const reach = (x, dir) => clamp(x + dir * RUN * s, lo, hi);
     let dir = me.x - lo > hi - me.x ? -1 : 1;
@@ -58,7 +58,7 @@ export default {
         await stalk(g, to, k ? 620 : 950);
         onFeet(me, to);
         // It springs, and just before it lands the dot is gone the other way.
-        const away = reach(at, -to), jump = leap(g, () => ({ x: at - to * 6 * s, y: base.geom()?.y ?? q.y }), { high: 9, speed: 90 });
+        const away = reach(at, -to), jump = leap(g, () => ({ x: at - to * 5 * s, y: base.geom()?.y ?? q.y }), { high: 8, speed: 85 });
         jump.catch(() => {});
         if (!last) {
           await wait(240, g);
@@ -66,7 +66,7 @@ export default {
         }
         await jump;
         if (last) dot.alpha = 0;
-        fx.burst(me.x + to * 6 * s, me.y, s, ['#E9E2D8', '#D8CFC2'], 5, 5, 0, 280);
+        fx.burst(me.x + to * 5 * s, me.y, s, ['#E9E2D8', '#D8CFC2'], 5, 5, 0, 280);
         await wait(last ? 0 : 180, g);
       }
       // Got it! Down flat on it, tail going...

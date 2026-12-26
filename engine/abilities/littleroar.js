@@ -11,7 +11,7 @@ import { mouthOf } from './firebreath.js';
 import { firePuff } from './smokering.js';
 
 export default {
-  label: 'Practises its roar',
+  label: 'Tiny roar',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

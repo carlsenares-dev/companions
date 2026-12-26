@@ -20,7 +20,7 @@ const FALL = 6;                  // how fast a flake drifts down, its pixels per
 export const snowBits = me => ['@L', '@W', '@w'].map(t => me.look.color(t, 0, 0, clockNow()));
 
 // A snowflake with its middle at (x, y): a dot, or a little cross with a bluish middle (big).
-function flake(ctx, x, y, s, big, color) {
+export function flake(ctx, x, y, s, big, color) {
   const u = Math.max(1, Math.round(s * (big ? 0.4 : 0.5))), X = Math.round(x - u / 2), Y = Math.round(y - u / 2);
   ctx.fillStyle = color;
   if (!big) { ctx.fillRect(X, Y, u, u); return; }
@@ -78,11 +78,11 @@ function landingFlake(me, at, ms) {
 }
 
 export default {
-  label: 'Enjoys the falling snow',
+  label: 'Enjoys snow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, nose = me.design.body.nose;
     setShape(me, 'normal', 'front');
-    const snow = flurries(me, { w: 48, h: 34, every: 85 });
+    const snow = flurries(me, { w: 42, h: 27, every: 95 });
     try {
       await wait(800, g);
       p.eyes = 'up';

@@ -12,7 +12,7 @@ const WAG = 0.5;                 // how far its tail beats (radians)
 const PITCH = 0.3;               // the most it noses up or down (radians)
 
 export default {
-  label: 'Swims through the air, tail and all',
+  label: 'Swims in air',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);
@@ -40,8 +40,8 @@ export default {
         me.s = Math.round(lerp(s0, spotScale(me, spot), clamp((t - 0.6) / 0.3, 0, 1)));
         if (now > next && t < 0.93) {
           next = now + rand(110, 230);
-          const back = pointOf(me, [1, 7]);
-          bubble(back.x - dir * 6 * me.s, back.y + rand(-1, 1) * me.s, me.s, Math.random() < 0.3);
+          const back = pointOf(me, [1, 5]);
+          bubble(back.x - dir * 5 * me.s, back.y + rand(-1, 1) * me.s, me.s, Math.random() < 0.3);
         }
         if (t >= 1) break;
       }
