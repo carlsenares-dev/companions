@@ -32,8 +32,8 @@ const FULL = Object.keys(MADE_MOVES).filter(one => MADE_MOVES[one].as.includes('
 
 // ---------- the rows ----------
 test('without any there is a row for each moment they can draw one for, and all of them are empty', () => {
-  assert.deepEqual(own(bit), { rows: { walk: [], hop: [], travel: [], sleep: [], attack: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
-  assert.deepEqual(own(jellyfish), { rows: { fly: [], travel: [], sleep: [], attack: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(bit), { rows: { walk: [], hop: [], travel: [], sleep: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(jellyfish), { rows: { fly: [], travel: [], sleep: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
   assert.deepEqual(ownMoves(bit, null), own(bit), 'also before it has been built');
 });
 
@@ -41,6 +41,24 @@ test('each stands in the row of its moment, whether it\'s picked or not', () => 
   const source = kept(kept(kept(bit, 'sleep', 1), 'sleep', 2, false), 'idle', 3);
   assert.deepEqual([row(source, 'sleep'), row(source, 'idle'), row(source, 'walk')], [[[playId(1), true, true, null], [playId(2), false, false, null]], [[playId(3), true, true, null]], []]);
   assert.equal(own(source).rows.sleep[1].play, source.plays[1], 'it is the one in the source');
+});
+
+test('a flier keeps a travel animation and can take it off alongside its ready ways', () => {
+  const source = setKind(kept(bit, 'travel'), 'floats');
+  assert.deepEqual(row(source, 'travel'), [[id, true, false, 'kind']]);
+  assert.ok(momentsOf(source, made(source).design).find(one => one.as === 'travel').tiles.length);
+  assert.deepEqual(row(ownPicked(source, id).source, 'travel'), [[id, false, false, 'kind']]);
+});
+
+test('Use it and its tile both explain a thirteenth trip', () => {
+  const full = { ...bit, picks: { travel: Array.from({ length: 12 }, (_, i) => playId(i + 2)) } };
+  const draft = createPlayDraft({ source: full, name: 'Trip', id, tell() {} });
+  const result = draft.used(animated(full, 'travel', 1));
+  assert.equal(result.says, 'twelve');
+  assert.equal(result.source.plays[0].id, id);
+  const work = createWork({ source: result.source });
+  work.animateOwn(id);
+  assert.equal(work.state().message.key, 'twelve');
 });
 
 test('sixteen are the most', () => {

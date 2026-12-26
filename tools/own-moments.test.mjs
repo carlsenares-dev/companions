@@ -176,6 +176,20 @@ test('a travel animation stays in the source when the companion changes to a fli
   assert.deepEqual(reopened.source.picks.travel, [file.play.id]);
 });
 
+test('using a new pointer animation overrides a made companion’s saved off switch', async () => {
+  const window = await skinWindows().start(), { made, runtime } = window;
+  try {
+    const id = madeId(11), initial = small();
+    assert.equal((await made.addDrawn(id, { source: initial, design: build(initial).design })).id, id);
+    runtime.setCompanion(id, { does: { pointer: false } });
+    await runtime.isSaved(id);
+    const { source } = keepPlay(initial, exampleOf(initial, 'pointer'));
+    const saved = await made.changeDrawn(id, { source, design: build(source).design }, () => true);
+    assert.equal(saved.source.picks.pointer, ID);
+    assert.equal(runtime.getCompanion(id).does.pointer, true);
+  } finally { window.close(); }
+});
+
 for (const before of [true, false]) test(`a made companion's pointer choice and switch share a step from ${before}`, async () => {
   const window = await skinWindows().start(), { made, runtime } = window;
   try {
@@ -195,7 +209,9 @@ for (const before of [true, false]) test(`a made companion's pointer choice and 
       else {
         if (way === 'use') work.visited({ source: keepPlay(initial, file, { pick: true }).source, id: ID, used: true });
         else work.animateOwn(ID);
+        const pressed = work.now();
         work.undo();
+        assert.equal(work.pointer(pressed), true, 'the step handed to Use it while its check is running');
         assert.equal(work.pointer(), false);
         assert.equal(runtime.getCompanion(id).does.pointer, before);
         work.redo();
