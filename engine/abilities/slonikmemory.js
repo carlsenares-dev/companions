@@ -64,11 +64,11 @@ export async function remember(g, friend = null) {
     me.pose.eyes = 'up';
     for (const index of sequence) {
       game.remembered.push(index);
-      fx.star(me.x + (game.remembered.length - 2) * 5 * me.s, me.y - 23 * me.s, 280);
+      fx.star(me.x + (game.remembered.length - 2) * 5 * me.s, me.y - 16 * me.s, 280);
       await wait(380, g);
     }
     if (other) await happyHop(friend, 1);
-    fx.heart(me.x, me.y - 19 * me.s, me.s);
+    fx.heart(me.x, me.y - 13 * me.s, me.s);
     await wait(600, g);
     await animate(250, g, t => { game.alpha = 1 - t; });
   } finally {
@@ -79,7 +79,7 @@ export async function remember(g, friend = null) {
 }
 
 export default {
-  label: 'Never forgets a friend\'s game',
+  label: 'Memory game',
   partners: ['gopher'],
   async idle(g) {
     const me = g.me;

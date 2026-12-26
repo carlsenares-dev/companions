@@ -9,6 +9,7 @@ import { clockNow } from '../clock.js';
 import { wait, animate, easeInOut, easeOut } from '../core.js';
 import { setShape, pointOf } from '../companion.js';
 import { props } from '../stage.js';
+import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { groundLift } from './roll.js';
@@ -80,15 +81,16 @@ function bubblePx(r) {
 
 const naps = new WeakMap();
 export function snoreBubble(me) {
+  const sizeAt = now => 0.6 + 2.6 * Math.max(0, Math.sin(((now - bubble.t0) % BREATH) / BREATH * Math.PI * 2 - 0.4));
   const bubble = { kind: 'bubble', owner: me, drawFront(now) {
     if (!me.sleeping || me.alpha <= 0) return;
-    const k = ((now - bubble.t0) % BREATH) / BREATH, swell = Math.max(0, Math.sin(k * Math.PI * 2 - 0.4));
-    const r = 0.6 + 2.6 * swell, nose = bodyPoint(me, noseOf(me)), s = me.s;
+    const r = sizeAt(now), nose = bodyPoint(me, noseOf(me)), s = me.s;
     if (r < 0.8) return;
     // Out of the nose, away from the face: up while it lies on its back.
     const up = -Math.cos(me.rot), side = Math.sin(me.rot) * -1;
     blit(bubblePx(r), nose.x + side * (r + 0.5) * s - s / 2, nose.y + up * (r + 0.5) * s - s / 2, s, now, null);
   }, t0: clockNow() };
+  changesBy(bubble, now => (sizeAt(now) < 0.8 ? 0 : now));
   props.add(bubble);
   naps.set(me, bubble);
   return bubble;

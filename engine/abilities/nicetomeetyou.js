@@ -66,11 +66,11 @@ export async function hello([g, gF]) {
     // How wonderful!
     p.variant = 'upright1';
     for (let k = 0; k < 2; k++) {
-      await animate(380, g, t => { me.jump = 7 * me.s * 4 * t * (1 - t); p.variant = 'upright' + (1 + Math.floor(clockNow() / 80) % 2); });
+      await animate(380, g, t => { me.jump = 5 * me.s * 4 * t * (1 - t); p.variant = 'upright' + (1 + Math.floor(clockNow() / 80) % 2); });
       me.jump = 0;
       const n = neckOf(me);
       drops(me, n.x, n.y, waterIn(me), { n: 12, speed: 30, up: 0.8, life: 700 });
-      if (F.bbox) fx.heart((me.x + F.x) / 2, me.y - 20 * me.s, me.s);
+      if (F.bbox) fx.heart((me.x + F.x) / 2, me.y - 14 * me.s, me.s);
       q.eyes = k ? 'closed' : 'wide';
     }
     await slosh(g);
@@ -89,7 +89,7 @@ export async function hello([g, gF]) {
 }
 
 export default {
-  label: 'Is glad to meet you, again',
+  label: 'Hello again',
   async idle(g) {
     const me = g.me;
     standHere(me);

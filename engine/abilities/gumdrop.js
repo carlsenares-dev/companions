@@ -15,17 +15,17 @@ import { arc } from './pebble.js';
 import { bagProp, aimAt, dollopProp, splatter } from './pipingbag.js';
 import { coat } from './paintover.js';
 
-const BUTTON = [5.5, 10];          // the top gumdrop on his front (its middle, in his front drawing)
+const BUTTON = [5, 8];             // the top gumdrop on his front (its middle, in his front drawing)
 const CHEST = -2.3;                // his arm turned in across his front, his hand at the gumdrop
-// A gumdrop, its middle at (0, 0), in his skin's gumdrop colors: rounded on top, darker below.
-const GUM = [[0, -1, '@R'], [-1, 0, '@R'], [0, 0, '@R'], [-1, 1, '@r'], [0, 1, '@r']];
+// A gumdrop, its middle at (0, 0), in his skin's gumdrop colors: darker below.
+const GUM = [[-1, -1, '@R'], [0, -1, '@R'], [-1, 0, '@r'], [0, 0, '@r']];
 
 // The gumdrop as a prop: in his hand (held: where), or flying (x, y).
 function gumProp(me, held) {
   const gum = { kind: 'gumdrop', owner: me, held, x: me.x, y: me.y, alpha: 1 };
   gum.drawFront = now => {
     const q = gum.held ? gum.held() : gum, s = me.s;
-    blit(GUM, q.x - s / 2, q.y - s / 2, s, now, me.look);
+    blit(GUM, q.x, q.y, s, now, me.look);
   };
   props.add(gum);
   return gum;
@@ -35,7 +35,7 @@ function gumProp(me, held) {
 const sideOf = dir => (dir > 0 ? ['armR', 'R'] : ['armL', 'L']);
 
 const gumdrop = {
-  label: 'Throws a gumdrop',
+  label: 'Candy throw',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, [arm, hand] = sideOf(dir);
     let gum = null;
@@ -80,7 +80,7 @@ const gumdrop = {
 };
 
 const icing = {
-  label: 'Squirts icing',
+  label: 'Icing shot',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, [arm, hand] = sideOf(dir);
     const target = () => ({ x: mite.x, y: mite.y - 2 * s });
@@ -135,7 +135,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Gumdrops and icing',
+  label: 'Candy attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

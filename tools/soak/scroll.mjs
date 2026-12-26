@@ -51,9 +51,9 @@ const TELL = 4;                          // findings of one kind printed for a r
 const LOOKS = [
   ['/web/page-world.js', 'if (!n) { n = nextId++; ids.set(el, n); }', "if (!n) { n = nextId++; ids.set(el, n); globalThis.__soak.elements.set('w' + n, el); }"],
   ['/web/page-world.js', 'ids.set(el, ids.get(old));', "ids.set(el, ids.get(old)); globalThis.__soak.elements.set(idOf(el), el);"],
-  ['/runtime/index.js', 'const previous = me.anchor || me.dest;', 'if (groundGone(me)) globalThis.__soak.lost(me); const previous = me.anchor || me.dest;'],
+  ['/runtime/index.js', 'const previous = me.anchor || me.dest, up = ', 'if (groundGone(me)) globalThis.__soak.lost(me); const previous = me.anchor || me.dest, up = '],
   ['/engine/travel.js', 'let ok = true;', 'globalThis.__soak.sent(me, way); let ok = true;'],
-  ['/engine/travel.js', 'const me = g.me, s = me.s, lands = l => landsOn(me, l);', "const me = g.me, s = me.s, lands = l => landsOn(me, l); globalThis.__soak.sent(me, 'falling');"],
+  ['/engine/travel.js', 'const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);', "const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me); globalThis.__soak.sent(me, 'falling');"],
 ];
 export async function changed(places) {
   const files = new Map();

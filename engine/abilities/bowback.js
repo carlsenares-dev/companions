@@ -43,7 +43,7 @@ async function stamp(g, d) {
     await animate(420, g, t => { me.rot = d * 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.15)); });
   } finally { me.rot = 0; }
   pulse(me, 'squash');
-  for (const k of [-1, 1]) fx.puff(me.x + k * 7 * s, me.y - s, s);
+  for (const k of [-1, 1]) fx.puff(me.x + k * 6 * s, me.y - s, s);
 }
 // A friend's bow, toward `dir`.
 async function bow(g, dir, ms = 1300) {
@@ -154,7 +154,7 @@ const BIRDS = Object.fromEntries(Object.entries(BIRD).map(([k, rows]) => [k, spr
 async function wagtail(g) {
   const me = g.me, p = me.pose, s = me.s, base = baseOf(me.anchor), q = base?.geom();
   if (!q || q.at) return;
-  const far = 17 * s, fits = d => { const x = me.x + d * far; return x - 6 * s >= q.x1 && x + 6 * s <= (base === FLOOR ? castleLeft() : q.x2); };
+  const far = 15 * s, fits = d => { const x = me.x + d * far; return x - 6 * s >= q.x1 && x + 6 * s <= (base === FLOOR ? castleLeft() : q.x2); };
   const side = [chance(0.5) ? 1 : -1].flatMap(d => [d, -d]).find(fits);
   if (!side) return;
   const bird = { kind: 'wagtail', owner: me, look: 'up', x: me.x + side * far, y: me.y, lift: 0, alpha: 0, drawFront(now) {
@@ -201,7 +201,7 @@ async function wagtail(g) {
 export const bout = tokens => (tokens.length > 1 ? sumo(tokens) : wagtail(tokens[0]));
 
 export default {
-  label: 'Bows back, whatever it costs him',
+  label: 'Bows back',
   async idle(g) {
     const me = g.me;
     standHere(me);

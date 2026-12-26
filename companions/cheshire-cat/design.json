@@ -1,0 +1,300 @@
+{
+  "id": "cheshire-cat",
+  "name": "Cheshire Cat",
+  "group": "Classics",
+  "about": "The cat from Alice's Adventures in Wonderland, whose grin stays when the rest of it goes. It vanishes quite slowly, from the end of its tail, and comes back somewhere else, piece by piece and now and then in the wrong order. It tells its friends that everybody here is mad. When it sleeps, only the grin is left, breathing.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".E.......E...",
+      ".EES.S.SEE.UU",
+      ".EpSFSFSpE.TT",
+      "SYYYFSFYYYSUU",
+      "FYYYFFFYYYFTT",
+      "SYYYFnFYYYSUU",
+      "GWFFFFFFFWGTT",
+      "GWtWtWtWtWGUU",
+      ".GWtWtWtWG.TT",
+      "..GGGGGGG..TT",
+      "..bBCCCBb.UU.",
+      "..BBCCCBBTT.."
+    ],
+    "palette": {
+      "F": "#C68B57",
+      "S": "#7A4630",
+      "E": "#C68B57",
+      "p": "#E9A48C",
+      "B": "#C68B57",
+      "b": "#7A4630",
+      "C": "#F3DDB8",
+      "q": "#F3DDB8",
+      "W": "#FFFFFF",
+      "t": "#B9C2CE",
+      "G": "#4A2320",
+      "n": "#A84A36",
+      "Y": "#D3E25A",
+      "T": "#C68B57",
+      "U": "#7A4630",
+      "k": "#4A2320",
+      "K": "#241D1A"
+    },
+    "main": "F",
+    "gap": 0.05,
+    "fit": "careful",
+    "keep": ["Y", "W", "t", "G", "n", "p", "K"],
+    "eyes": {
+      "style": "bead",
+      "at": [[2, 4], [7, 4]],
+      "w": 2,
+      "h": 2,
+      "iris": "#241D1A",
+      "white": "#FFFFFF",
+      "lid": "@k",
+      "closed": { "Y": "F" }
+    },
+    "arms": { "style": "none", "row": 10 },
+    "legs": {
+      "style": "block",
+      "cols": [2, 7],
+      "width": 2,
+      "length": 2,
+      "art": [
+        "BB",
+        "qq"
+      ],
+      "sideArt": [
+        "BB",
+        "qq"
+      ]
+    },
+    "head": { "cols": [1, 9], "top": 2 },
+    "clothesRow": 10,
+    "mouths": [[5, 8]],
+    "nose": [5, 5],
+    "variants": {
+      "noface": {
+        "art": [
+          ".E.......E...",
+          ".EES.S.SEE.UU",
+          ".EpSFSFSpE.TT",
+          "SYYYFSFYYYSUU",
+          "FYYYFFFYYYFTT",
+          "SYYYFnFYYYSUU",
+          "SFFFFFFFFFSTT",
+          "FFFFFFFFFFFUU",
+          ".FFCCCCCFF.TT",
+          "..FFCCCFF..TT",
+          "..bBCCCBb.UU.",
+          "..BBCCCBBTT.."
+        ]
+      },
+      "grin": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          "GW.......WG..",
+          "GWtWtWtWtWG..",
+          ".GWtWtWtWG...",
+          "..GGGGGGG....",
+          ".............",
+          "............."
+        ],
+        "eyes": [],
+        "legs": [],
+        "piece": true
+      },
+      "grinout": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          "GW.......WG..",
+          "GWtWtWtWtWG..",
+          "GWWtWtWtWWG..",
+          ".GGGGGGGGG...",
+          ".............",
+          "............."
+        ],
+        "eyes": [],
+        "legs": [],
+        "piece": true
+      }
+    },
+    "side": {
+      "art": [
+        "....E...E...",
+        "....EES.EE..",
+        "....EpSFEpE.",
+        "...SFFSFYYYF",
+        "...FFFFFYYYn",
+        "...SFFFFYYYF",
+        "...FGWFFFFFF",
+        "bBbFGWtWWtWG",
+        "BbBbFGWtWtWG",
+        "bBBBBFGGGGG.",
+        ".BbBbBCCB..."
+      ],
+      "eyes": [[9, 4]],
+      "legs": [1, 6],
+      "head": { "cols": [4, 10], "top": 2 },
+      "back": { "col": 1, "rows": [7, 10] },
+      "clothesRow": 7,
+      "mouths": [[11, 8]],
+      "nose": [11, 4],
+      "tail": {
+        "at": [0.6, 7.6],
+        "angle": 165,
+        "art": [
+          "TT",
+          "TT",
+          "UU",
+          "TT"
+        ],
+        "tip": {
+          "angle": -50,
+          "art": [
+            "TT",
+            "UU",
+            "UU"
+          ]
+        }
+      },
+      "variants": {
+        "noface": {
+          "art": [
+            "....E...E...",
+            "....EES.EE..",
+            "....EpSFEpE.",
+            "...SFFSFYYYF",
+            "...FFFFFYYYn",
+            "...SFFFFYYYF",
+            "...FFFFFFFFF",
+            "bBbFFFFFFFFF",
+            "BbBbFFFCCCC.",
+            "bBBBBFFCCC..",
+            ".BbBbBCCB..."
+          ]
+        },
+        "grin": {
+          "art": [
+            "............",
+            "............",
+            "............",
+            "............",
+            "............",
+            "............",
+            "....GW......",
+            "....GWtWWtWG",
+            ".....GWtWtWG",
+            "......GGGGG.",
+            "............"
+          ],
+          "eyes": [],
+          "legs": [],
+          "tail": false,
+          "piece": true
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "profile",
+    "travel": ["grinlast"],
+    "no": ["lean"],
+    "attack": "grinbite",
+    "sleep": "grinsleep",
+    "idle": ["grinstays", "allmad"]
+  },
+  "evil": {
+    "colors": { "Y": "#FF3030" }
+  },
+  "skins": {
+    "magenta": { "off": true },
+    "firstedition": {
+      "label": "First edition",
+      "colors": {
+        "F": "#F1E6CF",
+        "E": "#F1E6CF",
+        "B": "#F1E6CF",
+        "T": "#F1E6CF",
+        "S": "#4B4038",
+        "b": "#4B4038",
+        "U": "#4B4038",
+        "C": "#FBF5E6",
+        "q": "#FBF5E6",
+        "p": "#D8C7AA",
+        "n": "#4B4038",
+        "G": "#2B2420",
+        "Y": "#FBF5E6",
+        "k": "#2B2420"
+      }
+    },
+    "moonlit": {
+      "label": "By moonlight",
+      "colors": {
+        "F": "#5D6F9E",
+        "E": "#5D6F9E",
+        "B": "#5D6F9E",
+        "T": "#5D6F9E",
+        "S": "#37446E",
+        "b": "#37446E",
+        "U": "#37446E",
+        "C": "#AEBBDD",
+        "q": "#AEBBDD",
+        "p": "#A99BD0",
+        "n": "#2C3556",
+        "G": "#1E2544",
+        "Y": "#FFF1A8",
+        "k": "#1E2544",
+        "W": "#FFFDF0",
+        "t": "#C9CBDD"
+      }
+    },
+    "cheese": {
+      "label": "Cheese",
+      "colors": {
+        "F": "#F0B45A",
+        "E": "#F0B45A",
+        "B": "#F0B45A",
+        "T": "#F0B45A",
+        "S": "#D9923A",
+        "b": "#D9923A",
+        "U": "#D9923A",
+        "C": "#FBE3A6",
+        "q": "#FBE3A6",
+        "p": "#D98A4E",
+        "n": "#C25B33",
+        "G": "#8E3B26",
+        "Y": "#FFF6D8",
+        "k": "#8E3B26"
+      }
+    },
+    "teaparty": {
+      "label": "Tea service",
+      "colors": {
+        "F": "#FFFFFF",
+        "E": "#FFFFFF",
+        "B": "#FFFFFF",
+        "T": "#FFFFFF",
+        "S": "#3F6FB5",
+        "b": "#3F6FB5",
+        "U": "#3F6FB5",
+        "C": "#E3ECF7",
+        "q": "#E3ECF7",
+        "p": "#A9C4E6",
+        "n": "#3F6FB5",
+        "G": "#27477C",
+        "Y": "#F2C94C",
+        "k": "#27477C"
+      }
+    }
+  }
+}

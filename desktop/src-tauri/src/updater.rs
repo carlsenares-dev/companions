@@ -270,7 +270,10 @@ pub fn repair(app: &AppHandle, switches: &Switches, dir: &Path) -> bool {
         }
         app.manage(starts);
     }
-    app.manage(updates);
+    // (With a test address that can't be used there are none in this run: the settings can't ask the real feed instead either.)
+    if switches.problem.is_none() {
+        app.manage(updates);
+    }
     repaired
 }
 
@@ -559,6 +562,16 @@ mod tests {
         assert!(is_quiet(&moment(0), false, Duration::ZERO), "a zero quiet time (tests) installs at once");
         assert!(!is_quiet(&moment(3600), true, quiet), "the settings are open, maybe with a name half typed");
         assert!(!is_quiet(&moment(0), true, Duration::ZERO));
+    }
+
+    #[test]
+    fn no_update_installs_on_its_own_while_everyone_is_hidden() {
+        // As the tray and the settings window do it (`tray::set_hidden`). The app would start again, and everyone be back.
+        let overlays = Overlays::new(overlay::Config::from_env());
+        for hidden in [false, true, false] {
+            overlays.set_paused(hidden, || ());
+            assert_eq!(is_quiet(&Moment { idle_ms: 3_600_000, ..overlays.moment() }, false, QUIET), !hidden);
+        }
     }
 
     #[test]

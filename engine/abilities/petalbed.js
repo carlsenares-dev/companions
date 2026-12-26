@@ -18,7 +18,7 @@ import { turnTo } from './jump.js';
 import { PETALS } from './beebloom.js';
 
 const STALK = 3;                                  // the stalk under the blossom (her pixels)
-const OVER = 20;                                  // how high she hovers over it first, at least
+const OVER = 17;                                  // how high she hovers over it first, at least
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 const beds = new WeakMap();
 
@@ -65,7 +65,7 @@ function bedProp(me, ledge, colors) {
   const q = ledge.geom(), s = me.s, [light, dark] = colors, { wide, deep } = sizeOf(me);
   const k = deep / FRONT.length, back2 = Math.round(BACK.length * k), lift = Math.round(4 * k);
   const front = { P: light, L: blendHex(light, '#FFFFFF', 0.5), D: blendHex(light, dark, 0.75) }, back = { B: mixHex(dark, 0.88), b: dark };
-  const bed = { kind: 'petalbed', owner: me, ledge, dx: me.x - q.x1, x: me.x, y: q.y, grown: 0 };
+  const bed = { kind: 'petalbed', redraw: 'still', owner: me, ledge, dx: me.x - q.x1, x: me.x, y: q.y, grown: 0 };
   const up = () => Math.round(STALK * Math.min(1, bed.grown * 3)), open = () => clamp(bed.grown * 1.4 - 0.4, 0, 1);
   const draw = (cells, now) => blit(cells.map(([c, r, t]) => [c, r - up(), t]), Math.round(bed.x - s / 2), Math.round(bed.y), s, now, null);
   bed.draw = now => {
@@ -81,7 +81,7 @@ function bedProp(me, ledge, colors) {
 }
 
 export default {
-  label: 'Sleeps in a big flower',
+  label: 'Flower nap',
   sleep: {
     // The z's rise from her tail, all there is to see of her.
     zeds: me => (beds.has(me) ? { x: me.x + 2 * me.s, y: me.y - (sizeOf(me).inside + me.shapes.normal.bh + 5) * me.s } : { x: me.x, y: me.y - (me.shape.bh + me.shape.leg) * me.s }),

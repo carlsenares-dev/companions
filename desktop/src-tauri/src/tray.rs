@@ -1,7 +1,7 @@
 //! The tray icon (the menu bar on macOS): a click opens the settings window (on macOS the menu,
-//! as with every menu bar icon; Settings… heads it); its menu has Settings…, Pause or Resume,
-//! the start-with-the-system switch and Quit. The switch shows the
-//! system's real state, also when it was changed in the settings window (`show_autostart`).
+//! as with every menu bar icon; Settings… heads it); its menu has Settings…, Hide everyone or Show everyone,
+//! the start-with-the-system switch and Quit. Both show what is so, also when it was changed in the
+//! settings window (`set_hidden`, `show_autostart`).
 //! While a downloaded update waits for a quiet moment, "Install update" heads the menu
 //! (`offer_update`), and Quit installs it without starting the app again.
 //! The texts are in the app's language (`texts.rs`), and written again when that changes (`write_again`).
@@ -42,8 +42,8 @@ pub const QUIT: &str = "quit";
 pub struct Tray {
     menu: Menu<Wry>,
     settings: MenuItem<Wry>,
-    /// "Pause", or "Resume" while everyone is paused from here.
-    pause: MenuItem<Wry>,
+    /// "Hide everyone", or "Show everyone" while they are hidden.
+    hide: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     quit: MenuItem<Wry>,
     /// "Install update" and the separator under it, while an update waits.
@@ -55,7 +55,7 @@ pub struct Tray {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Item {
     Settings,
-    Pause,
+    Hide,
     Autostart,
     Update,
     Quit,
@@ -64,22 +64,22 @@ enum Item {
 /// What the items' texts depend on.
 struct Now {
     language: Language,
-    paused: bool,
+    hidden: bool,
     update: Shown,
 }
 
 impl Now {
     fn of(app: &AppHandle) -> Now {
         let update = app.try_state::<Tray>().map_or(Shown::Nothing, |tray| tray.shown.lock().unwrap_or_else(|e| e.into_inner()).clone());
-        Now { language: Language::now(&app.state::<Settings>()), paused: app.state::<Overlays>().is_paused(), update }
+        Now { language: Language::now(&app.state::<Settings>()), hidden: app.state::<Overlays>().is_paused(), update }
     }
 
     /// The item's text; none for an update there isn't.
     fn text(&self, item: Item) -> Option<String> {
         let (text, version) = match (item, &self.update) {
             (Item::Settings, _) => (texts::SETTINGS, None),
-            (Item::Pause, _) if self.paused => (texts::RESUME, None),
-            (Item::Pause, _) => (texts::PAUSE, None),
+            (Item::Hide, _) if self.hidden => (texts::SHOW, None),
+            (Item::Hide, _) => (texts::HIDE, None),
             (Item::Autostart, _) => (autostart::LABEL, None),
             (Item::Quit, _) => (texts::QUIT, None),
             (Item::Update, Shown::Nothing) => return None,
@@ -91,7 +91,7 @@ impl Now {
 
     /// Every item's text, for `write`.
     fn write(&self, mut write: impl FnMut(Item, &str)) {
-        for item in [Item::Settings, Item::Pause, Item::Autostart, Item::Update, Item::Quit] {
+        for item in [Item::Settings, Item::Hide, Item::Autostart, Item::Update, Item::Quit] {
             if let Some(text) = self.text(item) {
                 write(item, &text);
             }
@@ -105,7 +105,7 @@ impl Tray {
         let update = self.update.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(item, _)| item.clone());
         let _ = match item {
             Item::Settings => self.settings.set_text(text),
-            Item::Pause => self.pause.set_text(text),
+            Item::Hide => self.hide.set_text(text),
             Item::Autostart => self.autostart.set_text(text),
             Item::Quit => self.quit.set_text(text),
             Item::Update => update.map_or(Ok(()), |update| update.set_text(text)),
@@ -113,7 +113,7 @@ impl Tray {
     }
 }
 
-/// Writes the menu's texts as they are now: after another language was chosen, or Pause or an update changed one.
+/// Writes the menu's texts as they are now: after another language was chosen, or hiding everyone or an update changed one.
 /// From any thread. All of it happens on the UI thread, one after the other, so the last change is what the
 /// menu says in the end.
 pub fn write_again(app: &AppHandle) {
@@ -131,12 +131,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let now = Now::of(app);
     let text = |item| now.text(item).unwrap_or_default();
     let settings = MenuItem::with_id(app, "settings", text(Item::Settings), true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", text(Item::Pause), true, None::<&str>)?;
+    let hide = MenuItem::with_id(app, "hide", text(Item::Hide), true, None::<&str>)?;
     let on = app.state::<Autostart>().is_on();
     let autostart = CheckMenuItem::with_id(app, "autostart", text(Item::Autostart), true, on, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, text(Item::Quit), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings, &pause, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
-    app.manage(Tray { menu: menu.clone(), settings, pause, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing) });
+    let menu = Menu::with_items(app, &[&settings, &hide, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
+    app.manage(Tray { menu: menu.clone(), settings, hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing) });
     // "Companions", or for a copy that isn't installed, that it is a development copy.
     let tooltip = app.state::<Identity>().name().to_string();
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "tray", "tooltip": tooltip }));
@@ -154,10 +154,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "settings" => panel::open(app),
-            "pause" => {
-                // Off the UI thread: pausing talks to every overlay and waits for their windows.
-                let app = app.clone();
-                std::thread::spawn(move || switch_pause(&app));
+            "hide" => {
+                // What the item says at the click is the wish. Off the UI thread: it talks to every overlay
+                // and waits for their windows.
+                let (app, on) = (app.clone(), !app.state::<Overlays>().is_paused());
+                std::thread::spawn(move || set_hidden(&app, on));
             }
             "autostart" => {
                 // The item has already toggled its check: that is the wish. Writing the registry
@@ -195,18 +196,17 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Pause, or Resume while everyone is paused from here: the item says which, and an open settings
-/// window hears of it. Not on the UI thread, which it waits for.
-pub fn switch_pause(app: &AppHandle) {
-    let overlays = app.state::<Overlays>();
-    let paused = !overlays.is_paused();
-    overlays.set_paused(paused);
+/// Hides everyone, or shows them again: from here, and from the settings window (`panel::set_hidden`). The item
+/// says what comes next, and an open settings window hears of it. The app doesn't keep it: at the next start
+/// everyone is there. Not on the UI thread, which it waits for.
+pub fn set_hidden(app: &AppHandle, on: bool) {
+    app.state::<Overlays>().set_paused(on, || app.state::<panel::Panel>().paused(on));
     write_again(app);
-    app.state::<panel::Panel>().paused(paused);
 }
 
 /// Quit Companions, from the tray's menu or with Cmd+Q (`macos::menu`). What is typed in the open settings
-/// window is saved first (`panel::quit_waits`); asked a second time, the app quits at once.
+/// window is saved first (`panel::quit_waits`). What can't be saved keeps the app running once, and that window
+/// says so: nothing of quitting has begun by then. Asked a second time, the app quits.
 pub fn quit_app(app: &AppHandle) {
     if !panel::quit_waits(app) {
         quit_now(app);
@@ -337,15 +337,18 @@ mod tests {
     #[test]
     fn the_menu_says_what_is_going_on_in_its_language() {
         let mut said = Said::default();
-        said.write(&Now { language: language("en"), paused: false, update: Shown::Nothing });
-        assert_eq!(said.all(), ["Settings…", "Pause", LOGIN[0], "Quit Companions"]);
-        said.write(&Now { language: language("en"), paused: true, update: Shown::Waits("1.2.3".into()) });
-        assert_eq!(said.all(), ["Settings…", "Resume", LOGIN[0], "Install update 1.2.3", "Quit Companions"]);
-        said.write(&Now { language: language("de"), paused: true, update: Shown::Works("1.2.3".into()) });
-        assert_eq!(said.all(), ["Einstellungen …", "Fortsetzen", LOGIN[1], "Update 1.2.3 wird installiert …", "Companions beenden"]);
+        said.write(&Now { language: language("en"), hidden: false, update: Shown::Nothing });
+        assert_eq!(said.all(), ["Settings…", "Hide everyone", LOGIN[0], "Quit Companions"]);
+        said.write(&Now { language: language("en"), hidden: true, update: Shown::Waits("1.2.3".into()) });
+        assert_eq!(said.all(), ["Settings…", "Show everyone", LOGIN[0], "Install update 1.2.3", "Quit Companions"]);
+        said.write(&Now { language: language("de"), hidden: true, update: Shown::Works("1.2.3".into()) });
+        assert_eq!(said.all(), ["Einstellungen …", "Alle einblenden", LOGIN[1], "Update 1.2.3 wird installiert …", "Companions beenden"]);
         for language in languages() {
             let mut said = Said::default();
-            said.write(&Now { language, paused: false, update: Shown::Waits("1.2.3".into()) });
+            said.write(&Now { language, hidden: true, update: Shown::Nothing });
+            let show = said.0.remove(&Item::Hide);
+            said.write(&Now { language, hidden: false, update: Shown::Waits("1.2.3".into()) });
+            assert_ne!(said.0.get(&Item::Hide), show.as_ref(), "{language:?}: hide and show");
             assert_eq!(said.0.len(), 5);
             assert!(said.all().iter().all(|text| !text.trim().is_empty() && !text.contains('{')), "{language:?}: {said:?}", said = said.all());
         }
@@ -363,7 +366,7 @@ mod tests {
             let mut written = false;
             follow(key, || {}, || {
                 written = true;
-                said.write(&Now { language: Language::now(&settings), paused: false, update: Shown::Waits("1.2.3".into()) });
+                said.write(&Now { language: Language::now(&settings), hidden: false, update: Shown::Waits("1.2.3".into()) });
             });
             (written, said.0.get(&Item::Quit).cloned())
         };

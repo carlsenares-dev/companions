@@ -11,42 +11,40 @@ import { setShape, snapShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { bloomOf, petals, blitRaw } from './blossoms.js';
 
-// The flower, its stem's foot at the bottom middle (column 7), open and closed round her. A: its
+// The flower, its stem's foot at the bottom middle (column 6), open and closed round her. A: its
 // petals, I: their light edges, V, v: its sepals and stem.
 const OPEN = [
-  'I.............I',
-  'AI...........IA',
-  '.AAI.......IAA.',
-  '..AAAI.I.IAAA..',
-  '...AAAAIAAAA...',
-  '....vAAAAAv....',
-  '.....vVVVv.....',
-  '......vVv......',
-  '.......V.......',
-  '.......V.......',
+  'I...........I',
+  'AI.........IA',
+  '.AAI.....IAA.',
+  '..AAAI.IAAA..',
+  '...AAAIAAA...',
+  '...vAAAAAv...',
+  '....vVVVv....',
+  '.....vVv.....',
+  '......V......',
 ];
 const SHUT = [
-  '.I...........I.',
-  '.AI.........IA.',
-  '.AAI.......IAA.',
-  '.AAA.I...I.AAA.',
-  '.AAAIAI.IAIAAA.',
-  '..AAAAAIAAAAA..',
-  '...AAAAAAAAA...',
-  '....vAAAAAv....',
-  '.....vVVVv.....',
-  '......vVv......',
-  '.......V.......',
-  '.......V.......',
+  '.I.........I.',
+  'AI.........IA',
+  'AAI.......IAA',
+  'AAAI.I.I.IAAA',
+  'AAAAIAAAIAAAA',
+  '.AAAAAAAAAAA.',
+  '..vAAAAAAAv..',
+  '...vVVVVVv...',
+  '.....vVv.....',
+  '......V......',
+  '......V......',
 ];
 const SEAT = 4;          // how high she sits in it, her pixels over the ground
-const cells = rows => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 7, r - rows.length, ch]])));
+const cells = rows => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 6, r - rows.length, ch]])));
 const LOOKS = { open: cells(OPEN), shut: cells(SHUT) };
 
 // The flower in front of her at (x, y), `look` open or shut, `up` (0..1) of it out of the ground.
 function budProp(me, x, y) {
   const colors = bloomOf(me);
-  const b = { kind: 'bud', owner: me, alpha: 1, x, y, up: 0, look: 'open', rock: 0, drawFront(now) {
+  const b = { kind: 'bud', redraw: 'still', owner: me, alpha: 1, x, y, up: 0, look: 'open', rock: 0, drawFront(now) {
     const ctx = env.ctx, s = me.s, px = LOOKS[b.look], h = b.look === 'open' ? OPEN.length : SHUT.length;
     ctx.save();
     ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, b.y + 1e5); ctx.clip();          // it comes up out of the ground
@@ -58,7 +56,7 @@ function budProp(me, x, y) {
 }
 
 export default {
-  label: 'Naps in a flower bud',
+  label: 'Flower nap',
   sleep: {
     zeds: me => ({ x: me.x + 5 * me.s, y: me.y - me.jump - (me.shape.bh - 2) * me.s }),
     async fallAsleep(g) {
@@ -83,7 +81,7 @@ export default {
       await wait(300, g);
       // Its petals close up round her.
       bud.look = 'shut';
-      petals(me, me.x, me.y - 12 * s, { n: 5, vy: -4, spread: 6, fall: 6 });
+      petals(me, me.x, me.y - 11 * s, { n: 5, vy: -4, spread: 6, fall: 6 });
       p.eyes = 'closed';
       await wait(300, g);
     },
@@ -96,7 +94,7 @@ export default {
       me.jump = SEAT * s - rock;
       if (now > gear.next) {
         gear.next = now + rand(1800, 3200);
-        petals(me, me.x + rand(-8, 8) * s, me.y - rand(18, 24) * s, { n: 1, vy: 2, spread: 2, fall: 3, life: 1800 });
+        petals(me, me.x + rand(-7, 7) * s, me.y - rand(15, 20) * s, { n: 1, vy: 2, spread: 2, fall: 3, life: 1800 });
       }
     },
     async wakeUp(g) {

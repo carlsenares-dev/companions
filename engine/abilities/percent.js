@@ -1,29 +1,28 @@
 // Almost's fill and its number, for its moves (fillup, transfer, lastpercent, fillsnore, stuck99,
 // timeleft, needapush, fullatlast). Its drawing is the bar at 99 %, as it is whenever it does nothing:
-// every column of its fill has a letter of its own (a to z, A to Z for the shade below), and so has every
-// square the number stands on, three little letters wide. filled() shows another amount for as long as a
-// move says so, by drawing those letters as others (pose.swap). Also the tag that pops up over its head
-// for numbers too long for it. Not an ability itself.
+// every column of its fill has a letter of its own (a to k, A to K for the shade below), and the number
+// stands above it in the air, three little letters wide. filled() shows another amount for as long as a
+// move says so: the columns' letters drawn as others (pose.swap), and another number laid over that one
+// (pose.patch). Also the tag that pops up over its head for numbers too long for it. Not an ability itself.
 
-import { env, clamp, isCurrent } from '../core.js';
+import { env, clamp, isCurrent, readable } from '../core.js';
 import { props } from '../stage.js';
 import { glyph, textWidth, drawText } from '../pixelfont.js';
 
-const COLS = 26, FULL = 24;      // its columns, and how many of them are full at 99 %
-const NUM = { col: 2, w: 11, h: 5 };                  // where the number stands: its first column, its size
+export const COLS = 11;          // its columns
+const FULL = 10;                 // how many of them are full at 99 %
+const NUM = { col: 1, row: 0, h: 5, text: '99%' };    // where the number stands, how high it is, and what it is as it's drawn
 const mid = c => String.fromCharCode(96 + c), low = c => String.fromCharCode(64 + c);
-const cell = (i, r) => String.fromCharCode(0xC0 + r * NUM.w + i);
-// Its other letters: the bright edge where the fill ends, the empty track, and the number on both.
-const EDGE = ['[', '{'], TRACK = [']', '}'], INK = '8', PALE = '9';
+// Its other letters: the bright edge where the fill ends, the empty track, the number and its percent sign.
+const EDGE = ['[', '{'], TRACK = [']', '}'], INK = '8', SIGN_INK = '9';
 
 export const textOf = pct => (pct >= 100 ? '100' : `${Math.floor(Math.max(0, pct))}%`.padStart(3));
 const fullOf = pct => (pct >= 100 ? COLS : Math.round(clamp(pct / 99, 0, 1) * FULL));
 
-// The letters that show `full` columns filled and `text` on it, a glint on column `glint`. A number is
-// never mirrored (its design's "reads"), so facing left its squares stand on the columns in reverse.
+// The letters that show `full` columns filled, a glint on column `glint`.
 let kept = { key: null, swap: null };
-function letters(full, text, left, glint) {
-  const key = `${full},${text},${left},${glint}`;
+function letters(full, glint) {
+  const key = `${full},${glint}`;
   if (kept.key === key) return kept.swap;
   const swap = {}, edge = full < COLS ? full : 0;
   for (let c = 1; c <= COLS; c++) {
@@ -31,33 +30,39 @@ function letters(full, text, left, glint) {
     const [m, l] = c > full ? TRACK : c === edge || c === glint ? EDGE : [mid(own), low(own)];
     swap[mid(c)] = m; swap[low(c)] = l;
   }
-  for (let i = 0; i < NUM.w; i++) {
-    const c = left ? NUM.col + NUM.w - 1 - i : NUM.col + i, rows = i % 4 < 3 ? glyph(text[Math.floor(i / 4)]) : null;
-    for (let r = 0; r < NUM.h; r++) swap[cell(i, r)] = rows?.[r][i % 4] === '#' ? (c > full ? PALE : INK) : swap[mid(c)];
-  }
   kept = { key, swap };
   return swap;
+}
+// The number `text` in its place (none for the one that's drawn there). Turned to the left the drawing is
+// mirrored, and a number still has to read: its rows go the other way round (as in "left" in its side view).
+let laid = { key: null, patch: null };
+function number(text, left) {
+  if (text === NUM.text) return null;
+  const key = `${text},${left}`;
+  if (laid.key === key) return laid.patch;
+  const signs = [...text].map(ch => glyph(ch).map(row => row.replaceAll('#', ch === '%' ? SIGN_INK : INK)));
+  const rows = Array.from({ length: NUM.h }, (_, r) => signs.map(sign => sign[r]).join('.'));
+  laid = { key, patch: { col: NUM.col, row: NUM.row, rows: left ? rows.map(row => [...row].reverse().join('')) : rows } };
+  return laid.patch;
 }
 
 // It shows another amount for as long as this run goes on: read() gives { pct, text (three letters, its
 // percent if not given), glint (a column that shines) }, or null for as it's drawn. It's asked whenever
 // it's drawn, and once the run is over (cut short, too) it's as it's drawn.
 export function filled(g, read) {
-  const me = g.me;
-  me.pose.swap = () => {
-    const q = isCurrent(g) ? read() : null;
-    return q ? letters(fullOf(q.pct), q.text ?? textOf(q.pct), me.face < 0, q.glint ?? 0) : null;
-  };
+  const me = g.me, now = () => (isCurrent(g) ? read() : null);
+  me.pose.swap = () => { const q = now(); return q ? letters(fullOf(q.pct), q.glint ?? 0) : null; };
+  me.pose.patch = () => { const q = now(); return q ? number(q.text ?? textOf(q.pct), me.view === 'side' && me.face < 0) : null; };
 }
-export const asDrawn = me => { me.pose.swap = null; };
+export const asDrawn = me => { me.pose.swap = me.pose.patch = null; };
 
 // ---------- the tag over its head ----------
 // A little dark sign with a number on it, its left end over `from` (its columns): it grows to the right as
 // the number gets longer. `k` pops it up (0..1). It can tip over its right end (`turn`) and fall (`drop`,
 // screen pixels).
 const SIGN = '#23304A', RIM = '#8C97BC';
-const unitOf = me => Math.max(1, Math.round(me.s * 0.5));
-export function tagProp(me, text, { from = 3 } = {}) {
+const unitOf = me => Math.max(1, Math.round(readable(me.s) * 0.5));
+export function tagProp(me, text, { from = 1 } = {}) {
   const tag = { kind: 'percentTag', owner: me, text, k: 1, turn: 0, drop: 0, drawFront() {
     if (tag.k <= 0 || !me.bbox) return;
     const ctx = env.ctx, u = unitOf(me), w = textWidth(tag.text) + 6, h = 11;

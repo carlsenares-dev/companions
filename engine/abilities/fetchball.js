@@ -24,7 +24,7 @@ import { target, chase, calm, eyesOn } from '../pointer.js';
 import { drawTurned } from './weapons.js';
 import { free, beside, sameSurface } from './company.js';
 import { cellPoint } from './heads.js';
-import { mouthOf, inFront } from './anybody.js';
+import { mouthOf, inFront, ownLookOf } from './anybody.js';
 import { sitDown, standUp } from './sitdown.js';
 import { onFeet, strike } from './catposes.js';
 import { wag } from './wag.js';
@@ -41,8 +41,8 @@ const NUDGE = 5;                 // its pixels the pointer moves to throw the ba
 // The ball, its bottom middle at (0, 0): 4 wide, a gold band around it.
 export const BALL = ['.hr.', 'hrrr', 'yyyy', '.dd.'].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - 4, { r: '#E5383B', h: '#FF7A70', y: '#FFC93C', d: '#B3242D' }[ch]]])));
 
-// Whether it has the dog's drawings (a mouth in each, sitting, a bow).
-const isDog = me => Object.hasOwn(me.design.body, 'mouths');
+// Whether it has the dog's drawings (sitting, a bow, a mouth in each). A mouth alone says nothing: a painted one can have that.
+const isDog = me => ownLookOf(me, 'bow') !== null;
 
 // Its mouth on screen, in the look it has on: its side view's "mouths", or that look's own.
 const mouth = me => {
@@ -78,7 +78,7 @@ const base = me => (me.anchor ? baseOf(me.anchor) : null);
 // The stretch it may run on: [left, right] of its surface, inside the ends.
 function reach(me) {
   const b = base(me), q = b?.geom(), s = me.s;
-  const edge = (isDog(me) ? 11 : Math.max(11, reachOf(me) + 1)) * s;
+  const edge = (isDog(me) ? 9 : Math.max(11, reachOf(me) + 1)) * s;
   return q ? [q.x1 + edge, (b === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - edge] : null;
 }
 // Where a throw comes down from x, `dir`-wards if there's room that way, else the other way; null without room.
@@ -111,7 +111,7 @@ export async function throwBall(g, b, toX, floorY, { high = 16, ms = 620 } = {})
 // After it, and it's in its mouth: the last bit is a pounce. `onto`: its surface.
 async function fetchIt(g, b, onto) {
   const me = g.me, s = me.s, dir = Math.sign(b.x - me.x) || 1;
-  if (!await dash(g, onto, b.x - dir * (isDog(me) ? 9 : inFront(me, 5)) * s)) return false;
+  if (!await dash(g, onto, b.x - dir * (isDog(me) ? 7.5 : inFront(me, 5)) * s)) return false;
   skid(me, dir, 5);
   if (isDog(me)) strike(me, 'bow', dir); else pulse(me, 'sideSquash');   // down it goes, and got it
   await wait(140, g);
@@ -169,7 +169,7 @@ export async function fetchWith(gD, gF) {
     const heave = () => animate(240, gF, t => { F.jump = 3 * F.s * Math.sin(Math.PI * t); }).then(() => { F.jump = 0; F.pose.armL = F.pose.armR = 'side'; });
     const back = async () => {
       if (!await fetchIt(gD, b, onto)) return false;
-      const home = F.x - face * 15 * s;
+      const home = F.x - face * 14 * s;
       if (!await dash(gD, onto, home, { speed: 60 })) return false;
       stay(D, onto);
       return sitDown(gD, face);

@@ -12,7 +12,7 @@ import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { beat, clap, feather, feathers, headroom } from './pigeonwings.js';
 
-const HIGH = 24;                            // how high she goes, her pixels
+const HIGH = 20;                            // how high she goes, her pixels
 const CRUMB = ['#E9C48A', '#C99A5B'];
 
 // A peck at the ground in front of her, side-on: her head goes down, and up again.
@@ -41,7 +41,7 @@ export async function startle(g, high = HIGH) {
   await animate(430, g, t => {
     me.jump = up * easeOut(t) + Math.sin(t * Math.PI * 5) * me.s * (1 - t);
     p.variant = beat(me, clockNow(), 130);
-    if (t > next) { next += 0.3; feather(me, me.x + rand(-6, 6) * me.s, me.y - me.jump); }
+    if (t > next) { next += 0.3; feather(me, me.x + rand(-5, 5) * me.s, me.y - me.jump); }
   });
 }
 // Hanging there for ms, looking where `eyes` says.
@@ -68,7 +68,7 @@ export function foldUp(g) {
 }
 
 export default {
-  label: 'Is startled by nothing',
+  label: 'Gets scared',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -78,7 +78,7 @@ export default {
       setShape(me, 'side', 'side', dir);
       await wait(320, g);
       for (let i = 0; i < 2; i++) {
-        await peckAt(g, { onHit: () => { const q = pointOf(me, [19, 14]); fx.burst(q.x, me.y - s, s, CRUMB, 3, 4, 20, 240); } });
+        await peckAt(g, { onHit: () => { const q = pointOf(me, [14, 11]); fx.burst(q.x, me.y - s, s, CRUMB, 3, 4, 20, 240); } });
         await wait(240 + i * 160, g);
       }
       p.variant = 'lead';

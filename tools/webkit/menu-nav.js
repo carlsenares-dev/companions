@@ -83,7 +83,7 @@ await part('section buttons', async () => {
       await size(width, height);
       await scroll(one('.main'), 900);   // (the buttons stay at the top)
       const lines = new Set(buttons().map(b => b.offsetTop)).size;
-      check(`section buttons, ${code}, ${width} px`, cutOff().map(b => `“${b}” is cut off`).join('; ') || `all ${buttons().length} in view, on ${lines} lines`, buttons().length > 6 && !cutOff().length && lines <= 2);
+      check(`section buttons, ${code}, ${width} px`, cutOff().map(b => `“${b}” is cut off`).join('; ') || `all ${buttons().length} in view, on ${lines} lines`, buttons().length > 5 && !cutOff().length && lines <= 2);
     }
   }
   await speak('en');
@@ -104,7 +104,7 @@ await part('section buttons', async () => {
     if (markedNow() !== key) wrong.push(`${key} marks ${markedNow()}`);
     if (top < one('.index').getBoundingClientRect().bottom - 12 && key !== 'general') wrong.push(`${key} lies under the buttons`);
   }
-  check('a press on each marks it and shows it', wrong.join('; ') || keys.join(', '), keys.length > 6 && !wrong.length);
+  check('a press on each marks it and shows it', wrong.join('; ') || keys.join(', '), keys.length > 5 && !wrong.length);
   await scroll(main, 600);
   await press(buttons()[0], () => main.scrollTop < 600);
   check('the first button goes to the top of the page', main.scrollTop, main.scrollTop === 0);
@@ -152,6 +152,29 @@ await part('app settings', async () => {
   await size(1040);
 });
 
+// The page "Make your own" through the host, the same as a click on it in the list.
+await part('Make your own', async () => {
+  const { createMade } = await import('/maker/companions.js'), { createKept } = await import('/preview/kept.js');
+  const made = createMade({ runtime, host: createKept({ setOnScreen: runtime.setOnScreen }) });
+  const now = () => `${name()}; ${focusOn('makeentry')?.getAttribute('aria-current')}; ${all('.answer').length} answers; ${one('.companion-settings').dataset.pane}`;
+  await openAgain({ made });
+  await openPage('tux');
+  await press(focusOn('makeentry'), () => name() === 'Make your own');
+  const clicked = now();
+  await panel.takeFiles([new File(['words'], 'words.txt')]);
+  await frames();
+  const answers = all('.answer').length;
+  await openPage('tux');
+  panel.openMake();
+  await frames();
+  check('a host opens it as a click in the list does, without what came of earlier files', `${now()} (clicked: ${clicked}; ${answers} before)`, answers === 1 && now() === clicked && clicked === 'Make your own; page; 0 answers; page');
+  await openAgain();
+  await openPage('tux');
+  panel.openMake();
+  await frames();
+  check('without made companions nothing happens', name(), name() === 'Tux' && !focusOn('makeentry') && !one('.make'));
+});
+
 // The search finds a companion by what it is, after those found by name.
 await part('search', async () => {
   for (const [text, id] of [['penguin', 'tux'], ['owl', 'duo'], ['linux peng', 'tux']]) {
@@ -188,14 +211,19 @@ await part('empty list', async () => {
   await onScreen(['bit', 'clawd']);
 });
 await part('More', async () => {
-  const wrong = [], cut = { yes: 0, no: 0 };
+  const wrong = [], cut = { yes: 0, no: 0 }, { design } = runtime.inspect.all.bit, { about } = design;
   for (const id of Object.keys(runtime.inspect.all)) {
     await openPage(id);
     const text = one('.about'), more = text.nextElementSibling, isCut = text.scrollHeight > text.clientHeight + 1;
     cut[isCut ? 'yes' : 'no']++;
     if (shown(more) !== isCut) wrong.push(id);
   }
-  check('More is there exactly where a description is cut off', wrong.join(', ') || `${cut.yes} with it, ${cut.no} without`, !wrong.length && cut.yes && cut.no);
+  // (Beside scroll bars that take room every one of them can be cut off. This one never is.)
+  design.about = 'A block.';
+  await openPage('bit');
+  const isWhole = one('.about').textContent === 'A block.' && !shown(one('.about').nextElementSibling);
+  design.about = about;
+  check('More is there exactly where a description is cut off', wrong.join(', ') || `${cut.yes} with it, ${cut.no} without, a short one ${isWhole ? 'without' : 'with it'}`, !wrong.length && cut.yes && isWhole);
 });
 await part('partners', async () => {
   const opener = 'show:fight.duel:fight.duel', open = () => press(focusOn(opener), () => one('.pop') !== null);
@@ -236,7 +264,8 @@ await part('partners', async () => {
   await size(760, 520);
   await open();
   const inView = () => { const r = focusOn(opener).getBoundingClientRect(); return r.top >= one('.index').getBoundingClientRect().bottom - 1 && r.bottom <= one('.main').getBoundingClientRect().bottom; };
-  await scroll(one('.main'), Math.round(one('.main').scrollTop + focusOn(opener).getBoundingClientRect().bottom - one('.main').getBoundingClientRect().top + 20));
+  const { scrollTop, scrollHeight, clientHeight } = one('.main'), beyond = focusOn(opener).getBoundingClientRect().bottom - one('.main').getBoundingClientRect().top + 20;
+  await scroll(one('.main'), Math.min(Math.round(scrollTop + beyond), scrollHeight - clientHeight));   // (or as far as the page goes)
   const past = !inView();
   all('.pop .chip')[0].focus({ preventScroll: true });
   key('Escape');
@@ -304,10 +333,10 @@ await part('focus ring', async () => {
 await part('undo', async () => {
   const id = 'bit', does = () => JSON.stringify(runtime.getCompanion(id).does), undo = () => focusOn('undo');
   await openPage(id);
-  runtime.setCompanion(id, { skin: 'red', does: { 'dance.wave': false, lounge: false } });
+  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false } });
   await frames();
   const before = does();
-  for (const from of ['allOn:dance', 'allOff:dance', 'reset']) {
+  for (const from of ['allOn:travel', 'allOff:travel', 'reset']) {
     const button = focusOn(from), label = words(button);
     const place = button.getBoundingClientRect().left;
     await press(button, () => does() !== before);
@@ -320,12 +349,12 @@ await part('undo', async () => {
     await press(undo(), () => does() === before);
     check(`${label}: Undo puts them back`, `${does()}, focus on ${document.activeElement.dataset.focus}, says “${one('.said[role="status"]').textContent}”`, !undo() && document.activeElement.dataset.focus === from);
   }
-  const dances = () => all('[data-section="dance"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
-  await press(focusOn('allOff:dance'), () => dances() === 0);
+  const ways = () => all('[data-section="travel"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
+  await press(focusOn('allOff:travel'), () => ways() === 0);
   let there = Boolean(undo());
   await press(focusOn('does:chair'), () => chair() !== was);
-  check('Undo goes at the next change', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}, ${dances()} dances on`, there && !undo() && dances() === 0);
-  await press(focusOn('allOn:dance'), () => dances() > 1);
+  check('Undo goes at the next change', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}, ${ways()} ways on`, there && !undo() && ways() === 0);
+  await press(focusOn('allOn:travel'), () => ways() > 1);
   there = Boolean(undo());
   await new Promise(done => setTimeout(done, 10500));
   await frames();
@@ -341,7 +370,7 @@ await part('undo', async () => {
 // its store (desktop/app/store.js), which the settings window follows.
 await part('undo and other windows', async () => {
   const id = 'bit', key = `companion.${id}`, undo = () => focusOn('undo'), record = () => JSON.parse(saved.get(key));
-  const allOff = () => press(focusOn('allOff:dance'), () => undo() !== null);
+  const allOff = () => press(focusOn('allOff:travel'), () => undo() !== null);
   await openPage(id);
   await allOff();
   const elsewhere = JSON.stringify({ ...record(), size: 2, does: { chair: false } });
@@ -398,7 +427,7 @@ await part('size buttons', async () => {
   };
   const smaller = () => focusOn('top:smaller'), bigger = () => focusOn('top:bigger'), ends = b => b.getAttribute('aria-disabled') === 'true' || b.disabled;
   const said = () => `size ${runtime.getOptions().size}: smaller ${ends(smaller()) ? 'ends' : 'works'}, bigger ${ends(bigger()) ? 'ends' : 'works'}, focus on ${document.activeElement.dataset.focus}`;
-  runtime.setOptions({ size: 4 });
+  runtime.setOptions({ size: 2.5 });                           // (one step from the smallest, whole or half)
   await frames();
   const middle = !ends(smaller()) && !ends(bigger());
   await press(smaller(), () => ends(smaller()));

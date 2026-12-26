@@ -17,10 +17,10 @@ import { drawTurned } from './weapons.js';
 import { cellPoint } from './heads.js';
 import { letterColor } from './fire.js';
 
-const LONG = 10;                 // the ears out all the way (his pixels)
+const LONG = 8;                  // the ears out all the way (his pixels)
 // Where each ear comes out (a cell of his drawing, front and side) and how it leans (radians, outward).
-const FRONT = [[[3, 3.5], -0.6], [[14, 3.5], 0.6]];
-const SIDE = [[[6.5, 3.5], -0.7]];
+const FRONT = [[[1.5, 3], -0.6], [[7.5, 3], 0.6]];
+const SIDE = [[[3, 3], -0.7]];
 const SWEAT = ['#BFE6FF', '#8FD0FF'];
 
 // An ear `len` of his pixels long, its root at (0, 0), pointing up: fur with the pink inside, a
@@ -52,7 +52,7 @@ function earsProp(me) {
 }
 
 export default {
-  label: 'Donkey ears!',
+  label: 'Donkey ears',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
@@ -76,7 +76,7 @@ export default {
       ears.twitch = 0;
       // Did anyone see? A glance this way and that, a bead of sweat.
       for (const e of ['left', 'right', 'left']) { p.eyes = e; await wait(260, g); }
-      const brow = cellPoint(me, [15, 4]);
+      const brow = cellPoint(me, [9, 4]);
       fx.emit({ kind: 'square', x: brow.x, y: brow.y, vx: 1.5 * s, vy: 0, g: 40 * s, life: 600, size: 0.7, color: SWEAT[0], fade: 0.9 });
       // Both hands on top of his head, and down they go, out of sight.
       Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' });

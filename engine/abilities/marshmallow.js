@@ -53,7 +53,7 @@ function stickProp(me) {
 }
 
 export default {
-  label: 'Roasts a marshmallow',
+  label: 'Marshmallow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, fire = fireOf(me);
     if (!me.anchor) return;
@@ -116,7 +116,7 @@ export default {
       }
       p.variant = null;
       if (burnt) { wisp(me, noseOf(me), 4); await wait(300, g); }
-      fx.heart(me.x, me.y - 14 * s, s);
+      fx.heart(me.x, me.y - 13 * s, s);
       await wait(700, g);
     } finally {
       if (stick) props.delete(stick);

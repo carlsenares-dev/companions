@@ -63,7 +63,7 @@ function pop(me, b) {
 }
 
 export default {
-  label: 'Floats off in a bubble',
+  label: 'Soap bubble',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

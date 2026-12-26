@@ -7,6 +7,7 @@
 import { ACTIONS } from '../../engine/catalog.js';
 import { cleanSource, KINDS, MOST, PAINT_LETTERS, PARTS } from '../../engine/made-source.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
+import { newColorName } from '../../engine/made-name.js';
 import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { mixHex } from '../../engine/color.js';
@@ -15,6 +16,23 @@ import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
 const COLORS = { B: '#3db4f5', D: '#1f78c2', K: '#1b2a40', W: '#ffffff', P: '#ff8fb0', G: '#4caf50', L: '#8b5a2b' };
+// A source without the names of its colors: those are given by chance, so two that were painted alike have others.
+export const unnamed = ({ names, ...source }) => source;
+// The same source with a name for each of its colors, as in the app. Those it has stay: its skins have noted them.
+export const allNamed = source => ({ ...source, names: Object.fromEntries(Object.keys(source.colors).map(ch => [ch, source.names?.[ch] ?? newColorName()])) });
+// The letters that have the color they had in `was` and in `now` another name, or none any more. What a skin says of such a color would wait
+// for good, so where everything is as it was there are none.
+export const calledOtherwise = (was, now) => Object.keys(was.colors).filter(ch => now.colors[ch]?.toLowerCase() === was.colors[ch].toLowerCase() && now.names?.[ch] !== was.names?.[ch]);
+// Every letter something is drawn in: rows of squares, and what a part beside the drawing says of its color ("@K", "@~K"). And those a
+// drawing itself is in, without the pictures of its animations.
+export function lettersIn(value, isArt = false) {
+  if (typeof value === 'string') return isArt ? [...value].filter(ch => ch !== '.') : value[0] === '@' && !value.endsWith('main') ? [value.at(-1)] : [];
+  if (!value || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, one]) => lettersIn(one, isArt || /^(art|artR|sideArt)$/.test(key)));
+}
+export const drawnIn = ({ front, side }) => new Set(lettersIn([front, side ?? {}]));
+// make(n), made once for each n and then the same one: what is painted a second time is something new, with another name.
+export const once = make => { const all = new Map(); return n => all.get(n) ?? all.set(n, make(n)).get(n); };
 export const marked = (...boxes) => ({ how: 'painted', boxes });
 export const NONE = { how: 'none' };
 
@@ -28,6 +46,9 @@ export function drawing(rows, { colors, eyes = NONE, legs = NONE, arms = NONE, h
   if (!source) throw new Error('That isn\'t a source');
   return source;
 }
+
+// A mouth a person marked, one that was found, or that there is none: by turns, whatever else is in the drawing.
+const mouthOf = (box, n) => [box, { how: 'auto', boxes: [box] }, NONE][n % 3];
 
 export function anySource(seed) {
   const random = randomFrom(seedOf(`drawing ${seed}`)), chance = p => random() < p, whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[Math.floor(random() * list.length)];
@@ -48,15 +69,17 @@ export function anySource(seed) {
     };
     const added = name => { const own = [...PAINT_LETTERS].filter(ch => !colors[ch]).slice(-1); for (const ch of own) colors[ch] = hex(); return anyAdded(name, [w, h], letters, { whole, one, chance, color: hex }, own); };
     const cols = [whole(0, w - 1), whole(0, w - 1)].sort((a, b) => a - b);
-    return { art: cells.map(row => row.join('')), ...Object.fromEntries(PARTS.map(name => [name, part(name)])), ...(chance(0.4) && { mouth: box(0.3) }), ...(chance(0.2) && { head: { cols, top: whole(0, h - 1) } }) };
+    return { art: cells.map(row => row.join('')), ...Object.fromEntries(PARTS.map(name => [name, part(name)])), ...(chance(0.4) && { mouth: mouthOf(box(0.3), w) }), ...(chance(0.2) && { head: { cols, top: whole(0, h - 1) } }) };
   };
   const names = as => Object.keys(MADE_MOVES).filter(id => MADE_MOVES[id].as.includes(as)), picks = {};
   for (const as of ['walk', 'hop', 'sleep', 'attack']) if (chance(0.3)) picks[as] = one(names(as));
   for (const as of ['travel', 'idle']) if (chance(0.3)) picks[as] = [...new Set(Array.from({ length: whole(0, 5) }, () => one(names(as))))];
   if (chance(0.2)) picks.no = [one(ACTIONS).id];
   const kind = one(KINDS), faces = chance(0.12);
-  return cleanSource({ plan: 'free', by: 1, kind, ...(kind === 'floats' && { height: whole(1, 12) }), ...(chance(0.15) && { firm: true }), ...(faces && { faces: 'right' }), colors, front: view(),
-    ...(!faces && { side: one([{ from: 'front' }, { from: 'front' }, { from: 'plain' }, { from: 'drawn', ...view() }]) }), picks });
+  const source = { plan: 'free', by: 1, kind, ...(kind === 'floats' && { height: whole(1, 12) }), ...(chance(0.15) && { firm: true }), ...(faces && { faces: 'right' }), colors, front: view(),
+    ...(!faces && { side: one([{ from: 'front' }, { from: 'front' }, { from: 'plain' }, { from: 'drawn', ...view() }]) }), picks };
+  if (chance(0.3)) picks.pointer = one(names('pointer'));
+  return cleanSource(source);
 }
 
 const byChance = seed => {
@@ -110,14 +133,14 @@ export function anyWalker(seed) {
 }
 
 // How a design looks when it stands still, as the engine draws it: { x: { y: color } } flattened to a Map
-// "column,row" -> "#rrggbb", from its own left and top edge on.
-export function atRest(design, view = 'front') {
-  return fromEdge(new Map(pictureOf(design, view)));
+// "column,row" -> "#rrggbb", from its own left and top edge on. face: from the side, 1 facing right, -1 left.
+export function atRest(design, view = 'front', face = 1) {
+  return fromEdge(new Map(pictureOf(design, view, face)));
 }
-function pictureOf(design, view) {
+function pictureOf(design, view, face = 1) {
   const { body, shapes } = design, art = view === 'side' ? body.side.art : body.art, shape = shapes?.[view === 'side' ? 'side' : 'normal'];
-  const drawn = buildCompanion(design, { view, face: 1, bw: art[0].length, bh: art.length, leg: shape?.[2] ?? body.legs.length ?? 1, eyes: 'center', armL: 'side', armR: 'side', legs: 'stand', pace: 0, outfit: { head: 'none', body: 'none' } }, 0);
-  const named = { E: body.eyes.color, '@arms': body.arms?.color, '@legs': body.legs.color, '@hands': body.arms?.hand };
+  const drawn = buildCompanion(design, { view, face, bw: art[0].length, bh: art.length, leg: shape?.[2] ?? body.legs.length ?? 1, eyes: 'center', armL: 'side', armR: 'side', legs: 'stand', pace: 0, outfit: { head: 'none', body: 'none' } }, 0);
+  const { arms } = body, named = { E: body.eyes.color, '@arms': arms?.color, '@legs': body.legs.color, '@hands': arms?.hand, '@armsR': arms?.right?.color ?? arms?.color, '@handsR': arms?.right?.hand ?? arms?.hand };
   const look = lookFor(design), color = tag => (tag[0] === '#' ? tag : named[tag] ?? body.palette[tag.slice(1)] ?? (/^@~?(.|main)$/.test(tag) ? look.color(tag, 0, 0, 0) : `no color for ${tag}`)).toLowerCase();
   return drawn.px.map(([c, r, tag]) => [`${c},${r}`, color(tag)]);
 }

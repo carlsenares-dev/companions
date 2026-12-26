@@ -15,11 +15,16 @@
 // palette) and a winter color ("winter": { "colors" } in design.json, an own skin's "winter" too),
 // so a flower of her crown is iron in winter, or nothing at all. winterOf() is her design in its
 // winter colors; her winter look is her skin's look of that, keeping her skin's key and label (her
-// settings never see the season). An own skin with "season" in it has only that one.
+// settings never see the season). An own skin with "season" in it has only that one. In a skin somebody made for
+// themselves the seasons change what is ours: the palette, and the colors that came along with the skin of ours it was
+// started from. What they chose or painted stays in both.
+// Winter lies over the skin chosen, and so does the change while it's on (look-over.js): when that skin becomes another
+// one, it's in the same season, and the change goes on where it was. One that has only one season is in that.
 
 import { hash, wait, animate, rand, pick, chance, easeInOut } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
-import { lookFor } from '../skins.js';
+import { chosenIn, lookFor } from '../skins.js';
+import { layOver, takeOff, withLayer } from '../look-over.js';
 import { baseOf } from '../travel.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
@@ -39,62 +44,73 @@ export function winterOf(design) {
   if (!winters.has(design)) {
     const w = design.winter, body = { ...design.body, palette: { ...design.body.palette, ...w.colors } };
     if (w.aura) body.aura = w.aura;
-    const skins = Object.fromEntries(Object.entries(design.skins || {}).map(([k, s]) => [k, !s.winter ? s
-      : { ...s, colors: { ...s.colors, ...s.winter.colors }, ...(s.winter.aura && s.body ? { body: { ...s.body, aura: s.winter.aura } } : {}) }]));
+    const skins = Object.fromEntries(Object.entries(design.skins || {}).map(([k, s]) => [k, s.winter ? skinInWinter(k, s) : s]));
     winters.set(design, { ...design, body, skins });
   }
   return winters.get(design);
 }
 
-// The look of her skin in spring (what her settings chose), whatever season she's in.
-export const springOf = me => me.look.spring || me.look;
-const ownSkin = me => { const s = me.design.skins?.[springOf(me).key]; return s?.label ? s : null; };
-// Her season now: 'spring' or 'winter'.
-export const seasonOf = me => me.look.season || ownSkin(me)?.season || 'spring';
-// Whether her season can turn: her own colors and the shared skins have both seasons, an own skin
-// only if it has a winter. Not while she's painted (paintover.js: a coat).
-export function canTurn(me) {
-  const skin = ownSkin(me);
-  return !!winterOf(me.design) && !me.look.coat && (skin ? !!skin.winter : true);
+function skinInWinter(key, skin) {
+  const { colors, aura } = skin.winter, chosen = chosenIn(key, skin), turned = Object.entries(colors || {}).filter(([k]) => !Object.hasOwn(chosen, k));
+  return { ...skin, colors: { ...skin.colors, ...Object.fromEntries(turned) }, under: [...(skin.under || []), ...turned.map(([k]) => k)],
+    ...(aura && skin.body ? { body: { ...skin.body, aura } } : {}) };
 }
 
-// Her winter look, for the skin she wears: worked out once per skin.
+// The look of her skin in spring (what her settings chose), whatever season she's in.
+export const springOf = me => me.look.spring || me.look;
+const ownSkin = ({ skins }, key) => (skins?.[key]?.label ? skins[key] : null);
+// Her season now: 'spring' or 'winter'.
+export const seasonOf = me => me.look.season || ownSkin(me.design, springOf(me).key)?.season || 'spring';
+// Whether her season can turn: her own colors and the shared skins have both seasons, an own skin
+// only if it has a winter, and one somebody made for themselves ("my-") over her own colors: what they chose stays in
+// both. Not while she's painted (paintover.js: a coat).
+export const canTurn = me => !me.look.coat && hasBoth(me.design, springOf(me).key);
+function hasBoth(design, key) {
+  const skin = ownSkin(design, key), mine = key?.startsWith('my-') && !skin?.season;
+  return !!winterOf(design) && (skin && !mine ? !!skin.winter : true);
+}
+
+// Her winter look, for a skin in spring: worked out once per skin.
 const winterLooks = new WeakMap();
-function winterLook(me) {
-  const spring = springOf(me);
+function winterLook(spring, design) {
   if (!winterLooks.has(spring)) {
-    const winter = winterOf(me.design), w = lookFor(winter, spring.key);
+    const winter = winterOf(design), w = lookFor(winter, spring.key, spring.paint);
     winterLooks.set(spring, Object.assign(Object.create(w), { key: spring.key, label: spring.label, season: 'winter', spring, design: w.design || winter }));
   }
   return winterLooks.get(spring);
 }
-export const lookIn = (me, season) => (season === 'winter' ? winterLook(me) : springOf(me));
+const WINTER = { make: (spring, design) => (hasBoth(design, spring.key) ? winterLook(spring, design) : null) };
+export const lookIn = (me, season) => (season === 'winter' ? withLayer(springOf(me), WINTER, me.design) : springOf(me));
 
 // ---------- the change ----------
 const invisible = c => c.length === 9 && c.endsWith('00');
-// Her look changing over her from `from` to `to`: the cells the change has reached (state.k, 0..1
-// of the way: from the top of her head down, or from her feet up) are drawn in `to`, with a
+// Her look changing over her into the other season, over her skin in spring: the cells the change has reached (k, 0..1
+// of the way: from the top of her head down into winter, or from her feet up into spring) are drawn in that one, with a
 // shimmer of `glow` along its ragged edge.
-function changing(me, from, to, down, glow) {
-  const top = Math.min(-2, me.rig ? me.rig.top : -(me.shape.bh + me.shape.leg)), height = -top, state = { k: 0 };
-  const look = Object.assign(Object.create(to), { spring: springOf(me) });
-  look.color = (tag, c, r, now) => {
+function changing(me, down, glow) {
+  const top = Math.min(-2, me.rig ? me.rig.top : -(me.shape.bh + me.shape.leg)), height = -top;
+  const change = { k: 0, make: (spring, design) => (hasBoth(design, spring.key) ? halfway(change, spring, winterLook(spring, design), { down, glow, top, height }) : null) };
+  return change;
+}
+function halfway(change, spring, winter, { down, glow, top, height }) {
+  const [from, to] = down ? [spring, winter] : [winter, spring], look = Object.assign(Object.create(to), { spring });
+  look.color = (tag, c, r, now, ink) => {
     // 0 at the top of her head, 1 at her feet; her arms and legs (drawn from their joints) count as the bottom.
     const f = r < 0 ? (r - top) / height : 1 + r / height, along = down ? f : 1 - Math.min(1, f);
-    const past = state.k * (1 + 2 * EDGE) - along - EDGE * hash(c + 40, 6, 2);
-    if (past < 0) return from.color(tag, c, r, now);
-    const col = to.color(tag, c, r, now);
+    const past = change.k * (1 + 2 * EDGE) - along - EDGE * hash(c + 40, 6, 2);
+    if (past < 0) return from.color(tag, c, r, now, ink);
+    const col = to.color(tag, c, r, now, ink);
     if (past > EDGE || invisible(col) || col[0] !== '#') return col;
     return blendHex(col.slice(0, 7), glow[Math.floor(hash(c + 40, r + 40, Math.floor(now / 90)) * glow.length)], 0.7 * (1 - past / EDGE));
   };
-  return { look, state };
+  return look;
 }
 
 // Her season turns to `to` ('spring' or 'winter'), the change sweeping over her in ms.
 export async function turnTo(g, to, ms = 1500) {
-  const me = g.me, s = me.s, p = me.pose, from = me.look, next = lookIn(me, to), winter = to === 'winter';
-  const ledge = me.anchor ? baseOf(me.anchor) : null, head = () => pointOf(me, [6, 3]), dir = chance(0.5) ? 1 : -1;
-  const { look, state } = changing(me, from, next, winter, winter ? FROST : THAW);
+  const me = g.me, s = me.s, p = me.pose, before = seasonOf(me), winter = to === 'winter';
+  const ledge = me.anchor ? baseOf(me.anchor) : null, { bw, bh, leg } = me.shapes.normal, high = bh + leg, head = () => pointOf(me, [(bw - 1) / 2, bh < 16 ? 1 : 3]), dir = chance(0.5) ? 1 : -1;
+  const change = changing(me, winter, winter ? FROST : THAW), over = season => takeOff(me, change, season === 'winter' ? WINTER : null);
   let blooms = null;
   try {
     setShape(me, 'normal', 'front');
@@ -102,7 +118,7 @@ export async function turnTo(g, to, ms = 1500) {
       // A cold wind: dry leaves blow past, and the petals of her crown go with them.
       p.eyes = 'up';
       await animate(700, g, t => {
-        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x - dir * rand(14, 22) * s, y: me.y - rand(2, 24) * s, vx: dir * rand(28, 40) * s, vy: rand(-3, 5) * s,
+        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x - dir * rand(14, 22) * s, y: me.y - rand(2, high + 3) * s, vx: dir * rand(28, 40) * s, vy: rand(-3, 5) * s,
           g: 4 * s, life: rand(700, 1000), size: rand(0.5, 0.8), color: pick(LEAVES), fade: 0.95 });
         if (t > 0.4 && Math.random() < 0.35) petals(me, head().x + rand(-5, 5) * s, head().y, { n: 1, vx: dir * 24, vy: -2, spread: 4, fall: 5 });
       });
@@ -110,19 +126,19 @@ export async function turnTo(g, to, ms = 1500) {
     } else {
       // The ground thaws: green shoots, and flowers spring up around her.
       p.eyes = 'down';
-      blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 11, grow: 420, stagger: 380, life: Infinity, colors: bloomOf(me, next) });
+      blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 11, grow: 420, stagger: 380, life: Infinity, colors: bloomOf(me, lookIn(me, to)) });
       await wait(600, g);
       p.eyes = 'closed';
     }
-    // The change sweeps over her.
-    if (me.look === from) me.look = look;
+    // The change sweeps over her. (Not when she has got a coat of paint meanwhile, or a skin with one season.)
+    if (canTurn(me) && seasonOf(me) === before) { if (winter) layOver(me, change); else takeOff(me, WINTER, change); }
     await animate(ms, g, t => {
-      state.k = easeInOut(t);
-      const y = winter ? me.y - (1 - state.k) * 22 * s : me.y - state.k * 22 * s;   // where the edge is, about
+      change.k = easeInOut(t);
+      const y = winter ? me.y - (1 - change.k) * (high + 1) * s : me.y - change.k * (high + 1) * s;   // where the edge is, about
       if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y, vx: rand(-2, 2) * s, vy: (winter ? 1 : -1) * rand(4, 9) * s,
         life: rand(400, 700), size: rand(0.35, 0.6), color: pick(winter ? FROST : [...THAW, ...petalsOf(me)]), shrink: true, fade: 0.9 });
     });
-    if (me.look === look) me.look = next;
+    over(to);
     // The crown: its garnet glints, or her flowers burst into bloom.
     const q = head();
     if (winter) {
@@ -146,7 +162,7 @@ export async function turnTo(g, to, ms = 1500) {
     }
     await wait(500, g);
   } finally {
-    if (me.look === look) me.look = state.k > 0.5 ? next : from;
+    over(change.k > 0.5 ? to : before);
     blooms?.end();
     p.eyes = 'center';
   }
@@ -184,7 +200,7 @@ export async function stir(g) {
 }
 
 export default {
-  label: 'Her season turns',
+  label: 'New season',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

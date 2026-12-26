@@ -2,6 +2,7 @@
   "id": "bastet",
   "name": "Bastet",
   "group": "Mythology",
+  "kind": "cat goddess",
   "about": "Bastet, the Egyptian cat goddess, protector of the home and daughter of the sun: a golden Egyptian cat with green, kohl-lined eyes, gold earrings and a broad collar of lapis, gold, turquoise and carnelian, with her sistrum and her ankh. Her fierce side is Sekhmet, the lioness. Five outfits of her own: Sekhmet, Golden statue, Night, Temple bronze and Pharaoh.",
   "body": {
     "kind": "art",
@@ -337,7 +338,7 @@
   },
   "skins": {
     "sekhmet": {
-      "label": "Sekhmet",
+      "label": "Lioness",
       "colors": {
         "F": "#D99A44",
         "f": "#B4772F",

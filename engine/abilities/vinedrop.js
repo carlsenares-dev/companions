@@ -69,7 +69,7 @@ async function offTheEdge(g, ledge, spot) {
   let dir = Math.sign(end.x - me.x) || me.face || 1;
   if ((end.x - (dir > 0 ? q.x2 : q.x1)) * dir < 0) dir = end.x - q.x1 < q.x2 - end.x ? -1 : 1;
   const edgeX = () => { const e = ledge.geom(); return e ? (dir > 0 ? e.x2 : e.x1) : null; };
-  if (!(await walkOn(ledge, edgeX() - dir * 4 * s, g, { stayTurned: true })) || edgeX() === null) return;
+  if (!(await walkOn(ledge, edgeX() - dir * 3 * s, g, { stayTurned: true })) || edgeX() === null) return;
   // The tendril hooks over the edge, and off it hops: the vine catches it.
   const at = edgeX() - ledge.geom().x1, anchor = () => { const e = ledge.geom(); return e ? { x: e.x1 + at - dir * s, y: e.y } : null; };
   const vine = vineProp(me, anchor);
@@ -77,7 +77,7 @@ async function offTheEdge(g, ledge, spot) {
     setShape(me, 'normal', 'front');
     Object.assign(p, { armL: 'up', armR: 'up' });
     const x0 = me.x, y0 = me.y;
-    await animate(420, g, t => { me.x = x0 + dir * 8 * s * t; me.y = y0 - 3 * s * Math.sin(Math.PI * t) + 18 * s * t * t; });
+    await animate(420, g, t => { me.x = x0 + dir * 6.5 * s * t; me.y = y0 - 3 * s * Math.sin(Math.PI * t) + 16 * s * t * t; });
     // The bounce as the vine goes taut.
     const y1 = me.y;
     me.rotAround = 'top';
@@ -121,7 +121,7 @@ async function thump(g, spot) {
 }
 
 export default {
-  label: 'Lets itself down on a vine',
+  label: 'Vine drop',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
@@ -129,7 +129,7 @@ export default {
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);    // not down: another way up, or a jump
     const on = from?.geom();
     try {
-      if (on && Math.abs(on.y - me.y) < 3 && me.x >= on.x1 - 2 && me.x <= on.x2 + 2 && end.y - me.y > 26 * me.s) await offTheEdge(g, from, spot);
+      if (on && Math.abs(on.y - me.y) < 3 && me.x >= on.x1 - 2 && me.x <= on.x2 + 2 && end.y - me.y > 23 * me.s) await offTheEdge(g, from, spot);
       else await thump(g, spot);
     } finally {
       me.jump = 0; me.rot = 0; me.rotAround = 'feet';

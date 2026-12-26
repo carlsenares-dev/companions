@@ -7,6 +7,9 @@
 // "swim1", "swim2" (nose to the glass), the same with "l" and "r" (the water higher behind her, in front of her),
 // "empty" (without her) and "spun" (without her, for rolling).
 //
+// Its opening is a stretch of the glass, whichever way that is turned (patch, "always" in her moves): the bowl is one
+// closed ring that stands on the ground, and its bright rim goes round in it.
+//
 // Also here, for her other moves: turned (the bowl turned by an angle, resting on the ground), swims (her swimming
 // look now), slosh, waterIn (its colors), neckOf (its opening on the screen), fishProp (her by herself, outside).
 
@@ -16,6 +19,7 @@ import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { arcHeight } from './bounce.js';
 import { turnTo } from './jump.js';
+import { isPicture } from '../plays-here.js';
 import { drops } from './water.js';
 
 const SPEED = 20;                           // the bowl's pixels per second
@@ -28,7 +32,24 @@ export function neckOf(me) {
   const [x, y] = me.design.body.level.at, s = me.s, up = y * s, a = me.rotAround === 'center' ? me.rot : 0;
   return { x: me.x + Math.sin(a) * up, y: me.y - me.jump - (me.design.body.art.length - y) * s - Math.cos(a) * up, mid: x };
 }
-// How far to lift the bowl (its pixels) so that turned by `angle` its rim (and a hat on it) rests on the ground.
+
+// The glass, closed all round: where it is in every one of her drawings, but for the opening at the top (which is wider than
+// that). The rim laid over it has letters of its own: those it has upright turn smoothly, by themselves ("turns" in her design).
+const GLASS = ['....OOOOOO....', '..OO......OO..', '.O..........O.', ...Array(6).fill('o............o'), '.o..........o.', '.o..........o.', '..oo......oo..', '....oooooo....'];
+const RIM = 8, STEP = 5;                    // the rim's squares, and how finely it turns (degrees)
+const rims = new Map([[0, { col: 3, row: 0, rows: ['UuuuuuuU'] }]]);   // degrees -> what is laid over her drawing: the closed glass with the rim there
+const apart = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
+function rimAt(deg) {
+  if (!rims.has(deg)) {
+    const rows = GLASS.map((row, r) => [...row].map(ch => (ch !== '.' ? ch : r ? null : '.')));
+    const all = GLASS.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [{ r, c, off: apart(Math.atan2(c - 6.5, 6.5 - r) * 180 / Math.PI, deg) }])));
+    const rim = all.sort((a, b) => Math.abs(a.off) - Math.abs(b.off)).slice(0, RIM).sort((a, b) => a.off - b.off);
+    rim.forEach(({ r, c }, i) => { rows[r][c] = i && i < RIM - 1 ? 'u' : 'U'; });
+    rims.set(deg, { col: 0, row: 0, rows });
+  }
+  return rims.get(deg);
+}
+// How far to lift the bowl (its pixels) so that turned by `angle` a hat on it rests on the ground.
 function lift(me, angle) {
   const rig = me.rig;
   if (!rig?.level) return 0;
@@ -50,12 +71,12 @@ export const swims = (now = clockNow(), pile = '', ms = 105) => 'swim' + pile + 
 
 // Air going in at the opening while it's under water: bubbles that rise through the water, moving with the bowl.
 function air(me) {
-  const list = [], surface = 14, prop = { kind: 'bowlair', owner: me, alpha: 1, last: 0, drawFront(now) {
+  const list = [], surface = 10, prop = { kind: 'bowlair', owner: me, alpha: 1, last: 0, drawFront(now) {
     const s = me.s, ctx = env.ctx, y0 = me.y - me.jump;
     if (Math.cos(me.rot) < 0 && now - prop.last > 120) {
       prop.last = now;
       const a = me.rot;
-      list.push({ x: Math.sin(a) * 9 + rand(-1.5, 1.5), y: 10 + Math.cos(a) * 8, t: now, big: chance(0.4) });
+      list.push({ x: Math.sin(a) * 6 + rand(-1.5, 1.5), y: 6.5 + Math.cos(a) * 5, t: now, big: chance(0.4) });
     }
     const [white, light] = waterIn(me);
     for (let i = list.length - 1; i >= 0; i--) {
@@ -80,8 +101,8 @@ export async function slosh(g, dir = 1) {
 
 // Her by herself, out of the water: a prop at x, y (her middle), turned by `angle`, nose toward `dir`.
 const FISH = [
-  ['......dd....', 'd....dddd...', 'dd..FFPPFF..', '.dd.FPPFFFF.', '.ddFFFFFeFFF', '.ddFFFFFeFFm', 'dd.FffFFFFF.', 'd...ffffff..', '....dd......'],
-  ['......dd....', '.....dddd...', '.d..FFPPFF..', '.dd.FPPFFFF.', '..dFFFFFeFFF', '..dFFFFFeFFm', '.ddFffFFFFF.', '.d..ffffff..', '.....dd.....'],
+  ['.....dd...', 'd...FPPF..', 'dd.FPPxeFF', '.ddFFFeeFF', '.ddFFFeeFm', 'dd.FffFFF.', 'd...ffff..'],
+  ['.....dd...', '....FPPF..', '.d.FPPxeFF', '.ddFFFeeFF', '..dFFFeeFm', '.ddFffFFF.', '.d..ffff..'],
 ];
 export function fishProp(me, more = {}) {
   const prop = { kind: 'goldfish', owner: me, x: me.x, y: me.y, s: me.s, dir: me.face || 1, angle: 0, alpha: 1, every: 110, ...more, drawFront(now) {
@@ -92,7 +113,7 @@ export function fishProp(me, more = {}) {
     if (prop.angle) ctx.rotate(prop.angle);
     for (const [r, row] of art.entries()) for (const [i, k] of [...row].entries()) if (k !== '.') {
       ctx.fillStyle = me.look.color('@' + k, i, r, now);
-      ctx.fillRect((prop.dir > 0 ? i - 6 : 5 - i) * s, (r - 5) * s, s, s);
+      ctx.fillRect((prop.dir > 0 ? i - 5 : 4 - i) * s, (r - 3) * s, s, s);
     }
     ctx.restore();
   } };
@@ -101,7 +122,15 @@ export function fishProp(me, more = {}) {
 }
 
 export default {
-  label: 'Rolls along in the bowl',
+  label: 'Rolls in bowl',
+  // The glass as it is turned just now, whatever turns it. (Not over a picture somebody drew for her.)
+  patch(me) {
+    if (Math.abs(me.rot) < 0.001) return null;
+    const { variant, form, fly } = me.pose, shown = variant || form || fly?.(clockNow(), me.view);
+    if (shown && isPicture(shown)) return null;
+    const steps = Math.round((me.view === 'side' ? me.face : 1) * me.rot * 180 / Math.PI / STEP), all = 360 / STEP;
+    return rimAt((steps % all + all) % all * STEP);
+  },
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

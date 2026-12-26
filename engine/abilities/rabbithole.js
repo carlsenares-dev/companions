@@ -16,8 +16,8 @@ import { hopPose, hop } from './bunnyhop.js';
 const EARTH = ['#9A6A3E', '#B58352', '#7A4E2C'];   // middle, light, dark
 const HOLE = '#2A1A10';
 const GREENS = ['#6DBB4A', '#4E9A3A', '#8FD86A'];
-const HALF = 6;                  // the hole's half width, its pixels
-const OFF = 8;                   // how far in front of it it digs, and from where it hops out to the spot
+const HALF = 5;                  // the hole's half width, its pixels
+const OFF = 7;                   // how far in front of it it digs, and from where it hops out to the spot
 
 // A hole at x on `ledge` (it stays there when the window moves; null: where it is, in the air):
 // the dark opening and its far rim behind whoever goes in, a lip of earth with grass at its ends
@@ -61,7 +61,7 @@ function holeX(ledge, x, dir, s) {
 }
 
 export default {
-  label: 'Goes down a rabbit hole',
+  label: 'Rabbit hole',
   async travel(spot, g, from) {
     const me = g.me, s0 = me.s;
     let end = spotPoint(me, spot);
@@ -92,7 +92,7 @@ export default {
         if (q) here.y = q.y;
         me.x = lerp(x0, here.x, easeOut(Math.min(1, t * 1.6)));
         me.y = here.y;
-        me.jump = 7 * s0 * Math.sin(Math.PI * Math.min(1, t * 1.25));
+        me.jump = 6 * s0 * Math.sin(Math.PI * Math.min(1, t * 1.25));
         me.rot = ddir * lerp(-0.3, 1.25, easeInOut(t));
         me.sink = clamp((t - 0.45) / 0.55, 0, 1);
         if (t > 0.6 && Math.random() < 0.3) earth(here, 1);
@@ -119,11 +119,11 @@ export default {
       me.rotAround = 'feet';
       await animate(420, g, t => { me.rot = 0.07 * Math.sin(t * 6 * Math.PI); });
       me.rot = 0;
-      await animate(260, g, t => { me.sink = 0.66 - 0.22 * easeOut(t); });
+      await animate(260, g, t => { me.sink = 0.66 - 0.28 * easeOut(t); });
       for (const e of Math.random() < 0.5 ? ['left', 'right'] : ['right', 'left']) { me.pose.eyes = e; await wait(rand(300, 460), g); }
       me.pose.eyes = 'center';
       // It pops out, onto the rim, and hops over to the spot as the hole closes.
-      await animate(240, g, t => { me.sink = 0.44 * (1 - easeOut(t)); me.jump = 5 * s1 * Math.sin(t * Math.PI / 2); });
+      await animate(240, g, t => { me.sink = 0.38 * (1 - easeOut(t)); me.jump = 5 * s1 * Math.sin(t * Math.PI / 2); });
       me.sink = 0;
       await animate(200, g, t => { me.jump = 5 * s1 * (1 - t * t); });
       me.jump = 0;

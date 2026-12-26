@@ -6,6 +6,7 @@ window.first = { app: kind('__TAURI__'), headers: kind('Headers'), call: null };
 window.first.call = (async () => window.__TAURI_INTERNALS__?.invoke('anything'))().then(() => 'answered', () => 'refused');
 window.say = message => { parent.postMessage(message, location.origin); };   // as the frame itself (braces: see tell in maker/stage.js)
 import('/engine/companion.js').then(({ cast }) => { window.cast = cast; });
+import('/engine/stage.js').then(({ props }) => { window.things = props; });
 
 export async function checkDesign(design) {
   if (design?.refuse) throw Object.assign(new Error('not this one'), { code: 'test' });

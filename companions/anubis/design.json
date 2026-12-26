@@ -2,28 +2,24 @@
   "id": "anubis",
   "name": "Anubis",
   "group": "Mythology",
+  "kind": "jackal god",
   "about": "Anubis, the Egyptian god of the dead and of embalming, guardian of the tombs and guide of souls: a black jackal's head with tall gold-lined ears, a striped wig of gold and lapis, a broad usekh collar, gold arm bands, a white pleated kilt and his was-sceptre. He weighs hearts against Ma'at's feather, wraps pests up like little mummies, blows away on the desert wind and sleeps on his shrine like the statue in Tutankhamun's tomb. Own outfits: Tomb statue, Inpu and Night.",
   "body": {
     "kind": "art",
     "art": [
-      "..K.......K..",
-      ".KYK.....KYK.",
-      ".KGK.....KGK.",
-      ".KGgK...KgGK.",
-      "..KKKKKKKKK..",
-      ".GKKKKKKKKKG.",
-      ".BKKKKKKKKKB.",
-      ".GLKKKkKKKLG.",
-      ".BKKKkkkKKKB.",
-      ".GBdKkkkKdBG.",
-      ".BGdKkkkKdGB.",
-      ".GBddkkkddBG.",
-      ".YGGGknkGGGY.",
-      "..BTBRBRBTB..",
-      "..jGJGJGJGj..",
-      "..gGGGGGGGg..",
-      "..WwWwWGwWw..",
-      "..wWwWwGWwW.."
+      "..K.....K..",
+      ".KYK...KYK.",
+      ".KGK...KGK.",
+      ".KKKKKKKKK.",
+      ".KKKKKKKKK.",
+      ".KKKkkkKKK.",
+      ".GBKkkkKBG.",
+      ".BGdknkdGB.",
+      ".YGGYYYGGY.",
+      "..TBRBRBT..",
+      "..jJGJGJj..",
+      "..WWwGwWW..",
+      "..wWwGwWw.."
     ],
     "palette": {
       "K": "#25232C",
@@ -59,22 +55,28 @@
       "j": -0.08
     },
     "eyes": {
-      "style": "block",
-      "at": [[3, 7], [8, 7]],
+      "style": "bead",
+      "at": [[2, 4], [7, 4]],
+      "w": 2,
+      "h": 2,
       "white": "#FFF6DD",
-      "iris": "#E39A2B",
+      "iris": "#F2B640",
       "lid": "@K"
     },
     "arms": {
       "style": "block",
-      "row": 13,
+      "row": 9,
       "at": 2,
       "width": 2,
-      "length": 4,
+      "length": 3,
       "sleeve": 1,
       "color": "#25232C",
       "hand": "#25232C",
-      "art": ["Jj", "GG", "Jj", "JJ"],
+      "art": [
+        "Jj",
+        "GG",
+        "JJ"
+      ],
       "grip": "was",
       "wrist": -1.5708,
       "upright": true,
@@ -82,72 +84,56 @@
     },
     "legs": {
       "style": "block",
-      "cols": [3, 7],
-      "width": 3,
-      "length": 4,
-      "art": ["JJj", "JJj", "GgG", "JJj"]
+      "cols": [3, 6],
+      "width": 2,
+      "length": 2,
+      "art": [
+        "Jj",
+        "Gg"
+      ]
     },
-    "head": {
-      "cols": [2, 10],
-      "top": 4
-    },
+    "head": { "cols": [2, 8], "top": 3 },
     "side": {
       "art": [
-        "....K........",
-        "....KK.......",
-        "....KYK......",
-        "....KGK......",
-        "...BKgKK.....",
-        "...GKKKKKK...",
-        "...BKKKKLKK..",
-        "...GKKKKKKKKK",
-        "...BdKKKKkkkn",
-        "...GddKKKKKd.",
-        "...BGddKK....",
-        "...GBddd.....",
-        "...YGGGGGY...",
-        "...BTBRBRB...",
-        "...jGJGJGJ...",
-        "...gGGGGGGg..",
-        "...WwWwWGW...",
-        "...wWwWwGw..."
+        "....K.......",
+        "...KYK......",
+        "...KGKK.....",
+        "..KKKKKKKK..",
+        "..GKKKKKKKK.",
+        "..BKKKKKKKKK",
+        "..GBKKKkkkkn",
+        "..BGdKKkkkd.",
+        "..YGGYYGY...",
+        "...BTBRBT...",
+        "...jJGJGJ...",
+        "...WwWwGW...",
+        "...wWwWGw..."
       ],
-      "eyes": [[9, 6]],
-      "eye": {
-        "w": 1
-      },
+      "eyes": [[8, 4]],
+      "eye": { "w": 1 },
       "legs": [5, 5],
-      "armCol": 6,
-      "back": {
-        "col": 3,
-        "rows": [12, 17]
-      },
-      "head": {
-        "cols": [4, 10],
-        "top": 4
-      },
-      "nose": [12, 8],
+      "armCol": 8,
+      "back": { "col": 3, "rows": [8, 12] },
+      "head": { "cols": [3, 9], "top": 3 },
+      "nose": [11, 6],
       "variants": {
         "shrine": {
           "art": [
-            "................K....",
-            "...............KYK...",
-            "...............KGK...",
-            "..............KKgKK..",
-            "..............KLKKKK.",
-            ".............KKKKKKKn",
-            ".............dKKKkkk.",
-            "...kK.......GGKKK....",
-            "..KKKKk.....GKKKK....",
-            ".KKKKKKKKkKKKKKKK....",
-            ".KKKKKKKKKKKKKKKKKKKK",
-            ".KdKKdKKKKKKKKdKdKdKd",
-            "YYYYYYYYYYYYYYYYYYYYY",
-            "gGBGTGBGTGBGTGBGTGBGg",
-            "gGGGGGGGGGGGGGGGGGGGg",
-            ".gg...............gg."
+            "............K....",
+            "...........KYK...",
+            "...........KGK...",
+            "..........KKKKK..",
+            "..........GKKKKK.",
+            ".kK.......BKKkkkn",
+            "KKKKKkKKKKGKKkk..",
+            "KKKKKKKKKKKKKK...",
+            "KdKKdKKKKKKKdKKKK",
+            "YYYYYYYYYYYYYYYYY",
+            "gBGTGBGTGBGTGBGTg",
+            "gGGGGGGGGGGGGGGGg",
+            ".gg...........gg."
           ],
-          "eyes": [[16, 4]],
+          "eyes": [[13, 3]],
           "arms": false
         }
       }
@@ -162,21 +148,15 @@
         "G...",
         "g...",
         "G...",
-        "G...",
         "g...",
         "G...",
-        "G...",
         "g...",
-        "G...",
-        "G...",
-        "g...",
-        "G...",
         "G...",
         "GG..",
         "G.G.",
         "g.g."
       ],
-      "grip": [0, 12],
+      "grip": [0, 9],
       "front": true
     }
   },
@@ -187,22 +167,12 @@
     "sleep": "shrinenap",
     "idle": ["weighheart", "soulguide", "templeguard"]
   },
-  "fight": {
-    "tempo": 0.7
-  },
+  "fight": { "tempo": 0.7 },
   "outfits": ["head"],
   "skins": {
     "gold": {
-      "colors": {
-        "L": "#2B5FC4",
-        "G": "#FFF0A0",
-        "g": "#D9A020",
-        "Y": "#FFFFFF"
-      },
-      "eyes": {
-        "white": "#F4F4F4",
-        "iris": "#16234A"
-      }
+      "colors": { "L": "#2B5FC4", "G": "#FFF0A0", "g": "#D9A020", "Y": "#FFFFFF" },
+      "eyes": { "white": "#16234A", "iris": "#F4F4F4" }
     },
     "statue": {
       "label": "Tomb statue",
@@ -218,16 +188,17 @@
         "J": "#1A191F",
         "j": "#0E0D12"
       },
-      "eyes": {
-        "white": "#FFFFFF",
-        "iris": "#141217"
-      },
+      "eyes": { "white": "#141217", "iris": "#FFFFFF" },
       "body": {
         "aura": [
           {
             "area": [0, 0, 1, 1],
             "every": 900,
-            "colors": ["#FFFFFF", "#FFE79A", "#F2C14E"],
+            "colors": [
+              "#FFFFFF",
+              "#FFE79A",
+              "#F2C14E"
+            ],
             "size": [0.3, 0.5],
             "life": 700,
             "rise": 1,
@@ -238,13 +209,8 @@
       }
     },
     "inpu": {
-      "label": "Inpu",
-      "colors": {
-        "J": "#B0532C",
-        "j": "#843B1E",
-        "B": "#2A3A66",
-        "b": "#1A2547"
-      }
+      "label": "Red jackal",
+      "colors": { "J": "#B0532C", "j": "#843B1E", "B": "#2A3A66", "b": "#1A2547" }
     },
     "night": {
       "label": "Night",
@@ -261,16 +227,17 @@
         "T": "#FFE79A",
         "R": "#F2C14E"
       },
-      "eyes": {
-        "white": "#FFF6DD",
-        "iris": "#F2C14E"
-      },
+      "eyes": { "white": "#FFF6DD", "iris": "#F2C14E" },
       "body": {
         "aura": [
           {
             "area": [0, 0, 1, 0.85],
             "every": 650,
-            "colors": ["#FFFFFF", "#FFE79A", "#CFE3FF"],
+            "colors": [
+              "#FFFFFF",
+              "#FFE79A",
+              "#CFE3FF"
+            ],
             "size": [0.3, 0.55],
             "life": 1000,
             "rise": 2,
@@ -280,18 +247,10 @@
         ]
       }
     },
-    "black": {
-      "off": true
-    }
+    "black": { "off": true }
   },
   "evil": {
-    "eyes": {
-      "white": "#FF3B1F",
-      "iris": "#FFB04A"
-    },
-    "colors": {
-      "L": "#FF3B1F",
-      "T": "#C2280E"
-    }
+    "eyes": { "white": "#FFE2B0", "iris": "#FF2E14" },
+    "colors": { "L": "#FF3B1F", "T": "#C2280E" }
   }
 }

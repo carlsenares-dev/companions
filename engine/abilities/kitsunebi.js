@@ -105,7 +105,7 @@ async function fly(g, f, mite, fire, bend) {
 }
 
 export default {
-  label: 'Foxfire',
+  label: 'Fox fire',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1, prop = foxfireProp(me), fire = prop.fire;
@@ -116,16 +116,16 @@ export default {
       // A foxfire at the tip of each of three tails, one after another.
       const tips = tipsOf(me);
       for (let i = 0; i < 3; i++) {
-        const t = tips[i % Math.max(1, tips.length)] || { x: me.x - dir * 6 * s, y: me.y - 16 * s };
+        const t = tips[i % Math.max(1, tips.length)] || { x: me.x - dir * 5 * s, y: me.y - 12 * s };
         await light(g, prop, t.x, t.y, 130);
       }
       // They circle over its back, once.
-      const over = () => ({ x: me.x - dir * 3 * s, y: me.y - 19 * s }), starts = prop.flames.map(f => ({ x: f.x, y: f.y }));
+      const over = () => ({ x: me.x - dir * 2 * s, y: me.y - 16 * s }), starts = prop.flames.map(f => ({ x: f.x, y: f.y }));
       await animate(650, g, t => {
         const c = over(), e = easeInOut(Math.min(1, t * 2.5));
         prop.flames.forEach((f, i) => {
           const a = t * Math.PI * 2 + (i * Math.PI * 2) / 3;
-          f.x = lerp(starts[i].x, c.x + Math.cos(a) * 7 * s, e); f.y = lerp(starts[i].y, c.y + Math.sin(a) * 2.5 * s, e);
+          f.x = lerp(starts[i].x, c.x + Math.cos(a) * 6 * s, e); f.y = lerp(starts[i].y, c.y + Math.sin(a) * 2.5 * s, e);
         });
       });
       // A flick of its tails, and off they fly: two together that singe it, then the last.

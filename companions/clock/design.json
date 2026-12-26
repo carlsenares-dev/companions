@@ -2,7 +2,8 @@
   "id": "clock",
   "name": "Ticki",
   "group": "Apps",
-  "about": "The alarm clock, brought to life. Its hands show the real time; on the hour, or when someone is asleep, its alarm rings and wakes everyone up.",
+  "kind": "alarm clock",
+  "about": "The alarm clock, brought to life. Ticki always knows exactly what time it is: its hands show it, and on the hour, or when someone is asleep, its alarm rings. Everything else about time gets a little out of hand. Its cuckoo is late, and Ticki itself arrives before it leaves.",
   "body": {
     "kind": "art",
     "art": [
@@ -110,8 +111,22 @@
     "attack": "alarm",
     "sleep": "alarm",
     "idle": [
-      "alarm"
+      "alarm",
+      "tentoten",
+      "windup",
+      "latecuckoo",
+      "stopwatch"
+    ],
+    "travel": [
+      "beforeitleft"
     ]
+  },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true
   },
   "outfits": [
     "head"
@@ -130,7 +145,7 @@
       }
     },
     "glow": {
-      "label": "Glow in the dark",
+      "label": "Glowing",
       "colors": {
         "R": "#2B3445",
         "W": "#141A24",

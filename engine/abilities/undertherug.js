@@ -56,7 +56,7 @@ function worryProp(me, x, y) {
 const hop = (g, one, x1, y1, high, ms) => { const x0 = one.x, y0 = one.y; return animate(ms, g, t => { one.x = lerp(x0, x1, t); one.y = lerp(y0, y1, t) - high * g.me.s * 4 * t * (1 - t); }); };
 
 export default {
-  label: 'Sweeps it under the rug',
+  label: 'Hides worries',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

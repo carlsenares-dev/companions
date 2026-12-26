@@ -14,7 +14,7 @@ const { fits, holdIdle, landsOn, makeCompanion, marginOn, reachOf, spotPoint } =
 const { travelTo, fallDown } = await import('../engine/travel.js');
 const { sleep, pestFight, findSpots } = await import('../engine/acts.js');
 const { duel, duelOn, rangeOf } = await import('../engine/fights.js');
-const { can } = await import('../engine/catalog.js');
+const { actionsFor, can } = await import('../engine/catalog.js');
 const { idleFitsRoom } = await import('../engine/idle-room.js');
 const { pictureAt, roundMs, startOf } = await import('../engine/play-pictures.js');
 const { attackIn, flying, playNow, playOf, roomOf, walkIn, withPlays } = await import('../engine/plays.js');
@@ -108,6 +108,34 @@ test('each moment shows its pictures in their order, at their own size, and ends
     assert.deepEqual([crooked(me), [...props].length], [[], 0], nameOf(c));
     stage.done();
   }
+});
+
+test('one that is to begin at another picture does that once, for as long as that shows', async () => {
+  for (const c of CASES) {
+    const { stage, me } = scene(birdOf(c)), { steps, times } = me.design.plays[0], looks = steps.map(([look]) => look), round = c.back ? [...looks, looks[1]] : looks;
+    const first = 2, count = [];
+    me.playFrom = 2;
+    await whole(stage, me, c.as, () => { if (me.pose.variant) { if (me.seen.at(-2) !== undefined && count.length === me.seen.filter(Boolean).length) count[count.length - 1]++; else count.push(1); } });
+    const seen = me.seen.filter(Boolean);
+    seen.forEach((look, i) => assert.equal(look, round[(first + i) % round.length], `${nameOf(c)}: picture ${i}`));
+    if (c.as === 'idle' || c.as === 'attack') assert.equal(seen.length, (times ?? 1) * round.length - first, `${nameOf(c)}: the rest of its rounds`);
+    if (c.as !== 'attack') assert.ok(seen.length > 2 && Math.abs(count[0] - count[1]) <= 2, `${nameOf(c)}: as long as the next, ${count}`);
+    // The next one begins with the first again.
+    me.seen.length = 0;
+    await stage.play(400);
+    stage.run(me, c.as === 'walk' ? g => travelTo({ ledge: stage.ledge('w'), dx: 30 * stage.s, rest: 'stand' }, g, 'walk') : MOMENTS[c.as](me, stage));
+    await stage.play(30000, () => { watch(me)(); return !me.busy; });
+    assert.equal(me.seen.find(Boolean), looks[0], `${nameOf(c)}: the next time`);
+    assert.deepEqual([crooked(me), stage.errors], [[], []], nameOf(c));
+    stage.done();
+  }
+  // In the air it goes by the clock.
+  const { stage, me } = scene(bird('floats', [{ as: 'fly', view: 'side', size: [8, 7], ms: [100, 300, 100] }])), looks = me.design.plays[0].steps.map(([look]) => look), trips = [];
+  const trip = async () => { const seen = []; for (const end = stage.now() + 450; stage.now() < end;) { seen.push(looks.indexOf(me.pose.fly(0, 'side'))); await stage.play(1000 / 60); } trips.push(seen.filter((look, i) => look !== seen[i - 1])); };
+  me.playFrom = 1;
+  for (let i = 0; i < 2; i++) await flying(me, trip);
+  assert.deepEqual(trips, [[1, 2, 0], [0, 1, 2]]);
+  stage.done();
 });
 
 test('cut off at any frame, its look is off and it has its own size at once', async () => {
@@ -478,17 +506,29 @@ test('it rests in the skins it is told to, by their key and by the one a skin wa
 });
 
 test('as moves of the companion: names, label and switch, and nothing done when it isn\'t there', async () => {
-  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
+  const design = bird('legs', [{ as: 'idle', label: 'Wing dance' }, { as: 'walk' }, { as: 'idle' }, { as: 'dance', view: 'side', label: 'Sway' }, { as: 'dance' }], { moves: { idle: ['peekaboo'] } }), before = JSON.stringify(design);
   const whole = withPlays(design), names = design.plays.filter(p => p.as === 'idle').map(p => `${design.id}.${p.id}`);
   assert.deepEqual(whole.moves.idle, ['peekaboo', ...names]);
+  // The dances have a list of their own, and there is none when it has none.
+  const dances = design.plays.filter(p => p.as === 'dance').map(p => `${design.id}.${p.id}`);
+  assert.deepEqual(whole.moves.dance, dances);
+  assert.ok(!('dance' in withPlays(bird('legs', [{ as: 'idle' }])).moves));
+  assert.deepEqual(withPlays(bird('legs', [{ as: 'dance' }], { moves: { idle: ['peekaboo'] } })).moves.idle, ['peekaboo']);
   assert.equal(JSON.stringify(design), before, 'the design it was given stays as it is');
-  assert.deepEqual(withPlays(whole).moves.idle, whole.moves.idle);
+  assert.deepEqual(withPlays(whole).moves, whole.moves);
   const none = bird('legs', []);
   assert.equal(withPlays(none), none);
   assert.deepEqual(abilityNames(whole), ['peekaboo'], 'no file is looked for');
-  assert.equal(ability(names[0]).label, 'Wing dance');
+  assert.deepEqual([ability(names[0]).label, ability(dances[0]).label], ['Wing dance', 'Sway']);
   const { stage, me } = scene(design);
-  assert.ok(can(me, names[0]) && !can(me, design.plays[1].id));
+  assert.ok(can(me, names[0]) && can(me, dances[0]) && !can(me, design.plays[1].id));
+  assert.deepEqual(actionsFor(me.design).slice(-4).map(it => [it.id, it.group, it.label, it.own]), [[names[0], 'idle', 'Wing dance', true], [names[1], 'idle', 'Play 2', true], [dances[0], 'dance', 'Sway', true], [dances[1], 'dance', 'Play 4', true]]);
+  assert.deepEqual([...names, ...dances].map(name => playOf(me, name)?.id), [0, 2, 3, 4].map(i => design.plays[i].id));
+  // Called as something for now and then, a dance does nothing, and doesn't turn for it either.
+  const seen = [];
+  stage.run(me, async g => { await ability(dances[0]).idle(g); seen.push('over'); });
+  await stage.play(1000, () => { if (me.pose.variant || me.view !== 'front') seen.push([me.pose.variant, me.view]); return false; });
+  assert.deepEqual([seen, me.busy], [['over'], false]);
   me.anchor.rest = 'sit'; me.pose.sit = true;
   me.design.plays = me.design.plays.filter(p => p.as !== 'idle');
   let steps = 0;
@@ -521,7 +561,7 @@ test('without plays, or with one that rests, it does everything as before, with 
 });
 
 test('in a duel an attack of pictures takes one hit at most', async () => {
-  let hits = 0, attacks = 0;
+  let hits = 0, attacks = 0, pictures = 0;
   for (const seed of ['a', 'b', 'c', 'd']) {
     const { stage, me } = scene(bird('legs', [{ as: 'attack', view: 'side', hit: 1 }]), { seed, x: 90 });
     const foe = stage.add(bird('legs', []), 'w', 120), left = new Map();
@@ -529,7 +569,13 @@ test('in a duel an attack of pictures takes one hit at most', async () => {
     stage.run(me, async g => { me.idle = foe.idle = false; const gB = startRun(foe); await duel(g, gB, { hits: [9, 9] }).finally(() => { over = true; }); });
     await stage.play(60000, () => {
       const D = duelOn(), S = D?.f.get(me).attack;
-      if (S) { if (!left.has(S)) left.set(S, D.f.get(foe).hp); left.set(S, Math.max(D.f.get(foe).hp, left.get(S) - 9)); S.from9 ??= D.f.get(foe).hp; assert.ok(S.from9 - D.f.get(foe).hp <= 1, 'one hit for one attack'); if (S.connected && !S.told) { S.told = true; hits++; } }
+      if (S) {
+        const { hp } = D.f.get(foe);
+        if (!left.has(S)) left.set(S, hp);
+        assert.ok(left.get(S) - hp <= S.power, 'one hit for one attack');       // (its own is worth more than a plain blow)
+        if (S.connected && !S.told) { S.told = true; hits++; }
+        if (me.pose.variant && !S.shown) { S.shown = true; pictures++; }
+      }
       return over;
     });
     attacks += left.size;
@@ -537,5 +583,5 @@ test('in a duel an attack of pictures takes one hit at most', async () => {
     assert.equal(me.pose.variant, null);
     stage.done();
   }
-  assert.ok(attacks > 5 && hits > 2, `${hits} hits in ${attacks} attacks`);
+  assert.ok(attacks > 5 && hits > 2 && pictures >= 4, `${hits} hits in ${attacks} attacks, ${pictures} of them in pictures`);
 });

@@ -24,26 +24,26 @@ async function scoot(g, x, y, rot, min = 160) {
   await animate(Math.max(min, (dist / (SPEED * me.s)) * 1000), g, t => {
     middleTo(me, lerp(from.x, x, t), lerp(from.y, y, t));
     me.rot = lerp(r0, rot, easeInOut(t));
-    p.stride = stride + (dist * t) / (1.6 * me.s);
+    p.stride = stride + (dist * t) / (1.3 * me.s);
     p.armR = PUMP * Math.sin(p.stride);
   });
 }
 
-// The side of the spot's surface he runs up, the nearer one: where it is, which way he faces it and
-// where he stands at its foot. Null if he can't get to its foot from here.
+// The side of the spot's surface he runs up, the nearer one: where it is, which way he faces it,
+// where he stands at its foot, and where the surface is (tg). Null if he can't get to its foot from here.
 function sideUp(me, spot, from) {
   const tg = baseOf(spot).geom(), cg = from?.geom();
   if (!tg || !cg || cg.y <= tg.y) return null;
   const face = me.x <= tg.x1 ? 1 : me.x >= tg.x2 ? -1 : me.x - tg.x1 < tg.x2 - me.x ? 1 : -1;
   const wall = face > 0 ? tg.x1 : tg.x2, foot = wall - face * (me.shapes.side.bw / 2) * me.s;
-  return foot < cg.x1 || foot > cg.x2 ? null : { face, wall, foot };
+  return foot < cg.x1 || foot > cg.x2 ? null : { face, wall, foot, tg };
 }
 
 // Up the side of the spot's surface. False if he can't get to the foot of that side from here.
 async function runUp(spot, g, from) {
   const me = g.me, s = me.s, target = baseOf(spot), side = sideUp(me, spot, from);
   if (!side) return false;
-  const { face, wall, foot } = side, tg = target.geom(), cg = from.geom(), { bw, bh, leg } = me.shapes.side, half = (bw / 2) * s;
+  const { face, wall, foot, tg } = side, cg = from.geom(), { bw, bh, leg } = me.shapes.side, half = (bw / 2) * s;
   await walkOn(from, foot, g, { stayTurned: true });
   setShape(me, 'side', 'side', face);
   me.rotAround = 'center';

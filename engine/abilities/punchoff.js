@@ -17,7 +17,7 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 const RING = [[1, 0], [2, 0], [0, 1], [3, 1], [0, 2], [3, 2], [1, 3], [2, 3]], DOT = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 
 export default {
-  label: 'Punches the ground and is off',
+  label: 'Punch jump',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);
@@ -51,14 +51,14 @@ export default {
         if (now - last > 26 && t < 0.92) {
           last = now;
           const c = RAINBOW[n++ % 7], big = n % 3 === 0;
-          fx.emit({ kind: 'sprite', art: (big ? RING : DOT).map(([a, b]) => [a, b, c]), x: me.x - dir * rand(7, 11) * me.s, y: y - rand(3, 11) * me.s, vx: -dir * rand(0, 4) * me.s, vy: -rand(1, 4) * me.s, life: rand(700, 1300), scale: Math.max(1, Math.round(me.s * (big ? 0.6 : 0.8))), wobble: true });
+          fx.emit({ kind: 'sprite', art: (big ? RING : DOT).map(([a, b]) => [a, b, c]), x: me.x - dir * rand(5, 8) * me.s, y: y - rand(2, 8) * me.s, vx: -dir * rand(0, 4) * me.s, vy: -rand(1, 4) * me.s, life: rand(700, 1300), scale: Math.max(1, Math.round(me.s * (big ? 0.6 : 0.8))), wobble: true });
         }
       });
       // And stop.
       Object.assign(me, { x: end.x, y: end.y, jump: 0, rot: 0, rotAround: 'feet' });
       p.legs = 'stand';
       p.variant = 'armless';
-      flash(me, me.x + dir * 5 * me.s, me.y - me.s, 0.65);
+      flash(me, me.x + dir * 4 * me.s, me.y - me.s, 0.65);
       fx.burst(me.x, me.y, me.s, DUST, 8, 8, 20, 380);
       await animate(260, g, t => { me.jump = 4 * me.s * 4 * t * (1 - t); if (t > 0.35) p.variant = null; });
     } finally { Object.assign(p, { variant: null, legs: 'stand' }); Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 }); }

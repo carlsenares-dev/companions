@@ -11,8 +11,8 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, windows, screen, travel, clicks, life, rest. Each starts the app afresh (made:
-// four times, each with what the one before left). Prints a line per check and writes results.json, report.md,
+// Parts (--only): start, made, unseen, unsaved, files, windows, screen, travel, clicks, snow, life, rest. Each starts the app afresh (made:
+// four times, files: three times, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something
 // could not be tested: for a computer that is known to manage everything. The checks themselves are in checks.mjs.
@@ -22,8 +22,10 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
 import { programOf, startApp } from './app.mjs';
-import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeSkin } from './cast.mjs';
+import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeApp, writeSkin } from './cast.mjs';
 import { liveTest, PARTS } from './checks.mjs';
+import { placesIn } from './places.mjs';
+import { lentOut } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
 import { look, take } from './picture.mjs';
 
@@ -49,6 +51,8 @@ function result({ part, name, status, detail }) {
   if (GITHUB && status !== 'pass') console.log(`::${status === 'FAIL' ? 'error' : 'warning'} title=Live test on ${system}, ${status}::${part}: ${name}: ${detail.replaceAll('\n', ' ')}`);
 }
 const note = text => console.log(`note        ${text}`);
+// What the part `files` sees of the system's window for saving and does to it, with the time.
+const trace = text => fs.appendFileSync(path.join(OUT, 'files', 'saving.log'), `${new Date().toISOString()}  ${text}\n`);
 
 // A picture of the screen for a failed check, one each. Where the first can't be taken, no other is
 // tried: each could wait for a question on the screen that nobody answers.
@@ -70,6 +74,17 @@ function tryPicture({ window, id, body }) {
   return look(file, { width: screen.width, frame: window.frame, body, colors });
 }
 
+// (Its real name: macOS says that one of a folder. And somebody's own documents are left alone: how macOS is answered there
+// holds from then on, for whoever started this. It would ask about the other usual folders, too, so nobody looks there.)
+const home = (...folder) => path.join(os.homedir(), ...folder);
+const places = placesIn(path.join(fs.realpathSync.native(tmp), 'saved'), {
+  documents: system === 'macOS' && lentOut() ? home('Documents') : null,
+  usual: system === 'macOS' ? [] : [home('Documents'), home('Desktop'), home('Downloads'), home()],
+});
+// Nothing of a run stays behind, also after Ctrl-C: the app is ended by app.mjs, and the test's windows go when the pipe to their
+// helper closes. (A folder that is still locked couldn't be taken away.)
+process.once('exit', () => { try { places.end(); fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* somebody still has it open */ } });
+for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.once(signal, () => process.exit(128 + number));
 let windows, screen, done = { results: [], notes: [] };
 const results = [];
 try {
@@ -79,7 +94,7 @@ try {
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, screen, picture, tryPicture, only, note,
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, only, note, trace,
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },
@@ -97,6 +112,7 @@ try {
   result(broke);
 } finally {
   await windows?.quit();
+  places.end();
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 

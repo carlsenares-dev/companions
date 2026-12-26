@@ -12,11 +12,11 @@ import { props } from '../stage.js';
 import { weaponOf, holdAt, carryAngle } from './weapons.js';
 import { waterOf, wave, splash, ripple, drops, bezier } from './water.js';
 
-const H = 11, LEN = 26;           // the wave under it: its height and length, its pixels
+const H = 9, LEN = 23;            // the wave under it: its height and length, its pixels
 const SPEED = 46;                // its pixels per second along the way, about
 
 export default {
-  label: 'Rides a wave',
+  label: 'Surfs',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -26,7 +26,7 @@ export default {
     await wait(220, g);
     // The wave under its feet: its crest (a little behind its face) right under them.
     const w = wave(me, me.x, me.y, dir, water, { h: 0, len: LEN });
-    const under = (x, y, h) => Object.assign(w, { x: x + dir * (LEN * 0.1 + 1.5) * me.s, y: y + h * me.s, h });
+    const under = (x, y, h) => Object.assign(w, { x: x + dir * (LEN * 0.1 + 4) * me.s, y: y + (h - 1) * me.s, h });
     try {
       // Down into a crouch as the water wells up under it, and up it goes on the crest.
       p.grip = weaponOf(me);
@@ -37,8 +37,8 @@ export default {
       me.moving = true;
       await animate(620, g, t => {
         const h = lerp(2, H, easeOut(t));
-        under(x0, y0, h);
         me.y = y0 - (h - 2) * me.s;
+        under(x0, me.y, h);
         holdAt(me, lerp(0, -0.7, easeOut(t)), lerp(a0, -0.45, easeOut(t)));
         p.armL = 'hold'; p.tail = 0.6 * t;
       });
@@ -66,7 +66,7 @@ export default {
       await animate(420, g, t => {
         end = spotPoint(me, spot) || end;
         const h = lerp(H, 3, easeInOut(t));
-        me.x = end.x; me.y = lerp(y1, end.y - 3 * me.s, easeInOut(t));
+        me.x = end.x; me.y = lerp(y1, end.y - 2 * me.s, easeInOut(t));
         under(me.x, me.y, h); w.curl = t;
         me.rot = dir * 0.08 * (1 - t);
       });

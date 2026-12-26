@@ -2,24 +2,22 @@
   "id": "pig",
   "name": "Truffle",
   "group": "Critters",
+  "kind": "pig",
   "about": "This round pink pig has a curly tail that does everything but keep still. For far trips the tail whirls like a propeller and lifts Truffle off, bottom first, legs running. Wound down, it's a spring to bounce on. And when Truffle smells something under the ground, it digs up a truffle, an old boot, a gold coin or a lost pixel.",
   "body": {
     "kind": "art",
     "art": [
-      ".EE.........EE.",
-      "EEEE.lllll.EEEE",
-      "EeeEPPPPPPPEeeE",
-      ".EePPPPPPPPPeE.",
-      ".PPPPPPPPPPPPP.",
-      ".PPPPPPPPPPPPP.",
-      "PPPPPPPPPPPPPPP",
-      "PPPPPsssssPPPPP",
-      "PBBSSSSSSSSSBBP",
-      "PPPSSNSSSNSSPPP",
-      "PPPSSNSSSNSSPPP",
-      ".PPPSSSSSSSPPP.",
-      ".pPPPPmmmPPPPp.",
-      "..ppppppppppp.."
+      "EE........EE",
+      "EeEllllllEeE",
+      ".EPPPPPPPPE.",
+      ".PPPPPPPPPP.",
+      "PPPPPPPPPPPP",
+      "PPPPssssPPPP",
+      "PBSNSSSSNSBP",
+      "PPSNSSSSNSPP",
+      ".PSSSSSSSSP.",
+      ".pPPPmmPPPp.",
+      "..pppppppp.."
     ],
     "palette": {
       "P": "#FBB7C2",
@@ -34,84 +32,131 @@
       "B": "#F58F9C",
       "T": "#E27A94",
       "U": "#7A5036",
-      "u": "#A5775A"
+      "u": "#A5775A",
+      "o": "#5E4742",
+      "v": "#D98296",
+      "V": "#46353A"
     },
     "main": "P",
     "paint": ["P", "l", "p", "E", "T", "legs"],
-    "eyes": { "style": "bead", "w": 2, "h": 3, "iris": "#2A1A1E", "white": "#FFFFFF", "at": [[3, 5], [10, 5]] },
-    "arms": { "style": "none", "row": 9 },
-    "legs": { "style": "block", "cols": [3, 10], "width": 2, "length": 2, "color": "#EC98A9", "foot": "#5E4742", "footRows": 1 },
-    "behind": [[13, 5, ["...TTT..", "..T...T.", "..T.T.T.", "TTT..T.."]]],
-    "head": { "cols": [3, 11], "top": 1 },
-    "clothesRow": 11,
-    "nose": [7, 9],
-    "mouths": [[7, 12]],
+    "eyes": { "style": "bead", "w": 2, "h": 3, "iris": "#2A1A1E", "white": "#FFFFFF", "at": [[2, 3], [8, 3]] },
+    "arms": { "style": "none", "row": 6 },
+    "legs": {
+      "style": "block",
+      "cols": [2, 7],
+      "width": 3,
+      "length": 2,
+      "art": ["ppp", "ooo"],
+      "sideArt": [["pp.", "oo."], ["vv.", "VV."], ["pp.", "oo."], ["vv.", "VV."]]
+    },
+    "behind": [[11, 3, ["..T.", ".T.T", "TTT."]]],
+    "head": { "cols": [2, 9], "top": 1 },
+    "clothesRow": 9,
+    "nose": [6, 7],
+    "mouths": [[6, 9]],
     "variants": {
       "bare": { "behind": [] },
-      "tailhalf": { "behind": [[13, 5, ["........", "....TT..", "TT.T..T.", ".TT....T"]]] },
-      "tailout": { "behind": [[13, 5, ["........", "........", ".......T", "TTTTTTT."]]] },
+      "tailhalf": {
+        "behind": [
+          [
+            11,
+            4,
+            [
+              "T.TT..",
+              ".T..T."
+            ]
+          ]
+        ]
+      },
+      "tailout": {
+        "behind": [
+          [
+            11,
+            4,
+            [
+              ".....T",
+              "TTTTT."
+            ]
+          ]
+        ]
+      },
       "muddy": {
         "art": [
-          ".EE.........EE.",
-          "EEEE.lllll.EEUE",
-          "EeeEPPPPPPPEUUE",
-          ".EePPPPPPPPPUu.",
-          ".PPPPPPPPPPPPP.",
-          ".UPPPPPPPPPPPP.",
-          "UuUPPPPPPPPPPPU",
-          "UUPPPsssssPPPUU",
-          "UUBSSSSSSSSSBUU",
-          "UUPSSNSSSNSUUuU",
-          "UuUSSNSSSNSSUUU",
-          ".UUUSSUUSSSUUU.",
-          ".UUuUUmmmUUUuU.",
-          "..UUUUUUUUUUU.."
+          "EE........EE",
+          "EeEllllllEUE",
+          ".EPPPPPPPPu.",
+          ".UPPPPPPPPP.",
+          "UuPPPPPPPPPU",
+          "UUUPssssPPUU",
+          "UBSNSSSSNSBu",
+          "UuSNSSSSNSUU",
+          ".UUSSUUSSuU.",
+          ".UuUUmmUUUU.",
+          "..UUUUUUUU.."
         ]
       }
     },
     "side": {
       "art": [
-        ".............EEE.......",
-        "....lllllll.EeeEllP....",
-        "..lPPPPPPPPPEeeEPPPP...",
-        ".lPPPPPPPPPPPEeEPPPPP..",
-        ".PPPPPPPPPPPPPEPPPPPP..",
-        "PPPPPPPPPPPPPPPPPPPPss.",
-        "PPPPPPPPPPPPPPPPPPPPSSN",
-        "PPPPPPPPPPPPPPPPBBPPSSS",
-        "PPPPPPPPPPPPPPPPPPPPSS.",
-        ".PPPPPPPPPPPPPPPPPmm...",
-        ".PPPPPPPPPPPPPPPpp.....",
-        "..PPPPPPPPPPPPPp.......",
-        "...pppppppppppp........"
+        ".........EE.....",
+        "..llllllEeEllP..",
+        ".lPPPPPPEeEPPPP.",
+        "lPPPPPPPPEPPPPP.",
+        "PPPPPPPPPPPPPPss",
+        "PPPPPPPPPPPPPSSN",
+        "PPPPPPPPPPPBPSSS",
+        "PPPPPPPPPPPPPmm.",
+        ".PPPPPPPPPPPpp..",
+        ".ppppppppppp...."
       ],
-      "eyes": [[17, 4]],
-      "legs": [3, 12],
-      "head": { "cols": [12, 19], "top": 1 },
-      "back": { "col": 1, "rows": [2, 10] },
-      "nose": [22, 6],
-      "mouths": [[19, 9]],
-      "neck": { "head": [[12, 22, 9]], "pivot": [13, 2], "turn": 30, "drop": 2 },
-      "tail": { "at": [-2, 6], "angle": 0, "art": ["..TTT...", ".T...T..", ".T.T.T..", "..T..TTT"] },
+      "eyes": [[12, 2]],
+      "legs": [1, 4, 7, 10],
+      "head": { "cols": [8, 13], "top": 1 },
+      "back": { "col": 1, "rows": [1, 8] },
+      "nose": [15, 5],
+      "mouths": [[13, 7]],
+      "neck": { "head": [[8, 15, 7]], "pivot": [9, 1], "turn": 30, "drop": 1 },
+      "tail": {
+        "at": [-2, 5],
+        "angle": 0,
+        "art": [
+          "...T..",
+          "..T.T.",
+          "...TTT"
+        ]
+      },
       "variants": {
         "bare": { "tail": false },
-        "tailhalf": { "tail": { "art": ["........", "..TT....", ".T..T.TT", "T....TT."] } },
-        "tailout": { "tail": { "art": ["........", "........", "T.......", ".TTTTTTT"] } },
+        "tailhalf": {
+          "tail": {
+            "art": [
+              "......",
+              "..TT.T",
+              ".T..T."
+            ]
+          }
+        },
+        "tailout": {
+          "tail": {
+            "art": [
+              "......",
+              "T.....",
+              ".TTTTT"
+            ]
+          }
+        },
         "muddy": {
           "art": [
-            ".............EEE.......",
-            "....lUUllll.EeeEllP....",
-            "..lPUuUPPPPPEeeEPPPP...",
-            ".lPPPUPPPPPPPEeEPPPPP..",
-            ".PPPPPPPPUUPPPEPPPPPP..",
-            "PPUPPPPPUuUUPPPPPPPPss.",
-            "UUUPPPPPPUUPPPPPPPPPSSN",
-            "UuUUPPUPPPPPPUPPBBPPSSS",
-            "UUUUUUUUPPPUUUUPPUPPSS.",
-            ".UUUUUuUUUUUUUuUUUmm...",
-            ".UUuUUUUUUuUUUUUUU.....",
-            "..UUUUUUUUUUUUUU.......",
-            "...UUUUUUUUUUUU........"
+            ".........EE.....",
+            "..lUUlllEeEllP..",
+            ".lUuUPPPEeEPPPP.",
+            "lPPUPPUUPEPPPPP.",
+            "UPPPPPUuUPPPPPss",
+            "UUUPPPPUPPUPPSSN",
+            "UuUUPUPPPUUBPSSS",
+            "UUUUUUUUUUuUPmm.",
+            ".UUuUUUuUUUUUU..",
+            ".UUUUUUUUUUU...."
           ]
         }
       }
@@ -147,26 +192,23 @@
         "Q": "#9DB9E6",
         "G": "#F6C644",
         "g": "#C78A1F",
-        "W": "#FFF3B8"
+        "W": "#FFF3B8",
+        "v": "#B9BEDA",
+        "o": "#5F86C9",
+        "V": "#40609F"
       },
       "extra": {
         "front": [
-          [6, -2, [".GG.", "GWGg"]],
-          [5, 1, ["qqqqq"]],
-          [2, 11, ["Q."]],
-          [1, 10, ["QqQ"]],
-          [2, 9, ["Q"]],
-          [12, 11, ["Q"]],
-          [11, 10, [".qQ"]],
-          [12, 9, ["Q"]]
+          [4, -2, [".GG.", "GWGg"]],
+          [4, 1, ["qqqq"]],
+          [1, 9, ["Qq"]],
+          [9, 9, ["qQ"]],
+          [2, 10, ["Q"]],
+          [9, 10, ["Q"]],
+          [1, 3, ["Q"]],
+          [10, 3, ["Q"]]
         ],
-        "side": [
-          [6, -1, [".GG.", "GWGg"]],
-          [5, 1, ["qqqqq"]],
-          [7, 4, [".Q.", "QqQ", ".Q."]],
-          [3, 7, [".Q.", "QqQ", ".Q."]],
-          [10, 8, [".Q.", "QqQ", ".Q."]]
-        ]
+        "side": [[4, -1, [".GG.", "GWGg"]], [4, 1, ["qqqq"]], [2, 3, [".Q.", "QqQ", ".Q."]], [7, 5, [".Q.", "QqQ", ".Q."]]]
       }
     },
     "oldspot": {
@@ -183,11 +225,12 @@
         "m": "#C2707A",
         "T": "#E79A98",
         "legs": "#E9B7AC",
-        "q": "#4E4348"
+        "q": "#4E4348",
+        "v": "#D79F95"
       },
       "extra": {
-        "front": [[9, 2, ["qq.", "qqq", ".q."]], [1, 10, [".q", "qq"]], [10, 12, ["qq"]]],
-        "side": [[4, 2, [".qq.", "qqqq", ".qq."]], [9, 6, [".qq", "qqq", "qq."]], [2, 8, ["qq", "qq"]], [15, 9, ["qq"]]]
+        "front": [[7, 1, ["qq.", "qqq", ".q."]], [0, 6, ["q.", "qq", ".q"]], [8, 9, ["qq"]]],
+        "side": [[3, 2, [".qq.", "qqqq", ".qq."]], [7, 5, [".qq", "qq."]], [1, 6, ["qq", ".q"]], [11, 8, ["q"]]]
       }
     },
     "mangalica": {
@@ -206,18 +249,22 @@
         "legs": "#8A6A5E",
         "B": "#E89A7C",
         "q": "#C6984F",
-        "Q": "#F6DEA2"
+        "Q": "#F6DEA2",
+        "v": "#735549"
       },
       "extra": {
-        "front": [[4, 0, [".Q.Q.Q."]], [5, 2, ["q.Q.q"]], [4, 3, ["q.q.q.q"]], [1, 9, ["q.", ".q", "q."]], [12, 9, [".q", "q.", ".q"]]],
-        "side": [
-          [4, 0, [".Q.Q.Q."]],
-          [3, 2, ["q.Qq.Qq."]],
-          [2, 4, [".qQ.qQ.qQ"]],
-          [1, 6, ["qQ.qQ.qQ.qQ.q"]],
-          [2, 8, [".qQ.qQ.qQ.q"]],
-          [3, 10, ["qQ.qQ.qQ."]]
-        ]
+        "front": [
+          [3, 0, ["Q.QQ.Q"]],
+          [3, 2, ["q.QQ.q"]],
+          [4, 3, ["q..q"]],
+          [0, 6, ["q"]],
+          [11, 6, ["q"]],
+          [1, 8, ["q"]],
+          [10, 8, ["q"]],
+          [2, 9, ["Q"]],
+          [9, 9, ["Q"]]
+        ],
+        "side": [[2, 0, ["Q.Q.Q."]], [2, 2, ["q.Qq.Q"]], [1, 4, ["qQ.qQ.qQ"]], [0, 6, ["qQ.qQ.qQ.q"]], [2, 8, ["Q.qQ.qQ.q"]]]
       }
     }
   }

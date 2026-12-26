@@ -51,7 +51,7 @@ export async function callFriend([own, visitor]) {
 }
 
 export default {
-  label: 'Calls a friend',
+  label: 'Calls friend',
   partners: ['discord'],
   async idle(g) {
     const me = g.me;

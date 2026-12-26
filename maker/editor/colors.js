@@ -2,9 +2,24 @@
 // somebody types into the field, and a word for each (for a screen reader and the hints).
 //   hsv: [hue 0-360, how strong 0-1, how light 0-1]
 
-// Bit's blue in the middle, and what a figure needs around it: dark and light for eyes, a few strong colors, skin and wood.
-export const STARTER = ['#1b2a40', '#ffffff', '#c5ced8', '#77838f', '#e5484d', '#f58f3c', '#ffd34e', '#96d35f',
-  '#2f9e5b', '#27b8a9', '#3db4f5', '#2f6fd6', '#8a5cd6', '#ff8fb8', '#f6c8a4', '#8b5a2b'];
+// Bit's blue first, since a new drawing begins with it, so it's in sight also where only some fit. Then what a figure
+// needs: dark and light for eyes, a few strong colors, skin and wood.
+export const STARTER = ['#3db4f5', '#1b2a40', '#ffffff', '#c5ced8', '#77838f', '#e5484d', '#f58f3c', '#ffd34e', '#96d35f',
+  '#2f9e5b', '#27b8a9', '#2f6fd6', '#8a5cd6', '#ff8fb8', '#f6c8a4', '#8b5a2b'];
+
+// The colors that stand before the starter palette: places(own, mixed) with [[letter, color]] of the drawing and the ones
+// somebody mixed. Asked again and again, each stays where it was, a new one comes last, and a letter's new color takes the
+// place of its old one.
+export function keepPlaces() {
+  let front = [], had = new Map();
+  return (own, mixed) => {
+    const all = [...own.map(([, color]) => color), ...mixed].filter(color => !STARTER.includes(color));
+    const instead = new Map(own.map(([letter, color]) => [had.get(letter), color]).filter(([old]) => !all.includes(old)));
+    front = [...new Set([...front.map(color => instead.get(color) ?? color), ...all])].filter(color => all.includes(color));
+    had = new Map(own);
+    return front;
+  };
+}
 
 const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const hexOf = rgb => `#${rgb.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;

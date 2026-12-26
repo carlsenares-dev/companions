@@ -14,7 +14,7 @@ const SPEED = 38;                     // its pixels per second
 const LEAP = 6;                       // how high it leaps out of the stream (its pixels)
 
 export default {
-  label: 'Swims along a stream of water',
+  label: 'Water slide',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

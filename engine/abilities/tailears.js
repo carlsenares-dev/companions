@@ -19,7 +19,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
 import { drawCopy } from './superposition.js';
-import { topOf, onFours } from './bluedye.js';
+import { topOf, undyed, onFours } from './bluedye.js';
 import { tailHand, goes, waves, goesHome, homeOf, crownOf, RISE } from './tailhand.js';
 
 const AGAIN = 4 * 60000;         // with a friend at most once in this long (ms), at normal activity
@@ -54,14 +54,14 @@ function pictureProp(me, F) {
   const w = Math.round(wide(me) + wide(F) + 8), h = Math.round(Math.max(tall(me), tall(F) + 5) + 4), xm = -side * (wide(F) + 2) / 2, xf = side * (wide(me) + 2) / 2;
   const pic = { kind: 'picture', owner: me, up: 0, alpha: 1, drawFront(now) {
     if (!F.shapes) return;
-    const ctx = env.ctx, X = Math.round((me.x + F.x) / 2), Y = Math.round(Math.max((h + 6) * u, me.y - 25 * me.s - (1 - pic.up) * 5 * me.s)), L = Math.round(X - w * u / 2), T = Y - h * u;
+    const ctx = env.ctx, X = Math.round((me.x + F.x) / 2), Y = Math.round(Math.max((h + 6) * u, me.y - 22 * me.s - (1 - pic.up) * 5 * me.s)), L = Math.round(X - w * u / 2), T = Y - h * u;
     ctx.save();
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(L - 2 * u, T - 2 * u, (w + 4) * u, (h + 6) * u);
     ctx.fillStyle = '#F3CF7A'; ctx.fillRect(L, T, w * u, h * u);
     ctx.fillStyle = '#E3B65A'; ctx.fillRect(L, Y - 2 * u, w * u, 2 * u);
     ctx.beginPath(); ctx.rect(L, T, w * u, h * u); ctx.clip();
     // The two fingers, behind the friend.
-    ctx.fillStyle = me.look.dyeOver ? me.look.dyeOver.own.color('@H', 0, 0, now) : me.look.color('@H', 0, 0, now);
+    ctx.fillStyle = undyed(me).color('@H', 0, 0, now);
     const fx0 = Math.round(X + xf * u), top = Math.round(Y - u - tall(F) * u);
     for (const c of [-3, 1]) ctx.fillRect(fx0 + c * u, top - 4 * u, 2 * u, 6 * u);
     const still = { eyes: 'closed', blink: false, legs: 'stand', armL: 'side', armR: 'side' };
@@ -97,7 +97,7 @@ async function together([g, fF]) {
     await goes(g, hand, behind(F), 260);
     p.eyes = 'closed'; F.pose.eyes = 'closed';
     await waves(g, hand, 2, 0.12, 240);
-    flash(me, (me.x + F.x) / 2, me.y - 9 * s);
+    flash(me, (me.x + F.x) / 2, me.y - 8 * s);
     await wait(420, g);
     p.eyes = 'center'; F.pose.eyes = 'center'; p.variant = null;
     goesHome(g, hand, 420).catch(() => {});
@@ -158,7 +158,7 @@ async function alone(g) {
     onFours(me);
     hand = tailHand(me);
     p.variant = 'smile';
-    fx.star(me.x - 9 * s, me.y - 17 * s, 460);
+    fx.star(me.x - 8 * s, me.y - 15 * s, 460);
     await wait(500, g);
     for (const eyes of ['up', 'right']) {
       await goes(g, hand, under, 360, { look: 'two' });
@@ -182,10 +182,10 @@ async function alone(g) {
     await waves(g, hand, 2, 0.2, 260);
     // It boops him on the nose.
     hand.front = true;
-    await goes(g, hand, () => ({ x: me.x + 9 * s, y: me.y - 9 * s }), 420, { look: 'point', rot: -Math.PI / 2, arc: 4 });
-    await goes(g, hand, () => ({ x: me.x + 6.5 * s, y: me.y - 9.5 * s }), 110);
+    await goes(g, hand, () => ({ x: me.x + 8 * s, y: me.y - 8 * s }), 420, { look: 'point', rot: -Math.PI / 2, arc: 4 });
+    await goes(g, hand, () => ({ x: me.x + 5.5 * s, y: me.y - 8.5 * s }), 110);
     p.eyes = 'closed'; pulse(me, 'squash');
-    fx.heart(me.x, me.y - 19 * s, s);
+    fx.heart(me.x, me.y - 17 * s, s);
     await wait(260, g);
     p.variant = 'smile';
     await goesHome(g, hand, 460);
@@ -199,7 +199,7 @@ async function alone(g) {
 export const cheese = tokens => (tokens.length > 1 ? together(tokens) : alone(tokens[0]));
 
 export default {
-  label: 'His tail makes ears behind heads',
+  label: 'Bunny ears',
   async idle(g) {
     const me = g.me;
     standHere(me);

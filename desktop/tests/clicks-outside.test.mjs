@@ -75,7 +75,7 @@ const bridge = `
   const calls = window.calls = [];
   window.__TAURI__ = { core: { Channel: class {}, invoke: async (command, args = {}) => {
     if (command === 'attach') {
-      return { companions: ['bit'], made: { rev: 0, files: [] }, width: 1200, height: 800,
+      return { page: 1, stretch: 0, companions: ['bit'], made: { rev: 0, files: [] }, width: 1200, height: 800,
         debug: { log: true, freeze: true, awake: true }, store: { language: 'en' }, power: 'mains', paused: false };
     }
     calls.push({ command, args: structuredClone(args) });
@@ -86,7 +86,7 @@ const bridge = `
 const webPage = `<!doctype html><meta charset="utf-8"><title>Click through two plates</title>
 <style>body{margin:0} #under{position:fixed;inset:0;width:100%;height:100%;border:0}
 #ledge{position:absolute;top:570px;left:120px;width:960px;height:20px;background:#ddd;pointer-events:none}</style>
-<button id="under" data-companions-ignore>Page underneath</button><div id="ledge" data-companions-surface></div>`;
+<div id="under" data-companions-ignore>Page underneath</div><div id="ledge" data-companions-surface></div>`;
 
 async function open(t, browser, url, inject, ready) {
   const page = await openTarget(browser.cdp);
@@ -118,7 +118,6 @@ async function open(t, browser, url, inject, ready) {
 
 const inside = (r, p) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 const fields = ['asleep', 'free', 'height', 'id', 'onHold', 'width', 'x', 'y'];
-const regionSignature = list => list.map(r => [r.id, r.x, r.y, r.width, r.height].join(',')).sort().join('/');
 const desktopReady = 'window.advance && advance(1).then(() => !!window.__companions)';
 
 test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, async t => {
@@ -139,7 +138,7 @@ test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, a
     rewrite: pathname => pathname === '/web/test/source.html' ? webPage : null });
   browser = await launchBrowser();
 
-  await t.test('the desktop page sends a flat list, stays quiet at rest, and reports a move', async t => {
+  await t.test('the desktop page sends a flat list, says the same one again at rest, and reports a move', async t => {
     const p = await open(t, browser, server.base + '/app/overlay.html', fixture + bridge, desktopReady);
     await p.evaluate(`window.rt = __companions.runtime;
       window.sent = () => calls.filter(c => c.command === 'set_hit_regions').map(c => c.args.regions);
@@ -156,31 +155,32 @@ test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, a
     const still = await p.evaluate(`(async () => {
       const before = sent().length, frames = drawn;
       await advance(600);
-      return { reports: sent().length - before, frames: drawn - frames };
+      const reports = sent().slice(before - 1).map(list => JSON.stringify(list));
+      return { reports: reports.length - 1, different: new Set(reports).size, frames: drawn - frames };
     })()`);
     assert.ok(still.frames > 40, `the page drew only ${still.frames} frames across 20 seconds of rest`);
     const moving = await p.evaluate(`(async () => {
       const me = rt.inspect.all.bit;
       const before = sent().length, frames = drawn;
       Object.assign(me, { anchor: null, moving: true });
-      for (let i = 0; i < 6; i++) { me.x += 8; await advance(4); }
+      const step = me.x < innerWidth / 2 ? 8 : -8;             // (toward the middle: both plates stay on the canvas)
+      for (let i = 0; i < 6; i++) { me.x += step; await advance(4); }
       return { reports: sent().length - before, frames: drawn - frames };
     })()`);
     assert.ok(moving.reports >= 2, JSON.stringify(moving));
     const moved = await p.evaluate(`samplePlate(document.querySelector('#stage'))`);
     const all = await p.evaluate('sent()');
     assert.ok(all.at(-1).some(r => inside(r, moved.left)) && all.at(-1).every(r => !inside(r, at.left)));
-    const signatures = all.map(regionSignature);
-    assert.ok(signatures.every((value, i) => !i || value !== signatures[i - 1]), 'successive reports differ');
     t.diagnostic(`desktop reports over ${still.frames} resting frames: ${still.reports}, over ${moving.frames} moving frames: ${moving.reports}`);
-    assert.equal(still.reports, 0, 'resting companion sends nothing');
+    assert.equal(still.different, 1, 'a resting companion has nothing new to say');
+    assert.ok(still.reports >= 19 && still.reports <= 35, `${still.reports} times in 20 seconds that it still stands`);
   });
 
   await t.test('the desktop bridge keeps capture after the parts have moved', async t => {
     const p = await open(t, browser, server.base + '/app/overlay.html', fixture + bridge, desktopReady);
     await p.evaluate('advance(120)');
     const { left, hole } = await p.evaluate(`samplePlate(document.querySelector('#stage'))`);
-    const captures = `calls.filter(c => c.command === 'set_capture').map(c => c.args)`;
+    const captures = `calls.filter(c => c.command === 'set_capture').map(({ args: { active, companion } }) => ({ active, companion }))`;
     await p.mouse('mousePressed', hole, 1);
     await p.mouse('mouseReleased', hole);
     assert.deepEqual(await p.evaluate(captures), []);
@@ -194,7 +194,7 @@ test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, a
     assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'bit' }]);
     await p.mouse('mouseReleased', away);
     await p.until(`${captures}.length === 2`);
-    assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'bit' }, { active: false, companion: null }]);
+    assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'bit' }, { active: false, companion: 'bit' }]);
   });
 
   await t.test('the website exposes the old fields and sends a click in the hole to the page', async t => {

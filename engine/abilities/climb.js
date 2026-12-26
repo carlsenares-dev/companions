@@ -27,7 +27,7 @@ import { setShape, spotPoint } from '../companion.js';
 import { linePx } from '../pixels.js';
 import * as fx from '../particles.js';
 import { surfaceBelow, windowList, visibleOn, showsAt, discoverLedges, floorY, FLOOR } from '../world.js';
-import { travelTo, walkOn, baseOf, fallDown, upInstead } from '../travel.js';
+import { travelTo, walkOn, baseOf, fallDown, groundFor, upInstead } from '../travel.js';
 
 const SILK = '#E2E2E2';
 const SPEED = 14;                  // companion pixels a second, a little faster than walking
@@ -103,7 +103,7 @@ export function wallUp(me, from, target) {
   const near = me.x <= box.l ? 1 : me.x >= box.r ? -1 : me.x - box.l < box.r - me.x ? 1 : -1;
   for (const face of [near, -near]) {
     const x = face > 0 ? box.l : box.r, foot = x - face * half, over = x + face * half;
-    if (foot < cg.x1 || foot > cg.x2 || !visibleOn(from, foot, cg.y, s)) continue;
+    if (foot < cg.x1 || foot > cg.x2 || !visibleOn(from, foot, cg.y, s, undefined, { side: face > 0 ? 'R' : 'L', x })) continue;
     let shows = showsAt(target, x + face, box.t + 1);
     for (let y = Math.min(box.b, cg.y) - 1; shows && y > box.t; y -= 4) shows = showsAt(target, x + face, y);
     const top = shows && topOf(target, box, over);
@@ -174,9 +174,9 @@ async function letDown({ face }, spot, g, from, how = {}) {
   if (!anchor) return null;
   const hang = anchor.x + face * (bh / 2 + 1) * s;
   const drift = tg && tg.y > anchor.y ? clamp(hang, tg.x1 + 6 * s, tg.x2 - 6 * s) : hang;
-  let below = surfaceBelow(drift, anchor.y + 2);
+  let below = groundFor(me, drift, anchor.y + 2);
   const x = below.ledge.id === baseOf(spot).id ? drift : hang;
-  if (x !== drift) below = surfaceBelow(hang, anchor.y + 2);
+  if (x !== drift) below = groundFor(me, hang, anchor.y + 2);
   // The thread runs from the edge to its back end; it goes down as the thread pays out. It holds
   // only while the edge stays put.
   const held = () => { const a = edge(); return a && Math.abs(a.x - anchor.x) < 1 && Math.abs(a.y - anchor.y) < 1 ? anchor : null; };

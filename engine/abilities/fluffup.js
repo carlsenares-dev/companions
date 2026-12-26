@@ -23,21 +23,21 @@ async function shake(g, ms = 420) {
 // A coo, in one of the colors of her neck.
 function coo(me) {
   const color = me.look.color('@' + NECK[Math.floor(rand(0, NECK.length))], 0, 0, clockNow());
-  fx.emit({ kind: 'sprite', art: NOTE.map(([c, r]) => [c, r, color]), x: me.x + 7 * me.s, y: me.y - 14 * me.s, vx: 2.5 * me.s, vy: -4 * me.s, life: 1700, scale: Math.max(1, Math.round(me.s * 0.55)), wobble: true });
+  fx.emit({ kind: 'sprite', art: NOTE.map(([c, r]) => [c, r, color]), x: me.x + 6 * me.s, y: me.y - 11 * me.s, vx: 2.5 * me.s, vy: -4 * me.s, life: 1700, scale: Math.max(1, Math.round(me.s * 0.55)), wobble: true });
 }
 
 export default {
-  label: 'Sleeps as a ball of feathers',
+  label: 'Feather ball',
   sleep: {
     // A coo instead of every other z.
-    zeds(me) { me.coos = !me.coos; if (me.coos) { coo(me); return false; } return { x: me.x + 6 * me.s, y: me.y - 15 * me.s }; },
+    zeds(me) { me.coos = !me.coos; if (me.coos) { coo(me); return false; } return { x: me.x + 5 * me.s, y: me.y - 12 * me.s }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       setShape(me, 'normal', 'front');
       p.eyes = 'closed';
       await wait(220, g);
       await shake(g);
-      feather(me, me.x + 5 * me.s, me.y - 12 * me.s);
+      feather(me, me.x + 4 * me.s, me.y - 9 * me.s);
       p.variant = 'fluff';
       me.target = { ...ball(me), view: 'front', face: me.face };
       me.shape = { ...ball(me) };
@@ -52,7 +52,7 @@ export default {
       me.rot = 0;
       p.eyes = 'closed';
       await shake(g, 520);
-      feather(me, me.x - 6 * me.s, me.y - 11 * me.s);
+      feather(me, me.x - 5 * me.s, me.y - 9 * me.s);
       p.variant = null;
       setShape(me, 'normal', 'front');
       me.shape = { ...me.shapes.normal };

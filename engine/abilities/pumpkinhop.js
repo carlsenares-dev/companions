@@ -10,10 +10,10 @@ import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 import { jump, turnTo } from './jump.js';
 
-const STEP = 6;                  // its pixels per hop
+const STEP = 5;                  // its pixels per hop
 const AIR = 330;                 // ms in the air per hop
 const GROUND = 120;              // ms on the ground between hops
-const HEIGHT = 2.5;              // how high it bounces, its pixels
+const HEIGHT = 2;                // how high it bounces, its pixels
 const TIP = 0.12;                // how far it tips forward in the air (radians)
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
@@ -27,7 +27,7 @@ export async function rock(g, dir, amount = 0.1, ms = 260) {
 }
 
 export default {
-  label: 'Hops along',
+  label: 'Hops',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();
@@ -56,7 +56,7 @@ export default {
         }
         // Thump: a puff of dust behind it, and it rocks back upright.
         me.jump = 0; p.armR = 'side';
-        fx.burst(me.x - dir * 4 * me.s, me.y - me.s, me.s, DUST, 3, 3, 0, 240);
+        fx.burst(me.x - dir * 3 * me.s, me.y - me.s, me.s, DUST, 3, 3, 0, 240);
         await animate(GROUND / quick, g, t => { me.rot = -dir * 0.05 * Math.sin(t * Math.PI); });
       }
     } finally {

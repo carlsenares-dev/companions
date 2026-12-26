@@ -13,7 +13,7 @@ import { dollsOf, score, PIP, SPOT, tallOf } from './dolls.js';
 import { sideForRow, knocked, allUp, allDown } from './nestopen.js';
 
 export default {
-  label: 'The small ones play while it looks away',
+  label: 'Secret games',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);
@@ -69,8 +69,8 @@ export default {
       // Off with them, and this time it's back at once.
       await offIt(120);
       two.eyes = pip.eyes = 'closed';
-      const lies = side * (SPOT[1] + 2), flat = side * (SPOT[1] - 6), half = side * Math.PI / 2;
-      await score(g, [set.leap(2, 0, lies, -11 - tallOf(2), { high: 5, ms: 400, spin: side * Math.PI }), set.leap(PIP, 60, lies, -11 - tallOf(2) - tallOf(PIP), { high: 6, ms: 460, spin: side * Math.PI * 3 }),
+      const lies = side * (SPOT[1] + 1), flat = side * (SPOT[1] - 5), half = side * Math.PI / 2;
+      await score(g, [set.leap(2, 0, lies, -9 - tallOf(2), { high: 5, ms: 400, spin: side * Math.PI }), set.leap(PIP, 60, lies, -9 - tallOf(2) - tallOf(PIP), { high: 6, ms: 460, spin: side * Math.PI * 3 }),
         [40, 260, u => { one.rot = half * u * u; one.x = x + (flat - x) * u; one.y = -5 * Math.sin(u * Math.PI / 2); }]]);
       // One lies on its side, on that one stands the next on its head, and on that one Pip, upside down, too.
       await caught(1300, 700);

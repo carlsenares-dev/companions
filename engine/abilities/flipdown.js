@@ -52,8 +52,8 @@ export async function flipLeap(g, target, { toScale = g.me.s, over = null, flips
   // Ta-da!
   setShape(me, 'normal', 'front');
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' });
-  fx.star(me.x - 8 * me.s, me.y - 13 * me.s, 420);
-  fx.star(me.x + 8 * me.s, me.y - 15 * me.s, 480);
+  fx.star(me.x - 7 * me.s, me.y - 11 * me.s, 420);
+  fx.star(me.x + 7 * me.s, me.y - 13 * me.s, 480);
   await wait(420, g);
   Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
   return true;
@@ -82,7 +82,7 @@ export async function leapTo(spot, g, from) {
 }
 
 export default {
-  label: 'Somersaults down',
+  label: 'Flips down',
   down: true,
   travel: leapTo,
 };

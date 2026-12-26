@@ -38,12 +38,12 @@ function wallProp(me, x, y, s) {
 // The firewall: up it comes in front of the pest (under the other, in a duel), flames along its top;
 // the pest runs into it, bonk, and is singed.
 const firewall = {
-  label: 'A little firewall',
+  label: 'Firewall',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 30 * s, 600);
+    await miteTo(g, mite, me.x + dir * 28 * s, 600);
     const ms = mite.s, foe = mite.foe, x0 = foe ? mite.x : mite.x - dir * 4 * ms, y0 = mite.y;
     const wall = wallProp(me, () => x0, () => y0, ms);
     const restore = lightUp(me, 260);
@@ -82,12 +82,12 @@ const firewall = {
 
 // Dropped: a red cross pops up over the pest, and it sinks away and is gone.
 const drop = {
-  label: 'Drops it',
+  label: 'Red X',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     turn(me, 0);
     p.eyes = dir > 0 ? 'right' : 'left';
-    await miteTo(g, mite, me.x + dir * 26 * s, 600);
+    await miteTo(g, mite, me.x + dir * 24 * s, 600);
     const mark = { kind: 'dropMark', owner: me, k: 0, drawFront() {
       const at = overHead(mite, mite.s);
       drawPill(env.ctx, { x: at.x, y: at.y, u: unitOf(s), color: RED, icon: 'cross', k: mark.k });
@@ -133,7 +133,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'A firewall, or dropped',
+  label: 'Network attacks',
   range: 'far',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

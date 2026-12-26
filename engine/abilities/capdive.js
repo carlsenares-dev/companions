@@ -9,7 +9,7 @@ import { goalOrShow } from '../travel.js';
 import * as fx from '../particles.js';
 import { under, sunkBy, goUnder, peek, comeUp, UNDER } from './capgone.js';
 
-const CAP = 7;                   // rows of his cap
+const CAP = 6;                   // rows of his cap
 const EARTH = ['#8A5A32', '#6A4122', '#B98A5A'];
 
 function crumbs(me, n) {
@@ -29,7 +29,7 @@ async function screw(g, from, to, ms) {
 }
 
 export default {
-  label: 'Goes through the ground under his cap',
+  label: 'Cap dive',
   async travel(spot, g) {
     const me = g.me;
     let end = spotPoint(me, spot);

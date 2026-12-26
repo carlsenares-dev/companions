@@ -46,12 +46,12 @@ export const FULL = JSON.parse(JSON.stringify({
       right: { row: 4, at: 2, width: 3, length: 4, sleeve: 1, color: '#101010', hand: '#8C5063', rest: 0.2 }, side: { row: 4, at: 1, width: 3, length: 4, sleeve: 1, color: '#101010', hand: '#8C5063', rest: 'forward' } },
     legs: { style: 'block', cols: [1, 6], width: 3, length: 3, color: '#8C5063', foot: '#101010', footRows: 1, art: art(3, 3), sideArt: art(3, 3, 'b'), splay: { hip: 8, reach: [-4, 4] }, give: 1 },
     side: {
-      art: art(10, 10), eyes: [[7, 3]], eye: { w: 1, h: 2, white: '#FFFFFF', iris: '@b', look: 'out' }, legs: [2, 6], armRow: 5, armCol: 4, clothesRow: 5, head: HEAD, hat: { head: HEAD }, neck: NECK,
+      art: art(10, 10), eyes: [[7, 3]], eye: { w: 1, h: 2, white: '#FFFFFF', iris: '@b', look: 'out' }, legs: [2, 6], armRow: 5, armCol: 4, clothesRow: 5, mouths: [[6.5, 6]], head: HEAD, hat: { head: HEAD }, neck: NECK,
       splay: { hip: 8, reach: [-3, 3] }, back: { col: 1, rows: [3, 8] }, behind: PATCH, sized: { '11x9': { art: art(11, 9), eyes: [[7, 3]] } }, variants: { flap: SIDE_LOOK, duck: { art: art(12, 6) } },
       tail: { at: [0, 6.5], art: ['KK', 'KK', 'Kw'], angle: 120, tip: { art: ['ww'], angle: -30 } }, hanging: { parts: [{ at: [4, 7], art: ['wK', 'K.'] }] },
       left: { art: art(10, 10, 'w'), behind: PATCH, arm: art(3, 4, 'w'), leg: art(3, 3, 'w'), hanging: { parts: [] }, sized: { '11x9': { art: art(11, 9, 'w'), eyes: [[7, 3]] } }, variants: { flap: SIDE_LOOK } },
     },
-    head: HEAD, neck: NECK, clothesRow: 5, variants: { flap: LOOK, duck: { art: art(12, 6) } }, sized: { '11x9': { art: art(11, 9), eyes: [[2, 3], [7, 3]] } }, behind: PATCH,
+    head: HEAD, neck: NECK, clothesRow: 5, mouths: [[4.5, 6]], variants: { flap: LOOK, duck: { art: art(12, 6) } }, sized: { '11x9': { art: art(11, 9), eyes: [[2, 3], [7, 3]] } }, behind: PATCH,
     cycle: { variants: ['', 'flap'], every: 200, under: ['duck'] }, hat: { letters: ['y'], head: HEAD }, dress: ['K'], overHat: ['w'], reads: ['Kw', 'yb'],
     hands: { at: [5, 5], letter: 'b', hour: 2, minute: 3.5 }, flicker: { every: 120, frames: [{}, { w: 'y' }] }, blink: { letter: 'w', off: 'K', period: 600 },
     fit: 'careful', hanging: { parts: [{ at: [1, 6], art: ['KK', 'Kw', '.w'] }, { at: [7, 7], art: ['K', 'w'] }], turn: 12, every: 1800 },
@@ -68,14 +68,15 @@ export const FULL = JSON.parse(JSON.stringify({
 }));                                      // (each part its own, so changing one changes no other)
 
 // The same with animations of its own (plays.js), and the looks that are their pictures.
-export const WALK = 'my-walk00000001', DANCE = 'my-dance0000001', BITE = 'my-bite00000001';
+export const WALK = 'my-walk00000001', DANCE = 'my-dance0000001', BITE = 'my-bite00000001', SWAY = 'my-sway00000001';
 const picture = (w, h, more) => ({ art: art(w, h), arms: false, legs: [], hanging: false, ...more });
 const PLAYS = [
   { id: WALK, label: 'Long steps', as: 'walk', view: 'side', stride: 4.5, steps: [[`${WALK}-0`, 80], [`${WALK}-1`, 5000]] },
   { id: DANCE, label: 'Wing dance', as: 'idle', view: 'front', back: true, times: 3, steps: [[`${DANCE}-0`, 130], [`${DANCE}-1`, 200], [`${DANCE}-0`, 130]] },
   { id: BITE, label: 'Bite', as: 'attack', view: 'side', hit: 1, steps: [[`${BITE}-0`, 100], [`${BITE}-1`, 100]] },
+  { id: SWAY, label: 'Sway', as: 'dance', view: 'front', back: true, steps: [[`${SWAY}-0`, 250], [`${SWAY}-1`, 300], [`${SWAY}-0`, 250]] },
 ];
-const FRONT_PICTURES = { [`${DANCE}-0`]: picture(12, 11), [`${DANCE}-1`]: picture(12, 11, { eyes: [[2, 3], [7, 3]], head: HEAD }) };
+const FRONT_PICTURES = { [`${DANCE}-0`]: picture(12, 11), [`${DANCE}-1`]: picture(12, 11, { eyes: [[2, 3], [7, 3]], head: HEAD }), [`${SWAY}-0`]: picture(10, 11), [`${SWAY}-1`]: picture(10, 11) };
 const SIDE_PICTURES = Object.fromEntries([[WALK, 10], [BITE, 20]].flatMap(([id, w]) => [0, 1].map(i => [`${id}-${i}`, picture(w, 10, { tail: false })])));
 
 export const PLAYED = change(change(change(FULL, 'plays', PLAYS), 'body.variants', { ...FULL.body.variants, ...FRONT_PICTURES }), 'body.side.variants', { ...FULL.body.side.variants, ...SIDE_PICTURES });
@@ -160,6 +161,24 @@ export function tallest({ stretched = false } = {}) {
   };
 }
 export const harm = (changes, design = FULL) => Object.entries(changes).reduce((all, [path, value]) => change(all, path, value), design);
+
+// Pictures that take long to look at: as many as there may be, 96, each with every letter, in 24 skins. Almost every letter
+// can be drawn as many others: eyes that shut and look aside, rows that keep their order, and as many flickers as may be.
+export function manyPictures(letters) {
+  const at = i => letters[i % letters.length], some = (n, to) => Object.fromEntries(Array.from({ length: 64 }, (_, i) => [at(n + i), at(to(i))]));
+  const rows = n => Array.from({ length: 16 }, (_, r) => Array.from({ length: 16 }, (_, c) => at(r * 16 + c + n)).join(''));
+  const ids = ['1', '2', '3', '4'].map(n => `my-00000000000${n}`), pictures = (ids, more) => Object.fromEntries(ids.flatMap(id => Array.from({ length: 24 }, (_, i) => [`${id}-${i}`, picture(16, 16, { art: rows(i), ...more })])));
+  return {
+    name: 'Slow', plays: ids.map((id, n) => ({ id, label: 'Slow', as: 'idle', view: n < 2 ? 'front' : 'side', times: 1, steps: Array.from({ length: 24 }, (_, i) => [`${id}-${i}`, 80]) })),
+    body: {
+      kind: 'art', art: rows(0), palette: Object.fromEntries(letters.map((ch, i) => [ch, `#${(0x202020 + i * 50021).toString(16)}`])),
+      eyes: { style: 'none', at: [], closed: some(0, i => 64 + i), gaze: { left: some(0, i => 64 + (i + 21) % 64), right: some(0, i => 64 + (i + 42) % 64) } },
+      reads: Array.from({ length: 16 }, (_, r) => letters.slice(r * 16, r * 16 + 16).join('')), flicker: { every: 60, frames: Array.from({ length: 32 }, (_, f) => some(64, i => i + f * 8 + 1)) },
+      variants: pictures(ids.slice(0, 2)), side: { art: rows(0), variants: pictures(ids.slice(2), { tail: false }) },
+    },
+    skins: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`skin${i}`, { label: `Skin ${i}`, fx: 'aurora', opacity: Object.fromEntries(letters.map(ch => [ch, 1])) }])),
+  };
+}
 
 // As much of everything as the check allows together: 48 x 48, sixteen looks in every letter, every limb, 24 skins.
 export function largest({ letters, steps = 3, skins = 24, side = 48 }) {

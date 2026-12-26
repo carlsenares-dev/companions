@@ -36,12 +36,12 @@ use objc2_app_kit::{
     NSColor, NSPanel, NSResponder, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
     NSWindowStyleMask,
 };
-use objc2_core_graphics::{kCGDockWindowLevel, CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
+use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
 
-use super::{Pointer, Rect};
+use super::{buttons, Pointer, Rect};
 
 /// Above the Dock, below everything the system shows over apps (see the top of this file).
 const LEVEL: isize = kCGDockWindowLevel as isize + 1;
@@ -74,7 +74,7 @@ define_class!(
 
 /// An overlay's window, whether it should currently ignore the mouse, and whether it should be
 /// shown (full screen in front hides it). The AppKit window is only touched on the main thread,
-/// looked up through Tauri each time (a window that is gone is skipped).
+/// looked up through Tauri each time (a window that is gone is skipped; one on its way out stays hidden).
 #[derive(Clone)]
 pub struct Native {
     window: WebviewWindow,
@@ -306,17 +306,13 @@ pub fn should_raise(_native: &Native, _active: u64, _area: Rect, _taskbars: &[u6
 }
 
 /// The cursor in points (CoreGraphics' global space: the main display's top-left, y down) and
-/// whether a mouse button is down. Thread-safe: the tracker calls it from its own thread.
+/// which mouse buttons are down. Thread-safe: the tracker calls it from its own thread.
 pub fn pointer() -> Option<Pointer> {
-    let event = CGEvent::new(None)?;
-    let at = CGEvent::location(Some(&event));
-    if !at.x.is_finite() || !at.y.is_finite() {
-        return None;
-    }
-    let pressed = [CGMouseButton::Left, CGMouseButton::Right, CGMouseButton::Center]
-        .into_iter()
-        .any(|button| CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, button));
-    Some(Pointer { x: at.x.floor() as i32, y: at.y.floor() as i32, pressed })
+    let (x, y) = crate::system::pointer_at()?;
+    let down = |button| CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, button);
+    // (3 and 4: the two at the side.)
+    let buttons = buttons([CGMouseButton::Left, CGMouseButton::Right, CGMouseButton::Center, CGMouseButton(3), CGMouseButton(4)].map(down));
+    Some(Pointer { x, y, buttons })
 }
 
 // ---------- measurements ----------

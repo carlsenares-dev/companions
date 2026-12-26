@@ -5,7 +5,8 @@
 //
 //   node tools/soak/interrupt.mjs [<id>,<id>...] [options]      (no id: everyone, in an order the seed decides)
 //     --moves a,b     only these (keys of Show me: near, far, nap, pests:bug, fight.duel, or an ability's name)
-//     --all           every key Show me has for it (dances, lean, chair...), not only its own moves
+//     --all           every key Show me has for it (dances, lean, chair, file basketball...), not only its own moves
+//                     (turning evil only by its name: --moves fight.evil)
 //     --kinds a,b     how it's cut short (default: all of KINDS below)
 //     --times 4       random moments per move and kind
 //     --sample 12     only that many cuts per companion, at random over its moves, kinds and moments (for a quick look)
@@ -25,6 +26,9 @@
 //   friendwin  a friend that takes part loses its window (everyone else's stays)
 //   clicked    it's clicked: a new move of its own
 //   friendclicked  a friend that takes part is clicked
+//   renamed    every window's edge begins further left or right and has another name (a line in an app, whose text got longer): that ends
+//              nothing. Nobody whose place is still there may fall, or leap to the side where it doesn't in the whole move (in a duel one
+//              may leap that far: one that is hit in the middle of its attack comes to rest on the new line, and the attack ends on the old)
 // Afterwards everyone rests for a while. Reported: things in the world that weren't there before (props),
 // effects that never end, a pose, look, size, opacity, hat, skin or turn that differs from before the move,
 // anything else on the companion that changed for good, a friend that never gets free again, someone
@@ -51,7 +55,7 @@ import { fileURLToPath } from 'node:url';
 import { readOptions, refuse } from './options.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
-const KINDS = ['picked', 'window', 'startwindow', 'walking', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked'];
+const KINDS = ['picked', 'window', 'startwindow', 'walking', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked', 'renamed'];
 const FRAME = 25;                        // ms a frame
 const LONGEST = 150000;                  // ms after which a move counts as never ending
 const REST = 9000, SAMPLES = 6;          // ms everyone rests before the first look, and looks 700 ms apart
@@ -72,7 +76,7 @@ function fakeCanvas() {
     },
     set(o, k, v) { o[k] = v; return true; },
   });
-  return { width: 300, height: 150, style: {}, getContext: () => ctx };
+  return { width: 300, height: 150, style: {}, getContext: () => ctx, addEventListener() {} };
 }
 
 // Time only moves in step(): timers first, then one frame, then everything that waited for it.
@@ -122,7 +126,8 @@ export async function stage(E, list, seed, first, lost = () => {}, options = {})
     { id: 'right', l: 980, r: 1560, t: 300, b: 520, z: 3 },
   ];
   const own = [];                        // a window of a companion's own, put under it when only it shall lose its place
-  const surfaceOf = w => ({ id: w.id + ':top', kind: 'edge', ownerId: w.id, x1: w.l, x2: w.r, y: w.t });
+  let off = 0;                           // how much further right its edge begins than the window
+  const surfaceOf = w => ({ id: `${w.id}:top${off ? `+${off}` : ''}`, kind: 'edge', ownerId: w.id, x1: w.l + off, x2: w.r, y: w.t });
   const world = { snapshot: () => ({ viewport: VIEW, floor: { x1: 0, x2: VIEW.width, y: FLOOR_Y },
     surfaces: [...windows, ...own].map(surfaceOf), occluders: windows.map(w => ({ ...w })) }) };
   const at = i => 0.5 + [0, 0.13, -0.13, 0.27, -0.27, 0.38, -0.38][i % 7];
@@ -132,7 +137,15 @@ export async function stage(E, list, seed, first, lost = () => {}, options = {})
     clock: { now: () => pretend.t, requestFrame: cb => { pretend.frames.push(cb); return cb; }, cancelFrame: cb => { pretend.frames = pretend.frames.filter(f => f !== cb); } },
     options: { companions: list, alive: false, size: 5, place: (me, why, spot) => { if (why === 'lost') lost(me, spot); return false; }, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: i ? at(i) : first }])), ...options } });
   rt.start();
-  return { rt, input: e => feed?.(e), removeWindow: id => { windows = windows.filter(w => w.id !== id); }, windows: () => windows };
+  return { rt, input: e => feed?.(e), rename: by => { off += by; }, removeWindow: id => { windows = windows.filter(w => w.id !== id); }, windows: () => windows };
+}
+// Every key Show me has for a companion on such a screen, whoever else is there.
+export async function everyKey(E, id) {
+  const { rt } = await stage(E, [id], id, 0.5), keys = rt.showMe.list(id).map(entry => entry.key), gone = rt.destroy();
+  let over = false;
+  gone.then(() => { over = true; });
+  await run(5000, () => over);
+  return keys;
 }
 export const run = async (ms, until = () => false) => { for (const end = pretend.t + ms; pretend.t < end;) { if (until()) return true; await step(); } return until(); };
 
@@ -143,7 +156,7 @@ const KEPT = {
   hedgehog: /^pose\.form: \w+ -> (0|leaf|apple)$/,        // what sticks to its spines
   // (Letters it wears for good, all of them at once: one or two others are what a move left.)
   unread: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,           // its number, on the 35 cells of its belly
-  slime: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,            // what's in its tummy, 35 cells too
+  slime: /^pose\.swap: \S+ -> \{(.,){27}.\}$/,            // what's in its tummy, 28 cells
   robot: /^pose\.swap: \S+ -> \{([1-4Vv](,[1-4Vv])*)?\}$/,  // its battery (none while it's full) and its wheel
   'hermit-crab': /^pose\.swap: \S+ -> \{[1-7](,[1-7])*\}$/,  // the number its dice shows, when it lives in one
   clock: /^alarmDue: 0 -> true$/,                         // an alarm it was woken before: its next nap forgets it
@@ -151,7 +164,7 @@ const KEPT = {
 // Changes all the time, or is the runtime's own bookkeeping.
 const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'bbox', 'rig', 'lastX', 'lastDir', 'babyCache', 'running', 'anchor', 'dest', 'gaze', 'idle', 'lost', 'bob',
   'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view']);
-// (pose.swap as a function: letters it swaps only while something is on; what counts is what it swaps now.)
+// (pose.swap and pose.patch as a function: letters it swaps or lays over it only while something is on; what counts is what it does now.)
 const plain = v => (v === undefined || v === null || v === false || v === 0 ? 0 : typeof v === 'object' ? (Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v)}}`) : typeof v === 'function' ? 'a function' : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 const isTime = v => typeof v === 'number' && v >= START;       // (when it last did something, to wait with the next one)
 const BLINKS = new Set(['eyes', 'blink', 'breath', 'stride']);
@@ -161,7 +174,7 @@ function lookAt(E, me) {
   const s = {}, put = (k, v) => { s[k] = plain(v); };
   for (const [k, v] of Object.entries(me)) if (!LIVELY.has(k)) put(k, v?.kind && v.owner && !E.props.has(v) ? OLD : v);
   if (typeof me.tint === 'function' && me.tint('#808080') === '#808080') put('tint', null);   // (a flash that's over)
-  for (const [k, v] of Object.entries(me.pose)) if (!BLINKS.has(k)) put('pose.' + k, k === 'swap' && typeof v === 'function' ? v() : v);
+  for (const [k, v] of Object.entries(me.pose)) if (!BLINKS.has(k)) put('pose.' + k, (k === 'swap' || k === 'patch') && typeof v === 'function' ? v() : v);
   Object.defineProperty(s, 'swapOf', { value: typeof me.pose.swap === 'function' ? me.pose.swap : null });      // (not compared itself)
   const turned = !!me.design.winter && me.look?.season === 'winter' && me.look === E.seasons.lookIn(me, 'winter');   // (the same skin in another season)
   put('season', turned ? me.look.season : null); s.look = turned ? me.look.spring : me.look; s.design = me.design;
@@ -245,6 +258,13 @@ async function differences(E, S, before, stays) {
   return [...found].filter(([, n]) => n === SAMPLES).map(([f]) => f);
 }
 
+// Whether there is still a line of that window where this spot was, whatever it is called, and one under the feet of whoever isn't up in the air.
+function stillFree(E, me, spot) {
+  const on = spot && E.travel.baseOf(spot), has = (l, x) => x >= l.x1 && x <= l.x2;
+  const lines = E.world.discoverLedges({ again: false }).filter(l => l.ownerId), under = lines.filter(l => Math.abs(me.y - l.y) <= 2);
+  return lines.some(l => l.ownerId === on?.ownerId && has(l, on.x1 + spot.dx)) && (!under.length || under.some(l => has(l, me.x)));
+}
+
 // ---------- one run ----------
 // Gives { left, errors, took, helpers, tested, note }: what stays behind, what went wrong, how long the move took,
 // who took part, whether it tested anything (see above), and what to say about it, mostly why it didn't.
@@ -258,8 +278,9 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
   let S = null, note = null, tested = true, left = [], took = 0, helpers = new Set();
   const fell = new Set();                // who lost its ground under way
   const walks = [];                      // from when to when it was under way, ms into the move
+  const leaps = {};                      // how far each went sideways in one frame, at most, while it showed
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };
@@ -272,7 +293,13 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     const shown = rt.showMe.play(id, key).then(how => { over = how; });
     const unplayed = () => (over.reason === 'failed' ? 'it failed' : `can't be shown: ${over.reason}`);
     let under = false;
+    const was = new Map();
     const busy = () => {
+      for (const o of cast) {
+        const { x } = o, shows = o.alpha > 0 && o.sink < 1 && !o.atHome, from = was.get(o);
+        if (shows && from !== undefined) leaps[o.design.id] = Math.max(leaps[o.design.id] ?? 0, Math.abs(x - from));
+        if (shows) was.set(o, x); else was.delete(o);
+      }
       for (const o of cast) if (o !== me && !o.idle) helpers.add(o);
       if (me.moving && !under) walks.push([pretend.t - t0, Infinity]);
       if (!me.moving && under) walks.at(-1)[1] = pretend.t - t0;
@@ -313,11 +340,13 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
         case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else alone(); break; }
         case 'friend': { const o = friend(); if (o) await grab(o); else alone(); break; }
         case 'friendwin': { const o = friend(); if (o) lose(o); else alone(); break; }
+        case 'renamed': S.rename(when * 1000 % 2 < 1 ? 90 : -90); await run(LONGEST, () => { busy(); return over; }); break;
         case 'clicked': rt.commands.run(me, async () => {}); break;
         case 'friendclicked': { const o = friend(); if (o) rt.commands.run(o, async () => {}); else alone(); break; }
         default: throw new Error('Unknown kind: ' + kind);
       }
     }
+    if (kind === 'renamed') for (const who of fell) left.push(`loses its ground, which is still there: ${who}`);
     left.push(...await leftBehind(E, S, before));
     if (!over) await run(LONGEST, () => over);
     if (!over) left.push('the Show me never ends'); else await shown;
@@ -328,7 +357,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     await breathe();
     process.off('unhandledRejection', rejected); console.error = say; console.warn = warn;
   }
-  return { left, errors: [...new Set(errors)], took, note, tested, walks, helpers: [...helpers].map(o => o.design.id) };
+  return { left, errors: [...new Set(errors)], took, note, tested, walks, leaps, helpers: [...helpers].map(o => o.design.id) };
 }
 
 // ---------- the report ----------
@@ -354,7 +383,7 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
     const company = (others || [...new Set([...friends.filter(f => E.designs[f]).slice(0, 2), 'clawd', 'duck'])]).filter(o => o !== id);
     const mine = ['near', 'far', ...E.catalog.ownTravel(design), ...E.catalog.ownIdle(design), 'pests:bug', 'pests:glitch', 'fight.duel', 'nap', ...(design.moves?.pointer ? ['pointer'] : [])];
     let keys = moves || [...new Set(mine)];
-    if (all) keys = [...new Set([...keys, ...E.catalog.actionsFor(design).map(a => a.id).filter(k => k !== 'pests' && k !== 'fight.evil')])];
+    if (all) keys = [...new Set([...keys, ...(await everyKey(E, id)).filter(key => key !== 'fight.evil')])];
     // Every kind, `times` times over the length of each move, or a few of these at random.
     let planned = keys.flatMap(key => kinds.flatMap(kind => Array.from({ length: times }, (_, k) => ({ key, kind, k }))));
     if (sample) {
@@ -395,6 +424,7 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
           if (!planned.some(c => c.key === key && c.kind === kind && c.k === k)) continue;
           if (late()) { got.unreached.push(`${id} ${key} ${kind}`); continue; }
           const r = await trial(E, id, key, { kind, when, length: whole.took, company, seed, at });
+          if (kind === 'renamed' && !key.startsWith('fight.')) for (const [who, far] of Object.entries(r.leaps)) if (far > Math.max(45, 1.5 * (whole.leaps[who] ?? 0))) r.left.push(`${who} leaps ${Math.round(far)} px to the side (in the whole move ${Math.round(whole.leaps[who] ?? 0)} at most)`);
           got.runs++; tried++;
           if (r.tested) got.cuts++; else { waste(r); skipped++; }
           // (An error the whole move has too, word for word, was said already.)

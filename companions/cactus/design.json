@@ -2,29 +2,25 @@
   "id": "cactus",
   "name": "Prickle",
   "group": "Objects",
+  "kind": "cactus",
   "about": "A round little cactus in a terracotta pot, with rosy cheeks and a pink flower on her head. Prickle has no legs, so she hops along, pot and all, or lets the desert wind blow her somewhere else. A rain shower makes her happy. Now and then a little bat visits the flower, as bats do with cacti.",
   "body": {
     "kind": "art",
     "art": [
-      "......AIA......",
-      ".....AICIA.....",
-      "......AbA......",
-      "....LLnVnVv....",
-      "..LLKVnVnV1Vv..",
-      "..LVVVnVnVVVv..",
-      ".LVVVVVVVVVVVv.",
-      ".LVVVVVVVVVVVv.",
-      ".L2VVVVVVVVV3v.",
-      ".LVVVVVVVVVVVv.",
-      ".LVPPmVVVmPPVv.",
-      "..VVVVmmmVVVv..",
-      "..G1GGGGGGGKg..",
-      "...GG2GgG3Gg...",
-      ".UTTTTTTTTTTTt.",
-      ".RRRRRRRRRRRRr.",
-      "..UTTTTTTTTTt..",
-      "..UTTTTTTTTTt..",
-      "...TTTTTTTtt..."
+      "....AIA....",
+      "...AICIA...",
+      "...LVbVv...",
+      "..LKnVn1v..",
+      ".LVVnVnVVv.",
+      ".LVVVVVVVv.",
+      ".KVVVVVVVv.",
+      ".LPmVVVmPv.",
+      ".L2VmmmV3v.",
+      "..GGgGgGg..",
+      ".UTTTTTTTt.",
+      ".RRRRRRRRr.",
+      "..UTTTTTt..",
+      "..TTTTTtt.."
     ],
     "palette": {
       "1": "#F6F1D3",
@@ -52,173 +48,149 @@
       "r": "#934828"
     },
     "main": "V",
-    "paint": ["V","L","v","n","G","g"],
-    "tones": {"G":0,"L":0.1,"v":-0.1,"n":-0.05,"g":-0.1},
+    "paint": ["V", "L", "v", "n", "G", "g"],
+    "tones": {"G": 0, "L": 0.1, "v": -0.1, "n": -0.05, "g": -0.1},
     "gap": 0.03,
-    "eyes": {"style":"bead","at":[[4,7],[9,7]],"color":"#2B2A33"},
+    "eyes": {"style": "bead", "at": [[2, 4], [7, 4]], "color": "#2B2A33"},
     "arms": {
       "style": "block",
-      "row": 7,
-      "at": 3,
+      "row": 4,
+      "at": 2,
       "width": 4,
-      "length": 6,
+      "length": 3,
       "rest": 1.5707963267948966,
-      "art": ["....","GG..","GG..","GG..","GGGG",".GGG"],
-      "artR": ["....","GG..","GG..","GGG.","GGG.","...."]
+      "art": ["GG..", "GGGG", ".GGG"],
+      "artR": ["GG..", "ggGG", ".gGG"]
     },
-    "legs": {"style":"none","length":0},
-    "head": {"cols":[3,11],"top":3},
-    "hat": {"letters":["A","I","C","b"],"head":{"cols":[3,11],"top":3}},
-    "mouths": [[7,11]],
+    "legs": {"style": "none", "length": 0},
+    "head": {"cols": [2, 8], "top": 3},
+    "hat": {"letters": ["A", "I", "C", "b"], "head": {"cols": [2, 8], "top": 3}},
+    "mouths": [[5, 7]],
     "variants": {
       "happy": {
         "art": [
-          "......AIA......",
-          ".....AICIA.....",
-          "......AbA......",
-          "....LLnVnVv....",
-          "..LLKVnVnV1Vv..",
-          "..LVVVnVnVVVv..",
-          ".LVVVVVVVVVVVv.",
-          ".LVmmVVVVVmmVv.",
-          ".LmVVmVVVmVVmv.",
-          ".LVVVVVVVVVVVv.",
-          ".LVPPVmmmVPPVv.",
-          "..VVVVmMmVVVv..",
-          "..G1GGGGGGGKg..",
-          "...GG2GgG3Gg...",
-          ".UTTTTTTTTTTTt.",
-          ".RRRRRRRRRRRRr.",
-          "..UTTTTTTTTTt..",
-          "..UTTTTTTTTTt..",
-          "...TTTTTTTtt..."
+          "....AIA....",
+          "...AICIA...",
+          "...LVbVv...",
+          "..LKnVn1v..",
+          ".LmVnVnVmv.",
+          ".LVmVVVmVv.",
+          ".KmVVVVVmv.",
+          ".LPVmmmVPv.",
+          ".L2VVMVV3v.",
+          "..GGgGgGg..",
+          ".UTTTTTTTt.",
+          ".RRRRRRRRr.",
+          "..UTTTTTt..",
+          "..TTTTTtt.."
         ],
         "eyes": []
       },
       "bliss": {
         "art": [
-          "......AIA......",
-          ".....AICIA.....",
-          "......AbA......",
-          "....LLnVnVv....",
-          "..LLKVnVnV1Vv..",
-          "..LVVVnVnVVVv..",
-          ".LVVVVVVVVVVVv.",
-          ".LVVVVVVVVVVVv.",
-          ".LmVVmVVVmVVmv.",
-          ".LVmmVVVVVmmVv.",
-          ".LVPPmVVVmPPVv.",
-          "..VVVVmmmVVVv..",
-          "..G1GGGGGGGKg..",
-          "...GG2GgG3Gg...",
-          ".UTTTTTTTTTTTt.",
-          ".RRRRRRRRRRRRr.",
-          "..UTTTTTTTTTt..",
-          "..UTTTTTTTTTt..",
-          "...TTTTTTTtt..."
+          "....AIA....",
+          "...AICIA...",
+          "...LVbVv...",
+          "..LKnVn1v..",
+          ".LVVnVnVVv.",
+          ".LVVVVVVVv.",
+          ".KmmVVVmmv.",
+          ".LPVmmmVPv.",
+          ".L2VVVVV3v.",
+          "..GGgGgGg..",
+          ".UTTTTTTTt.",
+          ".RRRRRRRRr.",
+          "..UTTTTTt..",
+          "..TTTTTtt.."
         ],
         "eyes": []
       }
     },
     "side": {
       "art": [
-        "......AIA......",
-        ".....AICIA.....",
-        "......AbA......",
-        "....LLVnVVn....",
-        "..LLKVVnV1Vnv..",
-        "..LVVVnVVVVnv..",
-        ".LVVVVnVVVVVVv.",
-        ".L3VVnVVVVVVVv.",
-        ".LVVVnVKVVVVVv.",
-        ".LVVVnVVVVVVVv.",
-        ".LV1VnVVPPVVVv.",
-        "..VVVVnVVVVmm..",
-        "..GG2GgG3GG1g..",
-        "...GGGGgGGGg...",
-        ".UTTTTTTTTTTTt.",
-        ".RRRRRRRRRRRRr.",
-        "..UTTTTTTTTTt..",
-        "..UTTTTTTTTTt..",
-        "...TTTTTTTtt..."
+        "....AIA....",
+        "...AICIA...",
+        "...LVbVv...",
+        "..LKVnV1v..",
+        ".LVnVVVVnv.",
+        ".LVnVVVVVv.",
+        ".KVnVVVVVv.",
+        ".LVnVPVmmv.",
+        ".L2VnVVV3v.",
+        "..GGgGgGg..",
+        ".UTTTTTTTt.",
+        ".RRRRRRRRr.",
+        "..UTTTTTt..",
+        "..TTTTTtt.."
       ],
-      "eyes": [[9,7]],
+      "eyes": [[6, 4]],
       "legs": [],
-      "head": {"cols":[4,12],"top":3},
-      "back": {"col":1,"rows":[6,12]},
-      "mouths": [[11,11]],
+      "head": {"cols": [3, 9], "top": 3},
+      "back": {"col": 1, "rows": [4, 8]},
+      "mouths": [[8, 8]],
       "variants": {
         "happy": {
           "art": [
-            "......AIA......",
-            ".....AICIA.....",
-            "......AbA......",
-            "....LLVnVVn....",
-            "..LLKVVnV1Vnv..",
-            "..LVVVnVVVVnv..",
-            ".LVVVVnVVVVVVv.",
-            ".L3VVnVVVmmVVv.",
-            ".LVVVnVKmVVmVv.",
-            ".LVVVnVVVVVVVv.",
-            ".LV1VnVVPPVVVv.",
-            "..VVVVnVVVVmm..",
-            "..GG2GgG3GG1g..",
-            "...GGGGgGGGg...",
-            ".UTTTTTTTTTTTt.",
-            ".RRRRRRRRRRRRr.",
-            "..UTTTTTTTTTt..",
-            "..UTTTTTTTTTt..",
-            "...TTTTTTTtt..."
+            "....AIA....",
+            "...AICIA...",
+            "...LVbVv...",
+            "..LKVnV1v..",
+            ".LVnVVmVnv.",
+            ".LVnVmVmVv.",
+            ".KVnVVVVVv.",
+            ".LVnVPmmmv.",
+            ".L2VnVVMmv.",
+            "..GGgGgGg..",
+            ".UTTTTTTTt.",
+            ".RRRRRRRRr.",
+            "..UTTTTTt..",
+            "..TTTTTtt.."
           ],
           "eyes": []
         },
         "bliss": {
           "art": [
-            "......AIA......",
-            ".....AICIA.....",
-            "......AbA......",
-            "....LLVnVVn....",
-            "..LLKVVnV1Vnv..",
-            "..LVVVnVVVVnv..",
-            ".LVVVVnVVVVVVv.",
-            ".L3VVnVVVVVVVv.",
-            ".LVVVnVKmVVmVv.",
-            ".LVVVnVVVmmVVv.",
-            ".LV1VnVVPPVVVv.",
-            "..VVVVnVVVVmm..",
-            "..GG2GgG3GG1g..",
-            "...GGGGgGGGg...",
-            ".UTTTTTTTTTTTt.",
-            ".RRRRRRRRRRRRr.",
-            "..UTTTTTTTTTt..",
-            "..UTTTTTTTTTt..",
-            "...TTTTTTTtt..."
+            "....AIA....",
+            "...AICIA...",
+            "...LVbVv...",
+            "..LKVnV1v..",
+            ".LVnVVVVnv.",
+            ".LVnVVVVVv.",
+            ".KVnVVmmVv.",
+            ".LVnVPVmmv.",
+            ".L2VnVVV3v.",
+            "..GGgGgGg..",
+            ".UTTTTTTTt.",
+            ".RRRRRRRRr.",
+            "..UTTTTTt..",
+            "..TTTTTtt.."
           ],
           "eyes": []
         }
       }
-    }
+    },
+    "stem": [5, 0]
   },
   "shapes": {
-    "normal": [15,19,0],
-    "squash": [15,19,0],
-    "stretch": [15,19,0],
-    "tall": [15,19,0],
-    "side": [15,19,0],
-    "sideSquash": [15,19,0],
-    "lean": [15,19,0],
-    "lie": [15,19,0],
-    "sideLie": [15,19,0]
+    "normal": [11, 14, 0],
+    "squash": [11, 14, 0],
+    "stretch": [11, 14, 0],
+    "tall": [11, 14, 0],
+    "side": [11, 14, 0],
+    "sideSquash": [11, 14, 0],
+    "lean": [11, 14, 0],
+    "lie": [11, 14, 0],
+    "sideLie": [11, 14, 0]
   },
   "outfits": ["head"],
   "moves": {
     "walk": "pumpkinhop",
     "hop": "pumpkinhop",
-    "travel": ["flowerlift","desertwind"],
+    "travel": ["flowerlift", "desertwind"],
     "no": ["lean"],
     "attack": "thornburst",
     "sleep": "sit",
-    "idle": ["seasons","rainshower","batvisit"]
+    "idle": ["seasons", "rainshower", "batvisit"]
   },
   "winter": {
     "colors": {
@@ -235,7 +207,7 @@
     }
   },
   "skins": {
-    "black": {"colors":{"m":"#EDE7DC"}},
+    "black": {"colors": {"m": "#EDE7DC"}},
     "moon": {
       "label": "Moon cactus",
       "colors": {
@@ -304,7 +276,7 @@
         "r": "#2F265E"
       },
       "eye": "#0F1424",
-      "winter": {"colors":{"A":"#00000000","I":"#00000000","b":"#4F86B0","C":"#C9D8FF"}}
+      "winter": {"colors": {"A": "#00000000", "I": "#00000000", "b": "#4F86B0", "C": "#C9D8FF"}}
     },
     "barrel": {
       "label": "Golden barrel",
@@ -331,7 +303,7 @@
         "R": "#2C567A",
         "r": "#1F3F5C"
       },
-      "winter": {"colors":{"A":"#00000000","I":"#00000000","b":"#8AA24A","C":"#FFD23F","V":"#5E8A62","G":"#5E8A62"}}
+      "winter": {"colors": {"A": "#00000000", "I": "#00000000", "b": "#8AA24A", "C": "#FFD23F", "V": "#5E8A62", "G": "#5E8A62"}}
     },
     "lights": {
       "label": "Fairy lights",
@@ -359,7 +331,9 @@
         "R": "#F3EEE2",
         "r": "#CFC7B6"
       },
-      "body": {"flicker":{"every":420,"frames":[{},{"K":"n"},{},{"1":"n"},{},{"2":"n"},{},{"3":"n"}]}},
+      "body": {
+        "flicker": {"every": 420, "frames": [{}, {"K": "n"}, {}, {"1": "n"}, {}, {"2": "n"}, {}, {"3": "n"}]}
+      },
       "winter": {
         "colors": {
           "A": "#00000000",

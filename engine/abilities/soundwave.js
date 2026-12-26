@@ -32,7 +32,7 @@ function wavePixels(now, level, pace) {
 }
 
 export default {
-  label: 'Rides a sound wave',
+  label: 'Sound wave',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

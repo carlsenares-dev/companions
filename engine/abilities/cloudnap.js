@@ -12,7 +12,7 @@ import { setShape, snapShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { EMPTY, weaponOf, itemProp, onSurface } from './weapons.js';
-import { cloud, WHITE_CLOUD, STORM_CLOUD } from './lightning.js';
+import { cloud, WHITE_CLOUD, STORM_CLOUD } from './cloud.js';
 
 const HIGH = 3;                 // how high it floats in its cloud, its pixels
 const QUIET = 16000;            // how long its storm takes to quiet down and drift apart, ms
@@ -21,7 +21,7 @@ const QUIET = 16000;            // how long its storm takes to quiet down and dr
 const crown = me => me.y - me.jump - (me.shape.bh + 1) * me.s;
 
 export default {
-  label: 'Dozes on a cloud',
+  label: 'Cloud nap',
   sleep: {
     // Its z's rise from its crown, out of the little storm.
     zeds: me => ({ x: me.x + 4 * me.s, y: crown(me) - me.s }),
@@ -32,12 +32,12 @@ export default {
       await wait(200, g);
       // Its bolt stood up beside it, and a soft cloud billows up under it.
       p.grip = EMPTY;
-      const leaning = itemProp(me, weaponOf(me), { x: onSurface(me, base.x + 10 * s), y: base.y - 4 * s, angle: 0.2 });
-      const seat = cloud(me, { x: base.x, y: base.y + s, w: 22, h: 6, colors: WHITE_CLOUD, grow: 0 });
+      const leaning = itemProp(me, weaponOf(me), { x: onSurface(me, base.x + 8 * s), y: base.y - 2 * s, angle: 0.2 });
+      const seat = cloud(me, { x: base.x, y: base.y + s, w: 19, h: 6, colors: WHITE_CLOUD, grow: 0 });
       me.napGear = { leaning, seat, storm: null, t0: 0 };
       await animate(600, g, t => {
         seat.grow = easeOut(t);
-        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: base.x + rand(-10, 10) * s, y: base.y - rand(0, 4) * s, vx: rand(-3, 3) * s, vy: -rand(3, 7) * s, life: 450, size: rand(1, 1.6), color: pick(WHITE_CLOUD), shrink: true, fade: 0.7 });
+        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: base.x + rand(-8, 8) * s, y: base.y - rand(0, 4) * s, vx: rand(-3, 3) * s, vy: -rand(3, 7) * s, life: 450, size: rand(1, 1.6), color: pick(WHITE_CLOUD), shrink: true, fade: 0.7 });
       });
       // It settles into it, arms folded.
       Object.assign(p, { sit: true, armR: 'crossed', armL: 'none' });
@@ -46,7 +46,7 @@ export default {
       snapShape(me);
       pulse(me, 'squash');
       // A little storm gathers over its head.
-      const storm = cloud(me, { x: me.x, y: crown(me) - 4 * s, w: 17, h: 6, colors: STORM_CLOUD, grow: 0, flicker: 0.05, ground: () => crown(me) });
+      const storm = cloud(me, { x: me.x, y: crown(me) - 4 * s, w: 15, h: 5, colors: STORM_CLOUD, grow: 0, flicker: 0.05, ground: () => crown(me) });
       me.napGear.storm = storm;
       await animate(500, g, t => { storm.grow = easeOut(t); storm.rain = 0.4 * t; });
       me.napGear.t0 = clockNow();

@@ -20,14 +20,14 @@ function woolProp(me) {
     if (w.out <= 0) return;
     const ctx = env.ctx, s = me.s, back = -me.face, n = w.out / ROWS, light = me.look.color('@n', 0, 0, now), dark = me.look.color('@u', 0, 0, now);
     const dot = (c, r, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(me.x + c * back * s - (back < 0 ? s : 0)), Math.round(me.y - r * s), s, s); };
-    const from = [7, 16 - w.out], to = [13, 1 + Math.round(3 * n)];
+    const from = [5, 12 - w.out], to = [10, 1 + Math.round(3 * n)];
     // Down it goes in crinkles, as wool does that was a sock a moment ago.
     for (let k = 0; k <= 22; k++) {
-      const t = k / 22, wave = Math.round(Math.sin(t * 13 + now * w.wild / 60) * (1 + w.wild * 0.6));
+      const t = k / 22, wave = Math.round(Math.sin(t * 11 + now * w.wild / 60) * (1 + w.wild * 0.6));
       dot(Math.round(lerp(from[0], to[0], Math.min(1, t * 1.6))) + (t > 0.1 ? wave : 0), Math.round(lerp(from[1], to[1], t)), k % 3 ? light : dark);
     }
     // The heap: loops lying over each other.
-    const wide = 2 + Math.round(4 * n), high = 1 + Math.round(3 * n);
+    const wide = 1 + Math.round(3 * n), high = 1 + Math.round(3 * n);
     for (let r = 0; r < high; r++) for (let c = -wide + r; c <= wide - r; c++) dot(to[0] + c, r + 1, (c * 2 + r * 3 + 40) % 5 < 2 ? dark : light);
   } };
   props.add(w);
@@ -35,7 +35,7 @@ function woolProp(me) {
 }
 
 export default {
-  label: 'Pulls its loose thread',
+  label: 'Pulls thread',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -70,7 +70,7 @@ export default {
       }
       me.rot = 0;
       pulse(me, 'stretch');
-      fx.star(me.x, me.y - 20 * s, 420);
+      fx.star(me.x, me.y - 15 * s, 420);
       await wait(260, g);
       p.eyes = away; await wait(350, g);
       p.eyes = 'center';

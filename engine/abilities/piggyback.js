@@ -27,7 +27,7 @@ export const SLOTH = {
   seated(S, on) {
     Object.assign(S.pose, { sit: on, eyes: on ? 'closed' : 'center', armL: 'side', armR: 'side' });
   },
-  glee: S => fx.zed(S.x + S.face * 4 * S.s, S.y - 15 * S.s, S.s),
+  glee: S => fx.zed(S.x + S.face * 4 * S.s, S.y - 12 * S.s, S.s),
   async giveUp(g) {
     await raise(g, ARMS_UP, 1100);
     await lookAround(g);
@@ -39,6 +39,6 @@ export const SLOTH = {
 };
 
 export default {
-  label: 'Hitches a ride on a friend\'s head',
+  label: 'Rides on friend',
   idle: g => hitchhike(g, SLOTH),
 };

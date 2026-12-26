@@ -8,7 +8,7 @@ import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { hopPose } from './bunnyhop.js';
 
-const HIGH = 9;                  // how high it springs, its pixels
+const HIGH = 8;                  // how high it springs, its pixels
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export async function binky(g, times = chance(0.35) ? 2 : 1) {
@@ -32,12 +32,12 @@ export async function binky(g, times = chance(0.35) ? 2 : 1) {
   }
   hopPose(me, 0, 'normal');
   me.pose.eyes = 'closed';
-  fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 18 * s) - s, s);
+  fx.heart(me.x, (me.bbox ? me.bbox.t : me.y - 14 * s) - s, s);
   await wait(700, g);
   me.pose.eyes = 'center';
 }
 
 export default {
-  label: 'Jumps for joy (a binky)',
+  label: 'Happy jumps',
   idle: g => { standHere(g.me); return binky(g); },
 };

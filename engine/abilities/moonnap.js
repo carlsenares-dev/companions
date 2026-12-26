@@ -10,6 +10,7 @@
 import { wait, animate, rand, easeOut, easeInOut } from '../core.js';
 import { setShape, snapShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
+import { changesBy, setTo } from '../changes.js';
 import { EMPTY, itemProp, onSurface } from './weapons.js';
 import { moonOf, moonProp, glint, motes } from './moonlight.js';
 
@@ -25,9 +26,11 @@ function sizeOf(me) {
 const middleOf = (me, x, y) => { const { seat, sink } = sizeOf(me); return { x, y: y - (seat + sink) * me.s }; };
 // The top of her head, as she sits.
 const crown = me => me.y - me.jump - (me.shape.bh + 1) * me.s;
+// How far she and the moon have rocked up at a time (her pixels).
+const rocks = now => Math.sin(now / 1300) * 0.7;
 
 export default {
-  label: 'Naps in a crescent moon',
+  label: 'Moon nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: crown(me) - me.s }),
     async fallAsleep(g) {
@@ -42,7 +45,10 @@ export default {
       // (The moon in front of her, so she sits in it; its glow behind her.)
       const shape = { ...from, r: 2, phase: PHASE, tilt: -Math.PI / 2, alpha: 0 };
       const moon = moonProp(me, { ...shape, glow: 0, front: true }), glow = moonProp(me, { ...shape, glow: 0.45 });
-      me.napGear = { moon, glow, bow: null, next: 0 };
+      const gear = me.napGear = { moon, glow, bow: null, next: 0 };
+      // (Another picture when the next star comes, and when the moon or she has rocked by a pixel.)
+      const high = now => `${Math.round(middleOf(me, base.x, base.y).y - s / 2 - rocks(now) * me.s)},${Math.round(base.y - rocks(now) * me.s)}`;
+      for (const m of [moon, glow]) changesBy(m, now => `${now > gear.next}|${setTo(high, now)}`);
       const both = q => { Object.assign(moon, q); Object.assign(glow, q); };
       await animate(900, g, t => {
         const k = easeInOut(t);
@@ -51,7 +57,7 @@ export default {
       // Her bow leans against its horn, and in she climbs.
       if (bow) {
         Object.assign(p, { holdArm: 'L', grip: EMPTY });
-        me.napGear.bow = itemProp(me, 'bow', { x: onSurface(me, base.x - 15 * s), y: base.y - 4 * s, angle: -0.2 });
+        me.napGear.bow = itemProp(me, 'bow', { x: onSurface(me, base.x - (R + 3) * s), y: base.y - 4 * s, angle: -0.2 });
       }
       Object.assign(p, { armL: 'up', armR: 'up' });
       await animate(320, g, t => { me.jump = seat * s * easeOut(t); });
@@ -65,7 +71,7 @@ export default {
     sleeping(me, now) {
       const gear = me.napGear;
       if (!gear) return;
-      const s = me.s, rock = Math.sin(now / 1300) * 0.7 * s, { R, seat } = sizeOf(me);
+      const s = me.s, rock = rocks(now) * s, { R, seat } = sizeOf(me);
       me.jump = seat * s + rock;
       const mid = middleOf(me, me.x, me.y);
       for (const m of [gear.moon, gear.glow]) { m.x = mid.x; m.y = mid.y - rock; }

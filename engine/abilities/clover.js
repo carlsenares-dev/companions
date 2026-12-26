@@ -33,12 +33,12 @@ function patchPx(w, seed) {
 }
 
 export default {
-  label: 'Finds a four-leaf clover',
+  label: 'Lucky clover',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     standHere(me);
-    const { bw, bh, leg } = me.shapes.normal, at = { x: me.x + dir * Math.max(10, bw / 2 + 1) * s, y: me.y }, seed = Math.floor(rand(1, 999));
+    const { bw, bh, leg } = me.shapes.normal, at = { x: me.x + dir * Math.max(8, bw / 2 + 1) * s, y: me.y }, seed = Math.floor(rand(1, 999));
     const patch = { kind: 'clover', owner: me, alpha: 0, grow: 0, held: null, drawFront(now) {
       const px = patchPx(Math.round(5 * patch.grow), seed);
       blit(px, at.x - s / 2, at.y, s, now, null);
@@ -50,7 +50,7 @@ export default {
       p.eyes = dir > 0 ? 'right' : 'left';
       await animate(500, g, t => { patch.alpha = t; patch.grow = easeOut(t); });
       const stick = !painted(me);                            // (his own, and he needs his hand)
-      if (stick) stuck = await plantSpear(g, -dir * 11);
+      if (stick) stuck = await plantSpear(g, -dir * 8);
       turnTo(me, dir);
       p.eyes = 'down';
       // He bends down over it and looks.
@@ -95,7 +95,7 @@ export default {
         // Tucked away for luck.
         p.armR = 'side';
         patch.held = null;
-        fx.star(me.x + 3 * s, me.y - 9 * s, 380);
+        fx.star(me.x + 3 * s, me.y - 6 * s, 380);
         p.variant = null;
         await wait(300, g);
       }

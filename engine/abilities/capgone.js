@@ -16,13 +16,13 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 
-export const UNDER = 12;         // the rows of him below his cap
-export const EYES = 10;          // sunk by this many, his eyes show under its brim
+export const UNDER = 10;         // the rows of him below his cap
+export const EYES = 8;           // sunk by this many, his eyes show under its brim
 const DUST = ['#EDE7DF', '#D8CFC2', '#FFFFFF'];
 const STEEL = '#A9B0BA', DARK = '#6F7787', WOOD = '#9C6B3E', STRAW = '#E8C25A', STRAW_DARK = '#C99A2E';
 // His tools, upright, their lower end at (0, 0).
-export const HAMMER = [[0, -1, WOOD], [0, -2, WOOD], [0, -3, WOOD], [0, -4, WOOD], ...[-1, 0, 1].flatMap(c => [[c, -5, STEEL], [c, -6, c < 0 ? DARK : STEEL]])];
-export const BROOM = [...Array.from({ length: 9 }, (_, k) => [0, -4 - k, WOOD]), [-1, -3, STRAW], [0, -3, STRAW], [1, -3, STRAW],
+export const HAMMER = [[0, -1, WOOD], [0, -2, WOOD], [0, -3, WOOD], ...[-1, 0, 1].flatMap(c => [[c, -4, STEEL], [c, -5, c < 0 ? DARK : STEEL]])];
+export const BROOM = [...Array.from({ length: 7 }, (_, k) => [0, -4 - k, WOOD]), [-1, -3, STRAW], [0, -3, STRAW], [1, -3, STRAW],
   ...[-1, 0, 1].flatMap(c => [[c, -2, STRAW], [c, -1, c ? STRAW_DARK : STRAW]])];
 
 // Nobody has looked for `ms`: the pointer isn't here or has been still, and nobody types or clicks.
@@ -49,7 +49,7 @@ function capProp(me) {
   const look = me.evil ? evilLook(me.design, me.look) : me.look;
   const rig = buildCompanion(look.design || me.design, { ...me.pose, variant: null, armL: 'side', armR: 'side', legs: 'stand', eyes: 'closed', grip: null, hold: null,
     sit: false, outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: 'front', face: 1, ...me.shapes.normal }, clockNow());
-  const px = rig.px.filter(q => q[1] < -UNDER).map(([c, r, t]) => [c, r + UNDER, t]);
+  const px = rig.px.filter(q => q[1] < -UNDER).map(([c, r, t, ink]) => [c, r + UNDER, t, ink]);
   const cap = { kind: 'heinzelCap', owner: me, y: 0, rot: 0, drawFront(now) {
     if (cap.rot) drawTurned(px, me.x + me.s / 2, me.y - (cap.y - 0.5) * me.s, me.s, cap.rot, look, now);
     else blit(px, me.x, me.y - cap.y * me.s, me.s, now, look);
@@ -64,7 +64,7 @@ function dropped(me, art, side) {
     const ctx = env.ctx, s = me.s, t = Math.min(1, (now - t0) / 420), bounce = t < 1 ? 0 : Math.max(0, 1 - (now - t0 - 420) / 160);
     ctx.save();
     ctx.globalAlpha *= tool.alpha;
-    drawTurned(art, me.x + side * 8 * s, me.y - (1 - t * t) * 4 * s - 1.5 * s, s, side * (Math.PI / 2 * t * t - 0.12 * Math.sin(bounce * Math.PI)), null, now);
+    drawTurned(art, me.x + side * 7 * s, me.y - (1 - t * t) * 4 * s - 1.5 * s, s, side * (Math.PI / 2 * t * t - 0.12 * Math.sin(bounce * Math.PI)), null, now);
     ctx.restore();
   } };
   props.add(tool);

@@ -51,7 +51,7 @@ function paint(rows, colors, x, y, s, alpha, now, mid = false) {
 }
 
 export default {
-  label: 'Keeps a little shrine',
+  label: 'Little shrine',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;
@@ -79,7 +79,7 @@ export default {
       props.add(jewel);
       const top = headTop(me);
       await animate(800, g, t => {
-        const chest = pointOf(me, [7, 13]);
+        const chest = pointOf(me, [5, 10]);
         jewel.x = chest.x; jewel.y = top.y - 8 * s + (chest.y - top.y + 8 * s) * t; jewel.alpha = Math.min(1, t * 2);
         glimmer(me, jewel.x, jewel.y, 2);
       });
@@ -87,7 +87,7 @@ export default {
       // Foxfire over the gate.
       if (gate) for (const side of [-1, 1]) await light(g, lights, gate.x + side * 6 * s, me.y - 16 * s, 180);
       // Still as stone a while, the jewel glowing.
-      await animate(1800, g, () => { const c = pointOf(me, [7, 13]); jewel.x = c.x; jewel.y = c.y; glimmer(me, jewel.x, jewel.y, 3); });
+      await animate(1800, g, () => { const c = pointOf(me, [5, 10]); jewel.x = c.x; jewel.y = c.y; glimmer(me, jewel.x, jewel.y, 3); });
       // Eyes open: the jewel tings, and it all fades away.
       p.eyes = 'center';
       fx.star(jewel.x, jewel.y, 520);

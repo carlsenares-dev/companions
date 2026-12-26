@@ -2,25 +2,22 @@
   "id": "sheep",
   "name": "Nimbus",
   "group": "Critters",
+  "kind": "sheep",
   "about": "A sheep with wool as light as a cloud. For far trips Nimbus turns into a cloud: it puffs up, tucks in its legs and drifts over. It counts everyone to sleep by hopping over a little fence, slower each time, until it nods off itself. With Truffle the pig and Clover the cow around, they line up to hop too.",
   "body": {
     "kind": "art",
     "art": [
-      "......lll..ll......",
-      "....llWWWllWWWl....",
-      "...lWWWWWWWWWWWW...",
-      "..WWWWWlWWWlWWWWW..",
-      ".lWWWWlWWwlWWwWWWW.",
-      ".WWWWwFwwFFwwFWWWW.",
-      "ffffWFFFFFFFFFWffff",
-      "fiiffFFFFFFFFFffiif",
-      ".ffWFFFFFFFFFFFWff.",
-      ".WWWFFFFFFFFFFFWWW.",
-      "WWWWFFFFnnnFFFFWWWW",
-      "WWWWBBFFFFFFFBBWWWW",
-      "wWWWWFFFmmmFFFWWWWw",
-      ".wWWwWWWWWWWWWwWWw.",
-      "..www.wwwwwww.www.."
+      "...ll..lll...",
+      "..lWWllWWWl..",
+      ".lWWWWWWWWWl.",
+      ".WWwWwWwWwWW.",
+      "ffWFFwFwFFWff",
+      "fiFFFFFFFFFif",
+      "WWFFFFFFFFFWW",
+      "WWBFFnnnFFBWW",
+      "wWWFFFmFFFWWw",
+      ".wWWwWWWwWWw.",
+      "..www.w.www.."
     ],
     "palette": {
       "W": "#ECEFFB",
@@ -31,106 +28,100 @@
       "i": "#F0A49C",
       "n": "#D07F80",
       "m": "#C98F80",
-      "B": "#F58F9C"
+      "B": "#F58F9C",
+      "o": "#5E4742",
+      "u": "#CDA68A"
     },
     "main": "W",
     "paint": ["W", "l", "w"],
-    "eyes": { "style": "bead", "w": 2, "h": 3, "iris": "#2A1A1E", "white": "#FFFFFF", "at": [[5, 7], [12, 7]] },
-    "arms": { "style": "none", "row": 10 },
-    "legs": { "style": "block", "cols": [5, 12], "width": 2, "length": 2, "color": "#E9C3A6", "foot": "#5E4742", "footRows": 1 },
-    "head": { "cols": [4, 14], "top": 1 },
-    "clothesRow": 12,
-    "nose": [9, 10],
-    "mouths": [[9, 12]],
+    "eyes": { "style": "bead", "w": 2, "h": 3, "iris": "#2A1A1E", "white": "#FFFFFF", "at": [[3, 4], [8, 4]] },
+    "arms": { "style": "none", "row": 6 },
+    "legs": {
+      "style": "block",
+      "cols": [3, 8],
+      "width": 2,
+      "length": 2,
+      "art": ["ff", "oo"],
+      "sideArt": [["ff", "oo"], ["uu", "oo"], ["ff", "oo"], ["uu", "oo"]]
+    },
+    "head": { "cols": [2, 10], "top": 1 },
+    "clothesRow": 8,
+    "nose": [6, 7],
+    "mouths": [[6, 8]],
     "variants": {
       "puffed": {
         "art": [
-          ".....lll..lll..lll.....",
-          "...llWWWllWWWllWWWll...",
-          "..lWWWWWWWWWWWWWWWWWl..",
-          ".lWWWWWlWWWWWWWlWWWWWl.",
-          ".WWWWWWWwWWWWWwWWWWWWW.",
-          "lWWWWlWwwFFwFFwwWlWWWWl",
-          "WWWWWWwFFFFFFFFFwWWWWWW",
-          "WWWffffFFFFFFFFFffffWWW",
-          "WWWfiifFFFFFFFFFfiifWWW",
-          "WwWWffWFFFFFFFFFWffWWwW",
-          "WWWWWWFFFFFFFFFFFWWWWWW",
-          "WWWWWWFFFFnnnFFFFWWWWWW",
-          "wWWWWWBBFFFFFFFBBWWWWWw",
-          ".WWwWWWFFFmmmFFFWWWwWW.",
-          ".wWWWWwWWWWWWWWWwWWWWw.",
-          "..wwWWWWwWWWWWwWWWWww..",
-          "....www.wwwwwww.www...."
+          "....lll...lll....",
+          "..llWWWlllWWWll..",
+          ".lWWWWWWWWWWWWWl.",
+          ".WWwWWWWWWWWWwWW.",
+          "lWWWWWwWwWwWWWWWl",
+          "WWffWFFwFwFFWffWW",
+          "WWfiFFFFFFFFFifWW",
+          "WwWWFFFFFFFFFWWwW",
+          "WWWWBFFnnnFFBWWWW",
+          "wWWWWFFFmFFFWWWWw",
+          "wWWwWWWWWWWWWwWWw",
+          ".wwWWWwWWWwWWWww.",
+          "...www.www.www..."
         ],
-        "eyes": [[7, 8], [14, 8]],
-        "legs": [7, 14],
-        "head": { "cols": [6, 16], "top": 1 }
+        "eyes": [[5, 5], [10, 5]],
+        "legs": [5, 10],
+        "head": { "cols": [4, 12], "top": 1 }
       },
       "tuck": {
         "art": [
-          "......lll...lll......",
-          "....llWWWlllWWWll....",
-          "..llWWWWWWWWWWWWWll..",
-          ".lWWWWwWWWWWWWwWWWWl.",
-          ".WWWWWWwWWWWWwWWWWWW.",
-          "lWWwWWwwFFwFFwwWWwWWl",
-          "WWWWffFFFFFFFFFffWWWW",
-          "WWfiifFFFFFFFFFfiifWW",
-          "WwWffWFFFFFFFFFWffWwW",
-          "wWWWBBFFFnnnFFFBBWWWw",
-          ".wWWWWFFFmmmFFFWWWWw.",
-          "..wwwwwwwwwwwwwwwww.."
+          "....ll..lll....",
+          "..llWWllWWWll..",
+          ".lWWwWWWWWwWWl.",
+          "lWWWWwWwWwWWWWl",
+          "WffWFFwFwFFWffW",
+          "WfiFFFFFFFFFifW",
+          "wWWBFFnnnFFBWWw",
+          ".wWWFFFmFFFWWw.",
+          "..wwwwwwwwwww.."
         ],
-        "eyes": [[6, 7], [13, 7]],
-        "head": { "cols": [5, 15], "top": 1 }
+        "eyes": [[4, 4], [9, 4]],
+        "head": { "cols": [3, 11], "top": 1 }
       }
     },
     "side": {
       "art": [
-        ".....lll...lll.........",
-        "...llWWWlllWWWll.......",
-        "..lWWWWWWWWWWWWWWll....",
-        ".lWWWWwWWWWwWWWWWWWl...",
-        ".WWWWWWwWWwWWWWwWwWF...",
-        "WWWWWWWWWWWWWWfffFFFF..",
-        "WWWWwWWWWwWWWfiifFFFFF.",
-        "wWWWWwWWwWWWWffffFFFFFF",
-        "WWWWWWWWWWWWWWffFFFFFFn",
-        "WWWWwWWWWwWWWWWWFBBFFFm",
-        "wWWWwWWwWWWWwWWWWFFFF..",
-        ".wWWWWWWWWWWWWWWWw.....",
-        "..wWWwwWWWWwwWWWw......",
-        "...www.wwww..www......."
+        "....lll.ll......",
+        "..llWWWlWWll....",
+        ".lWWWWWWWWWWFFF.",
+        ".WWwWWWwWfffFFF.",
+        "WWWWWwWWWfifFFFF",
+        "WwWWWWWWwffWFFFn",
+        "WWWwWWwWWWWWFBFm",
+        "wWWWWWWWWwWWWFF.",
+        ".wWWwWWWwWWWw...",
+        "..wwwwwwwwwww..."
       ],
-      "eyes": [[18, 6]],
-      "legs": [4, 12],
-      "head": { "cols": [11, 19], "top": 2 },
-      "back": { "col": 1, "rows": [2, 11] },
-      "nose": [22, 8],
-      "mouths": [[21, 9]],
-      "neck": { "head": [[13, 22, 10]], "pivot": [13, 1], "turn": 38, "drop": 2 },
+      "eyes": [[12, 3]],
+      "legs": [2, 5, 8, 11],
+      "head": { "cols": [8, 14], "top": 2 },
+      "back": { "col": 1, "rows": [2, 8] },
+      "nose": [15, 5],
+      "mouths": [[14, 6]],
+      "neck": { "head": [[9, 15, 7]], "pivot": [9, 1], "turn": 38, "drop": 1 },
       "variants": {
         "cloud": {
           "art": [
-            "........lll...lll..........",
-            "....lllllWWlllWWWll........",
-            "...lWWWWWWWWWWWWWWWl.......",
-            ".llWWWWwWWWWWwWWWWWWl......",
-            "lWWWWWWWwWWWwWWWWwWwWWF....",
-            "WWWWWWWWWWWWWWWWWfffFFFF...",
-            "WWWwWWWWWwWWWWWwfiifFFFFF..",
-            "WWWWwWWwwWWWwWWWffffFFFFFF.",
-            "WWWWWWWWWWWWWwWWWffFFFFFFn.",
-            "wWWWWWWWWwWWWWWWWWWFBBFFFm.",
-            "wWWWwWWWWWwWWWwWWWWWFFFFWl.",
-            ".wWWWwwWWWWwwWWWwWWWWWWWWWl",
-            "..wWWWWWWWWWWWWWWWWWWWwWWWw",
-            "...wwwWWwwwWWWwwwwWWWwwwww.",
-            "......www...www....www....."
+            "......ll..lll.......",
+            "...lllWWllWWWl......",
+            "..lWWWWWWWWWWWl.....",
+            "llWWWwWWWWwWWWWFFF..",
+            "WWWWWWwWWWWWfffFFF..",
+            "WwWWWWWWWwWWfifFFFF.",
+            "wWWWwWWwWWWWffWFFFn.",
+            ".wWWWWWWWWWwWWWFBFm.",
+            "..wWwWWWWwWWWWWWFFWl",
+            "...wwWWwwWWWwwWWWWww",
+            ".....www...www..www."
           ],
-          "eyes": [[21, 6]],
-          "head": { "cols": [14, 22], "top": 2 }
+          "eyes": [[15, 4]],
+          "head": { "cols": [11, 17], "top": 2 }
         }
       }
     }
@@ -149,10 +140,7 @@
     "thunder": {
       "label": "Thundercloud",
       "colors": { "W": "#8990AF", "l": "#B9BFD6", "w": "#626989", "q": "#FFD84A", "Q": "#FFF3B0" },
-      "extra": {
-        "front": [[8, 1, [".Qq", "Qq.", "qqq", ".q.", "q.."]]],
-        "side": [[6, 3, ["..Qq", ".Qq.", "Qqqq", "..q.", ".q..", "q..."]]]
-      }
+      "extra": { "front": [[5, 0, [".Qq", "Qqq", ".q.", "q.."]]], "side": [[4, 2, [".Qq", "Qq.", "qqq", ".q.", "q.."]]] }
     },
     "sunset": { "label": "Sunset cloud", "colors": { "W": "#FFC9A3", "l": "#FFF0BF", "w": "#E58FB0" } }
   }

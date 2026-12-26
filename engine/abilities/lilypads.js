@@ -11,8 +11,8 @@ import { LOOKS } from './pond.js';
 import { leap } from './froghop.js';
 import { plainLook } from './ownlook.js';
 
-const APART = 21;                 // how far apart the pads are, about, its pixels
-const SEAT = 17;                  // how wide one the pads are made for, its pixels: a wider one gets bigger pads
+const APART = 18;                 // how far apart the pads are, about, its pixels
+const SEAT = 15;                  // how wide one the pads are made for, its pixels: a wider one gets bigger pads
 const WATER = LOOKS.pond.water;
 const COLORS = { L: '#A6E070', G: '#5DB84A', g: '#3F8F3A', W: WATER[2], w: WATER[1], P: '#FF9EC2', p: '#F06A9E', Y: '#FFE07A' };
 const PAD = ['...LLLLLLL.....', '.LLGGGGGGG.GLL.', 'GGGGGGGGGG.GGGG', '.gggggggggggg..', '..wWWWwWWWWw...', '....WWWWWW.....'];
@@ -23,7 +23,7 @@ const BLOOMING = [...PLAIN, ...sprite(FLOWER.join('\n'), COLORS, 2, -3)];
 // A lily pad in the air, its middle at (x, y): grown (0..1) how far it has opened, dip how deep it's
 // pushed down (its pixels).
 function padProp(me, x, y, s) {
-  const pad = { kind: 'lilypad', owner: me, x, y, s, art: chance(0.4) ? BLOOMING : PLAIN, grown: 0, dip: 0, alpha: 1 };
+  const pad = { kind: 'lilypad', redraw: 'still', owner: me, x, y, s, art: chance(0.4) ? BLOOMING : PLAIN, grown: 0, dip: 0, alpha: 1 };
   pad.draw = now => {
     const half = 8 * pad.grown;
     blit(pad.art.filter(([c]) => Math.abs(c + 0.5) <= half), Math.round(pad.x), Math.round(pad.y + pad.dip * s), s, now, null);
@@ -40,7 +40,7 @@ async function gone(g, pad) {
 }
 
 export default {
-  label: 'Hops over lily pads',
+  label: 'Water lilies',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, u = s * Math.max(1, Math.round(me.shapes.normal.bw / SEAT));   // (u: the pads' pixels)
     let end = spotPoint(me, spot);

@@ -7,30 +7,62 @@
 // The desktop's own parts of the menu: on each companion's page "Clicking it opens the settings"
 // (a click on a companion opens this window showing its page); in App settings where companions go
 // (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
-// its icon; an app that shows web content with its page's switch, off until switched on, and what
+// its icon; an app that shows web content with its page's switch and what
 // reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
-// it is given, which a companion's offer opens the window at), start with the system, and (where
+// it is given, which a companion's offer opens the window at), "Extra sharp" (sharp-row.js, while a screen has the
+// pixels for it), start with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
-// row that shows LICENSES.txt.
+// row that shows LICENSES.txt. The same as plain data, with whose click opens this window for all at once, hiding everyone
+// and looking for a newer version, is what a menu gets that draws them itself (menu-rows.js; ui/menu/README.md, What a host has).
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
+// One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
+// kept beside the companions (maker/drafts.js); no overlay ever hears of those. And so can skins, for any companion
+// (ui/skins-menu.js, maker/own-skins.js); animations for ours are here for a menu, too (ui/menu/own-moves.js, maker/own-animations.js). And one can be made of
+// an app's icon (ui/app-icons.js, with what makes them in maker/app-icon/), for which the menu gets the apps installed on
+// this computer (installed.js).
 import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
-import { isMadeId } from '../engine/made-file.js';
+import { language } from '../engine/i18n.js';
+import { isMadeId, readKept, THING } from '../engine/made-file.js';
+import { keeps } from '../engine/lost.js';
+import { readIcon } from '../maker/app-icon/reader.js';
+import { choicesOf } from '../maker/choices.js';
 import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
+import { createAnimations } from '../maker/own-animations.js';
+import { createSkins } from '../maker/own-skins.js';
+import { copyOf } from '../maker/copy.js';
+import { createEditor } from '../maker/editor/editor.js';
+import { canCopy } from '../maker/editor/from-companion.js';
+import { createPlayEditor } from '../maker/editor/play-editor.js';
+import { createSkinEditor } from '../maker/editor/skin-editor.js';
+import { build } from '../maker/plans/free.js';
+import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
+import { createIconsMenu } from '../ui/app-icons.js';
+import { createDrawingMenu } from '../ui/drawing.js';
+import { createOwnMoves } from '../ui/menu/own-moves.js';
+import { createSkinsMenu } from '../ui/skins-menu.js';
+import { versionRow } from '../ui/menu/host-rows.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
+import { weatherSection } from '../ui/weather-card.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
+import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
-import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from './store.js';
+import { hiding, menuRows } from './menu-rows.js';
+import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
+import { mountPictures } from './pictures.js';
+import { sharpRow } from './sharp-row.js';
+import { tracked, unnamed } from './tracked.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
@@ -57,15 +89,17 @@ function inOrder(key, request) {
 
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false });
+  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
+  pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
-  // Never shown and never drawn on: the runtime is never started.
+  // Never shown and never drawn on: the runtime is never started. (No dpr: the menu's own pictures go by the screen's.)
   canvas: document.createElement('canvas'),
-  world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+  world: { snapshot: () => ({ viewport: { width: 320, height: 200 }, surfaces: [], occluders: [] }) },
   designs,
   storage: store.storage,
   languages,
+  weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
   options: { companions: config.cast, ...store.saved() },
 });
 store.bind(runtime);
@@ -84,17 +118,38 @@ const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: opt
 
 // ---------- a person's own companions, and who is on screen ----------
 const follow = followScreen(runtime, config.cast);
-const host = createMadeHost({ made: config.made, invoke, screen: follow, savesList: config.savesSettings !== false });
+const host = createMadeHost({ made: config.made, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
 const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
+const drawing = createDrafts({ host, made: making });
 const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
-  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)) };
+  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
+  addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
+  takeIn: (text, how) => closing.track(nameIn(text) ?? how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  deleted: () => drawing.deleted(),
+  restoreDeleted: row => closing.track(row.name ?? t(unnamed(row.kind)), drawing.restoreDeleted(row), row.for ? `${row.for} ${row.id}` : row.id) };
+// What a file from somebody is called: by the name in it, else by what is in it. Null for one that can't be read.
+function nameIn(text) {
+  const { kind, problem, ...file } = readKept(text);
+  return problem ? null : file[THING[kind]].name || t(unnamed(kind));
+}
 const names = new Map();                   // id -> its name, also of one that was deleted
 function nameOf(id) {
   const name = runtime.inspect.all[id]?.design.name;
   if (name) names.set(id, name);
   return names.get(id) ?? t('made.mySkin');
 }
-for (const what of ['change', 'useFile', 'remove', 'restore', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how), id);
+// (A companion's draft goes and comes back with it.)
+for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how), id);
+// What isn't kept yet of a drawing is asked for when the window closes (notSaved, below): not here, or one refused
+// save would be said twice.
+const drafts = { ...drawing };
+for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how), id);
+const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
+// The same for skins and animations, by the name of each.
+const own = { runtime, made: making, drafts: drawing, host }, words = { track: (...about) => closing.track(...about), text: t };
+const choices = choicesOf(runtime);        // (the ones they use, both)
+const skins = tracked(createSkins(own), 'companion-skin', words), animations = tracked(createAnimations(own), 'companion-animation', words);
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -130,13 +185,14 @@ function say(about, notice) {
 // once on every monitor. The list of apps is the app's: it comes with the store and changes while
 // this window is open.
 const PLACE = {
-  icons: { text: () => t('placeIcons') },
+  icons: { text: () => t(config.dock ? 'placeIconsMac' : 'placeIcons') },         // (a Mac has widgets there, too)
   taskbar: { text: () => t(config.dock ? 'placeDock' : 'placeTaskbar') },   // on a Mac the taskbar is the Dock
   apps: { text: () => t('placeApps') },
+  byHand: { text: () => t('placeByHand'), title: on => t(on ? 'placeByHandOn' : 'placeByHandOff') },   // nobody goes there on their own
 };
 const placeRow = which => {
   const on = store.placeOn(which);
-  return h('div', { class: 'place' }, labeledSwitch({ on, text: PLACE[which].text(), title: t(on ? 'placeOn' : 'placeOff'), focus: `place:${which}`,
+  return h('div', { class: 'place' }, labeledSwitch({ on, text: PLACE[which].text(), title: PLACE[which].title?.(on) ?? t(on ? 'placeOn' : 'placeOff'), focus: `place:${which}`,
     onToggle: v => { store.setPlace(which, v); panel.refresh(); } }));
 };
 
@@ -144,6 +200,7 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
+keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
   if (icons.has(key)) return icons.get(key);
@@ -182,13 +239,15 @@ function appRow(a, inside) {
   return h('div', { class: 'app' }, main, pages, a.web ? hint(t(a.web === 'browser' ? 'costBrowser' : 'costPage'), 'cost') : null);
 }
 
-// macOS: every place here is found through the Accessibility permission (null elsewhere: none
-// needed). Without it the section is only its row ("Allow…"), since the switches would find
-// nothing; once it is given the switches and apps show, and the row stays below them, saying On.
+// macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
+// permission (null elsewhere: none needed), the desktop's widgets without it. So until it is given the
+// section is their switch and the permission's row ("Allow…"), since the others would find nothing; then
+// all switches and the apps show, and the row stays below them, saying On.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   given: config.accessibility,
+  before: config.store['desktop.axGiven'] === 'true',
   state: () => invoke('accessibility_state'),
   ask: open => invoke('ask_accessibility', { open }),
   text: key => t('access.' + key),
@@ -196,28 +255,41 @@ const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   report,
 });
 
+// macOS: companions stand right on the pictures on the desktop once the app may open those files (pictures.js). Of use
+// only where they go on the desktop's icons, so the row shows while the permission above is given and that switch is on.
+const picturesRoot = h('div', { class: 'access' });
+const pictures = config.desktopPictures == null ? null : mountPictures(picturesRoot, {
+  access: config.desktopPictures,
+  state: () => invoke('desktop_pictures_state'),
+  ask: open => invoke('ask_desktop_pictures', { open }),
+  text: key => t((['on', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key),
+  showing: () => picturesRoot.isConnected && !document.hidden,
+  report,
+});
+
 function places() {
-  if (access && !accessGiven) return [accessRoot];
+  if (access && !accessGiven) return [placeRow('icons'), accessRoot];
   const inside = store.placeOn('apps'), list = store.apps();
   return [
-    placeRow('icons'), placeRow('taskbar'), placeRow('apps'),
+    placeRow('icons'), placeRow('taskbar'), placeRow('apps'), placeRow('byHand'),
     hint(list.length ? t('appsHint') : t('appsNone'), 'apps-hint'),
     list.length ? h('div', { class: 'apps' + (inside ? '' : ' dim') }, list.map(a => appRow(a, inside))) : null,
     access ? accessRoot : null,
+    pictures && accessGiven && store.placeOn('icons') ? picturesRoot : null,
   ];
 }
 
 // ---------- starting with the system, and over full-screen apps ----------
 let startOn = config.startWithWindows, startBusy = false;
+function setStart(wanted) {
+  startBusy = true;
+  return inOrder('startWithWindows', async () => {
+    try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
+  });
+}
 function startRow() {
   return h('div', { class: 'place' }, labeledSwitch({ on: startOn, text: t(config.dock ? 'startMac' : 'startWindows'), title: t(startOn ? 'startOn' : 'startOff'), focus: 'start',
-    onToggle: wanted => {
-      if (startBusy) return;
-      startBusy = true;
-      inOrder('startWithWindows', async () => {
-        try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
-      });
-    } }));
+    onToggle: wanted => { if (!startBusy) setStart(wanted); } }));
 }
 // A setting like any other: the app hears the change and shows or hides the companions where an
 // app is full screen. No switch where the app has none (null default).
@@ -245,28 +317,57 @@ async function showLicenses() {
 const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHint')),
   h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => showLicenses().catch(report) }, t('licensesShow')));
 
-const sections = [
+// How sharp everybody is drawn, while there is a screen on which that can be chosen (one can be plugged in at any time).
+let fineScreen = config.fineScreen;
+const parts = () => [
+  ...(fineScreen ? [{ key: 'sharp', icon: 'sharp', title: () => t('sharpTitle'), build: () => sharpRow({ store, changed: () => panel.refresh() }) }] : []),
   ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
   { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
+  ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
-  made, dropOn: everywhere, themeRoot: document.documentElement,
+const sections = parts();
+function screensChanged(on) {
+  if (on === fineScreen) return;
+  fineScreen = on;
+  sections.splice(0, sections.length, ...parts());           // (the menu has this list)
+  panel.refresh();
+}
+// The same for a menu that draws them itself.
+const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
+const opens = store.opensFor(id => Object.hasOwn(runtime.inspect.all, id));
+const settings = menuRows({ text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
+  start: { on: () => startOn, set: setStart }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
+  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses });
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections, everyone, opens, settings,
+  openSource: () => { invoke('open_source').catch(report); },
+  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, made };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, opens, settings, made, drafts, skins: skins.calls, animations: animations.calls };
 
-// The access row draws its own texts: again when the language changes.
-runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
+// These rows draw their own texts: again when the language changes.
+runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
 
-// The window is about to close (closing.js): everything changed here reaches the app first.
+// Whether a setting is on its way to the app. A skin or an animation somebody chose is one, too, but that is said by its name (tracked.js).
+function isSettingUnderWay() {
+  const keys = store.underWay();
+  for (const id of choices.saving()) { const at = keys.indexOf(`companion.${id}`); if (at >= 0) keys.splice(at, 1); }
+  return keys.length > 0 || startBusy;
+}
+// The window is about to close, or the app to quit (closing.js): everything changed here reaches the app first. Drawings are sent right
+// away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
-  async settled() {
-    const [unsent] = await Promise.all([store.allSent(), host.settled(), ...queues.values()]);
-    return unsent.length ? [t('closing.setting')] : [];
-  },
+  sendNow: () => { drawing.flush(); },
+  settled: () => Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), ...queues.values()]),
+  notSaved: () => [...(store.refused().length ? [{ why: t('closing.setting') }] : []),
+    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(),
+    ...(isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
+
+// A window that is hidden may be gone soon.
+document.addEventListener('visibilitychange', () => { if (document.hidden) drawing.flush(); });
 
 // Those that stopped on their overlay before this window was open.
 for (const { id, last } of config.failed ?? []) panel.stopped(id, { last });
@@ -288,16 +389,17 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_SEEN, KEYS.overFullScreen]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (['cast', 'madeSaved', 'madeRemoved'].includes(event.type)) host.hear(event);
+    } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
-    else if (event.type === 'paused') say('paused', pausedNotice(event.on));
-    else if (event.type === 'closing') closing.close(event.ticket).catch(report);
+    else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); }
+    else if (event.type === 'fineScreen') screensChanged(event.on);
+    else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
     else if (event.type === 'show') showOne(event.id);
     else if (event.type === 'reveal') reveal(event.part);

@@ -12,7 +12,7 @@ import { refoldAs, bits } from './folding.js';
 
 const BEAT = [null, 'flymid', 'flydown', 'flymid'];
 const BEAT_MS = 85;              // a quarter of a wingbeat
-const SPEED = 30;                // its pixels a second
+const SPEED = 27;                // its pixels a second
 
 // Its wings at `now`, and how far the beat lifts it (its pixels).
 export const beating = (me, now, ms = BEAT_MS) => {
@@ -30,7 +30,7 @@ export async function tug(g, dir = g.me.face || 1) {
 }
 
 export default {
-  label: 'Flies as a paper crane',
+  label: 'Paper crane',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

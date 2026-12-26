@@ -14,7 +14,7 @@ import { discover, drift } from './castleagain.js';
 import { swims, turned, upright } from './bowlroll.js';
 
 const BANDS = ['#FF5D6C', '#FF9A3C', '#FFE14A', '#4FD67A', '#3FB4FF', '#6A7BFF', '#B06BFF'];
-const LONG = 17;                              // how far out the rainbow's end is, its pixels
+const LONG = 15;                              // how far out the rainbow's end is, its pixels
 
 function light(me, dir) {
   const prop = { kind: 'prism', owner: me, alpha: 1, ray: 0, bow: 0, swing: 0,
@@ -23,10 +23,10 @@ function light(me, dir) {
       if (prop.ray <= 0) return;
       const s = me.s, ctx = env.ctx, a = ctx.globalAlpha, y0 = me.y - me.jump;
       ctx.fillStyle = '#FFF1B8';
-      for (let r = 12; r < 40; r++) {
-        ctx.globalAlpha = a * prop.ray * 0.6 * clamp((40 - r) / 18, 0, 1);
-        const x = me.x - dir * (r - 12) * 0.7 * s;
-        ctx.fillRect(Math.round(x - 4 * s), Math.round(y0 - (r + 1) * s), 8 * s, s);
+      for (let r = 7; r < 32; r++) {
+        ctx.globalAlpha = a * prop.ray * 0.6 * clamp((32 - r) / 16, 0, 1);
+        const x = me.x - dir * (r - 7) * 0.7 * s;
+        ctx.fillRect(Math.round(x - 3 * s), Math.round(y0 - (r + 1) * s), 6 * s, s);
       }
       ctx.globalAlpha = a;
     },
@@ -35,13 +35,13 @@ function light(me, dir) {
       if (prop.bow <= 0) return;
       const s = me.s, ctx = env.ctx, a = ctx.globalAlpha, tw = Math.floor(now / 120), n = Math.ceil(LONG * prop.bow);
       for (let c = 0; c < n; c++) {
-        const k = c / LONG, mid = lerp(9, 2.4, k) + prop.swing * k * 2.2, half = lerp(0.8, 3.5, k), top = Math.round(mid + half), rows = Math.max(1, Math.round(half * 2));
+        const k = c / LONG, mid = lerp(6.5, 2.4, k) + prop.swing * k * 2.2, half = lerp(0.8, 3.5, k), top = Math.round(mid + half), rows = Math.max(1, Math.round(half * 2));
         for (let i = 0; i < rows; i++) {
           const r = top - i, band = Math.min(6, Math.floor(i / rows * 7));
           if (r < 0) continue;
           ctx.globalAlpha = a * (0.9 - 0.45 * k);
           ctx.fillStyle = hash(c, r, tw) < 0.03 ? '#FFFFFF' : BANDS[band];
-          ctx.fillRect(Math.round(me.x + dir * (9.5 + c) * s) - (dir < 0 ? s : 0), Math.round(me.y - (r + 1) * s), s, s);
+          ctx.fillRect(Math.round(me.x + dir * (6.5 + c) * s) - (dir < 0 ? s : 0), Math.round(me.y - (r + 1) * s), s, s);
         }
       }
       ctx.globalAlpha = a;
@@ -51,13 +51,13 @@ function light(me, dir) {
 }
 
 export default {
-  label: 'Discovers a rainbow',
+  label: 'Finds rainbow',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const room = [me.x, env.W - me.x], dir = room[1] < 30 * s ? -1 : room[0] < 30 * s ? 1 : chance(0.5) ? 1 : -1;
-    const sun = light(me, dir), end = () => ({ x: me.x + dir * (9 + LONG * 0.7) * s, y: me.y - 5 * s });
+    const room = [me.x, env.W - me.x], dir = room[1] < 25 * s ? -1 : room[0] < 25 * s ? 1 : chance(0.5) ? 1 : -1;
+    const sun = light(me, dir), end = () => ({ x: me.x + dir * (6 + LONG * 0.7) * s, y: me.y - 5 * s });
     try {
       setShape(me, 'normal', 'front');
       await animate(700, g, t => { sun.ray = t; });

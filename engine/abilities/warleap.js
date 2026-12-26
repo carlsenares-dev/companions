@@ -97,7 +97,7 @@ export function slam(me, x, y, power = 1, sparks = false) {
 export const hang = t => { const v = 2 * t - 1; return 0.5 + 0.5 * Math.sign(v) * Math.abs(v) ** 1.8; };
 
 export default {
-  label: 'Mighty leap',
+  label: 'Mighty jump',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

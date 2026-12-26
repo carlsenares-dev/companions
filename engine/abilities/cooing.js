@@ -31,8 +31,8 @@ async function bow(g, times) {
   const me = g.me, p = me.pose;
   for (let i = 0; i < times; i++) {
     await animate(260, g, t => { p.nod = easeInOut(t); });
-    const q = pointOf(me, [15, 8]);
-    for (let k = 0; k < 2; k++) fx.star(q.x + rand(-4, 4) * me.s, q.y + rand(-4, 3) * me.s, 420, { color: SPARKLE[k] });
+    const q = pointOf(me, [11, 6]);
+    for (let k = 0; k < 2; k++) fx.star(q.x + rand(-3, 3) * me.s, q.y + rand(-3, 2) * me.s, 420, { color: SPARKLE[k] });
     await wait(150, g);
     await animate(240, g, t => { p.nod = 1 - easeInOut(t); });
     p.nod = 0;
@@ -98,7 +98,7 @@ export async function courting([g, gF]) {
     calmDown(g);
     const back = animate(300, gF, t => { F.rot = -dir * 0.3 * (1 - easeInOut(t)); });
     back.catch(() => {});
-    await startle(g, 22);
+    await startle(g, 18);
     await back;
     F.rot = 0;
     toward(F, me.x);
@@ -133,7 +133,7 @@ async function toYou(g) {
 }
 
 export default {
-  label: 'Bows and coos',
+  label: 'Pigeon dance',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -11,6 +11,7 @@
 //   node web/check-world.mjs --only article,sticky
 //   node web/check-world.mjs --only glyphs     companions on headings and line ends change no text pixel
 //   node web/check-world.mjs --only redraw     lines the page draws anew are kept, with whoever is on them
+//   node web/check-world.mjs --only forms      forms whose fields are named like the DOM's own properties
 //
 // Set CHROME to the browser's path if it isn't found on its own.
 import fsp from 'node:fs/promises';
@@ -19,6 +20,7 @@ import path from 'node:path';
 import { sleep, serve, launchBrowser, openTarget } from './test/harness.mjs';
 import { decodePng } from './test/png.mjs';
 import { redrawChecks } from './test/redraw.js';
+import { formChecks, nameChecks } from './test/forms.js';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only')?.split(',');
@@ -180,6 +182,15 @@ const CASES = {
       ok(!__t.has('#search', ':top:inR'), 'no leaning inside while there is text in it');
       field.value = ''; await __t.frames(2);
       ok(__t.has('#search', ':top:inR'), 'the inside comes back when the field is empty again');
+      // A search field of the page's own making, with what it holds as its value.
+      const own = document.querySelector('#searchbox'), { scans } = __world.world.stats();
+      own.className = 'pill-search'; own.textContent = '';
+      await __t.until(() => __world.world.stats().scans > scans, 2000); await __t.frames(2);
+      ok(__t.has('#searchbox', ':top:inR'), "a round search field of the page's own has an inside to lean in");
+      for (const value of [7, 'seven']) { own.value = value; await __t.frames(2); ok(!__t.has('#searchbox', ':top:inR'), `no leaning inside while its value is ${JSON.stringify(value)}`); }
+      Object.defineProperty(own, 'value', { get() { throw new Error('Not while somebody writes'); } });
+      own.focus(); await __t.frames(2);
+      ok(!__t.has('#searchbox', ':top:inR'), 'no leaning inside while it has the focus, whatever its value says');
       return bad;
     }, t.phone);
   },
@@ -302,6 +313,16 @@ const CASES = {
       let back = false;
       for (let i = 0; i < 30 && !back; i++) { await __t.sleep(100); const now = new Set(__t.snap().surfaces.map(s => s.id)); back = before.every(id => now.has(id)); }
       ok(back, 'the page has its surfaces back when the dialog closes');
+      // Two marked ones side by side are one line to stand on: between them nobody falls through.
+      const line = document.createElement('div'), pair = [0, 1].map(() => document.createElement('div')), style = (el, all) => { for (const [k, v] of Object.entries(all)) el.style.setProperty(k, v); };
+      style(line, { display: 'flex', margin: '120px 0' });
+      for (const el of pair) { el.setAttribute('data-companions-surface', ''); style(el, { width: '140px', height: '4px' }); line.append(el); }
+      document.querySelector('#content').append(line); line.scrollIntoView({ block: 'center' });
+      const tops = () => pair.map(el => __t.of(el).find(s => s.id.endsWith(':top')));
+      for (let i = 0; i < 40 && !tops().every(Boolean); i++) await __t.sleep(100);
+      const [one, other] = tops();
+      ok(one && other && other.x1 - one.x2 < 0.5, `two marked elements that meet leave no gap (${one?.x2} to ${other?.x1})`);
+      line.remove(); scrollTo(0, 0); await __t.frames(2);
       return bad;
     });
   },
@@ -338,6 +359,7 @@ const CASES = {
       return bad;
     });
   },
+  forms: t => t.eval(formChecks),
 };
 
 // ---------- running a page ----------
@@ -358,7 +380,7 @@ async function openPage(cdp, base, page, size, query = '?debug') {
     return r.result.value;
   };
   return {
-    size, phone: size === 'phone', eval: evaluate, raw, send,
+    size, phone: size === 'phone', eval: evaluate, raw, send, logs: target.logs,
     // Uncaught exceptions, console errors and assertions, and the browser's own errors (CSP among them).
     get errors() { return target.logs.filter(l => l.level === 'error' || l.level === 'assert').map(l => l.text); },
     async ready(test = () => window.__world?.ready === true) {
@@ -438,19 +460,47 @@ async function timing(cdp, base) {
       const markCost = (performance.now() - t0) / 2000;
       for (let i = 0; i < 60; i++) {
         scrollBy(0, i < 30 ? 120 : -120); await frame();
-        const found = w.stats(); candidates = Math.max(candidates, found.owners + found.blocks);
+        const found = w.stats(); candidates = Math.max(candidates, found.owners.length + found.blocks.length);
         t0 = performance.now();
         for (let k = 0; k < 200; k++) { document.dispatchEvent(mark); w.snapshot(); }
         per.push((performance.now() - t0) / 200 - markCost);
       }
-      off(); per.sort((a, b) => a - b);
-      const snap = w.snapshot(), stats = w.stats();
-      return { median: per[30], p95: per[Math.floor(per.length * 0.95)], max: per[per.length - 1], stats, candidates,
+      per.sort((a, b) => a - b);
+      const snap = w.snapshot(), stats = { ms: w.stats().ms };
+      // A poem of 3,000 lines ahead of it all: a frame somewhere in it, and the one after a discovery, when all of it is measured.
+      const poem = document.createElement('p'), median = list => list.sort((a, b) => a - b)[list.length >> 1], lines = [], measured = [];
+      for (let i = 0; i < 3000; i++) poem.append(`Line ${i} of it`, document.createElement('br'));
+      document.querySelector('h1').after(poem);
+      scrollTo(0, 20000);
+      for (let i = 0; i < 5; i++) {
+        const { scans } = w.stats();
+        poem.lastChild.previousSibling.data = `The end ${i}`; document.body.offsetHeight;
+        while (w.stats().scans === scans) await new Promise(res => setTimeout(res, 20));
+        for (const into of [measured, lines, lines, lines]) { document.dispatchEvent(mark); t0 = performance.now(); w.snapshot(); into.push(performance.now() - t0); }
+      }
+      const poemLines = w.snapshot().surfaces.filter(s => s.id.startsWith(w.idOf(poem) + ':t')).length;
+      // A text that goes on past the 5,000 elements that are looked at: nobody sits on the words after the last known one.
+      const long = document.createElement('p'), { scans } = w.stats();
+      for (let i = 0; i < 7000; i++) { const word = document.createElement('span'); word.textContent = 'word'; long.append(word, ' '); }
+      Object.assign(long.style, { lineHeight: 3, width: '430px' });         // (far apart: else the line above leaves no room for a body)
+      poem.replaceWith(long);
+      while (w.stats().scans === scans) await new Promise(res => setTimeout(res, 20));
+      let known = 0, onWords = 0;
+      for (let i = 3500; i < 5000; i += 100) {
+        long.children[i].scrollIntoView({ block: 'center' }); await frame(); await frame();
+        if (w.stats().visited > 5000) known++;
+        for (const s of w.snapshot().surfaces) if (s.id.startsWith(w.idOf(long) + ':t') && long.contains(document.elementFromPoint(s.x1 + 12, s.y - 3)?.closest('span'))) onWords++;
+      }
+      off();
+      return { known, onWords, line: median(lines), measured: median(measured), poemLines, median: per[30], p95: per[Math.floor(per.length * 0.95)], max: per[per.length - 1], stats, candidates,
         surfaces: snap.surfaces.length, occluders: snap.occluders.length };
     });
     const problems = [];
     if (!(r.median < 0.5)) problems.push(`a snapshot takes ${r.median.toFixed(3)} ms (median; budget 0.5)`);
     if (!(r.p95 < 1)) problems.push(`95% of snapshots take up to ${r.p95.toFixed(3)} ms (budget 1)`);
+    const most = process.env.CI ? 24 : 16;               // ms: GitHub's computers are slower than a person's, and shared
+    if (!(r.line < 2 && r.measured < most && r.poemLines > 10)) problems.push(`in a text of 3,000 lines a snapshot takes ${r.line.toFixed(2)} ms (budget 2), after a discovery ${r.measured.toFixed(1)} ms (budget ${most}), with ${r.poemLines} seats`);
+    if (!r.known || r.onWords) problems.push(`${r.onWords} seats on the words of a text that is too long to be known whole (${r.known} looks)`);
     if (!(r.candidates >= 80)) problems.push(`only ${r.candidates} candidates: the timing page is too small`);
     return { page: 'timing', size: 'desktop', problems: problems.concat(t.errors), info: r };
   } finally { await t.close(); }
@@ -466,7 +516,7 @@ async function timing(cdp, base) {
 const GLYPH_SPOTS = [
   ['ferris', '#g-accents', ':h', 0.5, 'sit', { size: 2 }],   // wide, its splayed legs reach below its feet; Huge
   ['bit', '#g-serif', ':h', 0.3, 'sit'],
-  ['anubis', '#g-demo', ':h', 0.2, 'stand'],                  // tall, long legs
+  ['cursor', '#g-demo', ':h', 0.2, 'stand'],                  // tall
   ['capybara', '#g-demo', ':t0', 0, 'sit'],
   ['ghost', '#g-title', ':h', 0.5, 'stand'],                  // tall, floating
   ['baby-dragon', '#g-loose', ':h', 0.5, 'sit'],
@@ -479,8 +529,8 @@ const GLYPH_SPOTS = [
   ['tux', '#g-nav', ':h', 0.5, 'stand'],
   ['cerberus', '#g-wide1', ':t0', 0, 'sit'],                 // wide bodies at line ends
   ['docker', '#g-wide2', ':t0', 0, 'sit'],
-  ['byte', '#g-wide3', ':t0', 0, 'sit'],
-  ['krampus', '#g-wide4', ':t0', 0, 'sit'],                  // the widest
+  ['axolotl', '#g-wide3', ':t0', 0, 'sit'],
+  ['byte', '#g-wide4', ':t0', 0, 'sit'],                     // as wide, and low
 ];
 async function glyphs(cdp, base, size) {
   const ids = [...new Set(GLYPH_SPOTS.map(s => s[0]))].join(',');
@@ -580,6 +630,50 @@ async function redraw(cdp, base, scroll) {
   } finally { await t.close(); }
 }
 
+// Every name a node of the page has, given to a field of a form (with `whole` to the form): test/forms.js. In a loop without
+// end the page never answers, so this gives up when it says no new name for 15 seconds.
+async function names(cdp, base, whole) {
+  const t = await openPage(cdp, base, 'forms', 'desktop', '?noruntime');
+  let timer, heard = 0;
+  const hangs = new Promise((_, reject) => { timer = setInterval(() => {
+    if (t.logs.length === heard) reject(new Error(`the page hangs with the name "${t.logs.at(-1)?.text}"`));
+    heard = t.logs.length;
+  }, 15000); });
+  try {
+    await t.ready();
+    const problems = await Promise.race([t.eval(nameChecks, whole), hangs]);
+    return { page: 'names', size: whole ? 'forms' : 'fields', problems: problems.concat(t.errors.map(e => `console: ${e}`)) };
+  } finally { clearInterval(timer); await t.close(); }
+}
+
+// The boxes a page's content sticks out of: far down a long page the places are the same when its body, or a box around it
+// all, is only as high as the window.
+async function tall(cdp, base) {
+  const t = await openPage(cdp, base, 'article', 'desktop', '?noruntime&repeat=8');
+  try {
+    await t.ready();
+    await t.raw(HELPERS);
+    const problems = await t.eval(async () => {
+      const bad = [], { world } = __world, root = document.documentElement, { body } = document;
+      const look = async () => {
+        scrollTo(0, 0); await __t.sleep(700); scrollTo(0, 6000);
+        world.subscribe(() => {})(); await __t.sleep(700); await __t.frames(2);
+        return JSON.stringify([scrollY, world.snapshot().surfaces.map(s => [s.x1, s.x2, s.y].map(Math.round)).sort()]);
+      };
+      const plain = await look();
+      if (JSON.parse(plain)[1].length < 3 || !plain.startsWith('[6000')) bad.push(`too few places to compare (${plain})`);
+      root.style.height = body.style.height = '100%';
+      if (await look() !== plain) bad.push('other places with a body as high as the window');
+      const box = document.createElement('div');
+      box.style.height = '100%'; box.append(...[...body.children].filter(el => el.localName !== 'script' && el.id !== 'companions-test-overlay')); body.prepend(box);
+      if (box.getBoundingClientRect().bottom > -1000 && scrollY > 5000) bad.push('the box is as high as what it holds');
+      if (await look() !== plain) bad.push('other places with a box around it as high as the window');
+      return bad;
+    });
+    return { page: 'tall', size: 'desktop', problems: problems.concat(t.errors) };
+  } finally { await t.close(); }
+}
+
 async function teardown(cdp, base) {
   const t = await openPage(cdp, base, 'destroy', 'desktop', '');
   try {
@@ -600,9 +694,11 @@ try {
   const job = (label, fn) => Object.assign(fn, { label });
   for (const page of Object.keys(CASES)) if (!ONLY || ONLY.includes(page)) for (const size of ['desktop', 'phone']) jobs.push(job(page, () => checkPage(cdp, base, page, size)));
   if (!ONLY || ONLY.includes('timing')) jobs.push(job('timing', () => timing(cdp, base)));
+  if (!ONLY || ONLY.includes('tall')) jobs.push(job('tall', () => tall(cdp, base)));
   if (!ONLY || ONLY.includes('destroy')) jobs.push(job('destroy', () => teardown(cdp, base)));
   if (!ONLY || ONLY.includes('glyphs')) for (const size of ['desktop', 'retina']) jobs.push(job('glyphs', () => glyphs(cdp, base, size)));
   if (!ONLY || ONLY.includes('redraw')) for (const scroll of ['fall', 'ride']) jobs.push(job('redraw', () => redraw(cdp, base, scroll)));
+  if (!ONLY || ONLY.includes('forms')) for (const whole of [false, true]) jobs.push(job('names', () => names(cdp, base, whole)));
   const results = [];
   let next = 0;
   await Promise.all(Array.from({ length: PARALLEL }, async () => {

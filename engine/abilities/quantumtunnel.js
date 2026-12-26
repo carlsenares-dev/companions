@@ -31,16 +31,16 @@ function pixelsOf(me, now) {
 // Draws those of its pixels at (x, y) that shown(c, r) lets through: true (as they are) or 'glint' (white).
 function drawSome(ctx, { px, look }, x, y, s, now, shown) {
   const X = Math.round(x), Y = Math.round(y);
-  for (const [c, r, tag] of px) {
+  for (const [c, r, tag, ink] of px) {
     const how = shown(c, r);
     if (!how) continue;
-    ctx.fillStyle = how === 'glint' ? '#FFFFFF' : colorOf(tag, c, r, now, look);
+    ctx.fillStyle = how === 'glint' ? '#FFFFFF' : colorOf(tag, c, r, now, look, ink);
     ctx.fillRect(X + c * s, Y + r * s, s, s);
   }
 }
 
 export default {
-  label: 'Tunnels through to anywhere',
+  label: 'Quantum tunnel',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -11,7 +11,7 @@ const UP = 2.5;                      // its arm raised to wave (radians out from
 const SWAY = 0.38;                   // how far it waves to each side
 
 export default {
-  label: 'Waves, very slowly',
+  label: 'Waves slowly',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -26,7 +26,7 @@ export default {
       for (let i = 0; i < 2; i++) {
         await animate(1300, g, t => { p[arm] = UP + SWAY * Math.sin(2 * Math.PI * t); });
       }
-      fx.heart(me.x + side * 9 * s, me.y - 20 * s, s);
+      fx.heart(me.x + side * 8 * s, me.y - 17 * s, s);
       await wait(500, g);
       await animate(2400, g, t => { p[arm] = lerp(UP, 0, easeInOut(t)); });
     } finally { p[arm] = 'side'; }

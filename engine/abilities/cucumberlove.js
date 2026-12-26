@@ -18,10 +18,10 @@ export async function eatSlices(g, slices) {
   const me = g.me, p = me.pose, s = me.s;
   for (const i of [0, 1]) {
     p.eyes = i ? 'center' : 'closed';
-    await animate(240, g, t => { slices.off[i] = { c: (i ? -3.5 : 3.5) * t, r: 5 * t }; });
+    await animate(240, g, t => { slices.off[i] = { c: (i ? -3.5 : 3.5) * t, r: 3 * t }; });
     slices.off[i] = null;
     p.variant = 'open'; pulse(me, 'squash');
-    crumbs(me, me.x, me.y - me.jump - (me.shape.bh + me.shape.leg - 11) * s, 5);
+    crumbs(me, me.x, me.y - me.jump - (me.shape.bh + me.shape.leg - 8) * s, 5);
     await wait(150, g);
     p.variant = null;
     await wait(170, g);
@@ -29,27 +29,27 @@ export async function eatSlices(g, slices) {
 }
 
 export default {
-  label: 'Eats a cucumber, all but two slices',
+  label: 'Eats cucumber',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
     let cuke = null, slices = null;
-    const y = () => me.y - me.jump + me.bob - 6 * s;
+    const y = () => me.y - me.jump + me.bob - 4 * s;
     try {
       onFours(me);
       p.eyes = 'right'; p.armR = 'up';
       await wait(300, g);
-      cuke = { kind: 'cucumber', owner: me, x: me.x + 12 * s, up: 14, from: 0, drawFront(now) { blit(cucumberPx(cuke.from), cuke.x, y() - cuke.up * s, s, now, null); } };
+      cuke = { kind: 'cucumber', owner: me, x: me.x + 10 * s, up: 10, from: 0, drawFront(now) { blit(cucumberPx(cuke.from), cuke.x, y() - cuke.up * s, s, now, null); } };
       props.add(cuke);
-      fx.star(cuke.x, y() - 18 * s, 460);
+      fx.star(cuke.x, y() - 14 * s, 460);
       await wait(420, g);
       p.armsFront = true;
-      await animate(300, g, t => { cuke.x = lerp(me.x + 12 * s, me.x, t); cuke.up = 14 * (1 - t); if (t > 0.5) p.armR = p.armL = 'side'; });
+      await animate(300, g, t => { cuke.x = lerp(me.x + 10 * s, me.x, t); cuke.up = 10 * (1 - t); if (t > 0.5) p.armR = p.armL = 'side'; });
       cuke.x = me.x; cuke.up = 0;
       // Look at it.
       p.eyes = 'down'; await wait(600, g);
-      p.variant = 'smile'; p.eyes = 'closed'; fx.heart(me.x + 6 * s, me.y - 20 * s, s);
+      p.variant = 'smile'; p.eyes = 'closed'; fx.heart(me.x + 5 * s, me.y - 15 * s, s);
       await wait(700, g);
       // From one end to the other.
       const n = CUKE_LONG - LEFT;

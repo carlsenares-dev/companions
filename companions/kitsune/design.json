@@ -2,325 +2,179 @@
   "id": "kitsune",
   "name": "Kitsune",
   "group": "Mythology",
+  "kind": "magic fox",
   "about": "The Kitsune, the magical fox of Japanese folklore and messenger of the rice god Inari: white, with red markings like a shrine fox mask, a red bib and a fan of fluffy tails tipped with gold (a kitsune grows one every hundred years, up to nine). It trots along lightly, and for far trips it vanishes in foxfire: the little pale flames float off in a line like a fox's wedding procession, and it appears among them again where they stop. Now and then it fans out all nine tails to show them off, keeps a little vermilion shrine gate with a glowing jewel at its chest like the stone foxes of Inari, and plays the leaf trick on a friend: a leaf on its head, a puff of smoke, and there are two of the friend, until its tails give it away (alone, it hides as a bush, tails and all). Pests get foxfire flung at them, one flame after another, and it fights the same way. It sleeps lying in its tails. Its own looks: Tenko (the heavenly fox), Genko (the lucky black fox), Autumn (a red fox) and Spirit.",
   "body": {
     "kind": "art",
     "art": [
-      ".W...........W.",
-      ".WW.........WW.",
-      ".WRW.......WRW.",
-      ".WRRW.....WRRW.",
-      ".WRRWWWWWWWRRW.",
-      ".WWWWWWRWWWWWW.",
-      ".WWWWWWRWWWWWW.",
-      "WRWWWWWWWWWWWRW",
-      "WWRWWWWWWWWWRWW",
-      "WWWWWWWWWWWWWWW",
-      "mWWWWWWWWWWWWWm",
-      "mmWWWmNNNmWWWmm",
-      ".wwmmmmmmmmmww.",
-      "...wwmmmmmww...",
-      "...WBBBBBBBW...",
-      "...wWBBBBBWw...",
-      "...vwWbBbWwv..."
+      ".W.......w.",
+      ".WR.....RW.",
+      ".WRW...WRw.",
+      ".WWWWRWWWw.",
+      "WRWWWRWWWRw",
+      "WWWWWWWWWWw",
+      "WWWWWWWWWWw",
+      "wWWWWWWWWWv",
+      ".wWWNNNWWv.",
+      "..vwWWWwv..",
+      "..WBBBBBv..",
+      "..wWBbBWv.."
     ],
     "palette": {
       "W": "#FFFFFF",
-      "w": "#EEE7EC",
-      "v": "#D6CAD3",
+      "w": "#E3D8E1",
+      "v": "#C6B7C6",
       "m": "#FFFFFF",
       "l": "#FFFFFF",
-      "L": "#EEE7EC",
+      "L": "#D6CAD3",
       "R": "#E8452C",
       "r": "#B82A1E",
       "B": "#E23B2B",
       "b": "#B02719",
       "N": "#2E2230",
-      "T": "#FFF8EC",
-      "t": "#E8D9CF",
-      "Y": "#FFE9A6",
-      "y": "#F4C65E"
+      "T": "#F8E2BC",
+      "t": "#CFA874",
+      "Y": "#F6A03C",
+      "y": "#DE6F2A"
     },
     "main": "W",
-    "paint": [
-      "W",
-      "w",
-      "v",
-      "m",
-      "l",
-      "L",
-      "T",
-      "t"
-    ],
-    "eyes": {
-      "style": "bead",
-      "at": [
-        [
-          3,
-          8
-        ],
-        [
-          10,
-          8
-        ]
-      ],
-      "w": 2,
-      "h": 3,
-      "iris": "#3A2030",
-      "white": "#FFFFFF"
-    },
-    "legs": {
-      "style": "block",
-      "cols": [
-        4,
-        9
-      ],
-      "width": 2,
-      "length": 3,
-      "art": [
-        "WW",
-        "ll",
-        "LL"
-      ]
-    },
-    "head": {
-      "cols": [
-        1,
-        13
-      ],
-      "top": 5
-    },
-    "nose": [
-      7.5,
-      11.5
-    ],
+    "paint": ["W", "w", "v", "m", "l", "L", "T", "t"],
+    "eyes": {"style": "bead", "at": [[2, 5], [7, 5]], "w": 2, "h": 3, "iris": "#3A2030", "white": "#D9C6D0"},
+    "legs": {"style": "block", "cols": [2, 6], "width": 3, "length": 2, "art": ["WWw", "wLv"], "sideArt": ["WW.", "wL."]},
+    "head": {"cols": [1, 9], "top": 3},
+    "nose": [5.5, 8.5],
     "behind": [
       [
         -5,
-        3,
+        -2,
         [
-          "...YYyy...........yyYY...",
-          "...YYYyt.........tyYYY...",
-          "....YYTtt.......ttTYY....",
-          "....TTTTtt.....ttTTTT....",
-          ".....TTTTt.....tTTTT.....",
-          ".....TTTTtt...ttTTTT.....",
-          "yyyttttTTTt...tTTTttttyyy",
-          "YYYTttttTTt...tTTttttTYYY",
-          "YYYTTTTttTTt.tTTttTTTTYYY",
-          ".YTTTTTTTttT.TttTTTTTTTY.",
-          "...TTTTTTTTt.tTTTTTTTT...",
-          "...ttttttttT.Ttttttttt...",
-          "..ytTTTTTTT...TTTTTTTty..",
-          ".yYYTTTTTT.....TTTTTTYYy.",
-          ".YYYTTTT.........TTTTYYY."
+          "....y...........y....",
+          "...yY...........Yy...",
+          "...YYT.........TYY...",
+          ".y.TTTt.......tTTT.y.",
+          "yY.tTTTt.....tTTTt.Yy",
+          "YYTtTTTt.....tTTTtTYY",
+          "TTTtTTTt.....tTTTtTTT",
+          ".TTTtTTt.....tTTtTTT.",
+          "y.tTtTTt.....tTTtTt.y",
+          "YYtTtTTt.....tTTtTtYY",
+          "YTTTtTtt.....ttTtTTTY",
+          "tTTTTTtt.....ttTTTTTt",
+          ".tTTTTtt.....ttTTTTt.",
+          "...tttt.......tttt..."
         ]
       ]
     ],
-    "tips": [
-      [
-        -3.6,
-        10.2
-      ],
-      [
-        -2.7,
-        16.2
-      ],
-      [
-        -0.5,
-        3.9
-      ],
-      [
-        14.5,
-        3.9
-      ],
-      [
-        16.7,
-        16.2
-      ],
-      [
-        17.6,
-        10.2
-      ]
-    ],
+    "tips": [[-4.5, 6], [-3.5, 1], [-0.5, -2], [11.5, -2], [14.5, 1], [15.5, 6]],
     "variants": {
       "n7": {
         "behind": [
           [
             -5,
-            -2,
+            -5,
             [
-              "............Y............",
-              "...........YYy...........",
-              "...........YYy...........",
-              "...........YYy...........",
-              "..........TTTtt..........",
-              "...YYyy...TTTtt...yyYY...",
-              "...YYYyt..TTTtt..tyYYY...",
-              "....YYTtt.TTTtt.ttTYY....",
-              "....TTTTttTTTttttTTTT....",
-              ".....TTTTt.TTt.tTTTT.....",
-              ".....TTTTttTTtttTTTT.....",
-              "yyyttttTTTtTTttTTTttttyyy",
-              "YYYTttttTTtTTttTTttttTYYY",
-              "YYYTTTTttTTtTtTTttTTTTYYY",
-              ".YTTTTTTTttTTTttTTTTTTTY.",
-              "...TTTTTTTTt.tTTTTTTTT...",
-              "...ttttttttT.Ttttttttt...",
-              "..ytTTTTTTT...TTTTTTTty..",
-              ".yYYTTTTTT.....TTTTTTYYy.",
-              ".YYYTTTT.........TTTTYYY."
+              "...........y.........",
+              "..........yY.........",
+              "..........YYy........",
+              "....y....TYYt...y....",
+              "...yY....TTTt...Yy...",
+              "...YYT..TTTTt..TYY...",
+              ".y.TTTt.TTTTt.tTTT.y.",
+              "yY.tTTTtTTTTttTTTt.Yy",
+              "YYTtTTTtTTTtttTTTtTYY",
+              "TTTtTTTt.TTtttTTTtTTT",
+              ".TTTtTTt.TTt.tTTtTTT.",
+              "y.tTtTTt.....tTTtTt.y",
+              "YYtTtTTt.....tTTtTtYY",
+              "YTTTtTtt.....ttTtTTTY",
+              "tTTTTTtt.....ttTTTTTt",
+              ".tTTTTtt.....ttTTTTt.",
+              "...tttt.......tttt..."
             ]
           ]
         ],
-        "tips": [
-          [
-            -3.6,
-            10.2
-          ],
-          [
-            -2.7,
-            16.2
-          ],
-          [
-            -0.5,
-            3.9
-          ],
-          [
-            7,
-            0.1
-          ],
-          [
-            14.5,
-            3.9
-          ],
-          [
-            16.7,
-            16.2
-          ],
-          [
-            17.6,
-            10.2
-          ]
-        ]
+        "tips": [[-4.5, 6], [-3.5, 1], [-0.5, -2], [6.4, -5], [11.5, -2], [14.5, 1], [15.5, 6]]
       },
       "tails": {
         "art": [
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "..............."
-        ],
-        "eyes": [],
-        "behind": [
-          [
-            -5,
-            3,
-            [
-              "...YYyy...........yyYY...",
-              "...YYYyt.........tyYYY...",
-              "....YYTtt.......ttTYY....",
-              "....TTTTtt.....ttTTTT....",
-              ".....TTTTt.....tTTTT.....",
-              ".....TTTTtt...ttTTTT.....",
-              "yyyttttTTTt...tTTTttttyyy",
-              "YYYTttttTTt...tTTttttTYYY",
-              "YYYTTTTttTTt.tTTttTTTTYYY",
-              ".YTTTTTTTttT.TttTTTTTTTY.",
-              "...TTTTTTTTt.tTTTTTTTT...",
-              "...ttttttttT.Ttttttttt...",
-              "..ytTTTTTTT...TTTTTTTty..",
-              ".yYYTTTTTT.....TTTTTTYYy.",
-              ".YYYTTTT.........TTTTYYY."
-            ]
-          ]
-        ],
-        "tips": [
-          [
-            -3.6,
-            10.2
-          ],
-          [
-            -2.7,
-            16.2
-          ],
-          [
-            -0.5,
-            3.9
-          ],
-          [
-            14.5,
-            3.9
-          ],
-          [
-            16.7,
-            16.2
-          ],
-          [
-            17.6,
-            10.2
-          ]
-        ],
-        "piece": true
-      },
-      "tailsL": {
-        "art": [
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "..............."
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "..........."
         ],
         "eyes": [],
         "behind": [
           [
             -6,
-            1,
+            -3,
             [
-              "...................y.....",
-              "..................yYY....",
-              ".................tYYY....",
-              "...Yyy..........ttTYY....",
-              "...YYytt.......ttTTT.....",
-              "...YYYTtt......tTTTT.....",
-              "....TTTTtt....ttTTTT..yy.",
-              "....TTTTTtt...ttTTTtttyYY",
-              ".....TTTTTt...tTTTtttTYYY",
-              "...ttttTTTTt..tTTttTTTTY.",
-              ".yyytttttTTt..TTtTTTTTT..",
-              "YYYYTTTTtttTttTtTTTTTT...",
-              ".YYTTTTTTTTtT.tTttttttty.",
-              "...TTTTtttttt.TTTTTTTTYyy",
-              ".....ttttTTTT..TTTTTTTYYY",
-              "....ttTTTTT.......TTTTTY.",
-              "...yYTTTTT...............",
-              "...YYTTTT................",
-              "...YYTT.................."
+              ".......................",
+              ".....y...........y.....",
+              "....yY...........Yy....",
+              "....YYT.........TYY....",
+              "..y.TTTt.......tTTT.y..",
+              ".yY.tTTTt.....tTTTt.Yy.",
+              ".YYTtTTTt.....tTTTtTYY.",
+              ".TTTtTTTt.....tTTTtTTT.",
+              "..TTTtTTt.....tTTtTTT..",
+              ".y.tTtTTt.....tTTtTt.y.",
+              ".YYtTtttt.....ttttTtYY.",
+              ".YTTTttTt.....tTttTTTY.",
+              ".tTTTTtTTtttttTTtTTTTt.",
+              "..tTTTttTTTTTTTttTTTt..",
+              "....ttttttttttttttt....",
+              "......................."
+            ]
+          ]
+        ],
+        "tips": [[-4.5, 6], [-3.5, 1], [-0.5, -2], [11.5, -2], [14.5, 1], [15.5, 6]],
+        "piece": true
+      },
+      "tailsL": {
+        "art": [
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "..........."
+        ],
+        "eyes": [],
+        "behind": [
+          [
+            -6,
+            -3,
+            [
+              "................y......",
+              "................Yy.....",
+              "....y..........TYY.....",
+              "...yY.........tTTT.y...",
+              "...YYT.......tTTTt.Yy..",
+              ".y.TTTt......tTTTtTYY..",
+              "yY.tTTTt.....tTTTtTTT..",
+              "YYTtTTTt.....tTTtTTT...",
+              "TTTtTTTt.....tTTtTt.y..",
+              ".TTTtTTt.....tTTtTtYY..",
+              "y.tTtTtt.....ttttTTTY..",
+              "YYtTtTtTt....ttTtTTTt..",
+              "YTTTtTtTTtttttTTtTTt...",
+              "tTTTTTttTTTTTTTttt.....",
+              ".tTTTTtttttttttt.......",
+              "...tttt................"
             ]
           ]
         ],
@@ -328,49 +182,41 @@
       },
       "tailsR": {
         "art": [
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "...............",
-          "..............."
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "...........",
+          "..........."
         ],
         "eyes": [],
         "behind": [
           [
-            -4,
-            1,
+            -6,
+            -3,
             [
-              ".....y...................",
-              "....YYy..................",
-              "....YYYt.................",
-              "....YYTtt..........yyY...",
-              ".....TTTtt.......ttyYY...",
-              ".....TTTTt......ttTYYY...",
-              ".yy..TTTTtt....ttTTTT....",
-              "YYytttTTTtt...ttTTTTT....",
-              "YYYTtttTTTt...tTTTTT.....",
-              ".YTTTTttTTt..tTTTTtttt...",
-              "..TTTTTTtTT..tTTtttttyyy.",
-              "...TTTTTTtTttTtttTTTTYYYY",
-              ".ytttttttTt.TtTTTTTTTTYY.",
-              "yyYTTTTTTTT.ttttttTTTT...",
-              "YYYTTTTTTT..TTTTtttt.....",
-              ".YTTTTT.......TTTTTtt....",
-              "...............TTTTTYy...",
-              "................TTTTYY...",
-              "..................TTYY..."
+              "......y................",
+              ".....yY................",
+              ".....YYT..........y....",
+              "...y.TTTt.........Yy...",
+              "..yY.tTTTt.......TYY...",
+              "..YYTtTTTt......tTTT.y.",
+              "..TTTtTTTt.....tTTTt.Yy",
+              "...TTTtTTt.....tTTTtTYY",
+              "..y.tTtTTt.....tTTTtTTT",
+              "..YYtTtTTt.....tTTtTTT.",
+              "..YTTTtttt.....ttTtTt.y",
+              "..tTTTtTtt....tTtTtTtYY",
+              "...tTTtTTtttttTTtTtTTTY",
+              ".....tttTTTTTTTttTTTTTt",
+              ".......ttttttttttTTTTt.",
+              "................tttt..."
             ]
           ]
         ],
@@ -379,294 +225,168 @@
       "nine": {
         "behind": [
           [
-            -6,
-            -2,
+            -8,
+            -5,
             [
-              ".............Y.............",
-              "............YYy............",
-              "......Yy....YYy....yY......",
-              "......YYy...TYt...yYY......",
-              "......YYYt.TTTtt.tYYY......",
-              "......YTTttTTTttttTTY......",
-              ".......TTTtTTTtttTTT.......",
-              ".Yyyy..TTTttTTtttTTT..yyyY.",
-              ".YYYyttTTTTtTTttTTTTttyYYY.",
-              "..YYTTtttTTtTTttTTtttTTYY..",
-              "...TTTTttTTTtTtTTTttTTTT...",
-              "....TTTTTtTTtTtTTtTTTTT....",
-              ".....TTTTTtTtTtTtTTTTT.....",
-              "yyytttttTTTtTTTtTTTtttttyyy",
-              "YYYTTTTtttTTtttTTtttTTTTYYY",
-              ".YYTTTTTTTTtT.TtTTTTTTTTYY.",
-              "...TTtttttttT.TtttttttTT...",
-              "...ytttTTTTTT.TTTTTTttty...",
-              "..yyTTTTTTT.....TTTTTTTyy..",
-              "..YYYTTTT.........TTTTYYY..",
-              "..YYYTT.............TTYYY.."
+              ".............y.............",
+              "............yY.............",
+              "......y.....YYy.....y......",
+              ".....yYY...TYYTt...YYy.....",
+              ".....YYYT..TTTTt..TYYY.....",
+              ".....YTTTt.TTTTt.tTTTY.....",
+              "..yy.TTTTTtTTTTttTTTTT.yy..",
+              "..YYy.TTTTt.TTTttTTTT.yYY..",
+              "..YYYTTTTTTtTTTtTTTTTTYYY..",
+              "...TTTTTtTTtTTttTTtTTTTT...",
+              ".yyTTTTTTtTTtTtTTtTTTTTTyy.",
+              "yYYTtttTTTtTt.tTtTTTtttTYYy",
+              "YYTTTTTttTTtt.ttTTttTTTTTYY",
+              "YTTtttttttTtt.ttTtttttttTTY",
+              ".YTTTTTTTtttt.ttttTTTTTTTY.",
+              "yYYTTTTTTtt.....ttTTTTTTYYy",
+              "yYYTTTTttt.......tttTTTTYYy",
+              ".yYTttt.............tttTYy.",
+              "..........................."
             ]
           ]
         ],
-        "tips": [
-          [
-            -4.5,
-            11.9
-          ],
-          [
-            -3.3,
-            6
-          ],
-          [
-            -3,
-            16.8
-          ],
-          [
-            1,
-            1.4
-          ],
-          [
-            7,
-            -0.4
-          ],
-          [
-            13,
-            1.4
-          ],
-          [
-            17,
-            16.8
-          ],
-          [
-            17.3,
-            6
-          ],
-          [
-            18.5,
-            11.9
-          ]
-        ]
+        "tips": [[-7.5, 9.8], [-7, 5.2], [-5.2, 0.4], [-1.4, -3.8], [5.5, -5], [12.4, -3.8], [16.2, 0.4], [18, 5.2], [18.5, 9.8]]
       }
     },
     "side": {
       "art": [
-        "..............W....",
-        "...........w.WRW...",
-        "...........wwWRRW..",
-        "...........wrWRRW..",
-        "..........WWWWWW...",
-        "..........WWWWWWW..",
-        "..........WWWWWWWWN",
-        ".........wWWWWWmmm.",
-        ".........wWmmmmmw..",
-        ".........wwmmmww...",
-        "..........wBBBw....",
-        "..........BBBBw....",
-        "..wwWWWWWWBBBw.....",
-        ".wWWWWWWWWWBBw.....",
-        ".wWWWWWWWWWWWw.....",
-        ".wwWWWWWWWWWww.....",
-        "..vwwwwwwwwwwv....."
+        ".......W.......",
+        "......wRW......",
+        "......wRRW.....",
+        ".....wWRWWWW...",
+        ".....WWWWWWRW..",
+        ".....WWWWWWWWW.",
+        "...wWWWWWWWWWWN",
+        ".WWWwWWWWWWNmm.",
+        "WWWWWwBBBBBv...",
+        "WWWWWWWBBBv....",
+        "WWWWWWWWbWv....",
+        "wwWWWWWWWwv...."
       ],
-      "eyes": [
-        [
-          14,
-          4
-        ]
-      ],
-      "eye": {
-        "w": 1
-      },
-      "legs": [
-        2,
-        4,
-        9,
-        11
-      ],
-      "back": {
-        "col": 3,
-        "rows": [
-          12,
-          15
-        ]
-      },
-      "head": {
-        "cols": [
-          10,
-          16
-        ],
-        "top": 4
-      },
-      "nose": [
-        18.5,
-        6.5
-      ],
-      "neck": {
-        "head": [
-          [
-            9,
-            18,
-            9
-          ]
-        ],
-        "pivot": [
-          11,
-          10
-        ],
-        "turn": 30,
-        "drop": 2
-      },
+      "eyes": [[10, 4]],
+      "eye": {"w": 1},
+      "legs": [1, 3, 6, 8],
+      "back": {"col": 1, "rows": [7, 11]},
+      "head": {"cols": [6, 11], "top": 3},
+      "nose": [14.5, 6.5],
+      "neck": {"head": [[5, 14, 7]], "pivot": [7, 8], "turn": 30, "drop": 1.5},
       "behind": [
         [
-          -8,
-          1,
+          -6,
+          -2,
           [
-            "........Y...",
-            ".......YYy..",
-            ".......YYYy.",
-            "...y...YYYt.",
-            "..YYyy.TTTtt",
-            "..YYYytTTTtt",
-            "..YYYTttTTtt",
-            "...TTTTttTTt",
-            "....TTTTttTt",
-            ".YYYTTTTTtTt",
-            "yYYYTTTTTTtT",
-            ".yyYTTTTTTT.",
-            "..ytttttttt.",
-            "....tttt...."
+            "....y...",
+            "...yY...",
+            "...YYT..",
+            ".y.TTTt.",
+            "yY.tTTTt",
+            "YYTtTTTt",
+            "TTTtTTTt",
+            ".TTTtTTt",
+            "y.tTtTTt",
+            "YYtTtTTt",
+            "YTTTtTtt",
+            "tTTTTTtt",
+            ".tTTTTtt",
+            "...tttt."
           ]
         ]
       ],
-      "tips": [
-        [
-          -6.3,
-          11.2
-        ],
-        [
-          -4.8,
-          5.6
-        ],
-        [
-          0.3,
-          2.7
-        ]
-      ],
+      "tips": [[-5.5, 6], [-4.5, 1], [-1.5, -2]],
       "variants": {
         "nine": {
           "behind": [
             [
-              -8,
-              0,
+              -9,
+              -5,
               [
-                ".........Y.....",
-                "........YYy..Yy",
-                "....Yy..YYy.YYy",
-                "...YYYy.YYytYYy",
-                "....YYytTTttTTy",
-                "....YTTttTTtTTt",
-                ".YYYTTTTtTTtTTt",
-                ".yYYTTTTttTtTtt",
-                ".yYYTTTTTtTtTt.",
-                "..ytTTTTTTttTt.",
-                "..YTtTTTTTttT..",
-                "YYYTTTTTTTTtt..",
-                "yYYTTTTTTTT....",
-                ".yytTTTTTTt....",
-                "...tttttt......"
+                ".............y..",
+                "............yY..",
+                "......y.....YYy.",
+                ".....yYY...TYYTt",
+                ".....YYYT..TTTTt",
+                ".....YTTTt.TTTTt",
+                "..yy.TTTTTtTTTTt",
+                "..YYy.TTTTt.TTTt",
+                "..YYYTTTTTTtTTTt",
+                "...TTTTTtTTtTTt.",
+                ".yyTTTTTTtTTtTt.",
+                "yYYTtttTTTtTt...",
+                "YYTTTTTttTTtt...",
+                "YTTtttttttTtt...",
+                ".YTTTTTTTtttt...",
+                "yYYTTTTTTtt.....",
+                "yYYTTTTttt......",
+                ".yYTttt.........",
+                "................"
               ]
             ]
           ],
-          "tips": [
-            [
-              -6.8,
-              11.7
-            ],
-            [
-              -6.2,
-              7
-            ],
-            [
-              -3.4,
-              3.1
-            ],
-            [
-              0.9,
-              1.6
-            ],
-            [
-              5.1,
-              2.3
-            ]
-          ]
+          "tips": [[-8.5, 9.8], [-8, 5.2], [-6.2, 0.4], [-2.4, -3.8], [4.5, -5]]
         },
         "curl": {
           "art": [
-            "..................",
-            "..................",
-            "..................",
-            ".............W....",
-            "....wwwWWWW.WRW...",
-            "..wWWWWWWWWWWRRW..",
-            ".wWWWWWWWWWWWRWWW.",
-            ".wWWWWWWWWWWWWWWWN",
-            ".wWWWWWWWWWWWWWWw.",
-            "..vwwwwwwwwwwwwv.."
+            "..........W...",
+            ".........wRW..",
+            "....wWWW.WRRW.",
+            "..wWWWWWWWRWW.",
+            ".wWWWWWWWWWWWW",
+            "wWWWWWwWWWWWWN",
+            "wWWWWWWwWWWmm.",
+            ".vwwwwwwwwwwv."
           ],
-          "eyes": [
-            [
-              14,
-              6
-            ]
-          ],
-          "head": {
-            "cols": [
-              11,
-              16
-            ],
-            "top": 3
-          },
+          "eyes": [[11, 3]],
+          "head": {"cols": [8, 12], "top": 2},
           "behind": [
             [
               -4,
-              -2,
+              -4,
               [
-                "....Yy...yY",
-                "...YYYy.yYY",
-                "...YYYytyYY",
-                "...TTTttTTT",
-                "YyyyTTTtTTT",
-                "YYYtTTTtTTT",
-                "YYYTTTTtTT.",
-                ".TTTTTTTTT.",
-                "..TTTTTTtT.",
-                "....TTTT..."
+                "....y...",
+                "...yY...",
+                "...YYT..",
+                ".y.TTTt.",
+                "yY.tTTTt",
+                "YYTtTTTt",
+                "TTTtTTTt",
+                ".TTTtTTt",
+                "y.tTtTTt",
+                "YYtTtTTt",
+                "YTTTtTtt",
+                "tTTTTTtt"
               ]
             ]
           ],
-          "tips": [
-            [
-              -2.9,
-              2.8
-            ],
-            [
-              0.5,
-              -1
-            ],
-            [
-              5.1,
-              -1
-            ]
-          ]
+          "tips": [[-3.5, 4], [-2.5, -1], [0.5, -4]]
         }
+      }
+    },
+    "sized": {
+      "12x11": {
+        "art": [
+          ".W........w.",
+          ".WR......RW.",
+          ".WRW....WRw.",
+          "WRWWWRRWWWRw",
+          "WWWWWWWWWWWw",
+          "WWWWWWWWWWWw",
+          "wWWWWWWWWWWv",
+          ".wWWNNNNWWv.",
+          "..vwWWWWwv..",
+          "..WBBBBBBv..",
+          "..wWBbbBWv.."
+        ],
+        "eyes": [[2, 4], [8, 4]]
       }
     }
   },
   "skins": {
-    "black": {
-      "eyes": {
-        "iris": "#FFD54A",
-        "white": "#FFFFFF"
-      }
-    },
+    "black": {"eyes": {"iris": "#FFD54A", "white": "#FFFFFF"}},
     "gold": {
       "colors": {
         "W": "#FFE68C",
@@ -676,9 +396,9 @@
         "L": "#F2C24E",
         "v": "#C9922A",
         "T": "#FFE27A",
-        "t": "#E6AE3C",
+        "t": "#C58A24",
         "Y": "#FFF8DC",
-        "y": "#FFE9A6",
+        "y": "#FFFFFF",
         "I": "#FFFFFF",
         "O": "#FFF6C8",
         "A": "#FFE58A",
@@ -687,7 +407,7 @@
       }
     },
     "tenko": {
-      "label": "Tenko",
+      "label": "Sky fox",
       "colors": {
         "W": "#FFF6DE",
         "m": "#FFFFFF",
@@ -696,9 +416,9 @@
         "L": "#F2E0B0",
         "v": "#D8BD80",
         "T": "#FFF8E8",
-        "t": "#EBD9AC",
-        "Y": "#CFEAFF",
-        "y": "#9CCBFF",
+        "t": "#D2B67A",
+        "Y": "#A9D2FF",
+        "y": "#5F97F0",
         "R": "#4F7FE0",
         "r": "#3557B0",
         "B": "#3B4FB0",
@@ -712,103 +432,40 @@
         "C": "#F6C860",
         "Z": "#D9A030"
       },
-      "eyes": {
-        "iris": "#24306A",
-        "white": "#FFFFFF"
-      },
+      "eyes": {"iris": "#24306A", "white": "#BFD0F6"},
       "extra": {
-        "front": [
-          [
-            -3,
-            1,
-            [
-              "S"
-            ]
-          ],
-          [
-            17,
-            2,
-            [
-              "s"
-            ]
-          ],
-          [
-            7,
-            -2,
-            [
-              "S"
-            ]
-          ],
-          [
-            -2,
-            13,
-            [
-              "s"
-            ]
-          ],
-          [
-            16,
-            12,
-            [
-              "S"
-            ]
-          ],
-          [
-            3,
-            -1,
-            [
-              "s"
-            ]
-          ],
-          [
-            12,
-            0,
-            [
-              "S"
-            ]
-          ]
-        ],
+        "front": [[-4, -2, ["S"]], [15, -1, ["s"]], [5, -1, ["S"]], [-6, 10, ["s"]], [16, 9, ["S"]], [3, -3, ["s"]], [8, -3, ["S"]]],
         "side": [
           [
-            -1,
-            1,
-            [
-              "S"
-            ]
-          ],
-          [
-            6,
-            -1,
-            [
-              "s"
-            ]
-          ],
-          [
             -4,
+            -3,
+            ["S"]
+          ],
+          [
+            4,
+            1,
+            ["s"]
+          ],
+          [
+            -7,
             8,
-            [
-              "S"
-            ]
+            ["S"]
           ],
           [
-            9,
-            3,
-            [
-              "s"
-            ]
-          ],
-          [
-            17,
+            10,
             0,
-            [
-              "S"
-            ]
+            ["s"]
+          ],
+          [
+            13,
+            2,
+            ["S"]
           ]
         ]
       }
     },
     "genko": {
-      "label": "Genko",
+      "label": "Dark fox",
       "colors": {
         "W": "#3A3446",
         "m": "#4A4358",
@@ -816,8 +473,8 @@
         "w": "#2C2736",
         "L": "#221E2B",
         "v": "#1C1824",
-        "T": "#3E384C",
-        "t": "#2A2534",
+        "T": "#463F56",
+        "t": "#1C1826",
         "Y": "#FFD54A",
         "y": "#E0A021",
         "R": "#FFD54A",
@@ -829,10 +486,7 @@
         "C": "#9A7CF2",
         "Z": "#6E52DA"
       },
-      "eyes": {
-        "iris": "#FFD54A",
-        "white": "#FFFFFF"
-      }
+      "eyes": {"iris": "#FFD54A", "white": "#FFFFFF"}
     },
     "autumn": {
       "label": "Autumn",
@@ -844,9 +498,9 @@
         "L": "#3E2218",
         "v": "#A8541E",
         "T": "#F0913F",
-        "t": "#CF6E2A",
+        "t": "#A8541E",
         "Y": "#FFF8EE",
-        "y": "#EADCCB",
+        "y": "#E3D2BC",
         "R": "#7A2E14",
         "r": "#5A1E0C",
         "B": "#E8B33A",
@@ -863,53 +517,27 @@
         "L": "#C9E4FA",
         "v": "#A6CDF0",
         "T": "#DFF1FF",
-        "t": "#B4D8F6",
+        "t": "#8FBFE8",
         "Y": "#FFFFFF",
-        "y": "#9ED4FF",
+        "y": "#7DB6F4",
         "R": "#5C9CF0",
         "r": "#3E78D0",
         "B": "#7DB6F4",
         "b": "#4F8CDC",
         "N": "#2C4A7A"
       },
-      "eyes": {
-        "iris": "#1E3A6A",
-        "white": "#FFFFFF"
-      },
-      "opacity": {
-        "W": 0.82,
-        "w": 0.82,
-        "v": 0.82,
-        "m": 0.82,
-        "l": 0.82,
-        "L": 0.82,
-        "T": 0.72,
-        "t": 0.72,
-        "Y": 0.9,
-        "y": 0.9
-      }
+      "eyes": {"iris": "#1E3A6A", "white": "#BFDCF8"},
+      "opacity": {"W": 0.82, "w": 0.82, "v": 0.82, "m": 0.82, "l": 0.82, "L": 0.82, "T": 0.72, "t": 0.72, "Y": 0.9, "y": 0.9}
     }
   },
-  "outfits": [
-    "head"
-  ],
-  "does": {
-    "bed": false
-  },
+  "outfits": ["head"],
+  "does": {"bed": false},
   "moves": {
     "walk": "foxtrot",
-    "travel": [
-      "foxfirewarp"
-    ],
+    "travel": ["foxfirewarp"],
     "attack": "kitsunebi",
     "sleep": "curlup",
-    "idle": [
-      "ninetails",
-      "leaftrick",
-      "inarishrine"
-    ],
-    "no": [
-      "lean"
-    ]
+    "idle": ["ninetails", "leaftrick", "inarishrine"],
+    "no": ["lean"]
   }
 }

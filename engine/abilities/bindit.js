@@ -31,7 +31,7 @@ function digits(me, n = 7) {
 }
 
 export default {
-  label: 'Takes it in and deletes it',
+  label: 'Delete',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1;
@@ -56,7 +56,7 @@ export default {
       await animate(900, g, t => {
         const now = clockNow(), to = mouthOf(me);
         mite.x = x - dir * Math.min(5, Math.floor(t * 6)) * s + Math.sin(t * 60) * 0.5 * s;
-        if (now > next) { next = now + 45; const y = me.y - rand(1, 9) * s, x1 = mite.x + dir * rand(0, 8) * s; fx.emit({ kind: 'square', x: x1, y, vx: (to.x - x1) * 2.6, vy: (to.y - y) * 2.6, life: 360, size: 0.5, color: '#C9D3E0', shrink: true }); }
+        if (now > next) { next = now + 45; const y = me.y - rand(1, 7) * s, x1 = mite.x + dir * rand(0, 8) * s; fx.emit({ kind: 'square', x: x1, y, vx: (to.x - x1) * 2.6, vy: (to.y - y) * 2.6, life: 360, size: 0.5, color: '#C9D3E0', shrink: true }); }
       });
       // In little squares.
       const colors = mite.colors?.length ? mite.colors : ['#2E9E6B', '#7DE8C0', '#22303C'], tall = mite.tall || 5, bits = [];

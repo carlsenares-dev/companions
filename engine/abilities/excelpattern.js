@@ -8,7 +8,7 @@ import { worksheet, selection, GRID, PALE } from './excelparts.js';
 const MOTIFS = [['.##.','####','####','.##.'], ['..#..','.###.','#####','.###.','..#..'], ['..#..','#####','.###.','#####','#...#']];
 const COLORS = ['#E7B637', '#6F8DDD', '#D979A3'];
 export default {
-  label: 'Finds the pattern with Flash Fill',
+  label: 'Finds pattern',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');
@@ -28,7 +28,7 @@ export default {
       p.eyes='up'; await animate(220,g,t=>{sheet.open=t;});
       for(let i=0;i<3;i++){ cells++; p.armR='hold'; await wait(400,g); p.armR='side'; }
       p.armR='head'; await wait(700,g); p.eyes='wide'; p.armR='up';
-      fx.star(me.x, (me.bbox?.t??me.y-18*me.s)-7*me.s,500);
+      fx.star(me.x, (me.bbox?.t??me.y-12*me.s)-7*me.s,500);
       cells=9; await animate(240,g,t=>{flash=0.65*(1-t);});
       await happyHop(g,1); await wait(1100,g);
       await animate(200,g,t=>{sheet.alpha=1-t;});

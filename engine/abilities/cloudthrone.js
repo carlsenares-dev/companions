@@ -19,7 +19,7 @@ const HIGH = 5;                         // how high it sits, its pixels, for a b
 const STROKE = [-1.05, -1.45];          // its arm's turn, hand at its beard and drawn down it (radians)
 
 export default {
-  label: 'Sits on a cloud throne',
+  label: 'Cloud throne',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), base = { x: me.x, y: me.y };
     setShape(me, 'normal', 'front');
@@ -40,9 +40,9 @@ export default {
       // Its bolt leaned against the cloud beside it, crackling softly.
       if (bolt) {
         p.grip = EMPTY;
-        const at = onSurface(me, base.x + 9 * s);
-        leaning = itemProp(me, weaponOf(me), { x: at, y: base.y - 5 * s, angle: 0.25 });
-        spark = crackle(me, () => ({ x: leaning.x, y: leaning.y - 3 * s }), { r: 2, every: 140, colors, sparks: 0.1 });
+        const at = onSurface(me, base.x + 8 * s);
+        leaning = itemProp(me, weaponOf(me), { x: at, y: base.y - 3 * s, angle: 0.25 });
+        spark = crackle(me, () => ({ x: leaning.x, y: leaning.y - 2 * s }), { r: 2, every: 140, colors, sparks: 0.1 });
       }
       // Up it climbs, and sits enthroned.
       await animate(300, g, t => { me.jump = high * s * Math.sin(Math.PI / 2 * t) + 3 * s * Math.sin(Math.PI * t); });

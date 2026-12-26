@@ -23,7 +23,7 @@ import { light, sputter, smoke, flare } from './candlelight.js';
 
 const FRIEND = 'ghost';
 const AGAIN = 3 * 60000;           // at most once in this long (ms), at normal activity
-const GAP = 18;                    // between the two of them (their pixels)
+const GAP = 16;                    // between the two of them (their pixels)
 
 // Free to play: on screen, standing about, not busy.
 const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && o.anchor.rest !== 'hang' && !o.moving && !o.held && !o.sleeping
@@ -118,7 +118,7 @@ async function practise(g) {
 }
 
 export default {
-  label: 'Has a spook-off with Mallow',
+  label: 'Scares Mallow',
   // Who it does this with (Show me brings Mallow on screen when it isn't: runtime/showme.js).
   partners: [FRIEND],
   async idle(g) {

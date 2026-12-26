@@ -50,7 +50,7 @@ export async function watching([g, ...friends]) {
     q = takeWax(g, { ms: 330 });
     // Its face goes up and down, slower each time.
     let up = false;
-    q.aim = (b, i) => (i === 0 ? { ...b, x: MID, y: up ? 8 : 12.2, r: 3.4, w: 1.15 } : i > 1 ? { ...b, y: (up ? 4.4 : 14.4) + (i - 3) * 1.2 } : b);
+    q.aim = (b, i) => (i === 0 ? { ...b, x: MID, y: up ? 5.9 : 8.4, r: 2.8, w: 1.2 } : i > 1 ? { ...b, y: (up ? 3.4 : 10.4) + (i - 3) * 0.8 } : b);
     dark = lightDown(me);
     p.eyes = 'center'; q.mouth = 'smile';
     const nodding = friends.length ? 6 : 5, gone = new Set();
@@ -70,7 +70,7 @@ export async function watching([g, ...friends]) {
     await animate(900, g, t => { dark.level = 0.6 * t; });
     if (friends.length) for (const eyes of ['up', 'down']) { up = eyes === 'up'; p.eyes = eyes; await wait(900, g); }
     p.eyes = 'closed'; q.mouth = 'oh'; q.ms = 800;
-    q.aim = (b, i) => (i === 0 ? { x: MID, y: 12.6, r: 3.2, w: 1.35 } : b);
+    q.aim = (b, i) => (i === 0 ? { x: MID, y: 8.4, r: 2.5, w: 1.35 } : b);
     for (let k = 0; k < 3; k++) {
       const all = [me, ...here().map(o => o.me)], o = all[k % all.length];
       if (o.bbox) fx.zed(o.x + 3 * o.s, o.bbox.t, o.s);
@@ -79,7 +79,7 @@ export async function watching([g, ...friends]) {
     // Plop.
     const at = glassPoint(me, MID, 0);
     fx.burst(at.x, at.y, s, [waxColor(me, 'L'), waxColor(me, 'W'), '#FFFFFF'], 9, 11, 22, 420);
-    dark.level = 0; q.ms = 80; q.push = { x: 0, y: -1.6 };
+    dark.level = 0; q.ms = 80; q.push = { x: 0, y: -1.2 };
     p.eyes = 'wide'; look('wide');
     for (const o of here()) { o.me.pose.breath = false; pulse(o.me, o.me.view === 'side' ? 'sideSquash' : 'stretch'); }
     await wait(500, g);
@@ -97,7 +97,7 @@ export async function watching([g, ...friends]) {
 }
 
 export default {
-  label: 'Everyone looks into it and gets sleepy',
+  label: 'Makes sleepy',
   async idle(g) {
     const me = g.me;
     standHere(me);

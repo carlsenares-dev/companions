@@ -70,11 +70,11 @@ export async function admire([g, gF]) {
 async function pebbles(g) {
   const me = g.me, p = me.pose, s = me.s, geo = baseOf(me.anchor).geom();
   if (!geo) return;
-  const dir = [1, -1].find(k => me.x + k * 17 * s > Math.max(geo.x1, 0) + 3 * s && me.x + k * 17 * s < Math.min(geo.x2, env.W) - 3 * s) || 1;
+  const dir = [1, -1].find(k => me.x + k * 14 * s > Math.max(geo.x1, 0) + 3 * s && me.x + k * 14 * s < Math.min(geo.x2, env.W) - 3 * s) || 1;
   let pebble = null;
   try {
     turnTo(me, dir);
-    pebble = pebbleProp(me, me.x + dir * 17 * s, me.y);
+    pebble = pebbleProp(me, me.x + dir * 14 * s, me.y);
     await animate(300, g, t => { pebble.alpha = t; });
     p.eyes = dir > 0 ? 'right' : 'left';
     await study(g, 1000);
@@ -98,7 +98,7 @@ async function pebbles(g) {
 }
 
 export default {
-  label: 'Sees colors nobody else sees',
+  label: 'Secret colors',
   async idle(g) {
     const me = g.me;
     standHere(me);

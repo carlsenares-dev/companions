@@ -8,9 +8,9 @@ import { bonesOf, fallApart, pullTogether, whole } from './bonepieces.js';
 import { twistSkull } from './bonehop.js';
 
 export default {
-  label: 'Asleep in a heap',
+  label: 'Bone pile',
   sleep: {
-    zeds: me => ({ x: me.x + 6 * me.s, y: me.y - 13 * me.s }),
+    zeds: me => ({ x: me.x + 5 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
       p.sit = false;

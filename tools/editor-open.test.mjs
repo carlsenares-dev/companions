@@ -7,6 +7,8 @@ import './lib/wear-design.mjs';                                // (first: it set
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
+import { flat, playId } from './lib/made-plays.mjs';
+import { keepPlaces } from '../maker/editor/colors.js';
 import { marksOf, READY } from '../maker/editor/marks.js';
 import { createWork } from '../maker/editor/work.js';
 import { cleanSource } from '../maker/source.js';
@@ -14,15 +16,18 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f', at = (c, r) => [c + 0.5, r + 0.5];
 // Something red to select, blue under where it may go, an eye, arms that were added, a side of its own, one step to undo
-// and one to do again.
-const START = drawing(['........', '.RR.....', '.RR.....', '........', '..BBBB..', '..BBBB..', '..B..B..', '..B..B..'], { colors: { R: RED, B: BLUE }, eyes: marked([1, 1, 1, 1]), arms: { how: 'added', row: 4, color: '#112233' },
+// and one to do again. And somebody drew it two animations.
+const DRAWN = drawing(['........', '.RR.....', '.RR.....', '........', '..BBBB..', '..BBBB..', '..B..B..', '..B..B..'], { colors: { R: RED, B: BLUE }, eyes: marked([1, 1, 1, 1]), arms: { how: 'added', row: 4, color: '#112233' },
   side: { from: 'drawn', art: ['........', '........', '........', '........', '...BB...', '...BB...', '...BB...', '...B....'] } });
+const START = { ...DRAWN, plays: [1, 2].map(n => flat('sleep', [DRAWN.front.art], { n })) };
 const rows = (source, view = 'front') => source[view].art.map(row => row.replace(/[^.]/g, ch => ({ [RED]: 'R', [BLUE]: 'B', [GREEN]: 'G' })[source.colors[ch].toLowerCase()] ?? '?'));
 
+// Two green ones that were copied, in a place where nothing is.
+const copied = () => ({ piece: { at: [4, 1], size: [2, 1], cells: [[0, 0, GREEN], [1, 0, GREEN]] } });
 // Somebody at work, with what the host and the grid are told.
 function somebody() {
   const steps = [], told = { released: 0, changed: 0 };
-  const work = createWork({ source: START, name: 'Bo' }, { kept: about => steps.push(about), changed: () => { told.changed++; }, release: () => { told.released++; } });
+  const work = createWork({ source: START, name: 'Bo' }, { kept: about => steps.push(about), changed: () => { told.changed++; }, release: () => { told.released++; }, clipboard: copied() });
   work.mirror(); work.look('front');
   work.choose(BLUE);
   work.shift([0, -1]); work.shift([0, 1]); work.undo();        // (one row up, so there is something to undo and to do again)
@@ -39,6 +44,7 @@ const UP = START.front.art.length;                             // (the drawing's
 const OPEN = {
   'a stroke': { pointer: true, begin(work) { press(work, at(6, 0), at(7, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '.RR...BB' },
   'an eraser’s stroke': { pointer: true, begin(work) { work.tool('eraser'); press(work, at(0, 0), at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '..R.....' },
+  'an area the eraser empties': { pointer: true, first(work) { work.tool('eraser'); work.tip('area'); }, begin(work) { press(work, at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '........' && rows[1] === '........' && rows[3] === '..BBBB..' },
   'a fill': { pointer: true, begin(work) { work.tool('fill'); press(work, at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '.BB.....' && rows[1] === '.BB.....' },
   'a color that is picked': { pointer: true, begin(work) { work.tool('picker'); press(work, at(5, 0), at(1, 0)); }, letGo: work => work.up(), steps: 0, after: work => work.colors().chosen === RED && work.state().tool === 'pencil' },
   'a rectangle': { pointer: true, begin(work) { work.tool('select'); press(work, at(1, 0), at(2, 1)); }, letGo: work => work.up(), steps: 0, after: work => String(work.selected()) === '1,0,2,1' },
@@ -46,6 +52,9 @@ const OPEN = {
   'a selection that is dragged': { pointer: true, begin(work) { pick(work); press(work, at(1, 0), at(2, 3)); }, letGo(work) { work.up(); work.confirm([0, 0]); }, leaves: rows => rows[0] === '........' && rows[3] === '..RRBB..' && rows[4] === '..RRBB..' },
   'a selection that is dragged once more': { pointer: true, begin(work) { pick(work); press(work, at(1, 0), at(2, 0)); work.up(); press(work, at(2, 0), at(3, 3)); }, letGo(work) { work.up(); work.confirm([0, 0]); }, leaves: rows => rows[0] === '........' && rows[3] === '..BRRB..' },
   'a selection the arrows move': { begin(work) { pick(work); work.nudge([1, 0]); work.nudge([0, 3]); }, letGo: work => work.confirm([0, 0]), leaves: rows => rows[0] === '........' && rows[3] === '..RRBB..' },
+  'what is pasted': { begin(work) { work.paste(); work.nudge([0, 1]); }, letGo: work => work.confirm([0, 0]), leaves: rows => rows[0] === '.RR.....' && rows[2] === '....GG..' },
+  'what is pasted and dragged': { pointer: true, begin(work) { work.paste(); press(work, at(4, 1), at(5, 1)); }, letGo(work) { work.up(); work.confirm([0, 0]); }, leaves: rows => rows[1] === '.RR..GG.' },
+  'a copy of a selection that is dragged': { pointer: true, begin(work) { pick(work); work.down(at(1, 0), null, true); work.move([at(2, 3)]); }, letGo(work) { work.up(); work.confirm([0, 0]); }, leaves: rows => rows[0] === '.RR.....' && rows[3] === '..RRBB..' },
   'a color that is changed': { begin(work) { work.chooser(BLUE); work.mix(RED); work.mix(GREEN); }, letGo: work => work.end(), leaves: (rows, side) => rows[3] === '..GGGG..' && side[4] === '...GG...' },
   'a new color': { begin(work) { work.chooser(BLUE, true); work.mix(GREEN); }, letGo: work => work.end(), steps: 0, after: work => work.colors().chosen === GREEN && work.colors().mixed.includes(GREEN) },
   'an eye that is dragged': { pointer: true, first: work => work.known('eyes'), begin(work) { work.down(at(1, 0), { id: 'eyes:0', way: null }); work.move([at(2, 1)]); }, letGo: work => work.up(), leaves: (rows, side, name, source) => String(source.front.eyes.boxes) === '2,1,2,1' },
@@ -60,11 +69,14 @@ const OPEN = {
 // Everything somebody can do. Every action there is has to be here; `outside` are those of the page around it.
 const DO = {
   undo: work => work.undo(), redo: work => work.redo(), look: work => work.look('side'), tool: work => work.tool('eraser'), mirror: work => work.mirror(), tip: work => work.tip(3), locked: work => work.locked(),
-  press: work => work.press([7, 7]), pick: work => work.pick([2, 4]), choose: work => work.choose(RED), chooser: work => work.chooser(RED), flip: work => work.flip('across'), unselect: work => work.unselect(),
+  press: work => work.press([7, 7]), pick: work => work.pick([2, 4]), choose: work => work.choose(RED), chooser: work => work.chooser(RED), flip: work => work.flip('across'), unselect: work => work.unselect(), paste: work => work.paste(),
   shift: work => work.shift([1, 0]), edge: work => work.edge('top', -1), kind: work => work.kind('floats'), firm: work => work.firm(true), faces: work => work.faces(true), side: work => work.side('front'),
   yes: work => work.yes(), no: work => work.no(),
   known: work => work.known('eyes'), aim: work => work.aim('frame', 'eyes'), tap: work => work.tap([1, 0]), hold: work => work.hold(null), ready: work => { work.known('eyes'); work.ready('dot'); }, tint: work => work.tint(),
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
+  tab: work => work.tab('moves'), moment: work => work.moment('sleep'), animate: work => work.animate('sleep', 'dig'), needs: work => work.needs('arms'),
+  animateOwn: work => work.animateOwn(playId(1)), removeOwn: work => work.removeOwn(playId(2)), visited: work => work.visited({ source: { ...START, plays: START.plays.slice(1) }, id: playId(2), used: true }),
+  carry: work => work.carry(), see: work => work.see(playId(1)),
 };
 const OUTSIDE = {
   'Use it, Back, now() and destroy()': work => work.end(), 'a lost window or a finger elsewhere': work => work.leave(),
@@ -73,7 +85,7 @@ const OUTSIDE = {
 // All there is to see of it, but for the thing that is open now.
 const seen = ({ work, steps }) => {
   const { question, ...state } = work.state();
-  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm,
+  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm, picks: work.now().source.picks, animations: work.now().source.plays, plays: work.plays()?.key,
     ...state, question: question && { ...question, does: undefined }, selected: work.selected(), colors: work.colors(), steps: steps.map(({ source, name }) => [rows(source), name]) };
 };
 
@@ -178,8 +190,8 @@ test('Delete on what floats takes only that, and what is under it stays; Undo ha
 
 // Closed while the host is told of a step: that step is the last one, and what asked for it does nothing more.
 for (const [what, { first = () => {}, begin, steps = 1, leaves }] of Object.entries(OPEN)) if (steps) {
-  for (const [does, act] of Object.entries({ ...DO, empty: work => work.empty(), 'a press': work => work.down(at(7, 7)), ...OUTSIDE })) if (!(what === 'a name' && does === 'another name')) test(`${what}, and closed when it is kept because of: ${does}`, () => {
-    const steps = [], work = createWork({ source: START, name: 'Bo' }, { kept(about) { steps.push(about); if (closes) work.close(); } });
+  for (const [does, act] of Object.entries({ ...DO, empty: work => work.empty(), copy: work => work.copy(), cut: work => work.copy(true), 'a press': work => work.down(at(7, 7)), ...OUTSIDE })) if (!(what === 'a name' && does === 'another name')) test(`${what}, and closed when it is kept because of: ${does}`, () => {
+    const steps = [], work = createWork({ source: START, name: 'Bo' }, { kept(about) { steps.push(about); if (closes) work.close(); }, clipboard: copied() });
     let closes = false;
     work.mirror(); work.choose(BLUE); work.shift([0, -1]); work.shift([0, 1]); work.undo();
     first(work); begin(work);
@@ -193,6 +205,33 @@ for (const [what, { first = () => {}, begin, steps = 1, leaves }] of Object.entr
     assert.deepEqual([work.now() === last, steps.length, work.isOpen()], [true, 1, false], 'and nothing more comes of anything');
   });
 }
+
+// (The editor lets the preview hop once for the newest drawing when it is the one that was pressed for.)
+test('a press on Squishy is what the preview hops for: the last of them, and no Undo, Redo or stroke', () => {
+  const { work } = somebody(), hops = () => work.plays()?.key === 'hop' && work.plays().about === work.now();
+  assert.equal(work.plays(), null);
+  work.firm(false);
+  assert.equal(work.plays(), null, 'it was squishy already');
+  work.firm(true);
+  const first = work.now();
+  assert.ok(hops() && first.source.firm);
+  work.firm(false); work.firm(true);
+  assert.ok(hops() && work.now() !== first, 'quick ones: the last');
+  work.undo();
+  assert.deepEqual([work.plays(), work.now().source.firm], [null, undefined]);
+  work.redo();
+  assert.deepEqual([work.plays(), work.now().source.firm], [null, true]);
+  work.firm(false);
+  assert.ok(hops());
+  press(work, at(0, 7)); work.up();
+  assert.equal(hops(), false, 'a stroke after it');
+  work.undo();
+  assert.equal(hops(), false, 'and that undone');
+  press(work, at(0, 7), at(1, 7)); work.firm(true);
+  assert.ok(hops(), 'in the middle of a stroke, which is kept');
+  work.close(); const last = work.now(); work.firm(false);
+  assert.equal(work.now(), last, 'closed, nothing comes of it');
+});
 
 test('taking back also calls off a finger that has opened nothing yet', () => {
   let held = true;
@@ -233,6 +272,31 @@ test('before colored rows or a side go it asks, and anything else is a no', () =
   assert.equal(work.now().source.faces, 'right');
   work.undo(); work.look('side'); work.redo();
   assert.equal(work.state().view, 'front', 'there is only one view again');
+});
+
+test('a side of its own can begin with nothing on it, as large as the one that was shown, and goes again without a question', () => {
+  const plain = drawing(START.front.art, { colors: START.colors, eyes: START.front.eyes }), steps = [], work = createWork({ source: plain }, { kept: about => steps.push(about) });
+  work.look('side');
+  const { art } = work.madeSide(), isBare = () => work.now().source.side.art.every(row => /^\.+$/.test(row));
+  work.side('drawn', true);
+  assert.deepEqual([steps.length, work.now().source.side.from, isBare(), work.size()], [1, 'drawn', true, [art[0].length, art.length]]);
+  work.side('front');
+  assert.deepEqual([work.state().question, work.now().source.side], [null, { from: 'front' }]);
+  work.undo(); work.press([2, 2]);
+  assert.equal(isBare(), false, 'it can be colored');
+  work.side('front');
+  assert.equal(work.state().question.about, 'side');
+  work.no(); work.undo(); work.undo();
+  assert.deepEqual([work.now().source, work.state().view], [plain, 'side']);
+  work.side('drawn');
+  assert.deepEqual(work.now().source.side.art, art, 'without that it begins with what is made from the front');
+});
+test('where nothing is left without the face a side of its own begins with nothing on it', () => {
+  const work = createWork({ source: drawing(Array(6).fill('BBBBBB'), { mouth: [0, 0, 5, 5], side: { from: 'plain' } }) });
+  work.look('side');
+  assert.equal(work.madeSide(), null);
+  work.side('drawn');
+  assert.deepEqual([work.now().source.side.from, new Set(work.now().source.side.art.join('')).size], ['drawn', 1]);
 });
 
 test('Mirror is as it was again after Undo and Redo of a step that turned it, and stays as somebody switched it', () => {
@@ -306,6 +370,17 @@ test('whatever is done in whatever order, ready ones are never beside colored on
   assert.equal(done.size, 13, [...done].join());              // (looking at the other view is no step)
 });
 
+test('the last pixel of a color that somebody mixed is erased: it stands in the row of colors as before, and can be chosen again', () => {
+  const { work } = somebody(), places = keepPlaces(), row = () => { const { own, mixed } = work.colors(); return places(own, mixed); }, MIXED = '#123456', has = () => Object.values(work.now().source.colors).includes(MIXED);
+  work.chooser(BLUE, true); work.mix(MIXED); work.end();
+  press(work, at(6, 0)); work.up();
+  const before = row();
+  assert.deepEqual([has(), before.includes(MIXED)], [true, true]);
+  work.tool('eraser'); press(work, at(6, 0)); work.up();
+  assert.deepEqual([has(), row()], [false, before]);
+  work.choose(RED); work.choose(MIXED); work.tool('pencil'); press(work, at(7, 0)); work.up();
+  assert.deepEqual([has(), row()], [true, before]);
+});
 test('a click on an eye takes it, but not when the press ends beside it', () => {
   const work = createWork({ source: WALKER }), before = work.now();
   for (const last of [[1, 2], [3, 2], [2, 1], [5, 2]]) {
@@ -315,6 +390,21 @@ test('a click on an eye takes it, but not when the press ends beside it', () => 
   }
   work.aim('eye', 'eyes'); work.tap([2, 2], [2, 2]);
   assert.equal(String(work.now().source.front.eyes.boxes), '2,2,2,2,5,2,5,2');
+});
+
+test('the line its hat sits on is let go of as soon as something is colored, with the pointer or with the keys', () => {
+  for (const [called, begin] of Object.entries({ 'a stroke': work => work.down(at(6, 6)), 'a fill': work => { work.tool('fill'); work.down(at(6, 6)); }, 'the space bar': work => { if (!work.confirm([6, 6])) work.press([6, 6]); } })) {
+    let shown = null;
+    const work = createWork({ source: WALKER }, { changed: () => { shown = work.state().mark; } });
+    work.hat(true); work.down(at(3, 0), { id: 'head', way: null }); work.move([at(3, 1)]); work.up();
+    assert.equal(shown, 'head', `${called}: it was moved, and the arrows go on with it`);
+    begin(work);
+    assert.deepEqual([shown, work.state().mark], [null, null], `${called}: it doesn't look taken any more, and isn't`);
+    const { head } = work.now().source.front;
+    work.up();
+    assert.equal(work.nudge([0, 1]), false, called);
+    assert.deepEqual(work.now().source.front.head, head, called);
+  }
 });
 
 test('without the column its hat\'s line stands on, the line goes on beside it, and nothing is asked', () => {

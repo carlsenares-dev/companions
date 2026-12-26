@@ -20,7 +20,7 @@ const LEVEL = Math.PI / 2 + 0.15;                // the spear levelled, a little
 const FRONT = 6;                                 // her shield's face, this far ahead of her middle (her pixels)
 
 export default {
-  label: 'Reads the attack and counters',
+  label: 'Counterattack',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon)), light = starlightOf(me);
@@ -30,7 +30,7 @@ export default {
     try {
       // She reads it: her eyes on it, a glint, and a dotted line of light from it to her shield.
       p.eyes = dir > 0 ? 'right' : 'left';
-      fx.star(me.x + dir * 4 * s, me.y - 11 * s, 360);
+      fx.star(me.x + dir * 4 * s, me.y - 9 * s, 360);
       const from = { x: mite.x, y: groundOf(mite) - s }, to = { x: me.x + dir * (FRONT + 1) * s, y: me.y - s };
       for (let k = 0; k < 6; k++) {
         const t = k / 5;
@@ -41,7 +41,7 @@ export default {
       await miteTo(g, mite, me.x + dir * (FRONT + 4) * s, 520);
       await wait(80, g);
       await shove(g, me.x + dir * 3 * s, 100, t => t * t, t => { me.rot = dir * 0.1 * t; });
-      const at = { x: me.x + dir * FRONT * s, y: me.y - 7 * s };
+      const at = { x: me.x + dir * FRONT * s, y: me.y - 5 * s };
       fx.burst(at.x, at.y, s, CLANG, 12, 12, 0, 320);
       fx.star(at.x + dir * s, at.y - 2 * s, 360);
       pulse(me, 'sideSquash');

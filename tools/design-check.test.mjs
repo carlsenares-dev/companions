@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { cleanDesign, DesignError, LIMITS, NAMES, NEEDS, COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS } from '../engine/design-check.js';
 import { MADE_MOVES, MADE_DEFAULTS } from '../engine/made-moves.js';
-import { ACTIONS } from '../engine/catalog.js';
+import { ACTIONS, ALWAYS, can } from '../engine/catalog.js';
 import { clickable } from '../engine/clickable.js';
 import { OUTFITS } from '../engine/outfits.js';
+import { LIMITS as FILE, readKept } from '../engine/made-file.js';
 import { lookFor } from '../engine/skins.js';
-import { BITE, CAREFUL, DANCE, FAR_OUT, FULL, HARMFUL, LEGS, PLAYED, WALK, art, change, frozen, get, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
+import { BITE, CAREFUL, DANCE, FAR_OUT, FULL, HARMFUL, LEGS, PLAYED, SWAY, WALK, art, change, frozen, get, harm, largest, manyPictures, plain, tallest } from './lib/hostile-designs.mjs';
 
 const companions = new URL('../companions/', import.meta.url);
 const ours = readdirSync(companions, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => JSON.parse(readFileSync(new URL(`${d.name}/design.json`, companions), 'utf8')));
@@ -63,6 +64,15 @@ test('nothing that comes out belongs to what went in', () => {
   assert.ok(!MADE_DEFAULTS.legs.idle.includes('x') && !MADE_DEFAULTS.legs.travel.includes('x'));
 });
 
+// File basketball was two switches once. A companion that somebody made while it was has them, on or off.
+test('the old switches of file basketball pass, and mean nothing', () => {
+  for (const on of [true, false]) {
+    const does = { 'basketball.throw': on, 'basketball.catch': on, nap: false }, one = ours.find(d => d.id === 'terminal'), { design, notes } = clean({ ...one, does });
+    assert.deepEqual([design.does, paths(notes).filter(note => note.includes('does'))], [does, []]);
+    assert.deepEqual(['basketball.throw', 'basketball.catch', 'nap'].map(id => can({ design }, id)), [true, false, false], `both ${on}`);   // (it has arms, and doesn't open up)
+  }
+});
+
 test('the names written down in the check are the engine\'s', async () => {
   await import('./live-runtime.mjs');                       // (sets up a page without a browser)
   const { SKINS } = await import('../engine/skins.js'), { ITEMS } = await import('../engine/props.js');
@@ -70,7 +80,7 @@ test('the names written down in the check are the engine\'s', async () => {
   assert.deepEqual(NAMES.shared, Object.keys(SKINS));
   assert.deepEqual(NAMES.items, Object.keys(ITEMS));
   assert.deepEqual(NAMES.hats, Object.keys(OUTFITS.head));
-  assert.deepEqual(NAMES.actions, ACTIONS.map(a => a.id));
+  assert.deepEqual(NAMES.actions, [...ACTIONS, ...ALWAYS].map(a => a.id));
   assert.deepEqual(NAMES.arms, [...rig.match(/const ARM_ANGLE = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map(m => m[1]));
   assert.deepEqual([...NAMES.effects].sort(), [...new Set([...skins.matchAll(/kind === '(\w+)'/g)].map(m => m[1]))].filter(n => n !== 'art').sort());
   // Every kind of need the table of moves uses is one the check can look for.
@@ -147,6 +157,8 @@ range('body.bob.0', 0, 4, { step: 0.5, whole: false, gone: 'body.bob' }); range(
 kinds('body.bob', [[1], 1, null, '1', [5, 0]]);
 kinds('body.faces', ['left', 5, null, true]);
 place('body.clothesRow');
+// (A list, also of one: moves of others read its first. One of ours may say a single point.)
+for (const path of ['body.mouths', 'body.side.mouths']) { right.push([path, [[-PLACE, 0.5], [9 + PLACE, 9]]]); kinds(path, [[4, 6], 5, null, {}, [], [[4]], [[4, 6, 1]], [['4', 6]], [[4, 100]], [null], 'mouth']); }
 for (const [head, gone] of [['body.head'], ['body.side.head'], ['body.variants.flap.head'], ['body.hat.head'], ['body.side.hat.head', 'body.side.hat'], ['body.variants.flap.hat.head', 'body.variants.flap.hat']]) {
   place(`${head}.top`, { gone: { [`${head}.top`]: 0 } }); right.pop(); right.pop(); right.push([`${head}.top`, -PLACE]);
   kinds(`${head}.cols`, [[1], [5, 2], [1, 2, 3], 5, null, [1, 26], [-17, 2], ['1', 2], [1.5, 2], []], { gone: gone || head });
@@ -339,7 +351,7 @@ test('each field of an animation: wrong, out of its range or missing, and it is 
     const at = `plays.${i}`, [first] = steps, more = look => [...steps, [look, 100]];
     for (const v of [5, null, [], {}, 'play']) wrongPlay(id, at, v);
     for (const v of [...PATTERNS, 'my-', 'my-7hq2m0c4ztp', 'my-7HQ2M0C4ZTPE', 'my-7hq2m0c4ztpee', undefined]) wrongPlay(id, `${at}.id`, v);
-    for (const v of [...PATTERNS, 'hop', 'fly', 'Walk', undefined, ...['walk', 'idle', 'attack'].filter(other => other !== as)]) wrongPlay(id, `${at}.as`, v);
+    for (const v of [...PATTERNS, 'hop', 'fly', 'Walk', undefined, ...['walk', 'idle', 'attack'].filter(other => other !== as)]) wrongPlay(id, `${at}.as`, v);   // (each wants a number that this one hasn't)
     for (const v of [...PATTERNS, 'back', 'left', view === 'side' ? 'front' : 'side', undefined]) wrongPlay(id, `${at}.view`, v);
     for (const v of [0, 1, 'yes', null, [true]]) wrongPlay(id, `${at}.back`, v);
     assert.deepEqual(clean(change(PLAYED, `${at}.back`, false)), clean(change(PLAYED, `${at}.back`, undefined)), 'only forwards, as without it');
@@ -371,8 +383,9 @@ test('each field of an animation: wrong, out of its range or missing, and it is 
   for (const [path, v] of [['plays.0.stride', 2], ['plays.0.stride', 96], ['plays.1.times', 1], ['plays.1.times', 20], ['plays.2.hit', 0]]) rightPlay(path, v);
   wrongPlay(WALK, 'plays.0.steps', PLAYED.plays[0].steps.slice(0, 1));
   // A number that only another kind has, and a field nobody knows (in which skins one of ours rests is never in a file).
-  for (const [field, v, note] of [['stride', 4, 'dropped plays.*.stride'], ['hit', 1, 'dropped plays.*.hit'], ['notIn', ['original'], 'unknown plays.*.*'], ['nothere', 1, 'unknown plays.*.*']]) {
-    const out = clean(change(PLAYED, `plays.1.${field}`, v));
+  for (const [i, field, v, note] of [[1, 'stride', 4, 'dropped plays.*.stride'], [1, 'hit', 1, 'dropped plays.*.hit'], ...[1, 3].flatMap(i => [[i, 'notIn', ['original'], 'unknown plays.*.*'], [i, 'nothere', 1, 'unknown plays.*.*']]),
+    ...[['stride', 4], ['times', 3], ['hit', 0]].map(([field, v]) => [3, field, v, `dropped plays.*.${field}`])]) {
+    const out = clean(change(PLAYED, `plays.${i}.${field}`, v));
     assert.deepEqual([out.design, paths(out.notes)], [PLAYED, [note]]);
   }
 });
@@ -387,6 +400,9 @@ test('how long an animation takes, there and back', () => {
   // An attack takes 10 seconds at most.
   const bite = ms => ({ ...PLAYED.plays[2], back: true, steps: [0, 1, 0].map(n => [`${BITE}-${n}`, ms]) });
   rightPlay('plays.2', bite(2500)); wrongPlay(BITE, 'plays.2', bite(2501));
+  // A dance 8 seconds, there and back.
+  const sway = ms => ({ ...PLAYED.plays[3], steps: [0, 1, 0].map(n => [`${SWAY}-${n}`, ms]) });
+  rightPlay('plays.3', sway(2000)); wrongPlay(SWAY, 'plays.3', sway(2001));
 });
 
 // A design with one animation of `n` pictures of w x h, and what else is said about it.
@@ -411,13 +427,14 @@ test('an animation fits the body: its kind, its side view, and where its middle 
   ]) assert.equal(plays(playing(as, view, size, { more })), fits, `${as}, ${view}, ${size}, ${JSON.stringify(more).slice(0, 60)}`);
 });
 
-test('how many: one of each kind, twelve for now and then, one with an id, as many looks as before', () => {
+test('how many: one of each kind, twelve for now and then and twelve dances, sixteen in all, one with an id, as many looks as before', () => {
   const join = designs => designs.reduce((all, one) => ({ ...all, plays: [...all.plays, ...one.plays], body: { ...all.body, variants: { ...all.body.variants, ...one.body.variants } } }));
   const many = (as, n, from = 0, pictures = 2) => Array.from({ length: n }, (_, i) => playing(as, 'front', [10, 10], { id: `my-${String(from + i).padStart(12, '0')}`, n: pictures }));
   const kept = design => { const { design: out, notes } = clean(design); const looks = Object.keys(out.body.variants || {}).filter(key => key.startsWith('my-')); assert.deepEqual(new Set(looks), new Set((out.plays || []).flatMap(p => p.steps.map(([look]) => look)))); return [out.plays?.length ?? 0, paths(notes)]; };
   assert.deepEqual(kept(join([...many('sleep', 2), ...many('walk', 2, 2)])), [2, ['limit plays.*', 'limit plays.*']]);
   assert.deepEqual(kept(join([...many('idle', 12), ...many('sleep', 1, 12), ...many('attack', 1, 13)])), [14, []]);
   assert.deepEqual(kept(join(many('idle', 13))), [12, ['limit plays.*']]);
+  assert.deepEqual([kept(join(many('dance', 12))), kept(join(many('dance', 13))), kept(join([...many('dance', 4), ...many('idle', 12, 4)]))], [[12, []], [12, ['limit plays.*']], [16, []]]);
   assert.deepEqual(kept(join([...many('idle', 14), ...many('sleep', 2, 14), ...many('walk', 1, 16)])), [13, ['limit plays', ...Array(3).fill('limit plays.*')]], 'of more than sixteen the first ones');
   assert.deepEqual(kept(join(many('idle', 5, 0, 12))), [4, ['limit plays.*']], '48 looks');
   const one = playing('idle', 'front', [10, 10]);
@@ -768,3 +785,20 @@ test('a file made to be slow is read in no time', t => {
   }
 });
 const clean2 = design => cleanDesign(design, { made: true });      // (without freezing it first, which takes longer than the check)
+
+// What each letter can be drawn as is worked out once, not for every picture in every skin again (that took 15 seconds).
+for (const own of [false, true]) test(`a file with many pictures, whose letters can all be drawn as many others, is read quickly${own ? ', with lids of its own in each' : ''}`, t => {
+  const letters = [...COLOR_LETTERS].slice(0, LIMITS.letters), made = manyPictures(letters), pictures = [made.body, made.body.side].flatMap(({ variants }) => Object.values(variants));
+  if (own) pictures.forEach((look, n) => { look.lids = Object.fromEntries(letters.slice(n % 64, n % 64 + 64).map((ch, i) => [ch, letters[(i + n + 1) % letters.length]])); });
+  const text = JSON.stringify({ format: 'companion', version: 1, design: { id: 'my-000000000001', ...made } }), times = [];
+  assert.ok(new TextEncoder().encode(text).length < FILE.file);
+  // (The best of three, by its own time, on a busy computer too. Once is enough when it's quick. Lids are asked about anew for each picture that has them.)
+  const most = own ? 2000 : 300;                               // (a slow machine at GitHub needs up to 1100)
+  while (times.length < 3 && !(Math.min(...times) < most)) {
+    const start = process.cpuUsage(), { design } = readKept(text, { id: 'my-000000000001' }), { user, system } = process.cpuUsage(start);
+    times.push((user + system) / 1000);
+    assert.deepEqual([design.plays.length, Object.keys(design.skins).length], [4, 24]);   // (all of it was looked at)
+  }
+  t.diagnostic(`${times.map(ms => ms.toFixed(1)).join(', ')} ms`);
+  assert.ok(Math.min(...times) < most, `${Math.min(...times).toFixed(1)} ms`);
+});

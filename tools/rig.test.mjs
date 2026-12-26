@@ -410,6 +410,21 @@ test('asking for a mark draws nothing: no letters swapped, no clock read, once f
   } finally { env.ctx = keep; Date.now = real; }
 });
 
+test('squares laid over a drawing change its outline, and are resized and mirrored with it', () => {
+  const art = ['a.a.', 'BBBB'], side = { art, legs: [0, 2] }, d = more => design({ art, side, legs: NONE, ...more });
+  const top = (pose, more, shape) => { const drawn = draw(d(more), pose, shape), rows = drawn.px.map(q => q[1]), r = Math.min(...rows); return [...drawn.px].filter(q => q[1] === r).map(([c, , tag]) => `${c}${tag}`); };
+  const patch = { col: 1, row: 0, rows: ['bc.'] };
+  assert.deepEqual(top({}), ['-2@a', '0@a']);
+  assert.deepEqual(top({ patch }), ['-2@a', '-1@b', '0@c'], 'over what is there and over nothing');
+  assert.deepEqual(top({ patch: () => patch }), ['-2@a', '-1@b', '0@c'], 'asked for as it is drawn');
+  assert.deepEqual(top({ patch: () => null }), ['-2@a', '0@a']);
+  assert.deepEqual(top({ patch: { col: 0, row: 0, rows: ['.'] } }), ['0@a'], 'a point takes a square away');
+  assert.deepEqual(top({ patch, swap: { b: 'd' } }), ['-2@a', '-1@d', '0@c'], 'its letters can be drawn as others');
+  assert.deepEqual(top({ patch, view: 'side', face: 1 }), ['-2@a', '-1@b', '0@c']);
+  assert.deepEqual(top({ patch, view: 'side', face: -1 }).sort(), ['-1@c', '0@b', '1@a'].sort());
+  for (const fit of [undefined, 'careful']) assert.deepEqual(top({ patch: { col: 0, row: 0, rows: ['bbbb'] }, bw: 8, bh: 4 }, { fit }).length, 8, 'as large as the drawing is');
+});
+
 test('a drawing made for one size does not flash up in an idle animation that is resized with care', () => {
   const sized = { '5x3': { art: ['aaaaa', 'aaaaa', 'aaaaa'], eyes: [] } }, cycle = { variants: ['', 'up'], every: 100 }, variants = { up: { art: ['BBBB', 'BBBB'] } };
   const shows = (more, now, pose) => [...all(buildCompanion(design({ sized, legs: NONE, ...more }), { armL: 'none', armR: 'none', face: 1, leg: 0, bw: 5, bh: 3, ...pose }, now))].join();
@@ -710,7 +725,7 @@ test('they are colored by the palette and not dressed', () => {
 
 test('the room it asks for holds at their widest turn, and a picture of it shows them still', async () => {
   let turns = 0;
-  const canvas = () => { const c = { width: 1, height: 1 }, ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), rotate: () => { turns++; } }, { get: (o, k) => (k in o ? o[k] : () => {}) }); return { ...c, getContext: () => ctx, setAttribute() {} }; };
+  const canvas = () => { const c = { width: 1, height: 1, addEventListener() {} }, ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), rotate: () => { turns++; } }, { get: (o, k) => (k in o ? o[k] : () => {}) }); return { ...c, getContext: () => ctx, setAttribute() {} }; };
   globalThis.document ??= { createElement: () => new BoundsCanvas() };
   globalThis.window ??= { devicePixelRatio: 1 };
   const { makeCompanion, heightOf, reachOf, drawCompanion, holdIdle } = await import('../engine/companion.js'), { env } = await import('../engine/core.js');
@@ -730,7 +745,7 @@ test('the room it asks for holds at their widest turn, and a picture of it shows
     drawCompanion(me, 700); assert.ok(turns > 0);
     turns = 0; holdIdle(true); drawCompanion(me, 700); holdIdle(false); assert.equal(turns, 0);
     document.createElement = canvas;
-    const { sprite, drawPortrait } = await import('../ui/portrait.js');
+    const { sprite } = await import('../ui/portrait.js'), { drawPortrait } = await import('../ui/draw-portrait.js');
     sprite(d, me.look); drawPortrait(Object.assign(one, { width: 90, height: 90 }), me); assert.equal(turns, 0);
   } finally { document.createElement = make; env.ctx = own; }
 });

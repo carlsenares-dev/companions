@@ -8,7 +8,7 @@
 // colors of the companion's outfit (water.js): the coat and tail its deep water, the chest its aqua,
 // the mane its foam, and the fins and the tail's fan its gold.
 
-import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { env, density, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
@@ -55,7 +55,7 @@ export function hippoColors(me) {
 // up when negative facing right), galloping at `phase` (its legs and the sway of its tail). Drawn
 // into a spare canvas and placed turned, so it pitches as one smooth piece.
 export function drawHippocampus(x, y, s, { dir = 1, pitch = 0, phase = 0, colors, now }) {
-  const w = (BOX.r - BOX.l) * s, h = (BOX.b - BOX.t) * s, dpr = window.devicePixelRatio || 1, ctx = env.ctx;
+  const w = (BOX.r - BOX.l) * s, h = (BOX.b - BOX.t) * s, dpr = density(), ctx = env.ctx;
   spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   spareCtx.clearRect(0, 0, w, h);
@@ -123,7 +123,7 @@ export default {
   label: 'Hippocampi',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, water = waterOf(me), dir = Math.sign(mite.x - me.x) || 1;
+    const me = g.me, s = me.s, water = waterOf(me), dir = Math.sign(mite.x - me.x) || 1, duel = !!mite.foe;
     const ground = () => groundOf(mite);
     const h = herd(me, 2);
     let surf = null;
@@ -131,7 +131,7 @@ export default {
       // A wave rises behind the summoner...
       const back = { x: me.x - dir * 18 * s, y: me.y };
       surf = wave(me, back.x, back.y, dir, water, { h: 0, len: 16 });
-      await animate(560, g, t => { surf.h = 16 * easeOut(t); surf.curl = 0.8 * t; });
+      await animate(duel ? 260 : 560, g, t => { surf.h = 16 * easeOut(t); surf.curl = 0.8 * t; });
       // ...and out of it they burst, one after the other, in long leaping arcs at the pest: the
       // first knocks it flying, the second comes down on it.
       const leap = (i, ms) => {
@@ -143,20 +143,24 @@ export default {
           Object.assign(hp, { x, y, dir, alpha: Math.min(1, t * 6), pitch: clamp(Math.atan2(ahead.y - y, Math.abs(ahead.x - x) + 0.01), -0.6, 0.6) });
         });
       };
-      const first = leap(0, 1150);
+      const first = leap(0, duel ? 760 : 1150);
       first.catch(() => {});
-      await wait(380, g);
-      const second = leap(1, 1150);
+      await wait(duel ? 260 : 380, g);
+      const second = leap(1, duel ? 760 : 1150);
       second.catch(() => {});
       await first;
-      // The first knocks it flying...
+      // The first knocks it flying... (another companion flies off by itself: fights.js)
       const at = { x: mite.x, y: ground() };
       splash(me, at.x, at.y, water, 1.2);
       fx.burst(at.x, at.y - 3 * s, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 8, 10, 20, 320);
       mite.hit = 1;
-      mite.ledge = null;
-      const mx = mite.x, my = mite.y, hop = animate(560, g, t => { mite.x = mx + dir * 8 * s * t; mite.y = my - Math.sin(Math.PI * t) * 8 * s; mite.face = Math.floor(t * 10) % 2 ? 1 : -1; });
-      hop.catch(() => {});
+      let hop = null;
+      if (!duel) {
+        mite.ledge = null;
+        const mx = mite.x, my = mite.y;
+        hop = animate(560, g, t => { mite.x = mx + dir * 8 * s * t; mite.y = my - Math.sin(Math.PI * t) * 8 * s; mite.face = Math.floor(t * 10) % 2 ? 1 : -1; });
+        hop.catch(() => {});
+      }
       const dive = (i, ms) => {
         const hp = h.list[i], from = { x: hp.x, y: hp.y }, to = { x: onSurfaceOf(mite, hp.x + dir * 22 * s, 4 * s), y: ground() + 6 * s };
         hp.ground = ground();
@@ -164,24 +168,24 @@ export default {
           Object.assign(hp, { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t * t), pitch: 0.5 * t, alpha: t > 0.75 ? (1 - t) / 0.25 : 1 });
         }).then(() => splash(me, to.x, ground(), water, 1));
       };
-      const d1 = dive(0, 520);
+      const d1 = dive(0, duel ? 420 : 520);
       d1.catch(() => {});
-      animate(500, g, t => { surf.h = 16 * (1 - t); }).catch(() => {});
+      animate(duel ? 320 : 500, g, t => { surf.h = 16 * (1 - t); }).catch(() => {});
       await second;
       await hop;
       // ...and the second comes down on it, and that's that.
       splash(me, mite.x, ground(), water, 1.5);
       fx.burst(mite.x, ground() - 3 * s, s, ['#FFFFFF', ...mite.colors.slice(0, 2)], 10, 12, 20, 360);
       fx.star(mite.x, ground() - 6 * s, 380);
-      mite.hit = 1;
-      await wait(100, g);
-      killMite(mite);
-      await Promise.all([d1, dive(1, 560)]);
-      await wait(200, g);
+      if (!mite.missed) mite.hit = 1;                          // (in a duel, somebody who got out of the first one's way is out of this one's)
+      if (!duel) await wait(100, g);
+      if (!mite.missed) killMite(mite);
+      await Promise.all([d1, dive(1, duel ? 420 : 560)]);
+      if (!duel) await wait(200, g);
     } finally {
       props.delete(h);
       if (surf) props.delete(surf);
     }
-    if (mite.alive) killMite(mite);
+    if (mite.alive && !mite.missed) killMite(mite);
   },
 };

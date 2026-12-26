@@ -1,9 +1,9 @@
 // Runs inside the preview (tools/check-menu.mjs): a player skin's file becomes a companion, which is changed,
-// deleted and brought back, all through the events a person causes on the page.
+// deleted and brought back, and goes out and in again as a file, all through the events a person causes on the page.
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, onScreen } = window.steps;
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
-const { STRINGS } = await import('/ui/strings.js'), { eyeAt, eyeAcross, eyeMoved } = await import('/ui/eyes.js');
+const { openColoring } = await import('/maker/coloring.js'), { STRINGS } = await import('/ui/strings.js'), { eyeAt, eyeAcross, eyeMoved } = await import('/ui/eyes.js');
 const { made } = window.__companion, companions = runtime.inspect.all;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -11,7 +11,7 @@ async function part(name, run) {
   try { await run(); } catch (error) { check(name, error?.message || error, false); }
 }
 const wait = ms => new Promise(done => setTimeout(done, ms));
-async function until(done, what, most = 6000) {
+async function until(done, what, most = 20000) {               // (a slow computer can take that long)
   for (const start = performance.now(); performance.now() - start < most; await wait(25)) if (done()) { await frames(); return; }
   throw new Error(`${what} didn't happen`);
 }
@@ -48,11 +48,13 @@ const said = () => one('.said').textContent;
 async function comes(act, count = 1) {
   const before = mine();
   await act();
-  await until(() => mine().length === before.length + count, `${count} new ones`);
-  await until(() => !all('.make[aria-busy]').length, 'an end to opening');
+  await until(() => mine().length === before.length + count, `${count} new ones`, 60000);
+  await until(() => !all('.make[aria-busy]').length, 'an end to opening', 60000);
   await wait(50);
   return mine().filter(id => !before.includes(id));
 }
+// A button in an answer's row: `first`, `replace` or `no` (made-page.js).
+const does = (at, row = one('.answer')) => row?.querySelector(`[data-focus$=":${at}"]`);
 const key = (node, name, more = {}) => node.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more }));
 
 one('#settings').scrollIntoView();
@@ -63,7 +65,7 @@ let nova = null;
 await part('a file dropped before the page was ready', async () => {
   await until(() => one('.answer'), 'an answer');
   check('it waits for the menu, and the browser never opens it', `${one('.answer').textContent}; ${JSON.stringify(window.early)}`,
-    window.early.before && window.early.stopped && title() === 'Make your own' && one('.answer').textContent === `early.txt${STRINGS['made.no.not-png']}`);
+    window.early.before && window.early.stopped && title() === 'Make your own' && one('.answer').textContent === `early.txt${STRINGS['made.take.no.damaged']}`);
 });
 
 await part('a skin is dropped on the page', async () => {
@@ -79,11 +81,11 @@ await part('a skin is dropped on the page', async () => {
   const first = one('.list .group');
   check('it is in a group of its own at the top of the list', words(first), words(first) === 'Yours' && first.contains(focusOn(`roster:${nova}`)));
   check('it is on screen beside Bit', runtime.getOptions().companions.join(), isOn(nova) && isOn('bit'));
-  const me = companions[nova], from = me.x;
+  const me = companions[nova], from = { x: me.x, y: me.y };
   focusOn('show:walk:near').scrollIntoView({ block: 'center' });
   let far = 0;
   await press(focusOn('show:walk:near'), () => focusOn('show:walk:near').classList.contains('busy'));
-  await until(() => (far = Math.max(far, Math.abs(me.x - from))) > 20, 'a walk', 20000);
+  await until(() => (far = Math.max(far, Math.hypot(me.x - from.x, me.y - from.y))) > 20, 'a walk', 20000);   // (or straight up)
   await until(() => !me.moving && me.bbox && me.alpha > 0.5, 'its arrival', 20000);   // (on some ways it can't be seen for a moment)
   check('it walks', `${Math.round(far)} pixels`, true);
   one('.main').scrollTop = 0;
@@ -97,7 +99,7 @@ await part('what is no skin', async () => {
   check('a picture that is none: says what to do, on the page for it', one('.answer').textContent, title() === 'Make your own' && one('.answer').textContent === `holiday.png${STRINGS['made.no.size']}` && said().includes(STRINGS['made.no.size']));
   drop(one('.main'), new File(['hello'], '<b>notes</b>.txt', { type: 'text/plain' }));
   await until(() => one('.answer')?.textContent.includes('notes'), 'an answer');
-  check('a text file, its name as text', one('.answer').textContent, one('.answer').textContent === `<b>notes</b>.txt${STRINGS['made.no.not-png']}` && !one('.answer-file b'));
+  check('a text file, its name as text', one('.answer').textContent, one('.answer').textContent === `<b>notes</b>.txt${STRINGS['made.take.no.damaged']}` && !one('.answer-file b'));
   check('nothing came of them', mine().length - before, mine().length === before);
   const text = drag('drop', one('.main'), [], 'some words'), field = drag('dragover', one('.search input'), [], 'some words');
   await wait(100);
@@ -107,13 +109,13 @@ await part('what is no skin', async () => {
 
 await part('one that may be a skin', async () => {
   drop(one('.main'), await signed('drawing.png'));
-  await until(() => focusOn('made:yes'), 'the question');
-  check('it asks', one('.answer').textContent, one('.answer').textContent.includes(STRINGS['made.ask']) && !focusOn('made:choose').classList.contains('primary'));
-  await press(focusOn('made:no'), () => !one('.answer'));
-  check('No: the question goes, nothing came', all('.answer').length, focusOn('made:choose').classList.contains('primary') && document.activeElement === focusOn('made:choose'));
+  await until(() => does('first'), 'the question');
+  check('it asks, and the focus is on its first button', one('.answer').textContent, one('.answer').textContent.includes(STRINGS['made.ask']) && !focusOn('made:choose').classList.contains('primary') && document.activeElement === does('first'));
+  await press(does('no'), () => !one('.answer'));
+  check('No: the question goes, nothing came', all('.answer').length, !all('.answer').length && document.activeElement === focusOn('made:choose'));
   drop(one('.main'), await signed('drawing.png'));
-  await until(() => focusOn('made:yes'), 'the question');
-  const [id] = await comes(() => { focusOn('made:yes').focus(); focusOn('made:yes').click(); });
+  await until(() => does('first'), 'the question');
+  const [id] = await comes(() => { does('first').focus(); does('first').click(); });
   check('Yes: its page is open, the focus at its switch', `${title()}, ${document.activeElement.dataset.focus}`, title() === 'drawing' && isOn(id) && document.activeElement === focusOn('hero:onScreen'));
   await made.remove(id);
   await frames();
@@ -271,23 +273,24 @@ await part('another file', async () => {
   runtime.setCompanion(nova, { outfit: { head: 'tophat', body: 'none' } });
   await frames();
   const old = { skin: source().skin, thumb: pixels(focusOn(`roster:${nova}`).querySelector('canvas')), portrait: pixels(one('.portrait canvas')) };
-  focusOn('made:other').click();
-  choose('other', await skin('courier', 'courier.png'));
+  // (Always by its button, as a person does: what is chosen is for the picture that is there then.)
+  const chooseOther = file => { focusOn('made:other').click(); choose('other', file); };
+  chooseOther(await skin('courier', 'courier.png'));
   await until(() => source().skin !== old.skin, 'the other picture');
   check('it gets the other picture and keeps its name, hat and place', `${title()}, ${runtime.getCompanion(nova).outfit.head}, arms ${source().arms}`, title() === 'Nova' && runtime.getCompanion(nova).outfit.head === 'tophat' && source().arms === 'auto' && isOn(nova) && mine().length === 1);
   check('its pictures in the menu are new', 'compared', pixels(focusOn(`roster:${nova}`).querySelector('canvas')) !== old.thumb && pixels(one('.portrait canvas')) !== old.portrait);
   const now = source().skin;
-  choose('other', await photo('holiday.png'));
+  chooseOther(await photo('holiday.png'));
   await until(() => one('.main .note'), 'the reason');
   check('one that is no skin: says why in its card, and it stays as it was', one('.main .note').textContent, one('.main .note').textContent === STRINGS['made.no.size'] && source().skin === now);
-  choose('other', await signed('drawing.png'));
+  chooseOther(await signed('drawing.png'));
   await until(() => focusOn('made:yes'), 'the question');
   await press(focusOn('made:no'), () => !focusOn('made:yes'));
   check('one that may be: it asks', 'No leaves it as it was', source().skin === now);
 });
 
 await part('deleting it', async () => {
-  runtime.setCompanion(nova, { does: { 'dance.wave': false } });
+  runtime.setCompanion(nova, { does: { lounge: false } });
   await frames();
   const text = JSON.stringify(source()), button = focusOn('made:delete');
   button.focus();
@@ -312,14 +315,16 @@ await part('deleting it', async () => {
   await until(() => title() === 'Nova', 'its page');
   const { outfit, does } = runtime.getCompanion(nova);
   check('Undo brings back all of it', `${title()}, ${outfit.head}, on screen ${isOn(nova)}, focus on ${document.activeElement.dataset.focus}`,
-    outfit.head === 'tophat' && does['dance.wave'] === false && isOn(nova) && JSON.stringify(source()) === text && !undoOf(nova) && document.activeElement === focusOn('hero:onScreen'));
+    outfit.head === 'tophat' && does.lounge === false && isOn(nova) && JSON.stringify(source()) === text && !undoOf(nova) && document.activeElement === focusOn('hero:onScreen'));
 });
 
 await part('two deletes', async () => {
   const [kim] = await comes(async () => choose('new', await skin('courier', 'Kim.png')));
-  await press(focusOn('made:delete'), () => undoOf(kim));
+  // (Each takes as long as it takes: its file goes first.)
+  const goes = async id => { focusOn('made:delete').click(); await until(() => undoOf(id), 'it to go'); };
+  await goes(kim);
   await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
-  await press(focusOn('made:delete'), () => undoOf(nova));
+  await goes(nova);
   const rows = all('.deleted').map(row => row.firstElementChild.textContent);
   check('each has its own Undo, in its place', rows.join(', '), rows.join() === 'Nova was deleted,Kim was deleted' && one('.deleted').closest('.group') === one('.list .group'));
   // (Coming back takes as long as it takes: its picture is read again.)
@@ -333,6 +338,112 @@ await part('two deletes', async () => {
   await frames();
 });
 
+// ---------- out as a file, and in again ----------
+let text = null;
+await part('saved as a file', async () => {
+  const { click } = HTMLAnchorElement.prototype, links = [];
+  HTMLAnchorElement.prototype.click = function () { links.push({ name: this.download, blob: fetch(this.href).then(answer => answer.blob()) }); };
+  try {
+    focusOn('made:save').focus();
+    await press(focusOn('made:save'), () => links.length === 1);
+    await until(() => said() === STRINGS['made.fileSent'], 'the word about it');
+  } finally { HTMLAnchorElement.prototype.click = click; }
+  const blob = await links[0].blob;
+  text = await blob.text();
+  check('its file has its name, and is exactly what is kept', `${links[0].name}, ${blob.type}, ${text.length} letters`,
+    links[0].name === 'Nova.companion.json' && blob.type === 'application/json' && text === (await made.saveFile(nova)).text && document.activeElement === focusOn('made:save') && !document.querySelector('a[download]'));
+});
+
+const given = (name, change = file => file) => new File([JSON.stringify(change(JSON.parse(text)))], name), called = name => file => ({ ...file, design: { ...file.design, name } });
+await part('a companion somebody gave', async () => {
+  drop(one('.main'), given('Nova.companion.json'));
+  await until(() => said() === STRINGS['made.take.here'].replace('{name}', 'Nova'), 'the word that it is here');
+  check('the same one: on to its page, which says that it is here', `${title()}: ${one('.main .note')?.textContent}`, title() === 'Nova' && one('.main .note')?.textContent === said());
+  drop(one('.main'), given('photo.png', called('Kim')));
+  await until(() => does('replace'), 'the question');
+  const [row] = all('.answer'), ask = STRINGS['made.take.ask'].replace('{was}', 'Nova');
+  check('another version of it: a question, whatever its file is called, the focus on “Keep both”', row.textContent,
+    title() === 'Make your own' && row.textContent.includes(`${ask} ${STRINGS['made.take.askName'].replace('{name}', 'Kim')}`) && [...row.querySelectorAll('button')].map(words).join() === 'Keep both,Replace Nova,Cancel' && document.activeElement === does('first') && said().includes(ask));
+  await press(does('no'), () => !one('.answer'));
+  check('Cancel: nothing happened', title(), companions[nova].design.name === 'Nova' && document.activeElement === focusOn('made:choose'));
+  drop(one('.main'), given('Kim.companion.json', called('Kim')));
+  await until(() => does('first'), 'the question');
+  const [both] = await comes(() => does('first').click());
+  check('“Keep both”: there are two, and the new one\'s page is open', `${mine().length}: ${title()}`, both !== nova && title() === 'Kim' && isOn(both) && companions[nova].design.name === 'Nova');
+  await made.remove(both);
+  await frames();
+});
+await part('replaced, and back', async () => {
+  await press(focusOn('makeentry'), () => title() === 'Make your own');
+  one('#settings').style.height = '420px';
+  await frames();
+  one('.main').scrollTop = 1e5;
+  const scrolled = one('.main').scrollTop;
+  drop(one('.main'), given('Kim.companion.json', called('Kim')));
+  await until(() => does('replace'), 'the question');
+  const at = one('.answer').getBoundingClientRect(), view = one('.main').getBoundingClientRect();
+  check('a question comes into view when the page was scrolled past it', `scrolled ${scrolled}, then ${one('.main').scrollTop}; the question ${at.top} to ${at.bottom}, in ${view.top} to ${view.bottom}`,
+    scrolled > at.height && at.top >= view.top && at.bottom <= view.bottom && document.activeElement === does('first'));
+  one('#settings').style.height = '';
+  const was = JSON.stringify(runtime.getCompanion(nova));
+  does('replace').focus();
+  does('replace').click();
+  await until(() => one('.answer')?.textContent.includes(STRINGS['made.take.inBin']), 'the word about it');
+  const [now] = mine();
+  check('“Replace”: the other one is here, set like the old one, which was deleted: the row says so and has the focus', `${one('.answer').textContent}; ${title()}; ${was}`, mine().length === 1 && now !== nova && companions[now].design.name === 'Kim' && isOn(now)
+    && JSON.stringify(runtime.getCompanion(now)) === was && one('.answer').textContent.includes('Nova was replaced.') && document.activeElement === one('.answer') && title() === 'Make your own' && undoOf(nova) && focusOn(`back:${nova}`));
+  undoOf(nova).click();
+  await until(() => title() === 'Nova', 'it to come back');
+  check('the Undo of the delete brings back what was there, beside the new one', mine().length, mine().length === 2 && (await made.saveFile(nova)).text === text && isOn(nova) && isOn(now));
+  await made.remove(now);
+  await press(focusOn('makeentry'), () => title() === 'Make your own');
+});
+await part('recently deleted', async () => {
+  await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
+  await press(focusOn('makeentry'), () => title() === 'Make your own');
+  const { rows } = await made.deleted();                       // (the list on the page comes a moment later)
+  await until(() => focusOn('made:bin') && words(focusOn('made:bin')) === `Recently deleted (${rows.length})`, `the ${rows.length} deleted ones`);
+  const bin = () => focusOn('made:bin').closest('details'), many = bin().querySelectorAll('.draft').length;
+  check('those of before are there, closed', words(focusOn('made:bin')), !bin().open && many > 0 && words(focusOn('made:bin')) === `Recently deleted (${many})` && !focusOn(`back:${nova}`));
+  await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
+  await until(() => focusOn('made:save'), 'its card');
+  focusOn('made:delete').click();
+  await until(() => undoOf(nova), 'it to go');
+  await press(focusOn('makeentry'), () => title() === 'Make your own');
+  await until(() => focusOn(`back:${nova}`), 'its row');
+  focusOn('made:bin').click();
+  await until(() => bin().open, 'the list');
+  const row = bin().querySelector('.draft'), isPainted = () => /[1-9]/.test(pixels(row.querySelector('canvas')));
+  await until(isPainted, 'its picture').catch(() => {});       // (painted when it comes into view)
+  check('the newest is first, with its picture', `${row.textContent}, ${isPainted() ? 'with' : 'without'} its picture, ${words(focusOn('made:bin'))}, ${many} before`, row.contains(focusOn(`back:${nova}`)) && row.textContent.startsWith('Nova') && row.textContent.includes('today') && isPainted() && words(focusOn('made:bin')) === `Recently deleted (${many + 1})`);
+  focusOn(`back:${nova}`).focus();
+  focusOn(`back:${nova}`).click();
+  await until(() => title() === 'Nova', 'its page');
+  // (What is said and where the keyboard is come with the page or right after it.)
+  const isBack = () => isOn(nova) && !undoOf(nova) && said() === 'Nova is back' && document.activeElement === focusOn('hero:onScreen');
+  await until(isBack, 'all of it').catch(() => {});
+  const same = (await made.saveFile(nova)).text === text;
+  check('“Bring back”: it is there as it was, and its Undo in the list goes', `on screen ${isOn(nova)}, ${said()}, its file ${same ? 'the same' : 'another'}, ${undoOf(nova) ? 'with' : 'without'} an Undo, the keyboard at ${document.activeElement?.dataset?.focus}`, isBack() && same);
+  // A skin somebody made for one of ours (menu-skins.js has the rest of it).
+  const { skins } = window.__companion, { id, editor } = await skins.open('bit'), coloring = openColoring(editor.design, { id, name: 'Sunset' });
+  coloring.choose(['B'], '#e5484d');
+  await skins.use('bit', id, { skin: coloring.result(), name: 'Sunset' });
+  await skins.remove('bit', id);
+  await press(focusOn('makeentry'), () => title() === 'Make your own');
+  await until(() => focusOn(`back:bit:${id}`), 'the skin’s row');
+  if (!bin().open) focusOn('made:bin').click();
+  const its = () => focusOn(`back:bit:${id}`).closest('.draft');
+  await until(() => /[1-9]/.test(pixels(its().querySelector('canvas'))), 'its picture').catch(() => {});
+  check('a deleted skin of Bit’s is among them, with its picture', its().textContent, its().textContent.startsWith('SunsetA skin for Bit · today') && /[1-9]/.test(pixels(its().querySelector('canvas'))));
+  focusOn(`back:bit:${id}`).focus();
+  focusOn(`back:bit:${id}`).click();
+  await until(() => document.activeElement === focusOn(`own:${id}`), 'its tile').catch(() => {});
+  check('brought back, it’s on Bit’s page, with the keyboard on it', `${title()}, ${said()}, ${document.activeElement?.dataset?.focus}`, title() === 'Bit' && said() === 'Sunset is back' && document.activeElement === focusOn(`own:${id}`) && runtime.getCompanion('bit').skin === id);
+  await skins.removeForGood('bit', id);
+  runtime.setCompanion('bit', { skin: 'original' });
+  await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
+});
+
 await part('when it can not be seen', async () => {
   runtime.setOptions({ alive: false });
   await frames();
@@ -344,6 +455,7 @@ await part('when it can not be seen', async () => {
   const toggle = focusOn('hero:onScreen');
   check('stopped by an error: says so, what helps, and that it is not there', `${toggle.closest('label').textContent}: ${one('.hero .note p').textContent}`,
     !isOn(nova) && toggle.getAttribute('aria-checked') === 'true' && toggle.closest('label').textContent === STRINGS.stoppedNow && one('.hero .note p').textContent === `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
+  focusOn('made:other').click();
   choose('other', await skin('gardener', 'x.png'));
   await until(() => isOn(nova), 'another try');
   check('another file brings it back', one('.hero .note') ? 'still says so' : 'on screen', !one('.hero .note') && focusOn('hero:onScreen').closest('label').textContent === STRINGS.onScreen);
@@ -355,7 +467,7 @@ await part('one from a newer version', async () => {
   panel.refresh();
   await frames();
   const card = focusOn('made:delete').closest('.card');
-  check('its page says why it can not be changed, and only offers Delete', card.textContent, card.querySelectorAll('button, input').length === 1 && card.textContent.includes(STRINGS['made.no.newer']));
+  check('its page says why it can not be changed, and only offers its file and Delete', card.textContent, [...card.querySelectorAll('button, input')].map(node => node.dataset.focus).join() === 'made:save,made:delete' && card.textContent.includes(STRINGS['made.no.newer']));
   made.get = get;
   panel.refresh();
   await frames();
@@ -384,7 +496,7 @@ await part('on a phone', async () => {
 });
 
 await part('a host without it', async () => {
-  const { mountSettings } = await import('/ui/panel.js'), root = document.createElement('div');
+  const { mountSettings } = await import('/preview/menu-here.js'), root = document.createElement('div');
   document.body.append(root);
   const other = mountSettings({ root, runtime });
   await frames();

@@ -19,9 +19,9 @@ import { hang } from './warleap.js';
 
 const DUST = ['#E9E2D8', '#D8CFC2'];
 const TILT = 0.2, BIG_TILT = 0.32;    // the most its body tips with its flight (radians)
-const STEP = 7, LOW = 3;              // a hop along its surface: how far and how high (its pixels)
+const STEP = 6, LOW = 3;              // a hop along its surface: how far and how high (its pixels)
 const HOPS = [3, 6];                  // hops between little rests on a long way
-const BOUND = 15, BOUND_LOW = 5;      // a bound of the run-up when it goes far
+const BOUND = 12, BOUND_LOW = 4;      // a bound of the run-up when it goes far
 
 // At once, side-on toward dir: 'crouch' (its side view squashed), 'leap' (stretched out, its legs
 // drawn in) or 'side'; or facing you (dir 0): 'crouch' (squashed), 'leap' (stretched) or 'normal'.
@@ -70,8 +70,8 @@ export async function hop(g, target, { over = LOW, ms = 300, crouch = 110, land 
   me.x = end.x; me.y = end.y;
   hopPose(me, dir, 'crouch');
   if (dust) {                                                // a thump of its hind feet
-    fx.burst(me.x - (dir || 1) * 4 * me.s, me.y, me.s, DUST, 5, 5, 0, 320);
-    fx.burst(me.x + (dir || -1) * 4 * me.s, me.y, me.s, DUST, 3, 4, 0, 260);
+    fx.burst(me.x - (dir || 1) * 3 * me.s, me.y, me.s, DUST, 5, 5, 0, 320);
+    fx.burst(me.x + (dir || -1) * 3 * me.s, me.y, me.s, DUST, 3, 4, 0, 260);
   }
   await wait(land, g);
   if (after === 'side' && dir) hopPose(me, dir, 'side');
@@ -80,7 +80,7 @@ export async function hop(g, target, { over = LOW, ms = 300, crouch = 110, land 
 }
 
 export default {
-  label: 'Bounds off in big hops',
+  label: 'Bunny hops',
 
   // Along its surface in little hops, sitting up now and then on a long way.
   async walk(ledge, toX, g, { stayTurned = false } = {}) {

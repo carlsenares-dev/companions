@@ -2,26 +2,22 @@
   "id": "floppy",
   "name": "Clack",
   "group": "Objects",
+  "kind": "floppy disk",
   "about": "A disk from when 1.44 megabytes was a lot, with a label for a face and a shutter it can't leave alone: click, clack. Clack saves you exactly where you stand, and if you walk off, it loads you, and there you are again. It saves itself, too, before it tries anything. Everything it saves is final. Then final 2.",
   "body": {
     "kind": "art",
     "art": [
-      "lBBBBBBBBBBBBBd",
-      "ltAOOOOOOOOOAHd",
-      "lBWWWWWWWWWWWBd",
-      "lBLLLLLLLLLLLBd",
-      "lBWWWWWWWWWWWBd",
-      "lBWWWWWWWWWWWBd",
-      "lBWpWWmWmWWpWBd",
-      "lBLLLLLmLLLLLBd",
-      "lBWWWWWWWWWWWBd",
-      "lBBBBBBBBBBBBBd",
-      "lBbbbbbbbbbbbBd",
-      "lBbIIIIIIISbbBd",
-      "lBbIEEISSSSbbBd",
-      "lBbIEEISSSSbbBd",
-      "lBbIEEISSSsbbd.",
-      "lBbISSSSSSsbd.."
+      "lBBBBBBBBBBd",
+      "ltAOOOOOOAHd",
+      "lBWWWWWWWWBd",
+      "lBLLLLLLLLBd",
+      "lBWWWWWWWWBd",
+      "lBpWWmmWWpBd",
+      "lBLLLLLLLLBd",
+      "lBbbbbbbbbBd",
+      "lBbIIIIISbBd",
+      "lBbIEEISSbd.",
+      "lBbIEEISsd.."
     ],
     "palette": {
       "l": "#66748F",
@@ -44,235 +40,193 @@
       "n": "#A2745A"
     },
     "main": "B",
-    "paint": ["l","B","d","b","t"],
-    "tones": {"B":0,"l":0.14,"d":-0.12,"b":-0.06,"t":-0.12},
-    "eyes": {"style":"bead","w":2,"h":3,"at":[[4,3],[9,3]],"iris":"#2A2F45","white":"#8497C4"},
-    "arms": {"style":"none","row":9},
-    "legs": {"style":"none","length":0},
-    "head": {"cols":[3,11],"top":0},
-    "clothesRow": 9,
+    "paint": ["l", "B", "d", "b", "t"],
+    "tones": { "B": 0, "l": 0.14, "d": -0.12, "b": -0.06, "t": -0.12 },
+    "eyes": { "style": "bead", "w": 2, "h": 3, "at": [[3, 2], [7, 2]], "iris": "#2A2F45", "white": "#8497C4" },
+    "arms": { "style": "none", "row": 6 },
+    "legs": { "style": "none", "length": 0 },
+    "head": { "cols": [2, 9], "top": 0 },
+    "clothesRow": 7,
     "variants": {
       "open1": {
         "art": [
-          "lBBBBBBBBBBBBBd",
-          "ltAOOOOOOOOOAHd",
-          "lBWWWWWWWWWWWBd",
-          "lBLLLLLLLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWpWWmWmWWpWBd",
-          "lBLLLLLmLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBBBBBBBBBBBBBd",
-          "lBbbbbbbbbbbbBd",
-          "lBbqIIIIIIISbBd",
-          "lBbqIEEISSSSbBd",
-          "lBbqIEEISSSSbBd",
-          "lBbqIEEISSSsbd.",
-          "lBbbISSSSSSsd.."
+          "lBBBBBBBBBBd",
+          "ltAOOOOOOAHd",
+          "lBWWWWWWWWBd",
+          "lBLLLLLLLLBd",
+          "lBWWWWWWWWBd",
+          "lBpWWmmWWpBd",
+          "lBLLLLLLLLBd",
+          "lBbbbbbbbbBd",
+          "lBbqIIIIISBd",
+          "lBbqIEEISSd.",
+          "lBbqIEEISd.."
         ],
         "piece": true
       },
       "open2": {
         "art": [
-          "lBBBBBBBBBBBBBd",
-          "ltAOOOOOOOOOAHd",
-          "lBWWWWWWWWWWWBd",
-          "lBLLLLLLLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWpWWmWmWWpWBd",
-          "lBLLLLLmLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBBBBBBBBBBBBBd",
-          "lBbbbbbbbbbbbBd",
-          "lBbqqIIIIIIISBd",
-          "lBbqnIEEISSSSBd",
-          "lBbqqIEEISSSSBd",
-          "lBbqqIEEISSSsd.",
-          "lBbbbISSSSSSd.."
+          "lBBBBBBBBBBd",
+          "ltAOOOOOOAHd",
+          "lBWWWWWWWWBd",
+          "lBLLLLLLLLBd",
+          "lBWWWWWWWWBd",
+          "lBpWWmmWWpBd",
+          "lBLLLLLLLLBd",
+          "lBbbbbbbbbBd",
+          "lBbqqIIIIIBd",
+          "lBbqnIEEISd.",
+          "lBbqqIEEId.."
         ],
         "piece": true
       },
       "open3": {
         "art": [
-          "lBBBBBBBBBBBBBd",
-          "ltAOOOOOOOOOAHd",
-          "lBWWWWWWWWWWWBd",
-          "lBLLLLLLLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWpWWmWmWWpWBd",
-          "lBLLLLLmLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBBBBBBBBBBBBBd",
-          "lBbbbbbbbbbbbBd",
-          "lBbqqqqIIIIIIBd",
-          "lBbqnqqIEEISSBd",
-          "lBbqqnqIEEISSBd",
-          "lBbqqqqIEEISSd.",
-          "lBbbbbbISSSSd.."
+          "lBBBBBBBBBBd",
+          "ltAOOOOOOAHd",
+          "lBWWWWWWWWBd",
+          "lBLLLLLLLLBd",
+          "lBWWWWWWWWBd",
+          "lBpWWmmWWpBd",
+          "lBLLLLLLLLBd",
+          "lBbbbbbbbbBd",
+          "lBbqqqIIIIBd",
+          "lBbqnqIEEId.",
+          "lBbqqnIEEd.."
         ]
       },
       "bare": {
         "art": [
-          "lBBBBBBBBBBBBBd",
-          "ltAOOOOOOOOOAHd",
-          "lBWWWWWWWWWWWBd",
-          "lBLLLLLLLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWpWWmWmWWpWBd",
-          "lBLLLLLmLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBBBBBBBBBBBBBd",
-          "lBbbbbbbbbbbbBd",
-          "lBbqqqqbbbbbbBd",
-          "lBbqnqqbbbbbbBd",
-          "lBbqqnqbbbbbbBd",
-          "lBbqqqqbbbbbbd.",
-          "lBbbbbbbbbbbd.."
+          "lBBBBBBBBBBd",
+          "ltAOOOOOOAHd",
+          "lBWWWWWWWWBd",
+          "lBLLLLLLLLBd",
+          "lBWWWWWWWWBd",
+          "lBpWWmmWWpBd",
+          "lBLLLLLLLLBd",
+          "lBbbbbbbbbBd",
+          "lBbqqqbbbbBd",
+          "lBbqnqbbbbd.",
+          "lBbqqnbbbd.."
         ]
       },
       "lift1": {
         "art": [
-          "lBBBBBBBBBBBBBd",
-          "ltAOOOOOOOOOAHd",
-          "lBWWWWWWWWWWWBd",
-          "lBLLLLLLLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWWWWWWWWWWWBd",
-          "lBWpWWmWmWWpWBd",
-          "lBLLLLLmLLLLLBd",
-          "lBWWWWWWWWWWWBd",
-          "lBBBBBBBBBBBBBd",
-          "lBbbbbbbbbbbbBd",
-          "lBbqqIIIIIIISBd",
-          "lBbqnIEEISSSSBd",
-          "lBbqqIEEISSSSBd",
-          "lBbqqIEEISSSsd.",
-          "lBbbbISSSSSSd.."
+          "lBBBBBBBBBBd",
+          "ltAOOOOOOAHd",
+          "lBWWWWWWWWBd",
+          "lBLLLLLLLLBd",
+          "lBWWWWWWWWBd",
+          "lBpWWmmWWpBd",
+          "lBLLLLLLLLBd",
+          "lBbbbbbbbbBd",
+          "lBbqqIIIIIBd",
+          "lBbqnIEEISd.",
+          "lBbqqIEEId.."
         ],
         "piece": true
       },
-      "shutter": {"art":["IIIIIIIS","IEEISSSS","IEEISSSS","IEEISSSs","ISSSSSSs"],"eyes":[],"piece":true}
+      "shutter": {
+        "art": [
+          "IIIIIS",
+          "IEEISS",
+          "IEEISs"
+        ],
+        "eyes": [],
+        "piece": true
+      }
     },
     "side": {
       "art": [
-        "lBBBBBBBBBBBBBd",
-        "ltAOOOOOOOOOAHd",
-        "lBWWWWWWWWWWWBd",
-        "lBLLLLLLLLLLLBd",
-        "lBWWWWWWWWWWWBd",
-        "lBWWWWWWWWWWWBd",
-        "lBWWWpWWmWmWpBd",
-        "lBLLLLLLLmLLLBd",
-        "lBWWWWWWWWWWWBd",
-        "lBBBBBBBBBBBBBd",
-        "lBbbbbbbbbbbbBd",
-        "lBbIIIIIIISbbBd",
-        "lBbIEEISSSSbbBd",
-        "lBbIEEISSSSbbBd",
-        "lBbIEEISSSsbbd.",
-        "lBbISSSSSSsbd.."
+        "lBBBBBBBBBBd",
+        "ltAOOOOOOAHd",
+        "lBWWWWWWWWBd",
+        "lBLLLLLLLLBd",
+        "lBWWWWWWWWBd",
+        "lBWpWWmmWpBd",
+        "lBLLLLLLLLBd",
+        "lBbbbbbbbbBd",
+        "lBbIIIIISbBd",
+        "lBbIEEISSbd.",
+        "lBbIEEISsd.."
       ],
-      "eyes": [[6,3],[11,3]],
-      "head": {"cols":[3,11],"top":0},
-      "back": {"col":0,"rows":[3,11]},
+      "eyes": [[4, 2], [8, 2]],
+      "head": { "cols": [2, 9], "top": 0 },
+      "back": { "col": 0, "rows": [2, 8] },
       "variants": {
         "open1": {
           "art": [
-            "lBBBBBBBBBBBBBd",
-            "ltAOOOOOOOOOAHd",
-            "lBWWWWWWWWWWWBd",
-            "lBLLLLLLLLLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWpWWmWmWpBd",
-            "lBLLLLLLLmLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBBBBBBBBBBBBBd",
-            "lBbbbbbbbbbbbBd",
-            "lBbqIIIIIIISbBd",
-            "lBbqIEEISSSSbBd",
-            "lBbqIEEISSSSbBd",
-            "lBbqIEEISSSsbd.",
-            "lBbbISSSSSSsd.."
+            "lBBBBBBBBBBd",
+            "ltAOOOOOOAHd",
+            "lBWWWWWWWWBd",
+            "lBLLLLLLLLBd",
+            "lBWWWWWWWWBd",
+            "lBWpWWmmWpBd",
+            "lBLLLLLLLLBd",
+            "lBbbbbbbbbBd",
+            "lBbqIIIIISBd",
+            "lBbqIEEISSd.",
+            "lBbqIEEISd.."
           ]
         },
         "open2": {
           "art": [
-            "lBBBBBBBBBBBBBd",
-            "ltAOOOOOOOOOAHd",
-            "lBWWWWWWWWWWWBd",
-            "lBLLLLLLLLLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWpWWmWmWpBd",
-            "lBLLLLLLLmLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBBBBBBBBBBBBBd",
-            "lBbbbbbbbbbbbBd",
-            "lBbqqIIIIIIISBd",
-            "lBbqnIEEISSSSBd",
-            "lBbqqIEEISSSSBd",
-            "lBbqqIEEISSSsd.",
-            "lBbbbISSSSSSd.."
+            "lBBBBBBBBBBd",
+            "ltAOOOOOOAHd",
+            "lBWWWWWWWWBd",
+            "lBLLLLLLLLBd",
+            "lBWWWWWWWWBd",
+            "lBWpWWmmWpBd",
+            "lBLLLLLLLLBd",
+            "lBbbbbbbbbBd",
+            "lBbqqIIIIIBd",
+            "lBbqnIEEISd.",
+            "lBbqqIEEId.."
           ]
         },
         "open3": {
           "art": [
-            "lBBBBBBBBBBBBBd",
-            "ltAOOOOOOOOOAHd",
-            "lBWWWWWWWWWWWBd",
-            "lBLLLLLLLLLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWpWWmWmWpBd",
-            "lBLLLLLLLmLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBBBBBBBBBBBBBd",
-            "lBbbbbbbbbbbbBd",
-            "lBbqqqqIIIIIIBd",
-            "lBbqnqqIEEISSBd",
-            "lBbqqnqIEEISSBd",
-            "lBbqqqqIEEISSd.",
-            "lBbbbbbISSSSd.."
+            "lBBBBBBBBBBd",
+            "ltAOOOOOOAHd",
+            "lBWWWWWWWWBd",
+            "lBLLLLLLLLBd",
+            "lBWWWWWWWWBd",
+            "lBWpWWmmWpBd",
+            "lBLLLLLLLLBd",
+            "lBbbbbbbbbBd",
+            "lBbqqqIIIIBd",
+            "lBbqnqIEEId.",
+            "lBbqqnIEEd.."
           ]
         },
         "bare": {
           "art": [
-            "lBBBBBBBBBBBBBd",
-            "ltAOOOOOOOOOAHd",
-            "lBWWWWWWWWWWWBd",
-            "lBLLLLLLLLLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWWWWWWWWWBd",
-            "lBWWWpWWmWmWpBd",
-            "lBLLLLLLLmLLLBd",
-            "lBWWWWWWWWWWWBd",
-            "lBBBBBBBBBBBBBd",
-            "lBbbbbbbbbbbbBd",
-            "lBbqqqqbbbbbbBd",
-            "lBbqnqqbbbbbbBd",
-            "lBbqqnqbbbbbbBd",
-            "lBbqqqqbbbbbbd.",
-            "lBbbbbbbbbbbd.."
+            "lBBBBBBBBBBd",
+            "ltAOOOOOOAHd",
+            "lBWWWWWWWWBd",
+            "lBLLLLLLLLBd",
+            "lBWWWWWWWWBd",
+            "lBWpWWmmWpBd",
+            "lBLLLLLLLLBd",
+            "lBbbbbbbbbBd",
+            "lBbqqqbbbbBd",
+            "lBbqnqbbbbd.",
+            "lBbqqnbbbd.."
           ]
         }
       }
     }
   },
   "shapes": {
-    "normal": [15,16,0],
-    "squash": [15,16,0],
-    "stretch": [15,16,0],
-    "side": [15,16,0],
-    "sideSquash": [15,16,0],
-    "tall": [15,16,0],
-    "lean": [15,16,0],
-    "lie": [15,16,0],
-    "sideLie": [15,16,0]
+    "normal": [12, 11, 0],
+    "squash": [12, 11, 0],
+    "stretch": [12, 11, 0],
+    "side": [12, 11, 0],
+    "sideSquash": [12, 11, 0],
+    "tall": [12, 11, 0],
+    "lean": [12, 11, 0],
+    "lie": [12, 11, 0],
+    "sideLie": [12, 11, 0]
   },
   "outfits": ["head"],
   "moves": {
@@ -280,7 +234,7 @@
     "travel": ["driveslot"],
     "attack": "bindit",
     "sleep": "writeprotect",
-    "idle": ["savepoint","clickclack","finalfinal"],
+    "idle": ["savepoint", "clickclack", "finalfinal"],
     "no": ["lean"]
   },
   "skins": {
@@ -302,7 +256,7 @@
         "q": "#6E4A3A",
         "n": "#A2745A"
       },
-      "eyes": {"iris":"#1F4A55"}
+      "eyes": { "iris": "#1F4A55" }
     },
     "seven": {
       "label": "Disk 7 of 11",
@@ -320,10 +274,10 @@
         "p": "#E9D3C4",
         "m": "#3B3A36"
       },
-      "eyes": {"iris":"#3B3A36"}
+      "eyes": { "iris": "#3B3A36" }
     },
     "glow": {
-      "label": "Glow in the dark",
+      "label": "Glowing",
       "colors": {
         "l": "#C8FF8A",
         "B": "#8FEB4E",
@@ -342,7 +296,7 @@
         "s": "#262D38",
         "E": "#10151C"
       },
-      "eyes": {"iris":"#C8FF8A"}
+      "eyes": { "iris": "#C8FF8A" }
     },
     "rescue": {
       "label": "Emergency disk",
@@ -360,7 +314,7 @@
         "p": "#FFB3A6",
         "m": "#5A1020"
       },
-      "eyes": {"iris":"#5A1020"}
+      "eyes": { "iris": "#5A1020" }
     }
   }
 }

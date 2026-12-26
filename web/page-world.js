@@ -6,7 +6,6 @@
 //   const world = createPageWorld({ root: document, exclude: [overlayHost] });
 //   world.snapshot();          // { viewport: { width, height, dpr }, surfaces, occluders, floor }
 //   world.subscribe(changed);  // changed() when the page changed; returns unsubscribe
-//   world.clearFloor();        // [[x1, x2], ...]: where on the floor no content passes under (also floor.rest)
 //   world.colorAt(x, y);       // '#RRGGBB': the page's background behind that point (null: an image, a gradient)
 //   world.destroy();           // removes every observer and listener it added, and its probe element
 //
@@ -27,11 +26,12 @@
 // until it goes. The runtime's `ride` option waits there instead of falling or starting another trip.
 import { env } from '../engine/core.js';
 import { scanPage, textRuns, seeThrough, backgroundAt } from './page-scan.js';
-import { redrawn, reading } from './redraw.js';
+import { redrawn } from './redraw.js';
+import { reading } from './dom.js';
 import { createInk } from './ink.js';
+import { createUnder, CONTROL, STEP, TALL_BODY } from './under.js';
 
 const MIN_BODY = 7;           // room above a spot for the smallest companion, in its pixels (Clawd)
-const TALL_BODY = 16;         // ...and for a tall one (most are 9 to 16 rows), against the screen's top and fixed bars
 const ROOM_CAP = 40;          // room is measured up to this, in companion pixels
 const LEGS = 3;               // legs dangling below a line end
 const SEAT = 48;              // a line end's seat, in companion pixels: the widest companion (Krampus) needs 34
@@ -47,10 +47,10 @@ const SAME_FRAME = 4;         // ms: snapshots this close together share their g
 const STAY_COVERED = 800;     // ms a ridden spot stays covered after something was last on top of it (a dialog fading in or out)
 const HIT_EVERY = 100, HIT_BATCH = 6;
 const FLOOR_WEIGHT = 0.3;     // the floor's weight (the engine's default is 1.2): it lies over the page's content
-const CONTENT = new Set(['control', 'search', 'media']);   // owners that clearFloor() keeps free (with text)
+const CONTENT = new Set(['control', 'search', 'media']);   // owners the floor's rest keeps free (with text)
 const EMPTY = Object.freeze({ viewport: { width: 0, height: 0, dpr: 1 }, surfaces: [], occluders: [] });
 
-export function createPageWorld({ root = document, exclude = [], maxSurfaces = 200, budget = 5000, riders = null } = {}) {
+export function createPageWorld({ root = document, exclude = [], maxSurfaces = 200, budget = 5000, riders = null, resting = () => [] } = {}) {
   const doc = root.nodeType === 9 ? root : root.ownerDocument, win = doc.defaultView;
   const excluded = new Set(exclude.filter(Boolean));
   const ids = new WeakMap();
@@ -65,24 +65,28 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const subscribers = new Set(), watchedRoots = new Set(), byElement = new Map();
   // Measured lines outlive a rediscovery while the page's content and fonts stay the same.
   const lineCache = new WeakMap();
-  const ink = createInk(doc);
+  const dom = reading(doc);              // how the page's nodes are read: a form's fields can hide its own properties (dom.js)
+  const ink = createInk(doc, dom);
+  const chosen = new Set();              // ids of the elements the page's author chose for the start (startIds())
+  let hinted = new Set();                // and of those that have data-companions-surface now
   const tracked = new Map();  // occupied spots keep their element even when discovery moves on
   const covered = new Map();  // this frame's spots left out only because something is on top of them
+  const under = createUnder(doc, dom, node => ours(node), now);   // what a click would go to, asked of the browser
   let content = 0, scannedContent = 0;   // counts the page's changes; the count at the last discovery
   let changes = [], waiting = 0;         // what the page changed since anybody last looked (MutationRecords), and how much that is
-  const dom = reading(win);              // the DOM's own getters: a page can't give its nodes others (null: they can't be had)
   const events = new AbortController(), on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
 
   const inExcluded = node => {
     for (const host of excluded) if (host === node || host.contains(node)) return true;
     return false;
   };
-  const ours = node => node === probe || excluded.has(node) || (node.isConnected && inExcluded(node));
+  const ours = node => node === probe || excluded.has(node) || (dom.isConnected(node) && inExcluded(node));
   const relevant = record => {
     if (ours(record.target)) return false;
     if (record.type !== 'childList') return true;
-    const nodes = [...record.addedNodes, ...record.removedNodes];
-    return !nodes.length || !nodes.every(ours);
+    const { addedNodes: added, removedNodes: removed } = record;
+    const foreign = nodes => { for (const node of nodes) if (!ours(node)) return true; return false; };   // (without a copy: there can be thousands)
+    return !(added.length + removed.length) || foreign(added) || foreign(removed);
   };
 
   const notify = () => { for (const fn of [...subscribers]) { try { fn(); } catch (e) { console.error(e); } } };
@@ -92,8 +96,12 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   }
   function schedule() {
     if (destroyed || timer || !subscribers.size || !dirty) return;
-    timer = win.setTimeout(() => { timer = null; if (!dirty || destroyed) return; rescan(); notify(); },
-      Math.max(30, scannedAt + GAP - now()));
+    timer = win.setTimeout(() => {
+      timer = null;
+      if (!dirty || destroyed) return;
+      try { rescan(); } catch { scan = null; return; }         // the next snapshot() tries itself, and tells its caller
+      notify();
+    }, Math.max(30, scannedAt + GAP - now()));
   }
 
   // ---------- watching the page ----------
@@ -102,11 +110,20 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const resizes = new win.ResizeObserver(() => invalidate());
   const nearby = new win.IntersectionObserver(entries => {
     // (One that was taken off the page says nothing: it may have been replaced by its equal, which is where it was.)
-    for (const e of entries) if (e.target.isConnected) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
+    for (const e of entries) if (dom.isConnected(e.target)) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
   }, { rootMargin: '60% 20%' });
-  mutations.observe(root, watch);
-  resizes.observe(doc.documentElement);
-  if (doc.body) resizes.observe(doc.body);
+  const html = () => dom.documentElement(doc);
+  function watchPage() {
+    mutations.observe(root, watch);
+    resizes.observe(html());
+    if (dom.body(doc)) resizes.observe(dom.body(doc));
+    on(doc, 'scroll', onScroll, { capture: true, passive: true });
+    on(doc, 'load', e => { if (!ours(e.target)) invalidate(); }, { capture: true });   // images getting their size
+    on(win, 'resize', onViewport);
+    on(win.visualViewport, 'resize', onViewport);
+    on(win.visualViewport, 'scroll', () => { stale = true; });
+    on(doc.fonts, 'loadingdone', () => { content++; ink.clear(); invalidate(); });
+  }
   // What is known of the page stays right until the next discovery: where it drew a part of itself anew and the same is
   // there again (redraw.js), the new elements go on as the old ones, with their ids; and a block whose text changed is
   // measured anew when it's needed (measure()). All that changed since anybody last looked is taken together, before the
@@ -130,12 +147,12 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     try {
       const news = redrawn(records, known, dom);
       if (news.size) replace(news);
-      // The blocks whose text changed. (Up the page with the DOM's own parentNode: a form's field of that name would lead in a circle.)
+      // The blocks whose text changed.
       const nodes = new Set(records.map(r => (r.type === 'attributes' ? null : r.target)));
-      let steps = nodes.size, traced = !!dom && steps <= TRACED;
+      let steps = nodes.size, traced = steps <= TRACED;
       for (const node of traced ? nodes : []) {
         let el = node, block;
-        while (el && !(block = byElement.get(el)?.find(item => item.runs)) && ++steps <= TRACED) el = dom.parent(el);
+        while (el && !(block = byElement.get(el)?.find(item => item.runs)) && ++steps <= TRACED) el = dom.parentNode(el);
         if (steps > TRACED) { traced = false; break; }
         if (block) { block.lines = null; block.rewritten = !block.nav; }
       }
@@ -166,28 +183,22 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   }
   function onScroll(e) {
     stale = true; scrollEpoch++; lastScroll = now();
-    const nested = e.target !== doc && e.target !== doc.documentElement && e.target !== doc.scrollingElement;
-    if (nested ? !ours(e.target) : Math.abs(win.scrollY - scannedScrollY) > (doc.documentElement.clientHeight || 600)) invalidate();
+    const nested = e.target !== doc && e.target !== html() && e.target !== doc.scrollingElement;
+    if (nested ? !ours(e.target) : Math.abs(win.scrollY - scannedScrollY) > (html().clientHeight || 600)) invalidate();
   }
   function onViewport() { stale = true; safe = null; invalidate(); notify(); }
-  on(doc, 'scroll', onScroll, { capture: true, passive: true });
-  on(doc, 'load', e => { if (!ours(e.target)) invalidate(); }, { capture: true });   // images getting their size
-  on(win, 'resize', onViewport);
-  on(win.visualViewport, 'resize', onViewport);
-  on(win.visualViewport, 'scroll', () => { stale = true; });
-  on(doc.fonts, 'loadingdone', () => { content++; ink.clear(); invalidate(); });
 
   // ---------- discovery ----------
   function rescan() {
     catchUp();
     const view = readView();
     const t0 = now();
-    scan = scanPage({ root, doc, win, exclude: excluded, idOf, budget, view,
+    scan = scanPage({ root, doc, dom, exclude: excluded, idOf, budget, view,
       band: { top: -BAND * view.height, bottom: (1 + BAND) * view.height } });
     scan.ms = now() - t0; scans++;
     scan.modal = modalOpen();
     scannedAt = now(); scannedScrollY = win.scrollY; scannedContent = content; dirty = false; stale = true;
-    for (const sr of watchedRoots) if (!sr.isConnected) watchedRoots.delete(sr);   // (a component the page took away: let go of it)
+    for (const sr of watchedRoots) if (!dom.isConnected(sr)) watchedRoots.delete(sr);   // (a component the page took away: let go of it)
     for (const sr of scan.shadowRoots) {
       if (watchedRoots.has(sr)) continue;
       watchedRoots.add(sr); mutations.observe(sr, watch); on(sr, 'scroll', onScroll, { capture: true, passive: true });
@@ -209,7 +220,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
 
   // ---------- the viewport, the safe area and the floor ----------
   function readView() {
-    const de = doc.compatMode === 'BackCompat' ? doc.body : doc.documentElement;
+    const de = doc.compatMode === 'BackCompat' ? dom.body(doc) : html();
     const width = de.clientWidth || win.innerWidth, height = de.clientHeight || win.innerHeight;
     const vv = win.visualViewport;
     const l = vv ? Math.max(0, vv.offsetLeft) : 0, t = vv ? Math.max(0, vv.offsetTop) : 0;
@@ -230,7 +241,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
         ['visibility', 'hidden'], ['pointer-events', 'none'], ['padding-left', 'env(safe-area-inset-left, 0px)'],
         ['padding-right', 'env(safe-area-inset-right, 0px)'], ['padding-bottom', 'env(safe-area-inset-bottom, 0px)']]) probe.style.setProperty(k, v);
       excluded.add(probe);
-      doc.documentElement.append(probe);
+      html().append(probe);
     }
     const cs = win.getComputedStyle(probe), px = value => parseFloat(value) || 0;
     safe = { left: px(cs.paddingLeft), right: px(cs.paddingRight), bottom: px(cs.paddingBottom) };
@@ -242,7 +253,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     const view = readView(), S = env.S, t = now();
     covered.clear();
     const rects = new Map(), clipRects = new Map();
-    const rectOf = el => { let r = rects.get(el); if (!r) { r = el.getBoundingClientRect(); rects.set(el, r); } return r; };
+    const rectOf = el => { let r = rects.get(el); if (!r) { r = dom.getBoundingClientRect(el); rects.set(el, r); } return r; };
     const screen = { l: view.l, t: view.t, r: view.r, b: view.b };
     // The visible part of what scroll boxes and clipping ancestors show (their inside, without scrollbars).
     function clipOf(item) {
@@ -250,9 +261,9 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       if (c) return c;
       c = screen;
       for (const el of item.clips) {
-        if (!el.isConnected) continue;                         // (the page put what was in this box somewhere else: the next discovery tells where)
-        const r = rectOf(el), l = r.left + el.clientLeft, top = r.top + el.clientTop;
-        c = meet(c, { l, t: top, r: l + (el.clientWidth || r.width), b: top + (el.clientHeight || r.height) });
+        if (!dom.isConnected(el)) continue;                    // (the page put what was in this box somewhere else: the next discovery tells where)
+        const r = rectOf(el), l = r.left + dom.clientLeft(el), top = r.top + dom.clientTop(el);
+        c = meet(c, { l, t: top, r: l + (dom.clientWidth(el) || r.width), b: top + (dom.clientHeight(el) || r.height) });
         if (!c) break;
       }
       clipRects.set(item.clips, c);
@@ -263,7 +274,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // Owners: boxes, images, controls and search fields cover what is below them in z.
     for (const o of scan.owners) {
       o.vis = null;
-      if (o.type === 'group' || (!o.near && !o.fixed) || !o.el.isConnected) continue;
+      if (o.type === 'group' || (!o.near && !o.fixed) || !dom.isConnected(o.el)) continue;
       const r = rectOf(o.el);
       if (r.width < 1 || r.height < 1) continue;
       const clip = clipOf(o), vis = clip && meet(clip, box(r));
@@ -274,7 +285,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // Text: each block's lines, measured once it is on screen, and again only when it changed size.
     for (const b of scan.blocks) {
       b.vis = null;
-      if (!b.near || !b.el.isConnected) continue;
+      if (!b.near || !dom.isConnected(b.el)) continue;
       const r = rectOf(b.el), clip = clipOf(b);
       if ((r.width < 1 && r.height < 1) || !clip || !meet(box(r), clip)) continue;
       linesOf(b, r);
@@ -310,11 +321,11 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // paints nothing there is looked through: a link stretched over a whole tile, whose text lets the
     // pointer through to it, would else hide the title. Anything else covers it.
     function coveredAt(item, x, y) {
-      const self = hostOf(item.scope?.el ?? item.el);
+      const self = hostOf(item.scope?.el ?? item.el, dom);
       for (const el of doc.elementsFromPoint(x, y)) {
         if (inExcluded(el)) continue;
-        if (el === self || self.contains(el) || el.contains(self) || liesOn(item, el)) return false;
-        if (!seeThrough(el, win)) return true;
+        if (el === self || dom.contains(self, el) || dom.contains(el, self) || liesOn(item, el)) return false;
+        if (!seeThrough(el, dom)) return true;
       }
       return false;
     }
@@ -370,18 +381,19 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     }
     const related = (item, c) => c.item === item.index || item.anc.has(c.item) || scan.items[c.item].anc.has(item.index);
     // How far below its top a box's own content starts (its top border and padding); read once per discovery.
-    const innerTop = o => (o.inner ??= (() => { const cs = win.getComputedStyle(o.el); return (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0); })());
+    const innerTop = o => (o.inner ??= (() => { const cs = dom.style(o.el); return (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0); })());
 
     // Tops of boxes, images, buttons and search fields, and the insides of round search bars.
+    hinted = new Set(scan.owners.filter(o => o.hint).map(o => o.id));
     for (const o of scan.owners) {
       if (!o.vis || !o.edge) continue;
       const r = o.now;
       if (o.vis.t > r.top + 0.5) continue;                       // its top is clipped away
-      const inset = Math.max(3, o.radius || 0), s = S;
+      const inset = Math.max(o.hint ? 0 : 3, o.radius || 0), s = S;   // (one the page marked itself counts to its ends: two that meet are one line)
       const span = free(o, r.left + inset, r.right - inset, r.top, s, 0, c => related(o, c));
       // Legs hanging over the edge would cover what starts just inside it (a button's label or icon
-      // under a thin padding, a field): there they only stand.
-      const tight = span && (o.type === 'search' || (o.type !== 'media' && innerTop(o) < LEGS * s)
+      // under a thin padding, a field), and on a control or in a link they would take its clicks: there they only stand.
+      const tight = span && ((o.type !== 'media' && innerTop(o) < LEGS * s) || (o.linked ??= !!dom.closest(o.el, CONTROL))
         || cuts.some(c => c.item !== o.index && related(o, c) && c.t < r.top + LEGS * s && c.b > r.top && c.l < span.b && c.r > span.a));
       if (span) add(o, o, { id: `${o.id}:top`, kind: 'edge', weight: o.edge.weight, x1: span.a, x2: span.b, y: r.top, room: span.room, ...(tight && { sit: false }) },
         (span.a + span.b) / 2, r.top + 2);
@@ -390,7 +402,9 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     function pill(o, r) {
       const h = r.height, s = Math.floor((h - 6) / 8);
       if (s < 2 || r.width < 120 || (o.radius || 0) < 0.3 * h) return;
-      if (doc.activeElement === o.el || String(o.el.value ?? o.el.textContent).trim()) return;   // in use: out of the way
+      if (doc.activeElement === o.el) return;                    // in use: out of the way
+      const { value } = o.el;                                    // (of an input or a component, a number too; in a form it can be a field)
+      if ((value == null || typeof value === 'object' ? dom.textContent(o.el) : String(value)).trim()) return;
       const v = o.vis;
       if (v.l > r.left + 0.5 || v.r < r.right - 0.5 || v.b < r.bottom - 0.5 || r.bottom - 3 > floor.y) return;
       if (cuts.some(c => !related(o, c) && c.z > o.z && c.l < r.right && c.r > r.left && c.t < r.bottom && c.b > r.top)) return;
@@ -415,14 +429,17 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
           Math.min(q.r - 2, (span.a + span.b) / 2), (q.t + q.b) / 2);
       }
       if (!b.ends) continue;
+      // (Only among the lines that show: a long text has thousands, and those further away change nothing.)
+      const { clip } = b.vis, shows = q => q.b > clip.t && q.t < clip.b + LEGS * s, shown = lines.filter(shows);
       lines.forEach((q, k) => {
+        if (!shows(q) || (b.runs.cut && k === lines.length - 1)) return;   // (cut: its last line goes on)
         // A seat right after the last word, not the line's whole empty rest: the companion sits at
         // that end (at), so it never floats far from the text. As long as the widest one needs, so
         // the room above is measured just there.
         const y = q.b - (q.b - q.t) * 0.24, end = rtl ? q.l - 3 : q.r + 3;
         const x1 = rtl ? Math.max(r.left + 2, end - SEAT * s) : end, x2 = rtl ? end : Math.min(r.right - 2, end + SEAT * s);
         if (x2 - x1 < 18 * s) return;
-        const others = lines.filter((_, i) => i !== k);
+        const others = shown.filter(o => o !== q);
         const span = free(b, x1, x2, y, s, LEGS * s, c => c.item === b.index || b.anc.has(c.item), others);
         if (!span || (rtl ? span.b < end - 0.5 : span.a > end + 0.5)) return;   // something right after the word (a badge): no seat
         // (inside: a wide companion keeps its whole body off the last word, not just its middle)
@@ -432,7 +449,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     }
     function within(c, b) {                                      // its own links and buttons don't block a heading's or nav's top
       const el = scan.items[c.item].el;
-      return el !== b.el && b.el.contains(el);
+      return el !== b.el && dom.contains(b.el, el);
     }
 
     if (surfaces.length > maxSurfaces) surfaces.sort((p, q) => q.weight - p.weight).length = maxSurfaces;
@@ -461,10 +478,10 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
         if (!occupied.has(id)) { tracked.delete(id); continue; }
         if (present.has(id)) continue;
         const { item, surface, rect, view: before } = saved, el = item.el;
-        if (!el.isConnected || before.width !== view.width || before.height !== view.height) continue;
-        const r = rectOf(el), cs = win.getComputedStyle(el);
+        if (!dom.isConnected(el) || before.width !== view.width || before.height !== view.height) continue;
+        const r = rectOf(el), cs = dom.style(el);
         if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) < 0.05
-          || el.closest('[hidden], [aria-hidden="true"], [data-companions-ignore]')) continue;
+          || dom.closest(el, '[hidden], [aria-hidden="true"], [data-companions-ignore]')) continue;
         if (Math.abs(r.width - rect.width) > 0.5 || Math.abs(r.height - rect.height) > 0.5) continue;
         const dx = r.left - rect.left, dy = r.top - rect.top, y = surface.y + dy;
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
@@ -486,8 +503,12 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     for (const c of cuts) { occluders.push({ id: c.id, z: c.z, l: c.l, t: c.t, r: c.r, b: c.b }); zOf.delete(c.id); }
     // Owners without a box of their own (a group of text, a page-sized background) still need their z.
     for (const [id, z] of zOf) occluders.push({ id, z, l: 0, t: 0, r: 0, b: 0 });
+    const busy = under.frame(t, t - lastScroll > 150 && [scrollEpoch, scans, floor.y] + '', floor, resting().filter(asked), surfaces.filter(asked), S);
+    // (As high as the tallest stands with a hat on, twice a tall body: under that nobody is sent to the floor for a bed,
+    // a chair or a party, to leave again.)
+    for (const { x, y } of busy) if (y > floor.y - 2 * TALL_BODY * S) floor.rest = without(floor.rest, x - STEP, x + STEP);
     // While a modal dialog is open the page under it is dimmed and out of use: no flying around over it.
-    return { viewport: { width: view.width, height: view.height, dpr: view.dpr }, surfaces, occluders, floor, air: !scan.modal };
+    return { viewport: { width: view.width, height: view.height, dpr: view.dpr }, surfaces, occluders, floor, busy, air: !scan.modal };
 
     // The bottom of what is visible, above the phone's safe area and the keyboard, and inside the
     // side safe areas; a fixed bar along the bottom is the floor itself. The floor lies over the page,
@@ -503,7 +524,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
         if (v.r - v.l >= 0.7 * width) y = Math.min(y, v.t);
       }
       const floor = { x1: view.l + inset.left, x2: view.r - inset.right, y, weight: FLOOR_WEIGHT };
-      floor.rest = clearOf(floor, S);
+      floor.rest = clearOf(floor);
       return floor;
     }
   }
@@ -522,16 +543,16 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   // What passes under the floor only changes sideways, so this holds until the next discovery (or a
   // resize, or another floor or scale).
   let clear = null;
-  function clearOf(floor, scale) {
-    const key = `${scans}|${content}|${scale}|${floor.x1}|${floor.x2}|${floor.y}`;
+  function clearOf(floor) {
+    const key = `${scans}|${content}|${env.S}|${floor.x1}|${floor.x2}|${floor.y}`;
     if (clear?.key === key) return clear.pieces;
-    const top = floor.y - TALL_BODY * scale;
+    const top = floor.y - TALL_BODY * env.S;
     let pieces = [[floor.x1, floor.x2]];
     const cut = q => { if (q.r > q.l && (!q.fixed || (q.b > top && q.t < floor.y))) pieces = without(pieces, q.l, q.r); };
     for (const item of scan.items) {
       const text = !!item.runs;
-      if ((!text && !CONTENT.has(item.type)) || !item.el.isConnected) continue;
-      const fixed = item.layer > 0, r = fixed || text ? item.el.getBoundingClientRect() : item.rect;
+      if ((!text && !CONTENT.has(item.type)) || !dom.isConnected(item.el)) continue;
+      const fixed = item.layer > 0, r = fixed || text ? dom.getBoundingClientRect(item.el) : item.rect;
       if (r.width < 1 && r.height < 1) continue;
       if (!text) { cut({ l: r.left, t: r.top, r: r.right, b: r.bottom, fixed }); continue; }
       linesOf(item, r);
@@ -544,21 +565,14 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   // The lines of a block: its own inline content's rectangles, merged per line, relative to the block.
   function measure(b, r) {
     const range = doc.createRange(), rects = [];
-    if (b.rewritten) { b.runs = textRuns(b.el, win); b.rewritten = false; }
+    if (b.rewritten) { b.runs = textRuns(b.el, dom, budget); b.rewritten = false; }
     for (const [first, last] of b.runs) {
       if (!first) range.selectNodeContents(b.el);
-      else if (!first.isConnected || !last.isConnected) continue;
+      else if (!dom.isConnected(first) || !dom.isConnected(last)) continue;
       else { range.setStartBefore(first); range.setEndAfter(last); }
       for (const q of range.getClientRects()) if (q.width >= 1 && q.height >= 2) rects.push(q);
     }
-    const lines = [];
-    for (const q of rects) {
-      const mid = (q.top + q.bottom) / 2;
-      const line = lines.find(L => (mid >= L.t && mid <= L.b) || ((L.t + L.b) / 2 >= q.top && (L.t + L.b) / 2 <= q.bottom));
-      if (line) { line.l = Math.min(line.l, q.left); line.r = Math.max(line.r, q.right); line.t = Math.min(line.t, q.top); line.b = Math.max(line.b, q.bottom); }
-      else lines.push({ l: q.left, t: q.top, r: q.right, b: q.bottom });
-    }
-    lines.sort((p, q) => p.t - q.t);
+    const lines = linesFrom(rects);
     b.lines = lines.map(L => ({ l: L.l - r.left, t: L.t - r.top, r: L.r - r.left, b: L.b - r.top }));
     b.measured = { w: r.width, h: r.height };
     // Where the ink of a heading's first line starts, for the spot on top of it (ink.js).
@@ -567,6 +581,10 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // (After a change of the page, what is measured before the next discovery is only for until then.)
     if (!b.nav && content === scannedContent) lineCache.set(b.el, { lines: b.lines, measured: b.measured, ink: b.ink, content });
   }
+
+  // Whether a control matters to one on this spot ({ id, kind }): where the page's author wants one, and inside a search
+  // field, it may be over one, and nobody asks.
+  function asked({ id, kind }) { const owner = id.split(':')[0]; return kind !== 'pill' && !chosen.has(owner) && !hinted.has(owner); }
 
   function snapshot() {
     if (destroyed) return EMPTY;
@@ -581,7 +599,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       // A retained element can return from beyond the discovery band in a single scroll. Discover
       // it now, before deciding its old spot is gone; don't wait for the throttled rediscovery.
       for (const saved of tracked.values()) {
-        const r = saved.item.el.getBoundingClientRect(), y = saved.surface.y + r.top - saved.rect.top;
+        const r = dom.getBoundingClientRect(saved.item.el), y = saved.surface.y + r.top - saved.rect.top;
         if (y < 0 || y > readView().height) continue;
         if (!scan.items.some(item => item.el === saved.item.el)) { rescan(); break; }
       }
@@ -592,11 +610,12 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     return cache;
   }
 
-  return {
-    snapshot,
+  const world = {
+    snapshot, asked,
     subscribe(changed) {
       if (destroyed || typeof changed !== 'function') return () => {};
       subscribers.add(changed);
+      under.back();                                            // (after a pause)
       schedule();
       return () => { subscribers.delete(changed); };
     },
@@ -611,35 +630,55 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       tracked.clear(); covered.clear(); changes = [];
       scan = null; cache = null;
     },
-    // The stretches of the floor that no page content passes over while the page scrolls (its side
-    // margins), as [x1, x2] pairs in client pixels: where companions may stay on the floor without
-    // covering anything (the snapshot's floor.rest, for this scale).
-    clearFloor(scale = env.S) {
-      if (destroyed) return [];
-      return clearOf(snapshot().floor, scale).map(p => [...p]);
-    },
     // The color behind a point of the page (runtime/README.md, colorAt): the background of what is
     // topmost there (never the companions' own overlay), else of what holds it, down to the page's.
     colorAt(x, y) {
       if (destroyed) return null;
-      const top = doc.elementsFromPoint(x, y).find(el => !ours(el));
-      return top ? backgroundAt(top, win) : null;
+      const top = under.topAt(x, y);
+      return top ? backgroundAt(top, doc, dom) : null;
     },
     // The id this world gives an element: its owner id, and the prefix of its surfaces' ids
     // (`${idOf(el)}:top`), for a host that wants to start a companion somewhere.
     idOf(el) { catchUp(); return el && typeof el === 'object' ? idOf(el) : null; },
+    // ... and those of everything it is in, itself first.
+    idsAround(el) { const all = []; for (catchUp(); el; el = dom.up(el)) all.push(idOf(el)); return all; },
     // The element's own opening spots, best first, by the same heading rule as discovery (including
     // large text and navigation): above a heading's letters, else the top of its box (a heading styled
     // as a box, with a background, may only have that), and the other way round for anything else.
-    // Room and visibility are checked later, at the runtime's actual size.
+    // Room and visibility are checked later, at the runtime's actual size. (What the page has changed is looked through
+    // first, without waiting for the next discovery: the element can be new.)
     startIds(el) {
-      if (!scan) rescan(); else catchUp();
+      catchUp();
+      if (!scan || dirty) rescan();
       const id = idOf(el);
+      chosen.add(id);
       return scan.blocks.some(b => b.el === el && b.heading) ? [id + ':h', id + ':top'] : [id + ':top', id + ':h'];
     },
-    // Discovery numbers for checks and debugging.
-    stats: () => (scan ? { scans, roots: watchedRoots.size, waiting, owners: scan.owners.length, blocks: scan.blocks.length, visited: scan.visited, truncated: scan.truncated, ms: scan.ms } : null),
+    // The last discovery and some numbers, for checks and debugging.
+    stats: () => scan && { ...scan, scans, roots: watchedRoots.size, waiting },
   };
+  try { watchPage(); } catch (e) { world.destroy(); throw e; }   // (what it watches already is let go again)
+  return world;
+}
+
+// The lines that a text's rectangles make, from the top down. A rectangle belongs to the first line it shares its middle
+// with. The search goes back from the last line and ends where no earlier one reaches down to it: a long text has thousands
+// of lines, and it's nearly always one of the last.
+export function linesFrom(rects) {
+  const lines = [], reach = [];                    // reach: how far down a line and those before it go
+  for (const { left: l, top: t, right: r, bottom: b } of rects) {
+    const mid = (t + b) / 2;
+    let at = -1;
+    for (let i = lines.length - 1; i >= 0 && reach[i] >= t; i--) {
+      const L = lines[i], middle = (L.t + L.b) / 2;
+      if ((mid >= L.t && mid <= L.b) || (middle >= t && middle <= b)) at = i;
+    }
+    if (at < 0) { reach.push(Math.max(b, reach[lines.length - 1] ?? b)); lines.push({ l, t, r, b }); continue; }
+    const line = lines[at];
+    line.l = Math.min(line.l, l); line.r = Math.max(line.r, r); line.t = Math.min(line.t, t); line.b = Math.max(line.b, b);
+    for (let i = at; i < reach.length && reach[i] < b; i++) reach[i] = b;
+  }
+  return lines.sort((p, q) => p.t - q.t);
 }
 
 // ---------- small geometry ----------
@@ -661,8 +700,8 @@ function without(pieces, l, r) {
   return out;
 }
 // Hit tests from the document see the outermost shadow host of an element inside a shadow tree.
-function hostOf(el) {
+function hostOf(el, dom) {
   let n = el;
-  for (let root = n.getRootNode(); root && root.host; root = n.getRootNode()) n = root.host;
+  for (let host, up = 0; up < 100 && (host = dom.host(dom.getRootNode(n))); up++) n = host;   // (no page has as many inside each other)
   return n;
 }

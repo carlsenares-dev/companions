@@ -18,6 +18,7 @@ canvas {
   top: 0;
   display: block;
   touch-action: none;
-  /* Enlarged without smoothing where the canvas draws below device resolution (overlay.js). */
+  /* Enlarged without smoothing where the canvas has fewer pixels than the screen (sharp.js). Here, from the start: WebKit takes
+     no notice of it on a canvas that gets it later, and smooths that one. */
   image-rendering: pixelated;
 }

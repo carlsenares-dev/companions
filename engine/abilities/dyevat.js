@@ -8,9 +8,9 @@ import { setShape, spotPoint, spotScale, pulse } from '../companion.js';
 import { goalOrShow } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { redyed, onFours } from './bluedye.js';
+import { dyed, undyed, onFours } from './bluedye.js';
 
-const HIGH = 9, HALF = 11;       // the vat: its rows above the ground, and half its width
+const HIGH = 7, HALF = 9;        // the vat: its rows above the ground, and half its width
 const CLAY = ['#D58A5A', '#B5643C', '#8A4527'], DOTS = '#F1D9B0';
 // Other people's vats: the color, its shade, its light and what it does to his muzzle.
 const OTHERS = [
@@ -20,7 +20,7 @@ const OTHERS = [
 ];
 
 function vatProp(me, x, y, s, other) {
-  const own = me.look.dyeOver?.own || me.look, dye = k => (other ? other[k] : own.color('@' + k, 0, 0, clockNow()));
+  const dye = k => (other ? other[k] : undyed(me).color('@' + k, 0, 0, clockNow()));
   const vat = { kind: 'vat', owner: me, x, y, s, up: 0, bubbles: [], dye };
   const box = (c, r, w, h, color) => { env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(vat.x) + c * vat.s, Math.round(vat.y) + r * vat.s, w * vat.s, h * vat.s); };
   const top = () => -Math.round(HIGH * vat.up);
@@ -43,27 +43,27 @@ function vatProp(me, x, y, s, other) {
       box(-HALF + inn, r, 2, 1, CLAY[0]); box(HALF - inn - 3, r, 3, 1, CLAY[2]);
       if (k === 4) for (let c = -HALF + 3; c < HALF - 3; c += 3) box(c, r, 1, 1, DOTS);
     }
-    if (t < -4) { box(-3, t + 1, 2, 3, dye('I')); box(5, t + 1, 1, 2, dye('I')); }      // where it ran over
+    if (t < -4) { box(-3, t + 1, 2, 3, dye('I')); box(4, t + 1, 1, 2, dye('I')); }      // where it ran over
   };
   props.add(vat);
   return vat;
 }
 function splash(vat, n, power) {
   const { s } = vat;
-  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: vat.x + rand(-7, 7) * s, y: vat.y - HIGH * s, vx: rand(-1, 1) * power * 0.7 * s, vy: -rand(0.4, 1) * power * s, g: 70 * s,
+  for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: vat.x + rand(-6, 6) * s, y: vat.y - HIGH * s, vx: rand(-1, 1) * power * 0.7 * s, vy: -rand(0.4, 1) * power * s, g: 70 * s,
     life: rand(420, 760), size: rand(0.6, 1.3), color: vat.dye(i % 3 === 2 ? 'h' : i % 3 ? 'i' : 'I'), fade: 1 });
 }
-const blub = vat => vat.bubbles.push({ c: Math.round(rand(-7, 5)), at: clockNow() });
+const blub = vat => vat.bubbles.push({ c: Math.round(rand(-6, 4)), at: clockNow() });
 
 // Up over the rim out of the vat, or down into it. He's cut off at the ground, and the vat hides the rest.
 async function rise(g, ms) {
   const me = g.me, s = me.s;
-  await animate(ms, g, t => { me.sink = Math.max(0, 1 - t * 2.2); me.jump = 4 * 15 * s * t * (1 - t) ; });
+  await animate(ms, g, t => { me.sink = Math.max(0, 1 - t * 2.2); me.jump = 4 * 12 * s * t * (1 - t); });
   me.sink = 0; me.jump = 0;
 }
 
 export default {
-  label: 'Goes through the dyer\'s vats',
+  label: 'Color bath',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -79,7 +79,7 @@ export default {
       p.eyes = 'closed';
       // Up, and in.
       const s = me.s;
-      await animate(520, g, t => { me.jump = (3 * (1 - t) + 4 * 15 * t * (1 - t)) * s; me.sink = t > 0.7 ? (t - 0.7) / 0.3 : 0; });
+      await animate(520, g, t => { me.jump = (3 * (1 - t) + 4 * 12 * t * (1 - t)) * s; me.sink = t > 0.7 ? (t - 0.7) / 0.3 : 0; });
       me.sink = 1; me.jump = 0;
       splash(vat, 20, 26);
       blub(vat); await wait(160, g); blub(vat); await wait(160, g);
@@ -97,7 +97,7 @@ export default {
       for (let k = 0; k < 3; k++) { blub(there); await animate(130, g, under); }
       if (other) {
         // Oh. That was the wrong one.
-        coat = redyed(me, letter => letter); me.look.color = wrong(me, other);
+        coat = dyed(me, own => wrong(own, other));
         onFours(me); p.eyes = 'closed'; me.sink = 1; me.alpha = 1;
         splash(there, 14, 20);
         await animate(300, g, t => { me.sink = 1 - t; me.jump = Math.round(3 * t) * me.s; });
@@ -131,7 +131,6 @@ export default {
   },
 };
 // His colors out of somebody else's vat: his fur, but not his crown, his nose and the tip of his tail.
-function wrong(me, other) {
-  const own = me.look.dyeOver.own;
-  return (tag, c, r, now) => { const k = tag[0] === '@' ? tag[tag.length - 1] : ''; return other[k === 'p' ? 'I' : k] || own.color(tag, c, r, now); };
+function wrong(own, other) {
+  return (tag, c, r, now, ink) => { const k = tag[0] === '@' ? tag[tag.length - 1] : ''; return other[k === 'p' ? 'I' : k] || own.color(tag, c, r, now, ink); };
 }

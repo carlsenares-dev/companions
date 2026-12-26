@@ -165,11 +165,15 @@ test('each of our companions takes a click on all that can be seen of it, turned
 });
 
 test('what a block arm holds takes clicks where it can be seen, what is only put in a hand takes none', () => {
-  const ares = ours('ares'), { grip, gripL, ...arms } = ares.body.arms, me = one(ares), bare = one({ ...ares, body: { ...ares.body, arms } });
+  const ares = ours('ares'), { grip, gripL, ...arms } = ares.body.arms, holding = own => one({ ...ares, body: { ...ares.body, arms: { ...arms, ...own } } });
   assert.ok(grip && gripL);
-  draw(bare);
-  const held = middles(draw(me)).filter(at => !takes(bare, at));
-  assert.ok(held.length > 10 && held.every(at => takes(me, at)), `${held.length} squares of his spear and shield are away from his body`);
+  // (His spear, his shield, and both as he holds them. Most of them is so near his body that a click there is one on him anyway.)
+  for (const own of [{ grip }, { gripL }, { grip, gripL }]) {
+    const me = holding(own), bare = holding({});
+    draw(bare);
+    const held = middles(draw(me)).filter(at => !takes(bare, at));
+    assert.ok(held.length >= 3 * Object.keys(own).length && held.every(at => takes(me, at)), `${held.length} squares of ${Object.values(own)} are away from his body`);
+  }
   const bit = one(ours('bit')), alone = draw(bit).length, { parts } = bit.hit;
   bit.pose.hold = 'drink'; bit.hit = null;
   assert.ok(draw(bit).length > alone, 'the drink is drawn');
@@ -270,13 +274,18 @@ test('a still pointer at its edge: the companion with ribbons that the desktop\'
   assert.ok(design && !locked, 'the app opens the file');
   steady(t, design);
 });
-test('the places where the desktop\'s live test clicks: a gap, something seen, and an edge that comes and goes', () => {
+test('the places where the desktop\'s live test clicks: each part that is seen, around and between them, and an edge that comes and goes', () => {
   const at = (me, [right, down]) => takes(me, { x: me.x + right * me.s, y: me.y + down * me.s });
   const live = ({ id, file }) => one(readMade(readFileSync(file, 'utf8'), { id }).design, 3);
   const after = (me, seconds, look) => { for (let ms = 0; ms < seconds * 1000; ms += 33) { now += 33; drawCompanion(me, now); look?.(); } };
   const corners = live(CORNERS);
   after(corners, 13);
-  assert.deepEqual([at(corners, CORNERS.gap), at(corners, CORNERS.seen), corners.hit.parts.length], [false, true, 4]);
+  const squares = middles(draw(corners)), far = ([right, down]) => Math.min(...squares.map(p => Math.hypot(p.x - corners.x - right * corners.s, p.y - corners.y - down * corners.s))) / corners.s;
+  const boxes = clickBoxes(corners.hit), boxAt = ([right, down]) => boxes.findIndex(b => { const x = corners.x + right * corners.s - b.x, y = corners.y + down * corners.s - b.y; return x >= 0 && y >= 0 && x < b.width && y < b.height; });
+  assert.equal(boxes.length, 4);
+  assert.deepEqual(CORNERS.seen.map(boxAt).sort(), [0, 1, 2, 3], 'one place on each');
+  assert.ok(CORNERS.bare.length >= 6);
+  for (const place of CORNERS.bare) assert.ok(!at(corners, place) && far(place) > 5, `${place}`);
   // The edge: frame by frame a still pointer would switch again and again there. Beside it nothing ever is.
   let last = null, bare = 0;
   const ribbons = live(RIBBONS);

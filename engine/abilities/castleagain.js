@@ -30,9 +30,9 @@ export async function discover(g, what, at) {
 }
 
 export default {
-  label: 'Discovers the castle, again',
+  label: 'Finds castle',
   async idle(g) {
-    const me = g.me, p = me.pose, castle = () => ({ x: me.x - 6 * me.s, y: me.y - 8 * me.s });
+    const me = g.me, p = me.pose, castle = () => ({ x: me.x - 5 * me.s, y: me.y - 5 * me.s });
     let other = null;
     standHere(me);
     if (!me.anchor) return;
@@ -56,12 +56,12 @@ export default {
         // She swims on to the glass, and there's someone there.
         turnTo(me, 1);
         await animate(380, g, () => { p.variant = swims(clockNow(), '', 160); });
-        other = fishProp(me, { x: me.x + 16 * me.s, y: me.y - 10 * me.s, dir: -1, alpha: 0, every: 160 });
+        other = fishProp(me, { x: me.x + 13 * me.s, y: me.y - 7 * me.s, dir: -1, alpha: 0, every: 160 });
         await animate(320, g, t => { other.alpha = 0.42 * t; p.variant = swims(clockNow(), '', 160); });
         await discover(g, 'fish', () => ({ x: other.x, y: other.y }));
         // They get on very well.
-        await animate(1100, g, t => { const up = Math.round(Math.sin(t * 4 * Math.PI)) * me.s; other.y = me.y - 10 * me.s + up; me.jump = Math.max(0, -up); p.variant = swims(clockNow(), '', 160); });
-        fx.heart(me.x + 10 * me.s, me.y - 20 * me.s, me.s);
+        await animate(1100, g, t => { const up = Math.round(Math.sin(t * 4 * Math.PI)) * me.s; other.y = me.y - 7 * me.s + up; me.jump = Math.max(0, -up); p.variant = swims(clockNow(), '', 160); });
+        fx.heart(me.x + 7 * me.s, me.y - 14 * me.s, me.s);
         await animate(300, g, t => { other.alpha = 0.42 * (1 - t); });
       }
     } finally {

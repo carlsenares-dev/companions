@@ -45,17 +45,22 @@ pub const FILE: &str = "settings.json";
 const TEMPORARY: &str = "settings.json.tmp";
 const CORRUPT: &str = "settings.corrupt.json";
 
-/// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's
-/// settings are a few hundred bytes; there are about fifty companions.
+/// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's settings are a few
+/// hundred bytes and have two keys, and there is room for every companion there is, all that somebody may make, and five
+/// times as many deleted ones, whose settings stay until they are gone for good (desktop/tests/kinds.test.mjs counts them):
+/// what comes after the last key is not kept.
 pub const MAX_KEY: usize = 128;
 pub const MAX_VALUE: usize = 16 * 1024;
-pub const MAX_KEYS: usize = 512;
-/// A bigger file than the bounds allow (about 8 MiB) is not read.
-const MAX_FILE: u64 = 16 * 1024 * 1024;
+pub const MAX_KEYS: usize = 4096;
+/// A bigger file than the bounds allow (about 64 MiB) is not read.
+const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
-/// the list of apps companions have been in.
-const NATIVE_ONLY: [&str; 3] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN];
+/// the list of apps companions have been in, nor what macOS allowed.
+const NATIVE_ONLY: [&str; 4] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED];
+
+/// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
+pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
 
 /// When changes are saved.
 #[derive(Clone, Copy, Debug)]

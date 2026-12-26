@@ -16,7 +16,7 @@ const PUFFS = [2.4, 4, 5.8, 7.6];      // the bubble's radius after each breath,
 const GUM = ['#F27FB2', '#FBC3DB', '#FFFFFF'];   // bubble gum: its rim, its film, its shine
 
 export default {
-  label: 'Blows a bubble',
+  label: 'Blows bubble',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -63,7 +63,7 @@ export default {
       const h = me.jump;
       await animate(210, g, t => { me.jump = h * (1 - t * t); });
       me.jump = 0;
-      if (!gum) { drops(me, me.x - 6 * s, me.y - s, 4, { spread: 10 }); drops(me, me.x + 6 * s, me.y - s, 4, { spread: 10 }); }
+      if (!gum) { drops(me, me.x - 5 * s, me.y - s, 4, { spread: 10 }); drops(me, me.x + 5 * s, me.y - s, 4, { spread: 10 }); }
       // Splat. (Somebody painted keeps its eyes shut meanwhile: open ones may be higher than it is now.)
       if (gum) p.eyes = 'closed';
       await melt(g, 110);

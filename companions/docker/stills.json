@@ -1,0 +1,23 @@
+{
+  "near": {"at":0,"of":"9898e926"},
+  "nap": {"at":1,"of":"92e9abea"},
+  "swim": {"at":2,"of":"c6153030"},
+  "breach": {"at":3,"of":"19e139fa"},
+  "spout": {"at":4,"of":"cda167d9"},
+  "ship": {"at":5,"of":"b21b777c"},
+  "boxinbox": {"at":6,"of":"f631f1f0"},
+  "onemorebox": {"at":7,"of":"159d086e"},
+  "landahoy": {"at":8,"of":"b3c363e9"},
+  "pointer": {"at":9,"of":"e55cb448"},
+  "pests:bug": {"at":10,"of":"0a36c77e"},
+  "fight.duel": {"at":11,"of":"4ef25aae"},
+  "wander": {"at":12,"of":"4ef25aae"},
+  "text": {"at":13,"of":"e8362933"},
+  "sunglasses": {"at":14,"of":"eaaa06c8"},
+  "think": {"at":15,"of":"4ef25aae"},
+  "skywindows": {"at":16,"of":"374cad8e"},
+  "party.host": {"at":17,"of":"4ef25aae"},
+  "party.join": {"at":18,"of":"4ef25aae"},
+  "fight.evil": {"at":19,"of":"1319df96"},
+  "weather": {"at":20,"of":"e55cb448"}
+}

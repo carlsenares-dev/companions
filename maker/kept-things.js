@@ -1,0 +1,640 @@
+// What somebody makes for a companion that is there already, a skin or an animation: its files, its unfinished changes, its names and every
+// Undo. The part that is the same for both. own-skins.js and own-animations.js are what a menu asks; each says what only its kind
+// knows (kind, below) and adds what is its own: whether one fits, what its list says, what "Use it" and a choice answer. No page in here.
+//
+//   const kept = keepThings({ runtime, made, drafts, host, kind, places });
+//
+// A thing is named by its companion and its id, in every call. The id alone isn't enough: a copied companion can have the same.
+//
+// Every call answers { id, … } or { refused: { code, text } }, with what is wrong and what to do now in words, and never throws.
+// keep and use answer as maker/drafts.js does, with the things' ids: { id, became }, and with "as-new" it goes on as one of its
+// own, under that id, with from (the one it had) and text (why). When it's kept but couldn't be chosen, the answer has both, the id and
+// refused. remove and restore answer as there, too: draft { code, text } says why unfinished changes couldn't come back, and
+// beside { id, from, text } that they are one of their own now, under that id (several of them: others [{ id, from }] has the
+// rest, and the text names them all).
+//
+// Where everything is:
+//   a thing            in its place (below)
+//   what is unfinished in a draft (engine/made-file.js) with an id of its own, by the rules of maker/drafts.js: `side` below is
+//                      what stands there in the place of the companions. targets says which thing each draft is about
+//   which one is on    among the companion's settings, and choices.js knows it. A chosen one that isn't here stays chosen, and counts
+//                      as soon as it's there again
+//
+// What holds whatever happens:
+//   - Nothing is written over that somebody else has made of the same thing meanwhile: the work goes on as one of its own.
+//   - What counts is what a person chose last. "Use it" is such a choice, and counts from the moment it was pressed.
+//   - "Use it" takes a draft away only when the thing is kept and the choice is saved, and only the very state that was used. One
+//     that says nothing its thing doesn't say goes at the next start, or when it's opened, whatever is chosen.
+// Known limits:
+//   - One that is brought back from the list of the deleted ones isn't chosen by itself. It counts again only if it's still the
+//     chosen one, or with the Undo of what took its place.
+//   - Of two windows that change the same one, with a save refused in one of them, the list can say that there are unfinished
+//     changes while the first `open` after that still gives it as it is kept.
+//   - While its companion is away, deleted in another window, or a drawing that was never used and is too small to be built, nothing is
+//     kept of what somebody does to an open one: `keep` answers "gone". The next step after it's back is kept, with all of it.
+//   - A deleted one's row in the list can answer with unfinished changes (beside) that another window has discarded again
+//     meanwhile. Those can still be brought back there, or by their own row.
+//   - Several clicks within the moment in which a file is being saved (one is used, picked, deleted, or takes another one's place before the
+//     click before that is answered): what is chosen in the end can be another one than what was clicked last, also one that is gone. Nothing
+//     somebody made is lost by it, the list shows what is chosen, and one more click puts it right.
+//   - When "Use it" has kept one and the choice was refused, its draft stays until the next start and takes one of the 50 places. It says nothing
+//     new, so it isn't among the unfinished ones a refusal for want of room names.
+//
+// ---------- a kind ----------
+//   format, draft            "companion-skin" and "skin": what its files and its drafts are called (KINDS and readDraft in engine/made-file.js)
+//   canHave(companion)       whether that one can have any. False: no. (Null: its design isn't loaded, so nobody can say yet)
+//   idOf(thing), nameOf(thing), called(thing, { id, name })      the last one gives the same with another id or name, whichever is given
+//   work(companion, thing), inWork(source)                       what a draft of it has for a source, and the thing in there
+//   given(value, name)       what an editor gave: { thing, name }, with a name in it that can be read again, and the one its draft gets
+//   editor(companion, design, { id, thing, name }, options)      what its editor needs. thing null: a new one. Else the one that is kept, and
+//                            design is the companion's of this very moment: what of the thing counts on that is for the kind to say
+//   nothing                  the word of its editor for "there is nothing any more": what was kept of the work so far goes
+//   onlyBegun                (if so) but not a draft that was there before that editor was opened: nothing was begun in it then
+//   asUsed(companion, thing) (if there is one) the thing as "Use it" keeps it, when that isn't just as it was given
+//   whenUsed(companion, thing, id)   what "Use it" of this one chooses, as choices.js takes it. Asked when it's its turn
+//   refuses(companion, by, old)      why this one can't take the other one's place, or null
+//   inPlaceOf(companion, old, by, since)      what has to be chosen for that now, [] when nothing is left to do. since: the number (choices.js)
+//                            of the moment when that was asked for
+//   words, texts, notChosen  keys of ui/strings.js by code; how the others of its texts begin ("made.skin."); the code of a refused choice
+//   unnamed                  the key of the name of one without any
+//   hears                    the runtime's changes after which its list can be another one
+//
+// ---------- a place ----------
+// Where the things of a companion are: ourPlace below, theirPlace in skins-in-drawing.js. That one says one thing more, which
+// only skins ask for (`counts`, own-skins.js), and ourPlace another one: fileOf(companion, id), the text of its file to the letter, or null
+// when this version can't read what the host has by now. A place has
+//   isFor(companion)            whether it's the one for it, here or not
+//   whose()                     the companions that can have some here
+//   canHave(companion)          whether that one can have any here and now
+//   nameOf(companion), bare(companion)      what it's called, and its design without what somebody made for it. bare is null when
+//                               it isn't known yet: prepare(companion) resolves when it is
+//   all(companion), get(companion, id)      { thing, locked, on }: on says which change it is, for change and remove. locked: a
+//                               newer version wrote it, so it's only shown
+//   noMore(companion)           why there can't be one more, { code, text }, or null. `add` is refused with just that
+//   isFree(id)                  nothing has this id and nothing had it
+//   isThere(id)                 something is kept with this id, also when this version can't read it
+//   add, change                 promises for the thing as it's kept then (nothing: just as it was given)
+//   remove, restore             promises; the first is for the number of the deletion, for the second one. removeForGood: when a
+//                               place can be without room for what it deletes. All of these reject as a host does (the codes:
+//                               runtime/README.md); with `refused` the error has words of its own
+//   revOf(companion, id)        the number of its last change or deletion
+//   on(fn)                      fn(companion) hears whose things have changed
+import { cleanName, isMadeId, newMadeId, readKept } from '../engine/made-file.js';
+import { same } from '../engine/made-source.js';
+import { MOST_OF } from '../runtime/made.js';
+import { t } from '../ui/strings.js';
+import { choicesOf, inLines } from './choices.js';
+import { refuse as refuseIn, saveAs } from './companions.js';
+import { fileNameFor } from './file-name.js';
+
+const codeOf = error => error?.code;
+export const say = (code, key, vars) => ({ refused: { code, text: t(key, vars) } });
+// What didn't work, in a kind's own words, or else in those for any companion (made.no.…).
+export const refuseWith = words => (code, otherwise = 'failed') => (Object.hasOwn(words, code ?? '') ? say(code, words[code]) : refuseIn(code, otherwise));
+
+// The place for companions of ours: a file for each thing, as takeIn in maker/companions.js keeps the ones from somebody.
+//   format           of those files
+//   thingIn(file)    the thing in a file as `files` has it, the same object for the same file
+//   idOf(thing), write(companion, thing)      its id, and its file's text
+//   tooMany          the key of the text for one more than there may be
+export function ourPlace(runtime, files, { format, thingIn, idOf, write, tooMany }) {
+  const { all } = runtime.inspect;
+  const adding = new Set();
+  const of = file => { const thing = thingIn(file); return { thing, locked: file.locked, on: files.rev(idOf(thing)) }; };   // (a damaged one is made whole again by the next change)
+  const noMore = () => (new Set([...files.all(format), ...adding]).size < MOST_OF[format] ? null : say('too-many', tooMany).refused);
+  // Only what can be read again is kept.
+  function textOf(companion, thing) {
+    const id = idOf(thing), text = write(companion, thing), { problem, locked } = readKept(text, { id });
+    if (problem || locked) throw Object.assign(new Error(`The file of ${id} can't be read back: ${problem ?? 'something in it is unknown'}`), { code: problem === 'too-big' ? problem : 'failed' });
+    return text;
+  }
+  const isIn = (companion, file) => file?.kind === format && file.for === companion;
+  return {
+    ready: files.ready,
+    isFor: id => !isMadeId(id),
+    whose: () => [...new Set(files.all(format).map(one => files.file(one).for))],
+    canHave: id => !!all[id],
+    nameOf: id => all[id].design.name,
+    // (Not every page has all designs from the start.)
+    async prepare(id) { if (!all[id] && runtime.getCompanions().includes(id)) await runtime.ready([id], { moves: false }); },
+    // Its design as we made it: what it wears and does here can have skins and animations of somebody's own laid in.
+    bare: id => runtime.baseOf(id),
+    on: files.on,
+    noMore,
+    all: id => Object.values(files.of(id)).flat().filter(file => isIn(id, file)).map(of),
+    get(id, one) { const file = files.file(one); return isIn(id, file) ? of(file) : null; },
+    fileOf(id, one) { const { text, problem } = files.now(one) ?? {}; return isIn(id, files.file(one)) && !problem ? text ?? null : null; },
+    isFree: one => !files.rev(one),
+    isThere: one => (files.now(one)?.text ?? null) !== null,
+    revOf: (id, one) => files.rev(one),
+    async add(id, thing) {
+      const one = idOf(thing), refused = noMore();
+      if (refused) throw Object.assign(new Error('There are as many of them as there may be.'), { code: refused.code, refused });
+      adding.add(one);
+      try { await files.save(one, textOf(id, thing), 0); } finally { adding.delete(one); }
+    },
+    change: async (id, thing, on) => { await files.save(idOf(thing), textOf(id, thing), on); },
+    remove: (id, one, on) => files.remove(one, on),
+    restore: (id, one, rev, which) => files.restore(one, rev, which),
+  };
+}
+
+export function keepThings({ runtime, made, drafts, host, kind, places }) {
+  const { all } = runtime.inspect, choices = choicesOf(runtime), { idOf, nameOf: nameIn, called, canHave } = kind;
+  const refuse = refuseWith(kind.words), text = (key, vars) => t(kind.texts + key, vars), notChosen = () => say(kind.notChosen, `${kind.texts}no.${kind.notChosen}`);
+  const placeOf = id => places.find(place => place.isFor(id)) ?? null;
+  const get = (id, one) => placeOf(id)?.get(id, one) ?? null;
+  const keyOf = (id, one) => `${id} ${one}`;
+
+  const listeners = new Set();
+  function tell(id, answer) {
+    for (const fn of [...listeners]) try { fn(id, answer); } catch (error) { console.error(error); }
+  }
+  // Whatever goes wrong unexpectedly is an answer, too.
+  const answering = job => async (...args) => { try { return await job(...args); } catch (error) { console.error(error); return refuse('failed'); } };
+  const inLine = inLines();                                    // (one for each thing)
+  const isRefused = how => !!how && Object.values(how).includes('refused');
+
+  // ---------- what a draft is about ----------
+  // a draft's id -> { for, id }: the thing it's about. One that was set apart has besides of, the thing it was about, and isTold:
+  // whether whoever goes on with it has heard that
+  const targets = new Map();
+  const opened = new Map();                                    // a thing, by an id an editor here has for it -> the draft its work is in, until it's opened again
+  const freed = new Map();                                     // a draft's id -> { from, text }: it has become one of its own, and nobody was told yet
+  const removed = new Map();                                   // a thing -> { rev, thing }: deleted here, for its undo
+  const discarded = new Map();                                 // a thing -> its draft that was discarded here
+  const naming = new Map();                                    // a thing -> the name it's being saved with
+  const names = new Map();                                     // a thing -> what it's called, also when it isn't here any more (remember)
+  let work = null;                                             // the drafts (forKind)
+
+  const isUsed = id => places.some(place => !place.isFree(id)) || targets.has(id) || drafts.isHere?.(id) || [...targets.values()].some(one => one.id === id);
+  function freeId() { for (;;) { const id = newMadeId(); if (!isUsed(id)) return id; } }
+  function begin(id, one) {
+    const draft = freeId();
+    targets.set(draft, { for: id, id: one });
+    return draft;
+  }
+  // A thing itself is asked for by an id that stands for it and never is one of its drafts: a draft can become one of its own
+  // while something is done for the one it was about (setApart).
+  const standIns = new Map();                                  // a thing -> that id
+  function standIn(id, one) {
+    const key = keyOf(id, one);
+    if (!standIns.has(key)) standIns.set(key, begin(id, one));
+    return standIns.get(key);
+  }
+  // Two that are about the same thing, because two windows have begun one each, or a discarded one came back beside a newer one:
+  // this one is one of its own from here on, a new one with the name it had. Returns whether it is.
+  function setApart(draft) {
+    const { for: id, id: its } = targets.get(draft), isTwice = [...targets].some(([other, one]) => other !== draft && one.for === id && one.id === its && work.isKept(other));
+    if (isTwice) {
+      targets.set(draft, { for: id, id: freeId(), of: its });
+      work.anew(draft);
+    }
+    return isTwice;
+  }
+  // The ids of drafts of a thing, whatever became of them: of two (each window can have begun one) the one that is open here first.
+  function draftsOf(id, one) {
+    const its = [...targets].filter(([, about]) => about.for === id && about.id === one).map(([draft]) => draft), mine = work.nowIn(opened.get(keyOf(id, one)));
+    if (its.includes(mine)) its.unshift(mine);
+    return its;
+  }
+  // The one that is there, or null: what begins then has an id of its own, always. So whatever was taken away can come back.
+  const draftOf = (id, one) => draftsOf(id, one).find(work.isKept) ?? null;
+  const works = new WeakMap();                                 // a kept thing -> what a draft of it has for a source
+  function workOf(id, thing) {
+    if (!works.has(thing)) works.set(thing, kind.work(id, thing));
+    return works.get(thing);
+  }
+  // "My skin", then "My skin 2" …
+  function freeName(id) {
+    const name = t(kind.unnamed), taken = new Set([...placeOf(id).all(id).map(({ thing }) => nameIn(thing)), ...[...naming].filter(([key]) => key.startsWith(`${id} `)).map(([, one]) => one)]);
+    if (!taken.has(name)) return name;
+    let n = 2;
+    while (taken.has(`${name} ${n}`)) n++;
+    return `${name} ${n}`;
+  }
+
+  // What stands in the place of the companions for drafts of these things (forKind in maker/drafts.js). A thing is asked for by the id of
+  // its draft. inFile: one thing after the other for each of them, and what goes wrong is an answer, also for whoever pressed.
+  const inFile = (draft, job, pressed) => {
+    const { for: id, id: one } = targets.get(draft), key = keyOf(id, one);
+    return inLine(key, async () => {
+      let answer;
+      try { answer = await job(placeOf(id), id, one, key); } catch (error) {
+        if (codeOf(error) !== 'changed') console.error(error);
+        answer = error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved');
+      }
+      if (pressed) pressed.refused = answer.refused ?? null;
+      return answer;
+    });
+  };
+  // onScreen: false in the answer: the draft stays.
+  // thing: what was kept. its: how it's kept, when that isn't just as it was given.
+  async function choose(draft, id, one, pressed, thing, its) {
+    pressed.how = await choices.choose(id, pressed.number, () => kind.whenUsed(id, thing, one));
+    return { id: draft, ...(its && { source: workOf(id, its) }), ...(isRefused(pressed.how) && { onScreen: false }) };
+  }
+  const asUsed = (id, thing) => kind.asUsed?.(id, thing) ?? thing;
+  // (How it's kept goes by the companion's design. Where that isn't loaded yet, it's loaded before anything is written.)
+  const willUse = async (place, id, thing) => { if (kind.asUsed) await place.prepare(id); return asUsed(id, thing); };
+  const side = {
+    unnamed: () => t(kind.unnamed),
+    about(draft) { const { for: id = null, id: one = null } = targets.get(draft) ?? {}; return { for: id, id: one }; },
+    ready: Promise.all(places.map(place => place.ready)),
+    drawing(draft) {
+      const { for: id, id: one } = targets.get(draft) ?? {}, now = id ? get(id, one) : null;
+      return now && { name: nameIn(now.thing), source: workOf(id, now.thing), locked: now.locked };
+    },
+    addDrawn: (draft, { source, name, pressed }) => inFile(draft, async (place, id, one, key) => {
+      if (place.get(id, one)) return refuse('changed');
+      const was = kind.inWork(source), thing = await willUse(place, id, was), given = cleanName(name ?? ''), its = given && given !== t(kind.unnamed) ? given : freeName(id);
+      naming.set(key, its);
+      let kept;
+      try { kept = await place.add(id, called(thing, { id: one, name: its })); } finally { naming.delete(key); }
+      return choose(draft, id, one, pressed, thing, kept ?? (thing === was ? undefined : thing));
+    }, pressed),
+    changeDrawn: (draft, { source, name, pressed }, isIt) => inFile(draft, async (place, id, one) => {
+      const was = kind.inWork(source), thing = await willUse(place, id, was);
+      const { refused, its } = await change(place, id, one, now => (isIt(workOf(id, now), side.asUsed(draft, source)) ? called(thing, { id: one, name: cleanName(name ?? '') || nameIn(now) }) : null));
+      return refused ? { refused } : choose(draft, id, one, pressed, thing, its ?? (thing === was ? undefined : thing));
+    }, pressed),
+    // What it would be once it's used: a kind can keep it as another one then.
+    asUsed(draft, source) {
+      const { for: id } = targets.get(draft), was = kind.inWork(source), its = asUsed(id, was);
+      return its === was ? source : workOf(id, its);
+    },
+    remove: draft => inFile(draft, async (place, id, one, key) => {
+      const now = place.get(id, one), taker = takers.get(key), its = taker && place.get(id, taker.by);
+      if (!now) return refuse('gone');
+      // (It goes because another one takes its place. It can have changed since that was asked for, so that this one can't any more.)
+      if (its && (taker.no = kind.refuses(id, its.thing, now.thing))) return taker.no;
+      let rev;
+      if (forGood.has(key) && place.removeForGood) {
+        try { await place.removeForGood(id, one); } catch (error) { console.error(error); if (place.get(id, one)) return refuse('not-deleted'); }
+        removed.delete(key);
+        return { id: draft };
+      }
+      try { rev = await place.remove(id, one, now.on); } catch (error) {
+        if (codeOf(error) === 'no-undo') return { refused: error.refused };
+        console.error(error);
+        if (place.get(id, one)) return refuse('not-deleted');
+        rev = place.revOf(id, one);                            // (somebody else has deleted it already)
+      }
+      removed.set(key, { rev, thing: now.thing });
+      return { id: draft, rev };
+    }),
+    // rev: the number of the deletion; which: for one of the host's list, as that has it. When something else is there under its
+    // id by now, that stays, and this one is gone.
+    restore: (draft, rev, which) => inFile(draft, async (place, id, one, key) => {
+      const last = removed.get(key), was = rev === undefined || last?.rev === rev ? last : null, now = () => place.get(id, one);
+      const isAnother = () => !!was && !same(now().thing, was.thing);
+      if (now() ? isAnother() : rev === undefined && !was) return refuse('gone');
+      const isUnread = () => !now() && place.isThere(one);     // (the companion of such a one isn't known, either)
+      if (!now()) try { await place.restore(id, one, rev ?? was.rev, which); } catch (error) {
+        console.error(error);
+        if (error.refused && !now()) return { refused: error.refused };
+        if (!now() && !isUnread()) return ['too-many', 'too-much'].includes(codeOf(error)) ? refuse(codeOf(error)) : refuse({ 'not-found': 'gone', changed: 'gone' }[codeOf(error)] ?? 'not-restored');
+        if (now() && isAnother()) return refuse('gone');
+      }
+      if (isUnread()) return say('not-shown', 'made.bin.no.not-shown');
+      if (!now()) return refuse('gone');                       // (deleted again already)
+      removed.delete(key);
+      return { id: draft };
+    }),
+    learn(draft, { for: id, id: one }) {
+      const had = targets.get(draft);
+      if (had?.for === id && (had.of ?? had.id) === one) return;
+      targets.set(draft, { for: id, id: one });
+    },
+    under(draft, source) {
+      const one = targets.get(draft);
+      return !one || one.id === source.id ? source : kind.work(one.for, called(kind.inWork(source), { id: one.id }));
+    },
+    another: draft => begin(targets.get(draft).for, freeId()),
+    again: draft => begin(targets.get(draft).for, targets.get(draft).id),
+    ownerOf(draft) { const one = targets.get(draft); return one ? keyOf(one.for, one.id) : null; },
+    standIn: ({ for: id, id: one }) => standIn(id, one),
+    // (The list can have set it apart already: whoever heard that the draft is back may have asked for that.)
+    apart(draft, owner) {
+      if (!setApart(draft) && targets.get(draft).of) work.anew(draft);
+      const { for: id, id: one, of } = targets.get(draft);
+      return keyOf(id, one) === owner ? null : of ?? null;
+    },
+    // (Until it's saved again the file of one that was set apart has the thing it was about, and no name when that was its name, too.)
+    asNow(draft, file) {
+      const one = targets.get(draft);
+      return one?.of && file.source?.id === one.of ? { ...file, was: null, name: file.name ?? names.get(keyOf(one.for, one.of)) ?? null } : null;
+    },
+    named: answer => named(answer),
+  };
+  // Writes what `make` gives for the thing that is there now; once more when somebody was faster. Resolves to { its }, the thing as it's
+  // kept then, or to why not.
+  async function change(place, id, one, make) {
+    for (let retried = false; ; retried = true) {
+      const now = place.get(id, one);
+      if (!now) return refuse('gone');
+      if (now.locked) return refuse('newer');
+      const next = make(now.thing);
+      if (!next) return refuse('changed');
+      try { return { its: await place.change(id, next, now.on) }; } catch (error) { if (codeOf(error) !== 'changed' || retried) throw error; }
+    }
+  }
+  work = drafts.forKind(kind.draft, side);
+  const ready = work.ready.then(() => { for (const id of places.flatMap(place => place.whose())) remember(id); });
+
+  // An answer about a draft, with the things' ids in it. The same one always gives the same.
+  const thingOf = one => targets.get(one)?.id ?? one;          // (what `apart` says it was about is a thing's already)
+  const ofThing = ({ id, from }) => ({ id: thingOf(id), from: thingOf(from) });
+  const answers = new WeakMap();
+  function named(answer) {
+    if (!targets.has(answer?.id) && !answer?.beside) return answer;
+    if (!answers.has(answer)) {
+      const { id: draft, from, beside, ...rest } = answer, first = freed.get(draft);
+      const its = { ...(draft && { id: thingOf(draft) }), ...rest, ...(from && { from: thingOf(from) }), ...(beside && { beside: { ...beside, ...ofThing(beside), ...(beside.others && { others: beside.others.map(ofThing) }) } }) };
+      if (first && ['kept', 'as-new'].includes(rest.became)) { Object.assign(its, { became: 'as-new', ...first }); freed.delete(draft); }
+      answers.set(answer, its);
+    }
+    return answers.get(answer);
+  }
+  // A refusal because there are too many unfinished ones says which there are, so that a person can choose what goes.
+  const withThem = answer => (answer.refused?.code === 'too-many' ? { ...answer, refused: { ...answer.refused, unfinished: drafts.unfinished() } } : answer);
+
+  // ---------- working on one ----------
+  // What an editor needs, { id, from, editor }. from: where it comes from, "draft", "kept" or "new". one: the one to go on with; null: a
+  // new one begins, which has its id from here on and of which nothing is kept before the first keep. options: the kind's own.
+  const open = answering(async (id, one, options) => {
+    if (canHave(id) === false) return refuse('gone');
+    await ready;
+    await placeOf(id).prepare(id);
+    const design = placeOf(id).bare(id);
+    if (!design || !canHave(id)) return refuse('gone');
+    if (one === null) {
+      const its = freeId();
+      opened.set(keyOf(id, its), begin(id, its));
+      return { id: its, from: 'new', editor: kind.editor(id, design, { id: its, thing: null, name: '' }, options) };
+    }
+    if (!get(id, one) && !work.isHere(draftOf(id, one))) return refuse('gone');
+    const draft = draftOf(id, one) ?? begin(id, one), found = await work.open(draft);
+    if (found.refused) return found;
+    opened.set(keyOf(id, one), draft);
+    // (The companion can have been changed while the draft was waited for. What the editor gets of both is of the same moment.)
+    const { id: its } = targets.get(draft), { name } = found, today = placeOf(id).bare(id);
+    if (!today) return refuse('gone');
+    return { id: its, from: found.from === 'draft' ? 'draft' : 'kept', editor: kind.editor(id, today, { id: its, thing: called(kind.inWork(found.source), { id: its, ...(name && { name }) }), name: name ?? '' }, options) };
+  });
+
+  // The draft that is worked on under this name, with what an editor gave: { draft, source, name }, or null when
+  // nobody has opened it. An editor stays with the draft it began in, whatever other drafts there are about the same thing, and
+  // goes on with the ids it knows, also when the work goes on under another one by now. But one it brings itself means that the
+  // companion has become another character: from here on it's a new one, and the one that is kept stays.
+  function workedOn(id, one, value, name) {
+    const isIn = (draft, other) => opened.has(keyOf(id, other)) && work.nowIn(opened.get(keyOf(id, other))) === draft, its = idOf(value);
+    // (By the id it went on under it's still the same work, also when there is no draft of it at the moment.)
+    let draft = opened.has(keyOf(id, one)) ? work.nowIn(opened.get(keyOf(id, one))) : draftOf(id, one) ?? draftsOf(id, one).find(work.isHere) ?? (get(id, one) ? begin(id, one) : null);
+    if (!draft) return null;
+    // (It was discarded or deleted here, and somebody goes on in it: that is a new one, or it would come in the place of what is there now.)
+    if (!work.isHere(draft) && work.wasHere(draft)) {
+      draft = begin(id, freeId());
+      freed.set(draft, { from: one, text: text('usedAsNew') });
+    }
+    let { id: now } = targets.get(draft);
+    if (its !== one && its !== now && !isIn(draft, its)) {
+      const from = now;
+      now = isMadeId(its) && !isUsed(its) ? its : freeId();
+      targets.set(draft, { for: id, id: now });
+      work.anew(draft);
+      freed.set(draft, { from, text: text('anew', { name: placeOf(id).nameOf(id) }) });
+      opened.set(keyOf(id, its), draft);
+    }
+    opened.set(keyOf(id, one), draft);
+    const about = targets.get(draft), given = kind.given(value, name);
+    if (about.of && !about.isTold) { freed.set(draft, { from: about.of, text: text('apart') }); about.isTold = true; }
+    return { draft, source: kind.work(id, called(given.thing, { id: now })), name: given.name };
+  }
+  // value: the thing as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
+  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again. "gone" is another
+  // answer: its companion isn't there now, and this step is kept nowhere but in the editor (Known limits).
+  // why: what an editor says with null. The kind's word for nothing: everything is undone, so what was kept of this work goes (the thing itself
+  // stays, when there is one), and the next step is kept as before. (With kind.onlyBegun not a draft that was there when it was opened.)
+  // Any other null changes nothing. With a value it says only why that can't be shown now, and the value is kept.
+  const keep = answering(async (id, one, value, name, why) => {
+    if (canHave(id) === false) return refuse('gone');
+    if (!value) {
+      const draft = why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
+      return draft && work.isHere(draft) && !(kind.onlyBegun && work.isEarlier(draft)) ? named(await work.undone(draft)) : { id: one, became: 'empty' };
+    }
+    const its = workedOn(id, one, value, name);
+    return its ? withThem(named(await work.keep(its.draft, its.source, its.name))) : refuse('gone');
+  });
+  // In this order: the draft is kept as it is now, the thing is saved, it's chosen, and then that draft goes (use in
+  // maker/drafts.js). Whatever fails, it stays. Resolves to { answer, how }: how is what became of the choice, null when it didn't come to
+  // that. What the answer says of that is the kind's.
+  async function use(id, one, value, name) {
+    const pressed = { number: choices.press(id), how: null, refused: null }, its = workedOn(id, one, value, name);
+    if (!its) return { answer: refuse('gone'), how: null };
+    const first = freed.get(its.draft), { onScreen, unsaved, ...answer } = named(await work.use(its.draft, { source: its.source, name: its.name, pressed }));
+    if (answer.refused) return { answer: pressed.refused ? { ...answer, refused: pressed.refused } : withThem(answer), how: null };
+    if (!first && answer.id === its.source.id) { answer.became = 'kept'; delete answer.from; delete answer.text; }   // (only the draft has another id: `again`)
+    const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew');
+    return { answer: { ...answer, ...(answer.became === 'kept' && first && { became: 'as-new', ...first }), ...(isOther && { text: text('usedAsNew') }), ...(isRefused(pressed.how) && notChosen()) }, how: pressed.how };
+  }
+
+  // ---------- the ones that are kept ----------
+  // Another name, also for one that was never used. (A name nothing is left of changes nothing.) The one that was typed last
+  // counts, so unfinished changes that have a name of their own get it too, after the thing. When only that can't be saved the
+  // answer has both, the id and refused, and it's tried again like any step.
+  const rename = answering(async (id, one, typed) => {
+    await ready;
+    const name = cleanName(typed ?? ''), draft = draftOf(id, one);
+    const before = work.isHere(draft) ? await work.open(draft) : refuse('gone');   // (after what was asked for it so far: a "Use it" gives the thing its name)
+    if (!get(id, one) && before.refused) return before;
+    if (get(id, one) && name && name !== nameIn(get(id, one).thing)) {
+      const { refused } = await inLine(keyOf(id, one), async () => {
+        try { return await change(placeOf(id), id, one, now => called(now, { name })); } catch (error) { console.error(error); return error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved'); }
+      });
+      if (refused) return { refused };
+    }
+    const its = work.all({ every: true }).find(other => other.id === draft);
+    if (!name || !its || its.name === name) return { id: one };
+    const found = await work.open(draft);
+    if (found.refused) return { ...(get(id, one) && { id: one }), ...found };
+    const kept = work.keep(draft, found.source, name);
+    work.flush();
+    const answer = named(await kept);
+    return get(id, one) ? { id: one, ...(answer.refused && { refused: answer.refused }) } : answer;
+  });
+  // It goes with its unfinished changes, as a companion does. What is chosen stays as it is: the companion does without it
+  // until it's back. rev: the number of the deletion, for its Undo.
+  const takeAway = async (id, one) => (get(id, one) ? named(await work.remove(draftOf(id, one) ?? standIn(id, one))) : refuse('gone'));
+  const remove = answering(async (id, one) => {
+    await ready;
+    const gone = await takeAway(id, one);
+    if (gone.id) swaps.delete(keyOf(id, one));
+    return gone;
+  });
+  // (The same way, but for the last step. What was unfinished of it is among the deleted ones all the same.)
+  const forGood = new Set();
+  const removeForGood = answering(async (id, one) => {
+    await ready;
+    const key = keyOf(id, one);
+    forGood.add(key);
+    try { return await takeAway(id, one); } finally { forGood.delete(key); swaps.delete(key); }
+  });
+  const restore = answering(async (id, one, rev) => {
+    if (!placeOf(id)) return refuse('gone');
+    await ready;
+    const key = keyOf(id, one), swap = swaps.get(key), wasReplaced = !!swap && swap.on === placeOf(id).revOf(id, one) && (rev === undefined || rev === swap.rev);
+    const back = await work.restore(standIn(id, one), rev);
+    if (back.refused || !wasReplaced) return named(back);
+    // It was replaced: it's chosen again where what that put in its place still is.
+    const how = await choices.choose(id, null, () => [...swap.slots].filter(([slot, { by, number }]) => choices.valueOf(id, slot) === by && (number === null || choices.numberOf(id, slot) === number)).map(([slot]) => [slot, one]));
+    const isNot = isRefused(how) && !Object.values(how).includes('later');
+    if (isNot) swaps.set(key, { ...swap, on: placeOf(id).revOf(id, one) }); else swaps.delete(key);   // (asked again, it tries that again)
+    return { ...named(back), ...(isNot && notChosen()) };
+  });
+  // Another one takes the place of this one: a file from somebody, taken in beside it (takeIn in maker/companions.js). First comes whatever
+  // was asked for the old one before, such as a "Use it" that is still being saved. The new one is there and fits, then it's chosen wherever
+  // the old one was, and only when that is saved the old one is deleted. The old one can be chosen until it's gone, so then the new one is
+  // chosen there, too. When the old one was used for something else meanwhile, in which the new one can't take its place, it stays.
+  // Where it stops everything before that stays, and the answer says so: { id, rev } of the new one, rev for `restore` of the old.
+  //
+  // What such ones have taken over, for that: the old one -> { slots, rev, on }. slots: a slot (choices.js) in which the old one was -> { by,
+  // number }: what came in its place, and the number of that choice (null: the slot has none). It's there from the moment that is saved. rev: the number of the deletion,
+  // once there was one. on: that of the last change of the old one this has made. With another one it came back some other way since, or was
+  // deleted again, and nothing here is about that.
+  const swaps = new Map();
+  const takers = new Map();                                    // a thing that is being deleted for another one -> { by, no }: that one, and why it can't take the place any more
+  const replace = answering(async (id, old, by, pressed = null) => {
+    if (canHave(id) === false) return refuse('gone');
+    const since = pressed ?? choices.press(id);
+    await ready;
+    await work.settled(draftOf(id, old) ?? standIn(id, old));
+    const place = placeOf(id), key = keyOf(id, old), was = get(id, old), is = get(id, by);
+    if (!was || !is || old === by) return refuse('gone');
+    const no = kind.refuses(id, is.thing, was.thing);
+    if (no) return no;
+    // (After a deletion that was refused this goes on with what is swapped already.)
+    let swap = swaps.get(key);
+    if (swap && swap.on !== undefined && swap.on !== place.revOf(id, old)) swap = null;
+    // Wherever the old one is chosen now, the new one is from here on. Resolves to what became of that, null when there was nothing to do.
+    async function takeOver(isAsked = () => true) {
+      let asked = [];
+      const how = await choices.choose(id, null, () => (asked = isAsked() ? kind.inPlaceOf(id, old, by, since) : []));
+      const taken = asked.filter(([slot, value]) => value === by && how?.[slot] === 'saved').map(([slot]) => [slot, { by, number: choices.numberOf(id, slot) }]);
+      if (taken.length) swaps.set(key, swap = { ...swap, slots: new Map([...swap?.slots ?? [], ...taken]) });
+      return how;
+    }
+    // ("later": somebody has chosen something else since. What became of the other slots still counts.)
+    const isNot = how => isRefused(how) && !Object.values(how).includes('later');
+    for (let tries = 1, how; how !== null; tries++) {          // (until the old one is chosen nowhere: somebody can choose it again meanwhile)
+      how = tries > 4 ? { any: 'refused' } : await takeOver();
+      if (isNot(how)) return { id: by, ...say(kind.notChosen, `${kind.texts}no.not-replaced`, { name: nameIn(was.thing) }) };
+    }
+    if (!get(id, by)) return refuse('gone');                   // (somebody has deleted the new one meanwhile: the old one stays)
+    const taker = { by, no: null };
+    takers.set(key, taker);
+    let gone;
+    try { gone = await takeAway(id, old); } finally { if (takers.get(key) === taker) takers.delete(key); }
+    if (taker.no) return { id: by, ...taker.no };
+    if (gone.refused && get(id, old)) return { id: by, refused: { code: gone.refused.code, text: `${t('made.take.notReplaced', { name: nameIn(was.thing) })} ${gone.refused.text}` } };
+    const rev = gone.rev ?? place.revOf(id, old);              // (somebody else has deleted it already)
+    if (swap) swaps.set(key, { ...swap, rev, on: rev });
+    swap = { ...swap, rev, on: rev };
+    // (Once more: whoever chose the old one while it was being deleted comes before this in the line, and from now on nobody can. When that can't be
+    // saved, the new one is only kept, and the old one still chosen.)
+    const isLost = isNot(await takeOver(() => !get(id, old) && !!get(id, by)));
+    return { id: by, rev, ...(isLost && notChosen()) };
+  });
+
+  // ---------- the unfinished ones ----------
+  // Takes away what is unfinished of it: all of a new one, only the changes of one that is kept.
+  const discard = answering(async (id, one) => {
+    await ready;
+    const draft = draftOf(id, one);
+    if (!work.isHere(draft)) return refuse('gone');
+    const answer = await work.discard(draft);
+    if (answer.id) discarded.set(keyOf(id, one), draft);
+    return named(answer);
+  });
+  const undoDiscard = answering(async (id, one) => {
+    const key = keyOf(id, one), draft = discarded.get(key);
+    if (!draft) return refuse('gone');
+    const answer = await work.undoDiscard(draft);
+    if (!answer.refused) discarded.delete(key);
+    return named(answer);
+  });
+  // What isn't kept yet, [{ for, id, name, text }]; text: why, when it was refused.
+  const unsent = () => work.unsent().map(({ id: draft, text: why }) => { const { for: whose, id } = targets.get(draft); return { for: whose, id, name: work.all().find(one => one.id === draft)?.name ?? null, text: why }; });
+
+  // ---------- for a list ----------
+  function remember(id) { for (const { thing } of placeOf(id)?.all(id) ?? []) names.set(keyOf(id, idOf(thing)), nameIn(thing)); }
+  // For one that is chosen and isn't here: the host is asked, too, whether it was deleted.
+  const asked = new Set();
+  function nameOf(id, one) {
+    const key = keyOf(id, one);
+    if (!names.has(key) && !asked.has(key)) {
+      asked.add(key);
+      Promise.resolve().then(() => made.deleted?.()).then(list => {
+        const row = list?.rows.find(other => other.kind === kind.format && other.for === id && other.id === one && other.name);
+        if (row && !names.has(key)) { names.set(key, row.name); tell(id); }
+      }).catch(error => console.error(error));
+    }
+    return names.get(key) ?? null;
+  }
+  // The unfinished ones of a companion by the ids they have as things: a Map id -> { name, locked, source }.
+  function unfinishedOf(id) {
+    const its = new Map();
+    for (const draft of work.all()) if (targets.get(draft.id)?.for === id) {
+      const { id: one } = targets.get(draft.id), other = its.get(one);
+      // (Two about the same thing: the one that is open here stays with it.)
+      if (other && setApart(draftOf(id, one) === draft.id ? other.id : draft.id)) its.set(targets.get(other.id).id, other);
+      its.set(targets.get(draft.id).id, draft);
+    }
+    return its;
+  }
+
+  // The companions that have something in their list (list: a kind's, whose parts are lists, or one thing or null): what is kept, what is only
+  // begun, and what is chosen and isn't here. isChosen(companion): whether something is chosen that somebody made. In no order.
+  const whose = (list, isChosen) => [...new Set([...places.flatMap(place => place.whose()), ...work.all().map(({ id }) => targets.get(id)?.for), ...Object.keys(all).filter(isChosen)])]
+    .filter(id => id && Object.values(list(id)).some(part => (Array.isArray(part) ? part.length : part)));
+
+  // ---------- as a file ----------
+  // Why this one can't be saved as a file of its own, or null. Those of a companion somebody made are in that one's file, and nobody is asked for
+  // one by the id they have in there: it can be the id of another file (a companion that came from somebody brings its own).
+  function noFile(id, one) {
+    const theirs = isMadeId(id) ? drafts.holding(id) : null, unfinished = name => say('unfinished', `${kind.texts}no.unfinished`, { name });
+    if (theirs && [...theirs.skins, ...(theirs.source.plays ?? [])].some(its => its.id === one)) {
+      if (theirs.source.icon || made.isFromIcon(id)) return refuseIn('icon', 'icon', 'made.save.no.');
+      return theirs.isNew ? unfinished(theirs.name ?? t('made.myDrawing')) : say('in-companion', 'made.save.no.in-companion', { name: theirs.name });
+    }
+    if (canHave(id) === false) return refuse('gone');
+    if (get(id, one)) return placeOf(id).fileOf(id, one) === null ? refuseIn('newer', 'newer', 'made.save.no.') : null;
+    const draft = unfinishedOf(id).get(one);
+    return draft ? unfinished(draft.name ?? t(kind.unnamed)) : refuse('gone');
+  }
+  const canSave = (id, one) => !noFile(id, one);
+  // As saveFile in maker/companions.js: exactly what is kept, without what is unfinished of it, and after what was asked for it before.
+  const saveFile = answering(async (id, one) => {
+    await ready;
+    const draft = draftOf(id, one) ?? (get(id, one) ? standIn(id, one) : null);
+    if (draft) await work.settled(draft);
+    return saveAs(host, await inLine(keyOf(id, one), () => noFile(id, one) ?? { id: one, text: placeOf(id).fileOf(id, one), file: fileNameFor(kind.format, nameIn(get(id, one).thing)) }));
+  });
+
+  const ends = [
+    ...places.map(place => place.on(id => { remember(id); tell(id); })),
+    work.on((draft, answer) => { const one = targets.get(draft); if (one) tell(one.for, answer && withThem(named(answer))); }),
+    runtime.on('change', ({ type, id, ids = [id] }) => { if (kind.hears.includes(type)) for (const one of ids) tell(one); }),
+  ];
+  runtime.on('destroy', () => { for (const end of ends) end?.(); });
+
+  return {
+    ready, placeOf, get, answering, refuse, notChosen, choices,
+    open, keep, use, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished: () => drafts.unfinished(), unsent, nameOf, unfinishedOf,
+    whose, canSave, saveFile,
+    // Sends all that isn't kept yet now, as in maker/drafts.js (whose own flush does it too).
+    flush: async options => { await work.flush(options); return unsent(); },
+    // fn(companion, answer) hears of every change of its things, its drafts and what is chosen. answer: as from keep, when it's about a draft this page has sent.
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  };
+}

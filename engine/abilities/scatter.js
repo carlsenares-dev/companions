@@ -16,7 +16,7 @@ const ROWS = 520;                // ms from the top row leaving to the bottom ro
 const JITTER = 70;               // ms each pixel of a row may leave later than its row
 
 export default {
-  label: 'Scatters into pixels',
+  label: 'Pixel cloud',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
@@ -34,7 +34,7 @@ export default {
       const { rig } = me, rows = rig.px.map(q => q[1]), top = Math.min(...rows), bottom = Math.max(...rows);
       const s0 = me.s, s1 = spotScale(me, spot), x0 = me.x, y0 = me.y, dist = Math.hypot(end.x - x0, end.y - y0);
       const fly = clamp(dist / (SPEED * s0), 0.45, 1.3) * 1000, rise = clamp(dist * 0.25, 10 * s0, 50 * s0);
-      const cells = rig.px.map(([c, r, tag]) => ({ c, r, tag, leave: ((r - top) / Math.max(1, bottom - top)) * ROWS + rand(0, JITTER),
+      const cells = rig.px.map(([c, r, tag, ink]) => ({ c, r, tag, ink, leave: ((r - top) / Math.max(1, bottom - top)) * ROWS + rand(0, JITTER),
         fly: fly * rand(0.9, 1.1), lift: rand(0.8, 1.25) }));
       const done = Math.max(...cells.map(q => q.leave + q.fly)), t0 = clockNow(), look = me.look;
       // Where a pixel is at t ms (u: how far along, 0 before it leaves, 1 once it's there) and how
@@ -48,7 +48,7 @@ export default {
       stream = { kind: 'pixelstream', owner: me, draw(now) {
         for (const q of cells) {
           const at = where(q, now - t0);
-          blit([[q.c, q.r, q.tag]], at.x - q.c * at.size, at.y - q.r * at.size, at.size, now, look);
+          blit([[q.c, q.r, q.tag, q.ink]], at.x - q.c * at.size, at.y - q.r * at.size, at.size, now, look);
         }
       } };
       props.add(stream);

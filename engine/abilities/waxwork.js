@@ -31,10 +31,15 @@ export function takeWax(g, set = {}) {
   q.swap = () => (isCurrent(g) ? drawn(q) : null);
   me.pose.variant = 'live';
   me.pose.swap = q.swap;
+  // (A host that draws only when something changes would see the wax set off late, after each moment it lay still: with this
+  // thing of its own on stage it goes on.)
+  q.flows = { kind: 'wax', owner: me, draw() {} };
+  props.add(q.flows);
   return q;
 }
 export function giveBack(q) {
   const p = q.me.pose;
+  props.delete(q.flows);
   if (p.swap === q.swap) { p.swap = null; if (p.variant === 'live') p.variant = null; }
 }
 // It drifts by itself again, and once it's back where it would be, the move lets go of it.
@@ -44,9 +49,12 @@ export async function drifting(g, q, ms = 700) {
   giveBack(q);
 }
 
+// What its glass would show at a time that comes, as a text.
+export const waxAt = (q, now) => Object.values(drawn({ ...q, blobs: q.blobs.map(b => ({ ...b })) }, now)).join('');
+
 // The letters of its glass, read as it's drawn.
-function drawn(q) {
-  const { me } = q, now = clockNow(), own = drift(now), ease = 1 - Math.exp(-Math.min(400, now - q.at) / q.ms);
+function drawn(q, now = clockNow()) {
+  const { me } = q, own = drift(now), ease = 1 - Math.exp(-Math.min(400, now - q.at) / q.ms);
   q.at = now;
   for (let i = 0; i < Math.max(own.length, q.more ?? 0); i++) {
     const to = q.aim(own[i], i, now) || own[i], b = q.blobs[i] ??= { ...to };
@@ -69,11 +77,11 @@ function drawn(q) {
   if (q.eyes === 'face' && q.k < 0.5) {
     const f = faceOn(blobs[0], turned ? 1 : 0), look = p.eyes === 'center' && me.gaze ? me.gaze : p.eyes;
     for (const [c, r] of f.eyes) eye(c, r, look, shut);
-    for (const d of [-4, 4]) put(f.mouth[0] + d, f.mouth[1], 'P', /[LWD]/);
+    for (const d of [-3, 3]) put(f.mouth[0] + d, f.mouth[1], 'P', /[LWD]/);
   } else if (Array.isArray(q.eyes)) for (const e of q.eyes) { const b = blobs[e.blob]; eye(Math.round(b.x - 0.5), Math.round(b.y - 0.6), e.look, e.shut); }
   if (q.eyes !== 'none' && q.k < 0.5) {
     const b = blobs[q.mouthOn], f = faceOn(b, turned ? 1 : 0);
-    for (const [dc, dr] of MOUTHS[q.mouth]) put(f.mouth[0] + dc, f.mouth[1] + dr + (q.mouthOn ? 1 : 0), 'M');
+    for (const [dc, dr] of MOUTHS[q.mouth]) put(f.mouth[0] + dc, f.mouth[1] + dr, 'M');
   }
   const swap = {};
   letters.forEach((ch, i) => { swap[letterOf(i)] = ch; });
@@ -86,7 +94,7 @@ const NIGHT = '#3F3B86', LEAST = 0.7;
 export const unlit = (color, level) => (level > 0 && /^#[0-9a-f]{6}$/i.test(color) ? blendHex(color, NIGHT, LEAST * level) : color);
 // ...and all of it, for as long as this thing of its own is on stage (a move cut short leaves it lit again).
 export function lightDown(me) {
-  const dark = { kind: 'lightdown', owner: me, level: 0, draw() {} };
+  const dark = { kind: 'lightdown', redraw: 'still', owner: me, level: 0, draw() {} };
   props.add(dark);
   me.tint = c => (props.has(dark) ? unlit(c, dark.level) : c);
   return dark;
@@ -94,7 +102,7 @@ export function lightDown(me) {
 export function lightUp(me, dark) { props.delete(dark); me.tint = null; }
 
 // ---------- somebody made of wax ----------
-const WIDE = 11, HIGH = 11, FLOOR_ROW = TOP + SPAN.length - 1;    // the room there is for them
+const WIDE = 7, HIGH = 8, FLOOR_ROW = TOP + SPAN.length - 1;    // the room there is for them
 // A companion as wax would show it: small enough for the glass, in three shades, its eyes and other dark spots
 // left open. A shape for takeWax's `shape`; `melt` (0..1) lets it run down, one column sooner than the next. Null for
 // one with nothing to see (every pixel of it erased in an editor).
@@ -106,9 +114,9 @@ export function likeness(F) {
   const b = bounds(px), w = b.c1 - b.c0 + 1, h = b.r1 - b.r0 + 1, scale = Math.max(1, w / WIDE, h / HIGH);
   const W = Math.round(w / scale), H = Math.round(h / scale), light = new Map(), eyes = new Set();
   const eyeDef = design.body.eyes || {}, dark = new Set(['E', look.eyes?.iris, eyeDef.iris, eyeDef.style === 'bead' ? eyeDef.color : null].filter(Boolean));
-  for (const [c, r, tag] of px) {
+  for (const [c, r, tag, ink] of px) {
     if (dark.has(tag)) eyes.add(c + ',' + r); else eyes.delete(c + ',' + r);
-    const color = tag[0] === '#' ? tag : look.color(tag, c, r, now);
+    const color = tag[0] === '#' ? tag : look.color(tag, c, r, now, ink);
     light.set(c + ',' + r, /^#[0-9a-f]{6}$/i.test(color) ? lightness(color) : 0.5);
   }
   const all = [...light.values()].sort((x, y) => x - y), low = all[Math.floor(all.length * 0.3)], top = all[Math.floor(all.length * 0.75)];
@@ -122,7 +130,7 @@ export function likeness(F) {
   const run = tones[0].map((_, c) => 0.55 + 0.45 * Math.abs(Math.sin(c * 2.4 + 1)));      // how fast each column goes
   const shape = (c, r) => {
     const m = shape.melt, x = c - left, y = r - up;
-    if (x < 0 || x >= W || y < 0 || y > H - 1) return m > 0.5 && y > H - 3 - (m - 0.5) * 4 && Math.abs(c - MID) < 4 + m * 3 ? 2 : 0;
+    if (x < 0 || x >= W || y < 0 || y > H - 1) return m > 0.5 && y > H - 3 - (m - 0.5) * 4 && Math.abs(c - MID) < 2.5 + m * 2 ? 2 : 0;
     // Each column gets shorter from the top, and what was in it slides down.
     const gone = Math.pow(m, 1.5) * H * run[x], from = Math.round(H - 1 - (H - 1 - y) * H / Math.max(1, H - gone));
     return from < 0 ? 0 : tones[from][x] || (m > 0.45 ? 2 : 0);

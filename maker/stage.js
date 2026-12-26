@@ -1,6 +1,7 @@
 // The live preview's end inside its frame (stage.html): what the frame looks like, and the messages from and
 // to the editor (stage-link.js has the other end, and STAGE.md the list). What the companion
 // does is in stage-show.js.
+import { ARROW, drawArrow } from './arrow.js';
 import { checkDesign } from './stage-check.js';
 import { createShow } from './stage-show.js';
 
@@ -33,14 +34,25 @@ function scenery({ floor, shelves }) {
   }
 }
 
+// The pointer it plays with while the person's own isn't in here: its tip at x, y, or none.
+const arrow = document.getElementById('pointer');
+Object.assign(arrow, ARROW);
+drawArrow(arrow.getContext('2d'), 0, 0);
+function pretend(at) {
+  arrow.hidden = !at;
+  if (at) place(arrow, { left: at.x, top: at.y });
+}
+
 // ---------- the editor ----------
 let resting = false;
-const show = createShow({ canvas, view, scenery, tell, check: checkDesign });
+const show = createShow({ canvas, view, scenery, pretend, tell, check: checkDesign });
 const DOES = {
-  design: ({ design, text }) => show.show(design, text),
+  design: ({ design, text, begins }) => show.show(design, text, begins),
   play: ({ key, call }) => show.play(String(key), call),
+  loop: ({ id, design, call, picture }) => show.loop(id, design, call, picture),
   wear: ({ hat, skin }) => show.wear({ hat, skin }),
   blink: () => show.blink(),
+  pointer: ({ at }) => show.pointer(at && { x: at[0] * unit, y: at[1] * unit }),
   ground: ({ look }) => { page.dataset.ground = GROUNDS.includes(look) ? look : GROUNDS[0]; },
   tour: ({ on }) => show.tour(on),
   rest: ({ on }) => { resting = !!on; show.rest(resting); beat(); },

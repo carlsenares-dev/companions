@@ -16,7 +16,7 @@ const OVER = 9;                      // how high she hovers to fill it, her pixe
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 
 export default {
-  label: 'Fills her honey jar',
+  label: 'Makes honey',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -43,7 +43,7 @@ export default {
         round.catch(() => {});
         await wait(310, g);
         p.variant = 'pollen';
-        fx.burst(me.x, me.y - me.jump - 8 * s, s, POLLEN, 10, 12, 20, 420);
+        fx.burst(me.x, me.y - me.jump - 7 * s, s, POLLEN, 10, 12, 20, 420);
         await round;
         // And over the jar.
         turnTo(me, side);
@@ -72,7 +72,7 @@ export default {
       await animate(260, g, t => { me.rot = side * 0.3 * (1 - easeOut(t)); });
       me.rot = 0;
       pulse(me, 'squash');
-      fx.heart(me.x, me.y - 19 * s, s);
+      fx.heart(me.x, me.y - 17 * s, s);
       await wait(800, g);
       fx.star(jx + 2 * s, ground() - (JAR_H + 1) * s, 400);
     } finally {

@@ -2,9 +2,11 @@
   "id": "phoenix",
   "name": "Phoenix",
   "group": "Mythology",
+  "kind": "firebird",
   "about": "The phoenix, the firebird of the old myths that burns itself up and rises young again from its own ashes: red, orange and gold plumage, a crest and a long tail of flame, flames flickering along its wings. It flies on wings of fire, glides down burning and streaks across the sky as fire; it flings burning feathers, dives in flame and blows a gust of embers; it preens its flame feathers, sings notes of fire, perches up high glowing, and its tears heal a friend. Its sleep is the myth: it burns down to ashes, and a chick hatches from them and grows back. Its own skins: Ice phoenix, Rainbow plumage, Fenghuang (the Chinese phoenix of the five colors) and Bennu (the Egyptian heron of the sun).",
   "body": {
     "kind": "art",
+    "hot": true,
     "art": [
       "......O.O......",
       ".....A.I.A.....",
@@ -660,7 +662,8 @@
       "firesong",
       "beacon",
       "phoenixtears"
-    ]
+    ],
+    "weather": ["snowmelt"]
   },
   "fight": {
     "fall": "rebirth"
@@ -756,6 +759,7 @@
         "iris": "#0E2A4A"
       },
       "body": {
+        "hot": false,
         "aura": [
           {
             "area": [
@@ -829,7 +833,7 @@
       }
     },
     "rainbowplumage": {
-      "label": "Rainbow plumage",
+      "label": "Colorful",
       "colors": {
         "B": "#F2434A",
         "b": "#B82A36",
@@ -1358,7 +1362,7 @@
       }
     },
     "fenghuang": {
-      "label": "Fenghuang",
+      "label": "Chinese",
       "colors": {
         "H": "#FFD24A",
         "h": "#D99A2E",
@@ -1934,7 +1938,7 @@
       }
     },
     "bennu": {
-      "label": "Bennu",
+      "label": "Egyptian",
       "colors": {
         "T": "#8FA8BC",
         "t": "#5E7690",

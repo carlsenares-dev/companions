@@ -73,8 +73,8 @@ export class BoundsContext {
   paint(box, style = this.fillStyle) {
     if (!(this.globalAlpha > 0) || /^(#[\da-f]{6}00|transparent)$/i.test(style)) return;
     if (this.filter !== 'none') throw new Error(`Unmeasured canvas filter: ${this.filter}`);
-    // Painting `source-in` only recolors what is there already (and takes away the rest): it adds nothing.
-    if (this.globalCompositeOperation === 'source-in') return;
+    // Painting `source-in` only recolors what is there already (and takes away the rest), `source-atop` colors over it: they add nothing.
+    if (['source-in', 'source-atop'].includes(this.globalCompositeOperation)) return;
     if (this.globalCompositeOperation !== 'source-over') throw new Error(`Unmeasured way of painting: ${this.globalCompositeOperation}`);
     const clipped = intersect(box, this.clipBox);
     if (valid(clipped)) this.include(clipped);
@@ -98,6 +98,8 @@ export class BoundsContext {
     const dx = Math.hypot(rx*c, ry*s), dy = Math.hypot(rx*s, ry*c);
     this.include(this.box(x-dx, y-dy, 2*dx, 2*dy), this.path);
   }
+  // (All of the circle's box counts, whatever part of it is drawn.)
+  arc(x, y, r) { this.ellipse(x, y, r, r); }
   fill() { this.paint(this.path); }
   // The path, wider by half the line on every side, more at pointed corners and square ends.
   stroke() {

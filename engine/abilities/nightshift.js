@@ -40,7 +40,7 @@ const nights = new WeakMap();                          // companion -> { t0, sid
 
 // It, beside him: `laid` 0..1 how much of it stands, `lit` 0..1 its windows, `alpha`.
 function cathedral(me, side) {
-  const dom = { kind: 'cathedral', owner: me, side, laid: 0, lit: 0, alpha: 1, x: () => me.x + side * (me.shapes.normal.bw / 2 + 5 + WIDE / 2) * me.s, draw(now) {
+  const dom = { kind: 'cathedral', redraw: () => me.sleeping && dom.lit === 1 && 'calm', owner: me, side, laid: 0, lit: 0, alpha: 1, x: () => me.x + side * (me.shapes.normal.bw / 2 + 5 + WIDE / 2) * me.s, draw(now) {
     const n = Math.floor(dom.laid * ORDER.length), ctx = env.ctx, s = me.s, X = Math.round(dom.x()), Y = Math.round(me.y), a = ctx.globalAlpha;
     ctx.globalAlpha = a * dom.alpha;
     for (let i = 0; i < n; i++) {
@@ -89,7 +89,7 @@ function work(me, night, now) {
       dom.laid = clamp((at + BLOW) / BUILT, 0, 1);
       const q = ORDER[Math.max(0, Math.floor(dom.laid * ORDER.length) - 1)], X = dom.x() + q[0] * s, Y = me.y + q[1] * s;
       fx.burst(X, Y, s, ['#FFFFFF', '#D9DCE4', '#B4B9C6'], 5, 6, 10, 320);
-      for (let i = 0; i < 3; i++) fx.emit({ kind: 'square', x: me.x + dir * 11 * s, y: me.y - 3 * s, vx: rand(-8, 8) * s, vy: -rand(4, 10) * s, g: 45 * s, life: rand(180, 320), size: 0.5, color: SPARKS[i], fade: 1 });
+      for (let i = 0; i < 3; i++) fx.emit({ kind: 'square', x: me.x + dir * 10 * s, y: me.y - 3 * s, vx: rand(-8, 8) * s, vy: -rand(4, 10) * s, g: 45 * s, life: rand(180, 320), size: 0.5, color: SPARKS[i], fade: 1 });
     }
     return;
   }
@@ -116,7 +116,7 @@ function settle(me) {
 }
 
 export default {
-  label: 'Works the night shift',
+  label: 'Night shift',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;
@@ -131,7 +131,7 @@ export default {
     sleeping(me, now) { const night = nights.get(me); if (night) work(me, night, now); },
     zeds(me) {
       const night = nights.get(me);
-      return night?.z ? { x: me.x + 3 * me.s, y: me.y - (me.sink ? 8 : 15) * me.s } : false;
+      return night?.z ? { x: me.x + 3 * me.s, y: me.y - (me.sink ? 7 : 12) * me.s } : false;
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose, night = nights.get(me), dom = night?.dom, up = night && !me.sink;

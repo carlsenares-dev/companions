@@ -23,7 +23,7 @@ const naps = new WeakMap();       // a napper's sheet and blanket
 function sheetProp(me, nap) {
   const w = 24, px = [];
   for (let c = 0; c < w; c++) { px.push([c - w / 2, -2, Y]); if (c > 0) px.push([c - w / 2 - 1, -1, EDGE]); }
-  return { kind: 'papersheet', owner: me, alpha: 1,
+  return { kind: 'papersheet', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1,
     draw: now => blit(px, me.x, me.y, me.s, now, null),
     drawFront: now => {
       const breathIn = me.sleeping && Math.floor(now / 1800) % 2 === 1;
@@ -55,7 +55,7 @@ const turn = (g, from, to, ms) => animate(ms, g, t => {
 });
 
 export default {
-  label: 'Naps under a sheet of paper',
+  label: 'Paper nap',
   sleep: {
     // Its z's rise from its head, sticking out of the blanket.
     zeds: me => ({ x: me.x + (naps.get(me)?.dir ?? 1) * 8 * me.s, y: me.y - 10 * me.s }),

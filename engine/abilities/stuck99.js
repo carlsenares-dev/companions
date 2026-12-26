@@ -17,7 +17,7 @@ const DARK = '#23304A';
 const digit = ch => glyph(ch).flatMap((row, r) => [...row].flatMap((c, x) => (c === '#' ? [[x - 1, r - 5, DARK]] : [])));
 
 export default {
-  label: 'Gets nine after nine',
+  label: 'More nines',
   async idle(g) {
     const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };
     standHere(me);
@@ -31,7 +31,7 @@ export default {
       await push(g, q, 1500);
       setShape(me, 'normal', 'front');
       Object.assign(p, { eyes: 'up', variant: 'oh', legs: 'stand' });
-      tag = tagProp(me, '99.9%', { from: 4 });
+      tag = tagProp(me, '99.9%', { from: 1 });
       await animate(180, g, t => { tag.k = t; });
       await wait(650, g);
       p.variant = null;

@@ -15,12 +15,12 @@ export async function twistSkull(g, skull, ms = 320) {
   await wait(260, g);
   await animate(ms, g, t => { skull.wide = Math.abs(Math.cos(t * Math.PI)); if (t >= 0.5) skull.back = false; });
   skull.wide = 1; skull.back = false;
-  clack(g.me, skull.x, skull.y + 4 * s, 3);
+  clack(g.me, skull.x, skull.y + 3 * s, 3);
   await wait(120, g);
 }
 
 export default {
-  label: 'Hops over bone by bone',
+  label: 'Bone parade',
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

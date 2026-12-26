@@ -1,0 +1,528 @@
+{
+ "id": "cthulhu",
+ "name": "Cthulhu",
+ "group": "Classics",
+ "kind": "sea monster",
+ "about": "The dreadful Old One from the deep, about as big as a mug. Nobody has told it. It comes up from behind the edge, feelers first, and when it calls, friends drift over in a trance and bow. Then they wake up and pat it on the head. The world would end tonight, but the stars are never quite right.",
+ "body": {
+  "kind": "art",
+  "art": [
+   "..GGGGGGG..",
+   ".hGGGGGGGG.",
+   "hhGGGGGGGGG",
+   "hGGGGGGGGGG",
+   "GddGGGGGddG",
+   "GGGdGGGdGGG",
+   "GGGGGGGGGGG",
+   ".GGGGGGGGG.",
+   "..FBFBFBF..",
+   "..FBFBFBF..",
+   "..FBFBFBF..",
+   ".f.BFBFB.f.",
+   "...BfBfB...",
+   "...BBBBB..."
+  ],
+  "palette": {
+   "G": "#45A07C",
+   "h": "#7FD0A6",
+   "g": "#37866A",
+   "d": "#235A50",
+   "F": "#A3DFB0",
+   "f": "#6DBE93",
+   "B": "#2F7060",
+   "b": "#C3EBC0",
+   "S": "#A3DFB0",
+   "W": "#7A62B8",
+   "w": "#4B3E80"
+  },
+  "main": "G",
+  "eyes": {
+   "style": "pupil",
+   "at": [
+    [1, 5],
+    [8, 5]
+   ],
+   "white": "#FFD24A",
+   "iris": "#5A1420",
+   "color": "#235A50"
+  },
+  "arms": {
+   "style": "block",
+   "row": 9,
+   "at": 2,
+   "width": 2,
+   "length": 3,
+   "sleeve": 0,
+   "color": "#37866A",
+   "hand": "#37866A",
+   "art": [
+    "gg",
+    "gg",
+    "b."
+   ],
+   "rest": 0.25
+  },
+  "legs": {
+   "style": "block",
+   "cols": [3, 6],
+   "width": 2,
+   "length": 1,
+   "color": "#C3EBC0",
+   "foot": "#C3EBC0"
+  },
+  "head": {
+   "cols": [0, 10],
+   "top": 0
+  },
+  "clothesRow": 12,
+  "behind": [
+   [
+    -3,
+    6,
+    [
+     "W....",
+     "WW...",
+     "WWW..",
+     "wWWWW",
+     "..w.w"
+    ]
+   ],
+   [
+    9,
+    6,
+    [
+     "....W",
+     "...WW",
+     "..WWW",
+     "WWWWw",
+     "w.w.."
+    ]
+   ]
+  ],
+  "variants": {
+   "sway": {
+    "art": [
+     "..GGGGGGG..",
+     ".hGGGGGGGG.",
+     "hhGGGGGGGGG",
+     "hGGGGGGGGGG",
+     "GddGGGGGddG",
+     "GGGdGGGdGGG",
+     "GGGGGGGGGGG",
+     ".GGGGGGGGG.",
+     "..FBFBFBF..",
+     "..FBFBFBF..",
+     "..FBFBFBF..",
+     "..fFBBBFf..",
+     "...fBBBf...",
+     "...BBBBB..."
+    ]
+   },
+   "spread": {
+    "behind": [
+     [
+      -5,
+      2,
+      [
+       "W.....",
+       "WW....",
+       "WWW...",
+       "WWWW..",
+       "wWWWW.",
+       ".wWWWW",
+       "..w.WW",
+       "....w."
+      ]
+     ],
+     [
+      10,
+      2,
+      [
+       ".....W",
+       "....WW",
+       "...WWW",
+       "..WWWW",
+       ".WWWWw",
+       "WWWWw.",
+       "WW.w..",
+       ".w...."
+      ]
+     ]
+    ]
+   },
+   "beat": {
+    "behind": [
+     [
+      -4,
+      6,
+      [
+       "......",
+       "......",
+       ".WWWWW",
+       "WWWWWW",
+       "wWWwW.",
+       ".w.w.."
+      ]
+     ],
+     [
+      9,
+      6,
+      [
+       "......",
+       "......",
+       "WWWWW.",
+       "WWWWWW",
+       ".WwWWw",
+       "..w.w."
+      ]
+     ]
+    ]
+   }
+  },
+  "cycle": {
+   "variants": [
+    "",
+    "sway"
+   ],
+   "every": 620
+  },
+  "side": {
+   "art": [
+    "...GGGGGG..",
+    "..hGGGGGGG.",
+    ".hhGGGGGGGG",
+    ".hGGGGGGGGG",
+    ".GGGGGGGddG",
+    ".GGGGGGdGGG",
+    ".gGGGGGGGGG",
+    "..gGGGGGGGG",
+    "...BBFBFBF.",
+    "..BBBFBFBF.",
+    "..BBBFBF.F.",
+    "..BBBFBf..f",
+    "..BBBfB....",
+    "..BBBB....."
+   ],
+   "eyes": [
+    [8, 5]
+   ],
+   "legs": [2, 4],
+   "armRow": 9,
+   "armCol": 3,
+   "head": {
+    "cols": [1, 10],
+    "top": 0
+   },
+   "back": {
+    "col": 2,
+    "rows": [8, 12]
+   },
+   "behind": [
+    [
+     -4,
+     3,
+     [
+      "W.....",
+      "WW....",
+      "WWW...",
+      "wWWW..",
+      ".wWWWW",
+      "..wWWW",
+      "...w.w"
+     ]
+    ]
+   ],
+   "variants": {
+    "sway": {
+     "art": [
+      "...GGGGGG..",
+      "..hGGGGGGG.",
+      ".hhGGGGGGGG",
+      ".hGGGGGGGGG",
+      ".GGGGGGGddG",
+      ".GGGGGGdGGG",
+      ".gGGGGGGGGG",
+      "..gGGGGGGGG",
+      "...BBFBFBF.",
+      "..BBBFBFBF.",
+      "..BBBFBF.F.",
+      "..BBBFBF.f.",
+      "..BBBBf....",
+      "..BBBB....."
+     ]
+    },
+    "spread": {
+     "behind": [
+      [
+       -5,
+       1,
+       [
+        "WW.....",
+        "WWW....",
+        "WWWW...",
+        "wWWWW..",
+        ".wWWWW.",
+        ".w.wWWW",
+        "....w.W"
+       ]
+      ]
+     ]
+    },
+    "beat": {
+     "behind": [
+      [
+       -5,
+       8,
+       [
+        "..WWWWWW",
+        "WWWWWWW.",
+        "wWWWw...",
+        ".w.w...."
+       ]
+      ]
+     ]
+    }
+   }
+  }
+ },
+ "outfits": [
+  "head"
+ ],
+ "moves": {
+  "walk": "oldonetread",
+  "hop": "oldonetread",
+  "travel": [
+   "oldonerise"
+  ],
+  "attack": "oldoneshadow",
+  "sleep": "oldonedream",
+  "idle": [
+   "oldonecall",
+   "oldonestars",
+   "oldonetap"
+  ],
+  "no": [
+   "lean"
+  ],
+  "pace": 0.8
+ },
+ "evil": {
+  "eyes": {
+   "white": "#FF3030"
+  }
+ },
+ "skins": {
+  "white": {
+   "colors": {
+    "h": "#FFFFFF",
+    "g": "#CDD5D0",
+    "d": "#7E8A84",
+    "F": "#FFFFFF",
+    "f": "#DFE5E1",
+    "B": "#A9B4AE"
+   }
+  },
+  "idol": {
+   "label": "Stone idol",
+   "colors": {
+    "G": "#4E5F52",
+    "h": "#7E9180",
+    "g": "#3E4C42",
+    "d": "#222B26",
+    "F": "#8FA08C",
+    "f": "#6C7D6C",
+    "B": "#2E3932",
+    "b": "#C9A84E",
+    "S": "#C9A84E",
+    "W": "#46564B",
+    "w": "#2A342E"
+   },
+   "eyes": {
+    "white": "#E8C766",
+    "iris": "#222B26"
+   },
+   "extra": {
+    "front": [
+     [
+      6,
+      1,
+      [
+       "b"
+      ]
+     ],
+     [
+      3,
+      3,
+      [
+       "b"
+      ]
+     ],
+     [
+      9,
+      2,
+      [
+       "b"
+      ]
+     ],
+     [
+      5,
+      6,
+      [
+       "b"
+      ]
+     ]
+    ],
+    "side": [
+     [
+      5,
+      1,
+      [
+       "b"
+      ]
+     ],
+     [
+      3,
+      4,
+      [
+       "b"
+      ]
+     ],
+     [
+      8,
+      2,
+      [
+       "b"
+      ]
+     ]
+    ]
+   }
+  },
+  "stars": {
+   "label": "Starlit",
+   "colors": {
+    "G": "#3B3A86",
+    "h": "#6C63C4",
+    "g": "#2D2B6B",
+    "d": "#17163F",
+    "F": "#B9A4F5",
+    "f": "#8A74D8",
+    "B": "#24235C",
+    "b": "#FFE9A8",
+    "S": "#FFE9A8",
+    "W": "#C05AA8",
+    "w": "#6E2F76"
+   },
+   "eyes": {
+    "white": "#FFF6D0",
+    "iris": "#6E2F76"
+   },
+   "extra": {
+    "front": [
+     [
+      5,
+      1,
+      [
+       "b"
+      ]
+     ],
+     [
+      8,
+      2,
+      [
+       "F"
+      ]
+     ],
+     [
+      3,
+      3,
+      [
+       "F"
+      ]
+     ],
+     [
+      6,
+      4,
+      [
+       "b"
+      ]
+     ],
+     [
+      2,
+      6,
+      [
+       "b"
+      ]
+     ]
+    ],
+    "side": [
+     [
+      5,
+      1,
+      [
+       "b"
+      ]
+     ],
+     [
+      7,
+      2,
+      [
+       "F"
+      ]
+     ],
+     [
+      3,
+      4,
+      [
+       "F"
+      ]
+     ],
+     [
+      5,
+      5,
+      [
+       "b"
+      ]
+     ]
+    ]
+   },
+   "body": {
+    "aura": [
+     {
+      "area": [-0.3, -0.2, 1.3, 0.9],
+      "every": 380,
+      "colors": [
+       "#FFE9A8",
+       "#B9A4F5",
+       "#FFFFFF"
+      ],
+      "size": [0.4, 0.8],
+      "life": 1100,
+      "rise": 1,
+      "drift": 1,
+      "fade": 0.8
+     }
+    ]
+   }
+  },
+  "reef": {
+   "label": "Coral reef",
+   "colors": {
+    "G": "#F08A7A",
+    "h": "#FFB9A6",
+    "g": "#D86E66",
+    "d": "#8E3A48",
+    "F": "#8FE3DA",
+    "f": "#52BFB8",
+    "B": "#A84A58",
+    "b": "#FFF0D2",
+    "S": "#FFF0D2",
+    "W": "#2FA6B8",
+    "w": "#1C6A86"
+   },
+   "eyes": {
+    "white": "#FFF3C2",
+    "iris": "#1C4A66"
+   }
+  }
+ }
+}

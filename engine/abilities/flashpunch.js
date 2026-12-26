@@ -16,11 +16,11 @@ import { knockFlying } from './knockback.js';
 import { groundOf, shove } from './weapons.js';
 
 export const RAINBOW = ['#FF5D6C', '#FF9A3C', '#FFE14A', '#4FD67A', '#3FB4FF', '#6A7BFF', '#D06BFF'];
-const CLUB = ['.RRR.', 'RxxRR', 'RxRRR', 'RRRRr', '.rrr.'];
+const CLUB = ['.RRR.', 'RxxRR', 'RxRRR', '.RRr.'];
 const FLASH = 640;                            // how long the flash and its ring are there, ms
 
 // Where the club sits, side-on.
-export const shoulder = me => ({ x: me.x + me.face * 7 * me.s, y: me.y - me.jump - 7 * me.s });
+export const shoulder = me => ({ x: me.x + me.face * 5 * me.s, y: me.y - me.jump - 4 * me.s });
 
 // The flash at x, y: white, a star, and a ring in all colors running out. `size` 1 is a proper one.
 export function flash(me, x, y, size = 1) {
@@ -84,14 +84,14 @@ export async function strike(g, at, size = 1) {
 }
 
 export default {
-  label: 'The quickest punch there is',
+  label: 'Flash punch',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;
     try {
-      if (!mite.foe) await miteTo(g, mite, me.x + (Math.sign(mite.x - me.x) || 1) * 17 * s, 600);
+      if (!mite.foe) await miteTo(g, mite, me.x + (Math.sign(mite.x - me.x) || 1) * 14 * s, 600);
       const dir = Math.sign(mite.x - me.x) || 1;
       turnTo(me, dir);
-      if (Math.abs(mite.x - me.x) > 18 * s) await shove(g, mite.x - dir * 17 * s, 180, easeOut);
+      if (Math.abs(mite.x - me.x) > 15 * s) await shove(g, mite.x - dir * 14 * s, 180, easeOut);
       // Both eyes on it. That's never a good sign.
       p.eyes = dir > 0 ? 'right' : 'left';
       await wait(mite.foe ? 160 : 420, g);

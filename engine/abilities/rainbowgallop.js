@@ -4,14 +4,14 @@
 // side, leaning with the slope, legs stretched out and gathered in turn, sparkles streaming off its
 // hooves, and it lands on the spot with a bounce; the rainbow fades away from its start.
 //
-// The rainbow is the Leprechaun's (rainbowProp in rainbowslide.js), in its mane's colors.
+// The rainbow is the Leprechaun's (rainbowProp in rainbowarch.js), in its mane's colors.
 
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, tick, wait, animate } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { rainbowProp, lean } from './rainbowslide.js';
+import { rainbowProp, lean } from './rainbowarch.js';
 import { maneOf } from './hornmagic.js';
 
 const SPEED = 60;               // its pixels per second along the rainbow
@@ -20,12 +20,12 @@ const GLINT = ['#FFFFFF', '#FFF6C8'];
 // Sparkles off its hooves at (x, y) (or the rainbow's leading end).
 function hooves(me, dir, n = 1, x = me.x, y = me.y) {
   const s = me.s;
-  for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-7, 7) * s, y: y - rand(0, 1) * s, vx: -dir * rand(4, 10) * s, vy: rand(-2, 3) * s,
+  for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-5, 5) * s, y: y - rand(0, 1) * s, vx: -dir * rand(4, 10) * s, vy: rand(-2, 3) * s,
     life: rand(300, 520), size: rand(0.35, 0.65), color: pick([...GLINT, ...maneOf(me)]), shrink: true, fade: 0.9 });
 }
 
 export default {
-  label: 'Gallops off along a rainbow',
+  label: 'Rainbow run',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

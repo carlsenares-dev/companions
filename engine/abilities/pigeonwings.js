@@ -30,12 +30,12 @@ export function feather(me, x, y, s = me.s) {
   fx.emit({ kind: 'sprite', art, x, y, vx: rand(-4, 4) * s, vy: rand(4, 7) * s, life: rand(1100, 1700), scale: Math.max(1, Math.round(s * 0.6)), wobble: true, fade: 1 });
 }
 export function feathers(me, n, x = me.x, y = me.y - me.jump) {
-  for (let i = 0; i < n; i++) feather(me, x + rand(-9, 9) * me.s, y - rand(4, 14) * me.s);
+  for (let i = 0; i < n; i++) feather(me, x + rand(-7, 7) * me.s, y - rand(3, 11) * me.s);
 }
 
 // Clap: two short strokes over her back where her wings meet.
 export function clap(me) {
-  const s = me.s, y = me.y - me.jump - 19 * s;
+  const s = me.s, y = me.y - me.jump - 15 * s;
   for (const [dx, dy] of [[-4, -1], [0, -3], [4, -1]]) {
     for (let i = 0; i < 2; i++) fx.emit({ kind: 'square', x: me.x + dx * s * (1 + i * 0.35), y: y + dy * s * (1 + i * 0.5), vx: dx * 2 * s, vy: dy * 2 * s, life: 220, size: 0.55, color: '#FFFFFF', fade: 0.9 });
   }
@@ -45,7 +45,7 @@ export function clap(me) {
 export const headroom = (me, most) => clamp(me.y - (ceiling() ?? 0) - (me.shapes.normal.bh + me.shapes.normal.leg + 5) * me.s, 0, most * me.s);
 
 export default {
-  label: 'Flies, her wings clapping',
+  label: 'Claps wings',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);
@@ -61,7 +61,7 @@ export default {
     fx.burst(x0, y0, s0, DUST, 6, 7, 0, 320);
     try {
       // Up over the higher end, and down in a long curve.
-      const peak = () => Math.max(Math.min(y0, end.y) - clamp(dist * 0.14, 6 * s0, 22 * s0), (ceiling() ?? 0) + 24 * s0);
+      const peak = () => Math.max(Math.min(y0, end.y) - clamp(dist * 0.14, 6 * s0, 22 * s0), (ceiling() ?? 0) + 20 * s0);
       me.rotAround = 'center';
       p.legs = 'none';
       await animate(clamp(dist / (46 * s0), 0.6, 4.2) * (me.hurry ? 600 : 1000), g, t => {

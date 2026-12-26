@@ -19,7 +19,7 @@ const LONG = 46;                 // how many steps it drifts for at most
 const W = 2, H = 1;              // the tiny tile, in its pixels
 
 export default {
-  label: 'Has a screen saver of its own',
+  label: 'Dark screen',
   async idle(g) {
     const me = g.me, p = me.pose, glass = me.design.body.glass;
     if (!glass || !me.anchor) return;
@@ -73,7 +73,7 @@ export default {
       p.eyes = 'closed'; await wait(350, g);
     }
     p.eyes = 'center';
-    fx.star(me.x + 7 * me.s, me.y - 11 * me.s, 350);
+    fx.star(me.x + 5 * me.s, me.y - 9 * me.s, 350);
     await wait(300, g);
   },
 };
