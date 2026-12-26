@@ -26,11 +26,11 @@ import { blit } from '../pixels.js';
 import { hexToRgb, blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { weaponOf, holdAt, carryAngle, fist, gripAngle, along, itemPx, reachOf } from './weapons.js';
-import { waterOf, ripple, drops } from './water.js';
+import { waterOf, ripple, drops, pool, splash } from './water.js';
 import { letterColor } from './fire.js';
 import { BANDS } from './rainbowarch.js';
 import { slam } from './warleap.js';
-import { inStep, holds, clash } from './godsclash.js';
+import { before, flies, clash } from './godsclash.js';
 
 const RAISED = 2.4, DOWN = 0.75, POINT = 1.2;      // the arm raised high, with the trident on the ground, and pointing at the foe (radians out from hanging)
 const STANDS = 0.18;                               // where the wave stands before it breaks loose (of the screen's width)
@@ -120,7 +120,8 @@ const slope = v => (v >= 1 ? 0 : v < 0.08 ? 1 : Math.cos(((v - 0.08) / 0.92) * M
 // The sea, coming from the left (dir 1) or the right: a prop that is all there is to see of it. What the move
 // changes as it goes: dark (0..1, how dark the sky), film (how high the water stands on the floor) and reach
 // (how far along), front (where the wave's face is), high (0..1), curl (0..1), surf (0..1: the white water in
-// front of everyone), calm (0..1: how wide it parts around him), fish, horses, crowns, bow (0..1: the rainbow).
+// front of everyone), calm (0..1: how wide it parts around him), fish, horses, crowns, bow (0..1: the rainbow). Without a wave a
+// horse comes out of its `source` ({ a, z }).
 function theSea(me, dir) {
   const { W, H } = env, u = Math.max(2, Math.round(Math.min(H / 90, W / 110))), cols = Math.ceil(W / u), rows = Math.ceil(H / u);
   const water = waterOf(me), herd = herdPictures(me, water, u), body = water.map((c, i) => dot(c, [242, 226, 206, 196, 192][i])), t0 = clockNow();
@@ -131,7 +132,7 @@ function theSea(me, dir) {
     return { canvas, ctx, image, dots: new Uint32Array(image.data.buffer) };
   };
   const back = picturesOf(), front = picturesOf(), bow = picturesOf(), ground = () => (H - floorY()) / u;
-  const sea = { kind: 'sea', owner: me, alpha: 1, u, cols, rows, water, dark: 0, film: 0, reach: cols, front: -30, high: 0, curl: 0, surf: 0, calm: 0, fish: [], horses: [], crowns: [], bow: 0, shook: -Infinity, shade: 1 };
+  const sea = { kind: 'sea', owner: me, alpha: 1, u, cols, rows, water, dark: 0, film: 0, reach: cols, front: -30, high: 0, curl: 0, surf: 0, calm: 0, fish: [], horses: [], crowns: [], bow: 0, shook: -Infinity, source: null };
   sea.along = x => (dir > 0 ? x : W - x) / u;
   sea.up = y => (H - y) / u;
   sea.at = (a, z) => ({ x: dir > 0 ? a * u : W - a * u, y: H - z * u });
@@ -202,10 +203,10 @@ function theSea(me, dir) {
   // The water a horse trails, narrow in the wave and as wide as the horse where it begins, foam running along it.
   function trail(dots, h, t) {
     if (h.out < 0.35) return;
-    const to = h.a - 12, from = Math.min(to - 20, face(h.z) - 6), low = Math.min(h.z, tall() * 0.8), n = Math.ceil((to - from) / 3);
+    const { source } = sea, to = h.a - 12 * (h.size ?? 1), from = source ? Math.min(to, source.a) : Math.min(to - 20, face(h.z) - 6), low = source ? source.z : Math.min(h.z, tall() * 0.8), n = Math.ceil((to - from) / 3);
     for (let i = 0; i <= n; i++) {
       const k = i / n;
-      blob(dots, lerp(from, to, k), lerp(low, h.z + 1, easeInOut(k)) + 3 * Math.sin(Math.PI * k), lerp(3, 9.5, k ** 0.6), (y, a, z) => {
+      blob(dots, lerp(from, to, k), lerp(low, h.z + 1, easeInOut(k)) + 3 * Math.sin(Math.PI * k), lerp(3, 9.5, k ** 0.6) * (h.size ?? 1), (y, a, z) => {
         const m = Math.sin((z - h.z) * 0.8 + 1.4 * Math.sin(a * 0.16 - t * 7));
         return y > 0.8 || m > 0.55 ? 0 : m > -0.5 ? 1 : 2;
       });
@@ -259,6 +260,7 @@ function theSea(me, dir) {
     };
     const whole = () => {
       ctx.save(); ctx.translate(h.a * u, H - h.z * u); ctx.rotate(h.pitch);
+      if (h.size) ctx.scale(h.size, h.size);
       leg(FAR, h.phase + 2.3, it.far);
       it.body(ctx);
       CREST.forEach(([c, r, steep], i) => { ctx.save(); at([c, r]); ctx.rotate(steep + 0.17 * Math.sin(now / 120 - i * 0.9 + h.phase * 0.5)); it.lock(ctx); ctx.restore(); });
@@ -272,7 +274,7 @@ function theSea(me, dir) {
       side(-W, line, top, 0.95 * sea.high, () => { ctx.translate(h.a * u, H - h.z * u); ctx.rotate(h.pitch); at(EYE); ctx.fillStyle = water[0]; ctx.fillRect(0, 0, 2 * u, 2 * u); });
       side(line, 3 * W, -H, 1, whole);
     } else whole();
-    if (h.out > 0.35) for (const [back, up, k] of [[17, 8, 0], [14, -8, 2.2]]) {
+    if (h.out > 0.35 && !h.size) for (const [back, up, k] of [[17, 8, 0], [14, -8, 2.2]]) {
       ctx.save(); ctx.translate((h.a - back + Math.sin(now / 90 + k)) * u, H - (h.z + up) * u + Math.cos(now / 110 + k) * u); foam(ctx); ctx.restore();
     }
   }
@@ -299,7 +301,7 @@ function theSea(me, dir) {
     for (const p of sea.crowns) crown(back.dots, p, now, false);
     back.ctx.putImageData(back.image, 0, 0);
     const { ctx } = env, a = ctx.globalAlpha;
-    if (sea.dark > 0) { ctx.globalAlpha = a * 0.24 * sea.shade * sea.dark; ctx.fillStyle = water[4]; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = a; }
+    if (sea.dark > 0) { ctx.globalAlpha = a * 0.24 * sea.dark; ctx.fillStyle = water[4]; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = a; }
     show(c => {
       if (sea.bow > 0.01) { c.globalAlpha = a * 0.5 * sea.bow; enlarged(c, bow); c.globalAlpha = a; }
       enlarged(c, back);
@@ -336,138 +338,206 @@ function theSea(me, dir) {
 const FISH = ['..aaa.t', 'aKbbbtt', '..aaa.t'];
 const SCALES = [{ a: '#FF8A4C', b: '#FFD0A6', t: '#E0602A', K: '#18181D' }, { a: '#F4C02E', b: '#FFF1A6', t: '#B5800F', K: '#18181D' }, { a: '#8FB3D1', b: '#DCE8F3', t: '#6E94B5', K: '#18181D' }];
 
+// A horse that falls to foam where it is, as it's thrown that way (squares a second): of every few squares of it one drops.
+function foams(sea, h, out, up, n = 70) {
+  const cells = [], k = h.size ?? 1;
+  BODY.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') cells.push([(c - MID[0]) * k, (MID[1] - r) * k]); }));
+  for (let i = 0; i < n; i++) { const [a, z] = pick(cells); sea.spray(h.a + a, h.z + z, 1, out * rand(0.3, 1), up, 1); }
+}
+// What is left of the sea on the ground at (x, y): a puddle that runs out and dries up again.
+const DRIES = 1900;
+function puddle(me, x, y, water, wide) {
+  const t0 = clockNow(), it = pool(me, x, y, water, { r: 0 }), { draw } = it;
+  it.draw = now => { const t = (now - t0) / DRIES; if (t >= 1) { props.delete(it); return; } it.r = wide * easeOut(Math.min(1, t * 4)) * Math.sqrt(1 - t * t); draw(now); };
+  return it;
+}
+
+// All of it. `hold`: the first one of these foes is another god, whose own big attack goes through this one before it lands (godsclash.js). The sea
+// comes from behind him then.
+async function whitehorses(g, targets, strike, hold = null) {
+  const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon));
+  const foes = targets.filter(Boolean), foe = foes[0] ?? { x: env.W - me.x, y: me.y }, struck = new Set();
+  const way = Math.sign(foe.x - me.x) || me.face || 1, holds = (out, angle) => holdAt(me, out, angle);
+  const sea = theSea(me, hold ? way : foe.x > env.W / 2 ? 1 : -1), { cols, rows, water, along: far } = sea;   // (from the side further away from the foe)
+  // It hits one: the sea goes up there, over the first of them as high as the screen.
+  let leader = null;
+  const hit = (o, first) => {
+    if (struck.has(o)) return;
+    struck.add(o);
+    const a = far(o.x), z = Math.max(0, sea.up(o.y)), high = first ? Math.max(rows - z + 3, rows * 0.55) : Math.min(rows - z, rows * 0.5), n = first ? 9 : 7;
+    sea.crowns.push({ a, z, high, wide: first ? 44 : 16, behind: first && leader.kick > 0.5, ms: first ? 1100 : 850, t0: clockNow(),
+      jets: Array.from({ length: n }, (_, i) => { const k = lerp(-1, 1, i / (n - 1)) + rand(-0.06, 0.06); return { k, up: high * (1.1 - 0.5 * Math.abs(k)) * rand(0.85, 1), r: first ? 8 : 3.4 }; }) });
+    sea.spray(a, z + 4, first ? 46 : 12, 0, first ? 62 : 40, 6);
+    if (first) sea.shook = clockNow();
+    slam(me, o.x, o.y, first ? 1.9 : 1);
+    ripple(me, o.x, o.y, water, first ? 44 : 18);
+    if (foes.includes(o)) strike(o);
+  };
+  // Gold glinting in the water over him.
+  const gold = letterColor(me, 'G') || '#F4C02E', glint = o => fx.star(o.x + rand(-40, 40) * sea.u, o.y - rand(0.1, 0.8) * env.H, 480, { color: gold, core: '#FFFFFF', unit: Math.max(1, Math.round(sea.u / 3)) });
+  const passes = () => { for (const o of foes) if (o !== foe && far(o.x) < sea.front + 9) hit(o); };
+  const place = h => { h.a = sea.front + (h.out < LOOM ? lerp(-INSIDE, h.looms, h.out / LOOM) : lerp(h.looms, h.ahead, (h.out - LOOM) / (1 - LOOM))); };
+  setShape(me, 'side', 'side', way);
+  try {
+    await wait(160, g);
+    // He raises his trident, and the sea comes up along the whole floor.
+    Object.assign(p, { grip: weapon, eyes: 'up' });
+    await animate(950, g, t => {
+      const k = easeInOut(Math.min(1, t * 1.8));
+      holds(lerp(0, RAISED, k), lerp(a0, 0.12, k));
+      sea.film = 3.4 * easeOut(t); sea.dark = 0.4 * t;
+      p.tail = 0.5 * t;
+      if (Math.random() < 0.5) { const q = along(me, fist(me), gripAngle(me), reach); drops(me, q.x, q.y, water, { n: 1, speed: 12 }); }
+      if (Math.random() < 0.4) sea.spray(rand(0, cols), sea.ground() + 3, 1, 0, 14, 1);
+    });
+    // Down into the ground with it...
+    await animate(150, g, t => holds(lerp(RAISED, DOWN, t * t), lerp(0.12, 0, t)));
+    pulse(me, 'sideSquash');
+    const butt = fist(me);
+    slam(me, butt.x, me.y, 1.3); ripple(me, butt.x, me.y, water, 26);
+    p.eyes = 'center';
+    await wait(120, g);
+    // ...and the water runs off to the side it will come from, and leaves some fish behind.
+    sea.fish = SCALES.concat(SCALES).map((colors, i) => ({ a: cols * (0.24 + 0.125 * i) + rand(-4, 4), beat: rand(330, 460), colors }));
+    await animate(850, g, t => { sea.reach = cols * (1 - easeInOut(t)) + 0.01; sea.film = 3.4 + 2 * t; });
+    // There it stands up, as high as the screen, and the horses come up in it, one after the other.
+    sea.film = 0;
+    sea.horses = [{ looms: 20, ahead: 9, z: rows * 0.54, at: 0.58 }, { looms: -14, ahead: -12, z: rows * 0.62, at: 0.66 }, { looms: 10, ahead: 21, z: 30, at: 0.5, leads: true }]
+      .map(h => ({ ...h, z0: h.z, a: -60, out: 0, pitch: 0, phase: rand(0, 6), pace: 4, rears: 0, lands: 0, kick: 0 }));
+    leader = sea.horses.find(h => h.leads);
+    const stands = hold ? Math.min(cols * STANDS, far(foe.x) - HOOF - 34) : cols * STANDS;
+    await animate(1900, g, t => {
+      const k = easeInOut(Math.min(1, t * 1.6)), now = clockNow() / 1000;
+      Object.assign(sea, { high: k, curl: easeInOut(clamp(t * 1.6 - 0.4, 0, 1)), front: lerp(-8, stands, easeOut(t)), dark: lerp(0.4, 1, t), calm: easeOut(t) });
+      for (const h of sea.horses) { h.out = LOOM * easeOut(clamp((t - h.at) / 0.34, 0, 1)); h.pitch = 0.13 * Math.sin(now * 5 + h.z); h.z = h.z0 * Math.min(1, 0.4 + k); place(h); }
+      holds(lerp(DOWN, RAISED, easeInOut(clamp(t * 1.6, 0, 1))), 0.12 * t + Math.sin(t * 60) * 0.03 * t);
+      p.tail = lerp(0.5, 1, t);
+      me.rot = -way * 0.05 * t;
+      if (Math.random() < 0.5 * t) fx.emit({ kind: 'square', x: rand(0, env.W), y: floorY() - s, vy: -rand(6, 16) * s, g: 60 * s, life: 340, size: rand(0.4, 0.8), color: pick(water.slice(0, 3)), fade: 1 });   // the ground trembles
+    });
+    p.eyes = 'wide';
+    const tip = along(me, fist(me), gripAngle(me), reach);
+    fx.star(tip.x, tip.y, 420);
+    await animate(260, g, () => { for (const h of sea.horses) h.pitch = 0.13 * Math.sin(clockNow() / 200 + h.z) - 0.08; });
+    // Down it comes, at his foe, and the wave breaks loose: the leader leaps...
+    const aim = clamp(Math.atan2((foe.x - me.x) * way, me.y - foe.y), 0.35, 2.4);
+    await animate(120, g, t => { holds(lerp(RAISED, POINT, t * t), lerp(0.12, aim, t * t)); me.rot = way * lerp(-0.05, 0.07, t); });
+    const gallop = pace => { for (const h of sea.horses) { h.pace = pace; h.pitch = 0.09 * Math.cos(h.phase); if (h !== leader) h.z = h.z0 + 1.6 * Math.sin(h.phase); } };
+    const from = { front: sea.front, a: leader.a, z: leader.z, out: sea.horses.map(h => h.out) }, down = () => {
+      const up = sea.up(foe.y), top = rows - 22, kick = clamp((up + STAND - top) / 18, 0, 1);
+      return { a: far(foe.x) - lerp(HOOF, 27, kick), z: Math.min(up + lerp(STAND, 5, kick), top), kick };
+    };
+    const leap = clamp((down().a - from.a) / (cols * 0.75), 0.64, 1.1) * 1000;
+    await animate(leap, g, t => {
+      const k = t * (0.55 + 0.45 * t), to = down();
+      sea.front = lerp(from.front, Math.max(from.front + 3, to.a - 26), k);
+      sea.surf = Math.min(1, t * 2);
+      sea.horses.forEach((h, i) => { h.pace = 12; h.out = lerp(from.out[i], 1, Math.min(1, t * 1.6)); h.pitch = 0.09 * Math.cos(h.phase); place(h); h.z = h.z0 + 1.6 * Math.sin(h.phase); });
+      Object.assign(leader, { kick: to.kick, a: lerp(from.a, to.a, k), z: Math.min(rows - 20, lerp(from.z, to.z, t * t) + 17 * Math.sin(Math.PI * t)), rears: clamp(t * 3, 0, 1), lands: clamp((t - 0.76) / 0.22, 0, 1),
+        pitch: t < 0.55 ? -0.4 * Math.sin((t / 0.55) * Math.PI / 2) : lerp(-0.4, lerp(0.3, -0.12, to.kick), (t - 0.55) / 0.45) });
+      if (Math.random() < 0.8) sea.spray(leader.a - 8, leader.z - 10, 1, 20, 6, 6);
+      passes();
+    });
+    // Another god's attack goes through it: the wave falls together, the horses are foam, and what is left is a puddle.
+    if (hold) {
+      const { a, z } = leader, hoof = () => sea.at(leader.a + HOOF, leader.z - STAND);
+      await hold.until(g, hoof, () => {
+        for (const h of sea.horses) foams(sea, h, 26, 30);
+        const top = sea.high * (rows - 4);
+        for (let i = 0; i < 110; i++) sea.spray(sea.front - rand(0, 34), rand(0.05, 1) * top, 1, 16, 10, 2);
+        props.delete(sea);
+        hold.leaves(puddle(me, lerp(me.x, foe.x, 0.62), me.y, water, 26));
+      }, () => {
+        gallop(9);
+        Object.assign(leader, { a, z, rears: 0.55 + 0.2 * Math.sin(clockNow() / 90), lands: 0.45 + 0.12 * Math.sin(clockNow() / 80), pitch: 0.1 + 0.03 * Math.sin(clockNow() / 110) });
+      });
+      const t0 = clockNow();
+      p.eyes = 'wide';
+      await hold.struck(g, () => { const t = Math.min(1, (clockNow() - t0) / 220); me.rot = -way * 0.1 * t; holds(lerp(POINT, 0.4, t), lerp(aim, a0, t)); });
+      return;
+    }
+    // ...and comes down on him. For a moment everything holds its breath.
+    hit(foe, true);
+    p.tail = 1.3;
+    await animate(190, g, () => { if (Math.random() < 0.6) glint(foe); });
+    // On runs the wave over everything, to the other side and off the screen.
+    const lands = { front: sea.front, ahead: leader.a - sea.front, z: leader.z, pitch: leader.pitch }, off = cols + LIP + 14;
+    await animate((off - lands.front) / (cols * 0.62) * 1000, g, t => {
+      const k = clamp(t * 3, 0, 1);
+      if (t < 0.4 && Math.random() < 0.4) glint(foe);
+      sea.front = lerp(lands.front, off, t); sea.high = lerp(1, 0.82, t); sea.film = 8 * k; sea.reach = sea.front;
+      sea.horses.forEach(h => { if (h === leader) Object.assign(h, { rears: 0, lands: 1 - k, ahead: lerp(lands.ahead, 14, k), pitch: lerp(lands.pitch, 0, k) + 0.09 * Math.cos(h.phase) * k, z: lerp(lands.z, sea.ground() + STAND, easeOut(k)) + 1.6 * Math.sin(h.phase) * k }); else { h.pitch = 0.09 * Math.cos(h.phase); h.z = h.z0 + 1.6 * Math.sin(h.phase); } place(h); });
+      p.tail = 1.1 + 0.2 * Math.sin(clockNow() / 90);
+      passes();
+    });
+    for (const o of foes) hit(o);                             // (whoever got out of its way in the meantime)
+    // It sinks, the water runs off, and in the spray there's a rainbow.
+    sea.horses = [];
+    const high = sea.high, end = sea.front;
+    await animate(620, g, t => { Object.assign(sea, { front: end + 30 * t, high: high * (1 - easeInOut(t)), surf: 1 - t, dark: 1 - t, reach: cols, bow: me.evil ? 0 : easeOut(t) }); me.rot = way * 0.07 * (1 - t); p.tail = lerp(1.1, 0.2, t); });
+    p.eyes = 'closed';
+    const lowest = -sea.ground() - 1;
+    await animate(1100, g, t => {
+      sea.film = lerp(8, lowest, easeInOut(Math.min(1, t * 1.25))); sea.calm = 1 - t; sea.bow = me.evil ? 0 : Math.min(1, (1 - t) * 2.2);
+      holds(lerp(POINT, 0, easeInOut(t)), lerp(aim, a0, easeInOut(t)));
+      if (Math.random() < 0.3) { const k = rand(0.15, 0.85) * Math.PI, r = Math.min(rows * 0.95, cols * 0.55), q = sea.at(cols / 2 + r * Math.cos(k), r * Math.sin(k) - rows * 0.12); fx.star(q.x, q.y, 500, { unit: Math.max(1, Math.round(sea.u / 2)) }); }
+    });
+  } finally {
+    props.delete(sea);
+    Object.assign(p, { grip: null, wrist: 0, armR: 'side', tail: 0, eyes: 'center' });
+    me.rot = 0;
+  }
+  setShape(me, 'normal', 'front');
+  pulse(me, 'stretch');
+  await wait(260, g);
+}
+
+// His own through another god's: the water runs up his trident, and out of it leaps the first of the horses, as large as in the wave.
+async function sendsThrough(g, from, foe, hit) {
+  const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon)), dir = Math.sign(foe.x - me.x) || me.face || 1;
+  const sea = theSea(me, dir), { water, u } = sea, tip = () => along(me, fist(me), gripAngle(me), reach);
+  const horse = { a: 0, z: 0, out: 1, size: 0.2, pitch: -0.2, phase: 1, pace: 15, rears: 0.3, lands: 0, kick: 0, leads: true }, large = clamp(Math.abs(foe.x - me.x) / (46 * u), 0.5, 1);
+  Object.assign(sea, { kind: 'horse', film: -Infinity, calm: 0 });
+  setShape(me, 'side', 'side', dir);
+  try {
+    Object.assign(p, { grip: weapon, eyes: 'wide' });
+    const ready = k => {
+      holdAt(me, lerp(0, -0.9, k), lerp(a0, 1.25, k));
+      me.rot = -dir * 0.14 * k; p.tail = 0.6 * k;
+      const q = tip();
+      drops(me, q.x, q.y, water, { n: 1, speed: 6 + 8 * k, life: 420 });
+      if (Math.random() < 0.6) { const b = along(me, fist(me), gripAngle(me), rand(0, reach)); fx.emit({ kind: 'square', x: b.x, y: b.y, vx: rand(-3, 3) * s, vy: -rand(3, 10) * s, life: 300, size: rand(0.6, 1.1), color: pick(water.slice(0, 3)), shrink: true, fade: 1 }); }
+    };
+    await animate(420, g, t => ready(easeOut(t)));
+    await from.comes(g, () => ready(1));
+    await animate(100, g, t => { holdAt(me, lerp(-0.9, 1.35, t * t), lerp(1.25, Math.PI / 2, t)); me.rot = dir * lerp(-0.14, 0.14, t); });
+    const start = tip();
+    sea.source = { a: sea.along(start.x), z: sea.up(start.y) };
+    await flies(g, start, from, foe, ({ x, y, way, t }) => {
+      // (Its hooves are what goes ahead: they strike as it comes there, and stretch out in between.)
+      const size = horse.size = large * lerp(0.2, 1, easeOut(Math.min(1, t))), lands = t < 1 ? t : t < 1.35 ? 1 - (t - 1) / 0.35 : clamp((t - 1.72) / 0.24, 0, 1);
+      Object.assign(horse, { a: sea.along(x) - HOOF * size, z: sea.up(y) + STAND * size, lands, rears: 0.85, pitch: clamp(way[1] * 0.45, -0.35, 0.4) });
+      sea.horses = [horse]; sea.head = { x, y };
+      sea.spray(horse.a - 8, horse.z - 8, 1, 14, 6, 6);
+    }, (at, way) => {
+      hit(at, way);
+      splash(me, foe.x, foe.y - foe.jump, water, 3);
+      slam(me, foe.x, foe.y, 1);
+      foams(sea, horse, 22, 26, 90);
+      props.delete(sea);
+    });
+    await animate(420, g, t => { me.rot = dir * 0.14 * (1 - t); holdAt(me, lerp(1.35, 0, easeInOut(t)), lerp(Math.PI / 2, a0, easeInOut(t))); p.tail = 0.6 * (1 - t); });
+  } finally {
+    props.delete(sea);
+    Object.assign(p, { grip: null, wrist: 0, armR: 'side', tail: 0, eyes: 'center' });
+    me.rot = 0;
+  }
+}
+
 export default {
   label: 'White horses',
-  meets: { lands: 5220, colors: waterOf, piece: ['..0..', '..0..', '.010.', '01110', '01120', '.120.'], clash },
-  async ultra(g, targets, strike) {
-    const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon));
-    const foes = targets.filter(Boolean), foe = foes[0] ?? { x: env.W - me.x, y: me.y }, struck = new Set();
-    const way = Math.sign(foe.x - me.x) || me.face || 1, hold = (out, angle) => holdAt(me, out, angle);
-    const { meeting } = foe;                       // (another god's big attack, coming the other way: godsclash.js. The sea comes from behind him then)
-    const sea = theSea(me, meeting ? way : foe.x > env.W / 2 ? 1 : -1), { cols, rows, water, along: far } = sea;   // (from the side further away from the foe)
-    // It hits one: the sea goes up there, over the first of them as high as the screen.
-    let leader = null;
-    if (meeting) sea.shade = 0.5;
-    const hit = (o, first) => {
-      if (struck.has(o)) return;
-      struck.add(o);
-      const a = far(o.x), z = Math.max(0, sea.up(o.y)), high = first ? Math.max(rows - z + 3, rows * 0.55) : Math.min(rows - z, rows * 0.5), n = first ? 9 : 7;
-      sea.crowns.push({ a, z, high, wide: first ? 44 : 16, behind: first && leader.kick > 0.5, ms: first ? 1100 : 850, t0: clockNow(),
-        jets: Array.from({ length: n }, (_, i) => { const k = lerp(-1, 1, i / (n - 1)) + rand(-0.06, 0.06); return { k, up: high * (1.1 - 0.5 * Math.abs(k)) * rand(0.85, 1), r: first ? 8 : 3.4 }; }) });
-      sea.spray(a, z + 4, first ? 46 : 12, 0, first ? 62 : 40, 6);
-      if (first) sea.shook = clockNow();
-      slam(me, o.x, o.y, first ? 1.9 : 1);
-      ripple(me, o.x, o.y, water, first ? 44 : 18);
-      if (foes.includes(o)) strike(o);
-    };
-    // Gold glinting in the water over him.
-    const gold = letterColor(me, 'G') || '#F4C02E', glint = o => fx.star(o.x + rand(-40, 40) * sea.u, o.y - rand(0.1, 0.8) * env.H, 480, { color: gold, core: '#FFFFFF', unit: Math.max(1, Math.round(sea.u / 3)) });
-    const passes = () => { for (const o of foes) if (o !== foe && far(o.x) < sea.front + 9) hit(o); };
-    const place = h => { h.a = sea.front + (h.out < LOOM ? lerp(-INSIDE, h.looms, h.out / LOOM) : lerp(h.looms, h.ahead, (h.out - LOOM) / (1 - LOOM))); };
-    setShape(me, 'side', 'side', way);
-    try {
-      await wait(160, g);
-      // He raises his trident, and the sea comes up along the whole floor.
-      Object.assign(p, { grip: weapon, eyes: 'up' });
-      await animate(950, g, t => {
-        const k = easeInOut(Math.min(1, t * 1.8));
-        hold(lerp(0, RAISED, k), lerp(a0, 0.12, k));
-        sea.film = 3.4 * easeOut(t); sea.dark = 0.4 * t;
-        p.tail = 0.5 * t;
-        if (Math.random() < 0.5) { const q = along(me, fist(me), gripAngle(me), reach); drops(me, q.x, q.y, water, { n: 1, speed: 12 }); }
-        if (Math.random() < 0.4) sea.spray(rand(0, cols), sea.ground() + 3, 1, 0, 14, 1);
-      });
-      // Down into the ground with it...
-      await animate(150, g, t => hold(lerp(RAISED, DOWN, t * t), lerp(0.12, 0, t)));
-      pulse(me, 'sideSquash');
-      const butt = fist(me);
-      slam(me, butt.x, me.y, 1.3); ripple(me, butt.x, me.y, water, 26);
-      p.eyes = 'center';
-      await wait(120, g);
-      // ...and the water runs off to the side it will come from, and leaves some fish behind.
-      sea.fish = SCALES.concat(SCALES).map((colors, i) => ({ a: cols * (0.24 + 0.125 * i) + rand(-4, 4), beat: rand(330, 460), colors }));
-      await animate(850, g, t => { sea.reach = cols * (1 - easeInOut(t)) + 0.01; sea.film = 3.4 + 2 * t; });
-      // There it stands up, as high as the screen, and the horses come up in it, one after the other.
-      sea.film = 0;
-      sea.horses = [{ looms: 20, ahead: 9, z: rows * 0.54, at: 0.58 }, { looms: -14, ahead: -12, z: rows * 0.62, at: 0.66 }, { looms: 10, ahead: 21, z: 30, at: 0.5, leads: true }]
-        .map(h => ({ ...h, z0: h.z, a: -60, out: 0, pitch: 0, phase: rand(0, 6), pace: 4, rears: 0, lands: 0, kick: 0 }));
-      leader = sea.horses.find(h => h.leads);
-      const stands = meeting ? Math.min(cols * STANDS, far(foe.x) - HOOF - 34) : cols * STANDS;
-      await animate(1900, g, t => {
-        const k = easeInOut(Math.min(1, t * 1.6)), now = clockNow() / 1000;
-        Object.assign(sea, { high: k, curl: easeInOut(clamp(t * 1.6 - 0.4, 0, 1)), front: lerp(-8, stands, easeOut(t)), dark: lerp(0.4, 1, t), calm: easeOut(t) });
-        for (const h of sea.horses) { h.out = LOOM * easeOut(clamp((t - h.at) / 0.34, 0, 1)); h.pitch = 0.13 * Math.sin(now * 5 + h.z); h.z = h.z0 * Math.min(1, 0.4 + k); place(h); }
-        hold(lerp(DOWN, RAISED, easeInOut(clamp(t * 1.6, 0, 1))), 0.12 * t + Math.sin(t * 60) * 0.03 * t);
-        p.tail = lerp(0.5, 1, t);
-        me.rot = -way * 0.05 * t;
-        if (Math.random() < 0.5 * t) fx.emit({ kind: 'square', x: rand(0, env.W), y: floorY() - s, vy: -rand(6, 16) * s, g: 60 * s, life: 340, size: rand(0.4, 0.8), color: pick(water.slice(0, 3)), fade: 1 });   // the ground trembles
-      });
-      p.eyes = 'wide';
-      const tip = along(me, fist(me), gripAngle(me), reach);
-      fx.star(tip.x, tip.y, 420);
-      await animate(260, g, () => { for (const h of sea.horses) h.pitch = 0.13 * Math.sin(clockNow() / 200 + h.z) - 0.08; });
-      // Down it comes, at his foe, and the wave breaks loose: the leader leaps...
-      const aim = clamp(Math.atan2((foe.x - me.x) * way, me.y - foe.y), 0.35, 2.4);
-      await animate(120, g, t => { hold(lerp(RAISED, POINT, t * t), lerp(0.12, aim, t * t)); me.rot = way * lerp(-0.05, 0.07, t); });
-      const gallop = pace => { for (const h of sea.horses) { h.pace = pace; h.pitch = 0.09 * Math.cos(h.phase); if (h !== leader) h.z = h.z0 + 1.6 * Math.sin(h.phase); } };
-      const from = { front: sea.front, a: leader.a, z: leader.z, out: sea.horses.map(h => h.out) }, down = () => {
-        const up = sea.up(foe.y), top = rows - 22, kick = clamp((up + STAND - top) / 18, 0, 1);
-        return { a: far(foe.x) - lerp(HOOF, 27, kick), z: Math.min(up + lerp(STAND, 5, kick), top), kick };
-      };
-      const leap = clamp((down().a - from.a) / (cols * 0.75), 0.64, 1.1) * 1000;
-      await animate(meeting ? await inStep(foe, leap, g, () => gallop(4)) : leap, g, t => {
-        const k = t * (0.55 + 0.45 * t), to = down();
-        sea.front = lerp(from.front, Math.max(from.front + 3, to.a - 26), k);
-        sea.surf = Math.min(1, t * 2);
-        sea.horses.forEach((h, i) => { h.pace = 12; h.out = lerp(from.out[i], 1, Math.min(1, t * 1.6)); h.pitch = 0.09 * Math.cos(h.phase); place(h); h.z = h.z0 + 1.6 * Math.sin(h.phase); });
-        Object.assign(leader, { kick: to.kick, a: lerp(from.a, to.a, k), z: Math.min(rows - 20, lerp(from.z, to.z, t * t) + 17 * Math.sin(Math.PI * t)), rears: clamp(t * 3, 0, 1), lands: clamp((t - 0.76) / 0.22, 0, 1),
-          pitch: t < 0.55 ? -0.4 * Math.sin((t / 0.55) * Math.PI / 2) : lerp(-0.4, lerp(0.3, -0.12, to.kick), (t - 0.55) / 0.45) });
-        if (Math.random() < 0.8) sea.spray(leader.a - 8, leader.z - 10, 1, 20, 6, 6);
-        passes();
-      });
-      // Against another god they strike at what comes from there, and gallop on against it.
-      if (meeting) {
-        const { a, z } = leader;
-        strike(foe);
-        await holds(g, () => {
-          gallop(15);
-          Object.assign(leader, { a: a + 1.5 * Math.sin(clockNow() / 60), z: z + 1.6 * Math.sin(clockNow() / 85), lands: 0.6 + 0.4 * Math.sin(clockNow() / 70), rears: 0.4 });
-          sea.spray(far(foe.x) - 2, sea.up(foe.y), 2, -14, 34, 6);
-        });
-      }
-      // ...and comes down on him. For a moment everything holds its breath.
-      hit(foe, true);
-      p.tail = 1.3;
-      await animate(190, g, () => { if (Math.random() < 0.6) glint(foe); });
-      // On runs the wave over everything, to the other side and off the screen.
-      const lands = { front: sea.front, ahead: leader.a - sea.front, z: leader.z, pitch: leader.pitch }, off = cols + LIP + 14;
-      await animate((off - lands.front) / (cols * 0.62) * 1000, g, t => {
-        const k = clamp(t * 3, 0, 1);
-        if (t < 0.4 && Math.random() < 0.4) glint(foe);
-        sea.front = lerp(lands.front, off, t); sea.high = lerp(1, 0.82, t); sea.film = 8 * k; sea.reach = sea.front;
-        sea.horses.forEach(h => { if (h === leader) Object.assign(h, { rears: 0, lands: 1 - k, ahead: lerp(lands.ahead, 14, k), pitch: lerp(lands.pitch, 0, k) + 0.09 * Math.cos(h.phase) * k, z: lerp(lands.z, sea.ground() + STAND, easeOut(k)) + 1.6 * Math.sin(h.phase) * k }); else { h.pitch = 0.09 * Math.cos(h.phase); h.z = h.z0 + 1.6 * Math.sin(h.phase); } place(h); });
-        p.tail = 1.1 + 0.2 * Math.sin(clockNow() / 90);
-        passes();
-      });
-      for (const o of foes) hit(o);                             // (whoever got out of its way in the meantime)
-      // It sinks, the water runs off, and in the spray there's a rainbow.
-      sea.horses = [];
-      const high = sea.high, end = sea.front;
-      await animate(620, g, t => { Object.assign(sea, { front: end + 30 * t, high: high * (1 - easeInOut(t)), surf: 1 - t, dark: 1 - t, reach: cols, bow: me.evil ? 0 : easeOut(t) }); me.rot = way * 0.07 * (1 - t); p.tail = lerp(1.1, 0.2, t); });
-      p.eyes = 'closed';
-      const lowest = -sea.ground() - 1;
-      await animate(1100, g, t => {
-        sea.film = lerp(8, lowest, easeInOut(Math.min(1, t * 1.25))); sea.calm = 1 - t; sea.bow = me.evil ? 0 : Math.min(1, (1 - t) * 2.2);
-        hold(lerp(POINT, 0, easeInOut(t)), lerp(aim, a0, easeInOut(t)));
-        if (Math.random() < 0.3) { const k = rand(0.15, 0.85) * Math.PI, r = Math.min(rows * 0.95, cols * 0.55), q = sea.at(cols / 2 + r * Math.cos(k), r * Math.sin(k) - rows * 0.12); fx.star(q.x, q.y, 500, { unit: Math.max(1, Math.round(sea.u / 2)) }); }
-      });
-    } finally {
-      props.delete(sea);
-      Object.assign(p, { grip: null, wrist: 0, armR: 'side', tail: 0, eyes: 'center' });
-      me.rot = 0;
-    }
-    setShape(me, 'normal', 'front');
-    pulse(me, 'stretch');
-    await wait(260, g);
-  },
+  meets: { lands: 5220, clash },
+  ultra: (g, targets, strike) => whitehorses(g, targets, strike),
+  comes: (g, foe, hold) => whitehorses(g, [before(foe, g.me)], null, hold),
+  through: sendsThrough,
 };

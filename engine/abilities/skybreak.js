@@ -29,7 +29,7 @@ import { EMPTY, weaponOf, itemPx, reachOf, holdAt, carryAngle, fist, drawTurned 
 import { lightningOf, drawLightning, jagged, crackle, flash, zap, scorch } from './lightning.js';
 import { boltTip } from './thunderbolt.js';
 import { slam } from './warleap.js';
-import { inStep, clash } from './godsclash.js';
+import { before, flies, middleOf, clash } from './godsclash.js';
 
 const BACK = [0.34, 0.66], ZIG = 0.42;  // how far down it a rift jumps back, twice, and how far (of its width): a thunderbolt's zigzag
 const EDGE = 2;                         // how thick the sky is where it's broken, in cells
@@ -223,12 +223,12 @@ function skyOver(me, foes, dir, at, u) {
       from = i + 1;
     }
   }
-  const sky = { kind: 'sky', owner: me, alpha: 1, u, at, rifts, dim: 0, shade: foes[0]?.meeting ? 0.5 : 1, heal: 0, sunk: 0, lit: 0, heaven: null, bolt: null, shards: [],
+  const sky = { kind: 'sky', owner: me, alpha: 1, u, at, rifts, dim: 0, heal: 0, sunk: 0, lit: 0, heaven: null, bolt: null, shards: [],
     draw(now) {
       const ctx = env.ctx, a = ctx.globalAlpha, open = rifts.filter(q => q.open > 0);
       const fill = (color, alpha) => { ctx.globalAlpha = a * alpha; ctx.fillStyle = color; ctx.fill(); };
-      if (sky.dim > 0) { ctx.globalAlpha = a * 0.32 * sky.shade * sky.dim; ctx.fillStyle = night; ctx.fillRect(0, 0, env.W, env.H); }
-      if (sky.lit > 0) { ctx.globalAlpha = a * 0.12 * sky.shade * sky.lit; ctx.fillStyle = white; ctx.fillRect(0, 0, env.W, env.H); }
+      if (sky.dim > 0) { ctx.globalAlpha = a * 0.32 * sky.dim; ctx.fillStyle = night; ctx.fillRect(0, 0, env.W, env.H); }
+      if (sky.lit > 0) { ctx.globalAlpha = a * 0.12 * sky.lit; ctx.fillStyle = white; ctx.fillRect(0, 0, env.W, env.H); }
       if (web[0].n && sky.heal < 1) { ctx.globalAlpha = a * (1 - sky.heal) * (0.92 + 0.08 * Math.sin(now / 90)); cracks.draw(u); }
       for (const q of open) q.cut(now);
       const holes = open.filter(q => q.to > 0);
@@ -299,110 +299,232 @@ function skyOver(me, foes, dir, at, u) {
   return sky;
 }
 
+// ---------- another god's attack in the way (godsclash.js) ----------
+const GREAT = 3;                        // how large the thunderbolt is then, its pixels
+// A crack in the air by itself, a prop: `cells` of it, of which `n` are open, but for the first ones where it is `shut` again (0..1). Light in it, and a broken edge.
+function crackProp(me, cells, u) {
+  const [white, , main, , deep] = lightningOf(me), soft = blendHex(main, white, 0.35), broken = blendHex(deep, '#0A0D1C', 0.55);
+  const prop = { kind: 'crack', owner: me, alpha: 1, cells, n: 0, shut: 0, draw(now) {
+    const { ctx } = env, a = ctx.globalAlpha, open = cells.slice(Math.floor(cells.length * prop.shut), Math.max(0, Math.round(prop.n)));
+    const all = (color, alpha, x, y, w) => { ctx.globalAlpha = a * alpha; ctx.fillStyle = color; for (const [c, r] of open) ctx.fillRect((c + x) * u, (r + y) * u, w * u, w * u); };
+    all(broken, 0.95, -1, -1, 3); all(soft, 1, -0.5, -0.5, 2); all(white, 0.9 + 0.1 * Math.sin(now / 60), 0, 0, 1);
+    ctx.globalAlpha = a;
+  } };
+  props.add(prop);
+  return prop;
+}
+// His thunderbolt gone cold, a prop: knocked out of the sky at (x, y) it flies over in a high arc, turning, and drops beside him, where it lies.
+const COLD = ['#D5D9E2', '#A3A9B8', '#737A8C', '#4E5465'], DROPS = 780;
+function coldBolt(me, x, y, dir) {
+  const s = me.s, tags = [], px = itemPx(me, weaponOf(me)).map(([c, r, tag]) => { if (!tags.includes(tag)) tags.push(tag); return [c, r + 3, COLD[Math.min(3, tags.indexOf(tag))]]; }), t0 = clockNow(), side = me.shape.bw / 2 + 5;
+  let there = false;
+  const prop = { kind: 'coldBolt', owner: me, alpha: 1, draw(now) {
+    const t = Math.min(1, (now - t0) / DROPS), to = { x: clamp(me.x + dir * side * s, 5 * s, env.W - 5 * s), y: me.y - 1.5 * s }, high = Math.min(y - 8 * s, 0.24 * env.H);
+    if (there) { drawTurned(px, there.x, there.y, there.s, there.angle, null, now); return; }
+    const at = { x: lerp(x, to.x, t), y: lerp(y, to.y, t * t) - 4 * high * t * (1 - t), s: Math.round(lerp(GREAT * s, 1.5 * s, t)), angle: dir * (-3 * Math.PI * t + 1.1 * t) };
+    drawTurned(px, at.x, at.y, at.s, at.angle, null, now);
+    if (t === 1) { there = at; fx.burst(at.x, me.y, s, ['#EDE7DF', '#D8CFC2'], 8, 7, 10, 300); }
+  } };
+  return prop;
+}
+
 // Along a crack in jerks: `n` of them, a rest after each.
 const jerks = (t, n) => (Math.floor(t * n) + easeOut(Math.min(1, (t * n % 1) * 2.4))) / n;
 // A rift breaking open, `ms` after it began: at once, a little too wide, and back.
 const breaking = ms => (ms < 0 ? 0 : ms < 140 ? 0.05 + 1.09 * easeOut(ms / 140) : 1 + 0.14 * (1 - easeOut(Math.min(1, (ms - 140) / 240))));
 
+// All of it. `hold`: the first one of these foes is another god, whose own big attack goes through this one before it lands (godsclash.js). The
+// thunderbolt doesn't stay in the sky then: the crack runs on behind it, down at that one.
+async function skybreak(g, targets, strike, hold = null) {
+  const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), colors = lightningOf(me), foes = targets.filter(Boolean), n = foes.length;
+  const dir = (n && Math.sign(foes[0].x - me.x)) || me.face || 1, u = Math.ceil(Math.max(2 * s, env.H / 135)), head = me.bbox ? me.bbox.t : me.y - 24 * s;
+  const hit = { x: clamp(me.x + dir * 4 * s, 8 * s, Math.max(8 * s, env.W - 8 * s)), y: clamp(head - 14 * s, 3 * u, Math.max(3 * u, env.H * 0.15)) };
+  const sky = skyOver(me, foes, dir, [Math.round(hit.x / u), Math.round(hit.y / u)], u), { rifts } = sky;
+  let charge = null;
+  try {
+    // Its thunderbolt raised, crackling brighter and brighter, and it gets dark.
+    setShape(me, 'side', 'side', dir);
+    await wait(160, g);
+    Object.assign(p, { grip: weapon, eyes: 'up' });
+    await animate(340, g, t => holdAt(me, lerp(0, RAISED, easeOut(t)), lerp(a0, 0, easeOut(t))));
+    charge = crackle(me, () => boltTip(me, 0.5), { r: 6, every: 60, colors, sparks: 0.7 });
+    await animate(760, g, t => {
+      sky.dim = 0.6 * easeInOut(t);
+      me.tint = c => (c[0] === '#' ? blendHex(c.slice(0, 7), colors[1], 0.35 * t) : c);
+      me.rot = Math.sin(t * 60) * 0.02 * t;
+    });
+    // Down it swings, low, and hurls it straight up.
+    me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
+    await animate(300, g, t => { const k = easeInOut(t); holdAt(me, lerp(RAISED, LOW, k), lerp(0, 0.5, k)); me.rot = dir * 0.07 * k; });
+    charge.stop(); charge = null;
+    setShape(me, 'side', 'side', dir);
+    pulse(me, 'stretch');
+    await animate(110, g, t => { holdAt(me, lerp(LOW, RAISED, t), lerp(0.5, 0, t)); me.rot = dir * lerp(0.07, -0.05, t); me.jump = 3 * s * t; });
+    const from = fist(me), size = Math.min(2 * s, u), stuck = hit.y + reachOf(itemPx(me, weapon)) * size * 0.7;
+    p.grip = EMPTY; me.tint = null;
+    sky.bolt = { ...from, s, angle: 0 };
+    zap(me, from.x, from.y, 10, 16, colors);
+    await animate(400, g, t => {
+      Object.assign(sky.bolt, { x: lerp(from.x, hit.x, t), y: lerp(from.y, stuck, t), s: lerp(s, size, t), angle: (1 - t) * dir * -4 * Math.PI });
+      me.jump = 3 * s * (1 - t); me.rot = -dir * 0.05 * (1 - t);
+      for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: sky.bolt.x + rand(-2, 2) * s, y: sky.bolt.y + rand(0, 8) * s, vx: rand(-4, 4) * s, vy: rand(4, 14) * s, life: rand(220, 400), size: rand(0.5, 0.9), color: pick(colors.slice(0, 4)), shrink: true, fade: 1 });
+    });
+    // It sticks in the sky, and the sky cracks around it.
+    flash(me, hit.x, hit.y, 9, 260, colors);
+    zap(me, hit.x, hit.y, 14, 22, colors);
+    await animate(440, g, t => { sky.spread(jerks(t, 2)); sky.bolt.x = hit.x + Math.sin(t * 50) * (1 - t) * 0.8 * s; holdAt(me, lerp(RAISED, 0, easeInOut(t)), a0); });
+    if (hold) return await runsAt(g, sky, foes[0], hold);
+    // The cracks run on, in jerks, to above each of its foes...
+    for (const q of rifts) { q.aim(); q.path = { cells: crackTo(sky.at, [Math.round(q.c[sky.at[1]] ?? sky.at[0]), sky.at[1]], 3), n: 0 }; }
+    p.eyes = dir > 0 ? 'right' : 'left';
+    await animate(1500, g, t => { for (const q of rifts) sky.run(q.path, jerks(t, 5)); sky.crumble(); });
+    // ...and down through them.
+    const later = Math.min(70, 400 / Math.max(1, n));
+    for (const q of rifts) { q.aim(); q.down = { cells: q.crackFrom(sky.at[1]), n: 0 }; }
+    await animate(240 + later * n, g, t => rifts.forEach((q, i) => sky.run(q.down, clamp((t * (240 + later * n) - later * i) / 240, 0, 1))));
+    for (const { foe } of rifts) zap(me, foe.x, foe.y - s, 5, 12, colors);
+    // Nothing. It turns away from it, closes its eyes and strokes its beard, while heaven gets ready.
+    sky.heaven = n ? heavenBehind(me, rifts, Math.ceil(env.W / u), Math.ceil(env.H / u)) : null;
+    setShape(me, 'normal', 'front');
+    Object.assign(p, { eyes: 'closed', wrist: 0, armR: 'side' });
+    const stroke = ms => { p.armR = lerp(STROKE[0], STROKE[1], 0.5 - 0.5 * Math.cos(ms / 330)); };
+    await animate(860, g, t => { sky.dim = lerp(0.6, 1, t); sky.heaven?.paint(4); if (t > 0.35) stroke((t - 0.35) * 860); else p.armR = lerp(0, STROKE[0], t / 0.35); });
+    // And the sky breaks open.
+    const each = n > 1 ? Math.min(150, 800 / n) : 0, all = each * Math.max(0, n - 1) + 1800;
+    await animate(all, g, t => {
+      const now = clockNow(), ms = t * all;
+      sky.sunk = easeOut(Math.min(1, ms / 1100)); sky.lit = Math.max(0, 1 - ms / 800);
+      rifts.forEach((q, i) => {
+        if (ms >= each * i && !q.broken) {
+          const { foe } = q, y = foe.y - (foe.shape.bh + foe.shape.leg) * foe.s / 2;
+          q.aim(); q.broken = now;
+          sky.shatter(q, Math.max(5, Math.round(28 / n)));
+          slam(me, foe.x, foe.y, n > 2 ? 1.1 : 1.7); scorch(me, foe.x, foe.y, { wide: 6, life: 2600 });
+          fx.burst(foe.x, y, s, colors.slice(0, 4), 22, 26, 10, 640);
+          strike(foe);
+        }
+        q.open = q.broken ? breaking(ms - each * i) : 0;
+        if (q.open && chance(0.16)) { const r = Math.floor(rand(0.05, 0.9) * q.to); fx.star(lerp(q.l[r], q.r[r], rand(0.2, 0.8)) * u, r * u, 520, { color: colors[2], core: colors[0], unit: s }); }
+      });
+      stroke(560 + ms);
+    });
+    // The rifts close from the ground up. It holds up its hand, without looking...
+    const arm = p.armR;
+    await animate(560, g, t => { for (const q of rifts) q.shut = t * t; sky.dust(); sky.dim = lerp(1, 0.4, t); p.armR = lerp(arm, Math.PI, easeInOut(clamp(t * 1.8 - 0.8, 0, 1))); });
+    for (const q of rifts) q.open = 0;
+    // ...and the thunderbolt drops into it.
+    const high = { ...sky.bolt };
+    await animate(360, g, t => { const to = fist(me); Object.assign(sky.bolt, { x: lerp(high.x, to.x, t), y: lerp(high.y, to.y, t * t), s: lerp(high.s, s, t) }); sky.heal = t; sky.dim = 0.4 * (1 - t); });
+    sky.bolt = null; p.grip = null;
+    flash(me, fist(me).x, fist(me).y - 2 * s, 6, 220, colors);
+    zap(me, fist(me).x, fist(me).y - 2 * s, 12, 15, colors);
+    pulse(me, 'squash');
+    await wait(320, g);
+    p.eyes = 'center';
+    await animate(240, g, t => { p.armR = Math.PI * (1 - easeInOut(t)); });
+  } finally {
+    charge?.stop();
+    props.delete(sky);
+    Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
+    Object.assign(me, { tint: null, rot: 0, jump: 0 });
+  }
+  setShape(me, 'normal', 'front');
+  pulse(me, 'stretch');
+  await wait(200, g);
+}
+
+// From where it sticks in the sky the thunderbolt runs on, the crack behind it: along the sky, and down at the one before whom it is held.
+async function runsAt(g, sky, spot, hold) {
+  const me = g.me, s = me.s, p = me.pose, { u, at } = sky, colors = lightningOf(me), size = GREAT * s, reach = reachOf(itemPx(me, weaponOf(me))) * size, dir = Math.sign(spot.x - me.x) || 1;
+  const above = [Math.round(lerp(spot.x / u, at[0], 0.3)), at[1]], from = { ...sky.bolt }, down = Math.atan2(spot.x - above[0] * u, -(spot.y - above[1] * u)), way = [Math.sin(down), -Math.cos(down)];
+  const ends = [Math.round((spot.x - way[0] * reach) / u), Math.round((spot.y - way[1] * reach) / u)], along = crackTo(at, above, 3), drop = crackTo(above, ends, 2).slice(1), crack = { cells: along.concat(drop), n: 0 };
+  // The bolt at the end of what is open, turning into the way it goes.
+  const leads = (part, turn) => {
+    sky.run(crack, part);
+    const [c, r] = crack.cells[Math.max(0, crack.n - 1)];
+    Object.assign(sky.bolt, { x: (c + 0.5) * u, y: (r + 0.5) * u, s: size, angle: lerp(from.angle, turn, clamp(part * 5, 0, 1)) });
+    if (chance(0.6)) zap(me, sky.bolt.x, sky.bolt.y, 2, 14, colors);
+  };
+  const first = along.length / crack.cells.length;
+  p.eyes = dir > 0 ? 'right' : 'left';
+  await animate(980, g, t => { leads(first * jerks(t, 4), dir * Math.PI / 2); sky.dim = lerp(0.6, 1, t); });
+  await animate(90, g, () => {});
+  await animate(230, g, t => { leads(lerp(first, 1, t * t), down); sky.bolt.angle = lerp(dir * Math.PI / 2, down, Math.min(1, t * 2)); });
+  const tip = () => ({ x: sky.bolt.x + way[0] * reach, y: sky.bolt.y + way[1] * reach }), { x, y } = spot, end = { x: x - way[0] * reach, y: y - way[1] * reach };
+  Object.assign(sky.bolt, { ...end, angle: down });
+  await hold.until(g, tip, () => {
+    const { cells } = crack, open = crackProp(me, cells, u), t0 = clockNow(), { draw } = open;
+    // (Back to where it began, and shut.)
+    open.draw = now => { const t = (now - t0) / 460; if (t >= 1) { props.delete(open); return; } open.n = cells.length * (1 - t * t); draw(now); };
+    hold.leaves(open);
+    hold.leaves(coldBolt(me, tip().x, tip().y, dir));
+    zap(me, x, y, 22, 26, colors);
+    fx.burst(x, y, s, [...COLD.slice(0, 2), colors[1]], 18, 18, 30, 560);
+    hold.unarmed = true;
+    sky.bolt = null;
+    props.delete(sky);
+  }, () => { Object.assign(sky.bolt, { x: end.x + Math.sin(clockNow() / 19) * 0.5 * s, angle: down + 0.05 * Math.sin(clockNow() / 23) }); if (chance(0.5)) zap(me, tip().x, tip().y, 1, 12, colors); });
+  const t0 = clockNow();
+  p.eyes = 'wide';
+  await hold.struck(g, () => { const t = Math.min(1, (clockNow() - t0) / 220); me.rot = -dir * 0.1 * t; p.armR = lerp(0, 0.9, t); });
+}
+
+// His own through another god's: the thunderbolt raised, crackling, and he throws it, and the air cracks behind it.
+async function throwsThrough(g, from, foe, hit) {
+  const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), colors = lightningOf(me), dir = Math.sign(foe.x - me.x) || me.face || 1, u = Math.ceil(Math.max(2 * s, env.H / 135)), px = itemPx(me, weapon), half = reachOf(px) / 2;
+  const middle = px.map(([c, r, tag, ink]) => (ink === undefined ? [c, r + half, tag] : [c, r + half, tag, ink]));      // (it turns about its middle)
+  let bolt = null, crack = null, charge = null;
+  setShape(me, 'side', 'side', dir);
+  try {
+    Object.assign(p, { grip: weapon, eyes: 'wide' });
+    charge = crackle(me, () => boltTip(me, 0.5), { r: 6, every: 60, colors, sparks: 0.7 });
+    const ready = k => {
+      holdAt(me, lerp(0, RAISED, k), lerp(a0, 0.5, k));
+      me.rot = -dir * 0.12 * k + Math.sin(clockNow() / 16) * 0.012 * k;
+      me.tint = c => (c[0] === '#' ? blendHex(c.slice(0, 7), colors[1], 0.32 * k) : c);
+    };
+    await animate(420, g, t => ready(easeOut(t)));
+    await from.comes(g, () => ready(1));
+    charge.stop(); charge = null;
+    await animate(90, g, t => { holdAt(me, lerp(RAISED, 1.3, t * t), lerp(0.5, Math.PI / 2, t)); me.rot = dir * lerp(-0.12, 0.14, t); });
+    p.grip = EMPTY; me.tint = null;
+    const start = fist(me), cell = ({ x, y }) => [Math.round(x / u), Math.round(y / u)];
+    crack = crackProp(me, [], u);
+    let last = cell(start);
+    bolt = { kind: 'bolt', owner: me, alpha: 1, x: start.x, y: start.y, angle: dir * Math.PI / 2, drawFront(now) { drawTurned(middle, bolt.x, bolt.y, GREAT * s, bolt.angle, me.look, now); } };
+    props.add(bolt);
+    zap(me, start.x, start.y, 10, 16, colors);
+    await flies(g, start, from, foe, at => {
+      const back = half * GREAT * s, q = cell({ x: at.x - at.way[0] * back, y: at.y - at.way[1] * back + rand(-1, 1) * u });
+      Object.assign(bolt, { head: at, x: at.x - at.way[0] * back, y: at.y - at.way[1] * back, angle: Math.atan2(at.way[0], -at.way[1]) });
+      if (Math.hypot(q[0] - last[0], q[1] - last[1]) >= 3) { crack.cells.push(...linePx(last[0], last[1], q[0], q[1], '')); last = q; crack.n = crack.cells.length; }
+      for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: bolt.x + rand(-3, 3) * s, y: bolt.y + rand(-3, 3) * s, vx: rand(-9, 9) * s, vy: rand(-9, 9) * s, life: rand(220, 420), size: rand(0.6, 1.1), color: pick(colors.slice(0, 4)), shrink: true, fade: 1 });
+    }, (at, way) => {
+      hit(at, way);
+      const { x, y } = middleOf(foe);
+      flash(me, x, y, 11, 300, colors);
+      zap(me, x, y, 26, 30, colors);
+      slam(me, foe.x, foe.y, 1);
+      if (foe.jump < foe.s) scorch(me, foe.x, foe.y, { wide: 5, life: 1900 });
+    });
+    props.delete(bolt);
+    // The crack shuts behind it, from where it began, and the lightning is back in his hand.
+    await animate(420, g, t => { crack.shut = t * t; me.rot = dir * 0.14 * (1 - t); p.armR = 1.3 * (1 - easeInOut(t)); });
+    p.grip = null;
+    flash(me, fist(me).x, fist(me).y, 4, 200, colors);
+    zap(me, fist(me).x, fist(me).y, 8, 13, colors);
+  } finally {
+    charge?.stop();
+    for (const thing of [bolt, crack]) props.delete(thing);
+    Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
+    Object.assign(me, { tint: null, rot: 0 });
+  }
+}
+
 export default {
   label: 'Skybreaker',
-  meets: { lands: 5230, colors: lightningOf, piece: ['...01', '..01.', '.0122', '..12.', '.12..', '12...'], clash },
-  async ultra(g, targets, strike) {
-    const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), colors = lightningOf(me), foes = targets.filter(Boolean), n = foes.length;
-    const dir = (n && Math.sign(foes[0].x - me.x)) || me.face || 1, u = Math.ceil(Math.max(2 * s, env.H / 135)), head = me.bbox ? me.bbox.t : me.y - 24 * s;
-    const hit = { x: clamp(me.x + dir * 4 * s, 8 * s, Math.max(8 * s, env.W - 8 * s)), y: clamp(head - 14 * s, 3 * u, Math.max(3 * u, env.H * 0.15)) };
-    const sky = skyOver(me, foes, dir, [Math.round(hit.x / u), Math.round(hit.y / u)], u), { rifts } = sky;
-    const meeting = foes[0]?.meeting;             // (another god's big attack, coming the other way: godsclash.js)
-    let charge = null;
-    try {
-      // Its thunderbolt raised, crackling brighter and brighter, and it gets dark.
-      setShape(me, 'side', 'side', dir);
-      await wait(160, g);
-      Object.assign(p, { grip: weapon, eyes: 'up' });
-      await animate(340, g, t => holdAt(me, lerp(0, RAISED, easeOut(t)), lerp(a0, 0, easeOut(t))));
-      charge = crackle(me, () => boltTip(me, 0.5), { r: 6, every: 60, colors, sparks: 0.7 });
-      await animate(760, g, t => {
-        sky.dim = 0.6 * easeInOut(t);
-        me.tint = c => (c[0] === '#' ? blendHex(c.slice(0, 7), colors[1], 0.35 * t) : c);
-        me.rot = Math.sin(t * 60) * 0.02 * t;
-      });
-      // Down it swings, low, and hurls it straight up.
-      me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
-      await animate(300, g, t => { const k = easeInOut(t); holdAt(me, lerp(RAISED, LOW, k), lerp(0, 0.5, k)); me.rot = dir * 0.07 * k; });
-      charge.stop(); charge = null;
-      setShape(me, 'side', 'side', dir);
-      pulse(me, 'stretch');
-      await animate(110, g, t => { holdAt(me, lerp(LOW, RAISED, t), lerp(0.5, 0, t)); me.rot = dir * lerp(0.07, -0.05, t); me.jump = 3 * s * t; });
-      const from = fist(me), size = Math.min(2 * s, u), stuck = hit.y + reachOf(itemPx(me, weapon)) * size * 0.7;
-      p.grip = EMPTY; me.tint = null;
-      sky.bolt = { ...from, s, angle: 0 };
-      zap(me, from.x, from.y, 10, 16, colors);
-      await animate(400, g, t => {
-        Object.assign(sky.bolt, { x: lerp(from.x, hit.x, t), y: lerp(from.y, stuck, t), s: lerp(s, size, t), angle: (1 - t) * dir * -4 * Math.PI });
-        me.jump = 3 * s * (1 - t); me.rot = -dir * 0.05 * (1 - t);
-        for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: sky.bolt.x + rand(-2, 2) * s, y: sky.bolt.y + rand(0, 8) * s, vx: rand(-4, 4) * s, vy: rand(4, 14) * s, life: rand(220, 400), size: rand(0.5, 0.9), color: pick(colors.slice(0, 4)), shrink: true, fade: 1 });
-      });
-      // It sticks in the sky, and the sky cracks around it.
-      flash(me, hit.x, hit.y, 9, 260, colors);
-      zap(me, hit.x, hit.y, 14, 22, colors);
-      await animate(440, g, t => { sky.spread(jerks(t, 2)); sky.bolt.x = hit.x + Math.sin(t * 50) * (1 - t) * 0.8 * s; holdAt(me, lerp(RAISED, 0, easeInOut(t)), a0); });
-      // The cracks run on, in jerks, to above each of its foes...
-      for (const q of rifts) { q.aim(); q.path = { cells: crackTo(sky.at, [Math.round(q.c[sky.at[1]] ?? sky.at[0]), sky.at[1]], 3), n: 0 }; }
-      p.eyes = dir > 0 ? 'right' : 'left';
-      await animate(1500, g, t => { for (const q of rifts) sky.run(q.path, jerks(t, 5)); sky.crumble(); });
-      // ...and down through them.
-      const later = Math.min(70, 400 / Math.max(1, n));
-      for (const q of rifts) { q.aim(); q.down = { cells: q.crackFrom(sky.at[1]), n: 0 }; }
-      await animate(240 + later * n, g, t => rifts.forEach((q, i) => sky.run(q.down, clamp((t * (240 + later * n) - later * i) / 240, 0, 1))));
-      for (const { foe } of rifts) zap(me, foe.x, foe.y - s, 5, 12, colors);
-      // Nothing. It turns away from it, closes its eyes and strokes its beard, while heaven gets ready.
-      sky.heaven = n ? heavenBehind(me, rifts, Math.ceil(env.W / u), Math.ceil(env.H / u)) : null;
-      setShape(me, 'normal', 'front');
-      Object.assign(p, { eyes: 'closed', wrist: 0, armR: 'side' });
-      const stroke = ms => { p.armR = lerp(STROKE[0], STROKE[1], 0.5 - 0.5 * Math.cos(ms / 330)); };
-      await animate(860, g, t => { sky.dim = lerp(0.6, 1, t); sky.heaven?.paint(4); if (t > 0.35) stroke((t - 0.35) * 860); else p.armR = lerp(0, STROKE[0], t / 0.35); });
-      if (meeting) { const t0 = clockNow(); await inStep(foes[0], 0, g, () => stroke(560 + clockNow() - t0)); strike(foes[0]); }
-      // And the sky breaks open.
-      const each = n > 1 ? Math.min(150, 800 / n) : 0, all = each * Math.max(0, n - 1) + 1800;
-      await animate(all, g, t => {
-        const now = clockNow(), ms = t * all;
-        sky.sunk = easeOut(Math.min(1, ms / 1100)); sky.lit = Math.max(0, 1 - ms / 800);
-        rifts.forEach((q, i) => {
-          if (ms >= each * i && !q.broken) {
-            const { foe } = q, y = foe.y - (foe.shape.bh + foe.shape.leg) * foe.s / 2;
-            q.aim(); q.broken = now;
-            sky.shatter(q, Math.max(5, Math.round(28 / n)));
-            if (!meeting) { slam(me, foe.x, foe.y, n > 2 ? 1.1 : 1.7); scorch(me, foe.x, foe.y, { wide: 6, life: 2600 }); }
-            fx.burst(foe.x, y, s, colors.slice(0, 4), 22, 26, 10, 640);
-            if (!meeting) strike(foe);
-          }
-          q.open = q.broken ? breaking(ms - each * i) : 0;
-          if (q.open && chance(0.16)) { const r = Math.floor(rand(0.05, 0.9) * q.to); fx.star(lerp(q.l[r], q.r[r], rand(0.2, 0.8)) * u, r * u, 520, { color: colors[2], core: colors[0], unit: s }); }
-        });
-        stroke(560 + ms);
-      });
-      // The rifts close from the ground up. It holds up its hand, without looking...
-      const arm = p.armR;
-      await animate(560, g, t => { for (const q of rifts) q.shut = t * t; sky.dust(); sky.dim = lerp(1, 0.4, t); p.armR = lerp(arm, Math.PI, easeInOut(clamp(t * 1.8 - 0.8, 0, 1))); });
-      for (const q of rifts) q.open = 0;
-      // ...and the thunderbolt drops into it.
-      const high = { ...sky.bolt };
-      await animate(360, g, t => { const to = fist(me); Object.assign(sky.bolt, { x: lerp(high.x, to.x, t), y: lerp(high.y, to.y, t * t), s: lerp(high.s, s, t) }); sky.heal = t; sky.dim = 0.4 * (1 - t); });
-      sky.bolt = null; p.grip = null;
-      flash(me, fist(me).x, fist(me).y - 2 * s, 6, 220, colors);
-      zap(me, fist(me).x, fist(me).y - 2 * s, 12, 15, colors);
-      pulse(me, 'squash');
-      await wait(320, g);
-      p.eyes = 'center';
-      await animate(240, g, t => { p.armR = Math.PI * (1 - easeInOut(t)); });
-    } finally {
-      charge?.stop();
-      props.delete(sky);
-      Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
-      Object.assign(me, { tint: null, rot: 0, jump: 0 });
-    }
-    setShape(me, 'normal', 'front');
-    pulse(me, 'stretch');
-    await wait(200, g);
-  },
+  meets: { lands: 4650, clash },
+  ultra: (g, targets, strike) => skybreak(g, targets, strike),
+  comes: (g, foe, hold) => skybreak(g, [before(foe, g.me)], null, hold),
+  through: throwsThrough,
 };

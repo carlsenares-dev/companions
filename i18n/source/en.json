@@ -520,8 +520,6 @@
   "menu.motionHiddenHint": "Off the page until you bring them back",
   "menu.loading": "Loading…",
   "menu.loadFailed": "The companions could not be loaded.",
-  "menu.letMove": "Let them move",
-  "menu.letMoveHint": "Your device asks for less motion",
   "menu.editor.what": "What will it be?",
   "menu.editor.legs": "Has legs",
   "menu.editor.noLegs": "No legs",
