@@ -16,7 +16,7 @@ import { fighters, fightsBegun } from '../abilities/snowballfight.js';
 import { unseen as isCovered } from '../cover.js';
 import { isHidden, whileSeen } from './hidden.js';
 import { showerAt, snowedBetween, strengthAt } from './showers.js';
-import { createField, advance, atLeast, clear, forget, grow, setBottom, sync, goneOver, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, shakenOff, take, put } from './field.js';
+import { createField, advance, atLeast, clear, forget, grow, setBottom, sync, goneOver, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, take, put } from './field.js';
 import { slides } from './ends.js';
 import { createPrints, tread } from './prints.js';
 import { drawHeaps, drawFeetRow, seenDownTo } from './heaps.js';
@@ -424,9 +424,7 @@ export function createWeather(host) {
     heaps: field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare).length : 0, big: shower?.heavy ?? false });
 
   // (`snows`: it does now, whether flakes are made for it or not; `falling`: some can be seen; `ball`: { state, x, y, r } of the snowball, or null; `cap`: the squares of snow on somebody; `snowmen`: all of them; `throws`: how many at each other, `teases`: how many at the pointer in this snowfall, `gifts`: how many were held out to the person, and what became of those that nobody took: endings.js. These only to look at.)
-  // A window was shaken so much that whoever stood on it flew off (runtime/shake.js), and so does the snow that was still there.
-  function shaken(owner) { const lumps = field && on() && !idleIsHeld() ? shakenOff(field, owner) : []; if (lumps.length) drop(clumps, lumps, field.S); }
-  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, waits: me => !!balls() && !!field && offers.waits(me), shaken, ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
+  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, waits: me => !!balls() && !!field && offers.waits(me), ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;

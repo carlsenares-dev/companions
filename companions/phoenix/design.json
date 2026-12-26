@@ -666,6 +666,7 @@
     "weather": ["snowmelt"]
   },
   "fight": {
+    "daring": 0.25,
     "fall": "rebirth"
   },
   "evil": {

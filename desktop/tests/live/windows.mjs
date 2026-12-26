@@ -135,24 +135,8 @@ export async function openHelper(tmp, { args = [] } = {}) {
     // window (or its program) stopped being the one that gets the keys, keyboard: whether they go into that text now }.
     async field(window) { await ask({ do: 'field', id: window.id }); },
     async typed(window) { const { text, lost, keyboard } = await ask({ do: 'typed', id: window.id }); return { text, lost, keyboard }; },
-    // The program in front ({ front: its process, name }) and the windows on the screen, the one in front first: { id, pid, layer,
-    // frame } (the frame on macOS only).
+    // The program in front ({ front: its process, name }) and the windows on the screen, the one in front first: { id, pid, layer }.
     async who() { const { front, name, order } = await ask({ do: 'who' }); return { front, name, order }; },
-    // ---------- what the app is to macOS (checks.mjs, the part `dock`) ----------
-    // The app with that process: its `kind`, 'regular' (in the Dock and in Cmd+Tab) or 'accessory' (a menu bar app), whether it is
-    // the `active` one or `hidden`, and whether the menu bar is its own (`menuBar`).
-    async app(app) { const { kind, active, hidden, menuBar } = await ask({ do: 'app', app }); return { kind, active, hidden, menuBar }; },
-    // Hides it, as Cmd+H does and Hide Others in another app; and opens it while it runs, as from the Finder.
-    async hide(app) { await ask({ do: 'hide', app }); },
-    async reopen(app) { await ask({ do: 'reopen', app }); },
-    // `icons`: how many it has in the Dock. 'click' clicks its icon there and 'quit' chooses Quit in the icon's menu. `why`: this
-    // computer doesn't let the test do that, else null. Throws when the icon or its Quit isn't there.
-    async dock(app, what) { const { icons = 0, why = null } = await ask({ do: 'dock', app, what }); return { icons, why }; },
-    // Switches Stage Manager on or off for all of the computer, so only for one that is lent out (unattended.mjs lentOut()).
-    // Answers null, or why not.
-    async stageManager(on) {
-      try { execFileSync('/usr/bin/defaults', ['write', 'com.apple.WindowManager', 'GloballyEnabled', '-bool', String(on)], { stdio: ['ignore', 'ignore', 'pipe'] }); return null; } catch (e) { return e.message; }
-    },
     // The shape the pointer has now, whoever gave it, in a word.
     async shape() { return (await ask({ do: 'shape' })).shape; },
     // These take the helper for as long as they last, so what is watched meanwhile needs one of its own. `from` and `to` are on the

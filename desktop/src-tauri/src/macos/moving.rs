@@ -14,7 +14,7 @@
 //! - **Not Now:** it runs from where it is, as the app, and never asks again
 //!   (`desktop.moveAsked`); it updates itself only where it can (`identity.rs`).
 //!
-//! The app has no Dock icon then, so it is activated for the question; afterwards the app you were in
+//! The app has no Dock icon, so it is activated for the question; afterwards the app you were in
 //! gets the keyboard back. The `COMPANIONS_*` debug switches go along to the new copy.
 //!
 //! What it says is in the app's language (`texts.rs`); no page is there yet.
@@ -25,12 +25,11 @@ use std::time::Duration;
 
 use objc2::rc::Retained;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
+use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication};
 use objc2_foundation::NSString;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
-use super::front;
 use super::handover::{self, Handover, Part};
 use super::installing::{self, Hands, Mac, Outcome, Problem, Reason, Why};
 use super::place::{home, in_applications, Place};
@@ -88,12 +87,11 @@ pub fn offer(identity: &Identity, settings: &Settings, dir: &Path, log: &dyn Fn(
 /// Comes to the front for a question; unless it answers true (the app quits), the app you were in gets
 /// the keyboard back.
 fn in_front(mtm: MainThreadMarker, question: impl FnOnce() -> bool) -> bool {
-    let before = front::front_app();
-    // The app was just opened by the person (Finder, the disk image), so it may come forward.
-    front::activate(mtm);
+    let before = super::front_app();
+    activate(mtm);
     let quits = question();
     if !quits {
-        front::give_keyboard_back(before);
+        super::give_keyboard_back(before);
     }
     quits
 }
@@ -172,6 +170,12 @@ fn describe(place: &Place) -> Value {
         "bundle": place.bundle, "original": place.original, "translocated": place.translocated,
         "read_only": place.read_only, "volume": place.volume,
     })
+}
+
+fn activate(mtm: MainThreadMarker) {
+    // The app was just opened by the person (Finder, the disk image), so it may come forward.
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
 }
 
 /// The question; true for "Move to Applications" (also Return), false for "Not Now" (also Esc).
