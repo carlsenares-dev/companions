@@ -5,7 +5,7 @@ import { designs, live } from './lib/live.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { makeCompanion } = await import('../engine/companion.js'), { can, canByDefault, possible } = await import('../engine/catalog.js'), { forAll } = await import('../engine/activity.js'), { applySettings, asChosen, goBy } = await import('../engine/settings.js');
-const { MOST_HELPINGS, SHOWER_AGO } = await import('../engine/weather-options.js'), { STRINGS } = await import('../ui/strings.js');
+const { SNOW_WEATHER } = await import('../engine/weather/snow.js'), { nextSnow } = await import('../engine/weather/showers.js'), { STRINGS } = await import('../ui/strings.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { createPlace } = await import('../ui/menu/place.js');
 const { everyone } = await import('../ui/menu/pages/everyone.js'), { HABITS, eventNow, pressedTo, withEvent } = await import('../ui/menu/pages/everyone-events.js');
 
@@ -72,10 +72,10 @@ test('for any few on the screen, whatever is set: a press turns what is shown, c
 async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = true, together = true, weather = () => import('../engine/weather/index.js'), settings = {}, lives = true, options = {} } = {}) {
   const saved = new Map(), world = await live(ids, { weather, options, storage: { get: key => saved.get(key) ?? null, set: (key, value) => { saved.set(key, String(value)); } } }), { runtime } = world, place = createPlace();
   t.after(() => world.close());
-  const at = { hidden, stopped: [], played: [], snows: [], said: [], shown: null, now: null, answer: { played: true, reason: null }, drawn: 0 }, laid = [], history = createHistory();
+  const at = { hidden, stopped: [], played: [], snows: [], said: [], focused: [], shown: null, now: null, answer: { played: true, reason: null }, drawn: 0 }, laid = [], history = createHistory();
   const around = { onScreen: me => ({ on: runtime.inspect.cast.includes(me) || at.stopped.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), notices: () => [] };
   const does = { place, runtime, around, has: { snow, together }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
-    onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), fold: key => place.fold(key), reveal() {}, pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
+    onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), goTo: key => at.focused.push(key), fold: key => place.fold(key), reveal() {}, pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
     play: async (id, key) => { at.played.push([id, key]); return at.answer; }, isPlaying: (id, key) => at.now?.[0] === id && at.now[1] === key };
   Object.assign(does, createChanges({ runtime, around, everyone: null, history, say: does.say, redraw: does.redraw }));
   place.go('everyone');
@@ -243,33 +243,54 @@ test('snow: off, or how often. It can be seen in the picture at once, and Undo o
   assert.deepEqual([now().weather.kind, now().weather.started], ['snow', started]);
 });
 
-test('“Let it snow now” begins a shower, then gives more of it as long as there is room, and begins a new one when it’s over', async t => {
-  const { choose, place, on, press, now, runtime, tree, at, world } = await begin(t), real = Date.now;
-  let ahead = 0;
-  Date.now = () => real() + ahead;
+test('Stop snow and More snow now sit under Snow until stopped, then a new shower can be asked for', async t => {
+  const { choose, place, on, press, now, runtime, tree, row, at, saved } = await begin(t), real = Date.now;
+  let wall = real();
+  Date.now = () => wall;
   t.after(() => { Date.now = real; });
-  choose('weather', 'Rarely');
-  ahead = SHOWER_AGO + 60000;                                                // (that one's shower is over)
-  place.fold('weather.fold', true);
+  choose('weather', 'Rarely'); wall++;
   const says = () => textOf(every(tree(), props => props['data-focus'] === 'weather.now')[0]);
-  assert.equal(says(), 'Let it snow now');
-  const before = now().weather.started;
-  press('weather.now');
-  assert.ok(now().weather.started > before);
-  for (let n = now().weather.more; n < MOST_HELPINGS; n++) { assert.equal(says(), 'More snow now'); press('weather.now'); assert.equal(now().weather.more, n + 1); }
-  assert.deepEqual([on('weather.now').title, on('weather.now').onclick], [STRINGS['weather.full'], null]);
-  const drawn = at.drawn;
-  ahead += SHOWER_AGO + 1000;
-  await world.play(SHOWER_AGO + 2000, 5000);
-  assert.ok(at.drawn > drawn, 'nothing else says that it’s over, so the menu looks again by itself');
+  assert.deepEqual(row('snow-now').children.map(textOf), ['Stop snow', 'More snow now']);
+  assert.equal(row('snow-now').props['data-else'], 'weather', 'when the row goes by itself, the keyboard is on Snow');
+  assert.equal(on('weather.stop').title, STRINGS['weather.stopAbout']);
+  for (let n = now().weather.more; n < 20; n++) { assert.deepEqual([says(), on('weather.now').title], ['More snow now', STRINGS['weather.moreAbout']], `after ${n}`); press('weather.now'); assert.equal(now().weather.more, n + 1); }
+  press('weather.stop');
+  assert.deepEqual([at.focused.at(-1), at.snows.at(-1), row('snow-now')], ['weather', false, undefined]);
+  assert.equal(saved.get('weather.started'), `${now().weather.started}:${wall}`);
+  assert.equal(on('weather.now'), undefined, 'the fold is still closed');
+  place.fold('weather.fold', true);
   assert.equal(says(), 'Let it snow now');
   at.hidden = true;
   assert.equal(on('weather.now').title, STRINGS['weather.nobody'], 'with everyone hidden nobody would see it');
   at.hidden = false;
+  press('weather.now');
+  assert.equal(now().weather.started, wall + 1);
+  wall++;
   runtime.setOptions({ companions: [] });
   assert.equal(on('weather.now').title, STRINGS['weather.nobody']);
 });
 
+test('a shower that comes by itself adds the row on the clock, keeps it while snow lies, and Undo of Off keeps a stop', async t => {
+  const { choose, on, press, now, runtime, at, world, does } = await begin(t), real = Date.now;
+  const { slot } = SNOW_WEATHER.showers, from = Date.UTC(2026, 11, 22), to = from + 200 * slot;
+  const start = nextSnow(from, to, 'often', 0);
+  assert.ok(start < to);
+  let wall = start - 1;
+  Date.now = () => wall;
+  t.after(() => { Date.now = real; });
+  runtime.setOptions({ weather: { kind: 'snow', often: 'often', started: 0, ended: start - 2 } });
+  assert.equal(on('weather.stop'), undefined);
+  const drawn = at.drawn;
+  wall++; await world.frame(2);
+  assert.ok(at.drawn > drawn);
+  assert.ok(on('weather.stop'));
+  wall = start + 8 * 60000;
+  assert.ok(on('weather.stop'), 'it is dry but the snow still lies');
+  press('weather.stop');
+  choose('weather', 'Off');
+  await does.undo();
+  assert.deepEqual([now().weather.kind, now().weather.started, now().weather.ended, on('weather.stop')], ['snow', 0, wall, undefined]);
+});
 test('more about the snow: how it piles up, the bottom of the screen, snowballs, each with its Undo', async t => {
   const { choose, place, press, now, does, on } = await begin(t);
   choose('weather', 'Rarely');
