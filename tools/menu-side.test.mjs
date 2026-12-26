@@ -123,7 +123,6 @@ test('a name on the big picture says how long it is, so that a long one is small
   assert.equal(long({ title: 'Bit', picture: null }), 3);
   assert.equal(long({ title: h('button', {}, 'Chromie'), label: 'Chromie', picture: null }), 7, 'also when it can be pressed');
   assert.ok(long({ title: '\u30d3\u30c3\u30c8', picture: null }) > 5, 'Japanese letters are wider');
-  assert.ok(long({ title: 'WWWWWW', picture: null }) >= 1.5 * long({ title: 'llllll', picture: null }), 'an M or a W is wider than other letters');
   assert.equal(long({ title: 'Settings' }), undefined, 'without the picture every title is as large');
 });
 

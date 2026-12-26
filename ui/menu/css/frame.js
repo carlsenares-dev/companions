@@ -103,9 +103,9 @@ export default `
 
 /* what the menu has to say: above a page, under its picture; in a narrow window above the side bar, too */
 & .notices, & .notes { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); }
-/* (many of them, or a long one, scroll by themselves, and what the page is about keeps a height it can be scrolled in) */
-& :is(.head, .stage) ~ :is(.notices, .notes) { flex: 0 1 auto; }
-& :is(.head, .stage) ~ .body { min-height: var(--body-least); }
+/* (under a head without the big picture: many of them scroll by themselves, and what the page is about keeps a height it can be scrolled in) */
+& .head ~ :is(.notices, .notes) { flex: 0 1 auto; }
+& .head ~ .body { min-height: var(--body-least); }
 & :is(.page, .above-editor) > :is(.notices, .notes) { padding-inline: var(--side); }
 & .notice, & .note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); padding: var(--space-2) var(--space-3); --fill: var(--field); }
 & :is(.notice, .note) > p { flex: 1 1 260px; min-width: 0; overflow-wrap: break-word; }
@@ -119,9 +119,8 @@ export default `
 & .pick > [class^="sign-"], & .head > [class^="sign-"] { display: inline-flex; flex: none; color: var(--ink-3); }
 & .head > [class^="sign-"] { color: inherit; }
 & .row .name { min-width: 0; overflow-wrap: anywhere; }
-/* one that was just deleted: its place, and Undo, under the words where those would have no room beside it */
-& .row.gone { flex-wrap: wrap; min-height: var(--row-high); justify-content: space-between; gap: var(--space-0) var(--space-2); padding-inline: var(--space-3); color: var(--ink-3); }
-& .row.gone > .name { flex: 1 1 64px; }
+/* one that was just deleted: its place, and Undo */
+& .row.gone { min-height: var(--row-high); justify-content: space-between; gap: var(--space-2); padding-inline: var(--space-3); color: var(--ink-3); }
 & .row.gone .undo { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-low); padding: 0 var(--space-2); --fill: var(--field); --under: var(--key-edge); color: var(--ink); font-weight: var(--bold); }
 
 /* an editor: over the side bar and the page, which stay where they are, unseen */

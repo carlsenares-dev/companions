@@ -303,18 +303,18 @@ test('a clock that is set back lets no time go by', () => {
   assert.equal(shown(heap), 0);
 });
 
-test('its picture is drawn again when a quarter of a unit changed where it shows, else not', () => {
+test('its picture is drawn again when an eighth of a unit changed where it shows, else not', () => {
   const p = page({ a: A, front: [500, 300, 700, 700] }), heap = p.heap('a');
   heap.dirty = false;
   heap.h.fill(1.05); heap.cap.fill(5);
-  bring(p.field, heap, 300, 0.3);
+  bring(p.field, heap, 300, 0.05);
   assert.ok(sum(heap.h) > 1.05 * heap.n && !heap.dirty, 'a little');
   bring(p.field, heap, 300, 2);
   assert.ok(heap.dirty && heap.waits, 'more, and that may wait a moment');
-  heap.h.fill(3.9); heap.got.fill(T0); heap.dirty = false;
-  melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 5 * SECOND);
+  heap.h.fill(3.98); heap.got.fill(T0); heap.dirty = false;
+  melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 3 * SECOND);
   assert.equal(heap.dirty, false);
-  melt(p.field, T0 + 45 * MINUTE + 5 * SECOND, T0 + 48 * MINUTE);
+  melt(p.field, T0 + 45 * MINUTE + 3 * SECOND, T0 + 48 * MINUTE);
   assert.equal(heap.dirty, true);
   // (One that is as high as it can get is so but for the last digit, now a little more and now a little less.)
   heap.h.fill(5); heap.got.fill(T0); heap.dirty = false;
