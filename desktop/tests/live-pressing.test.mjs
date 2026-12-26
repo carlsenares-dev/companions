@@ -317,7 +317,7 @@ test('the box takes the left button, gives way to the wheel and the right one, a
   t.after(made.gone);
   assert.equal(pressing('--into', made.root).status, 0);
   const server = await servePages({ instead: { 'engine/weather/index.js': made.read('engine/weather/index.js'), 'app/overlay.js': made.read('desktop/app/overlay.js') } });
-  const app = await startPages({ browser, server, frozen: true, kept: { files: new Map(), store: { weather: 'snow' }, cast: ['bit'] } });
+  const app = await startPages({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', weather: 'snow' }, cast: ['bit'] } });
   t.after(async () => { await app.close(); server.close(); await browser.close(); });
   const win = await app.openOverlay(0), said = () => app.logged.filter(e => e.kind === 'pressing').map(({ overlay: _, kind, ...e }) => e);
   const wait = async (ok, what) => { for (const end = Date.now() + 8000; !ok();) { if (Date.now() > end) assert.fail(`${what}: ${JSON.stringify([said().slice(-6), app.errors])}`); await win.evaluate('new Promise(done => setTimeout(done, 20))'); } };

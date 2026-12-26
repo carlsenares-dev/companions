@@ -240,7 +240,7 @@
       "v": "#7A1010"
     }
   },
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7 },
   "outfits": ["head"],
   "moves": {
     "walk": "profile",

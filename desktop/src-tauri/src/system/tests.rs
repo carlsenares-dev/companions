@@ -1,8 +1,6 @@
 //! `to_world` with made-up desktops: two monitors (a 100 % primary, a 125 % laptop to its left),
 //! taskbars on every side, windows across, beyond and off monitors.
 
-use std::time::Duration;
-
 use super::*;
 
 const PRIMARY: &str = r"\\.\DISPLAY5";
@@ -34,11 +32,11 @@ fn laptop() -> Monitor {
 }
 
 fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
-    AppWindow { id, pid: 1000 + id as u32, owner: "app.exe".into(), class: "AppClass".into(), bounds, z, in_parts: None }
+    AppWindow { id, pid: 1000 + id as u32, owner: "app.exe".into(), class: "AppClass".into(), bounds, z }
 }
 
 fn bar(id: u64, monitor: &str, bounds: Rect, edge: Edge, auto_hide: bool, z: u32) -> Taskbar {
-    Taskbar { id, monitor: monitor.into(), bounds, edge, auto_hide, z, slide: None }
+    Taskbar { id, monitor: monitor.into(), bounds, edge, auto_hide, z }
 }
 
 fn desktop(monitors: Vec<Monitor>, windows: Vec<AppWindow>, taskbars: Vec<Taskbar>) -> Snapshot {
@@ -261,23 +259,6 @@ fn a_bar_that_hides_itself_is_a_surface_over_the_floor_while_it_shows() {
     assert!(hidden.1.is_empty());
     // One that stays up is the floor.
     assert_eq!(at(Rect::new(0, 1032, 1920, 1080), false), (1032.0, Vec::new()));
-}
-
-#[test]
-fn a_bar_on_its_way_says_when_it_was_looked_at_and_is_there_from_its_first_row_on() {
-    let world = |top: i32, look: u32, ago: u64| {
-        let slide = Some(Slide { seen: Instant::now() - Duration::from_millis(ago), look, out: 1020 });
-        let bars = vec![Taskbar { slide, ..bar(0xb0, PRIMARY, Rect::new(400, top, 1500, top + 48), Edge::Bottom, true, 2) }];
-        to_world_in(&desktop(vec![primary(Rect::new(0, 0, 1920, 1080))], Vec::new(), bars), PRIMARY, 4.0, 2.0).unwrap()
-    };
-    let slide = world(1050, 7, 40).surfaces[0].slide.unwrap();
-    assert_eq!((slide.look, slide.out), (7, 510.0), "in the page's pixels");
-    assert!((40.0..1000.0).contains(&slide.ago), "{}", slide.ago);
-    // The same look a little later is no other world, another look at the same place is.
-    assert_eq!(world(1050, 7, 40), world(1050, 7, 60));
-    assert_ne!(world(1050, 7, 40), world(1050, 8, 40));
-    // Two rows of it are a strip that a hidden one may keep, unless it is on its way.
-    assert_eq!(world(1078, 7, 40).surfaces.iter().map(|s| s.kind).collect::<Vec<_>>(), ["bar"]);
 }
 
 #[test]

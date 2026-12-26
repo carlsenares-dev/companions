@@ -43,7 +43,7 @@ const FULL_SCREEN = world([0, MENU_BAR, SCREEN.width, SCREEN.height]);
 const withWidgets = (w, cards, room = {}) => ({ ...w,
   surfaces: [...w.surfaces, ...Object.entries(cards).map(([id, [l, t, r]]) => ({ id: `widget:${id}:top`, ownerId: `widget:${id}`, kind: 'edge', x1: l + 12, x2: r - 12, y: t, weight: 2,
     ...(id in room && { room: room[id] }) }))],
-  occluders: [...w.occluders, ...Object.entries(cards).map(([id, [l, t, r, b]]) => ({ id: `widget:${id}`, z: 0, l, t, r, b }))],
+  occluders: [...w.occluders, ...Object.entries(cards).map(([id, [l, t, r, b]]) => ({ id: `widget:${id}`, z: 1, l, t, r, b }))],
 });
 /// The same with a Dock along the bottom, or down the left side, which full screen takes away.
 const DOCK = 70;
@@ -225,20 +225,11 @@ test('let go above an icon, wherever on a full desktop it is, they land on it, a
   // With all of it in front of the picture: past that one, onto the next below.
   d.show(desk(world()));
   assert.equal(await drop(d, me, pictures[2].x, pictures[2].y + ICON), 'desktop:icon3:top');
-  // A widget right above an icon hides nobody who stands on that and takes none of their presses; a window in front of both does.
-  const { x, y } = pictures[12], widget = { a: [x - 100, y - 164, x + 64, y] }, lying = w => ({ ...withWidgets(desk(w), widget), layered: true });
-  let regions = [];
-  d.runtime.on('hitRegions', list => { regions = list; });
-  d.show(lying(world()));
-  assert.equal(await drop(d, me, x, y - 14), 'desktop:icon12:top');
-  await d.run(100);
-  assert.deepEqual(me.behind, []);
-  assert.ok(regions[0].parts.length > 0 && regions[0].parts.every(part => !part.exact), JSON.stringify(regions));
-  d.show(lying(world([x - 300, y - 200, x + 100, y + 100])));
-  await d.run(100);
-  assert.deepEqual([standsOn(me), me.behind, regions], ['desktop:icon12:top', ['win:0'], []]);
-  // Nobody new comes down on it behind that window.
-  assert.notEqual(await drop(d, me, x, y - 14), 'desktop:icon12:top');
+  // A widget lies over an icon: nobody lands on what it hides.
+  const { x, y } = pictures[12];
+  d.show(withWidgets(desk(world()), { a: [x - 100, y - 10, x + 64, y + 154] }));
+  assert.equal(await drop(d, me, x, y - 14), 'widget:a:top');
+  assert.equal(chooses(me).has('desktop:icon12:top'), false);
 });
 
 /// A window with a bar near its bottom (`by hand`: text right above it) and a card in it with little room above, as the host

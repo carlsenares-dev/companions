@@ -1,6 +1,6 @@
 // Whose click opens the settings, tried from outside: what was chosen for one companion counts first, then what was chosen
-// for all, then the companions of the first start. A menu gets that from store.opens, with a way to have all of it at once
-// and to put it back. Both are done whole or not at all, whatever the app refuses, and nobody loses a choice by being deleted for a while. The long orders are made with fixed numbers and compared with the few lines of the rule itself
+// for all, then the companions of the first start. A menu gets that from store.opensFor, with a way to have all of it at once
+// and to put it back. The long orders are made with fixed numbers and compared with the few lines of the rule itself
 // (`rules`, below).   node --test desktop/tests/click-opens.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -9,21 +9,11 @@ import { CLICK_OPENS, CLICK_RULE, createStore } from '../app/store.js';
 const START = ['bit'], settle = () => new Promise(done => setTimeout(done, 0));
 
 // One page of the app with these values, and who is there. `sent` is what it had the app save, `disk` what the app has by then.
-// refuses(key, value, n): whether the app doesn't take that, the n-th it is asked for (0 for the first).
-function open({ values = {}, there = ['bit', 'clippy', 'zeus'], start = START, refuses = () => false } = {}) {
-  const sent = [], disk = { ...values }, here = new Set(there), errors = [];
-  const page = { sent, disk, here, errors, refuses };
-  page.store = createStore({ values: { ...values }, clickOpensByDefault: start, report: error => errors.push(error.message), send: async (key, value) => {
-    const n = sent.push([key, value]) - 1;
-    await null;
-    if (page.refuses(key, value, n)) throw new Error(`refused: ${key}`);
-    disk[key] = value;
-  } });
-  page.opens = page.store.opens;
-  return page;
+function open({ values = {}, there = ['bit', 'clippy', 'zeus'], start = START } = {}) {
+  const sent = [], disk = { ...values }, here = new Set(there);
+  const store = createStore({ values: { ...values }, clickOpensByDefault: start, send: async (key, value) => { sent.push([key, value]); disk[key] = value; } });
+  return { store, sent, disk, here, opens: store.opensFor(id => here.has(id)) };
 }
-// The same as it is at the next start.
-const again = ({ disk, here }) => open({ values: disk, there: [...here] });
 const says = ({ opens, here }) => Object.fromEntries([...here].sort().map(id => [id, opens.of(id)]));
 const own = id => CLICK_OPENS + id;
 
@@ -130,36 +120,29 @@ test('what was, is plain data: a copy of it puts everything back, and a later ch
 });
 
 // ---------- companions that are gone or come back ----------
-test('one that is deleted for a while keeps its own choice when all are switched and that is taken back', async () => {
-  for (const mine of ['true', 'false']) for (const on of [true, false]) {
-    const page = open({ values: { [own('clippy')]: mine, [own('zeus')]: 'true' } }), before = says(page), was = JSON.stringify(page.opens.saved());
-    page.here.delete('clippy');
-    const now = page.opens.saved();
-    page.opens.all(on);
-    await settle();
-    page.opens.restore(now);
-    await settle();
-    page.here.add('clippy');
-    assert.deepEqual([says(page), JSON.stringify(page.opens.saved())], [before, was], `it had ${mine}, all ${on}`);
-    assert.deepEqual(says(again(page)), before, 'and at the next start');
-  }
-});
-
-test('so does one that is deleted between the two, or brought back between them', async () => {
-  for (const steps of [['goes', 'back', 'comes'], ['goes', 'comes', 'back']]) {
-    const page = open({ values: { [own('clippy')]: 'true' } }), before = says(page), was = page.opens.saved();
-    page.opens.all(false);
-    for (const step of steps) {
-      if (step === 'goes') page.here.delete('clippy'); else if (step === 'comes') page.here.add('clippy'); else await page.opens.restore(was);
-    }
-    assert.deepEqual([says(page), says(again(page))], [before, before], steps.join());
-  }
-});
-
-test('what is saved is the same whoever is there, or Undo would take it for a newer choice', () => {
-  const page = open({ values: { [own('clippy')]: 'true', [CLICK_RULE]: 'none' } }), was = JSON.stringify(page.opens.saved());
+test('one that is gone is in nothing that was asked for, and is written nothing', async () => {
+  const page = open({ values: { [own('clippy')]: 'true', [own('zeus')]: 'true' } }), before = page.opens.saved();
   page.here.delete('clippy');
-  assert.equal(JSON.stringify(page.opens.saved()), was);
+  assert.deepEqual(page.opens.saved(), { rule: '', own: { zeus: true } });
+  page.opens.all(false);
+  await settle();
+  page.sent.length = 0;
+  page.opens.restore(before);
+  await settle();
+  assert.deepEqual(page.sent.filter(([key]) => key === own('clippy')), []);
+  assert.deepEqual(page.opens.saved(), { rule: '', own: { zeus: true } }, 'the others are back');
+});
+
+test('going back leaves alone what was chosen for one that is gone', async () => {
+  const page = open({ values: { [own('clippy')]: 'true' } });
+  page.here.delete('clippy');
+  const before = page.opens.saved();
+  page.opens.set('zeus', true);
+  page.opens.restore(before);
+  await settle();
+  assert.deepEqual(page.sent.filter(([key]) => key === own('clippy')), []);
+  page.here.add('clippy');
+  assert.equal(page.opens.of('clippy'), true, 'it is back, and opens them as before');
 });
 
 test('one that was gone while all were switched follows that when it comes back', () => {
@@ -168,92 +151,6 @@ test('one that was gone while all were switched follows that when it comes back'
   page.opens.all(true);
   page.here.add('clippy');
   assert.deepEqual([page.opens.of('clippy'), page.opens.saved()], [true, { rule: 'all', own: {} }]);
-});
-
-// ---------- what the app refuses ----------
-// (It has room for so many settings, and one that is full takes no new one, but still what it has already.)
-const full = page => key => !Object.hasOwn(page.disk, key);
-const CHOSEN = { [own('bit')]: 'false', [own('clippy')]: 'true', [own('zeus')]: 'false' };
-
-test('an app that has no room for the choice for all leaves every own choice as it was', async () => {
-  for (const on of [true, false]) {
-    const page = open({ values: CHOSEN }), before = says(page), was = page.opens.saved();
-    page.refuses = full(page);
-    const done = page.opens.all(on);
-    assert.deepEqual(says(page), { bit: on, clippy: on, zeus: on }, 'the switches are there at once');
-    assert.equal(await done, false, 'and it says that it was nothing');
-    assert.deepEqual([says(page), page.opens.saved(), page.disk, says(again(page))], [before, was, CHOSEN, before]);
-    assert.deepEqual([await page.store.allSent(), page.store.refused(), page.store.underWay()], [[], [], []], 'nothing is left to be saved');
-    assert.equal(page.errors.length, 1, 'which stands in the log');
-    page.refuses = () => false;
-    assert.equal(await page.opens.all(on), true);
-    assert.deepEqual([says(page), says(again(page))], Array(2).fill({ bit: on, clippy: on, zeus: on }));
-  }
-});
-
-test('refused at any point, all on and all off go back to what was, here and in the app', async () => {
-  for (const values of [CHOSEN, { ...CHOSEN, [CLICK_RULE]: 'all' }, { ...CHOSEN, [CLICK_RULE]: '' }]) for (const on of [true, false]) for (let at = 0; at < 4; at++) {
-    const page = open({ values, refuses: (key, value, n) => n === at }), before = says(page), was = page.opens.saved(), what = `${values[CLICK_RULE] ?? 'nothing'} before, all ${on}, no. ${at}`;
-    const done = await page.opens.all(on);
-    if (page.sent.length <= at) { assert.equal(done, true, what); continue; }   // (nothing was refused: there was less to do)
-    assert.equal(done, false, what);
-    assert.deepEqual([says(page), page.opens.saved(), says(again(page)), again(page).opens.saved()], [before, was, before, was], what);
-    assert.deepEqual([page.store.refused(), page.store.underWay()], [[], []], what);
-  }
-});
-
-test('Undo that is refused at any point changes nothing, and can be asked for again', async () => {
-  for (let at = 0; at < 4; at++) {
-    const page = open({ values: CHOSEN }), before = says(page), was = page.opens.saved();
-    await page.opens.all(true);
-    const now = JSON.stringify(page.opens.saved()), first = page.sent.length;
-    page.refuses = (key, value, n) => n === first + at;
-    assert.equal(await page.opens.restore(was), false, `no. ${at}`);
-    assert.deepEqual([JSON.stringify(page.opens.saved()), JSON.stringify(again(page).opens.saved())], [now, now], `no. ${at}`);
-    assert.equal(await page.opens.restore(was), true);
-    assert.deepEqual([says(page), says(again(page))], [before, before], `no. ${at}`);
-  }
-});
-
-test('an app that takes nothing any more, not even what was: the page shows what was, and says that it isn’t saved', async () => {
-  const page = open({ values: CHOSEN, refuses: (key, value, n) => n > 0 }), before = says(page);
-  assert.equal(await page.opens.all(true), false);
-  assert.deepEqual(says(page), before);
-  assert.deepEqual(page.store.refused(), [CLICK_RULE], 'the app has the choice for all still, and the window says so when it closes');
-  page.refuses = () => false;
-  assert.equal(await page.opens.all(false), true);
-  assert.deepEqual([says(again(page)), page.store.refused()], [{ bit: false, clippy: false, zeus: false }, []]);
-});
-
-test('a choice for one made before the app has answered stays, whatever becomes of the one for all', async () => {
-  for (const [who, on] of [['clippy', false], ['clippy', true], ['zeus', true], ['bit', true]]) {
-    const page = open({ values: CHOSEN }), before = says(page);
-    page.refuses = full(page);
-    const done = page.opens.all(true);
-    page.opens.set(who, on);
-    assert.equal(await done, false);
-    await page.store.allSent();
-    const now = { ...before, [who]: on };
-    assert.deepEqual([says(page), says(again(page))], [now, now], `${who} ${on}`);
-  }
-});
-
-test('all on and all off right after each other are taken or refused as one', async () => {
-  for (const refused of [['all', 'none'], ['none'], ['all']]) {
-    const page = open({ values: CHOSEN, refuses: (key, value) => key === CLICK_RULE && refused.includes(value) }), before = says(page);
-    const both = [page.opens.all(true), page.opens.all(false)], isDone = !refused.includes('none'), now = isDone ? { bit: false, clippy: false, zeus: false } : before;
-    assert.deepEqual(await Promise.all(both), [isDone, isDone], refused.join());
-    assert.deepEqual([says(page), says(again(page))], [now, now], refused.join());
-  }
-});
-
-test('another setting that is refused meanwhile has nothing to do with it', async () => {
-  const page = open({ values: CHOSEN, refuses: key => key === 'desktop.size' });
-  page.store.set('desktop.size', '4');
-  const done = page.opens.all(true);
-  page.store.set('desktop.size', '5');
-  assert.equal(await done, true);
-  assert.deepEqual([says(again(page)), await page.store.allSent()], [{ bit: true, clippy: true, zeus: true }, ['desktop.size']]);
 });
 
 // ---------- damaged values, odd names ----------
@@ -308,17 +205,21 @@ test('a companion may be called anything: each has a choice of its own, and it c
 });
 
 // ---------- any order ----------
-// The rule in a few lines: what is chosen for all, and what for one, whether that one is there or gone for a while.
+// The rule in a few lines: what is chosen for all, and what for one. Whoever is gone keeps what was chosen until all are switched.
 function rules(there) {
   let rule = '', own = new Map();
   const here = new Set(there);
   return {
-    here,
+    here, hasGone: () => [...own.keys()].some(id => !here.has(id)),
     of: id => own.get(id) ?? (rule ? rule === 'all' : START.includes(id)),
     set(id, on) { if (rule && on === (rule === 'all')) own.delete(id); else own.set(id, on); },
     all(on) { rule = on ? 'all' : 'none'; own = new Map(); },
-    saved: () => JSON.stringify({ rule, own: Object.fromEntries([...own].sort(([a], [b]) => (a < b ? -1 : 1))) }),
-    restore(text) { const was = JSON.parse(text); rule = was.rule; own = new Map(Object.entries(was.own)); },
+    saved: () => JSON.stringify({ rule, own: Object.fromEntries([...own].filter(([id]) => here.has(id)).sort(([a], [b]) => (a < b ? -1 : 1))) }),
+    restore(text) {
+      const was = JSON.parse(text), theirs = new Map(Object.entries(was.own));
+      rule = was.rule;
+      for (const id of here) if (theirs.has(id)) own.set(id, theirs.get(id)); else own.delete(id);
+    },
     // Written by another page: one value as it is.
     write(id, value) { if (id === null) rule = value; else if (value === '') own.delete(id); else own.set(id, value === 'true'); },
   };
@@ -338,11 +239,14 @@ test('any order of choices, of going back and forward, and of companions that go
       const at = next(), id = one(IDS), on = next() < 0.5;
       if (at < 0.42) { did.push(`set ${id} ${on}`); if (page.here.has(id)) { page.opens.set(id, on); rule.set(id, on); } }
       else if (at < 0.5) { did.push(`all ${on}`); page.opens.all(on); rule.all(on); }
-      else if (at < 0.62) { did.push('keep'); kept.push(JSON.stringify(page.opens.saved())); }
+      else if (at < 0.62) { did.push('keep'); kept.push({ text: JSON.stringify(page.opens.saved()), here: [...page.here] }); }
       else if (at < 0.78 && kept.length) {
+        // (Not for whoever wasn't there when it was asked for: what counts for that one then is nobody's to say. And not while one is
+        // gone that has a choice: a test of its own, above.)
         const back = one(kept);
-        did.push(`back to ${back}`);
-        page.opens.restore(JSON.parse(back)); rule.restore(back);
+        if ([...page.here].some(who => !back.here.includes(who)) || rule.hasGone()) continue;
+        did.push(`back to ${back.text}`);
+        page.opens.restore(JSON.parse(back.text)); rule.restore(back.text);
       } else if (at < 0.88) { did.push(`${id} goes or comes`); for (const { here } of [page, rule, other]) if (!here.delete(id)) here.add(id); }
       else {
         const [who, value] = next() < 0.3 ? [null, one(['all', 'none', ''])] : [id, one(['true', 'false', ''])];

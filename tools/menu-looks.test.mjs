@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { one } = await import('../ui/menu/pages/one.js'), { besides, isAtSize } = await import('../ui/menu/pages/looks-size.js'), { draw } = await import('../ui/menu/tree.js');
-const { COLORS, LOOK_CSS } = await import('../ui/menu/css/look.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { SKINS, skinsFor } = await import('../engine/skins.js'), { OUTFITS, wardrobe } = await import('../engine/outfits.js');
 
 mock.timers.enable({ apis: ['setTimeout'] });
@@ -85,16 +84,15 @@ test('a parachute is there only for one that uses it; a color that is tried on i
 });
 
 // The edge of a dot against what it lies on, as eyes see it (WCAG): a white one in the light and a black one in the dark are nothing without.
-test('every plain color can be told from the page behind it, in all five colors, in the light and in the dark', () => {
-  const edges = [...LOOK_CSS.matchAll(/--dot-edge: rgba\(([^)]+)\)/g)].map(([, its]) => its.split(',').map(Number)), EDGE = { light: edges[0], dark: edges.at(-1) };
-  assert.ok(EDGE.light[0] < 128 && EDGE.dark[0] > 128, 'a dark edge in the light, a light one in the dark');
+test('every plain color can be told from the page behind it, in the light and in the dark', () => {
+  const css = readFileSync(new URL('../ui/menu/css/look.js', import.meta.url), 'utf8'), [light, dark] = [css.slice(css.indexOf('const LIGHT'), css.indexOf('const DARK')), css.slice(css.indexOf('const DARK'), css.indexOf('const SIZES'))];
   const hex = text => [1, 3, 5].map(at => parseInt(text.slice(at, at + 2), 16)), bright = rgb => rgb.map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const apart = (a, b) => { const [low, high] = [bright(a), bright(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
-  for (const [name, its] of Object.entries(COLORS)) for (const [mode, look] of Object.entries(its)) {
-    const sheet = hex(look.sheet), [r, g, b, much] = EDGE[mode];
+  for (const [name, look] of Object.entries({ light, dark })) {
+    const sheet = hex(look.match(/--sheet: (#\w{6})/)[1]), [r, g, b, much] = look.match(/--dot-edge: rgba\(([^)]+)\)/)[1].split(',').map(Number);
     for (const key of Object.keys(SKINS).filter(key => SKINS[key].color && !SKINS[key].fx)) {
       const color = hex(SKINS[key].color), edge = color.map((v, i) => [r, g, b][i] * much + v * (1 - much));
-      assert.ok(Math.max(apart(color, sheet), apart(edge, sheet)) >= 3, `${key} in ${name}, ${mode}`);
+      assert.ok(Math.max(apart(color, sheet), apart(edge, sheet)) >= 3, `${key} in the ${name}`);
     }
   }
 });

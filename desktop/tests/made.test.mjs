@@ -39,11 +39,7 @@ const type = (win, text, keep = true) => win.evaluate(`(() => {
   field.dispatchEvent(new Event('input', { bubbles: true }));
   if (${keep}) field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 })()`);
-const title = `document.querySelector('.page h1').textContent`;
-// To a companion's page: from the list, or for one that isn't on the screen from Add companions.
-async function visit(win, id) {
-  if (await win.evaluate(`!${node(`roster:${id}`)}`)) { await click(win, 'add'); await click(win, `add:${id}`); } else await click(win, `roster:${id}`);
-}
+const title = `document.querySelector('.main h1').textContent`;
 const words = (win, selector) => win.evaluate(`[...document.querySelectorAll('${selector}')].map(n => n.textContent).join(' | ')`);
 
 // ---------- what is there ----------
@@ -157,7 +153,7 @@ test('a skin dropped before the menu is there waits for it', { timeout: 60000 },
   for (const end = Date.now() + 5000; !app.asked.some(a => a.command === 'settings_attach'); await sleep(20)) if (Date.now() > end) assert.fail('the page never asked');
   assert.equal(await drop(app.settings, 'gardener', 'Nova.png'), true, 'the browser never opens it');
   open();
-  await app.settings.until(`document.querySelector('.page h1')?.textContent === 'Nova'`, 'its page');
+  await app.settings.until(`document.querySelector('.main h1')?.textContent === 'Nova'`, 'its page');
   await same(app, 'dropped early');
   await clean(app);
 });
@@ -167,25 +163,27 @@ test('a run that saves no settings says so once, and everyone can be switched al
   const notices = () => words(settings, '.notice p');
   assert.equal(await notices(), STRINGS.notSaving);
   for (const [who, name] of [[id, 'Nova'], ['clawd', 'Clawd']]) for (const on of [true, false]) {
-    await visit(settings, who);
+    await click(settings, `roster:${who}`);
     await settings.until(`${title} === '${name}'`, 'its page');
-    await click(settings, `onscreen:${who}`);
-    await settings.until(`__companions.runtime.getOptions().companions.includes('${who}') === ${on} && ${node(`onscreen:${who}`)}.getAttribute('aria-checked') === '${on}'`, `${who} ${on}`);
+    await click(settings, 'hero:onScreen');
+    await settings.until(`__companions.runtime.getOptions().companions.includes('${who}') === ${on} && ${node('hero:onScreen')}.getAttribute('aria-checked') === '${on}'`, `${who} ${on}`);
     await sleep(60);
-    assert.deepEqual([await notices(), await words(settings, '.page .notes .note')], [STRINGS.notSaving, '']);
+    assert.deepEqual([await notices(), await words(settings, '.hero .note')], [STRINGS.notSaving, '']);
     await same(app, `${who} ${on}`);
   }
-  // Read and put away, it doesn't come again.
+  // Read and put away, it doesn't come again. The tray's pause has a line of its own while it lasts.
   await click(settings, 'notice:0');
   await settings.until(`!document.querySelector('.notice')`, 'it to go');
-  await click(settings, 'everyone');
-  assert.equal(await notices(), '');
+  settings.send({ type: 'paused', on: true });
+  await settings.until(`document.querySelectorAll('.notice').length === 1 && !document.querySelector('.notice button')`, 'the pause');
+  settings.send({ type: 'paused', on: false });
+  await settings.until(`!document.querySelector('.notice')`, 'its end');
   await clean(app);
 });
 
 test('whatever fails once, and in whatever order answers and events come, the pages show what is kept', { timeout: 120000 }, async () => {
   for (const eventsLate of [false, true]) {
-    const app = await start(), { settings } = app, notes = () => words(settings, '.page .notes .note');
+    const app = await start(), { settings } = app, notes = () => words(settings, '.main .note');
     const refused = async (command, act, what) => {
       app.fail[command] = 1;
       await act();
@@ -229,7 +227,7 @@ test('whatever fails once, and in whatever order answers and events come, the pa
     await same(app, 'deleted while a save waited');
 
     // One of the app's own: refused, then on screen though the list couldn't be saved.
-    await visit(settings, 'clawd');
+    await click(settings, 'roster:clawd');
     await settings.until(`${title} === 'Clawd'`, 'its page');
     await refused('set_on_screen', () => click(settings, 'hero:onScreen'), 'a shipped one');
     assert.equal(await switchedOn(settings, 'clawd'), false);
@@ -254,12 +252,9 @@ test('what every skin has, its moves and its armor, is on the overlay too, and s
     })()`), { armor: [], moves: [] }, `${what}: nothing of it is missing`);
   };
   await click(settings, `roster:${id}`);
-  await settings.until(`!!${node('clothes:moonarmor')}`, 'its armor in the menu');
+  await settings.until(`!!${node('clothes:moonarmor')} && !!${node('does:playergiant')}`, 'its armor and its moves in the menu');
   await click(settings, 'clothes:moonarmor');
-  await click(settings, 'tab:moves');
-  await settings.until(`!!${node('does:playergiant')}`, 'and its moves');
   await click(settings, 'does:playergiant');
-  await click(settings, 'tab:looks');
   for (const label of ['overlay-0', 'overlay-1', 'settings']) await has(app.windows[label], label);
   const before = await overlay.evaluate(`JSON.stringify(${me}.design.body.palette)`);
   await otherFile(settings, 'soot');
@@ -318,8 +313,8 @@ test('files that can not be used cost the others nothing, and the menu names the
   const app = await start(kept, { problems });
   assert.deepEqual((await app.where()).flat().sort(), ['bit', ...files.keys()].sort());
   await click(app.settings, 'makeentry');
-  await app.settings.until(`document.querySelector('.page').textContent.includes(${JSON.stringify(STRINGS['made.problems'])})`, 'the list of them');
-  const said = await words(app.settings, '.page');
+  await app.settings.until(`document.querySelector('.main').textContent.includes(${JSON.stringify(STRINGS['made.problems'])})`, 'the list of them');
+  const said = await words(app.settings, '.main');
   for (const id of ids) assert.ok(said.includes(id), `${id} is named: ${said}`);
   assert.ok(!/Error|undefined|at .*js:/.test(said), said);
   assert.equal(app.kept.files.has(ids[2]), true, 'and it stays');
@@ -362,7 +357,7 @@ test('one that stops goes from its overlay alone; the settings window says so an
   await breakIt();
   await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
   assert.deepEqual((await app.where())[0].sort(), ['bit', other].sort());
-  assert.equal(await words(app.settings, '.page .notes .note p'), `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
+  assert.equal(await words(app.settings, '.hero .note p'), `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
   assert.ok(app.kept.cast.includes(id), 'it stays in the saved list');
   // A window opened later knows it too.
   await app.windows.settings.close();
@@ -377,10 +372,10 @@ test('one that stops goes from its overlay alone; the settings window says so an
   await click(app.settings, 'tryAgain').catch(() => {});
   await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
   await breakIt();
-  await app.settings.until(`document.querySelector('.page .notes .note')?.textContent === ${JSON.stringify(`${STRINGS.stopped} ${STRINGS.stoppedLastHelp}`)}`, 'that it stays off');
+  await app.settings.until(`document.querySelector('.hero .note')?.textContent === ${JSON.stringify(`${STRINGS.stopped} ${STRINGS.stoppedLastHelp}`)}`, 'that it stays off');
   await otherFile(app.settings, 'soot');
   await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
-  await app.settings.until(`!document.querySelector('.page .notes .note')`, 'nothing more to say');
+  await app.settings.until(`!document.querySelector('.hero .note')`, 'nothing more to say');
   assert.ok(app.errors.every(e => e.includes('a broken drawing')), app.errors.join('\n'));
   await app.close();
 });
@@ -412,7 +407,7 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   assert.equal(await app.closeSettings(), false);
   await settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(STRINGS['closing.again'])})`, 'what is not saved');
   assert.ok((await words(settings, '.notices')).includes('Bea'), 'with its name');
-  assert.equal(await settings.evaluate(`document.querySelector('.companions-menu').inert`), false);
+  assert.equal(await settings.evaluate(`document.querySelector('.companion-settings').inert`), false);
   assert.equal(nameKept(), 'Bea');
   // Another one that can't be saved, and the same window closes all the same.
   app.fail.made_save = true;
