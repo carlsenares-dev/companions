@@ -68,7 +68,7 @@
 //!
 //! `AppWindow::id` is the system's window handle (HWND on Windows, CGWindowID on macOS).
 //! `z` is shared by windows and taskbars of one snapshot: unique, higher is further in front.
-//! Behind them are the desktop's widgets (`WIDGETS_Z`) and its icons (0).
+//! Behind them are the desktop's widgets and its icons, equally far (`DESKTOP_Z`).
 //! In a world, a window is `win:<id in hex>` (owner and occluder id), its top edge
 //! `win:<id in hex>:top`, a taskbar `taskbar:<id in hex>`, a widget `widget:<id in hex>`, its top
 //! `widget:<id in hex>:top`.
@@ -128,6 +128,8 @@
 //! hidden by what is in front of it, and text is reached from inside it); desktop icons belong to
 //! `desktop`, behind every window; a taskbar's spots to that taskbar.
 
+use std::time::Instant;
+
 use serde::Serialize;
 
 #[cfg(windows)]
@@ -153,6 +155,9 @@ pub use self::macos::{
 /// For the overlays' own pointer, which knows the buttons too.
 #[cfg(target_os = "macos")]
 pub use self::macos::pointer_at;
+/// For who has the keyboard while the settings window is open (`macos/front.rs`).
+#[cfg(target_os = "macos")]
+pub use self::macos::Observers;
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]
 #[allow(unused_imports)]
@@ -207,6 +212,28 @@ pub struct AppWindow {
     /// The visible frame, without invisible resize borders or shadows.
     pub bounds: Rect,
     pub z: u32,
+    /// macOS: a window in native full screen that its app shows in parts. `id` is the page's then, and `bounds` all of them together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub in_parts: Option<InParts>,
+}
+
+/// The parts of one window (`AppWindow::in_parts`): the page, and what lies above or over it (tabs, a toolbar).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only a Mac has them
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InParts {
+    /// The page's own frame, which is the window's for its app and for Accessibility.
+    pub page: Rect,
+    /// The other parts' ids, in their order.
+    pub others: Vec<u64>,
+}
+
+impl AppWindow {
+    /// The window's frame as its app knows it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn own(&self) -> Rect {
+        self.in_parts.as_ref().map_or(self.bounds, |parts| parts.page)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -230,6 +257,20 @@ pub struct Taskbar {
     pub edge: Edge,
     pub auto_hide: bool,
     pub z: u32,
+    /// macOS: a Dock along the bottom that hides itself, on its way in or out.
+    #[serde(skip)]
+    pub slide: Option<Slide>,
+}
+
+/// One look at a Dock on its way in or out (`Taskbar::bounds`: where it was then).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only a Mac tells
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slide {
+    pub seen: Instant,
+    /// Which look that was: two of them can find it at the same place.
+    pub look: u32,
+    /// Where its top is once it is all out.
+    pub out: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -271,6 +312,26 @@ pub struct Snapshot {
     /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub desktops: Vec<Desktop>,
+    /// When all of this was read.
+    #[serde(skip)]
+    pub seen: Seen,
+}
+
+/// When the windows of a snapshot were read, for how fast one of them goes (`None`: nobody read any). Two snapshots that show the
+/// same are the same, whenever that was: it never counts as a change.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Seen(pub Option<std::time::Instant>);
+
+impl Seen {
+    pub fn now() -> Seen {
+        Seen(Some(std::time::Instant::now()))
+    }
+}
+
+impl PartialEq for Seen {
+    fn eq(&self, _: &Seen) -> bool {
+        true
+    }
 }
 
 /// A monitor's desktop with its icons.
@@ -389,7 +450,8 @@ pub struct Spot {
 pub enum Hold {
     #[default]
     No,
-    /// Nobody knows whether something lies over it (`covered`).
+    /// Nobody knows whether something lies over it (`covered`), or whether it stays where it was found: on a Mac, in a window that
+    /// has just changed its size.
     Unsure,
     /// It is gone, and stays a moment longer for whoever is on it, however many others there are.
     Leaving,
@@ -548,6 +610,25 @@ pub struct Surface {
     /// The program it belongs to (`Spot::app`), for the log and per-app switches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// Of a `bar` on its way in or out (`Slide`): the page knows where it is from then on (desktop/app/slide.js).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slide: Option<Sliding>,
+}
+
+/// `Slide` in a page's world.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Sliding {
+    /// How many milliseconds before this world was made it was looked at.
+    pub ago: f64,
+    pub look: u32,
+    pub out: f64,
+}
+
+/// The same look, however long ago: a world is no other one for that.
+impl PartialEq for Sliding {
+    fn eq(&self, other: &Sliding) -> bool {
+        (self.look, self.out) == (other.look, other.out)
+    }
 }
 
 impl Surface {
@@ -580,6 +661,7 @@ impl Surface {
             by_hand: false,
             near: None,
             app: None,
+            slide: None,
         }
     }
 }
@@ -621,8 +703,11 @@ const BAR_SHOWS: f64 = 8.0;
 /// biggest size (10 logical pixels each: size 8 made Huge). Edges lower down stay whole.
 const CUTOUT_REACH: f64 = 400.0;
 
-/// Desktop icons' owner: behind every window and widget (its occluder has no area and z 0).
+/// Desktop icons' owner (its occluder has no area).
 const DESKTOP_KEY: &str = "desktop";
+/// Where everything on the desktop is, its icons and its widgets (`Occluder::z`): behind every window, whose z begin at 1, and none
+/// in front of another, so a widget hides nobody who stands on an icon.
+const DESKTOP_Z: u32 = 0;
 
 pub fn window_key(id: u64) -> String {
     format!("win:{id:x}")
@@ -708,10 +793,13 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         if bottom > top {
             let (l, r) = (x(seen.left), x(seen.right));
             occluders.push(Occluder { id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
-            if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= shows {
+            // (One on its way is no hidden one that keeps a strip: the page hears of it from the first look on that sees anything of it.)
+            let least = if t.slide.is_some() { shows.min(1.0) } else { shows };
+            if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= least {
                 let key = taskbar_key(t.id);
                 let ends = [x(t.bounds.left), x(t.bounds.right)];
-                surfaces.extend(Surface::edge(format!("{key}:top"), key, ends, width, top, 0.0).map(|s| Surface { kind: "bar", ..s }));
+                let slide = t.slide.map(|s| Sliding { ago: s.seen.elapsed().as_secs_f64() * 1e3, look: s.look, out: y(s.out) });
+                surfaces.extend(Surface::edge(format!("{key}:top"), key, ends, width, top, 0.0).map(|s| Surface { kind: "bar", slide, ..s }));
             }
         }
     }
@@ -725,7 +813,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             s.room = top.room.map(|r| (r as f64 / scale).floor());
             surfaces.push(s);
         }
-        occluders.push(Occluder { id: key, z: widgets::WIDGETS_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
+        occluders.push(Occluder { id: key, z: DESKTOP_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
     }
 
     // Spots inside apps, on desktop icons and taskbars: where the point they stand on lies on
@@ -738,18 +826,21 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             On::Desktop => DESKTOP_KEY.to_string(),
             _ => continue,
         };
-        let mid = spot.x1 + (spot.x2 - spot.x1) / 2;
+        // (Of an icon's top only what no widget lies over.)
+        let along = if spot.on == On::Desktop { widgets::beside(spot.x1, spot.x2, spot.y, &snapshot.widgets) } else { Some((spot.x1, spot.x2)) };
+        let Some((from, to)) = along else { continue };
+        let mid = from + (to - from) / 2;
         if mid < m.bounds.left || mid >= m.bounds.right || spot.y < m.bounds.top || spot.y >= m.bounds.bottom {
             continue;
         }
-        let (x1, x2) = (x(spot.x1).max(0.0), x(spot.x2).min(width));
+        let (x1, x2) = (x(from).max(0.0), x(to).min(width));
         if x2 <= x1 {
             continue;
         }
         let id = format!("{owner}:{}", spot.id);
         let mut s = match spot.kind {
             SpotKind::Edge | SpotKind::Guess => {
-                let ends = [x(spot.x1), x(spot.x2)];
+                let ends = [x(from), x(to)];
                 let Some(mut s) = Surface::edge(format!("{id}:top"), owner, ends, width, y(spot.y), spot.weight) else { continue };
                 s.sit = spot.stand_only.then_some(false);
                 s.near = (spot.kind == SpotKind::Guess).then_some(spots::NEAR_BY);
@@ -787,7 +878,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         surfaces.push(s);
     }
     if on_desktop {
-        occluders.push(Occluder { id: DESKTOP_KEY.to_string(), z: 0, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
+        occluders.push(Occluder { id: DESKTOP_KEY.to_string(), z: DESKTOP_Z, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
