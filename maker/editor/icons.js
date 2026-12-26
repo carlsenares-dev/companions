@@ -1,5 +1,5 @@
 // The editor's own small icons, drawn like the menu's (ui/dom.js): 16 by 16, in the text's color.
-import { h, lineIcon as fromMenu } from '../../ui/dom.js';
+import { h, icon as fromMenu } from '../../ui/dom.js';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
 const arrow = turn => `<path d="M8 12.8V3.6M4.4 7 8 3.4 11.6 7" ${line} transform="rotate(${turn} 8 8)"/>`;

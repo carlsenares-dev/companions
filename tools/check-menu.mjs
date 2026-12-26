@@ -17,16 +17,13 @@
 //   apps     menu-apps.js, on the preview: a companion is made of the icon of one of four hundred apps that don't exist
 //   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it, also
 //            where a companion is colored
-// That is the menu there was before (ui/menu-old.js), with --menu old. Without it the new one is checked (ui/menu/): it has a check for each
-// of its pages, tools/webkit/new-<page>.js, called new-<page> here, and any file of that name is one. Its first line says how many checks it
-// makes, and where: "// new-frame: 40 checks, on the preview", or "on the menu alone". And of those above colors, made, drawing, skins and apps
-// run on it, too: they check what both have. texts is another file for it, window-texts.js, and looks at every text the window can show.
-//   node tools/check-menu.mjs [new-<page>] [colors] [made] [drawing] [skins] [apps] [texts] [--engine webkit|chrome]
-//   node tools/check-menu.mjs --menu old [scroll] [nav] [steps] [work] [colors] [lost] [made] [drawing] [skins] [apps] [texts] [--engine webkit|chrome]
+// The new menu (ui/menu/) has a check for each of its pages, tools/webkit/new-<page>.js, called new-<page> here: any file of that name is
+// one. Its first line says how many checks it makes, and where: "// new-frame: 40 checks, on the preview", or "on the menu alone".
+// With --menu new today's checks run on the new menu, too, for the parts that both share.
+//   node tools/check-menu.mjs [new-<page>] [scroll] [nav] [steps] [work] [colors] [made] [drawing] [skins] [apps] [texts] [--engine webkit|chrome] [--menu new]
 //     [--root <another checkout, whose menu is checked instead>]
 //   node tools/check-menu.mjs --pictures <folder>
-//     only saves "Make your own" of the menu before in every language, at the settings window's smallest width (Chrome)
-// --languages de,ja: texts (of the new menu) in only these, for whoever mends something there. Not all of its checks run then, so it never passes.
+//     only saves "Make your own" in every language, at the settings window's smallest width (Chrome)
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -38,40 +35,38 @@ import { browserHere } from '../web/test/browser.mjs';
 
 const run = promisify(execFile), LIMIT = 600000;                         // ms: a slow one takes more than three minutes for `drawing`
 const here = resolve(fileURLToPath(import.meta.url), '../..');
-const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' }, menu: { type: 'string' }, languages: { type: 'string' } }, allowPositionals: true });
-const root = values.root ? resolve(values.root) : here, menu = values.menu ?? 'new';
-if (!['new', 'old'].includes(menu)) { console.error(`There is no menu called ${menu}: new or old.`); process.exit(2); }
-// `old`, `new`: how many checks each one makes on that menu (the new one has no search in its list, no filters over those that aren't
-// finished, and pauses nobody); without a number it's nothing for it. Fewer mean that a loop found nothing to look at or a part ended
+const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' }, menu: { type: 'string' } }, allowPositionals: true });
+const root = values.root ? resolve(values.root) : here;
+// `checks`: how many each one makes. Fewer mean that a loop found nothing to look at or a part ended
 // early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says; the preview in
 // English, whatever this computer speaks. `long`: it keeps a processor busy for minutes, so it comes after the
-// others, which would wait too long for theirs, and may take this many ms. `file` is one for both menus, or one for each.
-const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', IN_ENGLISH = `${PREVIEW}?lang=en`, SCRIPTS = {
-  scroll: { file: '/tools/webkit/menu-scroll.js', old: 27 },
-  nav: { file: '/tools/webkit/menu-nav.js', old: 82 },
-  steps: { file: '/tools/webkit/menu-steps.js', old: 14 },
-  work: { file: '/tools/webkit/menu-work.js', old: 18 },
-  colors: { file: '/tools/webkit/menu-colors.js', old: 46, new: 46 },
-  lost: { file: '/tools/webkit/menu-lost.js', old: 6, page: IN_ENGLISH },
-  made: { file: '/tools/webkit/menu-made.js', old: 74, new: 71, page: IN_ENGLISH },
-  drawing: { file: '/tools/webkit/menu-drawing.js', old: 81, new: 75, page: IN_ENGLISH },
-  skins: { file: '/tools/webkit/menu-skins.js', old: 25, new: 25, page: IN_ENGLISH },
-  apps: { file: '/tools/webkit/menu-apps.js', old: 49, new: 50, page: IN_ENGLISH },
-  texts: { file: { old: '/tools/webkit/menu-texts.js', new: '/tools/webkit/window-texts.js' }, old: 48, new: 59, page: SETTINGS, long: 1800000 },
+// others, which would wait too long for theirs, and may take this many ms.
+const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', SCRIPTS = {
+  scroll: { file: '/tools/webkit/menu-scroll.js', checks: 27 },
+  nav: { file: '/tools/webkit/menu-nav.js', checks: 82 },
+  steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
+  work: { file: '/tools/webkit/menu-work.js', checks: 18 },
+  colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
+  lost: { file: '/tools/webkit/menu-lost.js', checks: 6, page: `${PREVIEW}?lang=en` },
+  made: { file: '/tools/webkit/menu-made.js', checks: 74, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 81, page: `${PREVIEW}?lang=en` },
+  skins: { file: '/tools/webkit/menu-skins.js', checks: 25, page: `${PREVIEW}?lang=en` },
+  apps: { file: '/tools/webkit/menu-apps.js', checks: 48, page: `${PREVIEW}?lang=en` },
+  texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 for (const file of (await readdir(join(here, 'tools/webkit'))).filter(file => /^new-.*\.js$/.test(file)).sort()) {
   const name = file.slice(0, -3), said = (await readFile(join(here, 'tools/webkit', file), 'utf8')).split('\n')[0].match(/^\/\/ ([\w-]+): (\d+) checks?, on (the preview|the menu alone)\b/);
   if (said?.[1] !== name) { console.error(`${file}: its first line has to say "// ${name}: <how many> checks, on the preview" (or "on the menu alone").`); process.exit(2); }
-  SCRIPTS[name] = { file: `/tools/webkit/${file}`, new: Number(said[2]), page: said[3] === 'the preview' ? IN_ENGLISH : PAGE };
+  SCRIPTS[name] = { file: `/tools/webkit/${file}`, checks: Number(said[2]), page: said[3] === 'the preview' ? `${PREVIEW}?lang=en&menu=new` : `${PAGE}?menu=new` };
 }
-const fileOf = name => SCRIPTS[name].file[menu] ?? SCRIPTS[name].file;
-const has = name => SCRIPTS[name][menu] !== undefined, chosen = positionals.length ? positionals : Object.keys(SCRIPTS).filter(has);
+const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
 const unknown = chosen.filter(name => !Object.hasOwn(SCRIPTS, name));
 if (unknown.length) { console.error(`No check called ${unknown.join(', ')}: ${Object.keys(SCRIPTS).join(', ')}.`); process.exit(2); }
-const others = chosen.filter(name => !has(name));
-if (others.length) { console.error(`${others.join(', ')}: only for the ${menu === 'new' ? 'menu before, with --menu old' : 'new menu, without --menu old'}.`); process.exit(2); }
-// (The pages show the new one by themselves.)
-const said = [menu === 'old' && 'menu=old', values.languages && `languages=${values.languages}`].filter(Boolean).join('&'), withMenu = page => (said ? `${page}${page.includes('?') ? '&' : '?'}${said}` : page);
+if (values.menu === 'new') {
+  // (The app's window has its own way in, which is today's menu.)
+  for (const name of chosen) if (SCRIPTS[name].page === SETTINGS) { console.error(`${name} runs in the app's settings window, which has today's menu.`); process.exit(2); }
+  for (const one of Object.values(SCRIPTS)) if (!one.page?.includes('menu=new')) one.page = `${one.page ?? PAGE}${one.page?.includes('?') ? '&' : '?'}menu=new`;
+}
 const CHROME = browserHere();
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
@@ -88,8 +83,8 @@ const server = createServer(async (request, response) => {
   }
   try {
     // (The app has its own pages in app/, beside the rest: desktop/scripts/stage.mjs.)
-    // (Which menu is meant is said by the checks, so that is theirs too: an older checkout doesn't have it. The app says it in a file.)
-    let body = path === '/app/which-menu.js' ? `export const MENU = '${values.pictures ? 'old' : menu}';\n` : await readFile(join(path.startsWith('/tools/webkit/') || ['/preview/menu-here.js', '/ui/menu-new.js', '/ui/menu-old.js'].includes(path) ? here : root, path.replace(/^\/app\//, '/desktop/app/')));
+    // (Which menu is meant is said by the checks, so that is theirs too: an older checkout doesn't have it.)
+    let body = await readFile(join(path.startsWith('/tools/webkit/') || path === '/preview/menu-here.js' ? here : root, path.replace(/^\/app\//, '/desktop/app/')));
     // (The preview and the settings window are as they are, only with the script's way in.)
     if (path === PREVIEW) body += '<script type="module" src="/tools/webkit/preview.js"></script>';
     if (path === SETTINGS) body = String(body).replace('<head>', '<head><script type="module" src="/tools/webkit/settings.js"></script>');
@@ -110,7 +105,7 @@ async function pictures(folder) {
       return result.value;
     };
     await page.send('Emulation.setDeviceMetricsOverride', { width: 760, height: 900, deviceScaleFactor: 2, mobile: false });
-    await page.send('Page.navigate', { url: `${origin}${SETTINGS}?menu=old` });
+    await page.send('Page.navigate', { url: origin + SETTINGS });
     const codes = await evaluate(`while (!window.ready) await new Promise(done => setTimeout(done, 50));
       steps.focusOn('makeentry').click();
       await steps.frames();
@@ -160,7 +155,7 @@ if (!engines.length) { console.error(`No engine called ${values.engine}: ${Objec
 async function check(engine, name) {
   const title = `${engine}: ${name}`;
   try {
-    const { [menu]: checks, page = PAGE, long = LIMIT } = SCRIPTS[name], { result, told } = await ENGINES[engine](fileOf(name), origin + withMenu(page), long), results = JSON.parse(result);
+    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], { result, told } = await ENGINES[engine](file, origin + page, long), results = JSON.parse(result);
     if (results.length !== checks) results.push({ what: 'all of its checks ran', saw: `${results.length} of ${checks} (check-menu.mjs has the number)`, ok: false });
     return { title, ran: true, ok: results.every(r => r.ok), lines: [...results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`), ...told.map(line => `     ${line}`)] };
   } catch (error) {

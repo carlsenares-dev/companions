@@ -1,19 +1,19 @@
-// The settings window (src-tauri/src/panel.rs). The shared settings menu (ui/menu/) fills it, for a
-// runtime of its own that knows every companion and never runs: nothing is drawn here, the
-// companions live on the overlays (and in the menu's big picture, a frame with a runtime of its own:
-// maker/scene-link.js). Its membership is the app's cast: turning a companion on or off
+// The settings window (src-tauri/src/panel.rs). The shared settings menu (ui/panel.js) fills it,
+// for a runtime of its own that knows every companion and never runs: nothing is drawn here, the
+// companions live on the overlays. Its membership is the app's cast: turning a companion on or off
 // asks the app (set_on_screen), which brings it onto the primary monitor or takes it away and says
 // who is on screen now. Every other change is a setting in the app's one store (store.js), which
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
-// The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
-// window, for each and for all at once; hiding everyone; and what only the app can set: where companions go
+// The desktop's own parts of the menu: on each companion's page "Clicking it opens the settings"
+// (a click on a companion opens this window showing its page); in App settings where companions go
 // (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
 // its icon; an app that shows web content with its page's switch and what
 // reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
-// it is given, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
-// pixels for it), starting with the system, and (where
-// the app has it) "Show over full-screen apps", a setting the app itself follows; the version, with a look for a newer one, and
-// Licenses, which shows LICENSES.txt. The menu there was before (which-menu.js) has them from old-menu.js.
+// it is given, which a companion's offer opens the window at), "Extra sharp" (sharp-row.js, while a screen has the
+// pixels for it), start with the system, and (where
+// the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
+// row that shows LICENSES.txt. The same as plain data, with whose click opens this window for all at once, hiding everyone
+// and looking for a newer version, is what a menu gets that draws them itself (menu-rows.js; ui/menu/README.md, What a host has).
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
@@ -42,7 +42,6 @@ import { canCopy } from '../maker/editor/from-companion.js';
 import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { build } from '../maker/plans/free.js';
-import { createScene } from '../maker/scene-link.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
 import { createIconsMenu } from '../ui/app-icons.js';
@@ -50,7 +49,9 @@ import { createDrawingMenu } from '../ui/drawing.js';
 import { createOwnMoves } from '../ui/menu/own-moves.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { versionRow } from '../ui/menu/host-rows.js';
-import { h } from '../ui/dom.js';
+import { mountSettings } from '../ui/panel.js';
+import { h, labeledSwitch, hint } from '../ui/dom.js';
+import { weatherSection } from '../ui/weather-card.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
@@ -60,10 +61,9 @@ import { hiding, menuRows } from './menu-rows.js';
 import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
+import { sharpRow } from './sharp-row.js';
 import { tracked, unnamed } from './tracked.js';
-import { MENU } from './which-menu.js';
 
-const { isNew, mountSettings } = await import(`../ui/menu-${MENU}.js`), old = isNew ? null : await import('./old-menu.js');
 const { invoke, Channel } = window.__TAURI__.core;
 
 // Changes can come while the page is still starting: they wait, in order.
@@ -89,7 +89,7 @@ function inOrder(key, request) {
 
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  hasPause: !isNew, clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
+  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
   pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
@@ -103,6 +103,12 @@ const runtime = await createRuntime({
   options: { companions: config.cast, ...store.saved() },
 });
 store.bind(runtime);
+const clickOpens = {
+  label: () => t('clickOpens'),
+  get: id => store.opensSettings(id),
+  set: (id, on) => store.setOpensSettings(id, on),
+  title: (on, name) => t(on ? 'clickOpensOn' : 'clickOpensOff', { name }),
+};
 // A Show me plays where the companion lives: on its overlay, or on the primary monitor for one
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
@@ -167,9 +173,8 @@ const putOnScreen = (id, on) => closing.track(nameOf(id), (async () => {
 // ---------- what the window has to say ----------
 const notices = new Map();                 // what it's about -> { text(), stays: until it's over, not until it's closed }
 if (config.savesSettings === false) notices.set('saving', { text: () => t('notSaving') });
-// (Hidden: the menu has its own words for it, and a button that shows them again. The one before it had neither.)
-const pausedNotice = on => (on && old ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
-if (config.paused && old) notices.set('paused', pausedNotice(true));
+const pausedNotice = on => (on ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
+if (config.paused) notices.set('paused', pausedNotice(true));
 function say(about, notice) {
   if (notice) notices.set(about, notice); else if (!notices.delete(about)) return;
   panel.refresh();
@@ -179,7 +184,18 @@ function say(about, notice) {
 // Saved like every setting (store.js); the app turns them into the rules its finder follows, at
 // once on every monitor. The list of apps is the app's: it comes with the store and changes while
 // this window is open.
-//
+const PLACE = {
+  icons: { text: () => t(config.dock ? 'placeIconsMac' : 'placeIcons') },         // (a Mac has widgets there, too)
+  taskbar: { text: () => t(config.dock ? 'placeDock' : 'placeTaskbar') },   // on a Mac the taskbar is the Dock
+  apps: { text: () => t('placeApps') },
+  byHand: { text: () => t('placeByHand'), title: on => t(on ? 'placeByHandOn' : 'placeByHandOff') },   // nobody goes there on their own
+};
+const placeRow = which => {
+  const on = store.placeOn(which);
+  return h('div', { class: 'place' }, labeledSwitch({ on, text: PLACE[which].text(), title: PLACE[which].title?.(on) ?? t(on ? 'placeOn' : 'placeOff'), focus: `place:${which}`,
+    onToggle: v => { store.setPlace(which, v); panel.refresh(); } }));
+};
+
 // Each app's own icon, drawn at the screen's pixels once; the name's first letter until then, or if
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
@@ -200,6 +216,27 @@ function appIcon(app, name) {
     panel.refresh();
   }, () => { /* no icon known: the letter stays */ });
   return letter;
+}
+
+// An app's row: its switch with its icon and name; an app that shows only its page has that one
+// switch (turning it on lets companions into the app too); a browser keeps its own switch and gets
+// a second one for its pages; either shows what reading a page costs.
+function appRow(a, inside) {
+  const page = a.web === 'page', on = page ? a.on && a.page : a.on;
+  const label = [appIcon(a.app, a.name), h('span', {}, a.name)];
+  const main = labeledSwitch({ on, text: label, title: t(on ? 'appOn' : 'appOff', { name: a.name }), focus: `app:${appKey(a.app)}`,
+    onToggle: () => {
+      if (page) {
+        if (!on && !store.appOn(a.app)) store.setAppOn(a.app, true);
+        store.setPageOn(a.app, !on);
+      } else store.setAppOn(a.app, !store.appOn(a.app));
+      panel.refresh();
+    } });
+  const pages = a.web === 'browser' ? labeledSwitch({ on: a.on && a.page, text: t('itsPages'), focus: `pages:${appKey(a.app)}`,
+    title: t(a.on && a.page ? 'appOn' : 'appOff', { name: a.name }), onToggle: () => { store.setPageOn(a.app, !store.pageOn(a.app)); panel.refresh(); } }) : null;
+  for (const sw of [main, pages]) if (sw) sw.querySelector('.sw').disabled = !inside || (sw === pages && !a.on);
+  pages?.classList.add('pages');
+  return h('div', { class: 'app' }, main, pages, a.web ? hint(t(a.web === 'browser' ? 'costBrowser' : 'costPage'), 'cost') : null);
 }
 
 // macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
@@ -230,13 +267,37 @@ const pictures = config.desktopPictures == null ? null : mountPictures(picturesR
   report,
 });
 
-// ---------- starting with the system ----------
+function places() {
+  if (access && !accessGiven) return [placeRow('icons'), accessRoot];
+  const inside = store.placeOn('apps'), list = store.apps();
+  return [
+    placeRow('icons'), placeRow('taskbar'), placeRow('apps'), placeRow('byHand'),
+    hint(list.length ? t('appsHint') : t('appsNone'), 'apps-hint'),
+    list.length ? h('div', { class: 'apps' + (inside ? '' : ' dim') }, list.map(a => appRow(a, inside))) : null,
+    access ? accessRoot : null,
+    pictures && accessGiven && store.placeOn('icons') ? picturesRoot : null,
+  ];
+}
+
+// ---------- starting with the system, and over full-screen apps ----------
 let startOn = config.startWithWindows, startBusy = false;
 function setStart(wanted) {
   startBusy = true;
   return inOrder('startWithWindows', async () => {
     try { startOn = await invoke('set_start_with_windows', { on: wanted }); } finally { startBusy = false; panel.refresh(); }
   });
+}
+function startRow() {
+  return h('div', { class: 'place' }, labeledSwitch({ on: startOn, text: t(config.dock ? 'startMac' : 'startWindows'), title: t(startOn ? 'startOn' : 'startOff'), focus: 'start',
+    onToggle: wanted => { if (!startBusy) setStart(wanted); } }));
+}
+// A setting like any other: the app hears the change and shows or hides the companions where an
+// app is full screen. No switch where the app has none (null default).
+function fullScreenRow() {
+  if (config.overFullScreenDefault == null) return null;
+  const on = store.overFullScreen();
+  return h('div', { class: 'place' }, labeledSwitch({ on, text: t('overFullScreen'), title: t(on ? 'overFullScreenOn' : 'overFullScreenOff'), focus: 'fullscreen',
+    onToggle: v => { store.setOverFullScreen(v); panel.refresh(); } }));
 }
 
 // ---------- licenses ----------
@@ -253,27 +314,37 @@ async function showLicenses() {
   document.body.append(dialog);
   dialog.showModal();
 }
+const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHint')),
+  h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => showLicenses().catch(report) }, t('licensesShow')));
 
-// ---------- what the menu has from here ----------
-// How sharp everybody is drawn can be set while there is a screen that has the pixels for it (one can be plugged in at any time).
+// How sharp everybody is drawn, while there is a screen on which that can be chosen (one can be plugged in at any time).
 let fineScreen = config.fineScreen;
-const hosts = { text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
-  start: { on: () => startOn, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
-  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
-const settings = menuRows(hosts), before = old?.oldParts({ ...hosts, runtime, redraw: () => panel.refresh(), licenses: () => showLicenses().catch(report) });
-const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
+const parts = () => [
+  ...(fineScreen ? [{ key: 'sharp', icon: 'sharp', title: () => t('sharpTitle'), build: () => sharpRow({ store, changed: () => panel.refresh() }) }] : []),
+  ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
+  { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
+  ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
+  { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
+];
+const sections = parts();
 function screensChanged(on) {
   if (on === fineScreen) return;
   fineScreen = on;
-  before?.screensChanged();
+  sections.splice(0, sections.length, ...parts());           // (the menu has this list)
   panel.refresh();
 }
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, settings, scene: createScene, storesAtOnce: true, switches: before?.switches, appSections: before?.appSections,
+// The same for a menu that draws them itself.
+const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
+const opens = store.opensFor(id => Object.hasOwn(runtime.inspect.all, id));
+const settings = menuRows({ text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
+  start: { on: () => startOn, set: setStart }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
+  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses });
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections, everyone, opens, settings,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, everyone, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, opens, settings, made, drafts, skins: skins.calls, animations: animations.calls };
 
 // These rows draw their own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
@@ -311,10 +382,10 @@ async function showOne(id) {
   panel.choose(id);
 }
 
-// A click on a companion's offer opened this window: Settings at that row (in the menu before, its section), pointed out.
+// A click on a companion's offer opened this window: App settings at that part, pointed out.
 function reveal(part) {
   if (part !== ACCESS || !access) return;
-  panel.openApp(old ? 'places' : ACCESS);
+  panel.openApp('places');
   requestAnimationFrame(() => access.reveal());
 }
 
@@ -326,7 +397,7 @@ onEvent = event => {
       if (PLACE_KEYS.has(event.key)) panel.refresh();
     } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
-    else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); panel.refresh(); }
+    else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); }
     else if (event.type === 'fineScreen') screensChanged(event.on);
     else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }

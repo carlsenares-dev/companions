@@ -352,6 +352,20 @@ test('they are looked at once a second and stay as they are for a little more or
   before.forEach((boxes, i) => { if (i !== gone && boxes.length) assert.ok(page.gives()[i].length && Math.abs(page.gives()[i][0].x - boxes[0].x) < 60, `hill ${i}`); });
 });
 
+// The lying snow sinks in one go every few seconds, and a little less in every picture as it settles.
+test('a hill that has sunk below its boxes has lower ones in the very next frame, not only when they are due', () => {
+  const hill = high => c => high * Math.cos(Math.min(1, Math.abs(c - 60) / 50) * Math.PI / 2) ** 2, heap = heapOf('mine', 200, 500, 120, hill(9));
+  const page = alone({ windows: [{ id: 'mine', l: 200, t: 500, r: 680, b: 700, z: 1 }], heaps: [heap] });
+  let [[{ y: top }]] = page.settled().filter(boxes => boxes.length);
+  for (const high of [8, 7, 6, 5]) {
+    page.draws(heap, hill(high)); page.gives();
+    page.step();
+    const [box] = page.gives().flat();
+    assert.ok(box?.y > top && 500 - box.y <= 4 * high, `${high} units: ${box?.y}, it was ${top}`);
+    top = box.y;
+  }
+});
+
 test('the same four things for good, whatever becomes of the hills; with one in the hand none of their boxes changes', () => {
   const heaps = Array.from({ length: 7 }, (_, i) => heapOf(`w${i}`, 20 + 220 * i, 500, 50, () => 5 + i / 2)), page = alone({ heaps }), gives = page.settled();
   assert.deepEqual(page.things.map(({ id, lets, front }) => [id, lets, front]), [1, 2, 3, 4].map(i => [`snow-${i}`, true, false]));
