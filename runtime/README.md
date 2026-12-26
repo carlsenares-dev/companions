@@ -778,7 +778,7 @@ is on is then in front of the companion, too (`engine/cover.js`):
   off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
   hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
 - **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
-- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' crashing into each other) until that duel is over, everybody it is about
+- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' that settle it) until that duel is over, everybody it is about
   and all they have on the screen is in front of all windows. After it each of them goes back behind a window only once clear of it, and moves on to where it can be
   seen. Clicks there are the window's all the while. `attacksInFront: false` in the world switches this off, also in the middle of one.
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two

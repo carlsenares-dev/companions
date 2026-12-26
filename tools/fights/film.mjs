@@ -16,12 +16,13 @@ const PAIRS = { 'ares,artemis': 'browser:0.16,browser:0.8', 'bit,chrome': 'write
   'snowman,jack-o-lantern': 'browser:0.6,writer:0.5', 'bee,dino': 'writer:0.4,browser:0.5' };
 const [what, ids, seeds, ...rest] = process.argv.slice(2), options = {};
 for (let i = 0; i < rest.length; i += 2) options[rest[i].replace(/^--/, '')] = rest[i + 1];
-const on = options.on ?? PAIRS[ids] ?? 'browser:0.3,browser:0.75', size = { cols: 4, rows: 6, w: 480, h: 270, every: Number(options.every ?? 300), from: Number(options.from ?? 0), until: Number(options.until ?? 60000) };
+const on = options.on ?? PAIRS[ids] ?? 'browser:0.3,browser:0.75', size = { cols: 4, rows: 6, w: 400, h: 224, every: Number(options.every ?? 300), from: Number(options.from ?? 0), until: Number(options.until ?? 60000) };
 if (options.out) await mkdir(options.out, { recursive: true });
 async function put(name, data) {
   if (options.out) { await writeFile(path.join(options.out, name), Buffer.from(data, 'base64')); console.log(name); return; }
-  console.log(`PICTURE ${name}`);
-  for (let i = 0; i < data.length; i += 2000) console.log(`P:${data.slice(i, i + 2000)}`);
+  console.log(`@@ ${name}`);
+  for (let i = 0; i < data.length; i += 4000) console.log(data.slice(i, i + 4000));
+  console.log('@@');
 }
 
 const server = await serve({ csp: "default-src 'self' data: blob:; style-src 'self' 'unsafe-inline'" });
