@@ -1217,6 +1217,8 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await opens();
       app.command({ do: 'openSettings' });
       await until("the test's window leaves the stage", () => (inWorld(over.key) ? 'it is still there' : null), 10000);
+      // (It may have been in front already: then the app still has to do what it was told, or it would come forward in the middle of the check.)
+      await sees('it is on the stage', inFront, { on: 1000 });
       return null;
     };
     const why = await staged().catch(e => e.message);

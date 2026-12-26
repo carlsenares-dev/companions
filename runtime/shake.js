@@ -1,17 +1,18 @@
 // A window that somebody drags too quickly shakes off whoever is on it. Up to a point they hold on, which is only a look (engine/holdon.js); then
-// they lose their footing and fly off the way the window goes (engine/travel.js: thrown), and what they did ends, as when they are picked up. When
+// they lose their footing and fly off the way the window goes (engine/thrown.js), and what they did ends, as when they are picked up. When
 // it is too much says engine/shake.js.
 //
 // Only where the host says where a window in the person's hand really is (`look`: README.md, World provider). No website does (web/build.mjs leaves
 // this file out). All others go along with their window however it moves, as before.
 import { clockNow } from '../engine/clock.js';
 import { chance, clamp, env, rand } from '../engine/core.js';
-import { aroundMiddle, baseOf, cast, middleAt } from '../engine/companion.js';
+import { baseOf, cast } from '../engine/companion.js';
 import { airborne } from '../engine/catalog.js';
 import { hooks } from '../engine/hooks.js';
 import { brace, createGrip, holdsOn, shakesHead } from '../engine/holdon.js';
 import { RULE, shaken } from '../engine/shake.js';
-import { carriedOff, fallDown } from '../engine/travel.js';
+import { aroundMiddle, carriedOff, middleAt } from '../engine/thrown.js';
+import { fallDown } from '../engine/travel.js';
 import { windowList } from '../engine/world.js';
 import { dizzy } from '../engine/abilities/ballroll.js';
 

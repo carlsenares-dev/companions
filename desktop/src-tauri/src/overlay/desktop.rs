@@ -663,6 +663,7 @@ mod tests {
             class: "A".into(),
             bounds: Rect::new(800 + x, 300 + y, 1200 + x, 700 + y),
             z,
+            in_parts: None,
         };
         Snapshot { windows: vec![win(7, 2, front), win(8, 1, back)], foreground: Some(7), ..laptop() }
     }

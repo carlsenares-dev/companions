@@ -76,6 +76,7 @@ export const WEATHER_GONE = {};`,
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
   // A window that a person drags, and whoever holds on to it: a page has none, and its host tells of none (`look` in runtime/README.md).
   'runtime/shake': 'export const createShake = () => ({ see() {}, step() {}, braces: () => () => {}, carries: () => false, clear() {} });',
+  'engine/thrown': 'export const tumble = async () => {};',
   'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
   // (Of the weather's choices only which plays a Show me can ask for: none. The menu has a copy of the real ones: COPIED.)

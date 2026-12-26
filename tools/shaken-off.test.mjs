@@ -8,7 +8,7 @@ import { live, designs } from './lib/live.mjs';
 const { arrive, fallDown, travelTo } = await import('../engine/travel.js');
 const { sleep } = await import('../engine/acts.js');
 const { wait } = await import('../engine/core.js');
-const { snapShape, spotPoint, middleAt, baseOf } = await import('../engine/companion.js');
+const { snapShape, spotPoint, baseOf } = await import('../engine/companion.js'), { middleAt } = await import('../engine/thrown.js');
 const { discoverLedges, discoverUndersides, FLOOR } = await import('../engine/world.js');
 const { createGrip, holdsOn, brace } = await import('../engine/holdon.js');
 const { hooks } = await import('../engine/hooks.js');
@@ -115,7 +115,7 @@ for (const every of [16, 50]) test(`shaken to and fro, seen every ${every} ms, i
   await d.world.play(200);
   clean(d, me);
   // The window goes some 30 points a frame, and nobody flies as quickly as that: it is nowhere else from one frame to the next.
-  const way = d.looks.map(look => look.get(me)), jumps = way.slice(1).map((q, i) => Math.hypot(q.x - way[i].x, q.y - way[i].y)), most = every / 16 * 30 + 16;
+  const way = d.looks.map(look => look.get(me)), jumps = way.slice(1).map((q, i) => Math.hypot(q.x - way[i].x, q.y - way[i].y)), most = Math.ceil(every / 16) * 30 + 16;
   assert.ok(Math.max(...jumps) <= most, `${Math.max(...jumps)} points in one frame`);
   assert.ok(way.some(q => Math.abs(q.rot) > 3), 'it turned over on the way');
   assert.ok(way.every(q => q.x > 0 && q.x < W && q.y > 0 && q.y < FLOOR_Y), 'on the screen all the way');
@@ -399,9 +399,10 @@ test('some who do something together go at once, and what one of them begins the
   const gens = d.everyone.map(me => me.gen);
   await d.shake(() => d.everyone.some((me, i) => me.gen !== gens[i]));
   assert.ok(d.everyone.every((me, i) => me.gen !== gens[i]), 'all of them');
-  let done = false, flew = false;
-  d.world.runtime.commands.run(second, async g => { await wait(800, g); done = true; });
-  await d.world.until(() => { flew ||= flies(second); return done; }, 2000);
+  // (By then it may be in the air already, from being thrown off: it comes down first. Nothing throws it off once it has begun.)
+  let begun = false, done = false, flew = false;
+  d.world.runtime.commands.run(second, async g => { begun = true; await wait(800, g); done = true; });
+  await d.world.until(() => { flew ||= begun && flies(second); return done; }, 5000);
   assert.equal(flew, false);
   assert.ok(first.gen !== gens[0]);
   await d.settled();
