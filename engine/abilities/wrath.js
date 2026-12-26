@@ -2,71 +2,101 @@
 // his power, spear raised, eyes and armor glowing, the ground trembling under him. He rises
 // slowly into the air while a storm of ash and fire gathers around him and darkens the sky, red
 // lightning flickering in it. His war god form towers up out of the clouds behind him, a giant of
-// fire in his own image, and hurls a burning spear at each of his foes wherever they are, one
-// after another; each lands in a roaring pillar of fire. Then the storm clears, the giant fades,
-// and he floats back down and lands in a crouch.
+// fire in his own image. It leans back, its whole arm behind it, and hurls its burning spear
+// straight up, a flash of fire in its hand, and the clouds tear open where it goes through. For a
+// breath nothing happens but that the clouds tear open over each of his foes, a light falls on
+// them, and a point of bronze comes out. Then down it comes, as tall as the sky: a spear from the
+// top of the screen into the ground, through whatever is between, one for each of them. Fire bursts
+// up around it and races along the ground both ways, and slabs of rock break out of the ground. It
+// stands there trembling, burns away to embers from its end down, the storm clears, the giant
+// fades, and he floats back down and lands in a crouch.
 //
 // ultra(g, targets, strike): targets are the companions it's aimed at (its opponent, or everyone
 // else on screen); strike(target) is called as the blow lands on each (fights.js does the rest).
 // It needs block arms and a spear among its own items (weapons.js); the fire is its outfit's
-// (fire.js), and the giant wears its outfit too.
+// (fire.js), and the giant and the great spears (skyspear.js) wear its outfit too.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, lerp, clamp, rand, hash, easeOut, easeInOut } from '../core.js';
 import { makeCompanion, drawCompanion, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
 import { blendHex } from '../color.js';
-import * as fx from '../particles.js';
-import { weaponOf, itemPx, reachOf, gripAngle, holdAt, carryAngle, fist, along, drawTurned } from './weapons.js';
-import { fireOf, flame, pillar } from './fire.js';
+import { EMPTY, weaponOf, itemPx, reachOf, gripAngle, holdAt, carryAngle, fist, along, drawTurned } from './weapons.js';
+import { fireOf, flame, ballPx } from './fire.js';
 import { slam } from './warleap.js';
+import { skySpears, bit, bell, ASH } from './skyspear.js';
 
 const RISE = 36;                       // how high it rises, its pixels (less under the top of the screen)
-const GIANT = 3;                       // how much bigger its war god form is
+const GIANT = 3;                       // how much bigger its war god form is, and the squares of the great spears, their fire and the rocks
 const RAISED = 2.25, UP = 0.3;         // its arm raised high and the spear pointing up (radians), as when it summons
-const ASH = ['#2A2226', '#3D3337', '#54484C', '#76686C'];   // the storm's clouds, dark to light
+const DRAW = 420, THROW = 150, FLIGHT = 380;   // ms: the giant drawing back, its arm going up, its spear on the way to the top of the screen
+const HUSH = 1010, FALL = 170, APART = 230, STAND = 1150, CLEAR = 1500;   // ms: from the throw until they fall, one's fall, from one to the next (less with many), how long they stand, how long it all takes to go
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 
 // A glow over everything it's drawn in: its colors turned toward the fire, k of the way.
 const glow = (color, k) => c => (c[0] === '#' ? blendHex(c.slice(0, 7), color, k) : color);
+const speckle = (c, r) => { const h = hash(c, r, 11); return h < 0.12 ? 2 : h < 0.55 ? 1 : 0; };   // the texture of the ash
+const height = c => (c.shape.bh + c.shape.leg) * c.s;
+
+// ---------- the storm ----------
+const CLOUD = 2;                       // the clouds' pixels are this many of its own across
+// A bank of cloud as one mass, of puffs [column, row, radius]: dark ash, lighter along its top, glowing with fire along its
+// underside, hot(column) squares deep. It churns slowly, so its picture is kept and made anew only every so often. It can be torn
+// open for a while: `torn`, { c: the column, at: when }.
+const RIP = 12;                        // how far it opens to either side, its squares
+function bank(puffs, fire, hot = () => 2) {
+  const least = i => Math.floor(Math.min(...puffs.map(p => p[i] - p[2]))) - 2, most = i => Math.ceil(Math.max(...puffs.map(p => p[i] + p[2]))) + 2;
+  const c0 = least(0), r0 = least(1), w = most(0) - c0 + 1, h = most(1) - r0 + 1, canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  const grow = puffs.map(() => rand(0, 0.4)), ph = puffs.map(() => rand(0, 6)), t0 = clockNow(), deep = new Uint8Array(w * (h + 1));   // (how far each square is above the underside)
+  canvas.width = w; canvas.height = h;
+  let next = t0 + rand(0, 90);                                     // (not all of them in the same frame)
+  let made = 0;
+  const churn = (now, k, torn) => {
+    const age = (now - t0) / 1000, px = [], open = torn ? RIP * easeOut(clamp((now - torn.at + 70) / 220, 0, 1)) * clamp((torn.at + 1300 - now) / 500, 0, 1) : 0;
+    deep.fill(0);
+    puffs.forEach(([dx, dy, whole], i) => {
+      const r = whole * clamp((k - grow[i]) / (1 - grow[i]), 0, 1), aside = open && Math.sign(dx - torn.c) * open * 0.4 * Math.exp(-Math.abs(dx - torn.c) / 10), cx = Math.round(dx + aside + Math.sin(age * 0.6 + ph[i]) * 1.2) - c0, cy = Math.round(dy + Math.cos(age * 0.4 + ph[i]) * 0.6) - r0;
+      for (let j = -Math.ceil(r); j <= r; j++) for (let c = -Math.ceil(r); c <= r; c++) if (r > 0 && c * c + j * j * 1.6 <= r * r) deep[(cy + j) * w + cx + c] = 1;
+    });
+    for (let i = w * h - 1; i >= 0; i--) if (deep[i]) deep[i] = Math.min(200, deep[i + w] + 1);
+    for (let i = 0; i < w * h; i++) if (deep[i]) {
+      const c = i % w, r = (i - c) / w, glows = hot(c + c0), edge = open ? Math.abs(c + c0 - torn.c) - open * (0.7 + 0.5 * hash(r >> 1, 1, 8)) : 9;   // (edge: how far from the tear, whose edges burn)
+      if (edge > 0) px.push([c, r, edge < 3 ? flame(fire, c, r, now, edge) : deep[i] <= glows ? (glows > 3 ? fire[Math.min(4, Math.floor(4.4 * deep[i] / glows + 0.7 * hash(c, r, 4)))] : flame(fire, c + c0, r + r0, now, 2.8 * deep[i] / glows)) : r && !deep[i - w] ? ASH[3] : ASH[speckle(c + c0, r + r0)]]);
+    }
+    ctx.clearRect(0, 0, w, h);
+    blit(px, 0, 0, 1, now, null, null, ctx);
+  };
+  return (x, y, u, now, k, torn) => {                              // drawn around (x, y), k of the way grown
+    if (now >= next || torn?.at > made) { next = now + 90; made = now; churn(now, k, torn); }
+    const to = env.ctx;
+    to.save(); to.imageSmoothingEnabled = false;
+    to.drawImage(canvas, Math.round(x - u / 2) + c0 * u, Math.round(y - u / 2) + r0 * u, w * u, h * u);
+    to.restore();
+  };
+}
 
 // The storm around (x, y) (where it hangs in the air), `k` of the way built (0..1, set as it
 // goes): the sky darkened, big billowing banks of ash cloud lit from below by its fire, a storm
 // ceiling over it and banks on both sides, red lightning flickering through them, ash drifting
 // down and embers rising. Its war god form (giant) stands among them, rising out of the low banks
 // in front of it. Drawn behind the companions; a strike makes the sky flash (flash = now).
-const CLOUD = 2;                       // the clouds' pixels are this many of its own across
-const speckle = (c, r) => { const h = hash(c, r, 11); return h < 0.12 ? 2 : h < 0.55 ? 1 : 0; };   // the texture of the ash
 function storm(me, x, y, fire) {
-  const s = me.s, t0 = clockNow(), u = CLOUD * s;
-  // The puffs that make up the banks, in cloud pixels from (x, y): [dx, dy, radius, front].
-  const puffs = [];
-  for (let i = 0; i < 17; i++) puffs.push([lerp(-48, 48, i / 16) + rand(-2, 2), -18 + 3 * Math.abs(lerp(-1, 1, i / 16)) + rand(-1.5, 1.5), rand(4, 6.5), false]);   // the ceiling
-  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) puffs.push([side * lerp(34, 44, i / 3) + rand(-1.5, 1.5), lerp(-13, -2, i / 3), rand(4, 5.5), false]);   // hanging down either side
-  for (let i = 0; i < 9; i++) puffs.push([lerp(-22, 22, i / 8) + rand(-1, 1), rand(10.5, 12), rand(3, 4.2), true]);                                            // a low bank in front of the giant
-  const grow = puffs.map(() => rand(0, 0.4)), ph = puffs.map(() => rand(0, 6));
-  // A bank of cloud as one mass: dark ash, lighter along its top, glowing with fire along its underside.
-  const bank = (front, now, k, age) => {
-    const cells = new Map();
-    puffs.forEach(([dx, dy, r0, f], i) => {
-      if (f !== front) return;
-      const r = r0 * clamp((k - grow[i]) / (1 - grow[i]), 0, 1), cx = Math.round(dx + Math.sin(age * 0.6 + ph[i]) * 1.2), cy = Math.round(dy + Math.cos(age * 0.4 + ph[i]) * 0.6);
-      for (let j = -Math.ceil(r); j <= r; j++) for (let c = -Math.ceil(r); c <= r; c++) if (c * c + j * j * 1.6 <= r * r) cells.set(`${cx + c},${cy + j}`, [cx + c, cy + j]);
-    });
-    const has = (c, r) => cells.has(`${c},${r}`);
-    return [...cells.values()].map(([c, r]) => [c, r, !has(c, r + 1) ? flame(fire, c, r, now, 1.4) : !has(c, r + 2) ? flame(fire, c, r, now, 2.8)
-      : !has(c, r - 1) ? ASH[3] : ASH[speckle(c, r)]]);
-  };
-  const sky = { kind: 'storm', owner: me, alpha: 1, k: 0, giant: null, bolt: null, nextBolt: 0, flash: -Infinity, draw(now) {
-    const ctx = env.ctx, a = ctx.globalAlpha, k = sky.k, age = (now - t0) / 1000, lit = Math.max(0, 1 - (now - sky.flash) / 160);
+  const s = me.s, u = CLOUD * s, puffs = [], low = [];
+  for (let i = 0; i < 17; i++) puffs.push([lerp(-48, 48, i / 16) + rand(-2, 2), -18 + 3 * Math.abs(lerp(-1, 1, i / 16)) + rand(-1.5, 1.5), rand(4, 6.5)]);   // the ceiling
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) puffs.push([side * lerp(34, 44, i / 3) + rand(-1.5, 1.5), lerp(-13, -2, i / 3), rand(4, 5.5)]);   // hanging down either side
+  for (let i = 0; i < 9; i++) low.push([lerp(-22, 22, i / 8) + rand(-1, 1), rand(10.5, 12), rand(3, 4.2)]);                                               // a low bank in front of the giant
+  const back = bank(puffs, fire), front = bank(low, fire);
+  const sky = { kind: 'storm', owner: me, alpha: 1, k: 0, giant: null, bolt: null, nextBolt: 0, flash: -Infinity, torn: null, blows: [], draw(now) {
+    const ctx = env.ctx, a = ctx.globalAlpha, k = sky.k, lit = Math.max(0, 1 - (now - sky.flash) / 160);
     if (k <= 0) return;
     ctx.globalAlpha = a * 0.32 * k;                                // the sky darkens...
     ctx.fillStyle = '#1A0608';
     ctx.fillRect(0, 0, env.W, env.H);
     if (lit > 0) { ctx.globalAlpha = a * 0.16 * lit; ctx.fillStyle = fire[0]; ctx.fillRect(0, 0, env.W, env.H); }   // ...and flashes at a strike
+    for (const blow of sky.blows) blow.light(a);
     ctx.globalAlpha = a * Math.min(1, k * 1.5);
-    blit(bank(false, now, k, age), x - u / 2, y - u / 2, u, now, null);
+    back(x, y, u, now, k, sky.torn);
     ctx.globalAlpha = a;
     if (k > 0.5 && now > sky.nextBolt) {                           // red lightning through them
       sky.nextBolt = now + rand(260, 520);
@@ -78,34 +108,68 @@ function storm(me, x, y, fire) {
     if (sky.bolt && now < sky.bolt.until) blit(sky.bolt.line.map(([c, r], n) => [c, r, n % 3 ? '#FF3B1F' : '#FFE0C8']), x - s / 2, y - s / 2, s, now, null);
     if (sky.giant) drawCompanion(sky.giant, now);                  // its war god form, among the clouds
     ctx.globalAlpha = a * Math.min(1, k * 1.5);
-    blit(bank(true, now, k, age), x - u / 2, y - u / 2, u, now, null);
+    front(x, y, u, now, k);
     ctx.globalAlpha = a;
-    if (Math.random() < 0.5 * k) fx.emit({ kind: 'square', x: x + rand(-90, 90) * s, y: y + rand(-30, 10) * s, vx: rand(-3, 3) * s, vy: rand(4, 10) * s,
-      life: rand(600, 1000), size: rand(0.4, 0.7), color: pick(ASH.slice(1)), fade: 0.8 });
-    if (Math.random() < 0.6 * k) fx.emit({ kind: 'square', x: x + rand(-80, 80) * s, y: y + rand(-10, 30) * s, vx: rand(-4, 4) * s, vy: -rand(8, 18) * s,
-      life: rand(400, 800), size: rand(0.35, 0.6), color: pick(fire.slice(0, 3)), shrink: true, fade: 1 });
+    if (Math.random() < 0.5 * k) bit(s, x + rand(-90, 90) * s, y + rand(-30, 10) * s, rand(-3, 3), rand(4, 10), 800, 0.55, ASH.slice(1), { shrink: false, fade: 0.8 });
+    if (Math.random() < 0.6 * k) bit(s, x + rand(-80, 80) * s, y + rand(-10, 30) * s, rand(-4, 4), -rand(8, 18), 600, 0.5, fire.slice(0, 3));
   } };
   props.add(sky);
   return sky;
 }
 
-// Its burning spear, as big as `scale` times its own, its point at (0, 0) pointing up.
-function burningSpear(me, weapon, fire, now) {
-  const px = itemPx(me, weapon), reach = reachOf(px);
-  return px.map(([c, r]) => { const k = r + reach; return [c, k, k < 3 ? fire[0] : flame(fire, c, k, now, k < 6 ? 1 : 1.8)]; });
+// The giant's burning spear, `size` times as big as what it carries. In its hand it leaves a fan of fire behind as the arm swings. Let go
+// (loose), it climbs from there to the top of the screen, growing: a flash of fire where the hand was, and a column of fire behind the
+// spear that burns out from below.
+const RAYS = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]], BURNS = 310;   // (BURNS: ms a square of the column does)
+function burningSpear(me, giant, own, fire) {
+  const big = giant.s, reach = reachOf(own), past = [];
+  let t0 = null, from = 0;
+  const prop = { kind: 'burningSpear', owner: me, alpha: 1, ...fist(giant), size: 1, loose: false, drawFront(now) {
+    const ctx = env.ctx, a = ctx.globalAlpha, beat = Math.floor(now / 50);
+    const spear = (x, y, angle, size) => drawTurned(own.map(([c, r]) => { const k = r + reach; return [c, r, k < 3 ? fire[0] : flame(fire, c, k, now, k < 6 ? 1 : 1.8)]; }), x, y, Math.round(big * size), angle, null, now);
+    if (!prop.loose) {
+      Object.assign(prop, fist(giant));
+      past.unshift({ x: prop.x, y: prop.y, angle: gripAngle(giant), now });
+      while (now - past.at(-1).now > 100 || past.length > 6) past.pop();
+      for (let i = past.length - 1; i >= 0; i--) { const p = past[i]; ctx.globalAlpha = a * (i ? 0.55 * (1 - (now - p.now) / 110) : 1); spear(p.x, p.y, p.angle, prop.size); }
+      ctx.globalAlpha = a;
+      return;
+    }
+    if (t0 === null) { t0 = now; const hand = fist(giant); prop.x = Math.round(hand.x); from = Math.round(hand.y); }
+    const { x } = prop, ms = now - t0, far = from + 2 * reach * big;
+    prop.y = from - far * (ms / FLIGHT) ** 1.2;
+    for (let i = Math.max(0, Math.floor((from - env.H) / big)); i * big < Math.min(from, from - prop.y); i++) {
+      const old = ms - FLIGHT * (i * big / far) ** (1 / 1.2), k = Math.floor(old / 85), c = Math.round(Math.sin(i * 0.8 + now / 90) * old / 170);
+      const half = Math.round(3.6 * Math.min(1, 0.3 + old / 70) * (1 - old / BURNS) + 1.8 * (hash(i, beat, 2) - 0.5));
+      const row = (half, color) => { ctx.fillStyle = color; ctx.fillRect(x - Math.round(big / 2) + (c - half) * big, from - i * big, (2 * half + 1) * big, big); };
+      if (half < 0 || old > BURNS) continue;
+      row(half, fire[Math.min(4, k + (hash(i, beat, 5) < 0.4 ? 1 : 2))]);
+      if (half > 1 && k < 3) row(half - 1 - (k > 0), fire[k]);
+    }
+    if (ms < FLIGHT) spear(x, prop.y, 0, lerp(prop.size, prop.size * 1.6, ms / FLIGHT));
+    if (ms < 240) {
+      const px = ballPx(6 * (1 - ms / 240), fire, now), out = 4 + 13 * easeOut(ms / 240);
+      for (const [dx, dy] of RAYS) for (let i = 0; i < 7 * (1 - ms / 300); i++) px.push([Math.round(dx * (out - i)), Math.round(dy * (out - i)), fire[i < 3 ? 0 : 1]]);
+      blit(px, x - big / 2, from - big / 2, big, now, null);
+    }
+  } };
+  props.add(prop);
+  return prop;
 }
 
 export default {
   label: 'Wrath of Ares',
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), a0 = carryAngle(me);
-    const foes = targets.filter(Boolean), dirTo = t => Math.sign(t.x - me.x) || me.face || 1;
-    let dir = foes.length ? dirTo(foes[0]) : me.face || 1;
+    const dirTo = t => Math.sign(t.x - me.x) || me.face || 1, foes = targets.filter(Boolean), first = foes.length ? dirTo(foes[0]) : me.face || 1, many = foes.length > 2;
+    foes.sort((a, b) => first * (dirTo(b) - dirTo(a)) || Math.abs(a.x - me.x) - Math.abs(b.x - me.x));   // (one side after the other, outward)
+    let dir = first;
     setShape(me, 'side', 'side', dir);
     await wait(160, g);
     const high = clamp((me.bbox ? me.bbox.t : me.y - 24 * s) - 6 * s, 10 * s, RISE * s);
-    const sky = storm(me, me.x, me.y - high - 10 * s, fire);
-    let flights = [];
+    const sky = storm(me, me.x, me.y - high - 10 * s, fire), own = itemPx(me, weapon);
+    const hung = [];                                               // (the spears)
+    let thrown = null;
     try {
       // It gathers its power: spear raised, eyes and armor glowing, the ground trembling.
       Object.assign(p, { grip: weapon, eyes: 'wide' });
@@ -115,9 +179,8 @@ export default {
         me.tint = glow(fire[1], t * (0.25 + 0.15 * Math.sin(t * 30)));
         me.rot = Math.sin(t * 70) * 0.025 * t;
         sky.k = t * 0.2;
-        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x + rand(-40, 40) * s, y: me.y - rand(0, 1) * s, vy: -rand(4, 12) * s, vx: rand(-3, 3) * s, g: 50 * s,
-          life: rand(300, 500), size: rand(0.5, 0.9), color: pick(DUST), shrink: true, fade: 0.8 });
-        if (Math.random() < 0.6) { const q = along(me, fist(me), gripAngle(me), rand(0, reachOf(itemPx(me, weapon)))); fx.emit({ kind: 'square', x: q.x, y: q.y, vy: -rand(4, 10) * s, life: rand(200, 360), size: rand(0.35, 0.6), color: pick(fire.slice(0, 3)), shrink: true, fade: 1 }); }
+        if (Math.random() < 0.5) bit(s, me.x + rand(-40, 40) * s, me.y - rand(0, 1) * s, rand(-3, 3), -rand(4, 12), 400, 0.7, DUST, { g: 50 * s, fade: 0.8 });
+        if (Math.random() < 0.6) { const q = along(me, fist(me), gripAngle(me), rand(0, reachOf(own))); bit(s, q.x, q.y, 0, -rand(4, 10), 280, 0.5, fire.slice(0, 3)); }
       });
       me.rot = 0;
       slam(me, me.x, me.y, 1, true);
@@ -128,94 +191,110 @@ export default {
         sky.k = lerp(0.2, 1, t);
         p.tail = 0.6 + 0.6 * t + Math.sin(t * 9) * 0.15;
         me.tint = glow(fire[1], 0.25 + 0.12 * Math.sin(t * 14));
-        if (Math.random() < 0.5) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - me.jump + rand(-2, 2) * s, vx: rand(-2, 2) * s, vy: rand(6, 14) * s,
-          life: rand(300, 500), size: rand(0.4, 0.7), color: pick(fire.slice(0, 3)), shrink: true, fade: 0.9 });
+        if (Math.random() < 0.5) bit(s, me.x + rand(-6, 6) * s, me.y - me.jump + rand(-2, 2) * s, rand(-2, 2), rand(6, 14), 400, 0.55, fire.slice(0, 3), { fade: 0.9 });
       });
       // Its war god form rises out of the clouds behind it: a giant of fire in its image.
-      const big = Math.max(2, s * GIANT), giant = makeCompanion(me.design, big), feet = me.y - me.jump + 14 * s;
+      const big = Math.max(2, Math.round(s * GIANT)), giant = makeCompanion(me.design, big), feet = me.y - me.jump + 14 * s;
       Object.assign(giant, { look: me.look, view: 'side', face: dir, alpha: 0, x: me.x - dir * 12 * s, y: feet + 30 * s });
       giant.shape = { ...giant.shapes.side };
       giant.pose.grip = weapon;
       holdAt(giant, RAISED, UP);
       giant.tint = glow(fire[1], 0.45);
       sky.giant = giant;
+      let solid = 0.74;                                                // (how much of it there is to see: more as it throws)
       const hover = () => {
-        const now = clockNow();
+        const now = clockNow(), b = giant.bbox;
         me.jump = high + Math.sin(now / 300) * 0.8 * s;
-        if (giant.alpha > 0.5) {
-          giant.alpha = 0.74 + Math.sin(now / 70) * 0.06;            // it flickers like fire, flames licking off it
-          const b = giant.bbox;
-          if (b) for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: rand(b.l, b.r), y: rand(b.t, b.b), vx: rand(-4, 4) * s, vy: -rand(10, 22) * s,
-            life: rand(300, 520), size: rand(0.7, 1.3), color: pick(fire.slice(0, 4)), shrink: true, fade: 0.8 });
-        }
+        if (giant.alpha <= 0.5) return;
+        giant.alpha = solid + Math.sin(now / 70) * 0.05;             // it flickers like fire, flames licking off it
+        if (b) for (let k = 0; k < 2; k++) bit(s, rand(b.l, b.r), rand(b.t, b.b), rand(-4, 4), -rand(10, 22), 410, 1, fire.slice(0, 4), { fade: 0.8 });
       };
       await animate(700, g, t => { hover(); giant.alpha = 0.5 * easeOut(t); giant.y = feet + 30 * s * (1 - easeOut(t)); });
       giant.alpha = 0.74;
-      // It hurls a burning spear at each of them, one after another, as Ares points his at them.
-      const greach = reachOf(itemPx(giant, weapon));
-      for (const foe of foes) {
+      // It draws back, leaning away and low, its arm far behind it, the spear catching fire in its fist. Ares does as it does.
+      const both = (out, angle, lean, lift) => {
+        hover(); giant.y = feet - lift * big; giant.rot = dir * lean; me.rot = 0.7 * dir * lean;
+        for (const one of [giant, me]) holdAt(one, out, angle);
+      };
+      giant.pose.grip = EMPTY;
+      thrown = burningSpear(me, giant, own, fire);
+      const burns = (n, from, to) => { for (let i = 0; i < n; i++) { const q = along(giant, thrown, gripAngle(giant), rand(from, to) * thrown.size); bit(s, q.x + rand(-1, 1) * big, q.y, rand(-3, 3), -rand(6, 26), 330, 2.2, fire.slice(0, 4)); } };
+      await animate(DRAW, g, t => {
+        const k = easeInOut(Math.min(1, t * 1.2));
+        solid = lerp(0.74, 0.95, k); thrown.size = lerp(1, 1.7, k);
+        both(lerp(RAISED, -0.7, k), lerp(UP, 1, k), -0.3 * k, 0);
+        burns(k > 0.4 ? 3 : 1, 0, reachOf(own));
+      });
+      // Its whole body goes into it: up through the clouds, the arm swinging all the way round, and it lets go.
+      await animate(THROW, g, t => { const k = t * t; both(lerp(-0.7, 2.9, k), lerp(1, -0.16, k), lerp(-0.3, 0.16, k), 6 * k); burns(3, -4, 0); });
+      thrown.loose = true;
+      sky.flash = clockNow();
+      const wide = many ? 17 : 36, thick = many ? 1 : 1.3;
+      const clouds = bank(Array.from({ length: 13 }, (_, i) => [lerp(-wide, wide, i / 12) + rand(-1, 1), -4 * Math.abs(i / 6 - 1) + rand(-1, 1), rand(5, 7.5) * thick]), fire, c => 2 + Math.round(6 * bell(c / 8)));
+      const spears = skySpears(me, foes, { fire, u: big, many, gate: (x, now, k) => clouds(x, 3 * CLOUD * s, CLOUD * s, now, k) }), { blows } = spears;
+      hung.push(...blows);
+      sky.blows = blows;
+      // It climbs through the clouds and is gone. For a breath nothing happens but that they tear open over each foe too, a light falls on it, and a point comes out.
+      const ceiling = me.y - high - 46 * s;
+      await animate(HUSH, g, t => {
+        const ms = t * HUSH, back = easeInOut(clamp((ms - 200) / 500, 0, 1));
+        solid = lerp(0.95, 0.74, back);
+        both(2.9, -0.16 * (1 - back), 0.16 * (1 - back), 6 * (1 - back));
+        if (ms > FLIGHT + BURNS + 40) props.delete(thrown);
+        if (!sky.torn && thrown.y <= ceiling) {                    // through the clouds
+          sky.torn = { c: (thrown.x - me.x) / (CLOUD * s), at: clockNow() };
+          for (let i = 0; i < 40; i++) bit(s, thrown.x + rand(-6, 6) * s, Math.max(8 * s, ceiling) + rand(-8, 8) * s, rand(-60, 60), rand(-46, 6), 620, 2.2, [...ASH, ...fire.slice(0, 4)], { g: 40 * s, fade: 0.8 });
+        }
+        for (const blow of blows) {
+          blow.k = easeInOut(clamp((ms - 300) / 400, 0, 1)); blow.peek = easeOut(clamp((ms - 620) / 310, 0, 1));
+          if (Math.random() < blow.k * (many ? 0.25 : 0.7)) bit(s, blow.x + rand(-1, 1) * spears.half * big, blow.floor - rand(0, 30) * s, 0, -rand(18, 46), 600, 0.65, fire.slice(0, 3), { fade: 0.9 });
+        }
+      });
+      // Down they come, one right after the other, as he brings his arm down on them, and the giant its fist.
+      const apart = Math.min(APART, 1100 / foes.length), all = FALL + apart * (foes.length - 1) + 20;
+      if (foes.length) await animate(all, g, t => {
+        const ms = t * all, foe = foes[Math.min(foes.length - 1, Math.floor(ms / apart))], swing = Math.min(1, ms / FALL) ** 2, hand = fist(me);
+        hover();
         dir = dirTo(foe);
         if (dir !== me.face) setShape(me, 'side', 'side', dir);
-        giant.face = dir; giant.x = me.x - dir * 12 * s;
-        const aimAt = from => clamp(Math.atan2((foe.x - from.x) * dir, -((foe.y - height(foe) / 2) - from.y)), 0.2, Math.PI - 0.2);
-        // Drawn back...
-        await animate(260, g, t => {
-          hover();
-          holdAt(giant, lerp(RAISED, 3.3, easeOut(t)), lerp(UP, -0.3, easeOut(t)));
-          const a = aimAt(fist(me));
-          holdAt(me, lerp(RAISED, clamp(Math.PI - a, 0.4, 2), t), lerp(UP, a, t));
+        giant.face = dir; giant.rot = 0.14 * dir * swing;
+        const at = clamp(Math.atan2((foe.x - hand.x) * dir, hand.y - foe.y + height(foe) / 2), 0.2, Math.PI - 0.2);
+        holdAt(giant, lerp(2.9, 0.7, swing), 0);
+        holdAt(me, lerp(2.9, clamp(Math.PI - at, 0.4, 2), swing), lerp(0, at, swing));
+        blows.forEach((blow, i) => {
+          blow.fall = clamp((ms - i * apart) / FALL, 0, 1);
+          if (blow.fall && !blow.struck && blow.passed()) { blow.struck = true; strike(foes[i]); }
+          if (blow.fall < 1 || blow.landed !== null) return;
+          blow.land();
+          if (clockNow() - sky.flash > 450) sky.flash = clockNow();
         });
-        // ...and thrown.
-        const angle = aimAt(fist(giant));
-        await animate(110, g, t => { hover(); holdAt(giant, lerp(3.3, 1.15, t * t), lerp(-0.3, angle, t * t)); });
-        const from = along(giant, fist(giant), gripAngle(giant), greach), ss = Math.max(2, s * 2);
-        fx.burst(from.x, from.y, s, fire.slice(0, 3), 10, 10, 0, 300);
-        const spear = { kind: 'burningSpear', owner: me, alpha: 1, x: from.x, y: from.y, angle: 0 };
-        spear.drawFront = now => drawTurned(burningSpear(me, weapon, fire, now), spear.x, spear.y, ss, spear.angle, me.look, now);
-        props.add(spear);
-        const goal = () => ({ x: foe.x, y: foe.y - height(foe) / 2 }), dist = Math.hypot(goal().x - from.x, goal().y - from.y);
-        flights.push(animate(clamp(dist / 1400, 0.22, 0.7) * 1000, g, t => {
-          const q = goal(), x = lerp(from.x, q.x, t), y = lerp(from.y, q.y, t) - Math.sin(Math.PI * t) * 8 * s;
-          if (Math.hypot(x - spear.x, y - spear.y) > 0.5) spear.angle = Math.atan2(x - spear.x, -(y - spear.y));
-          Object.assign(spear, { x, y });
-          for (let k = 0; k < 3; k++) fx.emit({ kind: 'square', x: x - Math.sin(spear.angle) * rand(4, 16) * ss, y: y + Math.cos(spear.angle) * rand(4, 16) * ss,
-            vx: rand(-4, 4) * s, vy: rand(-4, 2) * s, life: rand(200, 380), size: rand(0.5, 0.9), color: pick(fire), shrink: true, fade: 0.9 });
-        }).then(() => {
-          // It lands: a roaring pillar of fire, and the foe is struck.
-          props.delete(spear);
-          fx.burst(foe.x, foe.y - height(foe) / 2, s, ['#FFFFFF', ...fire.slice(0, 3)], 22, 18, 10, 560);
-          fx.star(foe.x, foe.y - height(foe), 520);
-          sky.flash = clockNow();
-          pillar(me, foe.x, foe.y, fire, { w: 3, h: 26, ms: 1000 });
-          slam(me, foe.x, foe.y, 1.4, true);
-          strike(foe);
-        }, () => props.delete(spear)));
-        await animate(foes.length > 2 ? 160 : 300, g, t => { hover(); holdAt(giant, lerp(1.15, RAISED, t), lerp(angle, UP, t)); });
-      }
-      await Promise.all(flights); flights = [];
-      await animate(300, g, () => hover());
-      // The storm clears and the giant fades; it floats back down and lands in a crouch.
-      const shown = giant.alpha;
-      await animate(700, g, t => { me.jump = high + Math.sin(clockNow() / 300) * 0.8 * s; sky.k = 1 - t; giant.alpha = shown * (1 - t); me.tint = glow(fire[1], 0.25 * (1 - t)); });
-      sky.giant = null; me.tint = null;
-      const from = me.jump;
-      await animate(1100, g, t => {
-        me.jump = from * (1 - easeInOut(t));
-        holdAt(me, lerp(p.armR, 0.7, 0.08), lerp(gripAngle(me) * me.face, Math.PI / 2, 0.08));
-        p.tail = lerp(1.2, 0.4, t);
       });
-      me.jump = 0;
+      // There they stand, trembling, in their fire.
+      await animate(STAND, g, () => { hover(); for (const blow of blows) blow.smolder(many ? 0.4 : 1); });
+      // They burn away to embers from the end down, the storm clears and the giant fades; it floats back down.
+      const shown = giant.alpha, up = me.jump;
+      await animate(CLEAR, g, t => {
+        const ms = t * CLEAR, clear = Math.max(0, 1 - ms / 750), down = easeInOut(clamp((ms - 350) / (CLEAR - 350), 0, 1));
+        spears.burn(ms / 850);
+        for (const blow of blows) blow.k = clear;
+        sky.k = clear; giant.alpha = shown * clear;
+        me.tint = clear ? glow(fire[1], 0.25 * clear) : null;
+        me.jump = up * (1 - down);
+        holdAt(me, lerp(p.armR, 0.7, 0.08), lerp(gripAngle(me) * me.face, Math.PI / 2, 0.08));
+        p.tail = lerp(1.2, 0.4, down);
+      });
+      me.tint = null; me.jump = 0;
       me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
       me.shape = { ...me.shapes.sideSquash };
       Object.assign(p, { legs: 'spread', tail: 0.3 });
       slam(me, me.x, me.y, 0.8);
-      await wait(500, g);
+      await animate(450, g, t => { for (const blow of blows) blow.sink = t; });   // (and with that the rocks go back into the ground)
       // Up, the spear back as it carries it.
       Object.assign(p, { legs: 'stand', tail: 0 });
       setShape(me, 'side', 'side', dir);
       await animate(260, g, t => holdAt(me, lerp(0.7, 0, t), lerp(Math.PI / 2, a0, t)));
     } finally {
-      props.delete(sky);
+      for (const thing of [sky, thrown, ...hung]) props.delete(thing);   // (nothing thrown yet: null, which isn't in there)
       Object.assign(p, { grip: null, wrist: 0, armR: 'side', legs: 'stand', tail: 0, eyes: 'center' });
       Object.assign(me, { tint: null, rot: 0, jump: 0, moving: false });
     }
@@ -224,5 +303,3 @@ export default {
     await wait(200, g);
   },
 };
-
-const height = c => (c.shape.bh + c.shape.leg) * c.s;
