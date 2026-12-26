@@ -34,10 +34,13 @@ async function realDuel(id, { roll, separate = false, fan = false }, run) {
     for (const me of D.fighters) D.f.get(me).hp = hits;
     D.endAt = world.now;
     if (fan) Math.random = () => 0.3;
-    const end = async () => {
+    const end = async (beforeCut = []) => {
       await world.until(() => !duelOn() && [god, other, watcher].filter(Boolean).every(me => me.idle), 25000);
+      assert.deepEqual(beforeCut.filter(prop => props.has(prop)).map(prop => prop.kind), [], 'duel props left after a cut');
+      // When a window closes, Ares may leave a brief crack on the floor from its subsequent landing.
+      await world.play(1600);
       assert.deepEqual(world.errors.map(String), []);
-      assert.equal(props.size, 0);
+      assert.deepEqual([...props].map(prop => prop.kind), []);
       return D.result;
     };
     return await run({ world, D, god, other, watcher, end, close, random });
@@ -84,10 +87,11 @@ for (const godWins of [false, true]) for (const cut of ['pick up', 'click', 'clo
       const loser = godWins ? other : god;
       await world.until(() => D.f.get(loser).down && loser.pose.sit && !D.result, 14000);
       assert.ok(loser.tint, 'the blow still has a tint to clear');
+      const beforeCut = [...props];
       if (cut === 'pick up') world.pickUp(loser.design.id)();
       if (cut === 'click') click(world, loser);
       if (cut === 'close window') world.screen.surfaces.length = 0;
-      assert.deepEqual(await end(), { off: true });
+      assert.deepEqual(await end(beforeCut), { off: true });
       clean(loser);
       assert.ok(Object.isFrozen(loser.rig));
     });
@@ -112,13 +116,14 @@ test('Ares and its watcher clean up at forty cuts across the real ultra', async 
       await world.play(i * (span - 80) / 39);
       assert.ok(D.ultra.on, `still running at cut ${i}`);
       const struck = [...D.ultra.struck];
+      const beforeCut = [...props];
       if (i % 3 === 0) {
         await close();
         assert.equal(duelOn(), null);
       } else {
         if (i % 3 === 1) world.pickUp(god.design.id)();
         else world.screen.surfaces.length = 0;
-        assert.deepEqual(await end(), { off: true });
+        assert.deepEqual(await end(beforeCut), { off: true });
         for (const me of [god, other, watcher]) clean(me);
       }
       assert.deepEqual([...D.ultra.struck], struck, `no extra impacts at cut ${i}`);

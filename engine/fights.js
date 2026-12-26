@@ -581,7 +581,7 @@ async function perform(D, me, name, move, keep = false) {
   run.catch(() => {});                                                     // (an error waits for `await run` below)
   while (!done) {
     await new Promise(r => frame(r));
-    if (done || act.cut || !D.live()) continue;
+    if (done || act.cut || !D.live() || usingUltra(D, me)) continue;
     // (The blow that decided it has landed: what's left of that attack is broken off, unless it still has hold of the other.)
     if (D.decided && clockNow() - D.decided > 600 && ![...D.f.values()].some(q => q.heldBy) && f.hp > 0 && f.attack?.connected) act.cut = true;
     // (One that never ends, whatever it waits for: the duel goes on without it.)
@@ -593,7 +593,9 @@ async function perform(D, me, name, move, keep = false) {
   await run;
 }
 
-const cut = (D, me) => { const act = fighterOf(D, me).act; if (act) act.cut = true; };
+// An ultra has its own follow-through after the hit. Its duel token still stops it if the duel ends.
+const usingUltra = (D, me) => D.ultra?.on && D.ultra.by === me;
+const cut = (D, me) => { const act = fighterOf(D, me).act; if (act && !usingUltra(D, me)) act.cut = true; };
 
 // The other's attack, once it's time to do something about it.
 function noticed(D, me) {
@@ -960,9 +962,11 @@ function losing(D, me) {
 async function unleash(D, g) {
   const me = g.me, foe = foeOf(D, me), all = !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
   const U = D.ultra = { by: me, targets: [foe, ...all], struck: new Set(), on: true };
+  const pending = new Set(U.targets);
   cut(D, foe);
   const strike = target => {
-    if (!U.targets.includes(target) || U.struck.has(target) || !D.live() || !isCurrent(g)) return;
+    if (!D.live() || !isCurrent(g) || !pending.delete(target)) return;
+    if (target !== foe && !D.watchers.has(target)) return;
     U.struck.add(target);
     target.tint = litUp(target, 400);
     bang(target.x, target.y - height(target) / 2, target.s);
@@ -972,7 +976,7 @@ async function unleash(D, g) {
   setShape(me, 'normal', 'front');
   try {
     await ability(fighterOf(D, me).ultra).ultra(g, U.targets, strike);
-    U.targets.forEach(strike);
+    pending.forEach(strike);
   } finally { U.on = false; }
 }
 
