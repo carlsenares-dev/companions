@@ -1,4 +1,4 @@
-// The last resort of one that has one (its "ultra": Ares, Zeus, whoever is made from a player skin), by itself, as a Show me: a bow, it lets it
+// The last resort of one that has one (its "ultra": Ares, Poseidon, whoever is made from a player skin), by itself, as a Show me: a bow, it lets it
 // loose on the other, who goes down and is helped up again, and both go on. (In a duel: tools/fights.test.mjs. Cut short at more
 // moments: tools/cut-moments.test.mjs.)
 //   node --test tools/fights-ultra.test.mjs
@@ -12,7 +12,7 @@ const { ability, loadAbilities } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
-const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', gardener.id], KEY = 'fight.ultra';
+const gardener = testDesign('gardener'), WITH = ['ares', 'poseidon', gardener.id], KEY = 'fight.ultra';
 designs[gardener.id] = gardener;
 await loadAbilities(designs);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 420 }];
@@ -48,7 +48,7 @@ async function resort(id, foe, { where = ['floor', 500, 'floor', 1000], others =
 }
 
 test('it can be shown of whoever has one, right after the duel, without a switch and with a partner', async t => {
-  const world = await live(['ares', 'zeus', 'bit', gardener.id]), { showMe } = world.runtime;
+  const world = await live(['bit', ...WITH]), { showMe } = world.runtime;
   t.after(() => world.close());
   for (const id of WITH) {
     const list = showMe.list(id), at = list.findIndex(({ key }) => key === KEY);
@@ -59,8 +59,7 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   }
   assert.ok(!showMe.list('bit').some(({ key }) => key === KEY));
   assert.deepEqual(await showMe.play('bit', KEY), { played: false, reason: 'unknown' });
-  assert.deepEqual(ids.filter(id => designs[id].fight?.ultra && !ability(designs[id].fight.ultra)?.ultra), [], 'each one named is there');
-  assert.ok(['ares', 'zeus'].every(id => designs[id].fight.ultra));
+  assert.deepEqual(ids.filter(id => ability(designs[id].fight?.ultra)?.ultra), ['ares', 'poseidon']);
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
 });
 
