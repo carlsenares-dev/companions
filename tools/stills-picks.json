@@ -93,6 +93,7 @@
     "apollo": { "pests:bug": 3.4, "healinglight": 2.8 },
     "persephone": { "bloomring": 1.3, "attack.despoina.seedspray": 2.4, "pests:bug": 3.3 },
     "bastet": { "catfall": 1.0, "catleap": 1.3, "hook": 1.1, "text": 3.3, "attack.protectress.kittens": 2.3, "attack.protectress.pawswat": 3.9 },
+    "anubis": { "desertwind": 2.45, "weighheart": 3.5, "fight.duel": 0.8, "lean": 2.7 },
     "anansi": { "pests:bug": 4.3 },
     "phoenix": { "flamepreen": 4.7, "nap": 5.0 },
     "medusa": { "pests:bug": 2.9, "nap": 5.2 },

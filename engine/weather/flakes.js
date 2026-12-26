@@ -132,9 +132,11 @@ export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) 
         const { heap, x: there } = comesDownAt(field, across + foot / 2, fromY + foot, middle, low);
         if (heap) { comesDown(flakes, field, heap, i, there, now); continue; }
         // Blown into a window from the side. In front of one without room for snow on top a few fall on, no large ones.
-        const front = inFront(windows, middle, low);
-        if (front && field.edges.includes(field.heaps.get(front.id))) { state[i] = DOWN; continue; }
-        if (front && (large || hash(i, 5, 0) >= veil || front.t >= ground)) { state[i] = DOWN; below(flakes, field, i, middle, low); continue; }
+        const front = inFront(windows, middle, low), heapInFront = front && field.heaps.get(front.id);
+        if (front && !heapInFront?.shedding) {
+          if (field.edges.includes(heapInFront)) { state[i] = DOWN; continue; }
+          if (large || hash(i, 5, 0) >= veil || front.t >= ground) { state[i] = DOWN; below(flakes, field, i, middle, low); continue; }
+        }
       }
       falling++;
       if (state[i] === SEEN && y[i] >= sky) seen++;
