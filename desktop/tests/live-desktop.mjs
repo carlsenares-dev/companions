@@ -98,11 +98,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const out = hides && pointer.y >= (isOut ? 780 : H - 1) && !is('the taskbar does not come out');
     if (out !== isOut) { isOut = out; turned = time; changed(); }
     if (!grabbed) return;
-    const { w, x, y } = grabbed, far = Math.abs(pointer.x - pointer.from);
-    w.frame = { ...w.frame, x: pointer.x - x, y: pointer.y - y };
-    open.set(w.key, w.frame);
-    grabbed.is = shaken(grabbed.is, { at: time, x: w.frame.x, y: w.frame.y, w: w.frame.width, h: w.frame.height });
-    changed();
+    const { w, x, y } = grabbed, far = Math.abs(pointer.x - pointer.from), to = { ...w.frame, x: pointer.x - x, y: pointer.y - y };
+    const goes = () => { open.set(w.key, to); changed(); };
+    grabbed.is = shaken(grabbed.is, { at: time, x: to.x, y: to.y, w: to.width, h: to.height });
+    if (is('a dragged window comes along a moment later')) at(200, goes); else goes();
     if ((grabbed.is.thrown && !is('nobody is shaken off')) || (is('any drag throws them off') && far > 100)) at(30, () => app.throwsOff(w.key));
   }
   // How far above its edge the picture shows a companion.
@@ -144,7 +143,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       grabbed = down && f && pointer.y < f.y + 30 && !is('a title bar can not be taken') ? { w: mine, x: pointer.x - f.x, y: pointer.y - f.y, is: null } : null;
       if (!down && is('they come along only once the window is let go')) changed();
     },
-    async frame(w) { return { ...w.frame, dpi: 96 * scaled }; },
+    async frame(w) { w.frame = open.get(w.key) ?? w.frame; return { ...w.frame, dpi: 96 * scaled }; },
     async screen() { return { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: (hides ? H : 780) - 25 } }; },
     async scale(steps) {
       if (is('the scale can not be changed')) return 'made up';

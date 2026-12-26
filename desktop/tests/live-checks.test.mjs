@@ -150,6 +150,8 @@ test('on Windows a window is dragged by its title bar: an ordinary drag keeps ev
   only(late.failed, DRAG);
   assert.match(late.failed[0].detail, /goes along while the window is in the hand: after 3 s it is at x \d+, /);
   only((await dragged('any drag throws them off')).failed, DRAG);
+  // (The pointer is at the end of its way before the window is.)
+  only((await dragged('a dragged window comes along a moment later')).failed);
   for (const why of ['a title bar can not be taken', 'the pointer can not be moved']) {
     const r = await dragged(why);
     only(r.failed);

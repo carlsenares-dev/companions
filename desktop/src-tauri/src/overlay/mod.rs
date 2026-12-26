@@ -2046,14 +2046,22 @@ mod tests {
         }
         /// The main thread gets to what waits, once `count` scripts have been asked for in all. What the page heard until then.
         fn turn(&self, count: usize) -> Vec<Value> {
+            self.turn_of(count, |_| true)
+        }
+        /// The same, but only those that are `about` something count, and only they are answered: others come between them.
+        fn turn_of(&self, count: usize, about: impl Fn(&Value) -> bool) -> Vec<Value> {
             let end = Instant::now() + Duration::from_secs(20);
+            // (Anything beside the one argument, or one that isn't JSON, and WebKit compiles it.)
+            let data = |script: &String| serde_json::from_str(script.strip_prefix("fromApp(")?.strip_suffix(')')?).ok();
+            let heard = |scripts: &[String]| -> Vec<Value> {
+                let all = scripts.iter().map(|script| data(script).unwrap_or_else(|| panic!("not one call with plain data: {script}")));
+                all.filter(|event| about(event)).collect()
+            };
             loop {
                 let (mut ran, mut waiting) = (self.ran.lock().unwrap(), self.waiting.lock().unwrap());
-                if ran.len() + waiting.len() >= count {
+                if heard(&ran).len() + heard(&waiting).len() >= count {
                     ran.append(&mut waiting);
-                    // (Anything beside the one argument, or one that isn't JSON, and WebKit compiles it.)
-                    let data = |script: &String| serde_json::from_str(script.strip_prefix("fromApp(")?.strip_suffix(')')?).ok();
-                    return ran.iter().map(|script| data(script).unwrap_or_else(|| panic!("not one call with plain data: {script}"))).collect();
+                    return heard(&ran);
                 }
                 assert!(Instant::now() < end, "asked for: {ran:?} and {waiting:?}, not {count}");
                 drop((ran, waiting));
@@ -2562,9 +2570,8 @@ mod tests {
                 });
             });
             d.parts.overlays.page_lost("overlay-0", "test");
-            let grabs = |heard: Vec<Value>| heard.into_iter().filter(|e| e.get("grab").is_some()).collect::<Vec<_>>();
             let hold = json!({ "type": "hold", "id": "bit", "x": 80.0, "y": 300.0, "grab": g, "turn": 1 });
-            assert_eq!(grabs(window.turn(2)), [hold, json!({ "type": "cancel", "grab": g })]);
+            assert_eq!(window.turn_of(2, |e| e.get("grab").is_some()), [hold, json!({ "type": "cancel", "grab": g })]);
             // Another page there, with a line of its own: it hears only what is for it.
             let window = Scripts::new();
             assert!(attach_page(d.parts, "overlay-1", window.events()).unwrap().page > page);
