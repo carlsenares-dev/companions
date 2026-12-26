@@ -300,8 +300,6 @@ export function createSkinsMenu(ctx) {
   skins.ready.then(() => { if (isHere) redraw(); });
   return {
     row, about, theirs, begins,
-    // Whether one of its skins isn't finished, or was never used: the file of a companion somebody made has them as they were used last (maker/skins-in-drawing.js).
-    hasUnfinished(id) { const { skins: kept, drafts } = skins.list(id); return !!drafts.length || kept.some(one => one.draft); },
     // For "Recently deleted" (made-deleted.js). Whether this one could be seen again: its companion can be deleted itself.
     canShow: row => hasPage(row.for),
     pictureOf: (row, size) => drawn(all[row.for]?.design, row.source && skins.counts(row.for, row.source.skin), size),

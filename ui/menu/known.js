@@ -22,11 +22,10 @@ export function createKnown(runtime, { atOnce = false } = {}) {
     } catch { return null; }
   }
   const write = (key, list) => runtime.setPreference(key, JSON.stringify([...list]));
-  // The list with these in it as well, saved when that changes one that is saved. before: what is remembered of it, which counts beside
-  // what is saved: that can be another window's, or from before something that couldn't be written. first(): what it is as long as there
-  // is none.
+  // The list with these in it as well, saved when that changes one that is saved. before: what is remembered of it. first(): what it is
+  // as long as there is none.
   function withThem(key, before, first, ids) {
-    const saved = read(key), now = new Set([...saved ?? [], ...before ?? (saved ? [] : first()), ...ids]);
+    const saved = read(key), now = new Set([...saved ?? before ?? first(), ...ids]);
     if (saved ? now.size !== saved.size : atOnce) write(key, now);
     return now;
   }

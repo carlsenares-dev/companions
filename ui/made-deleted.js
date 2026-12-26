@@ -3,8 +3,8 @@
 // (skins-menu.js, menu/own-moves.js). The list is the host's (made.deleted, maker/drafts.js), asked for when that page opens and
 // after whatever changes it: nothing says by itself that it changed. A host without one has no such part of the page.
 //
-// Known limits: a skin of a companion somebody made that was deleted, brought back and then deleted for good still has the row of the
-// first time. In the menu of ui/panel.js the list counts as seen while it's folded up as well: one that is back only then opens its page all the same.
+// Known limit: a skin of a companion somebody made that was deleted, brought back and then deleted for good still has the row of the
+// first time.
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
 import { companionName } from './content.js';

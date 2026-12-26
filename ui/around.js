@@ -26,7 +26,7 @@ import { t } from './strings.js';
 export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, isPaused, did, frame }) {
   const { cast } = runtime.inspect, hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, maker = null, icons = null;
-  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, held: focus.held, sees: frame.sees,
+  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, held: focus.held, colored: id => maker?.colored(id), sees: frame.sees,
     show: id => frame.show(id), skins: () => ownSkins, moves: () => ownMoves, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     openApps: hasApps ? frame.openApps : null,
     named: hasApps ? file => apps.named(file) : null,

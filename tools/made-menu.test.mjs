@@ -227,7 +227,7 @@ test('an Undo brings back what its own delete took away, also when it is tried a
   assert.deepEqual(asked.at(-1), ['a', 12]);
 });
 
-test('a menu whose Undo has a list hears of a deletion, and takes it back there, each time its own; Redo never deletes it again', async t => {
+test('a menu whose Undo has a list hears of a deletion, and takes it back and does it again there, however often', async t => {
   const history = createHistory(), asked = [];
   let rev = 0;
   const m = start(t, { remove: async id => { m.gone(id); return { id, rev: ++rev }; }, restore: async (id, its) => { asked.push(its); return m.on(id, 'Nova'); } }, { did: history.add });
@@ -235,8 +235,7 @@ test('a menu whose Undo has a list hears of a deletion, and takes it back there,
   await m.remove('a');
   assert.equal(await history.undo(), words('frame.delete', { name: 'Nova' }));
   assert.deepEqual([!!m.of('a'), m.rows()], [true, []]);
-  assert.deepEqual([await history.redo(), !!m.of('a'), m.rows()], [null, true, []], 'whoever wants it gone presses Delete again');
-  await m.remove('a');
+  assert.equal(await history.redo(), words('frame.delete', { name: 'Nova' }));
   assert.deepEqual([!!m.of('a'), m.rows()], [false, ['a']]);
   await history.undo();
   assert.deepEqual([!!m.of('a'), asked], [true, [1, 2]], 'each time its own deletion');
@@ -261,19 +260,15 @@ test('after a Delete with the keyboard that takes its time the focus goes to its
   }
 });
 
-test('Redo leaves one that came back where it is, whatever became of it since, and still has what was changed before and after its deletion', async t => {
-  const beside = { id: 'b', from: 'a', text: 'Beside it.' };
-  for (const what of ['nothing', 'changed', 'renamed', 'beside']) {
-    const history = createHistory(), has = { rev: 1 }, asked = [], size = name => ({ name, untouched: () => true, back: () => true, again: () => true });
-    const m = start(t, { get: () => ({ source: null, notes: null, locked: false, rev: has.rev }), remove: async id => { asked.push(id); m.gone(id); return { id }; },
-      restore: async id => { m.on(id); has.rev++; return { id, onScreen: true, ...(what === 'beside' && { beside }) }; } }, { did: history.add });
+test('Redo of a deletion leaves one that was colored or changed since it came back, or that has somebody else’s unfinished drawing by then', async t => {
+  for (const what of ['nothing', 'colored', 'changed', 'beside']) {
+    const history = createHistory(), has = { rev: 1, colors: null };
+    const m = start(t, { get: () => ({ source: null, notes: null, locked: false, rev: has.rev }), restore: async id => { m.on(id); has.rev++; return { id, onScreen: true, ...(what === 'beside' && { beside: { id: 'b', from: 'a', text: 'Beside it.' } }) }; } }, { did: history.add, colored: () => has.colors });
     m.on('a');
-    history.add(size('Size'));
     await m.remove('a');
-    history.add(size('Snow'));
-    assert.deepEqual([await history.undo(), await history.undo(), await history.undo()], ['Snow', words('frame.delete', { name: 'a' }), 'Size']);
-    if (what === 'changed') has.rev++; else if (what === 'renamed') m.rename('a', 'Vega');
-    assert.deepEqual([await history.redo(), await history.redo(), await history.redo(), !!m.of('a'), asked], ['Size', 'Snow', null, true, ['a']], what);
+    assert.equal(await history.undo(), words('frame.delete', { name: 'a' }));
+    if (what === 'colored') has.colors = { front: 'red' }; else if (what === 'changed') has.rev++;
+    assert.deepEqual([await history.redo(), !!m.of('a')], what === 'nothing' ? [words('frame.delete', { name: 'a' }), false] : [null, true], what);
   }
 });
 
@@ -610,14 +605,6 @@ test('one from a newer version can only be saved and deleted there, and one from
   const [nova, icon] = m.theirs();
   assert.deepEqual([Object.keys(nova.does), nova.locked, nova.noFile], [['save', 'remove'], words('made.no.newer'), null]);
   assert.deepEqual([Object.keys(icon.does), icon.locked, icon.noFile], [['rename', 'save', 'remove'], null, words('made.saveIcon')]);
-});
-
-test('a companion on “Yours” knows that its file goes without something: of itself, or of one of its skins', t => {
-  const ids = ['my-000000000001', 'my-000000000002', 'my-000000000003'], coloring = { list: () => ({ changed: new Set([ids[0]]) }), way: () => null, theirs: () => ({ rows: [], lines: [] }) };
-  const m = start(t, {}, { skins: () => ({ hasUnfinished: id => id === ids[1] }) });
-  for (const id of ids) m.on(id);
-  const says = () => m.menu.theirs(coloring).rows.map(({ id, isUnfinished, goesWithout }) => [id, isUnfinished, goesWithout]);
-  assert.deepEqual(says(), [[ids[0], false, true], [ids[1], false, true], [ids[2], false, false]]);
 });
 
 test('deleted on “Yours”, its Undo stands there and not in the list beside it, unless somebody went on to another page', async t => {

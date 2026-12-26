@@ -1,207 +1,155 @@
-/* The settings window's page. The menu (ui/panel.js) fills it and puts its theme on <html> too
-   (ui/theme.js), so the page and the app's own parts in App settings take the same tokens:
-   var(--frame), var(--well), var(--acc) … The colors before the menu is there match its Blue. */
+/* The settings window's page. The menu (ui/menu/) fills it and puts its look on <html> too
+   (ui/menu/css/look.js), so the page and what the app itself draws take the same colors and sizes:
+   var(--sheet), var(--field), var(--space-3) … The colors before the menu is there match its. */
 html, body {
   margin: 0;
   height: 100%;
 }
 
 html {
-  background: #DCE7F2;
+  background: #D2D2D2;
 }
 
 @media (prefers-color-scheme: dark) {
   html {
-    background: #0A1420;
+    background: #424242;
   }
 }
 
-html.companions-theme {
-  background: var(--frame);
+html.companions-look {
+  background: var(--ground);
 }
 
 #panel {
   height: 100%;
 }
 
-/* App settings › Where companions go: a switch for each place, and under "Inside apps" a switch
-   for every app companions have been in, with its icon. */
-.companion-settings .place {
-  padding: 7px 0;
-}
-
-/* Lined up under the text of "Inside apps" (its switch is 34px wide, 10px before its text). */
-.companion-settings .hint.apps-hint {
-  margin: 2px 0 6px 44px;
-}
-
-.companion-settings .apps {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 4px 44px;
-}
-
-.companion-settings .apps.dim {
-  opacity: .45;
-}
-
-.companion-settings .app {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  min-width: 0;
-  padding: 8px 12px;
-  border-radius: 11px;
-  background: var(--well);
-}
-
-.companion-settings .app .labeled {
-  min-width: 0;
-}
-
-.companion-settings .app .labeled-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.companion-settings .app .labeled-text > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.companion-settings .apps .sw:disabled {
-  cursor: default;
-}
-
-/* An app that shows web content: a browser's switch for its pages on the right, and the line
-   about what reading a page costs under it. */
-.companion-settings .app .pages {
-  margin-left: auto;
-}
-
-.companion-settings .app .cost {
-  flex-basis: 100%;
-  margin: 0 0 2px 44px;
-  font-size: 12px;
-}
-
-.companion-settings .appicon {
-  flex: none;
+/* An app's own picture beside its name, or the first letter of that. */
+.companions-menu .appicon {
   width: 18px;
   height: 18px;
 }
 
-.companion-settings .appicon.letter {
+.companions-menu .appicon.letter {
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  background: var(--line-2);
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 650;
+  background: var(--field);
+  color: var(--ink-2);
+  clip-path: var(--steps);
+  font-size: var(--text-small);
+  font-weight: var(--bold);
 }
 
-/* macOS: the row for the Accessibility permission (access.js): its title and sentence, and its
-   button on the right, or under them where a language's words leave them too little room; the
-   section's only content until it is given, then below the switches, quiet. Pointed out for a
-   moment when a companion's offer opens the window here. */
-.companion-settings .access-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin-top: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--acc-soft);
-  box-shadow: 0 0 0 1px var(--acc-line);
-}
-
-.companion-settings .access-row:has(button.quiet) {
-  background: var(--well);
-  box-shadow: none;
-}
-
-.companion-settings .access-text {
-  flex: 1 1 240px;
+/* macOS: the rows for the Accessibility permission (access.js) and for the pictures on the desktop
+   (pictures.js), as the menu's other rows are: the title and its sentence, and the button on the
+   right, or under them where a language's words leave them too little room. Until it is given the button
+   is the menu's main one. Pointed out for a moment when a companion's offer opens the window here. */
+.companions-menu .line > .access {
+  flex: 1;
   min-width: 0;
 }
 
-.companion-settings .access-title {
+.companions-menu .access-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  font-weight: 600;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) 0;
 }
 
-.companion-settings .access-on {
+.companions-menu .access-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.companions-menu .access-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+/* (On: in a filled square, as what is on has everywhere in the menu.) */
+.companions-menu .access-on {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: var(--live);
-  font-size: 12.5px;
-  font-weight: 500;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+  font-weight: var(--bold);
 }
 
-.companion-settings .access-on::before {
+.companions-menu .access-on[hidden] {
+  display: none;
+}
+
+.companions-menu .access-on::before {
   content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
   background: currentColor;
 }
 
-.companion-settings .access-text .hint {
-  margin: 3px 0 0;
+.companions-menu .access-text .hint {
+  margin: var(--space-0) 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-small);
 }
 
-.companion-settings .access-row button {
+/* (a button of the menu's: its corners taken off in two steps of a pixel, its lowest row its edge) */
+.companions-menu .access-row button,
+dialog.licenses button {
+  --fill: var(--set);
+  --under: var(--ink-3);
   flex: none;
-  margin-left: auto;
-  height: 32px;
-  padding: 0 14px;
+  min-height: var(--control-low);
+  margin-inline-start: auto;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 10px;
-  background: var(--acc);
-  color: var(--acc-ink);
-  font-weight: 600;
+  background:
+    linear-gradient(var(--under) 0 0) 4px 100% / calc(100% - 8px) 2px no-repeat,
+    linear-gradient(var(--fill) 0 0) 0 4px / 100% calc(100% - 8px) no-repeat,
+    linear-gradient(var(--fill) 0 0) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat,
+    linear-gradient(var(--fill) 0 0) 4px 0 / calc(100% - 8px) 100% no-repeat;
+  color: var(--set-ink);
+  font: inherit;
+  font-weight: var(--bold);
+  cursor: pointer;
 }
 
-.companion-settings .access-row button.quiet {
-  background: none;
-  color: var(--acc-text);
+.companions-menu .access-row button:hover {
+  --fill: var(--set-hover);
 }
 
-.companion-settings .access-row.flash {
-  animation: access-flash 2.4s ease-out;
+.companions-menu .access-row button.quiet,
+dialog.licenses button {
+  --fill: var(--field);
+  --under: var(--key-edge);
+  color: var(--ink);
+  font-weight: 400;
 }
 
-@keyframes access-flash {
-  0%, 35% { box-shadow: 0 0 0 3px var(--acc); }
-  100% { box-shadow: 0 0 0 1px var(--acc-line); }
+.companions-menu .access-row button.quiet:hover,
+dialog.licenses button:hover {
+  --fill: var(--field-hover);
 }
 
-/* Extra sharp: what it costs, under the switch's text. */
-.companion-settings .place > .cost {
-  margin: 4px 0 0 44px;
+.companions-menu .access-row button:active,
+dialog.licenses button:active {
+  --under: var(--fill);
+  transform: translateY(2px);
 }
 
-/* Licenses: what is in there and the button on the right, and the dialog it opens. */
-.companion-settings .licenses-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.companions-menu .access-row.flash {
+  animation: access-shown 2.4s ease-out;
 }
 
-.companion-settings .licenses-row .hint {
-  flex: 1;
-  margin: 0;
+@keyframes access-shown {
+  0%, 35% { box-shadow: 0 0 0 var(--space-1) var(--sheet), 0 0 0 calc(var(--space-1) + var(--ring-wide)) var(--focus); }
+  100% { box-shadow: 0 0 0 var(--space-1) var(--sheet), 0 0 0 calc(var(--space-1) + var(--ring-wide)) transparent; }
 }
 
+/* The licenses, over the menu. */
 dialog.licenses {
   box-sizing: border-box;
   width: 860px;
@@ -210,10 +158,9 @@ dialog.licenses {
   max-height: none;
   padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: var(--card);
+  background: var(--sheet);
   color: var(--ink);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--pop-shadow);
   font: 13px/1.5 system-ui, sans-serif;
 }
 
@@ -230,7 +177,7 @@ dialog.licenses header {
   display: flex;
   align-items: center;
   padding: 12px 14px 12px 20px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
 }
 
 dialog.licenses h2 {
@@ -241,15 +188,7 @@ dialog.licenses h2 {
 }
 
 dialog.licenses button {
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--acc);
-  color: var(--acc-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  min-height: 32px;
 }
 
 dialog.licenses pre {

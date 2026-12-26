@@ -53,18 +53,13 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
-When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
-10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
-settles this once at the start and plays out normally until the last exchange. A god that needs
-to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
-ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
-an equal opponent for this rule, as is another god. The rule applies to built-in `fight.god`
-designs with a loaded ultra. Show me uses the ordinary duel and ultra demonstrations.
-
 Known limits of a duel:
 
-- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
-  without a favored fighter can end in a draw after about 22 seconds there.
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
+  seconds it's a draw.
+- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
+- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
+  below, and the duel is over.
 - A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
   for a moment. On a website where companions ride along with the page the duel can end there.
 - Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is

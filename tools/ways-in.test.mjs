@@ -474,17 +474,10 @@ test('of several files dropped at once one is used, and the page names the other
   none.way.destroy();
 }));
 
-test('files dropped at the first question: a picture among them opens its page, which names the others; a player skin for the first one sends all of them on', () => quietly(async () => {
+test('files dropped at the first question: a picture among them opens its page, which names the others; a player skin sends all of them on', () => quietly(async () => {
   const page = ask(), sent = [], json = file('Kim.json', 'application/json'), drop = (...files) => asks(page, 'dropped', { files, otherwise: () => sent.push(files.map(({ name }) => name)) });
   const said = words('picture.onlyOne', { names: 'Kim.json, skin.png' });
   assert.equal(drop(json), false, 'no picture: the host’s');
-  const skin = TEST_SKINS.gardener.draw();
-  globalThis.createImageBitmap = async () => ({ ...skin, pixels: skin, close() {} });
-  try {
-    assert.equal(drop(json, png('skin.png', skin.width, skin.height), file('photo.jpg', 'image/jpeg')), true);
-    await until(() => sent.length, 'they are handed on', 3000);
-  } finally { delete globalThis.createImageBitmap; }
-  assert.deepEqual([sent.splice(0), !!page.find('.ed-kinds')], [[['Kim.json', 'skin.png', 'photo.jpg']], true], 'and the question stays');
   assert.equal(drop(json, file('photo.jpg', 'image/jpeg'), png('skin.png', 64, 64)), true);
   await until(() => page.said().endsWith(said) && !page.said().startsWith(words('picture.opening')), 'the page for a picture');      // (behind the reason why this one can’t be opened: there is nothing in it)
   assert.deepEqual([!!page.find('.ed-way-picture'), page.said(), sent], [true, page.find('.ed-why').textContent, []]);

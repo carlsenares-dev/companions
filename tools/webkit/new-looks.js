@@ -1,4 +1,4 @@
-// new-looks: 33 checks, on the preview
+// new-looks: 32 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
 // on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -197,14 +197,11 @@ await part('deleted, with another page and another window open', async () => {
   check('⌘Z on another companion’s page brings it back as it was, and stays on that page', { title: me.title(), told: told(me) }, me.title() === 'Clawd' && keptOf() === kept && me.runtime.getCompanion('bit').skin === sunset && me.runtime.getCompanion('clawd').skin === 'gold' && told(me) === say('frame.undone', { what: say('frame.delete', { name: 'Sunset' }) }));
   await until(() => other.skins.list('bit').skins.length === 2, 'it in the other window').catch(() => {});
   check('the other window has it, too', other.skins.list('bit').skins.map(({ name }) => name), other.skins.list('bit').skins.length === 2);
-  undo(me, { shiftKey: true }); await until(() => told(me) === say('frame.nothingToRedo'), 'the answer').catch(() => {}); await pause(300);
-  check('Redo doesn’t take it away again, in neither', told(me), told(me) === say('frame.nothingToRedo') && keptOf() === kept && [me, other].every(one => one.skins.list('bit').skins.length === 2));
-  me.panel.choose('bit'); await until(() => me.on(`skin:delete:bit:${sunset}`), 'its line'); await me.click(`skin:delete:bit:${sunset}`);
-  await until(() => other.skins.list('bit').skins.length === 1, 'it to go in both').catch(() => {});
-  const left = other.skins.list('bit').skins.map(({ name }) => name);
+  undo(me, { shiftKey: true }); await until(() => other.skins.list('bit').skins.length === 1, 'it to go in both').catch(() => {});
+  const redone = other.skins.list('bit').skins.map(({ name }) => name);
   await other.drafts.restoreDeleted((await other.drafts.deleted()).rows.find(row => row.id === sunset && row.rev !== null)); await until(() => me.skins.list('bit').skins.length === 2, 'it back from there');
   undo(me); await pause(300);
-  check('deleted once more it goes in both; brought back over there, Undo doesn’t do it twice', { left, now: me.skins.list('bit').skins.map(({ name }) => name), told: told(me) }, left.join() === 'Moss' && keptOf() === kept);
+  check('Redo takes it away in both; brought back over there, Undo doesn’t do it twice', { redone, now: me.skins.list('bit').skins.map(({ name }) => name), told: told(me) }, redone.join() === 'Moss' && keptOf() === kept);
   undo(me, { shiftKey: true }); await until(() => me.runtime.getCompanion('bit').skin === sunset, 'Sunset on again').catch(() => {});
   me.runtime.setCompanion('clawd', { skin: 'original' });
 });

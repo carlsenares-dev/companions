@@ -1,7 +1,7 @@
 // A person's own animations on a companion's tab Moves (ui/menu/own-moves.js, ui/menu/pages/moves-own.js), as somebody uses them: with the
 // page's own buttons, on both hosts, over what is really kept (maker/own-animations.js) on their disks.
 //   node --test tools/menu-own-moves.test.mjs        node tools/menu-own-moves.test.mjs 400      (that many random runs, in the place of four)
-import { drawn, fileOf, idFor, later, numberOf, redrawn, settle } from './lib/animation-windows.mjs';  // (first: it brings what the engine needs of a page while it loads)
+import { drawn, fileOf, idFor, inDraft, later, numberOf, redrawn, settle } from './lib/animation-windows.mjs';  // (first: it brings what the engine needs of a page while it loads)
 import { movesPage } from './lib/moves-page.mjs';
 import { hostWorld, onBoth } from './lib/own-hosts-outside.mjs';
 import { sixes } from './lib/play-windows.mjs';
@@ -12,7 +12,7 @@ import { writeAnimation } from '../engine/own-file.js';
 
 const FILE = 'menu-own-moves', [A, B, C, D] = [1, 2, 3, 4].map(idFor), BIT = 'bit';
 const inKept = text => { const { play } = JSON.parse(text); return { id: play.id, name: play.name, as: play.as, n: numberOf(JSON.parse(text)) }; };
-const kept = w => [...w.made().values()].map(inKept).map(({ name, as, n }) => `${name} ${as} ${n}`).sort(), begun = w => [...w.drafts().values()].map(text => JSON.parse(text)).map(({ name, source }) => `${name ?? '-'} ${numberOf(source)}`).sort();
+const kept = w => [...w.made().values()].map(inKept).map(({ name, as, n }) => `${name} ${as} ${n}`).sort(), begun = (w, isIn = () => true) => [...w.drafts().values()].filter(text => isIn(inDraft(text).id)).map(text => JSON.parse(text)).map(({ name, source }) => `${name ?? '-'} ${numberOf(source)}`).sort();
 
 // A window with these on the disk: [number, as, name, { companion, on }], each with the id of its number. on: it's picked, or, with a switch, false for off.
 async function begin({ w, finish, t }, files = [], how = {}) {
@@ -77,7 +77,8 @@ onBoth(FILE, 'one that is left unfinished waits in its group, goes on, and can b
   assert.deepEqual([page.theirs('walk'), begun(its.w)], [['My walk: Unfinished'], ['My walk 1']]);
   await page.choose(id, 'Discard');
   assert.equal(page.focus(), 'moves:new:walk', 'with the pointer the Undo isn’t held open');
-  assert.deepEqual([await page.back(), page.theirs('walk'), await page.again(), page.theirs('walk')], ['Discard My walk', ['My walk: Unfinished'], null, ['My walk: Unfinished']], 'back, that is over: Redo doesn’t throw it away again');
+  assert.deepEqual([await page.back(), page.theirs('walk'), await page.again(), page.theirs('walk')], ['Discard My walk', ['My walk: Unfinished'], 'Discard My walk', ['* My walk was discarded']]);
+  await page.back();
   await page.click(`own:open:${id}`);
   await its.finish(page.editor.use()); await settle();
   assert.deepEqual([page.theirs('walk'), kept(its.w), begun(its.w)], [['(My walk)'], ['My walk walk 1'], []]);
@@ -304,10 +305,7 @@ onBoth(FILE, 'one that is deleted comes back as it was, with what was unfinished
   await its.tick(11000);
   assert.deepEqual([page.find(`own:undo:${A}`), page.theirs('walk')], [null, ['Limp']]);
   assert.deepEqual([await page.back(), page.tiles('walk'), its.w.made().get(A), [kept(its.w), begun(its.w)]], ['Delete Strut', tiles, before, files]);
-  assert.deepEqual([await page.again(), page.tiles('walk'), its.w.made().get(A), [kept(its.w), begun(its.w)]], [null, tiles, before, files], 'and Redo leaves it there');
-  // Deleted once more it's another deletion, with its own way back.
-  await page.choose(A, 'Delete');
-  assert.deepEqual([page.theirs('walk'), await page.back(), its.w.made().get(A), [kept(its.w), begun(its.w)]], [['* Strut was deleted', 'Limp'], 'Delete Strut', before, files]);
+  assert.deepEqual([await page.again(), page.theirs('walk'), await page.back(), its.w.made().get(A)], ['Delete Strut', ['* Strut was deleted', 'Limp'], 'Delete Strut', before]);
 });
 
 onBoth(FILE, 'unfinished changes that were discarded before all of it was deleted come back after it', async its => {
@@ -325,8 +323,8 @@ async function draws({ page, finish }, n, uses) {
   if (uses) await finish(page.editor.use()); else page.editor.back();
   await settle();
 }
-const NEWER = { 'left as it was': () => {}, 'used': its => draws(its, 8, true), 'left unfinished': its => draws(its, 9, false), 'renamed': async ({ window, finish }) => { assert.equal((await finish(window.animations.rename(BIT, A, 'Prowl'))).refused, undefined); await settle(); } };
-for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [['Delete', 'Delete Strut'], ['Discard changes', 'Discard Strut']]) onBoth(FILE, `Redo takes nothing away: ${what} since it came back, after ${press}`, async its => {
+const NEWER = { 'used': its => draws(its, 8, true), 'left unfinished': its => draws(its, 9, false), 'renamed': async ({ window, finish }) => { assert.equal((await finish(window.animations.rename(BIT, A, 'Prowl'))).refused, undefined); await settle(); } };
+for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [['Delete', 'Delete Strut'], ['Discard changes', 'Discard Strut']]) onBoth(FILE, `Redo takes nothing newer with it: ${what} since it came back, after ${press}`, async its => {
   const { page, window } = await begin(its, [[1, 'walk', 'Strut']]), files = () => [[...its.w.made()], [...its.w.drafts()]];
   await draws({ page, ...its }, 7, false);
   await page.choose(A, press);
@@ -334,21 +332,6 @@ for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [
   assert.deepEqual([kept(its.w), begun(its.w).length], [['Strut walk 1'], 1]);
   await makes({ page, window, ...its });
   const now = files();
-  assert.deepEqual([await page.again(), files()], [null, now]);
-});
-
-onBoth(FILE, 'nor what somebody made between two tries to undo: back in two halves, with the first one changed in between', async its => {
-  const { page } = await begin(its, [[1, 'walk', 'Strut']]), files = () => [[...its.w.made()], [...its.w.drafts()]];
-  await draws({ page, ...its }, 7, false);
-  await page.choose(A, 'Delete');
-  its.w.refuse.add('made.restore');
-  await page.back(); await its.tick();
-  assert.deepEqual([kept(its.w), begun(its.w).length], [[], 1], 'only its unfinished changes are back');
-  its.w.refuse.clear();
-  await page.click(`own:open:${A}`); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 9), 'Strut'); await settle(); page.editor.back(); await settle();
-  assert.deepEqual([await page.back(), kept(its.w)], ['Delete Strut', ['Strut walk 1']]);
-  const now = files();
-  assert.ok(begun(its.w).some(one => one.endsWith(' 9')), 'what was changed last');
   assert.deepEqual([await page.again(), files()], [null, now]);
 });
 
@@ -408,8 +391,6 @@ onBoth(FILE, 'what was picked and is gone: that is said, until it’s back, or f
   // Step by step back: also what was forgotten, or chosen in the place of one that was gone, is as it was.
   assert.deepEqual([await page.back(), page.lines(), await page.back(), page.lines(), await page.back(), await page.back()], ['Bit: Limp', [said('Strut')], 'Bit: Attacks', [said('Strut'), said('Slam')], 'Delete Slam', 'Delete Strut']);
   assert.deepEqual([page.theirs('walk'), page.theirs('attacks').slice(1), chosen('walk'), chosen('attack'), window.runtime.getCompanion(BIT).plays], [['(Strut)', 'Limp'], ['(Slam)'], A, C, { walk: A, attack: C }]);
-  // And forth: the choices, in their order, and both stay.
-  assert.deepEqual([await page.again(), await page.again(), await page.again(), chosen('attack'), chosen('walk'), kept(its.w)], ['Bit: Attacks', 'Bit: Limp', null, null, B, ['Limp walk 2', 'Slam attack 3', 'Strut walk 1']]);
 });
 
 onBoth(FILE, 'pressed twice at once it’s deleted once, and still has its Undo', async its => {
@@ -590,13 +571,13 @@ onBoth(FILE, 'one that another window has brought back already isn’t brought b
 });
 
 // Whatever is deleted, thrown away, renamed, chosen or switched, in any order, with some of it refused: all of it undone, everything is as
-// it was. With all of Redo the names and the choices are as they were then, and nothing is gone.
+// it was, and all of it done again, as it was then.
 const MANY = Number(process.argv[2]) || 0, SEEDS = MANY ? Array.from({ length: MANY }, (_, i) => i + 1) : [1, 8, 14, 53, 387];
 for (const seed of SEEDS) onBoth(FILE, `nothing is lost, whatever somebody does and takes back: ${seed}`, async its => {
   const { page, window } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Hop'], [4, 'attack', 'Slam'], [5, 'dance', 'Spin']]), { refuse } = its.w, ids = [1, 2, 3, 4, 5].map(idFor);
   ids.push(await makes({ page, ...its }, 'sleep', 6, 'Curl', { uses: false }));
   await page.choose(C, 'Change'); page.editor.draws(later(drawn(3, { id: C }), 7), 'Hop'); await settle(); page.editor.back(); await settle();
-  const { does = {}, plays = {} } = window.runtime.getCompanion(BIT), now = () => { const is = window.runtime.getCompanion(BIT); return { kept: kept(its.w), begun: begun(its.w), plays: Object.fromEntries(Object.entries(is.plays).sort()), does: is.does }; }, start = { ...now(), does, plays };
+  const { does = {}, plays = {} } = window.runtime.getCompanion(BIT), now = isIn => { const is = window.runtime.getCompanion(BIT); return { kept: kept(its.w), begun: begun(its.w, isIn), plays: Object.fromEntries(Object.entries(is.plays).sort()), does: is.does }; }, start = { ...now(), does, plays };
   let at = seed * 7919;
   const random = n => { at = (at * 48271) % 2147483647; return at % n; }, one = list => list[random(list.length)], log = [], REFUSED = ['made.save', 'made.remove', 'made.restore', 'drafts.remove', 'drafts.restore', 'settings.save'];
   for (let i = 0; i < 40; i++) {
@@ -620,13 +601,12 @@ for (const seed of SEEDS) onBoth(FILE, `nothing is lost, whatever somebody does 
   await tries();
   const all = async go => { let n = 0; while (n < 100) { const did = await go(); await its.tick(); await tries(); if (did === null) return n; assert.notEqual(did, false, log.join(', ')); n++; } return n; };
   await all(page.again);                                       // (what was undone last can still be done again)
-  const end = now(), which = ({ kept, begun }) => [kept, begun].map(lines => lines.map(line => line.split(' ').at(-1)).sort());   // (each has its number, whatever it's called)
+  // (Of one that was deleted, only the unfinished changes can be back by now, where the rest was refused. Deleted again, all of it goes.)
+  const end = now(id => id === ids[5] || its.w.made().has(id));
   await all(page.back);
   assert.deepEqual(now(), start, log.join(', '));
   await all(page.again);
-  const last = now();
-  assert.deepEqual([which(last), last.plays, last.does], [which(start), end.plays, end.does], log.join(', '));
-  assert.deepEqual(end.kept.filter(one => !last.kept.includes(one)), [], log.join(', '));
+  assert.deepEqual(now(), end, log.join(', '));
   await all(page.back);
   assert.deepEqual(now(), start, log.join(', '));
 });

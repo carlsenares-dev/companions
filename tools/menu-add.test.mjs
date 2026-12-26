@@ -167,30 +167,6 @@ test('a second change writes nothing more, and what is there already is never wr
   assert.equal(writes, 0);
 });
 
-test('what one window has seen stays, also when another one writes its lists first', () => {
-  const here = visitor(), one = here.open(), other = here.open();
-  other.does.put('dog', true);
-  other.does.put('dog', false);
-  one.does.known.keep();                                       // (something was changed there, and that one knows nothing of the dog)
-  assert.ok(!here.list('used').includes('dog'));
-  other.go('add');
-  assert.deepEqual([other.kind('never').includes('dog'), here.list('used').includes('dog')], [false, true]);
-});
-
-test('whom somebody has opened isn’t new again while nothing can be written, and is written as soon as that goes', () => {
-  const here = computer({ all: without('dog', 'cat') });
-  here.open();
-  here.at.all = { ...EVERYBODY };
-  const menu = here.open(), { store } = here;
-  store.set = () => store;                                     // (storage that takes nothing, and says nothing)
-  menu.does.companion('dog');
-  menu.back(); menu.go('add');
-  assert.deepEqual([menu.fresh(), here.list('known').includes('dog')], [['cat'], false]);
-  delete store.set;
-  menu.go('everyone');
-  assert.deepEqual([menu.fresh(), here.list('known').includes('dog'), here.open().fresh()], [['cat'], true, ['cat']]);
-});
-
 test('the app writes them at once, so whoever never changed anything also sees who is new in a later version', () => {
   const here = computer({ all: without('dog') });
   here.open();

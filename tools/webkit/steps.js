@@ -9,7 +9,7 @@ import { STRINGS } from '/ui/strings.js';
 // (As preview/menu-here.js has it, but not from there: that one waits for the menu, the preview loads it at the same time, and in WebKit one
 // of the two then sometimes never gets it.)
 const isNew = new URLSearchParams(location.search).get('menu') !== 'old';
-const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll' : '.main, .list, .side';   // (the new one's side bar never shows a scroll bar)
+const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll, .them' : '.main, .list, .side';
 export const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 export const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 export const focusOn = key => one(`[data-focus="${key}"]`);
