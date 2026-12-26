@@ -1599,7 +1599,7 @@ Environment variables, all off by default:
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way; for one a person made also its name and
+  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`); for one a person made also its name and
   its looks (a checksum of its drawing and colors). At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
@@ -1684,9 +1684,10 @@ near its top, under a window that covers it and in full screen, that Show me mak
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
 long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
 window has a process of its own, that process has to end within 30 seconds after the window is closed,
-and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed three
-times, and within two minutes the app must hold no more than one open window takes above what it held before. There somebody also has a window by its
-title bar, with the real pointer: an ordinary drag throws nobody off, one jerked to and fro does. It judges positions, never pixels, but
+and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed once, and
+after a minute five times more: each of these may leave 5 MB at most, two minutes later. There somebody also has a window by its
+title bar, with the real pointer: an ordinary drag takes whoever stands on it along and throws nobody off, one jerked to and fro throws them off (by
+the log: one that only falls, as its place went, wasn't thrown). It judges positions, never pixels, but
 for the part `taskbar`.
 
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
@@ -1766,9 +1767,9 @@ of the overlay). The Dock is read and pressed through accessibility, which needs
 where the Dock isn't in English, those checks are not tested. An icon or a Quit that is missing there is a failure.
 
 The part `taskbar`, on Windows only, measures in a picture of the screen how many rows of pixels are between a companion's feet and what it
-stands on, a window and the taskbar: one at most, at 100 % and at every larger scale the screen has room for (`live/picture.mjs`,
-`rowsUnder`; the pictures are kept). Then the taskbar hides itself: the floor has to be the bottom of the screen, and the taskbar a place that
-carries whoever is there while the pointer at the screen's edge keeps it out. Both are settings of the whole computer, so they are changed
+stands on, a window and the taskbar: one at most, at 100, 125, 150 and 175 % (`live/picture.mjs`,
+`rowsUnder`; the pictures are kept). A scale that Windows doesn't show makes it "not tested", with its name. Then the taskbar hides itself: the floor has to be the bottom of the screen, and the taskbar a place that
+carries whoever is there while the pointer at the screen's edge keeps it out, right on its edge as Windows itself has it. Both are settings of the whole computer, so they are changed
 only on one that GitHub lends out, and back again.
 
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
@@ -2184,7 +2185,9 @@ window's title says which of them it is, a moment after the page has changed: wh
 Two more are in that file. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
 widgets and the snap layouts over a browser's window and prints each window that comes, with its class: none may count as a window or as full screen
 (`src-tauri/src/system/shell.rs`), and the browser stays the one in front. `live_a_browser_in_full_screen_and_out_of_it` maximizes Chrome and Edge, takes
-them to full screen and back, and prints how many places are on their bars and in the page each time.
+them to full screen and back, and prints how many places are on their bars and in the page each time. Each of the two that is installed has to
+have places on both, in full screen only in the page, and just its own monitor in full screen (`src-tauri/src/system/f11.rs`); a step that isn't
+over after a minute and a half ends the test with its name.
 
 ## Layout
 

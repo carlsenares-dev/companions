@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::mem::size_of;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{mpsc, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -99,7 +100,10 @@ pub fn snapshot() -> Snapshot {
             }
         }
         let fg = GetForegroundWindow();
-        let foreground = in_front(&windows, &on_top, key(fg), key(GetAncestor(fg, GA_ROOTOWNER)), whose(&class_name(fg)));
+        let foreground = in_front(&windows, &on_top, IN_FRONT.load(Relaxed), key(fg), key(GetAncestor(fg, GA_ROOTOWNER)), whose(&class_name(fg)));
+        if let Some(id) = foreground {
+            IN_FRONT.store(id, Relaxed);
+        }
         // Where the focus is, the focused window decides; elsewhere what covers the monitor.
         let focus = focused_monitor(fg, own_pid, &monitors);
         let fullscreen = monitors
@@ -173,6 +177,9 @@ struct How {
 /// Program names by (window, process) from the last scan: asking a process for its name takes
 /// about 17 us, and a window never changes process.
 static PROGRAMS: LazyLock<Mutex<HashMap<(u64, u32), String>>> = LazyLock::new(Default::default);
+
+/// The window in front in the last snapshot that had one, 0 before that: while the shell has the focus it stays that one.
+static IN_FRONT: AtomicU64 = AtomicU64::new(0);
 
 struct Scan<'a> {
     own_pid: u32,

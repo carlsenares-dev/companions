@@ -46,13 +46,14 @@ pub fn whose(class: &str) -> Whose {
 
 /// The window in front (`Snapshot::foreground`), whose page has its places: the one with the focus, or else the one that owns it
 /// (a browser's bubble, a menu with a frame of its own). While the shell has the focus, as somebody clicked the taskbar or opened
-/// Start or Alt+Tab, or nobody has it (`focus` 0: Windows says so for a moment while it goes from one to the next), it is the
-/// frontmost one that isn't kept on top of the others: nothing has changed there. `windows` are front to back, and `on_top` says
-/// which are kept on top.
-pub fn in_front(windows: &[AppWindow], on_top: &[bool], focus: u64, owner: u64, whose: Whose) -> Option<u64> {
+/// Start or Alt+Tab, or nobody has it (`focus` 0: Windows says so for a moment while it goes from one to the next), nothing has
+/// changed there: it stays the one that was in front `before` (0: nobody knows), also one that is kept on top of the others.
+/// When that one is gone it is the frontmost one that isn't kept on top. `windows` are front to back, and `on_top` says which are.
+pub fn in_front(windows: &[AppWindow], on_top: &[bool], before: u64, focus: u64, owner: u64, whose: Whose) -> Option<u64> {
     let there = |id: u64| windows.iter().any(|w| w.id == id).then_some(id);
     let below = || windows.iter().zip(on_top).find(|(_, &on_top)| !on_top).map(|(w, _)| w.id);
-    there(focus).or_else(|| there(owner)).or_else(|| if focus == 0 || matches!(whose, Whose::Taskbar | Whose::PopUp) { below() } else { None })
+    let stays = || if focus == 0 || matches!(whose, Whose::Taskbar | Whose::PopUp) { there(before).or_else(below) } else { None };
+    there(focus).or_else(|| there(owner)).or_else(stays)
 }
 
 /// A window covering the whole monitor is full screen when it has no title bar (a maximized
@@ -153,7 +154,7 @@ mod tests {
         let at = Rect::new(100, 100, 900, 700);
         // A small player that is kept on top, a browser and a mail program, front to back.
         let (windows, on_top) = ([win(1, 3, at), win(2, 2, at), win(3, 1, at)], [true, false, false]);
-        let front = |focus, owner, whose| in_front(&windows, &on_top, focus, owner, whose);
+        let front = |focus, owner, whose| in_front(&windows, &on_top, 0, focus, owner, whose);
         assert_eq!(front(2, 2, Whose::App), Some(2));
         assert_eq!(front(1, 1, Whose::App), Some(1));
         // A bubble of the browser's, which is no window of its own here.
@@ -167,7 +168,26 @@ mod tests {
         for (focus, whose) in [(92, Whose::Desktop), (93, Whose::App)] {
             assert_eq!(front(focus, focus, whose), None);
         }
-        assert_eq!(in_front(&windows[..1], &on_top, 90, 90, Whose::Taskbar), None);
+        assert_eq!(in_front(&windows[..1], &on_top, 0, 90, 90, Whose::Taskbar), None);
+    }
+
+    #[test]
+    fn the_shell_leaves_the_window_in_front_that_was_there_before() {
+        let at = Rect::new(100, 100, 900, 700);
+        // A browser that is kept on top, an editor and a mail program, front to back.
+        let (windows, on_top) = ([win(1, 3, at), win(2, 2, at), win(3, 1, at)], [true, false, false]);
+        let front = |before, focus, whose| in_front(&windows, &on_top, before, focus, focus, whose);
+        // Start, the taskbar, and the moment in which nobody has the focus.
+        for (focus, whose) in [(91, Whose::PopUp), (90, Whose::Taskbar), (0, Whose::App)] {
+            assert_eq!(front(1, focus, whose), Some(1), "the one that is kept on top, {whose:?}");
+            // (On another monitor, say: the editor is further in front.)
+            assert_eq!(front(3, focus, whose), Some(3), "{whose:?}");
+            // It was closed, or nobody knows of one: the frontmost ordinary one.
+            assert_eq!([front(7, focus, whose), front(0, focus, whose)], [Some(2); 2], "{whose:?}");
+        }
+        // Another app has the focus, or the desktop: that counts, whatever was there before.
+        assert_eq!(front(1, 3, Whose::App), Some(3));
+        assert_eq!(front(1, 92, Whose::Desktop), None);
     }
 
     /// Windows can show the taskbar on the main monitor only.

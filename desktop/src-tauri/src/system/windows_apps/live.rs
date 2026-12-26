@@ -3,9 +3,10 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Child, Command};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,6 +23,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_MAXIMIZE, SW_RESTORE,
 };
 
+use super::super::f11::{self, Sight};
 use super::super::follow::{self, Place, Told};
 use super::super::spots::{AppsControl, Cadence, SpotRules};
 use super::super::windows::{class_name, snapshot, survey, watch, DpiScope};
@@ -315,9 +317,12 @@ fn live_what_windows_opens_over_the_screen() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// A browser's window as it opens, maximized, in full screen (F11) and out of it again, looked at as the app does: its page has
-/// places each time it is an ordinary window, full screen is noticed, and so is its end. It prints how many places there are on the
-/// browser's own bars and in the page, in full screen too, and after how long.
+/// So long a step may take, whatever it waits for: the browser that opens (a minute, `comes_forward`), or a thread that has to end.
+const STEP: Duration = Duration::from_secs(90);
+
+/// A browser's window as it opens, maximized, in full screen (F11) and out of it again, looked at as the app does: its page has places
+/// all the while and its own bars have some each time it is an ordinary window, and its monitor is the one in full screen as long as it
+/// is (`f11::wrong`). Every browser that is installed goes through that, at least one. It prints how many places there are, and after how long.
 #[test]
 #[ignore = "opens a browser and presses keys"]
 fn live_a_browser_in_full_screen_and_out_of_it() {
@@ -326,13 +331,26 @@ fn live_a_browser_in_full_screen_and_out_of_it() {
     let html = "<!doctype html><meta charset=utf-8><title>Places</title><style>body{margin:60px;font:18px sans-serif}p{margin:0 0 60px;width:300px}</style>\
         <h1>Lines</h1><p>One line<p>Another line<p>A third line<p>A fourth line<p><button>A button</button><p><input placeholder=\"A field\">\
         <script>const say = () => { document.title = `h${innerHeight} Places`; }; onresize = say; say();</script>";
-    let wrong: Vec<String> = [CHROME, EDGE].into_iter().filter(installed).flat_map(|browser| through_full_screen(browser, html)).collect();
+    let (there, not): (Vec<&str>, Vec<&str>) = [CHROME, EDGE].into_iter().partition(installed);
+    println!("installed: {there:?}, not here: {not:?}");
+    assert!(!there.is_empty(), "no browser is installed here");
+    let (tell, steps) = mpsc::channel();
+    // (A call that never comes back can't be ended, only the whole test. Past what the test harness keeps to itself.)
+    thread::spawn(move || {
+        if let Some(step) = f11::stuck(&steps, STEP) {
+            let _ = writeln!(std::io::stderr(), "{step}: not over after {} s", STEP.as_secs());
+            std::process::exit(101);
+        }
+    });
+    let wrong: Vec<String> = there.into_iter().flat_map(|browser| through_full_screen(browser, html, &tell)).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// That for one browser. What is wrong.
-fn through_full_screen(browser: &str, html: &str) -> Vec<String> {
+/// That for one browser, telling of each step as it begins. What is wrong.
+fn through_full_screen(browser: &str, html: &str, tell: &mpsc::Sender<String>) -> Vec<String> {
     let program = browser.rsplit('/').next().unwrap_or_default();
+    let begins = |step: &str| tell.send(format!("{program} {step}")).unwrap();
+    begins("opening");
     let shown = Shown::open(browser, &format!("full-screen-{program}"), html, "");
     let window = comes_forward(&shown);
     let id = window.0 as usize as u64;
@@ -341,14 +359,13 @@ fn through_full_screen(browser: &str, html: &str) -> Vec<String> {
     let now: Arc<Mutex<Snapshot>> = Default::default();
     let latest = Arc::clone(&now);
     let watcher = watch(WatchOptions { apps: Some(AppParts::ALL), control }, move |snap| *latest.lock().unwrap() = snap.clone());
-    // Whether it counts as full screen, and its places: on its bars, and in the page.
     let look = || {
         let snap = now.lock().unwrap().clone();
         let its = snap.windows.iter().find(|w| w.id == id).map(|w| w.bounds).unwrap_or_default();
         let high: i32 = title(window).strip_prefix('h').and_then(|t| t.split(' ').next()?.parse().ok()).unwrap_or(0);
         let places: Vec<i32> = snap.spots.iter().filter(|s| s.on == On::Window(id) && s.free()).map(|s| s.y).collect();
         let page = places.iter().filter(|&&y| y > its.bottom - high).count();
-        (!snap.fullscreen.is_empty(), places.len() - page, page, its)
+        (Sight { own: f11::monitor_of(&its, &snap.monitors), full: snap.fullscreen, bars: places.len() - page, page }, its)
     };
     let mut wrong = Vec::new();
     let steps: [(&str, bool, &dyn Fn()); 6] = [
@@ -366,28 +383,28 @@ fn through_full_screen(browser: &str, html: &str) -> Vec<String> {
         ("out of that", false, &|| press(&[VK_F11])),
     ];
     for (name, full, act) in steps {
+        begins(name);
         act();
         thread::sleep(Duration::from_millis(300));
         let (started, mut last) = (Instant::now(), None);
-        let is_there = |(is_full, _, page, _): &(bool, usize, usize, Rect)| *is_full == full && (full || *page > 0);
         loop {
             let seen = look();
+            let why = f11::wrong(&seen.0, full);
+            // (A few seconds more for what comes later.)
+            let over = started.elapsed() > Duration::from_secs(if why.is_none() { 5 } else { 20 });
             if last.as_ref() != Some(&seen) {
-                let (is_full, bars, page, at) = seen;
-                println!("{program} {name}, after {} ms: {} by {} at {}, {}, {}full screen, {bars} places on its bars, {page} in the page", started.elapsed().as_millis(), at.width(), at.height(), at.left, at.top, if is_full { "" } else { "not " });
+                let (Sight { full, own, bars, page }, at) = &seen;
+                println!("{program} {name}, after {} ms: {} by {} at {}, {} on {own:?}, in full screen {full:?}, {bars} places on its bars, {page} in the page", started.elapsed().as_millis(), at.width(), at.height(), at.left, at.top);
                 last = Some(seen);
             }
-            // (A few seconds more for what comes later.)
-            if is_there(&seen) && started.elapsed() > Duration::from_secs(5) {
-                break;
-            }
-            if started.elapsed() > Duration::from_secs(20) {
-                wrong.push(format!("{program} {name}: {seen:?}"));
+            if over {
+                wrong.extend(why.map(|why| format!("{program} {name}: {why}")));
                 break;
             }
             thread::sleep(Duration::from_millis(100));
         }
     }
+    begins("closing");
     drop(watcher);
     wrong
 }

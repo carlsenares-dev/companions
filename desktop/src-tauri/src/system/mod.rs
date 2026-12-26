@@ -165,6 +165,8 @@ pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_on
 
 mod covered;
 #[cfg(test)]
+mod f11;
+#[cfg(test)]
 mod follow;
 pub mod installed;
 #[cfg(any(windows, test))]

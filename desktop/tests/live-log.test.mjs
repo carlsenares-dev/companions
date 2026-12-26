@@ -287,6 +287,8 @@ test('the app writes where a companion is as the live test reads it', () => {
   const flying = whereabouts(me({ anchor: null, moving: true, dest: { ledge: floor }, bbox: { l: 480, t: -9, r: 520, b: 30 } }), SCREEN);
   assert.deepEqual([flying.on, flying.to, flying.outside], [null, 'floor', 9]);
   assert.equal(whereabouts(me({ bbox: null, alpha: 0 }), SCREEN).shown, false);
+  // Whether it falls because it was thrown off a window (`me.fall`: engine/travel.js).
+  assert.deepEqual([null, { thrown: null }, { thrown: { away: 90, up: 80, turns: 1 } }].map(fall => whereabouts(me({ fall }), SCREEN).thrown), [undefined, undefined, true]);
 });
 
 test('a line comes at once on a change, a few a second on the way, one a second at rest', () => {
