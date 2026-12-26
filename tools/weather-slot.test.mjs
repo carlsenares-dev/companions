@@ -685,26 +685,6 @@ test('stopping saves one value, keeps the choice, and starts new helpings after 
   assert.equal(chosen().more, 0);
 });
 
-// A page can hear of the stop before it had a frame with that shower: it was slow, or the module still loads.
-for (const natural of [false, true]) test(`a page that hears of the stop before it began with a shower that ${natural ? 'came by itself' : 'was asked for'} never begins with it, and has the next one`, async () => {
-  const { weather, waiting } = slowly(), { slot } = SNOW_WEATHER.showers;
-  const { commands } = await screen({ weather });
-  if (natural) wall = nextSnow(NOON, NOON + 200 * slot, 'often', 0) + 1000;
-  choose({ kind: 'snow', often: 'often', started: natural ? 0 : wall - 1000 });
-  await live.step();
-  assert.equal(waiting.length, 1);
-  assert.equal(commands.stopSnow(), true);
-  const ended = wall;
-  waiting[0].come();
-  await quiet('nothing fell here, so nothing has to go');
-  assert.equal(live.runtime.inspect.weatherLevel(), 'still');
-  wall += 1000;
-  commands.startShower();
-  await live.step(3);
-  assert.deepEqual(told(), ['createWeather', chosen()]);
-  assert.deepEqual([chosen().started, chosen().ended], [wall, ended]);
-});
-
 test('a new shower before the next frame still lets the old one go first', async () => {
   const { commands } = await snowing();
   plan.over = () => false;

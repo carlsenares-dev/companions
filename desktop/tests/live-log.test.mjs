@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { Log, absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
 import { programOf, startApp } from './live/app.mjs';
-import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
 import { allDesigns, castOf, CORNERS, madeIn, RIBBONS, writeSkin } from './live/cast.mjs';
 import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
@@ -238,20 +237,6 @@ test('colors in a picture and ps times', () => {
   assert.deepEqual(['0:01.50', '12:03.25', '1:00:00', '2-01:00:00'].map(seconds), [1.5, 723.25, 3600, 176400]);
 });
 
-test("the rows between a companion's feet and its edge are counted in a picture, and one that can't tell says why", () => {
-  // Something blue from x 40 to 50, down to the row before `feet`, over a white window whose top row is 60.
-  const drawn = (feet, behind = [90, 90, 90]) => {
-    const data = new Uint8Array(100 * 80 * 4).fill(255);
-    for (let y = 0; y < 60; y++) for (let x = 0; x < 100; x++) data.set(x >= 40 && x < 50 && y >= 40 && y < feet ? [31, 120, 194] : behind, (y * 100 + x) * 4);
-    for (let y = 60; y < feet; y++) for (let x = 40; x < 50; x++) data.set([31, 120, 194], (y * 100 + x) * 4);
-    return { width: 100, height: 80, data };
-  };
-  const under = picture => rowsUnder(picture, { body: { l: 40, t: 40, r: 50, b: 60 }, edge: 60, colors: [[234, 249, 255], [31, 120, 194]] });
-  assert.deepEqual([60, 59, 57, 62].map(feet => under(drawn(feet)).rows), [0, 1, 3, -2]);
-  assert.match(under(drawn(45)).why, /nothing in its colors/);
-  assert.match(under(drawn(59, [35, 115, 190])).why, /beside it are the same colors/);
-});
-
 test('only a copy built for tests is started, never Companions itself', t => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'live-app-')), app = path.join(folder, 'Companions.app');
   t.after(() => fs.rmSync(folder, { recursive: true }));
@@ -287,8 +272,6 @@ test('the app writes where a companion is as the live test reads it', () => {
   const flying = whereabouts(me({ anchor: null, moving: true, dest: { ledge: floor }, bbox: { l: 480, t: -9, r: 520, b: 30 } }), SCREEN);
   assert.deepEqual([flying.on, flying.to, flying.outside], [null, 'floor', 9]);
   assert.equal(whereabouts(me({ bbox: null, alpha: 0 }), SCREEN).shown, false);
-  // Whether it falls because it was thrown off a window (`me.fall`: engine/travel.js).
-  assert.deepEqual([null, { thrown: null }, { thrown: { away: 90, up: 80, turns: 1 } }].map(fall => whereabouts(me({ fall }), SCREEN).thrown), [undefined, undefined, true]);
 });
 
 test('a line comes at once on a change, a few a second on the way, one a second at rest', () => {

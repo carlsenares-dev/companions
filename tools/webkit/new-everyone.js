@@ -5,7 +5,7 @@ const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
-const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil'];
+const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
 const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
 
 let me = null;
@@ -118,7 +118,7 @@ await part('every size', async () => {
     menu(me).dir = 'rtl'; await pause(40);
     look('from right to left');
     check(`at ${width}: nothing is cut off or outside`, wrong.slice(0, 6), !wrong.length);
-    if (width < 700) { me.on('event:evil').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:evil')), box(me.on('event:evil'))[1] + box(me.on('event:evil'))[3] <= height); }
+    if (width < 700) { me.on('event:pointer').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:pointer')), box(me.on('event:pointer'))[1] + box(me.on('event:pointer'))[3] <= height); }
     me.close();
   }
 });

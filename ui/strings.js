@@ -777,6 +777,8 @@ export const STRINGS = {
   'editor.when.travel': 'When it goes far',
   'editor.when.sleep': 'When it sleeps',
   'editor.when.attack': 'When a bug turns up',
+  'editor.when.win': 'When it wins',
+  'editor.when.lose': 'When it loses',
   'editor.when.idle': 'Now and then',
   'editor.when.dance': 'Dances',
   'editor.when.pointer': 'With the mouse pointer',
