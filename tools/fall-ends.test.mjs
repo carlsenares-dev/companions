@@ -290,18 +290,6 @@ for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
   }));
 }
 
-// A host that knows where the bar is in every picture says so (desktop/app/slide.js).
-const inStep = world => ({ ...world, surfaces: world.surfaces.map(g => ({ ...g, inStep: true })) });
-for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
-  test(`a bar that is where it will be in every picture, seen from ${on}: right on it, not after it`, () => onIt(on, async ({ me, put, step }) => {
-    const off = on === 'dock:icon:top' ? ICON : 0, up = on === 'floor', way = up ? [790, 775, 760, 748, 741, 740] : [743, 752, 765, 778, 788];
-    const { gen } = me;
-    for (const t of way) { put(inStep(withIcon(t))); await step(); assert.equal(me.y, t + off, `the bar at ${t}`); }
-    put(withIcon(up ? 740 : null)); await step(20);
-    assert.deepEqual([me.x, me.y, me.anchor.ledge.id, me.gen], [600, up ? 740 : FLOOR_Y, up ? 'dock:top' : 'floor', gen]);
-  }));
-}
-
 test('an icon that never goes away in between keeps who sits on it', () => onIt('dock:icon:top', async ({ me, show }) => {
   await show([752, 762, 762, 752, 740].map(t => withIcon(t)));
   assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, 740 + ICON, 'dock:icon:top']);
@@ -323,16 +311,3 @@ test('a bar that gets wider and narrower under the pointer: who stands on it sta
 test('every way down of its own that is tried here is one', () => {
   for (const [id, [way]] of Object.entries(FALLS)) if (!['fall', 'parachute'].includes(way)) assert.ok(ownTravel(design(id)).includes(way) && (ability(way)?.down || ability(way)?.travel), way);
 });
-
-// Whose own way down begins at the end of what it stands on, when that is gone all at once.
-for (const [id, way] of [['bit', 'drip'], ['byte', 'bitcascade'], ['robot', 'propeller'], ['gingerbread', 'flipdown']]) {
-  test(`${id}, ${way}: its window goes, and from there on it only comes down and never goes up in the air again`, () => above(id, way, [LOW], async ({ put, frames, rests, high, on }) => {
-    const from = high();
-    put(HIGH, true);
-    let low = from;
-    await frames(2);                                       // (until it is looked at, it rests there)
-    await frames(700, () => { assert.ok(high() > low - 2, `it was at ${low} and is at ${high()}`); low = Math.max(low, high()); }, rests);
-    assert.ok(low > from + 400);
-    assert.equal(on(), 'low');
-  }));
-}

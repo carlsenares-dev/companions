@@ -87,9 +87,6 @@ export function createPreviewWorld(scene, { viewport = () => {
     return L;
   }
 
-  // Where a window is that is being dragged (main.js), and when: quickly enough, it shakes off whoever is on it.
-  const lookAt = ({ l, t, r, b }) => ({ at: performance.now(), x: l, y: t, w: r - l, h: b - t });
-
   // Where a companion can hang by its feet (a bat roosting): under each window and its title bar,
   // and under the end of a line of text where the line below it is shorter, with the free room
   // below each (under a window, down to the floor).
@@ -149,7 +146,7 @@ export function createPreviewWorld(scene, { viewport = () => {
           return g ? [{ ...l, ...g }] : [];
         }),
         occluders: [...scene.querySelectorAll('.window')].filter(w => !w.hidden)
-          .map(el => { const at = relEl(el); return { id: el.id, z: +el.style.zIndex || 0, ...at, ...('dragged' in el.dataset && { look: lookAt(at) }) }; }),
+          .map(el => ({ id: el.id, z: +el.style.zIndex || 0, ...relEl(el) })),
         undersides: discoverUndersides(view.height - 6),   // (the floor: the engine's, 6 above the bottom)
       };
     },

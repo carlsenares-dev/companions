@@ -37,12 +37,11 @@ async function calmly({ me, step }, frames) {
 for (const id of ['bit', 'clawd', 'dino']) for (const after of [1, 3, 9]) {
   test(`${id}, clicked ${after} frames after its window went, falls to the next one`, () => onTheHighOne(id, async live => {
     const { me, input } = live;
-    const before = await calmly(live, after);
+    await calmly(live, after);
     const pointer = { x: me.x, y: seen(me) - 3 * me.s, pointerId: 1, button: 0 };
     input({ type: 'down', ...pointer }); input({ type: 'up', ...pointer });
     const at = await calmly(live, 260);
-    // (From the moment its window went: whoever falls fast is nearly down by the ninth frame.)
-    assert.ok([...before, ...at.slice(1)].filter(y => y > HIGH.t + 20 && y < LOW.t - 20).length > 2, 'it is seen on its way');
+    assert.ok(at.filter(y => y > HIGH.t + 20 && y < LOW.t - 20).length > 2, 'it is seen on its way');
     assert.ok(me.anchor?.ledge.ownerId === 'low' || me.moving, 'and got there');
   }));
 }

@@ -256,8 +256,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       return g ? { x: g.x1 + at, y: g.y - deep * field.S - radius(r) } : null;
     };
     halves.begin({ r, angle, splits, where, lands(sides) {
-      // (Whoever got out may be far away by now: what comes off them is behind the windows that they are behind themselves.)
-      if (sides) { const both = { behind: thingBehind({ ledge: halvesOn }) }; for (const side of sides) if (!coveredAt(both, side.x, side.y)) specks(4, side.x, side.y, 0, r); }
+      if (sides) for (const side of sides) specks(4, side.x, side.y, 0, r);
       givesBack(shell);
       if (!sides || !heap || !isThere(heap)) return;
       upToNow();

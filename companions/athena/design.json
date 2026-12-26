@@ -206,7 +206,7 @@
     "sleep": "owlwatch",
     "idle": ["owl", "olivetree", "loom", "scroll", "rivals"]
   },
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7 },
   "skins": {
     "minerva": {
       "label": "Minerva",
