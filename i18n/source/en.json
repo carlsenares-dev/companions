@@ -441,6 +441,7 @@
   "menu.weather.start": "Let it snow",
   "menu.weather.more": "More snow now",
   "menu.weather.moreAbout": "More snow now: as much as falls in two minutes, all at once.",
+  "menu.weather.full": "That is all the snow there is room for right now.",
   "menu.weather.rub": "For a snowball out of thin snow, rub the pointer to and fro through it, without pressing.",
   "menu.weather.power": "While snow is falling, the app uses a little more power.",
   "menu.weather.nobody": "It snows once a companion is on screen.",

@@ -134,9 +134,9 @@ test('made ones by chance: the same, and the check of designs has nothing to say
 });
 
 test('which there are: in their order, for the moments the body has', () => {
-  assert.deepEqual(oursIn('zombie', 'side').all, [{ id: 'hop', as: ['idle', 'dance'], view: 'side' }, { id: 'breathe', as: ['idle', 'dance', 'sleep'], view: 'side' }, { id: 'step', as: ['walk'], view: 'side' }, { id: 'still', as: ['idle', 'dance', 'walk', 'sleep', 'attack'], view: 'side' }]);
+  assert.deepEqual(oursIn('zombie', 'side').all, [{ id: 'hop', as: ['idle', 'dance', 'pointer', 'win'], view: 'side' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'travel'], view: 'side' }, { id: 'step', as: ['walk'], view: 'side' }, { id: 'still', as: ['idle', 'dance', 'walk', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose'], view: 'side' }]);
   assert.deepEqual(oursIn('zombie').all.map(({ id }) => id), ['hop', 'breathe', 'wave', 'still']);
-  assert.deepEqual(oursIn('bee').all, [{ id: 'hop', as: ['idle', 'dance'], view: 'front' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'fly'], view: 'front' }, { id: 'still', as: ['idle', 'dance', 'fly', 'sleep', 'attack'], view: 'front' }]);
+  assert.deepEqual(oursIn('bee').all, [{ id: 'hop', as: ['idle', 'dance', 'pointer', 'win'], view: 'front' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'fly'], view: 'front' }, { id: 'still', as: ['idle', 'dance', 'fly', 'sleep', 'attack', 'pointer', 'win', 'lose'], view: 'front' }]);
   const { figure, of } = oursIn('zombie', 'side');
   for (const [id, as] of [['hop', 'walk'], ['step', 'idle'], ['step', 'dance'], ['still', 'fly'], ['breathe', 'fly'], ['constructor'], ['nothing'], [undefined]]) assert.equal(begin(id, figure, { ...of, as }), null, `${id} ${as}`);
   assert.equal(begin('still', figure, { ...of, floats: true, as: 'walk' }), null);

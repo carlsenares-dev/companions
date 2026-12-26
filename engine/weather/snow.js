@@ -46,10 +46,7 @@ export const SNOW_WEATHER = {
   piles: { slowly: 1, fast: 3 },
 
   // More of it at once, for whoever asks for that (helpings.js): each `helping` is as much as falls in that time, however fast it piles up. At the bottom of the screen it also lies in front of windows that catch what falls.
-  // For that the hills get higher than for what falls by itself, up to `high` times as high: the more so the more was asked for (`slower`: so many times as much is needed for that as to fill them). Of what they hold then the share `stays` lies there for good. The nearer they are to that, from the share `from` of it on, the more
-  // they swell for a moment, up to all they hold, and what is too much sinks down again within about `sinks` (ms), sliding over the ends of the edge in lumps of so many units (`lump`, from and to), one about every `every` ms on the whole page. Helpings asked for within `joins` ms come as one.
-  // While they come it snows thicker, as in a big snowfall: that is there within `comes`, stays for `lasts` after the last of them and goes within `goes`.
-  more: { helping: 2 * MINUTE, high: 1.5, slower: 2.5, stays: 0.92, from: 0.8, sinks: 0.7 * SECOND, lump: [3, 9], every: 280, joins: 150, flurry: { comes: 0.3 * SECOND, lasts: 3.5 * SECOND, goes: 1.5 * SECOND } },
+  more: { helping: 2 * MINUTE },
 
   // How long it lies after it last snowed there, and how long the highest heap then takes to melt. A gap in time (the
   // computer slept) is gone through shower by shower as far back as `replay`, and before that only melted.

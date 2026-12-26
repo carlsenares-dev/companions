@@ -65,23 +65,24 @@ test('while it snows now and then, the snowballs have a switch of their own', ()
 });
 
 test('more snow now: says what it brings and how a ball is made of thin snow, that only while there are snowballs; and nothing about the bottom of the screen', () => {
-  const rub = STRINGS['weather.rub'], brings = STRINGS['weather.moreAbout'];
+  const rub = STRINGS['weather.rub'], brings = STRINGS['weather.moreAbout'], full = STRINGS['weather.full'];
   for (const bottom of [true, false]) for (const balls of [true, false]) {
     const { find, words } = card({ kind: 'snow', bottom, balls }), its = find('weather.more');
     assert.equal(its.textContent, STRINGS['weather.more']);
-    assert.deepEqual([words.includes(brings), words.includes(rub), 'aria-disabled' in its.attributes], [true, balls, false]);
+    assert.deepEqual([words.includes(brings), words.includes(rub), words.includes(full), 'aria-disabled' in its.attributes], [true, balls, false, false]);
   }
-  assert.ok(![rub, brings].some(text => /bottom|taskbar|dock/i.test(text)));
+  assert.ok(![rub, brings, full].some(text => /bottom|taskbar|dock/i.test(text)));
   assert.equal(card().find('weather.more'), undefined, 'none while it is off');
 });
 
-test('however often somebody asked for more, there is more: the button is locked only while nobody is there', () => {
-  for (const [ago, more] of [[30000, 7], [30000, 8], [239000, 8], [30000, 9], [30000, 5000], [241000, 8], [3600000, 8]]) {
-    const it = card({ kind: 'snow', started: Date.now() - ago, more }), its = it.find('weather.more');
-    assert.deepEqual(['aria-disabled' in its.attributes, 'disabled' in its.attributes, it.words.includes(STRINGS['weather.moreAbout'])], [false, false, true], `${more} of them, ${ago / 1000} s ago`);
+test('with as much as there is for one shower the button says so, and is ready again for the next one', () => {
+  const words = STRINGS['weather.full'], of = (ago, more) => card({ kind: 'snow', started: Date.now() - ago, more });
+  for (const [ago, more, full] of [[30000, 7, false], [30000, 8, true], [239000, 8, true], [241000, 8, false], [3600000, 8, false]]) {
+    const it = of(ago, more), its = it.find('weather.more');
+    assert.deepEqual([its.attributes['aria-disabled'] === 'true', it.words.includes(words), it.words.includes(STRINGS['weather.moreAbout'])], [full, full, !full], `${more} of them, ${ago / 1000} s ago`);
+    // (Pressed later on the same card, it asks all the same: by then there may be more to be had.)
     its.click(); assert.deepEqual(it.asked, ['more']);
   }
-  for (const nobody of [{ companions: [] }, { alive: false }]) assert.ok('disabled' in card({ kind: 'snow', ...nobody }).find('weather.more').attributes);
 });
 
 test('so does the snow at the bottom of the screen', () => {

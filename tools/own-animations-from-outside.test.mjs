@@ -15,7 +15,8 @@ import { madeOf, sixOf } from './lib/our-plays.mjs';
 
 const FILE = import.meta.url, scene = (name, run, options) => scenario(FILE, name, run, options);
 const sorted = ids => [...ids].sort(), [first, second, third] = [idFor(1), idFor(2), idFor(3)];
-const NAME = { walk: 'When it walks', fly: 'When it flies', sleep: 'When it sleeps', attack: 'When a bug turns up', idle: 'Now and then', dance: 'When it dances' };
+const NAME = { walk: 'When it walks', fly: 'When it flies', sleep: 'When it sleeps', attack: 'When a bug turns up', idle: 'Now and then', dance: 'When it dances',
+  hop: 'When it hops', travel: 'When it goes far', pointer: 'When it plays with the pointer', win: 'When it wins', lose: 'When it loses' };
 const pencil = '#c04020';
 
 // ---------- what a person does ----------

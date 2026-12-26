@@ -5,7 +5,7 @@ import { loadDesigns } from '../../engine/designs.js';
 import { arrive, baseOf } from '../../engine/travel.js';
 import { snapShape } from '../../engine/companion.js';
 import { discoverLedges, FLOOR } from '../../engine/world.js';
-import { ACTIONS, ownTravel, possible } from '../../engine/catalog.js';
+import { ACTIONS, readyTravel, possible } from '../../engine/catalog.js';
 
 export const W = 1440, H = 900;             // the screen, in its logical pixels
 const MENU_BAR = 30, DOCK = 830;            // where windows start, and the top of the Dock
@@ -56,7 +56,7 @@ function seed(n) {
 export async function generalWays() {
   const designs = await loadDesigns(), found = [];
   for (const { id: way } of ACTIONS.filter(a => a.general)) {
-    const design = Object.values(designs).find(d => !ownTravel(d).length && possible(d, way)) ?? Object.values(designs).find(d => possible(d, way));
+    const design = Object.values(designs).find(d => !readyTravel(d).length && possible(d, way)) ?? Object.values(designs).find(d => possible(d, way));
     if (design) found.push({ way, id: design.id });
   }
   return found;
@@ -64,7 +64,7 @@ export async function generalWays() {
 // Every companion's own ways: [{ way, id }], each once.
 export async function ownWays() {
   const found = new Map();
-  for (const d of Object.values(await loadDesigns())) for (const way of ownTravel(d)) if (!found.has(way)) found.set(way, { way, id: d.id });
+  for (const d of Object.values(await loadDesigns())) for (const way of readyTravel(d)) if (!found.has(way)) found.set(way, { way, id: d.id });
   return [...found.values()];
 }
 // The general ways in use on this frame, by what the companion wears or has put into the world: a pack

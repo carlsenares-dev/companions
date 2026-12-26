@@ -466,6 +466,7 @@ export const STRINGS = {
   'weather.start': 'Let it snow',
   'weather.more': 'More snow now',
   'weather.moreAbout': 'More snow now: as much as falls in two minutes, all at once.',
+  'weather.full': 'That is all the snow there is room for right now.',
   'weather.rub': 'For a snowball out of thin snow, rub the pointer to and fro through it, without pressing.',
   'weather.power': 'While snow is falling, the app uses a little more power.',
   'weather.nobody': 'It snows once a companion is on screen.',

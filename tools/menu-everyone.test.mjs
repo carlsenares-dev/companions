@@ -5,7 +5,7 @@ import { designs, live } from './lib/live.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { makeCompanion } = await import('../engine/companion.js'), { can, canByDefault, possible } = await import('../engine/catalog.js'), { forAll } = await import('../engine/activity.js'), { applySettings, asChosen, goBy } = await import('../engine/settings.js');
-const { SHOWER_AGO } = await import('../engine/weather-options.js'), { STRINGS } = await import('../ui/strings.js');
+const { MOST_HELPINGS, SHOWER_AGO } = await import('../engine/weather-options.js'), { STRINGS } = await import('../ui/strings.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { createPlace } = await import('../ui/menu/place.js');
 const { everyone } = await import('../ui/menu/pages/everyone.js'), { HABITS, eventNow, pressedTo, withEvent } = await import('../ui/menu/pages/everyone-events.js');
 
@@ -243,7 +243,7 @@ test('snow: off, or how often. It can be seen in the picture at once, and Undo o
   assert.deepEqual([now().weather.kind, now().weather.started], ['snow', started]);
 });
 
-test('“Let it snow now” begins a shower, then gives more of it as often as somebody asks, and begins a new one when it’s over', async t => {
+test('“Let it snow now” begins a shower, then gives more of it as long as there is room, and begins a new one when it’s over', async t => {
   const { choose, place, on, press, now, runtime, tree, at, world } = await begin(t), real = Date.now;
   let ahead = 0;
   Date.now = () => real() + ahead;
@@ -256,8 +256,8 @@ test('“Let it snow now” begins a shower, then gives more of it as often as s
   const before = now().weather.started;
   press('weather.now');
   assert.ok(now().weather.started > before);
-  for (let n = now().weather.more; n < 20; n++) { assert.deepEqual([says(), on('weather.now').title], ['More snow now', STRINGS['weather.moreAbout']], `after ${n}`); press('weather.now'); assert.equal(now().weather.more, n + 1); }
-  assert.equal(typeof on('weather.now').onclick, 'function');
+  for (let n = now().weather.more; n < MOST_HELPINGS; n++) { assert.equal(says(), 'More snow now'); press('weather.now'); assert.equal(now().weather.more, n + 1); }
+  assert.deepEqual([on('weather.now').title, on('weather.now').onclick], [STRINGS['weather.full'], null]);
   const drawn = at.drawn;
   ahead += SHOWER_AGO + 1000;
   await world.play(SHOWER_AGO + 2000, 5000);

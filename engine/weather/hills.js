@@ -10,8 +10,7 @@
 //   from, to   its columns, `to` is the one after the last; n: how many; at: the number of the first in the heap's pattern
 //   over       whether the edge itself ends there, on either side
 //   most       how high a hill can get here: less on a narrow edge, and where there is less room above it
-//   full       how many units it holds with its hills as high as that: what falls brings no more, until somebody asked for more
-//   tops       the same with its hills as high as they get then; stays: how many of those stay there; more: how many it holds just now, as a share of `full` (1: nobody asked); wide: how many of its columns are under the sky, or lie as if they were
+//   full       how many units it holds with its hills as high as that
 //   units      how many lie on it now
 //   hills, layer, open   for each column, how much of a hill there is, how thick the layer between them is beside the rest of it, and how much of the sky is over it (0 to 1)
 //   laid       a stretch of the bottom that no snow falls on, but some was laid on (snowMore in field.js): it lies in hills there, too
@@ -50,7 +49,7 @@ export function hillAt(hills, c) {
 
 // Works out the runs of a heap anew, when what shows of it, how much of it is under the sky or how high it may get has changed: but only while it snows (else: hold). `sky(c)`: whether snow comes down on that column.
 export function shape(field, heap, sky) {
-  const { kind } = field, { hills: own } = kind, { n, show, limit, seed, owner, usual, below } = heap, ground = owner === FLOOR, runs = [], rest = [];
+  const { kind } = field, { hills: own } = kind, { n, show, limit, seed, owner } = heap, ground = owner === FLOOR, runs = [], rest = [];
   const there = c => c >= 0 && c < n && show[c] && limit[c] > 0;
   for (let a = 0; a < n; a++) {
     if (!there(a)) continue;
@@ -77,20 +76,19 @@ export function shape(field, heap, sky) {
   // (Where snow was laid on the bottom in front of a window, that lies as if under the open sky, beside the hills there are: its own go down toward them.)
   heap.runs = (ground && field.beneath ? [...runs, ...rest] : runs).map(({ from, to, laid, over = [endsAt(from - 1), endsAt(to)] }) => {
     const run = { from, to, laid, n: to - from, seed, at: place + from, over, ends: kind.hills.ends, mark: 0 }, open = laid ? () => true : sky;
-    for (let c = from; c < to; c++) run.mark = hash(run.mark * 4294967296, Math.min(usual, below[c]), open(c) ? 1 : 0);
+    for (let c = from; c < to; c++) run.mark = hash(run.mark * 4294967296, limit[c], open(c) ? 1 : 0);
     const same = old.find(one => one.laid === laid && one.n === run.n && one.seed === seed && one.at === run.at && one.mark === run.mark && one.over[0] === run.over[0] && one.over[1] === run.over[1]);
     return same ? Object.assign(same, { from, to }) : form(kind, heap, run, open, ground, held);
   }).sort((a, b) => a.from - b.from);
-  for (const run of heap.runs) holdsMore(kind, heap, run);
   // (The edge itself ends there, or its snow does, beside a camera notch. Not where something is in front of it.)
   function endsAt(c) { return !ground && (c < 0 || c >= n || !limit[c]); }
 }
-function form(kind, heap, run, sky, ground, held) {
-  const { hills: own } = kind, { usual, below } = heap, { from, n, at } = run, room = c => Math.min(usual, below[from + c]), hills = hillsIn(own, heap, run, ground);
-  const highest = highestOn(run, usual, below), layer = ground ? 0 : own.layer.deep;
+function form({ hills: own, heights }, heap, run, sky, ground, held) {
+  const { from, n, at } = run, hills = hillsIn(own, heap, run, ground);
+  const highest = heap.limit.reduce((all, one, c) => (c >= from && c < run.to ? Math.max(all, one) : all), 0), layer = ground ? 0 : own.layer.deep;
   run.most = Math.min(highest, own.narrow.from + n / (ground ? own.narrow.floor : own.narrow.window));
   run.open = soft(n, own.under / 2, c => (sky(from + c) ? 1 : 0));
-  const may = soft(n, own.under / 2, c => room(c) / highest);
+  const may = soft(n, own.under / 2, c => heap.limit[from + c] / highest);
   run.hills = Float32Array.from(run.open, (open, c) => open * may[c] * hillAt(hills, at + c));
   // (In waves of two lengths, from 0 where it is thinnest to 1; on a hill without them.)
   const [long, longer] = own.layer.long, waves = run.open.map((_, c) => 0.6 * wave(heap.seed, (at + c) / long, 66) + 0.4 * wave(heap.seed, (at + c) / longer, 67)), low = Math.min(...waves), high = Math.max(...waves);
@@ -99,8 +97,7 @@ function form(kind, heap, run, sky, ground, held) {
   run.runsOut = [0, 1].map(side => own.ends.least * (0.7 + 0.9 * hash(heap.seed, side, 68)));
   run.deep = layer; run.patches = own.layer.patches; run.grows = ground ? own.grows : 0; run.goal = new Float64Array(n); run.units = liesOn(heap, run);
   run.base = null; run.had = 0;
-  run.wide = ground ? n : run.open.reduce((all, _, c) => all + (sky(from + c) ? 1 : 0), 0);
-  run.full = run.grown = hillsOnly(run, heap, Infinity, run.most, usual);
+  run.full = run.grown = aim(run, heap, Infinity);
   stays(run, heap, own, held);
   aim(run, heap, 1);                                       // (where the first of it goes)
   return run;
@@ -114,19 +111,6 @@ function stays(run, heap, { higher }, held) {
   // (It holds what sticks out of its hills besides them, however little that is: another page may have a little more there.)
   run.full = lies.reduce((sum, tall, k) => sum + Math.max(tall, most[k]), 0);
   if (lies.some((tall, k) => tall > goal[k] * scale + higher)) Object.assign(run, { base: lies, had: lies.reduce((sum, tall) => sum + tall, 0) });
-}
-const highestOn = ({ from, to }, most, below) => { let highest = 0; for (let c = from; c < to; c++) highest = Math.max(highest, Math.min(most, below[c])); return highest; };
-// How much more it holds once somebody asked for more on its edge (heap.most). Its hills stay what they are and only get higher: a page that hears of that later has the same ones.
-export function holdsMore(kind, heap, run) {
-  const { goal, high, full, base, n } = run, { high: higher, stays } = kind.more, { usual, most, below } = heap;
-  run.tops = full;
-  if (most > usual) {
-    run.goal = new Float64Array(n);
-    hillsOnly(run, heap, Infinity, Math.min(highestOn(run, most, below), higher * run.most));
-    run.tops = Math.max(full, run.goal.reduce((sum, tall, k) => sum + Math.max(tall, base ? base[k] : 0), 0));
-    Object.assign(run, { goal, high });
-  }
-  run.stays = Math.max(full, stays * run.tops); run.more = moreOn(kind, heap, run);
 }
 // The hills of an edge stay where they are, whatever comes in front of it and wherever its ends go: heap.hills, their places in columns of the heap's pattern. A stretch without any gets some of its own, the first
 // time that snow comes down on it; one that has got too many (of pieces that are one now) takes the first ones.
@@ -150,8 +134,8 @@ function soft(n, reach, of) {
 // are one layer, thicker in one place than in another; and more and more of what comes goes into the hills. At the bottom of the screen, where there is no layer, those begin small and get wider (`grows`): a little snow is a small heap there,
 // not a long thin line. Toward the ends of the edge (`over`) it runs out. Where snow lay already it stays (onTop). Fills run.goal, and gives how many units that are.
 export const aim = (run, heap, units) => (run.base ? onTop : hillsOnly)(run, heap, units);
-function hillsOnly(run, heap, units, most = run.most, highest = heap.most) {
-  const { n, from, goal, hills, layer, open, deep, over, ends, runsOut, patches: [first, last], grows, grown } = run, thin = grows && units < grown ? 1 + grows * (1 - units / grown) : 1;
+function hillsOnly(run, heap, units) {
+  const { n, from, goal, hills, layer, open, deep, most, over, ends, runsOut, patches: [first, last], grows, grown } = run, thin = grows && units < grown ? 1 + grows * (1 - units / grown) : 1;
   const all = units === Infinity, mean = units / n, flat = all ? deep : deep * (1 - Math.exp(-mean / deep)) || 0, cut = deep ? first + (last - first) * flat / deep : 0;
   let sumLayer = 0, sumHills = 0, sum = 0, high = 0;
   for (let c = 0; c < n; c++) { sumLayer += open[c] * Math.max(0, layer[c] - cut); sumHills += goal[c] = thin > 1 ? hills[c] ** thin : hills[c]; }
@@ -164,7 +148,7 @@ function hillsOnly(run, heap, units, most = run.most, highest = heap.most) {
       const far = ((side ? n - c : c + 1) - 0.5) / (runsOut[side] + ends.long * tall);
       if (far < 1) tall *= Math.sin(far * Math.PI / 2) ** 1.5;
     }
-    goal[c] = Math.min(tall, highest, heap.below[from + c]);
+    goal[c] = Math.min(tall, heap.limit[from + c]);
     sum += goal[c]; high = Math.max(high, goal[c]);
   }
   run.high = high;
@@ -191,7 +175,7 @@ function onTop(run, heap, units) {
 
 // So many units more on a heap at once, already where they'd lie once it has settled: on each run as much of that as it has room for, and there where its hills lack the most. `add(c, units)` puts them down.
 export function fill(heap, more, add) {
-  const rooms = heap.runs.map(run => Math.max(0, roomOn(heap, run) - liesOn(heap, run))), room = rooms.reduce((a, b) => a + b, 0);
+  const rooms = heap.runs.map(run => Math.max(0, run.full - liesOn(heap, run))), room = rooms.reduce((a, b) => a + b, 0);
   heap.runs.forEach((run, i) => { if (rooms[i]) raise(heap, run, Math.min(1, more / room) * rooms[i], add); });
 }
 // The same on one of its runs. (It only gets more: no column sinks for it.)
@@ -201,10 +185,6 @@ export function raise(heap, run, comes, add) {
   const scale = run.units / aim(run, heap, run.units), lacks = Array.from(run.goal, (tall, c) => Math.max(0, tall * scale - h[run.from + c] - trod[run.from + c])), all = lacks.reduce((a, b) => a + b, 0);
   lacks.forEach((units, k) => { const c = run.from + k, here = Math.min(units * comes / all, limit[c] - h[c] - trod[c]); if (here > 0) add(c, here); });
 }
-// How many units it holds just now, as a share of what it holds when nobody asked for more: that goes up with how much was asked for, ever slower.
-export const moreOn = ({ more: { slower } }, { asked }, { full, stays, wide }) => (asked && full > 0 ? 1 + (stays / full - 1) * (1 - Math.exp(-asked * wide / full / slower)) : 1);
-// How many units there is room for on it at most, for whatever comes there.
-export const roomOn = ({ most, usual }, { full, tops }) => (most > usual ? tops : full);
 export function liesOn({ h, trod }, { from, to }) { let units = 0; for (let c = from; c < to; c++) units += h[c] + trod[c]; return units; }
 
 // How different the hills of two heaps look, from 0: how far apart their highest places are, as a share of each edge, and 0.25 more for another number of hills.

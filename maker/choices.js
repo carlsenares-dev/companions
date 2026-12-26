@@ -10,8 +10,9 @@
 // A choice is a list of [slot, value] with one number. The slots:
 //   skin                          the key of a skin
 //   chute                         the color of its parachute, which can be a skin's key. It has no number (below)
-//   walk, fly, sleep, attack      the id of an animation, or null: what it does by itself
-//   does:bit.my-…                 whether this one for now and then, or this dance, is switched on (switchOf)
+//   a picked moment              the id of an animation, or null: what it does by itself
+//   does:bit.my-…                 whether one of its switched animations is on (switchOf)
+//   does:pointer                  the pointer switch, or null to leave it to the defaults
 //
 // All of it is one text among the companion's settings, and "saved" is said of that text (runtime.isSaved). So there is one line for
 // each companion, whatever is chosen: with one for skins and another for animations, a walk that was refused would take back a
@@ -34,7 +35,7 @@
 import { PICKED } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 
-const SKIN = 'skin', CHUTE = 'chute', SWITCH = 'does:';
+const SKIN = 'skin', CHUTE = 'chute', SWITCH = 'does:', POINTER = 'does:pointer';
 export const switchOf = (companion, id) => SWITCH + playName({ id: companion }, { id });
 const nameIn = slot => slot.slice(SWITCH.length);
 
@@ -53,6 +54,7 @@ export function inLines() {
 function valueIn({ skin, parachute, plays, does }, slot) {
   if (slot === SKIN) return skin;
   if (slot === CHUTE) return parachute.color;
+  if (slot === POINTER) return does.pointer ?? null;
   return slot.startsWith(SWITCH) ? does[nameIn(slot)] !== false : plays[slot] ?? null;
 }
 function withSlots({ plays, does }, entries) {
@@ -62,7 +64,7 @@ function withSlots({ plays, does }, entries) {
     else if (slot === CHUTE) next.parachute = { color: value };
     else if (slot.startsWith(SWITCH)) {
       const { [nameIn(slot)]: was, ...others } = next.does ?? does;
-      next.does = value ? others : { ...others, [nameIn(slot)]: false };   // (at the end: only so many are kept, the last ones)
+      next.does = (slot === POINTER ? value === null : value) ? others : { ...others, [nameIn(slot)]: slot === POINTER ? value : false };
     } else {
       const { [slot]: was, ...others } = next.plays ?? plays;
       next.plays = value === null ? others : { ...others, [slot]: value };
@@ -95,7 +97,7 @@ function createChoices(runtime) {
   function look(id) {
     const state = stateOf(id), settings = settingsOf(id), isFirst = !state.slots, slots = state.slots ??= new Map();
     const off = Object.keys(settings.does).filter(name => name.startsWith(`${id}.my-`)).map(name => SWITCH + name), others = [];
-    for (const slot of new Set([SKIN, ...PICKED, ...slots.keys(), ...off])) {
+    for (const slot of new Set([SKIN, POINTER, ...PICKED, ...slots.keys(), ...off])) {
       const value = valueIn(settings, slot);
       if (!slots.has(slot)) slots.set(slot, isFirst ? { now: value, sure: value, done: 0 } : { ...ON });
       if (slots.get(slot).now !== value) others.push([slot, value]);
@@ -120,8 +122,12 @@ function createChoices(runtime) {
   const choose = (id, number, what) => inLine(id, async () => {
     if (!all[id] && runtime.getCompanions().includes(id)) await runtime.ready([id], { moves: false });
     if (!all[id]) return null;
-    const asked = typeof what === 'function' ? what() : what, became = {}, mine = [];
+    const asked = [...(typeof what === 'function' ? what() : what)], became = {}, mine = [];
     if (!asked.length) return null;
+    if (asked.some(([slot, value]) => slot === 'pointer' && value) && !asked.some(([slot]) => slot === POINTER)) {
+      const pick = slotOf(id, 'pointer');
+      if ((number ?? pick.done) >= pick.done) asked.push([POINTER, true]);
+    }
     for (const [slot, value, isLeft] of asked) {
       const its = slot === CHUTE ? null : slotOf(id, slot);
       if (!its) mine.push({ slot, value, was: valueOf(id, slot) });

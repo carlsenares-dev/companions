@@ -167,7 +167,7 @@ const STRANGE = {
   'nothing': undefined, 'null': null, 'a number': 7, 'a text': A, 'an empty text': '', 'yes': true, 'a list': [A, B], 'a list of lists': [['walk', A]], 'an empty list': [],
   'ids that are none': { walk: 'my-', fly: 'my-00000000000', sleep: 'my-0000000000001', attack: 'MY-000000000001' }, 'ids with a line behind': { walk: `${A}\n`, sleep: ` ${A}`, attack: `${A} ` },
   'big letters': { walk: 'my-00000000000A', sleep: 'my-ÄÖÜ000000001' }, 'other types': { walk: 1, fly: null, sleep: [A], attack: { id: A } }, 'one good among them': { walk: A, fly: 3, sleep: 'gold', attack: B },
-  'moments that are none': { idle: A, hop: A, Walk: A, 'walk ': A, '': A, 0: A }, 'another companion\'s name': { walk: `bit.${A}`, sleep: 'bit' },
+  'moments that are none': { idle: A, travel: A, jump: A, Walk: A, 'walk ': A, '': A, 0: A }, 'another companion\'s name': { walk: `bit.${A}`, sleep: 'bit' },
   'a hundred thousand': many(i => [`walk${i}`, A]), 'a hundred thousand and a good one': { ...many(i => [`m${i}`, madeId(i)]), sleep: B }, 'very long': { walk: 'my-'.padEnd(3e6, '0'), attack: B },
   'what every object has': { constructor: A, toString: A, hasOwnProperty: A, valueOf: A, sleep: A }, 'deep': JSON.parse(`${'{"walk":'.repeat(3000)}"${A}"${'}'.repeat(3000)}`),
 };
