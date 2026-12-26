@@ -54,6 +54,9 @@ export function createPlace() {
       return null;
     },
     get hasBack() { return way.length > 0; },
+    // Whether somebody is there: on the page of a companion (its id), on 'make' (any page inside it but the one with the apps), or on 'bin',
+    // the one inside it with what was deleted.
+    isAt: what => (place.page === 'one' ? what === place.id : place.page === 'make' && (what === 'bin' ? place.step?.name === 'bin' : what === 'make' && place.step?.name !== 'apps')),
     // Another tab of the same page, another kind or another search: what was tried on or open is over.
     turn(more) { Object.assign(place, more, { pop: null, trying: null }); },
 

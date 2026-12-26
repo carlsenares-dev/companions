@@ -170,11 +170,3 @@ test('cut short at any moment, nothing stays behind', async () => {
     await nothingLeft(said);
   }
 });
-
-const { default: was } = await import('../engine/abilities/wrath-was.js');
-test('the one before, to compare', async t => {
-  for (const [size, k] of [[DESK, 1], [SMALL, 760 / 1920]]) for (const where of ['on the right', 'three', 'eight']) {
-    const [x, others] = PLACES[where], got = await whole(size, x * k, others.map(([a, up]) => [a * k, up * k]), { seed: where, move: was });
-    t.diagnostic(`before, ${where}, ${size}: ${got.ms} ms; at most ${got.most} squares and ${got.pictures} pictures a frame (at ${got.at}), ${Math.round(got.mean)} squares on the average`);
-  }
-});

@@ -1,0 +1,378 @@
+// Zeus breaks the sky, his last resort when he's losing a fight (fights.js calls ultra). The sky is
+// his, and it's solid: he hurls his thunderbolt straight up, and it sticks in it like an axe in ice.
+// From there cracks run along the sky in jerks to above each of his foes, and down through them to
+// the ground. Then nothing happens. He turns away from it, closes his eyes and strokes his beard,
+// and behind him the sky breaks open from top to bottom, each rift in the shape of a huge
+// thunderbolt, and there is Olympus: golden temples on banks of cloud, a rainbow, a sun with turning
+// rays. Whoever stood there is struck, shards of sky rain down. The rifts close from the ground up,
+// and his thunderbolt drops back into his hand, which he holds up without looking.
+//
+// ultra(g, targets, strike): targets are the companions it's aimed at (its opponent, or everyone
+// else on screen); strike(target) is called as the sky breaks behind each (fights.js does the rest).
+// It needs block arms and a thunderbolt it carries (weapons.js); heaven has the colors of its
+// outfit's lightning (lightning.js).
+//
+// All of it lies on a grid of cells over the whole screen, `u` screen pixels each (two of its own
+// pixels, more on a tall screen). What's behind the sky is painted once, before it opens, and the
+// rifts are holes cut into the screen's own picture of it: they cost four shapes a frame.
+
+import { clockNow } from '../clock.js';
+import { env, wait, animate, lerp, clamp, rand, pick, chance, hash, easeOut, easeInOut } from '../core.js';
+import { setShape, pulse } from '../companion.js';
+import { props } from '../stage.js';
+import { floorY } from '../world.js';
+import { blit, linePx } from '../pixels.js';
+import { blendHex, mixHex, hexToRgb } from '../color.js';
+import * as fx from '../particles.js';
+import { EMPTY, weaponOf, itemPx, reachOf, holdAt, carryAngle, fist, drawTurned } from './weapons.js';
+import { lightningOf, drawLightning, jagged, crackle, flash, zap, scorch } from './lightning.js';
+import { boltTip } from './thunderbolt.js';
+import { slam } from './warleap.js';
+
+const BACK = [0.34, 0.66], ZIG = 0.42;  // how far down it a rift jumps back, twice, and how far (of its width): a thunderbolt's zigzag
+const EDGE = 2;                         // how thick the sky is where it's broken, in cells
+const RAISED = 2.9, LOW = 0.45;         // its arm raised, and swung low for the throw (radians out from hanging)
+const STROKE = [-1.05, -1.45];          // its hand at its beard, and drawn down it (cloudthrone.js)
+
+// ---------- behind the sky ----------
+const RAINBOW = ['#FF6B6B', '#FFA94D', '#FFE45C', '#63D87A', '#58B4FF', '#A57BFF'].map(hexToRgb);
+const TURNS = 4, RAYS = 11, SINK = 5;   // pictures between which the rays turn, how many rays, and how many cells heaven sinks as it opens
+const FAR = [0.05, 0.12, 0.2, 0.31, 0.4, 0.52, 0.72];   // where each color of its sky ends, out from the sun (of the rift's width)
+// Its temples by size: half as wide as the front, a column's width, from one column to the next.
+const TEMPLES = [[4, 1, 2], [6, 1, 3], [8, 2, 5], [13, 3, 6], [16, 3, 6], [19, 3, 6], [22, 3, 6]];
+
+// The color of a temple at (dx, up) from the middle of its lowest step, or null beside it.
+function templeAt([half, col, pitch], dx, up, { light, shade, gold, dark }) {
+  const large = half > 7, out = Math.abs(dx), steps = large ? 2 : 1, tall = Math.round(half * 0.95), roof = Math.ceil(half * 0.55);
+  if (up < 0) return null;
+  if (up < steps) return out <= half + steps - up ? (up === steps - 1 ? light : shade) : null;
+  if ((up -= steps) < tall) { const m = (dx + half) % pitch; return out > half ? null : m >= col ? dark : large && m === col - 1 ? shade : light; }
+  if ((up -= tall) < steps) return out <= half + 1 ? gold : null;
+  const w = (half + 2) * (1 - (up - steps) / roof);
+  return up - steps < roof && out <= w ? (out > w - 2 ? gold : light) : null;
+}
+
+// The heaven behind these rifts, `cols` by `rows` cells, one of its own suns and temples in each.
+// paint(n) paints its next n rows (all at once would hold up a frame).
+function heavenBehind(me, rifts, cols, rows) {
+  const [white, pale, main, glow, deep] = lightningOf(me), high = rows + SINK, rgb = list => list.map(hexToRgb);
+  const SKY = rgb([white, pale, blendHex(pale, main, 0.55), main, blendHex(main, white, 0.6), blendHex(glow, white, 0.45), glow, blendHex(glow, deep, 0.5)]);
+  const stone = { light: hexToRgb(blendHex(white, pale, 0.35)), shade: hexToRgb(mixHex(pale, 0.8)), gold: hexToRgb(main), dark: hexToRgb(mixHex(main, 0.5)) };
+  // Banks of cloud one in front of the other, each [its lit top, itself, its shade], bluer the nearer.
+  const BANKS = Array.from({ length: 6 }, (_, i) => rgb([blendHex(white, pale, 0.5), blendHex(white, glow, 0.15 + 0.1 * i), blendHex(blendHex(white, glow, 0.45 + 0.1 * i), deep, 0.05 * i)]));
+  const places = rifts.map(q => {
+    const base = Math.round(rows * (q.high ? 0.8 : 0.45)), t = base / rows, wide = q.widthAt(t), fits = n => TEMPLES.findLast(([half]) => half <= n) ?? TEMPLES[0], big = fits(wide * 0.27), [half] = big;
+    const x = Math.round(q.middleAt(t)), small = fits(half * 0.55), ys = [q.c, q.w];
+    return { x, base: base + SINK, sun: base + SINK - half, wide: q.wide, puff: clamp(q.wide * 0.16, 5, 13), step: Math.max(4, (rows - base) / 6), seed: q.seed, bow: half > 7 ? 2 : 1, arch: Math.round(half * 1.6 + 3),
+      temples: [{ x, up: 0, size: big }, ...[-1, 1].map(k => ({ x: x + k * Math.round(half * 1.75 + small[0]), up: -1, size: small }))],
+      from: Math.min(...ys[0].map((c, r) => c - ys[1][r])) - 4, to: Math.max(...ys[0].map((c, r) => c + ys[1][r])) + 4 };
+  });
+  const at = Array.from({ length: cols }, (_, c) => places.filter(q => c >= q.from && c <= q.to).sort((a, b) => Math.abs(a.x - c) - Math.abs(b.x - c))[0]);
+  const bankTop = (q, i, c) => {                     // round puffs side by side, each a height of its own
+    const p = q.puff * (1 + 0.2 * i), k = (c - q.x) / p + i * 0.37, n = Math.floor(k), x = 2 * (k - n) - 1;
+    return q.base + (i ? 2 + (i - 0.6) * q.step : 3) - Math.sqrt(1 - x * x) * p * (0.3 + 0.22 * hash(n, i, q.seed));
+  };
+  const cloudAt = (q, c, r, i) => { const deepIn = r - bankTop(q, i, c); return deepIn < 0 ? null : BANKS[i][deepIn < 1.3 ? 0 : deepIn < q.step * 0.6 ? 1 : 2]; };
+  function still(q, c, r) {                          // what doesn't turn with the rays, from the front to the back
+    for (let i = BANKS.length - 1; i > 0; i--) { const cloud = cloudAt(q, c, r, i); if (cloud) return cloud; }
+    for (const { x, up, size } of q.temples) { const color = templeAt(size, c - x, q.base - up - r, stone); if (color) return color; }
+    return cloudAt(q, c, r, 0);
+  }
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  canvas.width = cols; canvas.height = high * TURNS;
+  const image = ctx.createImageData(cols, high * TURNS), put = (c, r, [red, green, blue]) => { const i = (r * cols + c) * 4; image.data[i] = red; image.data[i + 1] = green; image.data[i + 2] = blue; image.data[i + 3] = 255; };
+  let row = 0;
+  return {
+    paint(n) {
+      if (row >= high) return;
+      for (const end = Math.min(high, row + n); row < end; row++) for (let c = 0; c < cols; c++) {
+        const q = at[c];
+        if (!q) continue;
+        const fixed = still(q, c, row);
+        if (fixed) { for (let k = 0; k < TURNS; k++) put(c, row + k * high, fixed); continue; }
+        const dx = c - q.x, dy = row - q.sun, far = Math.hypot(dx, dy) / q.wide + (hash(c, row, 5) - 0.5) * 0.025, ring = FAR.findIndex(v => far < v), i = ring < 0 ? FAR.length : ring;
+        const turn = Math.atan2(dy, dx) / (2 * Math.PI) * RAYS + RAYS, band = Math.floor((Math.hypot(dx, row - q.base) - q.arch) / q.bow), bow = me.evil ? null : RAINBOW[RAINBOW.length - 1 - band];
+        for (let k = 0; k < TURNS; k++) {
+          const color = SKY[i > 1 && (turn + k / TURNS) % 1 < 0.5 ? i - 1 : i];
+          put(c, row + k * high, bow ? bow.map((v, j) => lerp(color[j], v, 0.7)) : color);
+        }
+      }
+      if (row >= high) ctx.putImageData(image, 0, 0);
+    },
+    // Over the screen, `sunk` (0..1) of the way down, only where it's clipped to.
+    draw(now, u, sunk) {
+      this.paint(high);
+      env.ctx.imageSmoothingEnabled = false;
+      env.ctx.drawImage(canvas, 0, (Math.floor(now / 150) % TURNS) * high + SINK - Math.round(SINK * sunk), cols, rows, 0, 0, cols * u, rows * u);
+    },
+  };
+}
+
+// ---------- a rift ----------
+// Cells of a crack side by side, as rectangles [col, row, width, height, how far along the crack (0..1)].
+function pieces(cells) {
+  const out = [];
+  cells.forEach(([c, r], i) => {
+    const q = out.at(-1);
+    if (q && q[3] === 1 && r === q[1] && (c === q[0] + q[2] || c === q[0] - 1)) { q[0] = Math.min(q[0], c); q[2]++; }
+    else if (q && q[2] === 1 && c === q[0] && (r === q[1] + q[3] || r === q[1] - 1)) { q[1] = Math.min(q[1], r); q[3]++; }
+    else out.push([c, r, 1, 1, i / cells.length]);
+  });
+  return out;
+}
+// A jagged crack from cell a to cell b.
+function crackTo(a, b, jag) {
+  const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)), cells = [];
+  for (let i = 1, from = a; i <= n; i++) {
+    const to = i === n ? b : [Math.round(lerp(a[0], b[0], i / n)), Math.round(lerp(a[1], b[1], i / n) + rand(-jag, jag))];
+    cells.push(...linePx(from[0], from[1], to[0], to[1], '').slice(i > 1 ? 1 : 0));
+    from = to;
+  }
+  return cells;
+}
+
+// The rift that opens behind `foe`, one of `n`: from the top of the screen down to its feet, or, if
+// it stands high up, on to the bottom, wide at the top and narrow below. dir: the side of its maker
+// the foe is on. aim() lays it through where the foe is now; cut(now) works out its edges as far
+// as it's `open` (0..1) and `shut` again (0..1), rows 0 to `to`.
+function riftBehind(foe, dir, n, u) {
+  const cols = env.W / u, rows = Math.ceil(env.H / u), high = foe.y < env.H * 0.6;
+  const wide = Math.max(7, Math.min(0.36 * env.W, 0.62 * env.H, 0.72 * env.W / n) / u), foot = high ? wide * 0.6 : clamp(wide * 0.3, Math.min(wide, (foe.shape.bw + 6) * foe.s / u), wide);
+  const top = clamp(foe.x / u - dir * wide * 0.5, Math.min(cols, wide) / 2, cols - Math.min(cols, wide) / 2);
+  const rift = { foe, high, wide, seed: Math.floor(rand(0, 1000)), path: [], broken: 0, down: 0, open: 0, shut: 0, c: [], w: [], l: [], r: [], to: 0,
+    widthAt: t => lerp(foot, wide, (1 - t) ** 1.1),
+    middleAt: t => lerp(top, foe.x / u, t),
+    aim() {
+      const feet = foe.y / u, end = high || feet > rows - 4 ? rows : Math.ceil(feet) + 5, [a, b] = BACK;
+      rift.c = []; rift.w = [];
+      for (let r = 0; r < end; r++) {
+        const t = r / end, w = rift.widthAt(t), k = t < a ? t / a - 0.5 : t < b ? (t - a) / (b - a) - 0.5 : ((t - b) / (1 - b) - 1) / 2;
+        rift.c.push(rift.middleAt(t) + dir * ZIG * w * k);
+        rift.w.push(w * (end < rows ? clamp((end - r) / (end - feet), 0, 1) : 1));   // (it ends in a point where there's screen below it)
+      }
+      const it = clamp(Math.round(feet) - 3, 1, end - 1), off = foe.x / u - rift.c[it];
+      rift.c = rift.c.map((c, r) => c + off * Math.min(1, r / it));
+    },
+    cut(now, open = rift.open) {
+      const end = rift.c.length, tick = Math.floor(now / 90), zip = (end + 9) * (1 - rift.shut);
+      rift.to = end;
+      for (let r = 0; r < end; r++) {
+        const half = rift.w[r] * open * clamp((zip - r) / 9, 0, 1) / 2, rough = Math.min(1, half / 3), at = Math.floor(r / 3), torn = k => rough * (hash(at, rift.seed, k) * 3 - 1.5 + (hash(at, tick, rift.seed + k) < 0.1 ? 1 : 0));
+        rift.l[r] = Math.round(rift.c[r] - half - torn(1)); rift.r[r] = Math.round(rift.c[r] + half + torn(2));
+        if (rift.r[r] <= rift.l[r]) { rift.to = r; break; }
+      }
+    },
+    // The crack it opens from: from row `from`, where the other one comes in, up and down as far as it has got.
+    crack(from) {
+      const cells = [], lo = Math.round(from * (1 - rift.down)), hi = Math.round(lerp(from, rift.c.length, rift.down));
+      for (let r = lo, was = null; r < hi; r++) {
+        const c = Math.round(rift.c[r] + (hash(Math.floor(r / 3), rift.seed, 3) * 2 - 1) * 1.2);
+        if (was !== null) for (let k = was; k !== c; k += Math.sign(c - was)) cells.push([k, r]);
+        cells.push([c, r]);
+        was = c;
+      }
+      return pieces(cells);
+    },
+  };
+  rift.aim();
+  return rift;
+}
+
+// ---------- the sky ----------
+// Shards of it: lit along one edge, dark along the other, in four turns each.
+const SHARDS = [['LG.', '.GD', '..D'], ['LLG', 'GD.', 'D..'], ['.L', 'LG', 'GD', 'D.']];
+
+// The sky over everyone, a prop: how dark it is (dim), the thunderbolt in it (bolt), its cracks (web, run and
+// each rift's down: 0..1), its rifts, and the shards that fall out of it. at: the cell the bolt hits.
+function skyOver(me, foes, dir, at, u) {
+  const s = me.s, colors = lightningOf(me), [white, pale, main, glow, deep] = colors, night = blendHex('#0A0D1C', deep, 0.18), broken = blendHex(deep, '#0A0D1C', 0.55), weapon = itemPx(me, weaponOf(me));
+  const rifts = foes.map(foe => riftBehind(foe, Math.sign(foe.x - me.x) || dir, foes.length, u)), quarter = px => px.map(([c, r, color]) => [-r, c, color]);
+  const turned = SHARDS.map(art => {
+    const px = art.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, { L: white, G: glow, D: deep }[ch]]]))), half = quarter(quarter(px));
+    return [px, quarter(px), half, quarter(half)];
+  });
+  // The web of cracks around the bolt.
+  const arms = Array.from({ length: 9 }, (_, k) => { const a = (k + rand(-0.3, 0.3)) / 9 * 2 * Math.PI, n = rand(6, 13); return { a, n, cells: crackTo(at, [Math.round(at[0] + Math.cos(a) * n), Math.round(at[1] + Math.sin(a) * n * 0.8)], 1) }; });
+  const web = arms.flatMap(({ cells }) => pieces(cells));
+  arms.forEach(({ cells }, k) => { const next = arms[(k + 1) % 9].cells, f = k % 2 ? 0.45 : 0.75, [a, b] = [cells, next].map(q => q[Math.floor(q.length * f)]); web.push(...pieces(linePx(a[0], a[1], b[0], b[1], '')).map(q => [...q.slice(0, 4), f])); });
+  let arcs = [], nextArcs = 0;
+
+  // These rifts as one path, `out` cells wider all round; `left` and `right`: narrower there.
+  function outline(list, out, left = 0, right = 0) {
+    env.ctx.beginPath();
+    for (const { l, r, to } of list) for (let i = 0, from = 0; i < to; i++) {
+      if (i + 1 < to && l[i + 1] === l[i] && r[i + 1] === r[i]) continue;   // (rows alike are one rectangle)
+      const w = r[i] - l[i] + 2 * out - left - right;
+      if (w > 0) env.ctx.rect((l[i] - out + left) * u, (from - out) * u, w * u, (i + 1 - from + 2 * out) * u);
+      from = i + 1;
+    }
+  }
+  const sky = { kind: 'sky', owner: me, alpha: 1, u, at, rifts, dim: 0, web: 0, run: 0, heal: 0, sunk: 0, lit: 0, heaven: null, bolt: null, shards: [],
+    draw(now) {
+      const ctx = env.ctx, a = ctx.globalAlpha, open = rifts.filter(q => q.open > 0);
+      const fill = (color, alpha) => { ctx.globalAlpha = a * alpha; ctx.fillStyle = color; ctx.fill(); };
+      if (sky.dim > 0) { ctx.globalAlpha = a * 0.32 * sky.dim; ctx.fillStyle = night; ctx.fillRect(0, 0, env.W, env.H); }
+      if (sky.lit > 0) { ctx.globalAlpha = a * 0.14 * sky.lit; ctx.fillStyle = main; ctx.fillRect(0, 0, env.W, env.H); }
+      // The cracks: light coming through, a white-hot line, and the broken edge beside it.
+      const cracks = [...web.filter(q => q[4] < sky.web), ...rifts.flatMap(q => [...q.path.filter(p => p[4] < sky.run), ...(q.down > 0 && (q.open < 1 || q.shut) ? q.crack(at[1]) : [])])];
+      if (cracks.length && sky.heal < 1) for (const [out, shift, color, alpha] of [[1, 0, main, 0.4 + 0.12 * Math.sin(now / 90)], [0, 1, broken, 0.9], [0, 0, white, 1]]) {
+        ctx.beginPath();
+        for (const [c, r, w, h] of cracks) ctx.rect((c - out + shift) * u, (r - out) * u, (w + 2 * out) * u, (h + 2 * out) * u);
+        fill(color, alpha * (1 - sky.heal));
+      }
+      for (const q of open) q.cut(now);
+      const holes = open.filter(q => q.to > 0);
+      if (holes.length) {
+        outline(holes, 3); fill(main, 0.35);
+        outline(holes, 1); fill(white, 1);
+        outline(holes, 0); fill(broken, 1);
+        ctx.globalAlpha = a;
+        ctx.save();
+        outline(holes, 0, EDGE, 1); ctx.clip();
+        sky.heaven?.draw(now, u, sky.sunk);
+        ctx.restore();
+        if (now > nextArcs) {                          // lightning leaping off its edges
+          nextArcs = now + 80;
+          arcs = Array.from({ length: 3 }, () => { const q = pick(holes), i = Math.floor(rand(0, q.to)), side = pick([-1, 1]), x = (side < 0 ? q.l[i] : q.r[i]) * u, y = i * u; return jagged({ x, y }, { x: x + side * rand(7, 16) * s, y: y + rand(-9, 9) * s }, s, 2, 3); });
+        }
+        drawLightning(arcs, s, colors, 0.9, now);
+      }
+      ctx.globalAlpha = a;
+    },
+    drawFront(now) {
+      const ctx = env.ctx, a = ctx.globalAlpha;
+      // The light that comes out as it breaks, over whoever stands there.
+      for (const q of rifts) { const k = q.broken ? 1 - (now - q.broken) / 420 : 0; if (k > 0 && q.to > 0) { outline([q], 1); ctx.globalAlpha = a * 0.6 * k * k; ctx.fillStyle = pale; ctx.fill(); } }
+      ctx.globalAlpha = a;
+      sky.shards = sky.shards.filter(q => {
+        const t = (now - q.born) / 1000, x = q.x + q.vx * t, y = q.y + q.vy * t + 100 * s * t * t;
+        if (y >= floorY()) { zap(me, x, floorY() - s, 3, 9, colors); return false; }
+        blit(q.px[Math.floor(t * q.spin) % 4], x, y, q.size, now, null);
+        return true;
+      });
+      if (sky.bolt) drawTurned(weapon, sky.bolt.x, sky.bolt.y, Math.round(sky.bolt.s), sky.bolt.angle, me.look, now);
+    },
+    // Pieces of it break off along a rift's edges.
+    shatter(q, n) {
+      q.cut(clockNow(), 1);
+      for (let k = 0; k < n; k++) {
+        const i = Math.floor(rand(0.03, 0.75) * q.to), side = k % 2 ? 1 : -1;
+        sky.shards.push({ x: (side < 0 ? q.l[i] : q.r[i]) * u, y: i * u, vx: side * rand(4, 34) * s, vy: -rand(0, 26) * s, born: clockNow(), spin: rand(5, 11), size: k % 3 ? s : u, px: pick(turned) });
+      }
+    },
+    // Crumbs of it off the end of each crack.
+    crumble() {
+      for (const q of rifts) {
+        const [c, r] = q.path[Math.min(q.path.length - 1, q.path.findLastIndex(p => p[4] < sky.run))] ?? at;
+        if (chance(0.5)) fx.emit({ kind: 'square', x: c * u, y: r * u, vx: rand(-5, 5) * s, vy: rand(0, 6) * s, g: 70 * s, life: rand(400, 700), size: rand(0.5, 1), color: pick([white, glow, main]), fade: 1 });
+      }
+    },
+  };
+  props.add(sky);
+  return sky;
+}
+
+// Along a crack in jerks: `n` of them, a rest after each.
+const jerks = (t, n) => (Math.floor(t * n) + easeOut(Math.min(1, (t * n % 1) * 2.4))) / n;
+// A rift breaking open, `ms` after it began: at once, a little too wide, and back.
+const breaking = ms => (ms < 0 ? 0 : ms < 140 ? 0.05 + 1.09 * easeOut(ms / 140) : 1 + 0.14 * (1 - easeOut(Math.min(1, (ms - 140) / 240))));
+
+export default {
+  label: 'Skybreaker',
+  async ultra(g, targets, strike) {
+    const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), colors = lightningOf(me), foes = targets.filter(Boolean), n = foes.length;
+    const dir = (n && Math.sign(foes[0].x - me.x)) || me.face || 1, u = Math.ceil(Math.max(2 * s, env.H / 135)), head = me.bbox ? me.bbox.t : me.y - 24 * s;
+    const hit = { x: clamp(me.x + dir * 4 * s, 8 * s, Math.max(8 * s, env.W - 8 * s)), y: clamp(head - 14 * s, 3 * u, Math.max(3 * u, env.H * 0.15)) };
+    const sky = skyOver(me, foes, dir, [Math.round(hit.x / u), Math.round(hit.y / u)], u), { rifts } = sky;
+    let charge = null;
+    try {
+      // Its thunderbolt raised, crackling brighter and brighter, and it gets dark.
+      setShape(me, 'side', 'side', dir);
+      await wait(160, g);
+      Object.assign(p, { grip: weapon, eyes: 'up' });
+      await animate(340, g, t => holdAt(me, lerp(0, RAISED, easeOut(t)), lerp(a0, 0, easeOut(t))));
+      charge = crackle(me, () => boltTip(me, 0.5), { r: 6, every: 60, colors, sparks: 0.7 });
+      await animate(760, g, t => {
+        sky.dim = 0.6 * easeInOut(t);
+        me.tint = c => (c[0] === '#' ? blendHex(c.slice(0, 7), colors[1], 0.35 * t) : c);
+        me.rot = Math.sin(t * 60) * 0.02 * t;
+      });
+      // Down it swings, low, and hurls it straight up.
+      me.target = { ...me.shapes.sideSquash, view: 'side', face: dir };
+      await animate(300, g, t => { const k = easeInOut(t); holdAt(me, lerp(RAISED, LOW, k), lerp(0, 0.5, k)); me.rot = dir * 0.07 * k; });
+      charge.stop(); charge = null;
+      setShape(me, 'side', 'side', dir);
+      pulse(me, 'stretch');
+      await animate(110, g, t => { holdAt(me, lerp(LOW, RAISED, t), lerp(0.5, 0, t)); me.rot = dir * lerp(0.07, -0.05, t); me.jump = 3 * s * t; });
+      const from = fist(me), size = Math.min(2 * s, u), stuck = hit.y + reachOf(itemPx(me, weapon)) * size * 0.7;
+      p.grip = EMPTY; me.tint = null;
+      sky.bolt = { ...from, s, angle: 0 };
+      zap(me, from.x, from.y, 10, 16, colors);
+      await animate(400, g, t => {
+        Object.assign(sky.bolt, { x: lerp(from.x, hit.x, t), y: lerp(from.y, stuck, t), s: lerp(s, size, t), angle: (1 - t) * dir * -4 * Math.PI });
+        me.jump = 3 * s * (1 - t); me.rot = -dir * 0.05 * (1 - t);
+        for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x: sky.bolt.x + rand(-2, 2) * s, y: sky.bolt.y + rand(0, 8) * s, vx: rand(-4, 4) * s, vy: rand(4, 14) * s, life: rand(220, 400), size: rand(0.5, 0.9), color: pick(colors.slice(0, 4)), shrink: true, fade: 1 });
+      });
+      // It sticks in the sky, and the sky cracks around it.
+      flash(me, hit.x, hit.y, 9, 260, colors);
+      zap(me, hit.x, hit.y, 14, 22, colors);
+      await animate(440, g, t => { sky.web = jerks(t, 2); sky.bolt.x = hit.x + Math.sin(t * 50) * (1 - t) * 0.8 * s; holdAt(me, lerp(RAISED, 0, easeInOut(t)), a0); });
+      // The cracks run on, in jerks, to above each of its foes...
+      for (const q of rifts) { q.aim(); q.path = pieces(crackTo(sky.at, [Math.round(q.c[sky.at[1]] ?? sky.at[0]), sky.at[1]], 2.4)); }
+      p.eyes = dir > 0 ? 'right' : 'left';
+      await animate(1500, g, t => { sky.run = jerks(t, 5); sky.crumble(); });
+      // ...and down through them.
+      const later = Math.min(70, 400 / Math.max(1, n));
+      await animate(240 + later * n, g, t => rifts.forEach((q, i) => { q.aim(); q.down = clamp((t * (240 + later * n) - later * i) / 240, 0, 1); }));
+      for (const { foe } of rifts) zap(me, foe.x, foe.y - s, 5, 12, colors);
+      // Nothing. It turns away from it, closes its eyes and strokes its beard, while heaven gets ready.
+      sky.heaven = heavenBehind(me, rifts, Math.ceil(env.W / u), Math.ceil(env.H / u));
+      setShape(me, 'normal', 'front');
+      Object.assign(p, { eyes: 'closed', wrist: 0, armR: 'side' });
+      const stroke = ms => { p.armR = lerp(STROKE[0], STROKE[1], 0.5 - 0.5 * Math.cos(ms / 330)); };
+      await animate(860, g, t => { sky.dim = lerp(0.6, 1, t); sky.heaven.paint(4); for (const q of rifts) q.aim(); if (t > 0.35) stroke((t - 0.35) * 860); else p.armR = lerp(0, STROKE[0], t / 0.35); });
+      // And the sky breaks open.
+      const each = n > 1 ? Math.min(150, 800 / n) : 0, all = each * Math.max(0, n - 1) + 1800;
+      await animate(all, g, t => {
+        const now = clockNow(), ms = t * all;
+        sky.sunk = easeOut(Math.min(1, ms / 1100)); sky.lit = Math.max(0, 1 - ms / 800);
+        rifts.forEach((q, i) => {
+          if (ms >= each * i && !q.broken) {
+            const { foe } = q, y = foe.y - (foe.shape.bh + foe.shape.leg) * foe.s / 2;
+            q.aim(); q.broken = now;
+            sky.shatter(q, Math.max(4, Math.round(20 / n)));
+            slam(me, foe.x, foe.y, n > 2 ? 1.1 : 1.7);
+            scorch(me, foe.x, foe.y, { wide: 6, life: 1900 });
+            fx.burst(foe.x, y, s, colors.slice(0, 4), 22, 26, 10, 640);
+            strike(foe);
+          }
+          q.open = q.broken ? breaking(ms - each * i) : 0;
+          if (q.open && chance(0.16)) { const r = Math.floor(rand(0.05, 0.9) * q.to); fx.star(lerp(q.l[r], q.r[r], rand(0.2, 0.8)) * u, r * u, 520, { color: colors[2], core: colors[0], unit: s }); }
+        });
+        stroke(560 + ms);
+      });
+      // The rifts close from the ground up. It holds up its hand, without looking...
+      const arm = p.armR;
+      await animate(620, g, t => { for (const q of rifts) q.shut = t * t; sky.dim = lerp(1, 0.4, t); p.armR = lerp(arm, Math.PI, easeInOut(clamp(t * 1.8 - 0.8, 0, 1))); });
+      for (const q of rifts) q.open = 0;
+      // ...and the thunderbolt drops into it.
+      const high = { ...sky.bolt };
+      await animate(360, g, t => { const to = fist(me); Object.assign(sky.bolt, { x: lerp(high.x, to.x, t), y: lerp(high.y, to.y, t * t), s: lerp(high.s, s, t) }); sky.heal = t; sky.dim = 0.4 * (1 - t); });
+      sky.bolt = null; p.grip = null;
+      flash(me, fist(me).x, fist(me).y - 2 * s, 6, 220, colors);
+      zap(me, fist(me).x, fist(me).y - 2 * s, 12, 15, colors);
+      pulse(me, 'squash');
+      await wait(420, g);
+      p.eyes = 'center';
+      await animate(240, g, t => { p.armR = Math.PI * (1 - easeInOut(t)); });
+    } finally {
+      charge?.stop();
+      props.delete(sky);
+      Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
+      Object.assign(me, { tint: null, rot: 0, jump: 0 });
+    }
+    setShape(me, 'normal', 'front');
+    pulse(me, 'stretch');
+    await wait(200, g);
+  },
+};
