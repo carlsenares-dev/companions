@@ -82,9 +82,11 @@ export const STRINGS = {
   hat: 'Hat',
   clothes: 'Clothes',
   blocks: 'Blocks',   // (what a player skin builds with; its choices: block.<key>, content.js)
+  nothing: 'Nothing',
   parachute: 'Parachute',
   chuteMatch: 'Matches its skin',
   chutePattern: 'Pattern',
+  loadingMoves: 'Loading…',
 
   // when it's off the screen though it was put there, under its switch
   stopped: 'It stopped, because something in it didn’t work.',
@@ -464,7 +466,8 @@ export const STRINGS = {
   'weather.start': 'Let it snow',
   'weather.more': 'More snow now',
   'weather.moreAbout': 'More snow now: as much as falls in two minutes, all at once.',
-  'weather.full': 'That is all the snow there is room for right now.',
+  'weather.stop': 'Stop snow',
+  'weather.stopAbout': 'It clears away now. The next snow comes as before.',
   'weather.rub': 'For a snowball out of thin snow, rub the pointer to and fro through it, without pressing.',
   'weather.power': 'While snow is falling, the app uses a little more power.',
   'weather.nobody': 'It snows once a companion is on screen.',

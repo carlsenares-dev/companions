@@ -22,7 +22,6 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
-import { MENU } from './which-menu.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
@@ -65,7 +64,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, hasPause: MENU === 'old', clickOpensByDefault: config.clickOpensByDefault });
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -80,7 +79,8 @@ const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:und
 // Not the strip of a taskbar or a Dock, which is wider than what can be seen of it: nobody rests under that, but it cuts nobody.
 const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
 const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
-const fit = world => ({ ...world, layered: true, viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
+// From a big attack in a duel on, until the duel is over, those it is about are in front of all of them, unless somebody switched that off.
+const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
 let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
@@ -442,7 +442,11 @@ async function hostEvent(event) {
     case 'hold': intoTheHand(event); break;
     case 'remove': hand.left(event.id); if (runtime.isReady(event.id)) runtime.commands.remove(event.id); update(); break;
     case 'vanish': hand.left(event.id); if (runtime.isReady(event.id)) runtime.setOnScreen(event.id, false); update(); break;
-    case 'stored': store.apply(event.key, event.value); if (event.key === KEYS.extraSharp) sharpen(); break;
+    case 'stored':
+      store.apply(event.key, event.value);
+      if (event.key === KEYS.extraSharp) sharpen();
+      else if (event.key === KEYS.bigAttacksOver) { current = fit(current); pacer.wake(); }
+      break;
     case 'power': pacer.setMode(event.mode); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;

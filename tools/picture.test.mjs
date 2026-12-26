@@ -83,6 +83,17 @@ test('a figure’s own colors stay where they come close to what is behind it', 
   }
 });
 
+test('a square of the paper that a JPEG tinted is the paper’s, and a pale color the figure has more of stays', () => {
+  // Gold beside green paper tints the square between them (Anubis, ten pixels a square).
+  const { rows } = ours.find(({ id }) => id === 'anubis'), picture = pictureOf(rows, { pitch: 10, margin: MARGIN, quality: 75, ground: '#8fd3a9' }), drawing = drawingOf(picture, readPicture(picture));
+  assert.deepEqual([drawing.art[0].length, drawing.kept.painted], [rows[0].length, rows.flat().filter(Boolean).length]);
+  // Closer to its paper than a tint may be, and on the outside.
+  const pale = '#f7f5f2', off = apart(pale, '#ffffff'), body = Array.from({ length: 14 }, (_, r) => Array.from({ length: 14 }, (_, c) => (r === 6 && (c === 4 || c === 9) ? '#202028' : r < 3 ? pale : '#c04040')));
+  assert.ok(off > 0.02 && off < 0.03, `${off}`);
+  const own = pictureOf(body, { pitch: 20, margin: MARGIN, quality: 90, ground: '#ffffff' });
+  assert.equal(drawingOf(own, readPicture(own)).kept.painted, 14 * 14);
+});
+
 // A drawing of squares of two by two, with one detail of a single square.
 function doubled(rows, detail) {
   const out = rows.flatMap(row => [0, 1].map(() => row.flatMap(hex => [hex, hex])));

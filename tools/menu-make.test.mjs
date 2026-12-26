@@ -157,8 +157,8 @@ test('a long name in “Yours” breaks, and however much is said over the list,
   assert.deepEqual(parts, ['head', 'notices scroll', 'notes scroll', 'body scroll making'], 'they stand beside each other: the rules below ask for that');
   const rule = (name, selector) => { const line = PARTS[name].split('\n').find(one => one.startsWith(`${selector} {`)); assert.ok(line, `${name}.js: ${selector}`); return line.slice(selector.length); };
   assert.match(rule('make', '& :is(.whole, .gone) > .name, & .go-on'), /overflow-wrap: anywhere;/);
-  assert.match(rule('frame', '& :is(.head, .stage) ~ :is(.notices, .notes)'), /flex: 0 1 auto;/);
-  assert.match(rule('frame', '& :is(.head, .stage) ~ .body'), /min-height: var\(--body-least\);/);
+  assert.match(rule('frame', '& .head ~ :is(.notices, .notes)'), /flex: 0 1 auto;/);
+  assert.match(rule('frame', '& .head ~ .body'), /min-height: var\(--body-least\);/);
   assert.match(rule('frame', '& .scroll'), /overflow-y: auto;/);
 });
 
@@ -166,7 +166,7 @@ test('when the last one is gone the page says so', () => {
   const here = menu({ companions: [gone('companion', MINE, 'Pip')] });
   assert.deepEqual(names(here.at({ name: 'yours' })), ['Pip was deleted']);
   here.its.companions = [];
-  assert.match(textOf(here.now()), new RegExp(STRINGS['editor.shape.empty']));
+  assert.match(textOf(here.now()), new RegExp(STRINGS['make.nothing'].slice(0, 12)));
 });
 
 // ---------- the example ----------

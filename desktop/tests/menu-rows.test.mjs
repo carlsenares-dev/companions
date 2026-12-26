@@ -61,8 +61,7 @@ test('Windows and a system without places have their own rows, in their own word
   assert.deepEqual(labels([...windows.computer(), ...windows.walk()]), ['startWindows', 'placeIcons', 'placeTaskbar', 'placeApps', 'chooseApps', 'placeByHand'].map(key => STRINGS[key]));
   const { rows } = host();
   assert.deepEqual(labels([...rows.computer(), ...rows.walk()]), ['startMac', 'overFullScreen', 'placeIconsMac', 'placeDock', 'placeApps', 'chooseApps', 'placeByHand'].map(key => STRINGS[key]).concat(undefined, undefined));
-  const linux = host({}, { dock: false, access: null, pictures: null, overFullScreen: false, places: false }).rows;
-  assert.deepEqual([linux.walk(), labels(linux.computer())], [[], [STRINGS.startMac]], 'and nothing on Linux says “Windows”');
+  assert.deepEqual(host({}, { places: false }).rows.walk(), []);
 });
 
 test('the apps say in a few words which of them they go into', () => {

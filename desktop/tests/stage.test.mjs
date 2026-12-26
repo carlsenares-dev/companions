@@ -1,4 +1,4 @@
-// What the stage script (scripts/stage.mjs) puts among the files the app serves: the settings menu it shows and none of the other's files, the code that makes a
+// What the stage script (scripts/stage.mjs) puts among the files the app serves: the code that makes a
 // companion from a skin, whole and without its notes, and LICENSES.txt, to which a build of the app adds the crates' licenses (scripts/crate-licenses.mjs), and the
 // bundle ships it as a file of its own.
 import assert from 'node:assert/strict';
@@ -8,7 +8,6 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MENU } from '../app/which-menu.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
 import { licenses } from '../../tools/licenses.mjs';
 import { crateLicenses, shipped, textsOf } from '../scripts/crate-licenses.mjs';
@@ -33,31 +32,6 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   for (const name of ['tauri', 'serde', 'windows', 'objc2-app-kit', 'webview2-com']) assert.match(built, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+ \\(.*MIT.*\\): https://crates\\.io/crates/${name}/`, 'm'));
   assert.doesNotMatch(built, /^tauri-build /m, 'only what is in the app');
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
-});
-
-// All files in a folder of what is staged, by their paths there.
-const filesIn = (out, folder) => readdirSync(join(out, folder), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => relative(out, join(f.parentPath, f.name)).replaceAll('\\', '/'));
-test('the app has the one settings menu it shows, whole, and nothing of the other', t => {
-  // What only one of them uses.
-  const OWN = { new: ['ui/menu-new.js', 'ui/menu/menu.js', 'ui/menu/pages/everyone.js', 'ui/menu/css/look.js', 'ui/menu/picture.js'],
-    old: ['ui/menu-old.js', 'ui/panel.js', 'ui/app-page.js', 'ui/companion-page.js', 'ui/weather-card.js', 'app/old-menu.js', 'app/old-menu.css', 'app/sharp-row.js'] };
-  for (const menu of [null, 'new', 'old']) {
-    const out = temp(t), is = menu ?? MENU, what = menu ?? 'as the app is';
-    execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out, ...(menu ? ['--menu', menu] : [])], { stdio: ['ignore', 'ignore', 'inherit'] });
-    const files = new Set([...filesIn(out, 'ui'), ...filesIn(out, 'app')]);
-    for (const [whose, own] of Object.entries(OWN)) assert.deepEqual(own.filter(file => files.has(file)), whose === is ? own : [], `${what}: of the ${whose} one`);
-    assert.match(readFileSync(join(out, 'app/which-menu.js'), 'utf8'), new RegExp(`^export const MENU = '${is}';$`, 'm'), what);
-    // Whatever a file there wants is there. (The settings page asks for the old menu's own parts only with that menu.)
-    for (const file of files) {
-      if (!file.endsWith('.js')) continue;
-      const code = readFileSync(join(out, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-      for (const [, from] of code.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
-        const wants = relative(out, resolve(out, dirname(file), from)).replaceAll('\\', '/');
-        assert.ok(existsSync(join(out, wants)) || (is === 'new' && file === 'app/settings.js' && wants === 'app/old-menu.js'), `${what}: ${file} wants ${wants}`);
-      }
-    }
-  }
-  assert.throws(() => execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', temp(t), '--menu', 'constructor'], { stdio: 'ignore' }), 'no third one');
 });
 
 test('the settings window gets what makes a companion from a skin, a drawing or an app\'s icon, the editor and the live preview', t => {

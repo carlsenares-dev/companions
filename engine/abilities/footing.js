@@ -24,16 +24,18 @@ export function placeOn(ledge, x, y) {
 // The place where it stands. by(d): it stands `d` screen pixels to the right of that now (a nudge, a shake, a few steps;
 // by(0): back in its place). That moves its spot on the surface, so it needs no `moving`, and goes along with its window
 // by itself. at() is the place itself, on screen. Once it stands somewhere else (the host has put it there), by() does
-// nothing any more.
+// nothing any more. off(): how far that is now; restore() puts it back, if there's
+// still something to put back.
 export function footing(me) {
   let mine = me.anchor, off = 0;
-  return { at: placeOn(baseOf(mine), me.x, me.y), by(d) {
+  function by(d) {
     const q = me.anchor === mine && baseOf(mine).geom(), dx = mine.dx - off;
     if (!q) return;
     me.anchor = mine = { ...mine, dx: clamp(dx + d, Math.min(dx, 0), Math.max(dx, q.x2 - q.x1)) };
     off = mine.dx - dx;
     me.x = q.x1 + mine.dx; me.y = q.y;
-  } };
+  }
+  return { at: placeOn(baseOf(mine), me.x, me.y), by, off: () => off, restore() { if (off) by(0); } };
 }
 
 // Somebody a move has just taken off its feet (`moving`: carried, up on something, inside something), and who has it now, `by`.
