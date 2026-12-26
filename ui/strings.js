@@ -610,6 +610,7 @@ export const STRINGS = {
   'editor.picture.stays': 'It stays on this computer.',
   'editor.picture.dropNow': 'Drop it here',
   'editor.picture.opening': 'Opening…',
+  'editor.picture.onlyOne': 'Only one picture can be used here. Not opened: {names}.',     // (of several files that were dropped at once)
   'editor.picture.skin': 'This looks like a player skin.',
   'editor.picture.skinWhere': 'To use it as a skin, leave the editor with Back and drop it on “Make your own”.',
   'editor.picture.asSkin': 'Use it as a skin',

@@ -11,11 +11,11 @@
 // The rest is the host's (panel.js says what each is).
 // frame: what the menu around them does
 //   show(id)            opens a companion's page
-//   sees(page)          whether somebody sees that page now: a companion's id, or 'make'
+//   sees(page)          whether somebody sees that page now: a companion's id, 'make', or 'bin' for what was deleted lately
 //   seesApps()          the same for the one with the apps
 //   showMoves(id), seesMoves(id)     a companion's page where its animations are, and whether somebody sees that now
 //   openMake()          the page that makes a companion of one's own; showMake() also brings the menu into view
-//   openApps(app)       the page on which somebody picks an app
+//   openApps(app)       the page on which somebody picks an app; leaveApps(), if that has a way back of its own: back to where they came from
 //   leavePage(id)       this companion was deleted on its page, and its Undo stands in the list
 //   opened(el), closed(el, hadFocus)    an editor's place comes and goes
 import { noteOf } from './dom.js';
@@ -26,8 +26,8 @@ import { t } from './strings.js';
 export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, isPaused, did, frame }) {
   const { cast } = runtime.inspect, hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, maker = null, icons = null;
-  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, sees: frame.sees,
-    show: id => frame.show(id), skins: () => ownSkins, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
+  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, held: focus.held, colored: id => maker?.colored(id), sees: frame.sees,
+    show: id => frame.show(id), skins: () => ownSkins, moves: () => ownMoves, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     openApps: hasApps ? frame.openApps : null,
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
@@ -43,14 +43,17 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     ownMoves = (frame.showMoves && drawing.animations?.menu?.({ animations: drawing.animations.animations, open: drawing.animations.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost, did,
       show: id => frame.showMoves(id), sees: frame.seesMoves, deletedChanged: mine.loadDeleted, download: mine.download })) || null;
     ownSkins = drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost,
-      show: id => frame.show(id), sees: frame.sees, deletedChanged: mine.loadDeleted, did }) || null;
+      show: id => frame.show(id), sees: frame.sees, deletedChanged: mine.loadDeleted, did, download: mine.download }) || null;
   }
   if (hasApps) {
+    // Back from an editor that was opened there, with something kept: to that page as it was, if the menu has a way of its own from there
+    // (what was begun is in Yours then); else to the one that lists it among those that aren't finished.
+    const whenKept = frame.leaveApps ? null : frame.openMake;
     icons = appIcons.menu({ apps, read: appIcons.read, made, main, say: undo.say, redraw, focus: lost, goTo,
-      back: () => { frame.openMake(); goTo('made:app'); },
+      back: frame.leaveApps ?? (() => { frame.openMake(); goTo('made:app'); }),
       addMade: (what, isHere) => mine.addMade(what, () => frame.seesApps() && isHere()),
-      change: maker && (what => maker.openNew(what, 'apps:change', frame.openMake)),
-      usePicture: maker && (file => maker.openPicture(file, 'apps:picture', frame.openMake)) });
+      change: maker && (what => maker.openNew(what, 'apps:change', whenKept)),
+      usePicture: maker && (file => maker.openPicture(file, 'apps:picture', whenKept)) });
   }
   // Another page is open now: what was said on the last one is over.
   function wentOn() { mine?.left(); ownSkins?.left(); ownMoves?.left(); }
