@@ -6,6 +6,8 @@ export default `
 & .line:has(> .name > [role="status"]) > .btn { align-self: flex-start; flex: none; margin-top: calc((var(--line-high) - var(--control-low)) / 2); }
 /* (what belongs to a row that belongs to another one) */
 & .line.inner.deep { margin-inline-start: calc(2 * var(--indent)); }
+/* (a color to choose) */
+& .patch { display: block; width: 32px; height: 16px; background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--stage); }
 /* (an icon before a name, and the few words under the name, not under the icon) */
 & :is(.line, .grouprow) > .name:has(> .ic) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); }
 & :is(.line, .grouprow) > .name > .ic ~ small { grid-column: 2; }

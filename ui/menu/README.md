@@ -1,8 +1,20 @@
 # The settings menu, new
 
-`mountSettings(options)` in `menu.js` mounts it into a host's root or ShadowRoot; `preview/?menu=new` shows it. At the left the side
+`mountSettings(options)` in `menu.js` mounts it into a host's root or ShadowRoot; the preview shows it, and with `?menu=old` in its address
+the one before. At the left the side
 bar, beside it one page at a time. The frame is `menu.js`, `side.js` and `page.js`. **A page is one function that says what is there now;
 it never touches the document and keeps nothing.** After every change the whole menu is asked again and only what differs is drawn.
+
+## Which menu a host shows
+
+A host says it once, in the line that imports the menu, and that is the one word to change:
+
+```js
+import { mountSettings } from '../ui/menu-new.js';      // or menu-old.js: the menu there was before, ui/panel.js
+```
+Only that menu's files come with it, so only they are loaded, or are in a build. The host hands over what either of them wants, in one
+object: each leaves alone what only the other one uses. What somebody has saved counts in both; `isNew`, from the same file, is for what
+the host itself draws around the menu. The preview and the pages for checks choose by their address instead (`preview/menu-here.js`).
 
 ## Where your page is
 
@@ -78,9 +90,21 @@ Ask when you draw, and keep nothing:
 - `place`: `page`, `id`, `tab`, `step`, `kind`, `query` (`place.js`). `place.isOpen(key)`: whether that fold is open.
 - `place.still(key, make)`: `make()` once, and the same until the page is left (Back brings it again with the page). **Every order that something on the page can change needs
   it** (those on the screen first, new ones first): whoever is switched on stays under the pointer.
-- `does.known`: `isNew(id)`, `isUsed(id)` (was ever on the screen), from `known.js`, which keeps both lists.
-- `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `density`, `moves`, `dots`).
+- `does.known`: `isNew(id)`, `isUsed(id)` (was ever on the screen), from `known.js`, which keeps both lists (What is saved, below).
+- `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `color`, `density`, `moves`, `dots`).
 - `does.has`: what this host has, see below.
+
+## What is saved, and when
+
+**Whoever only looks around leaves nothing behind:** opening the menu, going through its pages, searching and trying on save nothing, because
+a website promises its visitors that. What somebody chooses is saved at once, by the runtime. The menu itself keeps, through
+`runtime.setPreference`: `panel.theme`, `panel.color`, `panel.density`, `panel.moves` and `panel.dots` (how it looks, each when it's chosen), `panel.known`
+(the companions that aren't new any more) and `panel.used` (those that were ever on the screen).
+
+Those last two are lists nobody asked for, so they are written along with the first change that Undo knows, as they are by then, and follow
+from then on. Until that they are only remembered: whoever comes a second time without having changed anything comes for the first time again,
+and nobody is New to them. A host on a person's own computer can say `storesAtOnce: true`: there the lists are written at the first
+drawing, so that also somebody who never changed anything sees who is New in a later version.
 
 ## Changing something, with Undo (`changes.js`)
 
@@ -92,13 +116,13 @@ Ask when you draw, and keep nothing:
 | `does.put(id, on)`, `does.hide()` | on the screen or off it; everyone away for a while, or back |
 | `does.setRow(() => row, on)` | a switch in one of the host's rows, see below |
 | `does.change(what, { read, write, canBe }, () => …)` | anything else that can be read and written. `read()` has to say what is so at that moment |
-| `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work |
+| `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work. **Leave `again` out where something of a person's was taken away:** Redo never deletes. Brought back, that step is over, and Redo takes what was undone before it |
 
 The last argument of `set`, `setAll` and `change` can have `pull: 'size'`: until the slider is let go of, all of it is one Undo. Undo puts
 back what this change set and nothing beside it, never goes over a newer choice, and leaves out a skin that was deleted meanwhile; for
 anything else that can be gone by then (an animation) say so with `canBe: value => …`. Don't call `runtime.setCompanion` or `setOptions`
 yourself: that would have no Undo. Deleting one of a person's own and discarding what they haven't finished coloring have their Undo
-already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.did`).
+already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.did`), and no Redo.
 
 `does.say('…')` shows a few words for a moment, and a screen reader says them.
 
@@ -129,8 +153,8 @@ here again, at the same height, with the focus on what was pressed (from a small
 `does.tab(tab)`, `does.turn({ kind })` or `{ query }` (the page begins at its top again), `does.fold(key)`, `does.back()`,
 `does.openMake()`. `does.reveal(element)` brings what has just opened into view.
 
-A page inside Make your own is `does.into('make', { step: { name: 'copy', … } })`; `place.step` is `null` on the first one. Each step is a
-page of its own, and so is the same step with something else in it. The step `apps` is fixed: only `does.openApps()` leads there, its page is
+A page inside Make your own is `does.into('make', { step: { name: 'who', … } })`; `place.step` is `null` on the first one. Each step is a
+page of its own, and so is the same step with something else in it. (There are `new`, `who` with a `kind`, `yours` and `bin`.) The step `apps` is fixed: only `does.openApps()` leads there, its page is
 `page(place, does, { title, body: does.appsPlace })`, and the frame fills that element.
 
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
@@ -153,6 +177,17 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   over them, and the way to a new one; `null` for a companion that can have none.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
+**All of it in one list** ("Yours"): `around.mine.theirs(maker)` gives `{ rows, lines }`, and `ownSkins.theirs()` and `ownMoves.theirs()` a list of
+those, one for each companion. A row is the same for all three kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
+done with one isn't in its `does`. `begins(id)` of those two is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
+no room, or `null` for one that can have none. `around.mine.files(maker)` is what there is to say and to ask about files, and
+`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
+
+What both skins and animations need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
+back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.
+Known limit: what is typed there is gone when in that very moment another window gives the same thing another name, or it becomes one from a newer
+version, which can't be renamed here.
+
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
 frame's; pass the key (`data-focus`) of the button that opened it. Never put it in a page. It brings its own styles, and no rule of the
 menu reaches it.
@@ -169,7 +204,11 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 | `hide`, `opens`, `computer` | yes | no | no | made up |
 | `picture` (it lives) | with `scene` | with `scene` | with `scene` | with `scene` |
 | `snow` | yes | if it brings the weather | once it has snowed | yes |
+| `together` (how often they get together) | yes | no: the website says it | yes | yes |
+| (not in `does.has`) `storesAtOnce` | yes | no | no | yes |
 
+`together` is there unless the host says `together: false`, because it sets that itself (the runtime's `gatherings`). Then Everyone has no
+line for it. What the lists `storesAtOnce` is about are: What is saved, above.
 Without `make` there are no companions of one's own either: no "Yours", no unfinished ones, no files.
 A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says.
 
@@ -191,19 +230,39 @@ resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anyt
 Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
 opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
 `opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
-and the same whenever the same is set, or Undo takes it for a newer choice.
+and the same whenever the same is set, or Undo takes it for a newer choice. That is also what was chosen for a companion that is deleted for
+the moment. `all` and `restore` are done as a whole or not at all: they may give a promise of `false`, once the host has put back what was.
 
 ## Styles, texts, checks
 
 - **Styles:** in `css/<page>.js`, each selector begins with `&` (the menu's own part). No color, type size, corner or time: they are values
-  of `css/look.js` (`var(--ink)`), and a new one goes there, light and dark. `margin-inline-start`, not `margin-left`. A smaller window is
+  of `css/look.js` (`var(--ink)`), and a new one goes there. `margin-inline-start`, not `margin-left`. A smaller window is
   `@container menu (width < 900px)`, a narrow one `(width < 700px)`.
+- **Five colors, each light and dark** (Settings, Color): ten lists in `COLORS` in `css/look.js`, all with the same names and every value written
+  out. A new value goes into all ten and into `FORCED`; what stands on another ground than before goes into `READ` or `SEEN` in
+  `tools/menu-css.test.mjs`, which measures all ten. A new color is two more lists, its name in `LOOK` in `ui/theme.js` and in
+  `texts/settings.js`. What is set, chosen or lit is filled with `--set`, and what stands on it is `--set-ink`.
+- **It's drawn from whole pixels, two of the screen's wide:** no round corner, and nothing but the quiet lines between rows is thinner. What has a ground of its
+  own (a button, a field, a tile, a note) is a plate, its corners taken off in two steps. Its class is in `PLATES` in `css/look.js`, and its
+  page says only the colors: `--fill` (the ground), `--frame` (its outermost pixels: `var(--ring)` for what is chosen), `--under` (a button's
+  lower edge), never `background`, which would cover the corners. A switch and a box to check are in `SMALL`: `--fill`, `--line`, `--middle`.
+  What goes down while it's pressed is in `PRESSED`. The ring of the keyboard lies outside a plate, or in it where there is no room; a
+  `clip-path` would cut it, so only pictures have one.
+- **Icons** are maps of 8 × 8 pixels in `icons.js` (6 × 6 for the small ones) and stand at 16 or 12 pixels, or twice that. While this menu is
+  open the parts it shares with others draw them, too (`drawIcons` in `ui/dom.js`).
+- **The clouds** (`--clouds`, in `--cloud`) are only behind the big picture: the place draws them until the picture lives, then the
+  picture does, in the same places (`maker/scene.css`), and not under a move that brings a sky. The picture's frame is a page of its own: it gets
+  the colors named in `TOKENS` in `picture.js`, again whenever they are other ones. The name on it is as large as fits: `page.js` gives the number of
+  its letters (`--long`), and `--halo` keeps it readable over whatever plays.
 - **Texts:** in `texts/<page>.js`, each key begins with the page's name (`'looks.none'`), and `t('looks.none')` gives it. A sentence that
   `ui/strings.js` or another page has already is used from there. `tools/menu-css.test.mjs` holds all of that and the styles.
 - **Checks:** what can be tried without a browser gets a test in `tools/` (`menu-side.test.mjs` reads trees as plain objects,
   `menu-changes.test.mjs` has the real runtime). The rest goes into `tools/webkit/new-<page>.js`; its first line has the number of checks.
-  `node tools/check-menu.mjs new-looks` runs one, `node tools/check-menu.mjs made --menu new` one of today's on this menu. In a window
-  (`openFresh`) `me.click(key)` clicks where the button is seen.
+  `node tools/check-menu.mjs new-looks` runs one, and without a name all of them, with those that check what both menus have (`colors`,
+  `made`, `drawing`, `skins`, `apps`) and `texts`, which wants to see every text of the app's window in every language: a text on a new page,
+  or in a new state of one, needs a visit there (`tools/webkit/window-texts.js`). `--menu old` checks the menu before; `made`, `drawing`, `skins` and `apps` go through all that can
+  become of what somebody made, so run them on both after a change to it. In a window (`openFresh`) `me.click(key)` clicks where the
+  button is seen. In a ShadowRoot, with nothing but a runtime, it's pressed by `node tools/livecheck.mjs 20000 contract`.
 
 **On every page:** what was pressed is the same element afterwards; focus, caret and height stay. Everything works with the keyboard, a row
 of choices is one stop for the Tab key (`beside`), and everything that can be pressed has a name. With nobody on the screen there is

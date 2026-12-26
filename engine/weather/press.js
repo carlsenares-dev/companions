@@ -143,7 +143,7 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
   function is(hill, { heap, room, from, to, boxes }) {
     const near = (a, b) => Math.abs(a - b) <= points(own.grid) + 1e-6, sides = ({ x, y, width, height }) => [x, y, x + width, y + height], had = hill.boxes;
     const same = had?.length && had.every(box => within(heap, box, c => room[c])) && (sizeOf(had) >= own.enough * sizeOf(boxes) || (had.length === boxes.length && had.every((box, i) => sides(box).every((at, k) => near(at, sides(boxes[i])[k])))));
-    Object.assign(hill, { heap, from, to, fits: null, drawn: -1 }, !same && { boxes });
+    Object.assign(hill, { heap, from, to }, !same && { boxes, drawn: -1 });
   }
   // Whether the snow is as high as the box everywhere under it: high(c), in page pixels.
   function within(heap, { x, y, width }, high) {
@@ -152,12 +152,10 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
   }
   function fitting(hill) {
     if (hill.drawn === field.drawn) return hill.fits;
-    // (It settles and melts by less than a pixel from one look at it to the next: a hair lower and it is still that hill.)
-    const { heap, boxes } = hill, fits = box => within(heap, box, c => drawnOn(heap, c) + 0.5);
+    const { heap, boxes } = hill, fits = box => within(heap, box, c => drawnOn(heap, c));
     hill.drawn = field.drawn;
     return hill.fits = !isDrawn(heap) ? null : boxes.every(fits) ? boxes : boxes.filter(fits);
   }
-  const sunk = ({ boxes, fits }) => !!boxes && !!fits && fits.length < boxes.length;
   // Asked once in a frame, when all is drawn.
   function boxesOf(hill) {
     if (!hill.boxes || ball.now()?.state === 'inHand') return hill.boxes;
@@ -194,8 +192,8 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
       if (field.mark !== mark) { mark = field.mark; moved = at; }
       if (at - moved < kind.windows.still) { for (const hill of hills) hill.boxes = null; due = at; return; }
       if (ball.now()?.state === 'inHand') { due = at; return; }
-      // (Where a ball has just been set down it takes the press, and no hill does any more. And where a hill has sunk below its boxes it gets lower ones at once, or a press there would find nothing until they are due.)
-      if (at < due && stood === changed() && !hills.some(sunk)) return;
+      // (Where a ball has just been set down it takes the press, and no hill does any more.)
+      if (at < due && stood === changed()) return;
       due = at + own.every; stood = changed();
       workOut();
     },

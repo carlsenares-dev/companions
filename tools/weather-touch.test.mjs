@@ -6,7 +6,6 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { open, close, bring, designOf, runsOf, Cancelled, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
-import { bumps, furthest } from './lib/calm-line.mjs';
 import { lay, evenDrifts } from './lib/snow-lays.mjs';
 import { createField, setBottom, melt, sync, advance, heapOn, depthAt, ageAt, press, take, put } from '../engine/weather/field.js';
 import { drawHeaps } from '../engine/weather/heaps.js';
@@ -409,56 +408,55 @@ test('the prints are gone some minutes later, also where it snows, and snow that
   step(field, a, 41); take(field, a, a.x0 + middle(41), 99); assert.equal(a.trod[41], 0, 'the bare edge is no print:');
 });
 
-// How high the snow is drawn at each place of that heap, in units.
-const drawnOf = ({ strip: { fine, m } }) => Array.from(fine, tall => tall / m);
-const NO_CANVAS = () => ({ save() {}, restore() {}, drawImage() {}, fillRect() {} });
-test('a print is a soft dent in the white of the snow, and a row of them one long shallow hollow', () => {
-  const p = lying({ a: A }), { field } = p, a = p.heap('a');
-  env.ctx = NO_CANVAS();
+test('a print is seen as a soft mark in the snow, and its line stays calm', () => {
+  const p = lying({ a: A }), { field } = p, a = p.heap('a'), painted = new Map(), { colors, mounds } = SNOW_WEATHER;
+  env.ctx = { save() {}, restore() {}, drawImage() {}, fillRect() {} };
   drawHeaps(field, 0, 0);
-  const { strip } = a, { m } = strip, was = drawnOf(a), front = [...strip.front], trodden = [];
+  const { strip } = a, { ctx, m, rows, lips: [left] } = strip, was = [...strip.fine], fill = ctx.fillRect;
+  // (The upper half of the picture: how high which color is on each fine column.)
+  ctx.fillRect = (x, y, w) => { if (y < rows) for (let k = x; k < x + w; k++) if (ctx.fillStyle === colors.print) painted.set(k - left, m * a.max - y); };
+  const trodden = [];
   for (let c = 20; c < 110; c += 10) for (const k of [0, 1]) { step(field, a, c + k); trodden.push(c + k); }
-  drawHeaps(field, 100, 100); assert.deepEqual(drawnOf(a), was, 'a tenth of a second later it is the old picture still:');
+  drawHeaps(field, 100, 100); assert.deepEqual([...strip.fine], was, 'a tenth of a second later it is the old picture still:');
   drawHeaps(field, 300, 300);
-  const now = drawnOf(a);
-  for (const c of trodden) assert.ok(was[m * c] - now[m * c] > 0.1, `nothing to be seen of it at ${c}: ${was[m * c]}, then ${now[m * c]}`);
-  now.forEach((tall, k) => {
-    assert.ok(tall <= was[k] + 1e-6 && was[k] - tall < 1, `${was[k]}, then ${tall} at ${k}`);
-    if (k >= 12 * m && k < now.length - 12 * m && k) assert.ok(Math.abs(tall - now[k - 1]) < 0.2, `a notch at ${k}: ${now[k - 1]} beside ${tall}`);
-  });
-  assert.deepEqual(bumps(now, 5 * m, 0.25), []);
-  // (The drift in front of whoever stands there is as it was: no dashes in that.)
-  assert.ok(furthest(front, strip.front) < 0.1 * m, `${furthest(front, strip.front) / m} units in the drift`);
+  for (let k = 0; k < was.length; k++) {
+    const print = trodden.includes(Math.floor(k / m));
+    assert.equal(painted.has(k), print, `a mark at ${k}`);
+    if (print) assert.ok(painted.get(k) > 0 && painted.get(k) < strip.fine[k], `inside the snow at ${k}: ${painted.get(k)} of ${strip.fine[k]}`);
+    // One long shallow hollow, no row of notches.
+    if (k >= 12 * m && k < was.length - 12 * m) assert.ok(was[k] - strip.fine[k] <= m && Math.abs((strip.fine[k + 1] ?? strip.fine[k]) - strip.fine[k]) <= 1, `${was[k]}, then ${strip.fine[k]} at ${k}`);
+  }
+  for (let from = 0, k = 1; k <= was.length; k++) if (strip.fine[k] !== strip.fine[from]) { if (from && k < was.length) { const [l, is, r] = [strip.fine[from - 1], strip.fine[from], strip.fine[k]]; assert.ok((is - l) * (is - r) <= 0 || k - from >= mounds.least * m, `${l} ${is} ${r} over ${k - from}`); } from = k; }
+  ctx.fillRect = fill;
 });
 
 test('however much is trodden the picture has no hole and nothing thin that stands up', () => {
-  const p = lying({ a: A }), { field } = p, a = p.heap('a');
-  env.ctx = NO_CANVAS();
+  const p = lying({ a: A }), { field } = p, a = p.heap('a'), { mounds } = SNOW_WEATHER;
+  env.ctx = { save() {}, restore() {}, drawImage() {}, fillRect() {} };
   drawHeaps(field, 0, 0);
-  const was = drawnOf(a);
+  const { strip } = a, { m } = strip, was = [...strip.fine];
   let now = 0;
   for (let i = 0; i < 400; i++) {                             // (a few hours of it: each step two or three columns, somewhere)
     const c = (i * 53) % (a.n - 3);
     for (let k = 0; k < 2 + i % 2; k++) step(field, a, c + k);
     if (i % 20) continue;
     drawHeaps(field, now += 300, now);
-    const drawn = drawnOf(a);
-    drawn.forEach((tall, k) => assert.ok(tall >= Math.min(0.5, was[k]) - 1e-6 && tall <= was[k] + 1e-6, `${tall} of ${was[k]} at ${k}`));
-    assert.deepEqual(bumps(drawn, 5 * a.strip.m, 0.25), [], `after ${i} steps`);
+    const { fine } = strip;
+    fine.forEach((tall, k) => assert.ok(tall >= Math.min(1, was[k]) && tall <= was[k], `${tall} of ${was[k]} at ${k}`));
+    for (let from = 0, k = 1; k < fine.length; k++) if (fine[k] !== fine[from]) { if (from) assert.ok(fine[from] <= Math.max(fine[from - 1], fine[k]) || k - from >= mounds.least * m, `${fine[from]} over ${k - from} at ${from} after ${i} steps`); from = k; }
   }
   const floor = lying({ a: [100, 300, 700, FLOOR_Y] }), low = floor.heap('floor'), front = [...low.h.keys()].filter(c => middle(c) > 100 && middle(c) < 700);
   for (const c of front) step(floor.field, low, c);           // (in front of a window that reaches down)
-  drawHeaps(floor.field, 0, 0);
-  const { m } = low.strip, drawn = drawnOf(low); assert.ok(front.every(c => drawn.slice(m * c, m * (c + 1)).every(tall => tall > 0.4)), 'a hole in front of the window');
+  drawHeaps(floor.field, 0, 0); assert.ok(front.every(c => Array.from({ length: m }, (_, k) => low.strip.fine[m * c + k]).every(tall => tall >= 1)), 'a hole in front of the window');
 });
 
 // ---------- what it costs ----------
 test('however many walk on a heap, its picture is made anew at most four times a second, and not at all while they stand', async () => {
   const page = await open({}), walkers = Array.from({ length: 8 }, (_, i) => page.add(['fox', 'zeus', 'cow', 'terminal'][i % 4], 'floor', 100 + 180 * i, { size: i % 3 - 1 }));
   await page.lie();
-  // (The floor's picture is the only one as wide as the page. How often it was made anew is counted on it.)
+  // (The floor's picture is the only one of its width: so many fine pixels a column. How often it was wiped to be made anew is counted on it.)
   const strips = new Set(), { ctx } = env;
-  ctx.drawImage = from => { if (from.width === W) strips.add(from); };
+  ctx.drawImage = from => { if (from.width === SNOW_WEATHER.mounds.fine * W / S) strips.add(from); };
   await page.frame();
   assert.equal(strips.size, 1);
   const [strip] = strips, before = page.depths('floor'), counts = [];

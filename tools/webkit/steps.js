@@ -5,11 +5,11 @@
 import { companionName } from '/ui/content.js';
 import { STRINGS } from '/ui/strings.js';
 
-// Where the same thing is in today's menu and in the new one: the menu itself, its page, and whatever scrolls in it.
+// Where the same thing is in the new menu and in the one before: the menu itself, its page, and whatever scrolls in it.
 // (As preview/menu-here.js has it, but not from there: that one waits for the menu, the preview loads it at the same time, and in WebKit one
 // of the two then sometimes never gets it.)
-const isNew = new URLSearchParams(location.search).get('menu') === 'new';
-const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll, .them' : '.main, .list, .side';
+const isNew = new URLSearchParams(location.search).get('menu') !== 'old';
+const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll' : '.main, .list, .side';   // (the new one's side bar never shows a scroll bar)
 export const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 export const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 export const focusOn = key => one(`[data-focus="${key}"]`);
@@ -75,8 +75,9 @@ export async function scroll(node, top) {
 }
 // The menu in another language: its own texts, not only the language it says it has.
 export async function speak(code) {
-  const text = code === 'en' ? STRINGS.find : (await (await fetch(`/i18n/${code}.json`)).json())['menu.find'];
-  const spoken = () => one(MENU).lang === code && one('.search input').placeholder === text;
+  const [key, now] = isNew ? ['everyone', () => focusOn('everyone').textContent] : ['find', () => one('.search input').placeholder];     // (a text that is on every page)
+  const text = code === 'en' ? STRINGS[key] : (await (await fetch(`/i18n/${code}.json`)).json())[`menu.${key}`];
+  const spoken = () => one(MENU).lang === code && now() === text;
   runtime.setOptions({ language: code });
   for (let i = 0; i < 200 && !spoken(); i++) await new Promise(done => setTimeout(done, 25));
   await frames();

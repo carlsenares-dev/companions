@@ -316,7 +316,7 @@ test('one that is deleted has to go, for good, and Undo has to bring it back as 
 test('a change that Quit loses fails, and so does an app that ends badly', async () => {
   const lost = await making('a change is lost on Quit');
   only(lost.failed, 'before Quit');
-  assert.match(lost.failed[0].detail, /the file has the size undefined, not 1/);
+  assert.match(lost.failed[0].detail, /the file has the skin undefined, not gold/);
   const crash = await making('crashes on quit');
   only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
 });
