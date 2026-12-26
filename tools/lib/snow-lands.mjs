@@ -46,14 +46,6 @@ export class Picture {
           if (color) on.dot(px, py, color);
         }
       },
-      // Pixel by pixel; the color of one is a number then, with how clear it is in its highest part.
-      createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
-      putImageData({ width, data }, x, y, l, t, w, h) {
-        const all = new Uint32Array(data.buffer);
-        for (let row = t; row < t + h; row++) for (let col = l; col < l + w; col++) { const color = all[row * width + col]; if (color) on.dot(x + col, y + row, color); else on.dots.delete((y + row) * 10000 + x + col); }
-      },
-      // (What is laid over somebody's feet is cut out along a line: here all of its box counts.)
-      beginPath() {}, moveTo(...at) { numbers('moveTo', at); }, lineTo(...at) { numbers('lineTo', at); }, closePath() {}, clip() {},
       getImageData(x, y) { return { width: 1, height: 1, data: [0, 0, 0, on.dots.has(y * 10000 + x) ? 255 : 0] }; },
     };
   }

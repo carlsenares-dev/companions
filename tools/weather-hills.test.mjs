@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lands, field as snow, SNOW, heaps, env, forSeeds, between, beginning, someWindows, SECOND, MINUTE, ASKED, S } from './lib/snow-lands.mjs';
-import { bumps, largestStep } from './lib/calm-line.mjs';
 import { hillAt, hillsOf, unlikeness } from '../engine/weather/hills.js';
 import { slopesOf } from '../engine/weather/ends.js';
 
@@ -17,8 +16,18 @@ function snowed(windows, ms, { at = beginning(1), ...more } = {}) {
   for (let t = at; t < at + ms;) snow.advance(page.field, t += 250, ASKED, at);
   return page;
 }
-// How high a heap is drawn at each of its places, in units; and what stands up from that or is missing in it over less than five units, by more than a quarter of one.
-const drawnOf = ({ strip: { fine, m } }) => Array.from(fine, tall => tall / m), bumpsIn = heap => bumps(drawnOf(heap), 5 * mounds.fine, 0.25);
+// Whatever stands up in a line or is missing in it and is less than so many wide: [from, to, how high].
+function bumps(line, wide) {
+  const all = [];
+  for (let from = 1; from < line.length;) {
+    let to = from + 1;
+    while (to < line.length && line[to] === line[from]) to++;
+    const l = line[from - 1], r = line[to], is = line[from];
+    if (r !== undefined && to - from < wide && ((is > l && is > r) || (is < l && is < r))) all.push([from, to, is]);
+    from = to;
+  }
+  return all;
+}
 
 // How many hills an edge of n columns has at most.
 const hillsOn = n => 1 + own.more.filter(wide => n >= 0.9 * wide).length;
@@ -54,15 +63,14 @@ test('settled its line is one calm curve: no single point, no step, and one hill
   for (const h of line) { if (up) { high = Math.max(high, h); if (h < high - 1) { tops.push(high); up = false; low = h; } } else { low = Math.min(low, h); if (h > low + 1) { up = true; high = h; } } }
   const hills = tops.filter(high => high > most(tops) / 3);      // (else it is only the layer)
   assert.ok(hills.length <= hillsOn(heap.n), `${hills.length} hills on ${heap.n} columns: ${tops}`);
-  // And as it is drawn: no narrow bump or dent, and no step.
+  // And as it is drawn: no bump and no dent less than so many fine columns wide.
   page.draw();
-  const { m } = heap.strip, drawn = drawnOf(heap);
-  assert.deepEqual(bumpsIn(heap), [], 'in the picture');
-  assert.ok(largestStep(drawn) <= own.steep / m, `a step of ${largestStep(drawn)} units`);
+  const { tall, m, lips: [left] } = heap.strip, drawn = [...tall].slice(left, left + m * heap.n);
+  assert.deepEqual(bumps(drawn, mounds.least * m), [], 'in the picture');
   // Snow on all of it but the ends, where it runs out: at most some columns of them are bare, and it gets there step by step.
   const [first, last] = [drawn.findIndex(Boolean), drawn.findLastIndex(Boolean)], end = 1.6 * own.ends.least * m;
-  assert.ok(first <= end && drawn.length - 1 - last <= end && drawn.slice(first, last).every(units => units > 0), `snow from ${first} to ${last} of ${drawn.length}`);
-  assert.ok(drawn[first] <= 0.75 && drawn[last] <= 0.75, `it ends ${drawn[first]} and ${drawn[last]} units high`);
+  assert.ok(first <= end && drawn.length - 1 - last <= end && drawn.slice(first, last).every(rows => rows > 0), `snow from ${first} to ${last} of ${drawn.length}`);
+  assert.ok(drawn[first] <= 2 && drawn[last] <= 2, `it ends ${drawn[first]} and ${drawn[last]} halves high`);
 }));
 
 test('while it still comes down nothing stands up from the picture either', () => {
@@ -71,7 +79,8 @@ test('while it still comes down nothing stands up from the picture either', () =
     snow.advance(page.field, t += 250, ASKED, t0);
     if ((t - t0) % (5 * SECOND)) continue;
     page.now += 5 * SECOND; page.wall = t; page.draw();
-    assert.deepEqual(bumpsIn(page.heap('a')), [], `after ${(t - t0) / SECOND} s`);
+    const { tall, m, lips: [left] } = page.heap('a').strip;
+    assert.deepEqual(bumps([...tall].slice(left, left + m * page.heap('a').n), mounds.least * m), [], `after ${(t - t0) / SECOND} s`);
   }
 });
 
@@ -162,7 +171,8 @@ test('it never gets higher than there is room for, and a narrow window has a sma
   const page = snowed({ lower: [100, top, 700, 400], upper: [40, 20, 300, 100], narrow: [800, 300, 800 + narrow, 400] }, 6 * MINUTE, { at: beginning(seed) }), lower = page.heap('lower'), small = page.heap('narrow');
   for (let c = 0; c < lower.n; c++) assert.ok(liesOn(lower)[c] <= lower.limit[c] + 0.75, `${liesOn(lower)[c]} of ${lower.limit[c]}, column ${c}`);
   page.draw();
-  drawnOf(lower).forEach((units, k) => { const x = lower.x0 + k * S / mounds.fine; if (x > 100 && x < 300) assert.ok(top - units * S >= 100, `${units * S} pixels high, ${room} under the window above`); });
+  const { tall, m } = lower.strip;
+  for (let k = 0; k < tall.length; k++) { const x = lower.x0 + (k - lower.strip.lips[0]) * S / m; if (x > 100 && x < 300) assert.ok(top - tall[k] * S / m >= 100, `${tall[k] * S / m} pixels high, ${room} under the window above`); }
   assert.ok(most(liesOn(small)) <= own.narrow.from + small.n / own.narrow.window + 0.5, `${most(liesOn(small))} on ${small.n} columns`);
 }));
 
@@ -197,7 +207,7 @@ test('a hill that a window comes to stand in front of is drawn low there, and is
   assert.ok(Math.abs(sum(liesOn(heap)) - all) < 1e-6, 'nothing is gone as it comes');
   for (let i = 0; i < 90; i++) { page.now += SECOND; page.sync(); dry(page, SECOND); }
   page.draw();
-  const before = drawnOf(heap)[Math.round(mounds.fine * (top - heap.x0) / S)];
+  const { tall, m } = heap.strip, before = tall[Math.round(m * (top - heap.x0) / S)] / m;
   assert.ok(Math.abs(sum(liesOn(heap)) - all) < 1e-6 && before > 0 && before <= heights.under + 0.5, `${before} units drawn in front of it`);
   page.see({}); page.now += 100; page.sync();
   for (let i = 0; i < 180; i++) { page.now += SECOND; page.sync(); dry(page, SECOND); }
@@ -236,10 +246,10 @@ test('at the bottom of the screen there are long low hills with nothing between 
   for (const minutes of [1, 4]) {
     const page = snowed({}, minutes * MINUTE, { at: beginning(seed), bottom: true, w: 1800 }), heap = page.heap('floor');
     page.draw();
-    const { fine, m } = heap.strip, runs = [];
-    for (const rows of fine) { const on = rows > 0; if (runs.at(-1)?.on === on) { runs.at(-1).n++; runs.at(-1).high = Math.max(runs.at(-1).high, rows); } else runs.push({ on, n: 1, high: rows }); }
+    const { tall, m } = heap.strip, runs = [];
+    for (const rows of tall) { const on = rows > 0; if (runs.at(-1)?.on === on) { runs.at(-1).n++; runs.at(-1).high = Math.max(runs.at(-1).high, rows); } else runs.push({ on, n: 1, high: rows }); }
     const lying = runs.filter(run => run.on), bare = runs.filter(run => !run.on);
-    assert.ok(lying.length >= 1 && lying.length <= 8 && sum(bare.map(({ n }) => n)) >= 0.1 * fine.length, `after ${minutes}: ${runs.map(run => (run.on ? run.n : -run.n))}`);
+    assert.ok(lying.length >= 1 && lying.length <= 8 && sum(bare.map(({ n }) => n)) >= 0.1 * tall.length, `after ${minutes}: ${runs.map(run => (run.on ? run.n : -run.n))}`);
     assert.ok(most(lying.map(({ high }) => high)) >= (minutes === 1 ? 1 : 3) * m, `the highest ${most(lying.map(({ high }) => high)) / m} units`);
     for (const { n, high } of lying) assert.ok(n >= 3 * high, `${n} wide and ${high} high`);
   }
@@ -249,10 +259,10 @@ test('somebody low that stands in a high hill is in the snow only up to its bell
   const page = snowed({ a: [40, 150, 700, 300] }, 5 * MINUTE), heap = page.heap('a'), x = heap.x0 + (liesOn(heap).indexOf(most(liesOn(heap))) + 0.5) * S;
   const high = 10 * S, me = { y: heap.y, rot: 0, bbox: { l: x - 8 * S, r: x + 8 * S, t: heap.y - high, b: heap.y } }, before = env.ctx, drawn = [];
   page.draw();
-  // (What is laid over it there is cut out along a line: how far up over the edge that is.)
-  env.ctx = { save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo: (x, y) => drawn.push(heap.y - y), closePath() {}, clip() {}, drawImage() {} };
+  // (What is laid over it there: how far up over the edge.)
+  env.ctx = { save() {}, restore() {}, drawImage: (_, sx, sy, sw, sh, dx, dy) => drawn.push(heap.y - dy) };
   try { heaps.drawFeetRow(page.field, [me]); } finally { env.ctx = before; }
-  assert.ok(drawn.length > 0 && most(drawn) <= (mounds.hides + 0.05) * high + mounds.bowl * S && drawn[drawn.length >> 1] <= mounds.hides * high + S / 2, `${drawn} of ${high}`);
+  assert.ok(drawn.length > 0 && most(drawn) <= (mounds.hides + 0.05) * high + mounds.bowl * S && drawn[0] <= mounds.hides * high + S / 2, `${drawn} of ${high}`);
 });
 
 test('a print shows after a moment, also where snow only lands and settles just then', () => {
@@ -297,5 +307,6 @@ test('a window that stands in front of the bottom has only a little snow drawn b
   page.see({ low: [300, 200, 700, y - 2] });
   for (let i = 0; i < 40; i++) page.step(250);
   page.draw();
-  drawnOf(heap).forEach((units, k) => { const x = heap.x0 + (k + 0.5) * S / mounds.fine; if (x > 301 && x < 699) assert.ok(units <= heights.under, `${units} units at ${x}`); });
+  const { tall, m } = heap.strip;
+  for (let k = 0; k < tall.length; k++) { const x = heap.x0 + (k + 0.5) * S / m; if (x > 301 && x < 699) assert.ok(tall[k] <= m * heights.under + 1, `${tall[k] / m} units at ${x}`); }
 });

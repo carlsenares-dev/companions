@@ -152,8 +152,7 @@ export function createPress({ kind, things, ball, inTheWay = () => false, standi
   }
   function fitting(hill) {
     if (hill.drawn === field.drawn) return hill.fits;
-    // (As it settles and melts it sinks a little in many pictures: by less than a unit, and it is still that hill until its boxes are due. Were they gone for as much as a frame, a pointer that rests there would have to leave it first: things.js.)
-    const { heap, boxes } = hill, fits = box => within(heap, box, c => { const high = drawnOn(heap, c); return high && high + field.S; });
+    const { heap, boxes } = hill, fits = box => within(heap, box, c => drawnOn(heap, c));
     hill.drawn = field.drawn;
     return hill.fits = !isDrawn(heap) ? null : boxes.every(fits) ? boxes : boxes.filter(fits);
   }
