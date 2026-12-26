@@ -171,6 +171,8 @@ const SIZES = `
   /* the stage's own color around what is written on it */
   --halo: 2px 0 var(--stage), -2px 0 var(--stage), 0 2px var(--stage), 0 -2px var(--stage), 2px 2px var(--stage), -2px 2px var(--stage), 2px -2px var(--stage), -2px -2px var(--stage), 0 0 6px var(--stage), 0 0 6px var(--stage);
   --halo-sign: drop-shadow(2px 0 var(--stage)) drop-shadow(-2px 0 var(--stage)) drop-shadow(0 2px var(--stage)) drop-shadow(0 -2px var(--stage));
+  /* and the plate's, around the signs on a small picture of a move: what is in the picture can have any color */
+  --halo-plate: drop-shadow(2px 0 var(--plate)) drop-shadow(-2px 0 var(--plate)) drop-shadow(0 2px var(--plate)) drop-shadow(0 -2px var(--plate));
   /* the corners of a picture: taken off in two steps of a pixel */
   --steps: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));`;
 
@@ -188,6 +190,14 @@ ${each('dark', ':not([data-theme="light"])')}
 ${L}[data-theme="dark"] {${DARK}\n}
 ${each('dark', '[data-theme="dark"]')}
 @media (forced-colors: active) { ${L}${L}${L} {${FORCED}\n} }`;
+
+// Puts it on an element: the menu's own, or the host's around it.
+export function wear(node, { theme, color, density }) {
+  node.classList.add('companions-look');
+  Object.assign(node.dataset, { theme, color, density });
+}
+// A few files' rules, joined. In them & stands for whatever the menu draws itself.
+export const scoped = parts => parts.join('\n').replaceAll('&', '.companions-drawn');
 
 // ---------- how it's drawn ----------
 // A plate: whatever has a ground of its own, its corners taken off in two steps of a pixel. What has one of these classes says only its

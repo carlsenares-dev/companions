@@ -21,7 +21,7 @@ export function yours(does, me, { choice, small, wear }) {
   const make = t('made.skin.make');
   return { skins: its.skins.map(one => choice({ focus: `own:${one.id}`, label: one.name, says: one.mark ? `${one.name}: ${one.mark}` : one.name, on: one.isOn, trying: { skin: one.id }, pick: one.wear,
       picture: [small(one.id), one.mark ? h('span', { class: 'stillmark', key: 'mark', title: one.mark }, icon('make')) : null] })),
-    more: btn([icon('plus'), t('frame.newOnes')], its.make, { focus: 'skins:make', kind: 'small new', locked: its.full, 'aria-label': make, ...(!its.full && { title: make }) }) };
+    more: btn([icon('plus'), t('looks.newSkin')], its.make, { focus: 'skins:make', kind: 'small new', locked: its.full, 'aria-label': make, ...(!its.full && { title: make }) }) };
 }
 
 // A line for the one that is on, for those that can't be put on, and in the place of one that was just deleted. (With skins of one's own the
