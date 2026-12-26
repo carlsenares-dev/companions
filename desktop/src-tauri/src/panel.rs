@@ -559,7 +559,7 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     {
         crate::overlay::show_in_front(window);
-        crate::macos::front::settings_in_front();
+        crate::macos::front::settings_in_front(app);
     }
     Ok(())
 }

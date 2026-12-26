@@ -327,7 +327,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     // The keyboard goes back to the test's window, and then it is a menu bar app again.
     function leavesDock() {
       const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; };
-      if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, givesBack); } else { givesBack(); at(100, leaves); }
+      if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, () => { if (!own) givesBack(); }); } else { givesBack(); at(100, leaves); }
     }
     the.refuseCompanions = on => { refuses = on; };
     the.refuseDrafts = on => { refusesDrafts = on; };

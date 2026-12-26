@@ -295,7 +295,9 @@ final class Windows: NSObject, NSWindowDelegate {
             let front = NSWorkspace.shared.frontmostApplication
             answer(["front": Int(front?.processIdentifier ?? 0), "name": front?.localizedName ?? "nobody", "order": onScreen().map { told -> [String: Any] in
                 let at = told[kCGWindowBounds as String] as? [String: Any] ?? [:]
-                let frame: [String: Any] = ["x": at["X"] ?? 0, "y": at["Y"] ?? 0, "width": at["Width"] ?? 0, "height": at["Height"] ?? 0]
+                // (With Stage Manager a window can be nowhere for a moment, and its place is infinite then, which JSON has no word for.)
+                let one = { (key: String) -> Double in (at[key] as? NSNumber).map(\.doubleValue).flatMap { $0.isFinite ? $0 : nil } ?? 0 }
+                let frame: [String: Any] = ["x": one("X"), "y": one("Y"), "width": one("Width"), "height": one("Height")]
                 return ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0, "frame": frame]
             }])
         // What the app with that process is to macOS now.
@@ -306,7 +308,8 @@ final class Windows: NSObject, NSWindowDelegate {
                     "menuBar": NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == it.processIdentifier])
         case "hide":
             guard let it = running(c) else { return answer(["error": "no such app"]) }
-            answer(it.hide() ? [:] : ["error": "macOS did not hide it"])
+            it.hide()                            // (it answers no even where the app does go: whether it went is for the test to see)
+            answer([:])
         // Opened while it runs, as by a double click in the Finder.
         case "reopen":
             guard let bundle = running(c)?.bundleURL else { return answer(["error": "no such app"]) }

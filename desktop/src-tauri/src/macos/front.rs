@@ -3,7 +3,9 @@
 //! Cmd+Tab, its menu (`menu.rs`) is in the menu bar, and Mission Control and Stage Manager treat the window as any
 //! app's. The overlays are the same in both (`overlay/macos.rs`).
 //!
-//! - **It opens:** a regular app first, and then the window comes to the front, which brings the menu bar along.
+//! - **It opens:** a regular app first, and then the window comes to the front, which brings the menu bar along. Opened
+//!   from the Finder or Spotlight the app is active before that, and macOS gives the menu bar only to an app that
+//!   becomes active: so the Dock is that for a moment, which has no window and no menu bar (`takes_menu_bar`).
 //! - **It is minimized, hidden (Cmd+H) or on another Space:** still a regular app, or there would be no way back to
 //!   it in the Dock.
 //! - **It closed:** the keyboard goes back first, to the app you used last. Only then the app leaves the Dock, since
@@ -15,12 +17,13 @@
 use std::sync::{mpsc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use objc2::rc::Retained;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace,
     NSWorkspaceApplicationKey, NSWorkspaceDidActivateApplicationNotification,
 };
-use objc2_foundation::NSNotification;
+use objc2_foundation::{NSNotification, NSString};
 use tauri::{ActivationPolicy, App, AppHandle};
 
 use crate::system::Observers;
@@ -33,6 +36,12 @@ const DOCK_SETTLES: Duration = Duration::from_secs(1);
 const KEYBOARD_GOES: Duration = Duration::from_secs(1);
 /// How often it looks whether it can leave the Dock.
 const LOOK: Duration = Duration::from_millis(50);
+/// How often it looks whether the menu bar is its own, and how many times: macOS takes a moment to make another app the
+/// active one.
+const MENU_BAR_LOOK: Duration = Duration::from_millis(100);
+const MENU_BAR_LOOKS: u32 = 10;
+/// The app that is active for that moment.
+const DOCK: &str = "com.apple.dock";
 
 /// Whether the app is a regular one now, and what it becomes next.
 #[derive(Debug, Default)]
@@ -110,6 +119,8 @@ struct Front {
     before: Option<libc::pid_t>,
     /// Hears which app comes to the front while the window is open.
     watching: Option<Observers>,
+    /// It became a regular app while it was active, so the menu bar isn't its own yet.
+    no_menu_bar: bool,
 }
 
 impl Front {
@@ -155,11 +166,8 @@ pub fn settings_opening() {
         regular.then(|| front.role.policy())
     });
     if let Some(policy) = becomes {
-        // Opened from the Finder or Spotlight it is the active app already, and the menu bar follows only when an
-        // app becomes that: it steps back for a moment, and coming to the front it is activated again.
-        if app.isActive() {
-            app.deactivate();
-        }
+        let active = app.isActive();
+        with(|front| front.no_menu_bar = active);
         app.setActivationPolicy(policy);
     }
     // Hidden, no window of it would come to the front. (Only this one is ever hidden: `overlay/macos.rs`.)
@@ -224,12 +232,12 @@ fn watch_apps() -> Observers {
 }
 
 /// The app that came to the front, as the notification has it (its process id). Not who is in front now: when it is told,
-/// that can be the next one already.
+/// that can be the next one already. The Dock isn't one: nobody was in it (`settings_in_front`).
 fn who_came(told: &NSNotification) -> Option<libc::pid_t> {
     // SAFETY: reading AppKit's constant for the app in the notification.
     let key = unsafe { NSWorkspaceApplicationKey };
     let app = told.userInfo()?.objectForKey(key)?.downcast::<NSRunningApplication>().ok()?;
-    Some(app.processIdentifier())
+    (!is_dock(&app)).then(|| app.processIdentifier())
 }
 
 /// This app comes to the front: somebody just asked for a window of it.
@@ -239,10 +247,71 @@ pub(super) fn activate(mtm: MainThreadMarker) {
 }
 
 /// The same, for the settings window (`panel::come_forward`). Main thread only.
-pub fn settings_in_front() {
-    if let Some(mtm) = MainThreadMarker::new() {
+pub fn settings_in_front(app: &AppHandle) {
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    if with(|front| std::mem::take(&mut front.no_menu_bar)) && dock_in_front() {
+        let app = app.clone();
+        let looks = std::thread::Builder::new().name("companions-menu-bar".into()).spawn(move || {
+            for _ in 0..MENU_BAR_LOOKS {
+                std::thread::sleep(MENU_BAR_LOOK);
+                let (tell, told) = mpsc::channel();
+                let asked = app.run_on_main_thread(move || {
+                    let _ = tell.send(takes_menu_bar());
+                });
+                if asked.is_err() || !matches!(told.recv(), Ok(false)) {
+                    return;
+                }
+            }
+        });
+        if looks.is_ok() {
+            return;
+        }
+    }
+    activate(mtm);
+}
+
+/// Makes the Dock the active app. False when it can't be, and then this one stays that.
+fn dock_in_front() -> bool {
+    NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(DOCK))
+        .firstObject()
+        .is_some_and(|dock| dock.activateWithOptions(NSApplicationActivationOptions::empty()))
+}
+
+/// Active again after the Dock was, and with that the menu bar's app. True when it is, or when that is over: the settings
+/// window closed, or you went to another app meanwhile. Main thread only.
+fn takes_menu_bar() -> bool {
+    let Some(mtm) = MainThreadMarker::new() else { return true };
+    let workspace = NSWorkspace::sharedWorkspace();
+    let id = |app: Option<Retained<NSRunningApplication>>| app.map(|a| a.processIdentifier());
+    let (front, menu_bar) = (workspace.frontmostApplication(), id(workspace.menuBarOwningApplication()));
+    let dock = front.as_deref().is_some_and(is_dock);
+    let step = again(with(|front| front.role.open), id(front).is_some_and(|pid| other(pid).is_none()), dock, menu_bar.is_some_and(|pid| other(pid).is_none()));
+    if step == Again::Activate {
         activate(mtm);
     }
+    step == Again::Done
+}
+
+/// What `takes_menu_bar` does now.
+#[derive(Debug, PartialEq, Eq)]
+enum Again {
+    Activate,
+    /// Nothing yet: it is the active app, and the menu bar is on its way.
+    Waits,
+    Done,
+}
+
+/// `open`: the settings window is. `ours`, `dock`: who is in front. `menu_bar`: it is this app's.
+fn again(open: bool, ours: bool, dock: bool, menu_bar: bool) -> Again {
+    match (open, ours, dock) {
+        (true, true, _) if !menu_bar => Again::Waits,
+        (true, false, true) => Again::Activate,
+        _ => Again::Done,
+    }
+}
+
+fn is_dock(app: &NSRunningApplication) -> bool {
+    app.bundleIdentifier().is_some_and(|id| id.to_string() == DOCK)
 }
 
 /// The app in front now, unless it is this one.
@@ -272,15 +341,23 @@ pub(super) fn give_keyboard_back(before: Option<libc::pid_t>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
-    use objc2_foundation::{NSDictionary, NSString};
+    use objc2_foundation::NSDictionary;
 
     const REGULAR: NSApplicationActivationPolicy = NSApplicationActivationPolicy::Regular;
     const MENU_BAR: NSApplicationActivationPolicy = NSApplicationActivationPolicy::Accessory;
 
     fn ms(ms: u64) -> Duration {
         Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn it_steps_back_for_its_menu_bar_only_while_nobody_went_elsewhere() {
+        assert_eq!(again(true, false, true, false), Again::Activate, "the Dock is in front: now this app becomes active");
+        assert_eq!(again(true, true, false, false), Again::Waits, "it is, and the menu bar is still another one's");
+        assert_eq!(again(true, true, false, true), Again::Done);
+        assert_eq!(again(true, false, false, false), Again::Done, "you went to another app: it keeps the keyboard");
+        assert_eq!(again(false, false, true, false), Again::Done, "the window closed meanwhile");
     }
 
     #[test]
