@@ -305,7 +305,7 @@
     "sleep": "shieldnap",
     "idle": ["whet", "polish", "warcry", "vulture"]
   },
-  "fight": { "hits": [6, 7], "tempo": 0.6, "ultra": "wrath" },
+  "fight": { "god": true, "hits": [6, 7], "tempo": 0.6, "ultra": "wrath" },
   "skins": {
     "mars": {
       "label": "Mars",

@@ -73,7 +73,7 @@ export function createDrawingMenu(ctx) {
     used({ id }) {
       ctx.show(id);
       undo.say(t(isOn(id) ? 'made.added' : 'made.changed', { name: made.drawing(id)?.name ?? unnamed() }));
-      ctx.focus('hero:onScreen');
+      ctx.focus('hero:onScreen', `onscreen:${id}`);   // (its switch, in the list where its page has none)
     },
   });
   const isOn = id => runtime.getOptions().companions.includes(id);
@@ -143,58 +143,38 @@ export function createDrawingMenu(ctx) {
     const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const answer = await takeAway(its).finally(() => discarding.delete(id));
-    if (answer.refused) {
-      failed.set(id, answer.refused.text);
-      undo.say(answer.refused.text);
+    const { refused } = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    if (refused) {
+      failed.set(id, refused.text);
+      undo.say(refused.text);
       redraw();
       return;
     }
-    did(its);
-    if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
-  }
-  // Takes it away, with the Undo in its place.
-  async function takeAway(one) {
-    const { id, name } = one, answer = await during(drafts.discard(id));
-    if (answer.refused) return answer;
     failed.delete(id);
     ctx.deletedChanged?.();
-    offerBack({ ...one, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
-    return answer;
+    offerBack({ ...its, text: its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded') });
+    // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
+    ctx.did?.({ name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) });
+    if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
   function offerBack(one) {
     gone.set(one.id, one);
     undo.offer(`discard:${one.id}`, one.text, () => bringBack(one), { key: `undo:draft:${one.id}` });
   }
-  // Gives the id it's back under, or null.
+  // Gives whether it's back.
   async function bringBack(one) {
     const { id } = one, answer = await during(drafts.undoDiscard(id));
     if (answer.refused) {
       const over = answer.refused.code === 'gone';
       if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
-      return null;
+      return false;
     }
     gone.delete(id);
     failed.delete(id);
     ctx.deletedChanged?.();
     redraw();
     ctx.focus(`continue:${answer.id}`);
-    return answer.id;
-  }
-  // The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. Redo discards it only as it came back: what
-  // was colored since stays.
-  function did(one) {
-    let its = one, was = null;               // was: what it looked like when it came back
-    const looks = () => JSON.stringify(find(its.id)?.source);
-    ctx.did?.({ name: t('made.discardOne', { name: one.name }), untouched: isBack => (isBack ? !!find(its.id) && looks() === was : gone.has(its.id) && !find(its.id)),
-      async back() {
-        const id = await bringBack(its);
-        if (id === null) return false;
-        its = { ...its, ...find(id), name: its.name, id };
-        was = looks();
-        return true;
-      },
-      again: () => takeAway(its) });
+    return true;
   }
   const goneOne = id => { const one = gone.get(id), offered = one && undo.offered(`discard:${id}`); return offered && !find(id) ? { ...one, offered, button: undo.beside(`discard:${id}`) } : null; };
 
@@ -212,9 +192,10 @@ export function createDrawingMenu(ctx) {
   }
   const editButton = me => { const button = edit(me); return button && buttonOf(button); };
   // At the end of the page of one of ours: a copy of it to begin with.
+  const canCopy = id => !!ctx.copy && !made.isMade(id) && !!ctx.copy.offered(id);
   function copyButton(me) {
     const { id } = me.design;
-    if (!ctx.copy || made.isMade(id) || !ctx.copy.offered(id)) return null;
+    if (!canCopy(id)) return null;
     const isBusy = copying?.id === id;
     return h('button', { type: 'button', class: 'btn copy', 'data-focus': 'made:copy', 'aria-busy': isBusy ? 'true' : null, onclick: () => { if (copying?.id !== id) openCopy(id, 'made:copy'); } }, icon('change'), isBusy ? t('made.copying', { name: companionName(me.design) }) : t('made.copyThis'));
   }
@@ -228,6 +209,23 @@ export function createDrawingMenu(ctx) {
   function unfinishedNote(me) {
     const back = goneOne(me.design.id);
     return back ? h('div', { class: 'note one-line' }, h('p', {}, back.text), back.button) : noteOf(about(me));
+  }
+
+  // For the page with everything somebody made (menu/pages/make-yours.js), as in skins-menu.js: the new ones as rows, and what is to be said of the
+  // unfinished changes of one that is kept.
+  function theirs() {
+    const row = ({ id, ...one }) => ({ kind: 'companion', id, for: null, name: one.name ?? unnamed(), isNew: true, isUnfinished: true, locked: one.locked ? t('made.draft.no.locked') : null, focus: `continue:${id}`, look: null, picture: size => pictureOf(one, size), says: failed.get(id) ?? null,
+      does: { open: key => open(id, key), ...(!one.locked && { discard: byKey => discard({ id, ...one }, byKey) }) } });
+    const away = [...gone.keys()].map(goneOne).filter(Boolean).map(({ offered, ...one }) => ({ ...one, undo: offered.does ? { focus: offered.key, does: offered.does } : null }));
+    return { rows: [...all().filter(one => one.new).map(row), ...away.filter(one => one.new).map(({ id, name, text, undo: back }) => ({ kind: 'companion', id, for: null, name, gone: { text, undo: back } }))],
+      lines: away.filter(one => !one.new).map(({ id, name, text, undo: back }) => ({ key: `away ${id}`, bold: name, text, buttons: back ? [{ ...back, text: t('undo'), sign: 'undo', kind: 'undo' }] : [] })) };
+  }
+  // The way into the editor for one that is kept, and what isn't finished of it: { isUnfinished, locked, says, open(key), discard(byKey) or null }. Null for one
+  // that isn't colored there (it's made of a player skin's file, say).
+  function way(id) {
+    const its = made.isMade(id) ? made.drawing(id) : null, one = find(id);
+    if (one) return { isUnfinished: true, locked: one.locked ? t('made.draft.no.locked') : null, says: failed.get(id) ?? null, open: key => open(id, key), discard: one.locked ? null : byKey => discard(one, byKey) };
+    return its?.source && !its.locked ? { isUnfinished: false, locked: null, says: null, open: key => open(id, key), discard: null } : null;
   }
 
   // On "Make your own": the card to begin with, and under its button the new ones that aren't finished.
@@ -274,8 +272,11 @@ export function createDrawingMenu(ctx) {
       const every = all();
       return { fresh: every.filter(one => one.new).map(one => ({ ...one, name: one.name ?? unnamed() })), changed: new Set(every.filter(one => !one.new).map(({ id }) => id)) };
     },
+    theirs, way,
     draw,                                    // a new one, as from its button on "Make your own"
     openDraft: id => open(id, `roster:${id}`),
+    canCopy,
+    get copying() { return copying?.id ?? null; },
     openCopy, openNew, openPicture,
     // Files that were dropped on the menu. True when the first question is there and takes them, for a picture to begin with (DROPPED in
     // maker/editor/start.js). When that turns out to be a player skin, it calls otherwise().

@@ -240,6 +240,7 @@
       }
     }
   },
+  "fight": { "god": true },
   "outfits": ["head"],
   "moves": {
     "walk": "none",

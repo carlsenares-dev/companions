@@ -21,7 +21,7 @@ async function menu(t) {
   const until = async (js, what) => { for (const end = Date.now() + 15000; Date.now() < end; await sleep(50)) if (await run(js).catch(() => false)) return; throw new Error(`never: ${what}`); };
   const on = key => `document.querySelector('[data-focus="${key}"]')`;
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1160, height: 860, deviceScaleFactor: 1, mobile: false });
-  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en` });
+  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en&menu=old` });
   await until('window.__companion?.panel && document.querySelector(".companion-settings .list")', 'the menu');
   // (As large as the window, so that its list and a page are there side by side.)
   await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; }'; document.head.append(style); })()`);
