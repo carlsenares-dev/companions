@@ -12,7 +12,7 @@ function begin(change = () => {}) {
   const has = { source: { arms: 'auto', eyes: 'auto' }, notes: { eyes: 'found', patch: BOX }, locked: false }, is = { canSave: true, isFromIcon: false, changed: new Set(), plan: 'player', name: 'Pip' };
   const state = { notes: new Map(), halfBack: new Set(), eyesOpen: new Map(), draft: null, asked: null, name: null };
   change({ has, is, state });
-  const nothing = () => {}, ctx = { state, made: { get: () => has, canSave: () => is.canSave, isFromIcon: () => is.isFromIcon }, coloring: { list: () => ({ changed: is.changed }) },
+  const nothing = () => {}, ctx = { state, made: { get: () => has, canSave: () => is.canSave, isFromIcon: () => is.isFromIcon }, goesWithout: id => is.changed.has(id),
     change: nothing, pickEyes: nothing, useFile: nothing, remove: nothing, saveFile: nothing, draftBack: nothing, redraw: nothing, hold: nothing, focus: nothing, chooseOther: nothing };
   const me = { design: { id: ID, name: is.name, plan: is.plan, body: { art, palette: { S: '#c68642' } } } };
   return { has, is, state, facts: () => cardFacts(ctx, me), card: () => look(madeCard(ctx, me)) };
@@ -30,7 +30,7 @@ const CHANGES = {
   'another file asks something': ({ state }) => { state.asked = { id: ID, bytes: new Uint8Array(4), on: 1 }; },
   'it can’t be saved as a file': ({ is }) => { is.canSave = false; },
   'it was made from an icon': ({ is }) => { is.isFromIcon = true; is.canSave = false; },
-  'it has changes that aren’t finished': ({ is }) => is.changed.add(ID),
+  'something of it isn’t finished': ({ is }) => is.changed.add(ID),
 };
 // While the part with its eyes is open.
 const OPEN = {

@@ -8,7 +8,6 @@ import { h, noteOf } from './dom.js';
 import { answerRow, makePage, problemRows, question } from './made-page.js';
 import { cardFacts, madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
-import { takenStep } from './taken-away.js';
 
 const MOST_FILES = 10;                       // at once
 const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
@@ -26,8 +25,7 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 //   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
 //   named(fileName) → a promise of the app that a file stands for, or of null }. Without apps the last two are null.
 // did(change): one was deleted here, for a menu whose Undo knows such changes (ui/menu/history.js), or nothing.
-// held() → a function that says whether the keyboard's focus is still where it was then (focus.js). colored(id): what somebody has colored on
-// that one and not used yet, with its name (drawing.js), or nothing.
+// held() → a function that says whether the keyboard's focus is still where it was then (focus.js).
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
@@ -352,10 +350,8 @@ export function createMadeMenu(ctx) {
   const remove = during(async (id, byKey, isHere = false) => {
     const name = nameOf(id), isStill = ctx.held?.(), answer = await takeAway(id, name, isHere), isMoved = isStill?.() === false;
     if (answer.refused) { if (isHere) tellOf(id, answer.refused.text); else changed(id, answer); return; }
-    // (Deleted once more it has its row again, too. What failed is said there.)
-    const isGone = () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over;
-    ctx.did?.(takenStep({ name: t('frame.delete', { name }), isAway: isGone, looks: () => (all[id] ? [made.get(id)?.rev, ctx.colored?.(id)] : null),
-      back: () => bringBack(id), again: () => takeAway(id, name, isHere && ctx.sees('make')) }));
+    // (What fails is said in its row. There is no Redo of this: menu/history.js.)
+    ctx.did?.({ name: t('frame.delete', { name }), back: () => bringBack(id), untouched: () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over });
     ctx.leavePage(id);                       // (to the row with Undo)
     if (byKey && !isMoved) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
   });
@@ -365,8 +361,7 @@ export function createMadeMenu(ctx) {
     undo.offer(`deleted:${id}`, failed ?? t('made.deleted', { name }), over ? null : async () => (await bringBack(id)) === 'back', { key: `undo:${id}` });
     if (failed) undo.say(failed);
   }
-  // The newest deletion of this one is taken back, and its page opens. false: it wasn't; 'said': it was, and something about it has been said;
-  // 'beside': what was unfinished of it is another one now (takenStep in taken-away.js).
+  // The newest deletion of this one is taken back, and its page opens. false: it wasn't; 'said': it was, and something about it has been said.
   const bringBack = during(async id => {
     const gone = state.deleted.get(id), { rev, wasOn } = gone, back = await made.restore(id, rev);
     if (back.refused) {                      // its row says so, and Undo can be tried again unless there is nothing to bring back
@@ -385,7 +380,7 @@ export function createMadeMenu(ctx) {
       redraw();
       ctx.focus(`yours:${id}`);
     } else { ctx.show(id); ctx.focus(...placeOf(id)); }
-    return back.beside ? 'beside' : words ? 'said' : 'back';
+    return words ? 'said' : 'back';
   });
   // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted (asked for again, only that is
   // brought back), or go on as one of its own. Gives what there was of that to say, or null.
@@ -413,7 +408,7 @@ export function createMadeMenu(ctx) {
 
   // ---------- all of them in one list ----------
   // For the page with everything somebody made (menu/pages/make-yours.js), as in skins-menu.js: { rows, lines }. coloring: drawing.js, or null. What didn't work is
-  // said above the menu there.
+  // said above the menu there. A companion's row has two fields more, both about its file: noFile, why it can have none, or null, and goesWithout.
   const tellOf = (id, text) => { ctx.tell(`${nameOf(id)}: ${text}`); redraw(); };
   async function rename(id, name) {
     const was = nameOf(id), give = async to => { const answer = await during(made.change)(id, { name: to }); if (answer.refused) tellOf(id, answer.refused.text); return answer; };
@@ -423,11 +418,13 @@ export function createMadeMenu(ctx) {
     if (now !== was) ctx.did?.({ name: t('moves.own.rename'), back: () => give(was), again: () => give(now), untouched: isBack => !!all[id] && nameOf(id) === (isBack ? was : now) });
     redraw();
   }
+  // Whether its file goes without something, of itself or of a skin that belongs to it, as that isn't finished: said wherever the file is saved.
+  const goesWithout = (id, coloring) => !!coloring?.list().changed.has(id) || !!itsSkins()?.hasUnfinished(id);
   function theirs(coloring) {
     const row = me => {
       const { id } = me.design, way = coloring?.way(id) ?? null, isFixed = !!made.get(id)?.locked, isFromIcon = !!made.canSave && !!made.isFromIcon?.(id);
       return { kind: 'companion', id, for: id, name: nameOf(id), isNew: false, isUnfinished: !!way?.isUnfinished, focus: `yours:${id}`, look: null, picture: null, says: way?.says ?? null, locked: isFixed ? t('made.no.newer') : way?.locked ?? null,
-        noFile: isFromIcon ? t('made.saveIcon') : null,
+        noFile: isFromIcon ? t('made.saveIcon') : null, goesWithout: goesWithout(id, coloring),
         does: { ...(way && !isFixed && { open: way.open }), ...(way?.discard && { discard: way.discard }), ...(!isFixed && { rename: name => rename(id, name) }),
           ...((isFromIcon || made.canSave?.(id)) && { save: say => saveFile(id, ({ refused }, text) => { if (refused) tellOf(id, refused.text); else say(text); }) }), remove: byKey => remove(id, byKey, true) } };
     };
@@ -471,7 +468,7 @@ export function createMadeMenu(ctx) {
     return !(ctx.isPaused?.() ?? !runtime.getOptions().alive) ? null : { text: t('made.paused'), buttons: [{ focus: 'made:resume', sign: 'play', text: t('resume'), does: () => { runtime.setOptions({ alive: true }); ctx.focus(...placeOf(id)); } }] };
   }
 
-  const cardOf = coloring => ({ state, made, coloring, change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
+  const cardOf = coloring => ({ state, made, goesWithout: id => goesWithout(id, coloring), change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
   const offNotes = made.on(redraw);          // what its picture says is known now
   const offChanges = runtime.on('change', ({ type, id, on }) => {
     if (type === 'onScreen' && state.offScreen.get(id)?.on !== on) state.offScreen.delete(id);
