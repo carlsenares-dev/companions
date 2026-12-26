@@ -2,15 +2,16 @@
 // such windows, and the website's script nothing of this file (web/build.mjs).
 import { env } from '../engine/core.js';
 import { findSpots, roomiest } from '../engine/acts.js';
-import { cutOff, hiddenFor, leavesAll, pastWindows, showsWholeAt, staysHidden, unseen } from '../engine/cover.js';
+import { cutOff, hiddenFor, leavesAll, overWindows, pastWindows, showsWholeAt, staysHidden, unseen } from '../engine/cover.js';
 import { travelTo } from '../engine/travel.js';
 import { comeIn, leaveOver, placeOutside } from './edges.js';
 
 const LONG = 2 * 60000;                                    // ms all of it is covered, in one go, before it goes somewhere else
 
 // Whether it has to come out from where it rests. An evil one does at once, and so does one that came to rest on something in front of
-// the windows it is still behind (it fell, or hopped, and was never clear of them). (With little ones about it waits for them to go.)
-export const comesOut = me => pastWindows(me) || (unseen(me) && (!!me.evil || (!me.babies.length && hiddenFor(me) >= LONG)));
+// the windows it is still behind (it fell, or hopped, and was never clear of them), and one that a big attack left in front of windows
+// it belongs behind. (With little ones about it waits for them to go.)
+export const comesOut = me => pastWindows(me) || overWindows(me) || (unseen(me) && (!!me.evil || (!me.babies.length && hiddenFor(me) >= LONG)));
 
 // The closest place there is where all of it shows, else one that shows at all (`whole` says which), or null.
 function goal(me) {
@@ -23,9 +24,9 @@ function goal(me) {
 // screen. Resolves to whether it went: it stays where no window covers it, and where there is no such place.
 export async function intoSight(g) {
   const { me } = g;
-  if (!cutOff(me)) return false;
+  if (!cutOff(me) && !overWindows(me)) return false;
   let to = goal(me);
-  if (!to || (!to.whole && !unseen(me) && !pastWindows(me))) { staysHidden(me); return false; }
+  if (!to || (!to.whole && !unseen(me) && !pastWindows(me) && !overWindows(me))) { staysHidden(me); return false; }
   if (unseen(me) || !to.whole) {
     const side = me.x < env.W / 2 ? 'left' : 'right';
     if (!unseen(me)) await leaveOver(g, side);             // (what still shows of it goes off over that side)

@@ -82,6 +82,19 @@ test('on its way it has its frames, also covered, and a window that is drawn acr
   assert.deepEqual(app.errors, []);
 });
 
+test('whether big attacks are in front of the windows: as it was saved, and as soon as it is switched', { timeout: 120000 }, async t => {
+  const { app, win } = await start(t, { kept: { files: new Map(), store: { 'desktop.alive': 'false', 'desktop.bigAttacksOver': 'false' }, cast: ['bit'] } });
+  await win.evaluate(`import('/engine/world.js').then(w => { globalThis.inFront = w.attacksInFront; })`);
+  assert.equal(await win.evaluate('inFront()'), false);
+  for (const on of [true, false, true]) {
+    win.send({ type: 'stored', key: 'desktop.bigAttacksOver', value: String(on) });
+    await win.until(`inFront() === ${on}`, `switched to ${on}`);
+  }
+  win.send(world(OWN, COVER));
+  await win.until(`me.behind.length === 1 && inFront()`, 'the next windows change nothing about it');
+  assert.deepEqual(app.errors, []);
+});
+
 test('what the first start has to say comes from one that shows whole', { timeout: 120000 }, async t => {
   const { app, win } = await start(t, { hint: { click: 'Click me', tray: 'Look there' } });
   win.send(world(OWN, COVER));

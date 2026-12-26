@@ -8,14 +8,18 @@
 //   then on it is in front of everything until it arrives. One that arrives before that stays behind them until it is clear.
 //   In the hand and up in the air it is in front of everything. On somebody's head, or carried by somebody (me.carrier:
 //   abilities/footing.js), it is behind what that one is behind.
+//   Whoever a big attack in a duel is about (bigAttack in duel.js) is in front of everything from then on until the duel is over, unless the
+//   host's world says `attacksInFront: false`. After it one goes back behind a window only once clear of it, so that nobody vanishes from one frame to the next,
+//   and doesn't stay there: it moves on to where it can be seen (runtime/sight.js). Clicks there are the window's all the while.
 // A window with `cuts: false` hides what is under it, and nothing is cut there (the strip of a Dock is wider than the Dock).
 //
 // Without `layered` nobody is ever behind anything, and the website's script has nothing of this file (web/build.mjs).
 import { env, clamp } from './core.js';
 import { clockNow } from './clock.js';
 import { baseOf, bodyAt, bodyHere, cast, spotPoint, spotScale } from './companion.js';
+import { bigAttack } from './duel.js';
 import { hooks } from './hooks.js';
-import { FLOOR, ceiling, layered, standing, viewport, windowList, zOfLedge } from './world.js';
+import { FLOOR, attacksInFront, ceiling, layered, standing, viewport, windowList, zOfLedge } from './world.js';
 
 const NONE = [];
 
@@ -37,6 +41,9 @@ function beside({ l, t, r, b }, h) {
 // ---------- who is behind which windows ----------
 // A companion's way: the surface it is on (null: on its way), the one it came from, and the windows from there that it hasn't been clear of yet.
 const ways = new WeakMap(), START = { on: null, from: null, past: NONE };
+// The windows it belongs behind, and those of them it is in front of all the same, for a big attack. me.behind is what is left: where it is drawn cut off.
+const under = new WeakMap(), above = new WeakMap();
+const belongs = me => under.get(me) ?? NONE;
 
 // Whether its feet are on a surface that it only moves along (a hop's goal is me.along from its beginning). It comes in and goes off
 // along the floor from beyond its ends.
@@ -61,7 +68,7 @@ function behindOf(me) {
   if (me.held || me.atHome) { ways.delete(me); return NONE; }
   const way = ways.get(me) ?? START, on = surfaceOf(me, way);
   if (!on) {
-    const past = stillBehind(me, me.behind ?? NONE, way.from);
+    const past = stillBehind(me, belongs(me), way.from);
     ways.set(me, { on, from: way.from, past });
     return past;
   }
@@ -73,16 +80,19 @@ function behindOf(me) {
 const hostOf = me => me.carrier?.by ?? ways.get(me)?.on?.host;
 // Once a frame, when everybody is where they are in it, and before they are drawn.
 export function lookBehind() {
-  const all = layered();
+  const all = layered(), big = all && attacksInFront() ? bigAttack() : null;
   for (const me of cast) {
     if (me.carrier && !me.carrier.has()) me.carrier = null;  // (set down: that's over for good)
-    me.behind = all ? behindOf(me) : NONE;
+    under.set(me, all ? behindOf(me) : NONE);
   }
   for (const me of cast) {                                   // (somebody else may take that one along)
     let host = hostOf(me);
     for (let n = cast.length; n > 0 && host && hostOf(host); n--) host = hostOf(host);
+    if (host) under.set(me, belongs(host));
+    const ids = belongs(me), front = big?.includes(host ?? me) ? ids : (above.get(me) ?? NONE).filter(id => ids.includes(id) && holes([id]).some(h => meet(h, withAll(me))));
+    above.set(me, front);
+    me.behind = front.length ? ids.filter(id => !front.includes(id)) : ids;
     if (!host) continue;
-    me.behind = host.behind;
     // Let go of, it is on its way from where that one is.
     const { on, from } = ways.get(host) ?? START;
     if (!ways.get(me)?.on?.host) ways.set(me, { on: null, from: on ?? from, past: NONE });
@@ -94,15 +104,17 @@ export function lookBehind() {
   for (const me of cast) if (!unseen(me)) hidden.delete(me); else if (!hidden.has(me)) hidden.set(me, clockNow());
 }
 // It is put somewhere by hand or by the host: what it was behind doesn't count any more.
-export function leavesAll(me) { ways.delete(me); hidden.delete(me); me.behind = NONE; }
+export function leavesAll(me) { for (const map of [ways, hidden, under, above]) map.delete(me); me.behind = NONE; }
 
 // ---------- how long ----------
 const hidden = new WeakMap();                              // a companion -> since when all of it has been covered, in one go
 export const hiddenFor = me => (hidden.has(me) ? clockNow() - hidden.get(me) : 0);
 // Whether it came to rest in front of windows that still cover some of it, from behind of which it came.
 export const pastWindows = me => !!ways.get(me)?.past.length && !me.moving;
+// Whether some of it shows over windows that it belongs behind, now that the big attack is over.
+export const overWindows = me => !me.moving && !bigAttack() && cutAt(me, above.get(me));
 // It found nowhere to go: it isn't asked again for as long, and what it rests on is in front of windows it only came from behind of.
-export function staysHidden(me) { const { on } = ways.get(me) ?? START; if (on) ways.set(me, { on, from: on, past: NONE }); hidden.set(me, clockNow()); }
+export function staysHidden(me) { const { on } = ways.get(me) ?? START; if (on) ways.set(me, { on, from: on, past: NONE }); above.delete(me); hidden.set(me, clockNow()); }
 
 // ---------- where it is ----------
 // The box around its body as it is now: standing or sitting there, and as it was last drawn (an arm raised, wings), where that is by now.
@@ -126,7 +138,8 @@ export function unseen(me) {
   const on = onScreen(bodyNow(me));
   return on.l < on.r && on.t < on.b && !without(on, holes(me.behind)).length;
 }
-export const cutOff = me => !!me.behind?.length && holes(me.behind).some(h => meet(h, onScreen(drawnNow(me))));
+const cutAt = (me, ids) => !!ids?.length && holes(ids).some(h => meet(h, onScreen(drawnNow(me))));
+export const cutOff = me => cutAt(me, me.behind);
 function onScreen({ l, t, r, b }) {
   const top = ceiling() ?? 0;
   return { l: clamp(l, 0, env.W), t: clamp(t, top, env.H), r: clamp(r, 0, env.W), b: clamp(b, top, env.H) };
@@ -136,7 +149,7 @@ export function showsWholeAt(me, spot) {
   const pt = spotPoint(me, spot);
   if (!pt) return false;
   const body = bodyAt(me, pt.x, pt.y, spotScale(me, spot), spot.rest);
-  return !holes([...inFrontOf(baseOf(spot)), ...me.behind ?? NONE]).some(h => meet(h, body));
+  return !holes([...inFrontOf(baseOf(spot)), ...belongs(me)]).some(h => meet(h, body));
 }
 // Whether at least half of its body, as large as it is on this surface at x, would be behind the windows in front of that: no place to come down
 // on, to be put down on or to go to. Not so for the surface it is on, or has just left: who gets covered where it is stays there.
@@ -149,14 +162,14 @@ export function hiddenOn(me, ledge, x) {
 // The windows that somebody behind them isn't cut off at: whoever these hide would lie over them, and moves on (visibleOn in
 // world.js, for the runtime's follow). Where the windows don't cover anybody that's all of them.
 export const hiding = () => (layered() ? windowList().filter(w => w.cuts === false) : windowList());
-// Whether such a window covers that point of it.
-export const coveredAt = (me, x, y) => !!me.behind?.length && holes(me.behind).some(h => x >= h.l && x < h.r && y >= h.t && y < h.b);
+// Whether that point of it is such a window's, for clicks: also one it is in front of only for a big attack.
+export const coveredAt = (me, x, y) => holes(belongs(me)).some(h => x >= h.l && x < h.r && y >= h.t && y < h.b);
 
 // What is left of its boxes for clicks ({ x, y, width, height } each) beside those windows. The parts that such a window cuts, or lies right
 // beside, are `exact`: a click over it is the window's own, so a host makes none of them any larger (desktop/app/regions.js).
 const BESIDE = 4;                                          // px
 export function boxesLeft(me, boxes) {
-  const over = me.behind?.length ? holes(me.behind) : NONE;
+  const over = holes(belongs(me));
   return over.length ? boxes.flatMap(box => {
     const { x, y, width, height } = box, whole = { l: x, t: y, r: x + width, b: y + height }, near = over.filter(h => meet(grown(h, BESIDE), whole));
     return near.length ? without(whole, near).map(({ l, t, r, b }) => ({ x: l, y: t, width: r - l, height: b - t, exact: true })) : [box];

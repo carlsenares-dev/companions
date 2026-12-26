@@ -79,7 +79,8 @@ const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:und
 // Not the strip of a taskbar or a Dock, which is wider than what can be seen of it: nobody rests under that, but it cuts nobody.
 const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
 const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
-const fit = world => ({ ...world, layered: true, viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
+// From a big attack in a duel on, until the duel is over, those it is about are in front of all of them, unless somebody switched that off.
+const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
 let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
@@ -441,7 +442,11 @@ async function hostEvent(event) {
     case 'hold': intoTheHand(event); break;
     case 'remove': hand.left(event.id); if (runtime.isReady(event.id)) runtime.commands.remove(event.id); update(); break;
     case 'vanish': hand.left(event.id); if (runtime.isReady(event.id)) runtime.setOnScreen(event.id, false); update(); break;
-    case 'stored': store.apply(event.key, event.value); if (event.key === KEYS.extraSharp) sharpen(); break;
+    case 'stored':
+      store.apply(event.key, event.value);
+      if (event.key === KEYS.extraSharp) sharpen();
+      else if (event.key === KEYS.bigAttacksOver) { current = fit(current); pacer.wake(); }
+      break;
     case 'power': pacer.setMode(event.mode); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
