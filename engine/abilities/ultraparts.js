@@ -28,7 +28,7 @@ const POSES = {
   stand: {}, salute: { armR: 'head' }, cheer: { armL: 'up', armR: 'up', eyes: 'wide' }, laugh: { armL: 'up', armR: 'up', eyes: 'closed', legs: 'spread' },
   fly: { armL: 'up', armR: 'up', legs: 'spread' }, runA: { armL: 'up', legs: 'walkA' }, runB: { armR: 'up', legs: 'walkB' },
   typeA: { armL: 'down', armR: 'hold', eyes: 'down' }, typeB: { armL: 'hold', armR: 'down', eyes: 'down' },
-  ram: { armL: 'hold', armR: 'hold', legs: 'spread' },
+  ram: { armL: 'hold', armR: 'hold', legs: 'spread' }, sat: { eyes: 'closed', legs: 'none' },
 };
 const NAMES = Object.keys(POSES), WIDE = 18, HIGH = 10;                  // (a drawing's place on the sheet)
 // What each of them has on, in a color of its own, by the row it is in: a scarf or a cap. One has nothing (PLAIN), and one is as dark as an
@@ -177,14 +177,18 @@ export function giantOf(me, sheet, G, now) {
       while (todo.length && todo[0].due <= k) { const { c, r, dark: line } = todo.shift(); stamp(body, c, r, line); giant.top = Math.max(giant.top, (rows - r) * TILE.h * u); }
     },
     look(k) { while (eyes.length && eyes[0].off <= k) { const { c, r } = eyes.shift(); stamp(body, c, r, true); } },
-    // Its body with the middle of its feet at (x, y).
-    draw(x, y) { env.ctx.drawImage(body.canvas, Math.round(x - (w + 4) * u / 2), Math.round(y - h * u), (w + 4) * u, h * u); },
-    // An arm from its shoulder at (x, y), `turn` from straight up toward its other side (radians), on its left (-1) or right (1). k: how much of it there is.
-    arm(x, y, side, turn, k = 1) {
+    // Its body with the middle of its feet at (x, y); `legs`: false while it has them tucked in.
+    draw(x, y, legs = true) {
+      const n = legs ? h : Math.round(GIANT.h / tall * rows) * TILE.h;
+      env.ctx.drawImage(body.canvas, 0, 0, w + 4, n, Math.round(x - (w + 4) * u / 2), Math.round(y - h * u), (w + 4) * u, n * u);
+    },
+    // An arm from its shoulder at (x, y), `turn` from straight up toward its other side (radians), on its left (-1) or right (1). k: how much of it there is. shade: how dark its shadow is.
+    arm(x, y, side, turn, k = 1, shade = 0.5) {
       const n = Math.ceil(armCols * k) * TILE.w + 4, ctx = env.ctx;
       if (k <= 0) return;
       const a = ctx.globalAlpha, off = Math.round(0.17 * G);
-      for (const [drop, picture, alpha] of [[off, shadow.canvas, 0.5], [0, arm.canvas, 1]]) {
+      for (const [drop, picture, alpha] of [[off, shadow.canvas, shade], [0, arm.canvas, 1]]) {
+          if (!alpha) continue;
         ctx.save();
         ctx.globalAlpha = a * alpha;
         ctx.translate(Math.round(x), Math.round(y) + drop); ctx.scale(side, 1); ctx.rotate(-Math.PI / 2 - turn);

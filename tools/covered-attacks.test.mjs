@@ -80,7 +80,7 @@ for (const [a, b] of [['ares', 'bit'], ['zeus', 'cat'], ['poseidon', 'bit'], ['c
   });
 }
 
-test('two gods\' attacks that crash into each other: both in front from the beginning of it until all of it is over', async () => {
+test('two gods who settle it with their big attacks: both in front from the beginning of it until all of it is over', async () => {
   const saw = await fight(['ares', 'zeus'], { start: duel, over: asGoodAsOver }, one => inFront(one, one));
   assert.ok(saw.D.result.clash && saw.frames > 300 && saw.clicks > 10, JSON.stringify([saw.frames, saw.clicks]));
   assert.equal(saw.vanished, undefined);

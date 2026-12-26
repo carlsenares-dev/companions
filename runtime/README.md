@@ -63,11 +63,14 @@ designs with a loaded ultra. An ordinary opponent with an ultra of its own, such
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
 
-Two gods whose ultras can meet (`meets` in the ability; also a god and Clawd) fight as equals. Once a duel, when either
-is about to lose or to finish it, or when time is up, both let their ultras loose at the same moment, and these crash
-into each other between the two (`clashOfGods` in `engine/fights.js`, the crash itself in `engine/abilities/godsclash.js`).
-Whoever has more hits left then has won; with as many, whoever landed the last blow; if nobody landed any, it's a draw
-and both bow. The one that lost goes down on one knee, and nobody pops but an evil one that lost, which is itself again.
+Two gods whose ultras can meet (`meets`, `comes` and `through` in the ability; also a god and Clawd) fight as equals. Once a
+duel, when either is about to lose or to finish it, or when time is up, it is settled by their ultras, one after the other
+(`clashOfGods` in `engine/fights.js`; what the two share is in `engine/abilities/godsclash.js`). Whoever has more hits left wins;
+with as many, whoever landed the last blow, else the first of the two. The one that is going to lose goes first: its attack
+comes at the other (`comes`) and is held right before it, until the other's own goes through it there (`through`). The first
+one goes to pieces, all that is large of it in that same frame, and the second one flies on to whoever began and hits, once.
+An ability brings these two for itself, never for a pair, so any two of them can meet. The one that lost goes down on one
+knee before the other, which stands in a small glow, and nobody pops but an evil one that lost, after that: it is itself again.
 Nobody who watches is struck.
 
 Known limits of a duel:
