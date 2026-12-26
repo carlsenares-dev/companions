@@ -1,5 +1,5 @@
 // What a snowman of a person's own (stacks.js) looks like: their snowballs, as they are drawn in the hand (balllook.js), in one another. With two or three it has what the companions' ones have (manlook.js): coal eyes, a
-// carrot, coal buttons and twigs, as large as its balls ask for, in fine pixels, two to a unit, as the balls are. The eyes and the carrot sit on a round head: where it looks they go round it, and away from us they get narrower.
+// carrot, coal buttons and twigs, as large as its balls ask for, in the fine pixels of the snow. The eyes and the carrot sit on a round head: where it looks they go round it, and away from us they get narrower.
 //
 // Everything of it is in fine pixels (`m` a unit), column 0 right of its middle, row -1 the lowest over its foot. `form` is what snowman.js asks of it.
 import { env, density, clamp, lerp, rand } from '../core.js';

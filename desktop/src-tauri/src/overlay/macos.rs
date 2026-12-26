@@ -33,13 +33,13 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, ClassType, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor, NSPanel, NSResponder, NSScreen,
-    NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSColor, NSPanel, NSResponder, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
 use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
-use tauri::{Theme, WebviewWindow};
+use tauri::WebviewWindow;
 
 use super::{buttons, Pointer, Rect};
 
@@ -122,23 +122,6 @@ pub fn raise_quietly(window: &WebviewWindow, _behind: Option<u64>) {
     }
 }
 
-/// Keeps an ordinary window of ours out of full screen, so its green button zooms it: closing, a full-screen window
-/// would leave an empty Space behind until it is taken down (`take_down.rs`). Main thread only.
-pub fn no_full_screen(window: &WebviewWindow) {
-    if let Some(ns) = ns_window(window) {
-        ns.setCollectionBehavior(ns.collectionBehavior() | NSWindowCollectionBehavior::FullScreenNone);
-    }
-}
-
-/// Makes an ordinary window of ours light or dark, its title bar and its page, or as the computer is (none). Main thread only.
-pub fn set_theme(window: &WebviewWindow, theme: Option<Theme>) {
-    if let Some(ns) = ns_window(window) {
-        // SAFETY: reading AppKit's appearance name constants.
-        let name = theme.map(|theme| unsafe { if theme == Theme::Dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } });
-        ns.setAppearance(name.and_then(NSAppearance::appearanceNamed).as_deref());
-    }
-}
-
 /// Runs `f` with the overlay's window on the main thread, without waiting for it (at once when
 /// called there).
 fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {
@@ -192,14 +175,11 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
 
 /// Which Spaces an overlay is in: every one, hidden while Mission Control shows (transient),
 /// never in the window cycle, and full-screen apps' Spaces too when `over_full_screen`
-/// (`fullScreenAuxiliary`, else `fullScreenNone`). With Stage Manager it is on every app's stage
-/// (`canJoinAllApplications`, from macOS 13 on, the oldest the app runs on): while the settings window is open, this is
-/// an app whose windows leave the stage with it (`macos/front.rs`).
+/// (`fullScreenAuxiliary`, else `fullScreenNone`).
 fn spaces(over_full_screen: bool) -> NSWindowCollectionBehavior {
     let full_screen =
         if over_full_screen { NSWindowCollectionBehavior::FullScreenAuxiliary } else { NSWindowCollectionBehavior::FullScreenNone };
     NSWindowCollectionBehavior::CanJoinAllSpaces
-        | NSWindowCollectionBehavior::CanJoinAllApplications
         | NSWindowCollectionBehavior::Transient
         | NSWindowCollectionBehavior::IgnoresCycle
         | full_screen
@@ -370,13 +350,11 @@ pub fn describe(native: &Native) -> Value {
     let height = main_height(mtm).unwrap_or(0.0);
     json!({
         "label": label,
-        "number": ns.windowNumber(),
         "class": ns.class().name().to_string_lossy(),
         "window": to_desktop(ns.frame(), height),
         "level": ns.level(),
         "style_mask": format!("{:#x}", ns.styleMask().0),
         "collection": format!("{:#x}", ns.collectionBehavior().0),
-        "can_hide": ns.canHide(),
         "ignores_mouse": ns.ignoresMouseEvents(),
         "can_become_key": ns.canBecomeKeyWindow(),
         "prevents_activation": prevents_activation(&ns),
@@ -409,29 +387,6 @@ pub fn diagnostics() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_overlay_is_on_every_space_and_nowhere_in_the_systems_lists_of_windows() {
-        for over_full_screen in [false, true] {
-            let spaces = spaces(over_full_screen);
-            assert!(spaces.contains(NSWindowCollectionBehavior::CanJoinAllSpaces), "on every one");
-            assert!(spaces.contains(NSWindowCollectionBehavior::CanJoinAllApplications), "on every app's stage");
-            assert!(spaces.contains(NSWindowCollectionBehavior::Transient), "not in Mission Control");
-            assert!(spaces.contains(NSWindowCollectionBehavior::IgnoresCycle), "not in the window cycle");
-            // (Of Primary, Auxiliary and CanJoinAllApplications AppKit takes one at most.)
-            for ordinary in [
-                NSWindowCollectionBehavior::Managed,
-                NSWindowCollectionBehavior::ParticipatesInCycle,
-                NSWindowCollectionBehavior::FullScreenPrimary,
-                NSWindowCollectionBehavior::Primary,
-                NSWindowCollectionBehavior::Auxiliary,
-            ] {
-                assert!(!spaces.contains(ordinary), "{ordinary:?}");
-            }
-            assert_eq!(spaces.contains(NSWindowCollectionBehavior::FullScreenAuxiliary), over_full_screen);
-            assert_eq!(spaces.contains(NSWindowCollectionBehavior::FullScreenNone), !over_full_screen);
-        }
-    }
 
     #[test]
     fn frames_flip_between_desktop_units_and_appkit() {

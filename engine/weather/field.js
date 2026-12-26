@@ -133,13 +133,13 @@ function comesBack(field, heap, c, units, got) {
 // Whether some of it still is.
 export function moves({ heaps }) { for (const { busy } of heaps.values()) if (busy) return true; return false; }
 
-const eighths = units => Math.floor(8 * units + TINY);         // (what is as high as it can get is so but for the last digit)
+const quarters = units => Math.floor(4 * units + TINY);        // (what is as high as it can get is so but for the last digit)
 const isSeen = units => units > 0.01;                          // (less than that is nowhere to be seen, and a trace of what settles creeps on over bare columns for long)
 // (`calm`: nobody did that, it only lands, settles or melts.)
 function setHeight(heap, c, units, trod = heap.trod[c], calm = false) {
   if (!units) trod = 0;
   const { h, trod: pressed, show } = heap, was = h[c] + pressed[c], is = units + trod;
-  if ((!heap.dirty || (heap.waits && heap.calm && !calm)) && show[c] && (eighths(is) !== eighths(was) || isSeen(is) !== isSeen(was) || Math.round(trod * 8) !== Math.round(pressed[c] * 8))) { heap.dirty = heap.waits = true; heap.calm = calm; }   // (half a pixel of the page, or less; the last bit of it, too)
+  if ((!heap.dirty || (heap.waits && heap.calm && !calm)) && show[c] && (quarters(is) !== quarters(was) || isSeen(is) !== isSeen(was) || Math.round(trod * 8) !== Math.round(pressed[c] * 8))) { heap.dirty = heap.waits = true; heap.calm = calm; }   // (half of what one pixel of it is; the last bit of it, too)
   h[c] = units; pressed[c] = trod;
 }
 // It is only `units` high now, without its prints: they are flat before any of the rest goes.
@@ -624,13 +624,6 @@ function lumpsOff({ S, H, kind: { lumps: { most, wide }, windows: { least } } },
   return lumps;
 }
 
-// All that still lies on a window comes off at once: it was shaken so much that nobody could stand on it (runtime/shake.js). (One that
-// has just come back gets all of its own first.)
-export function shakenOff(field, owner) {
-  const heap = field.heaps.get(owner);
-  return heap && owner !== FLOOR && heap.goneAt == null && !heap.whole ? aim(field, lumpsOff(field, heap, 1), owner) : NOTHING;
-}
-
 // Where each one comes down: on the next edge below that shows there, never on the one it fell off (a window pulled down would catch its own).
 function aim(field, lumps, from = null) {
   for (const lump of lumps) for (const heap of field.heaps.values()) {
@@ -750,7 +743,7 @@ export function press(field, heap, x, units, more = 0) {
   const was = heap.trod[c], lies = heap.h[c] + was, stands = Math.min(units, lies * most);
   const goal = was < stands - TINY ? stands : Math.min(was + more, lies * (least + (much - least) * hash(heap.seed, Math.floor((heap.first + c) / wide), 6)));
   const trod = Math.min(goal, lies - keeps);
-  if (!(trod > was + TINY)) return false;
+  if (trod <= was + TINY) return false;
   setHeight(heap, c, lies - trod, trod);
   return true;
 }

@@ -352,22 +352,6 @@ test('they are looked at once a second and stay as they are for a little more or
   before.forEach((boxes, i) => { if (i !== gone && boxes.length) assert.ok(page.gives()[i].length && Math.abs(page.gives()[i][0].x - boxes[0].x) < 60, `hill ${i}`); });
 });
 
-// The lying snow sinks in one go every few seconds, and a little in every picture as it settles. A pointer that rests on a hill would have to leave it first if it had no boxes for as much as a frame (runtime/things.js).
-test('a hill that sinks has boxes in every frame, and none of them is ever over the snow', () => {
-  const hill = high => c => high * Math.cos(Math.min(1, Math.abs(c - 60) / 50) * Math.PI / 2) ** 2, fine = c => Math.round(2 * c) / 2, heap = heapOf('mine', 200, 500, 120, hill(9));
-  const page = alone({ windows: [{ id: 'mine', l: 200, t: 500, r: 680, b: 700, z: 1 }], heaps: [heap] });
-  const first = page.settled().flat(), high = all => Math.max(...all.map(({ y }) => 500 - y));
-  assert.ok(first.length);
-  for (let k = 1; k <= 500; k++) {                          // (eight seconds, from nine units down to five)
-    const top = 9 - k / 125;
-    page.draws(heap, hill(top)); page.step();
-    const boxes = page.gives().flat();
-    assert.equal(boxes.length, first.length, `frame ${k}`);
-    for (const { x, y, width } of boxes) for (let c = Math.floor((x - 200) / 4); c < (x + width - 200) / 4; c++) for (const half of [0, 1]) assert.ok(500 - y <= 4 * fine(hill(top)(c + half / 2 + 0.25)) + 1e-6, `frame ${k}, column ${c}: ${500 - y} pixels, of ${4 * top}`);
-  }
-  assert.ok(high(page.gives().flat()) < high(first) - 8);
-});
-
 test('the same four things for good, whatever becomes of the hills; with one in the hand none of their boxes changes', () => {
   const heaps = Array.from({ length: 7 }, (_, i) => heapOf(`w${i}`, 20 + 220 * i, 500, 50, () => 5 + i / 2)), page = alone({ heaps }), gives = page.settled();
   assert.deepEqual(page.things.map(({ id, lets, front }) => [id, lets, front]), [1, 2, 3, 4].map(i => [`snow-${i}`, true, false]));

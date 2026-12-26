@@ -1,13 +1,12 @@
 /* The menu's big picture in its frame (scene.html): what the companions walk on, and what is behind them. The menu gives it its own
    colors and how high the floor is (DRESS in scene.js); these are for as long as it hasn't. */
 html {
-  --stage: #E2ECF6; --cloud: transparent; --floor: #C6D3E1; --shelf: #C6D3E1; --floor-high: 18px;
+  --stage: #E2ECF6; --stage-squares: transparent; --floor: #C6D3E1; --shelf: #C6D3E1; --floor-high: 18px;
   --stage-window: #FFFFFF; --stage-window-bar: #D5DDE6; --stage-window-edge: 9px; --stage-text: #D5DDE6;
   height: 100%;
 }
-/* (clouds of whole pixels, the same as the menu has under this frame: CLOUDS in ui/menu/css/look.js) */
-body { position: relative; height: 100%; margin: 0; overflow: hidden; background: linear-gradient(90deg, transparent calc(46% + 24px), var(--cloud) 0 calc(46% + 64px), transparent 0) 0 32px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(46% + 8px), var(--cloud) 0 calc(46% + 88px), transparent 0) 0 40px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(46% + 0px), var(--cloud) 0 calc(46% + 112px), transparent 0) 0 48px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(82% + 16px), var(--cloud) 0 calc(82% + 40px), transparent 0) 0 56px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(82% + 8px), var(--cloud) 0 calc(82% + 72px), transparent 0) 0 64px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(82% + 0px), var(--cloud) 0 calc(82% + 80px), transparent 0) 0 72px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(24% + 8px), var(--cloud) 0 calc(24% + 32px), transparent 0) 0 104px / 100% 8px no-repeat, linear-gradient(90deg, transparent calc(24% + 0px), var(--cloud) 0 calc(24% + 56px), transparent 0) 0 112px / 100% 8px no-repeat, var(--stage); }
-/* (behind a sky that darkens all of it there are none) */
+body { position: relative; height: 100%; margin: 0; overflow: hidden; background: conic-gradient(var(--stage-squares) 25%, transparent 0 50%, var(--stage-squares) 0 75%, transparent 0) 0 0 / 48px 48px var(--stage); }
+/* (behind a sky that darkens all of it there are no squares) */
 [data-sky] body { background: var(--stage); }
 #floor { position: absolute; left: 0; right: 0; bottom: 0; background: var(--floor); }
 #scenery > div { position: absolute; }

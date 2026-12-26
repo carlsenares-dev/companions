@@ -385,9 +385,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null }, favorGod =
   const D = { fighters: [gA.me, gB.me], hits: 0, area, ledges: ledges || discoverLedges, raw: new Map([[gA.me, gA], [gB.me, gB]]),
     over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
   D.live = () => !D.over && isCurrent(gA) && isCurrent(gB);
-  const apart = keeper(gA.me, gB.me, { free: () => !isCurrent(gA) || !isCurrent(gB) || [...D.f.values()].some(f => f.heldBy), weigh: weightOf, room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) });
-  // (In every frame, right before they're drawn. Where their feet are then stays known, for the one that's left when the other goes: ending.)
-  D.apart = now => { apart(now); if (D.live()) for (const f of D.f.values()) f.feet = f.me.alpha >= 0.5 ? f.me.y - f.me.jump : Infinity; };
+  D.apart = keeper(gA.me, gB.me, { free: () => !isCurrent(gA) || !isCurrent(gB) || [...D.f.values()].some(f => f.heldBy), weigh: weightOf, room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) });
   const answersAsGod = me => me.design.fight?.god || me.design.fight?.godmode;
   D.f = new Map(D.fighters.map(theirs((me, i) => {
     const stats = me.design.fight || {}, quick = clamp(1.25 - 0.4 * (weightOf(me) - 0.6), 0.65, 1.3) * (floats(me) ? 1.1 : 1);
@@ -587,8 +585,7 @@ async function perform(D, me, name, move, keep = false) {
   run.catch(() => {});                                                     // (an error waits for `await run` below)
   while (!done) {
     await new Promise(r => frame(r));
-    if (!D.live()) break;                                                  // (the move ends by itself now; and closing, there is no next frame)
-    if (done || act.cut || usingUltra(D, me)) continue;
+    if (done || act.cut || !D.live() || usingUltra(D, me)) continue;
     // (The blow that decided it has landed: what's left of that attack is broken off, unless it still has hold of the other.)
     if (D.decided && clockNow() - D.decided > 600 && ![...D.f.values()].some(q => q.heldBy) && f.hp > 0 && f.attack?.connected) act.cut = true;
     // (One that never ends, whatever it waits for: the duel goes on without it.)
@@ -1599,7 +1596,7 @@ async function clashOfGods(D) {
       })().catch(failed),
     );
     crash.open();
-    await both(all((me, g) => thrownBack(D, g, winner && me !== winner)), animate(1500, fighterOf(D, A).g, crash.rain));
+    await both(all((me, g) => thrownBack(D, g, at, winner && me !== winner)), animate(1500, fighterOf(D, A).g, crash.rain));
     await all((me, g) => (winner ? me === winner ? honored(D, g) : kneels(D, g) : bows(D, g)));
   } finally { props.delete(crash); }
   return D.live();
@@ -1614,8 +1611,8 @@ async function stepsBack(D, g) {
 
 // Thrown back in a high arc, once round, from wherever it was; down on its feet, and a long slide. Then it gets its breath. (hard: the one who
 // has the worst of it flies further, and sways.)
-async function thrownBack(D, g, hard) {
-  const me = g.me, s = me.s, S = env.S, away = Math.sign(me.x - foeOf(D, me).x) || (me === D.fighters[0] ? -1 : 1);
+async function thrownBack(D, g, at, hard) {
+  const me = g.me, s = me.s, S = env.S, away = Math.sign(me.x - at.x) || -Math.sign(foeOf(D, me).x - at.x) || 1;
   if (!me.anchor) await drop(D, g);
   const far = (hard ? 46 : 30) * S, high = (hard ? 17 : 12) * s, j0 = me.jump;
   let done = 0;
@@ -1828,7 +1825,6 @@ async function ending(g, D) {
   if (me === R.loser && fighterOf(D, me).down) { await helpedUp(g, D); return; }
   clearProps(me);
   Object.assign(me, { tint: null, rot: 0, rotAround: 'feet', jump: 0, bob: 0, sink: 0, chute: 0, moving: false });
-  if (R.off && me.alpha >= 0.5 && fighterOf(D, me).feet < me.y) me.y = fighterOf(D, me).feet;      // (the other one went while it was up in the air: it comes down from there)
   if (me === R.loser && R.ko) { await beaten(g, D, R.winner); return; }
   if (me.alpha < 0.5) popBack(me, null, D);
   else if (!standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }

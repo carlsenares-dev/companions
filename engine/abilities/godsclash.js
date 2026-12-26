@@ -13,11 +13,10 @@ import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, tick, hash, easeOut, easeInOut } from '../core.js';
 import { floorY } from '../world.js';
 import { props } from '../stage.js';
-import { sprite, square } from '../pixels.js';
-import { inkAt } from '../ink.js';
+import { sprite } from '../pixels.js';
 import { hexToRgb } from '../color.js';
 import * as fx from '../particles.js';
-import { designOf, itemPx, drawTurned } from './weapons.js';
+import { itemPx, drawTurned } from './weapons.js';
 
 // ---------- the point between them ----------
 // Everything an attack reads of a target, for one that isn't anybody. (No other field: tools/gods-clash.test.mjs.)
@@ -54,7 +53,7 @@ function crashOf(at, A, B, looks, wins) {
   const canvas = document.createElement('canvas');
   canvas.width = cols; canvas.height = rows;
   const ctx = canvas.getContext('2d'), image = ctx.createImageData(cols, rows), dots = new Uint32Array(image.data.buffer);
-  const left = A.x < at.x || (A.x === at.x && B.x >= at.x) ? A : B, own = [left, left === A ? B : A].map(me => looks.get(me).colors.map(c => dot(c)));
+  const left = A.x < at.x || (A.x === at.x && B.x > at.x) ? A : B, own = [left, left === A ? B : A].map(me => looks.get(me).colors.map(c => dot(c)));
   const gold = GOLD.map(c => dot(c)), bow = RAINBOW.map(c => dot(c)), mid = [at.x / u, at.y / u];
   // How far each square is from the middle, in which direction, and how rough it is there: worked out once.
   const far = new Float32Array(n), way = new Uint8Array(n), rough = new Float32Array(n);
@@ -153,18 +152,15 @@ function sparksOff(at, A, B, looks) {
 // `k`: how far down it is (0 to 1), which the weapon comes down with.
 const LEANS = 0.2;                          // how far it leans, down there (radians)
 function kneeOf(me, toward, weapon) {
-  const s = me.s, side = me.view === 'side', { body } = designOf(me), { legs } = body, own = side && legs?.sideArt, drawn = own || legs?.art, art = drawn && !Array.isArray(drawn[0]) ? drawn : null, wide = art ? art[0].length : 1;
-  const leg = legs?.style === 'none' ? [] : [0, 1].flatMap(r => Array.from({ length: wide }, (_, c) => {
-    const row = Math.min(r, (art?.length ?? 1) - 1);
-    return square(toward < 0 ? wide - 1 - c : c, r, art ? `@${art[row][c]}` : '@body', art ? inkAt(body, own ? 'legSide' : 'leg', c, row) : undefined);
-  })).filter(([, , tag]) => tag !== '@.');
-  const half = me.shapes[side ? 'side' : 'normal'].bw / 2, lift = side ? 0 : half * Math.sin(LEANS);
+  const s = me.s, { legs } = me.design.body, art = legs?.art && !Array.isArray(legs.art[0]) ? legs.art : null, wide = art ? art[0].length : 1;
+  const leg = [0, 1].flatMap(r => Array.from({ length: wide }, (_, c) => [toward < 0 ? wide - 1 - c : c, r, art ? `@${art[Math.min(r, art.length - 1)][c]}` : '@body'])).filter(([, , tag]) => tag !== '@.');
+  const side = me.view === 'side', half = me.shapes[side ? 'side' : 'normal'].bw / 2, lift = side ? 0 : half * Math.sin(LEANS);
   const item = weapon ? itemPx(me, weapon) : [], low = Math.max(0, ...item.map(([, r]) => r));
   const knee = { kind: 'knee', owner: me, alpha: 1, k: 0, weapon: item.length > 0, leans: LEANS, lift,
     get hand() { return { x: me.x + toward * (half + 3) * s, y: me.y - (low - 1) * s }; },
     draw(now) {
       if (knee.k > 0 && item.length) drawTurned(item, knee.hand.x, knee.hand.y - 5 * s * (1 - knee.k), s, 0, me.look, now);
-      if (knee.k > 0 && !side && leg.length) for (const at of [1.5, 3.5]) drawTurned([[0, 0, '@body'], [0, 1, '@body'], [0, 2, '@body']], me.x - toward * (half - at) * s, me.y - 2.5 * s, s, 0, me.look, now);
+      if (knee.k > 0 && !side) for (const at of [1.5, 3.5]) drawTurned([[0, 0, '@body'], [0, 1, '@body'], [0, 2, '@body']], me.x - toward * (half - at) * s, me.y - 2.5 * s, s, 0, me.look, now);
     },
     drawFront(now) { if (knee.k > 0.5 && side) drawTurned(leg, me.x + toward * (half - 1) * s - (wide / 2 - 0.5) * s, me.y - 1.5 * s, s, 0, me.look, now); },
   };
@@ -178,8 +174,7 @@ function gloryOf(me) {
   const canvas = document.createElement('canvas'), cols = 2 * GLORY + 1, rows = GLORY + 12, mid = GLORY, base = GLORY + 1;
   canvas.width = cols; canvas.height = rows;
   const ctx = canvas.getContext('2d'), image = ctx.createImageData(cols, rows), dots = new Uint32Array(image.data.buffer);
-  // (A glow, brightest around it and thinner further out, the rays a little brighter in it: so it stands out before them on any background.)
-  const rays = [235, 160, 100, 50].map(v => dot(GOLD[2], v)), between = [200, 120, 65, 28].map(v => dot(GOLD[3], v)), bow = RAINBOW.map(c => dot(c)), tall = Math.round((me.shapes.normal.bh + me.shapes.normal.leg) / 2);
+  const gold = GOLD.map(c => dot(c)), bow = RAINBOW.map(c => dot(c)), tall = Math.round((me.shapes.normal.bh + me.shapes.normal.leg) / 2);
   const glory = { kind: 'glory', owner: me, alpha: 1, k: 0, draw(now) {
     if (glory.k <= 0) return;
     const s = me.s, R = (GLORY - 0.5) * easeOut(glory.k), foot = base + Math.min(tall, rows - base - 1), turn = now / 2600;
@@ -188,7 +183,8 @@ function gloryOf(me) {
       const dx = c - mid, dy = r - base, d = Math.hypot(dx, dy);
       if (d > R || r >= foot) continue;
       if (d > R - 6) { dots[i] = bow[clamp(Math.floor(R - d), 0, 5)]; continue; }
-      dots[i] = ((Math.atan2(dy, dx) / (2 * Math.PI) + 1 + turn) * 14 % 1 < 0.5 ? rays : between)[clamp(Math.floor((d - 7) / 4), 0, 3)];
+      const a = (Math.atan2(dy, dx) / (2 * Math.PI) + 1 + turn) * 14 % 1;
+      if (a < 0.5) dots[i] = gold[a < 0.12 || a > 0.38 ? 2 : d < 12 ? 0 : 1];
     }
     ctx.putImageData(image, 0, 0);
     const to = env.ctx;

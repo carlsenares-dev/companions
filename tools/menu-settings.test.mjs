@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { createHistory } = await import('../ui/menu/history.js'), { createChanges } = await import('../ui/menu/changes.js'), { createKnown } = await import('../ui/menu/known.js');
 const { settings } = await import('../ui/menu/pages/settings.js'), { clicks, clicksSay } = await import('../ui/menu/pages/clicks.js'), { hostRows, versionRow } = await import('../ui/menu/host-rows.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { LANGUAGES, setLanguage } = await import('../engine/i18n.js');
-const { LOOK, readLook } = await import('../ui/theme.js'), { SOURCE_URL } = await import('../ui/source-code.js'), { STRINGS } = await import('../ui/strings.js');
+const { readLook } = await import('../ui/theme.js'), { SOURCE_URL } = await import('../ui/source-code.js'), { STRINGS } = await import('../ui/strings.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const IDS = read('companions/index.json'), DESIGNS = Object.fromEntries(IDS.map(id => [id, read(`companions/${id}/design.json`)])), MINE = 'my-000000000001';
@@ -48,7 +48,7 @@ test('a host that has nothing to set: the app and where its code is, no empty gr
   for (const rows of [{}, { app: () => [], computer: () => [], walk: () => [], about: () => [] }]) {
     const { groups, keys } = begin({ rows, opens: null });
     assert.deepEqual(groups(), ['App', 'About']);
-    assert.deepEqual(keys(), ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'source']);
+    assert.deepEqual(keys(), ['language', 'look:theme', 'look:density', 'look:moves', 'look:dots', 'source']);
   }
   assert.equal(wrong.mock.callCount(), 0, 'and nothing went wrong there');
 });
@@ -76,33 +76,6 @@ test('light, dark, or as the computer has it; what an older menu saved about col
   assert.deepEqual([store.get('panel.theme'), store.get('panel.colors')], ['dark', 'blue']);
   await does.undo();
   assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Look']);
-});
-
-test('the color: five names with a little of each beside them; what is picked is kept, and Undo and Redo go through it', async () => {
-  const { menu, choose, on, store, does, at } = begin({ saved: { 'panel.theme': 'dark' } }), items = menu('look:color'), patches = items.map(item => item.children[2].children[0].props);
-  assert.deepEqual(items.map(item => textOf(item.children[1])), ['Sky', 'Lilac', 'Mint', 'Rose', 'Peach']);
-  assert.deepEqual(patches.map(props => props['data-color']), LOOK.color);
-  assert.ok(patches.every(props => props.class.split(' ').includes('companions-look') && props['data-theme'] === 'dark'), 'each has its own look, as light or dark as the menu');
-  assert.equal(on('look:color')['aria-label'], 'Color: Sky');
-  choose('look:color', 'Sky');
-  assert.equal(store.has('panel.color'), false, 'nothing is written for whoever has only looked');
-  choose('look:color', 'Mint');
-  assert.deepEqual([store.get('panel.color'), does.look.color, on('look:color')['aria-label']], ['mint', 'mint', 'Color: Mint']);
-  choose('look:color', 'Rose');
-  await does.undo();
-  assert.deepEqual([does.look.color, at.said.at(-1)], ['mint', 'Undone: Color']);
-  await does.redo();
-  assert.deepEqual([does.look.color, store.get('panel.color'), at.said.at(-1)], ['rose', 'rose', 'Redone: Color']);
-  await does.undo(); await does.undo();
-  assert.deepEqual([does.look.color, does.look.theme], ['sky', 'dark'], 'and the look beside it stays');
-});
-
-test('a color that is saved is there again; one that doesn’t exist is the first, and stays as it was saved', () => {
-  for (const color of LOOK.color) assert.equal(begin({ saved: { 'panel.color': color } }).does.look.color, color);
-  for (const saved of ['stone', 'Mint', '', 'constructor', '["mint"]']) {
-    const { does, on, store, menu } = begin({ saved: { 'panel.color': saved } });
-    assert.deepEqual([does.look.color, on('look:color')['aria-label'], menu('look:color').length, store.get('panel.color')], ['sky', 'Color: Sky', 5, saved]);
-  }
 });
 
 test('how the menu shows things: each is saved, and goes back alone', async () => {
