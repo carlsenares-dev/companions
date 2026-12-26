@@ -65,9 +65,10 @@ async function openEditor(browser, base) {
   const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const me = {
     ...page, run, until, one, on, size, mouse, pause,
-    // The preview, with the settings menu as large as the window (tools/check-menu.mjs has it like that, too). What it kept is still there.
+    // The preview, with the settings menu there was before (its buttons are pressed here) as large as the window (tools/check-menu.mjs has
+    // it like that, too). What it kept is still there.
     async menu() {
-      await page.send('Page.navigate', { url: `${base}/preview/index.html?lang=en` });
+      await page.send('Page.navigate', { url: `${base}/preview/index.html?lang=en&menu=old` });
       await until('window.__companion?.panel && document.querySelector(".companion-settings .list")', 'the menu');
       await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }'; document.head.append(style); })()`);
     },

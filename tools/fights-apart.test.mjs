@@ -191,3 +191,37 @@ test('where there is hardly room for two, neither is pushed over the edge, and t
   }
   assert.equal(fights, 15);
 });
+
+// (An app's window is read anew whenever something in it changes, and its lines can have other names and other ends then: runtime/README.md,
+// "When its ground goes away". Whoever is on one keeps the old name while the duel goes on, and the place where that one began.)
+test('a line with another name in the middle of a duel is as long as it is now: nobody backs off past where it begins or ends', async () => {
+  let fights = 0;
+  const line = (name, x1, x2) => ({ id: `app:${name}`, ownerId: 'app', kind: 'edge', x1, x2, y: 450 }), app = { id: 'app', l: 300, r: 1600, t: 200, b: 900, z: 1 };
+  for (const right of [false, true]) for (const [a, b] of [['snowman', 'clawd'], ['frog', 'bit'], ['android', 'duck']]) {
+    const world = await live([a, b], { surfaces: [line('old', 400, 1500)], occluders: [app], width: 1900, height: 1500, size: 5, seed: `named ${a} ${right}`, options: { gatherings: 'never' } });
+    try {
+      world.place(a, 'app:old', right ? 1150 : 750); world.place(b, 'app:old', 950);
+      await world.play(200);
+      const [A, B] = [a, b].map(world.me), t0 = world.now;
+      let D = null, end = null, fell = null;
+      world.runtime.commands.startDuel(A, B);
+      await world.until(() => {
+        D ??= duelOn();
+        // One that shoots, backing off to its end of the line: that is right behind it now.
+        if (end === null && duelOn() && world.now > D.start && D.f.get(A).doing === 'measures' && A.anchor && !A.moving) {
+          end = Math.round(A.x) + (right ? 5 : -5);
+          world.screen.surfaces = [right ? line('new', 400, end) : line('new', end, 1500)];
+        }
+        // (Whoever falls has another run at once, and the duel is over with that.)
+        if (D?.result?.off) { const low = A.y > B.y ? A : B; fell ??= `${low.design.id} falls at ${Math.round(low.x)}, ${Math.round(world.now - D.start)} ms into the duel`; }
+        return world.now - t0 > 1500 && A.idle && B.idle;
+      }, 90000);
+      assert.ok(end !== null, `${a} and ${b}: the line never got another name`);
+      assert.equal(fell, null, `${a} and ${b}, the line ${right ? 'ends' : 'begins'} at ${end} now`);
+      assert.ok(D.result, `${a} and ${b}: it was never decided`);
+      assert.deepEqual(world.errors.map(String), []);
+      fights++;
+    } finally { await world.close(); }
+  }
+  assert.equal(fights, 6);
+});

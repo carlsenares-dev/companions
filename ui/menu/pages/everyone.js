@@ -35,8 +35,8 @@ function general(does) {
     hostRows(does, does.host.settings.size),
     line(t('moves.activity'), value(does, { focus: 'level', label: t('moves.activity'), now: activity, options: SCREEN_LEVELS.map(key => [key, levelName(key), t(`moves.level.${key}`)]),
       pick: key => does.setAll({ activity: key }, t('moves.activity')) })),
-    line(named(t('everyone.together'), t('everyone.togetherIs')), value(does, { focus: 'together', label: t('everyone.together'), now: gatherings, options: Object.entries(often).map(([key, name]) => [key, name()]),
-      pick: key => does.setAll({ gatherings: key }, t('everyone.together')) }), { key: 'together' }));
+    does.has.together ? line(named(t('everyone.together'), t('everyone.togetherIs')), value(does, { focus: 'together', label: t('everyone.together'), now: gatherings, options: Object.entries(often).map(([key, name]) => [key, name()]),
+      pick: key => does.setAll({ gatherings: key }, t('everyone.together')) }), { key: 'together' }) : null);
 }
 const named = (name, says, title = null) => h('span', { class: 'name', key: 'name', title }, name, says ? h('small', {}, says) : null);
 
