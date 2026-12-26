@@ -8,24 +8,22 @@
     "kind": "art",
     "art": [
       "..K.....K..",
-      "..KK...KK..",
-      "..KYK.KYK..",
-      "..KGK.KGK..",
-      "..KKKKKKK..",
-      ".KllKKKllK.",
-      ".KKKKkKKKK.",
-      "..KKkmkKK..",
-      ".BBKkmkKBB.",
-      ".GGBknkBGG.",
-      "...YGYGY...",
-      ".YTBRBRBTY.",
-      "...jJGJj...",
+      ".KYK...KYK.",
+      ".KGK...KGK.",
+      ".KKKKKKKKK.",
+      ".KKKKKKKKK.",
+      ".KKKkkkKKK.",
+      ".GBKkkkKBG.",
+      ".BGdknkdGB.",
+      ".YGGYYYGGY.",
+      "..TBRBRBT..",
+      "..jJGJGJj..",
+      "..WWwGwWW..",
       "..wWwGwWw.."
     ],
     "palette": {
       "K": "#25232C",
-      "k": "#4A4759",
-      "m": "#6A667C",
+      "k": "#3D3A48",
       "d": "#16141B",
       "n": "#0B0A0E",
       "G": "#F2C14E",
@@ -43,92 +41,91 @@
       "C": "#C98E2E",
       "Z": "#7A5416",
       "L": "#FFE79A",
-      "l": "#F2C14E",
       "J": "#25232C",
       "j": "#16141B"
     },
     "main": "K",
-    "paint": ["K", "k", "m", "d", "n", "J", "j"],
+    "paint": ["K", "k", "d", "n", "J", "j"],
     "tones": {
       "K": 0,
       "k": 0.1,
-      "m": 0.22,
       "d": -0.08,
       "n": -0.15,
       "J": 0,
       "j": -0.08
     },
     "eyes": {
-      "style": "block",
-      "at": [[2, 6], [7, 6]],
+      "style": "bead",
+      "at": [[2, 4], [7, 4]],
+      "w": 2,
+      "h": 2,
       "white": "#FFF6DD",
-      "iris": "#E39A2B",
+      "iris": "#F2B640",
       "lid": "@K"
     },
     "arms": {
       "style": "block",
-      "row": 11,
-      "at": 1,
-      "width": 1,
-      "length": 4,
+      "row": 9,
+      "at": 2,
+      "width": 2,
+      "length": 3,
       "sleeve": 1,
       "color": "#25232C",
       "hand": "#25232C",
-      "art": ["J", "G", "J", "J"],
-      "sideArt": ["J", "G", "J", "J", "J", "J"],
-      "side": { "row": 12, "length": 6, "rest": "forward" },
+      "art": [
+        "Jj",
+        "GG",
+        "JJ"
+      ],
       "grip": "was",
       "wrist": -1.5708,
-      "upright": true
+      "upright": true,
+      "wristSide": -0.8
     },
     "legs": {
       "style": "block",
       "cols": [3, 6],
       "width": 2,
-      "length": 3,
+      "length": 2,
       "art": [
-        "Jj",
         "Jj",
         "Gg"
       ]
     },
-    "head": { "cols": [2, 8], "top": 4 },
+    "head": { "cols": [2, 8], "top": 3 },
     "side": {
       "art": [
-        "...K.......",
-        "...KK......",
-        "...KYK.....",
-        "...KGKK....",
-        "..BKKLKKk..",
-        "..GKKKKkkkk",
-        "..BdKKKkkkn",
-        "..GBdKKd...",
-        "..BGdKK....",
-        "..GBdKK....",
-        "...YGYGY...",
-        "...BTBRB...",
-        "...jJGJ....",
-        "...wWwWG..."
+        "....K.......",
+        "...KYK......",
+        "...KGKK.....",
+        "..KKKKKKKK..",
+        "..GKKKKKKKK.",
+        "..BKKKKKKKKK",
+        "..GBKKKkkkkn",
+        "..BGdKKkkkd.",
+        "..YGGYYGY...",
+        "...BTBRBT...",
+        "...jJGJGJ...",
+        "...WwWwGW...",
+        "...wWwWGw..."
       ],
-      "eyes": [[6, 4]],
+      "eyes": [[8, 4]],
       "eye": { "w": 1 },
-      "legs": [4, 5],
-      "armCol": 6,
-      "back": { "col": 3, "rows": [10, 13] },
-      "head": { "cols": [3, 7], "top": 4 },
-      "nose": [10, 6],
+      "legs": [5, 5],
+      "armCol": 8,
+      "back": { "col": 3, "rows": [8, 12] },
+      "head": { "cols": [3, 9], "top": 3 },
+      "nose": [11, 6],
       "variants": {
         "shrine": {
           "art": [
-            "..........K......",
-            "..........KK.....",
-            "..........KYK....",
-            "..........KGKK...",
-            ".........BKKLKk..",
-            ".........GKKKkkkn",
-            ".........BdKKdd..",
-            ".kKk.....GBKK....",
-            "KKKKKKkKKKBKK....",
+            "............K....",
+            "...........KYK...",
+            "...........KGK...",
+            "..........KKKKK..",
+            "..........GKKKKK.",
+            ".kK.......BKKkkkn",
+            "KKKKKkKKKKGKKkk..",
             "KKKKKKKKKKKKKK...",
             "KdKKdKKKKKKKdKKKK",
             "YYYYYYYYYYYYYYYYY",
@@ -136,7 +133,7 @@
             "gGGGGGGGGGGGGGGGg",
             ".gg...........gg."
           ],
-          "eyes": [[13, 4]],
+          "eyes": [[13, 3]],
           "arms": false
         }
       }
@@ -151,16 +148,15 @@
         "G...",
         "g...",
         "G...",
-        "G...",
         "g...",
-        "G...",
         "G...",
         "g...",
         "G...",
         "GG..",
-        "G.G."
+        "G.G.",
+        "g.g."
       ],
-      "grip": [-1, 11],
+      "grip": [0, 9],
       "front": true
     }
   },
@@ -175,15 +171,14 @@
   "outfits": ["head"],
   "skins": {
     "gold": {
-      "colors": { "L": "#2B5FC4", "l": "#2B5FC4", "G": "#FFF0A0", "g": "#D9A020", "Y": "#FFFFFF" },
-      "eyes": { "white": "#F4F4F4", "iris": "#16234A" }
+      "colors": { "L": "#2B5FC4", "G": "#FFF0A0", "g": "#D9A020", "Y": "#FFFFFF" },
+      "eyes": { "white": "#16234A", "iris": "#F4F4F4" }
     },
     "statue": {
       "label": "Tomb statue",
       "colors": {
         "K": "#1A191F",
         "k": "#34323D",
-        "m": "#4E4B5B",
         "W": "#F2C14E",
         "w": "#C9962F",
         "B": "#1A191F",
@@ -193,7 +188,7 @@
         "J": "#1A191F",
         "j": "#0E0D12"
       },
-      "eyes": { "white": "#FFFFFF", "iris": "#141217" },
+      "eyes": { "white": "#141217", "iris": "#FFFFFF" },
       "body": {
         "aura": [
           {
@@ -222,7 +217,6 @@
       "colors": {
         "K": "#1E2F6B",
         "k": "#2F4A9C",
-        "m": "#4A69C4",
         "d": "#141F4A",
         "n": "#0C1330",
         "J": "#1E2F6B",
@@ -233,7 +227,7 @@
         "T": "#FFE79A",
         "R": "#F2C14E"
       },
-      "eyes": { "white": "#FFF6DD", "iris": "#E39A2B" },
+      "eyes": { "white": "#FFF6DD", "iris": "#F2C14E" },
       "body": {
         "aura": [
           {
@@ -256,7 +250,7 @@
     "black": { "off": true }
   },
   "evil": {
-    "eyes": { "white": "#FF3B1F", "iris": "#FFB04A" },
-    "colors": { "L": "#FF3B1F", "l": "#C2280E", "T": "#C2280E" }
+    "eyes": { "white": "#FFE2B0", "iris": "#FF2E14" },
+    "colors": { "L": "#FF3B1F", "T": "#C2280E" }
   }
 }
