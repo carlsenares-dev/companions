@@ -77,7 +77,7 @@ await part('the snow', async () => {
 await part('nobody there', async () => {
   me.runtime.setOptions({ companions: [] }); await pause(80);
   const locked = me.all('.body [aria-disabled="true"]').map(node => node.dataset.focus);
-  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.now', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
+  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.stop', 'weather.now', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
   me.runtime.setOptions({ weather: { kind: 'off' }, events: {} });
   me.close();
 });
@@ -101,7 +101,7 @@ await part('every size', async () => {
       for (const line of page.querySelectorAll('.body .line')) { const [a, b] = [...line.children].map(node => box(node)); if (a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.line}, its name and what is set lie over each other`); }
     };
     look('in English');
-    if (box(me.on('weather.now'))[1] + box(me.on('weather.now'))[3] > height) wrong.push('what More opens is out of sight');
+    if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
       const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));

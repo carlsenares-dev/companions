@@ -16,7 +16,7 @@ const { weatherSection } = await import('../ui/weather-card.js'), { STRINGS } = 
 
 // The card as it is with these options: { words, find(key), asked: what the runtime was asked for }.
 function card({ kind = 'off', often = 'sometimes', piles = 'slowly', balls = true, bottom = false, companions = ['bit'], alive = true, started = 0, more = 0 } = {}) {
-  const asked = [], runtime = { getOptions: () => ({ weather: { kind, often, piles, balls, bottom, started, more }, companions, alive }), setOptions: change => asked.push(change), commands: { startShower: () => asked.push('shower'), moreSnow: () => asked.push('more') } };
+  const asked = [], runtime = { getOptions: () => ({ weather: { kind, often, piles, balls, bottom, started, more }, companions, alive }), setOptions: change => asked.push(change), commands: { startShower: () => asked.push('shower'), moreSnow: () => asked.push('more'), stopSnow: () => asked.push('stop') } };
   const parts = weatherSection({ runtime }).build().filter(Boolean);
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   const all = parts.flatMap(part => [...nodes(part)]);
@@ -40,8 +40,9 @@ test('on, it asks for one thing at a time and leaves the others as they are', ()
   const { find, words, asked } = card({ kind: 'snow', often: 'rarely' });
   assert.equal(find('weather.often:rarely').attributes['aria-checked'], 'true');
   assert.ok(words.includes(STRINGS['weather.rarelyIs']));
-  for (const key of ['weather.often:often', 'weather.now', 'weather.more', 'weather']) find(key).click();
-  assert.deepEqual(asked, [{ weather: { often: 'often' } }, 'shower', 'more', { weather: { kind: 'off' } }]);
+  assert.equal(find('weather.stop').attributes.title, STRINGS['weather.stopAbout']);
+  for (const key of ['weather.often:often', 'weather.now', 'weather.more', 'weather.stop', 'weather']) find(key).click();
+  assert.deepEqual(asked, [{ weather: { often: 'often' } }, 'shower', 'more', 'stop', { weather: { kind: 'off' } }]);
 });
 
 test('how fast it piles up is a choice of its own, and says how long deep snow takes', () => {
@@ -65,24 +66,23 @@ test('while it snows now and then, the snowballs have a switch of their own', ()
 });
 
 test('more snow now: says what it brings and how a ball is made of thin snow, that only while there are snowballs; and nothing about the bottom of the screen', () => {
-  const rub = STRINGS['weather.rub'], brings = STRINGS['weather.moreAbout'], full = STRINGS['weather.full'];
+  const rub = STRINGS['weather.rub'], brings = STRINGS['weather.moreAbout'];
   for (const bottom of [true, false]) for (const balls of [true, false]) {
     const { find, words } = card({ kind: 'snow', bottom, balls }), its = find('weather.more');
     assert.equal(its.textContent, STRINGS['weather.more']);
-    assert.deepEqual([words.includes(brings), words.includes(rub), words.includes(full), 'aria-disabled' in its.attributes], [true, balls, false, false]);
+    assert.deepEqual([words.includes(brings), words.includes(rub), 'aria-disabled' in its.attributes], [true, balls, false]);
   }
-  assert.ok(![rub, brings, full].some(text => /bottom|taskbar|dock/i.test(text)));
+  assert.ok(![rub, brings].some(text => /bottom|taskbar|dock/i.test(text)));
   assert.equal(card().find('weather.more'), undefined, 'none while it is off');
 });
 
-test('with as much as there is for one shower the button says so, and is ready again for the next one', () => {
-  const words = STRINGS['weather.full'], of = (ago, more) => card({ kind: 'snow', started: Date.now() - ago, more });
-  for (const [ago, more, full] of [[30000, 7, false], [30000, 8, true], [239000, 8, true], [241000, 8, false], [3600000, 8, false]]) {
-    const it = of(ago, more), its = it.find('weather.more');
-    assert.deepEqual([its.attributes['aria-disabled'] === 'true', it.words.includes(words), it.words.includes(STRINGS['weather.moreAbout'])], [full, full, !full], `${more} of them, ${ago / 1000} s ago`);
-    // (Pressed later on the same card, it asks all the same: by then there may be more to be had.)
+test('however often somebody asked for more, there is more: the button is locked only while nobody is there', () => {
+  for (const [ago, more] of [[30000, 7], [30000, 8], [239000, 8], [30000, 9], [30000, 5000], [241000, 8], [3600000, 8]]) {
+    const it = card({ kind: 'snow', started: Date.now() - ago, more }), its = it.find('weather.more');
+    assert.deepEqual(['aria-disabled' in its.attributes, 'disabled' in its.attributes, it.words.includes(STRINGS['weather.moreAbout'])], [false, false, true], `${more} of them, ${ago / 1000} s ago`);
     its.click(); assert.deepEqual(it.asked, ['more']);
   }
+  for (const nobody of [{ companions: [] }, { alive: false }]) assert.ok('disabled' in card({ kind: 'snow', ...nobody }).find('weather.more').attributes);
 });
 
 test('so does the snow at the bottom of the screen', () => {

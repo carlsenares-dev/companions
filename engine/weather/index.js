@@ -1,5 +1,5 @@
 // The weather on this page: what a host's `weather` loads (runtime/README.md, Weather). It ties together when it snows (showers.js), the snow
-// that lies (field.js, heaps.js) and is trodden on (prints.js) or lies on whoever keeps still (caps.js), the snowmen in it (snowman.js, building.js) and who keeps them company (company.js), what falls off a window (clumps.js), also on somebody (bury.js), the flakes (flakes.js; heavier.js: a big snowfall's) and
+// that lies (field.js, heaps.js) and is trodden on (prints.js) or lies on whoever keeps still (caps.js), the snowmen in it (snowman.js, building.js), what falls off a window (clumps.js), also on somebody (bury.js), the flakes (flakes.js; heavier.js: a big snowfall's) and
 // the snowball for the person (ball.js, offers.js, and the ones they make themselves, press.js and rub.js; only where the host has `things` that can be grabbed) with what it does to whom it hits (hits.js), who may throw
 // one back (throwback.js), what they throw at the pointer (teasing.js) and at each other (throws.js), and tells the companions of it through `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on
 // the ones that come anyway.
@@ -7,7 +7,6 @@ import { easeInOut, env, hash, isCurrent, lerp, pick } from '../core.js';
 import { can } from '../catalog.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
-import { sincePress } from '../pointer.js';
 import { idleIsHeld } from '../companion.js';
 import { keepsStill } from '../activity.js';
 import * as world from '../world.js';
@@ -41,7 +40,6 @@ import { createSnowmen } from './snowman.js';
 import { createStacks } from './stacks.js';
 import { createGaze } from './gaze.js';
 import { createBuilding } from './building.js';
-import { createCompany } from './company.js';
 import { createHelpings } from './helpings.js';
 import { dismayed } from './reactions.js';
 import { createCaps } from './caps.js';
@@ -66,7 +64,7 @@ export function createWeather(host) {
   // What fell in a shower before this page heard of it: that settles in a moment where the host asked for it (`wanted`, until the next step), else it lies there at once. `quick`: it does so now, up from the time
   // `from`, since the time `since` (-Infinity: at once), with the choice as it was then. Until that is over the field is behind the clock.
   // `fresh`: only for what was lost while it was switched off (when some of it last went: `lost`, null: none did). Then no less is to lie on any edge than on a page that begins at that moment, and `fresh` is the snow of such a one.
-  let wanted = false, quick = null, lost = null;
+  let wanted = false, quick = null, lost = null, stoppedAt = 0;
   const helpings = createHelpings(kind);                   // what somebody asked for besides (`more`)
   let helps = false;                                       // whether any of that settles, or did in this step
   let answers = -Infinity;                                 // when a shower that began a while ago was asked for here
@@ -81,16 +79,12 @@ export function createWeather(host) {
   const gaze = createGaze({ kind, cast }), men = createSnowmen({ kind, cast, gaze, upToNow: () => { if (on()) upToNow(); },
     dismay: (me, dir) => hits.open(me) === 'yes' && !me.sleeping && !me.moving && !!me.anchor && me.anchor.rest !== 'hang' && !keepsStill(me) && hits.react(me, dismayed, { dir }) });
 
-  const building = createBuilding({ kind, men, field: () => (on() ? field : null), upToNow, lying: () => ball?.now() ?? null, another: asked => another(asked), waits: () => goingUp.chosen(), drawn: k => hash(Math.floor(began / 1000), men.now().claimed, k),
-    handFree: () => handFree(), leaves: (man, boxes) => stacks.leaves(man, boxes) });
-  // Whether the person's hand has been off everything for a while, their snow too, and there is no ball in it: nobody begins anything beside a snowman of theirs before that.
-  const handFree = () => { const { hand } = kind.building.beside.own; return ball?.now()?.state !== 'inHand' && sincePress() >= hand && resting() >= hand; };
+  const building = createBuilding({ kind, men, field: () => (on() ? field : null), upToNow, lying: () => ball?.now() ?? null, another: asked => another(asked), waits: () => goingUp.chosen(), drawn: k => hash(Math.floor(began / 1000), men.now().claimed, k) });
   let below = null;                                       // snow may lie at the bottom since a moment ago: { from: when, done: how much of what comes down there soon has }
   let tried = null, ahead = null;                          // the snowfall in which one was begun; the one that began with some snow there
   const manFirst = () => sooner(kind.building.first);
   // How this one would build one now, with that friend or alone, or null (building.js). `asked`: somebody wants to see it, whether there was one already or not: 'any', or true for one that was chosen (building.js, plan).
-  // (It takes a while until there is snow for one. A tiny one beside one of the person's own has a time of its own.)
-  const builds = (me, friend, asked = false) => { const early = began === null || wall - began < manFirst(); return began === null || (early && asked) ? null : building.plan(me, friend, { asked, beside: early ? 'own' : undefined, claimed: beside => { if (!asked && !beside) tried = began; } }); };
+  const builds = (me, friend, asked = false) => (began === null || wall - began < manFirst() ? null : building.plan(me, friend, { asked, claimed: beside => { if (!asked && !beside) tried = began; } }));
   // Whether this snowfall has one to come. (Not in every one at the same moment: in each after a time of its own, but whoever wants to see one doesn't wait for that. A tiny one beside a big one is besides, whenever it is time for that.
   // While a play that somebody chose is on, or waits for its snow, nobody begins one by itself, of whichever kind: that one is to have the place.)
   const manFrom = () => manFirst() + hash(Math.floor(began / 1000), 7, 5) * sooner(kind.building.late);
@@ -103,9 +97,9 @@ export function createWeather(host) {
   // What two that come up into the snow could do there now.
   const manDue = () => building.due() && (another(false) || building.besideDue());
   const goingUp = createGoingUp({ kind, lies: () => !!field && on() && deepSomewhere(),
-    due: () => ({ fight: mayFight() && fightsAgain(), man: manDue(), first: fightsNow() === 0 }), places: building.placesFor, isParent: building.isParent,
-    builds: (gs, big) => building.together(gs, { beside: big, claimed: beside => { if (!beside) tried = began; } }), buildsAsked: (gs, begins) => building.together(gs, { claimed: begins, asked: true, waits: moreSoon() }),
-    sites: (...its) => sites(...its), inFront: (ledge, x1, x2) => { const heap = under(ledge); return !!heap && men.inTheWay(heap, x1, x2); }, across: (...those) => across(...those), thrower: () => thrower(), deepSoon, moreSoon });
+    due: () => ({ fight: mayFight() && fightsAgain(), man: manDue(), first: fightsNow() === 0 }), places: building.placesFor,
+    builds: gs => building.together(gs, { claimed: beside => { if (!beside) tried = began; } }), buildsAsked: (gs, begins) => building.together(gs, { claimed: begins, asked: true, waits: moreSoon() }),
+    sites: (...its) => sites(...its), across: (...those) => across(...those), thrower: () => thrower(), deepSoon, moreSoon });
   const deepSomewhere = () => { for (const heap of field.heaps.values()) if (heap.goneAt == null && heap.h.some((units, c) => units >= playing.deep && heap.show[c])) return true; return false; };
 
   // The snowball. What it does to whoever it touches: hits.js.
@@ -132,11 +126,9 @@ export function createWeather(host) {
   const sites = (ledge, x1, x2) => { const heap = under(ledge); return !!heap && men.sites(heap, x1, x2); };
   // Whether one is being built where this one stands; or for two who would throw at each other also between them, or where a ball comes down behind them.
   const across = (...those) => { const wide = those.length > 1 ? fightsWithin : me => me.shape.bw / 2 * me.s, x1 = Math.min(...those.map(me => me.x - wide(me))), x2 = Math.max(...those.map(me => me.x + wide(me))); return those.some(me => !!me.anchor && sites(baseOf(me.anchor), x1, x2)); };
-  const busy = me => !!offers?.makes(me) || !!endings?.isAt(me) || men.builds(me) || across(me), apart = me => busy(me) || company.has(me);
+  const apart = me => !!offers?.makes(me) || !!endings?.isAt(me) || men.builds(me) || across(me);
   // Nobody makes one go who is in the middle of something here by itself: making or holding out a ball or doing something with it, throwing one and all that comes of it, building.
-  const midst = me => !!offers?.makes(me) || !!endings?.isAt(me) || men.builds(me) || teasing?.thrower() === me || !!throws?.isAt(me) || company.isAt(me);
-  // Whoever keeps a snowman company. (Whatever somebody chose, and the person's own ball, come first.)
-  const company = createCompany({ kind, men, building, hits, cast, resting, idle, busy, waits, dances: host.dances, less: () => !!calm?.matches, holds: () => ball?.now()?.state === 'inHand', leaves: (man, boxes) => !stacks || stacks.leaves(man, boxes) });
+  const midst = me => !!offers?.makes(me) || !!endings?.isAt(me) || men.builds(me) || teasing?.thrower() === me || !!throws?.isAt(me);
 
   const on = () => chosen.kind === kind.id;
   const balls = () => ball && on() && chosen.balls !== false;
@@ -146,17 +138,19 @@ export function createWeather(host) {
   // What fell until now fell with the old choice; or until a shower began that was asked for since the last step (this page slept, or hears of it a little late). `settles`: of the shower that is asked for, what fell since it began settles in a moment, for all to see.
   function set(next, { settles = false } = {}) {
     const was = field !== null && on();
-    if (was) { const at = wallNow(), { started } = next; if (!quick && started !== chosen.started && started > field.at && started < at) upTo(started); else upToNow(); }
+    const stopped = next.kind === 'off' && (next.ended ?? 0) > (chosen.ended ?? 0);
+    if (was) { const at = wallNow(), { started } = next; if (stopped) upTo(Math.max(field.at, Math.min(at, next.ended))); else if (!quick && started !== chosen.started && started > field.at && started < at) upTo(started); else upToNow(); }
     if (!next.bottom) below = null; else if (on() && field && !chosen.bottom) below = { from: wallNow(), done: 0 };
     anew ||= next.started !== chosen.started; wanted = settles;
     if (settles) answers = wallNow();
     chosen = { ...next }; changed = true;
     if (field) setBottom(field, !!chosen.bottom);
-    if (!on()) {
-      shower = null; left = field !== null; caps.clear(); helpings.stops();
-      men.endsAside(); company.stops();
+    if (on()) stoppedAt = 0;
+    else {
+      shower = null; left = field !== null; caps.clear(); helpings.stops(); below = null;
       if (was) lost = wallNow();                           // (some of it goes from now on, also when it is on again before anybody saw that)
       if (quick) { quick = null; field.at = wallNow(); }   // (what hasn't settled by now never fell)
+      if (stopped) { stoppedAt = next.ended; if (field) field.at = Math.min(wallNow(), stoppedAt); }
     }
     if (!balls()) { ball?.clear(field !== null); rub?.clear(); press?.clear(); throws?.clear(); }
   }
@@ -164,7 +158,7 @@ export function createWeather(host) {
   // Which shower is on. (Looked for again only when the one there was is over or the choice changed: nothing is made in a frame for it.)
   function look() {
     if (!on() || (shower && !changed && wall >= shower.start && wall < shower.end)) return;
-    const next = showerAt(wall, chosen.often, chosen.started), before = field?.at ?? 0;
+    const next = showerAt(wall, chosen.often, chosen.started, chosen.ended), before = field?.at ?? 0;
     // (One that was asked for can have begun a while ago: this page only hears of it now.)
     const less = lost !== null && (!shower || wall - lost < clearing.heaps), late = next && (less || (anew && next.start === chosen.started)) && (!shower || began - next.start >= steps.gap);
     if (next && (!shower || next.start > shower.end || late)) { began = next.start; fightsNow(); }
@@ -178,12 +172,12 @@ export function createWeather(host) {
     if (!(wall - lost < clearing.heaps)) lost = null;
   }
   // Whether any snow of the last shower that somebody asked for can still lie there.
-  const isAsked = () => chosen.started > 0 && chosen.started <= wall && wall - chosen.started < kind.melting.replay;
+  const isAsked = () => chosen.started > (chosen.ended ?? 0) && chosen.started <= wall && wall - chosen.started < kind.melting.replay;
   // (Where some still lies it is there in a moment, too, whoever asked for it: nothing jumps.)
   function makesUp() {
     const from = begun(), since = wanted || left ? wall : -Infinity, fresh = fieldFrom(from);
-    quick = { from, since, often: chosen.often, started: chosen.started, times: timesOf(chosen), fresh };
-    helpings.asks(fresh, chosen, wall, since); helpings.has(field, chosen);
+    quick = { from, since, often: chosen.often, started: chosen.started, ended: chosen.ended, times: timesOf(chosen), fresh };
+    helpings.asks(fresh, chosen, wall, since, false); helpings.has(field, chosen);
     field.at = wall;
   }
   // A field with nothing on it yet, as of then. In the middle of a shower that is when it began.
@@ -196,7 +190,7 @@ export function createWeather(host) {
   // (What fell in the last one that somebody asked for lies there for as long as that can, also when it is over.)
   const begun = () => { const from = Math.min(shower ? began : Infinity, isAsked() ? chosen.started : Infinity); return from < wall ? Math.max(from, wall - kind.melting.replay) : wall; };
 
-  const settles = since => { quick = { from: field.at, since, often: chosen.often, started: chosen.started, times: timesOf(chosen) }; };
+  const settles = since => { quick = { from: field.at, since, often: chosen.often, started: chosen.started, ended: chosen.ended, times: timesOf(chosen) }; };
 
   function step(at) {
     const start = clockNow(), wasAt = wall, dt = now === null ? 0 : Math.max(0, Math.min(steps.longest, at - now));
@@ -204,7 +198,7 @@ export function createWeather(host) {
     const gap = wasAt !== null && wall - wasAt >= steps.gap;
     let opens = false;                                     // (a page that begins with this step: all there is lies there at once)
     if (!field || field.S !== env.S || field.W !== env.W || field.H !== env.H) {
-      caps.clear(); company.clear(); men.clear(); stacks?.clear(); building.clear();
+      caps.clear(); men.clear(); stacks?.clear();
       if (!on()) { field = flakes = null; left = false; more.end(); above.end(); endClumps(clumps); return; }   // (nothing there to clear away)
       // (In the middle of a shower what fell since it began lies there already, on the windows as they are.)
       look();
@@ -222,16 +216,18 @@ export function createWeather(host) {
     const jumps = gap || calm?.matches || idleIsHeld();    // (nobody is to see it move)
     if (jumps) { helpings.hurries(); if (quick) quick.since = -Infinity; }
     helps = false;
+    let comes = false;                                     // (some of what was asked for came in this step)
     if (on()) {
       const since = jumps || opens || quick?.since === -Infinity ? -Infinity : wall;
-      helpings.asks(field, chosen, wall, since); if (quick?.fresh) helpings.asks(quick.fresh, chosen, wall, since);
+      if (helpings.asks(field, chosen, wall, since) && since === wall) helpings.shows(wall);
+      if (quick?.fresh) helpings.asks(quick.fresh, chosen, wall, since, false);
       helps = helpings.busy();
-      helpings.step(wall);
+      comes = helpings.step(wall, laysEvery());
       if (helps && !helpings.busy()) drawn();
     }
     // The lying snow, now and then: what it does in a frame nobody could see.
     // (Once more as soon as a shower is over: until then the field takes what windows do for something that happens while it snows.)
-    const late = wall - field.at, due = gap || quick !== null || helps || late < 0 || (!shower && late > 0 && field.fell === field.at) || late >= (slides(field) ? settling.each : shower || !on() || field.sinks || moves(field) ? steps.falling : steps.lying);
+    const late = wall - field.at, due = gap || quick !== null || comes || late < 0 || (!shower && late > 0 && field.fell === field.at) || late >= (slides(field) ? settling.each : field.swells ? sinksEvery : shower || !on() || field.sinks || moves(field) ? steps.falling : steps.lying);
     if (due) { if (on()) upToNow(); else { left = clear(field, wall); lost = wall; } }
     if (on()) tread(prints, field, cast(), due);
     const still = idleIsHeld(), lumps = sync(field, world, now, gap), slid = goneOver(field);
@@ -245,11 +241,8 @@ export function createWeather(host) {
     }
     gaze.begins();
     men.step(at, wall, field, { on: on(), gap, still, flaky: falling() ? began : null, wet: !!shower });
-    building.step(at, still, gap);
     if (balls()) { ball.step(at, field); press.step(at, field); if (still) rub.clear(); else rub.step(field); offers.step(at, field, shower && began); throws.step(); }
     stacks?.step(at, field, dt, { still, takes: balls() });
-    men.settles();
-    if (on()) company.step(at, field, still, gap);
     fall(still, dt);
     if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
     pace.start = start;
@@ -259,22 +252,24 @@ export function createWeather(host) {
   function soon() {
     const { from, done } = below, part = Math.min(1, (wall - from) / kind.soon), begins = from - kind.ahead;
     if (!shower || !(part >= 0)) { below = null; return; }
-    grow(field, begins + done * kind.ahead, begins + part * kind.ahead, null, 0, world.FLOOR.id, timesOf(chosen));
+    grow(field, Math.max(chosen.ended || -Infinity, begins + done * kind.ahead), begins + part * kind.ahead, null, 0, world.FLOOR.id, timesOf(chosen));
     if (part < 1) below.done = part; else below = null;
   }
 
+  // How often it is drawn while what was asked for settles: less often where there is so much already that it hardly gets higher. And while what is too much sinks again.
+  const sinksEvery = 3 * settling.each, laysEvery = () => (field.swells ? 2 : 1) * settling.each;
   // Whoever touches the snow finds it as it is at that moment. (In a step that is the step's.)
   function upToNow() { upTo(wallNow()); }
   function upTo(at) {
     if (quick) settle(at);
-    else if (at !== field.at) advance(field, at, chosen.often, chosen.started, timesOf(chosen));
+    else if (at !== field.at) advance(field, at, chosen.often, chosen.started, timesOf(chosen), chosen.ended);
   }
   // While it settles in a moment that is as it was at a time between then and now: `part` of the way, from 0 to 1. (Where the flakes of now come down says nothing about what fell then.)
   function settle(at) {
-    const { from, since, often, started, times, fresh } = quick, its = fresh ?? field, part = (at - since) / settling.lasts, done = !(part >= 0 && part < 1);
-    if (fresh) advance(field, at, often, started, times);
+    const { from, since, often, started, ended, times, fresh } = quick, its = fresh ?? field, part = (at - since) / settling.lasts, done = !(part >= 0 && part < 1);
+    if (fresh) advance(field, at, often, started, times, ended);
     forget(its);
-    advance(its, done ? at : Math.max(its.at, lerp(from, at, easeInOut(part))), often, started, times);
+    advance(its, done ? at : Math.max(its.at, lerp(from, at, easeInOut(part))), often, started, times, ended);
     if (fresh) atLeast(field, fresh);
     if (!done) return;
     quick = null;
@@ -318,6 +313,7 @@ export function createWeather(host) {
   // The flakes: whether any come, and those in the air.
   function fall(still, dt) {
     measure();
+    if (stoppedAt && wall - stoppedAt >= clearing.flakes) { if (flakes.on || falling()) { endFlakes(flakes); more.end(); above.end(); } return; }
     if (still) { if (falling() || flakes.on) { endFlakes(flakes); more.end(); above.end(); } return; }
     let whole = false;
     // One that begins by itself comes in from the top. One somebody asked for, or that was on already, is there at once; and in a moment where it is to look as if it had gone on for a while, also over one that has only just begun.
@@ -327,15 +323,15 @@ export function createWeather(host) {
       if (!flakes.on) {
         startFlakes(flakes, shower.wind, whole = shower.start === chosen.started || wall - shower.start >= steps.gap, field, Math.floor(began / 1000), sudden ? settling.flakes : undefined);
         // (With less motion few flakes come, and slowly: some snow lies there from the start.)
-        if (whole && flakes.kind === calmer && ahead !== began && wall - began < steps.gap) { ahead = began; grow(field, wall - kind.ahead, wall, null, 0, null, timesOf(chosen)); }
+        if (whole && flakes.kind === calmer && ahead !== began && wall - began < steps.gap) { ahead = began; grow(field, Math.max(chosen.ended || -Infinity, wall - kind.ahead), wall, null, 0, null, timesOf(chosen)); }
       }
     }
     else if (flakes.on || falling()) {
       const over = on() && !shower, wait = over ? after : 0, within = over ? fades : clearing.flakes;
       stopFlakes(flakes, now, wait, within); more.stop(now, wait, within);
     }
-    const windows = world.windowList(), sky = world.ceiling() ?? 0, strength = shower ? strengthAt(wall, chosen.often, chosen.started) : 0;
-    stepFlakes(flakes, field, windows, dt, now, sky, more.step(flakes, strength, whole, began, field, windows, dt, now, wall, sky));
+    const windows = world.windowList(), sky = world.ceiling() ?? 0, strength = shower ? strengthAt(wall, chosen.often, chosen.started, chosen.ended) : 0;
+    stepFlakes(flakes, field, windows, dt, now, sky, more.step(flakes, strength, calm?.matches ? 0 : helpings.thicker(wall), whole, began, field, windows, dt, now, wall, sky));
     above.step(field, windows, dt, now, sky, on());
   }
   // It snows, but no flakes are made for it: they would cost the battery or a page that is busy enough, or there is nobody to see them.
@@ -371,8 +367,6 @@ export function createWeather(host) {
     if (offer) return offer;
     const gift = balls() && field && stacks.notice(me);
     if (gift) return gift;
-    const visits = on() && field && company.notice(me);
-    if (visits) return visits;
     const teases = balls() && field && teasing.notice(me, began, playful);
     if (teases) return teases;
     const at = balls() && field && throws.notice(me, began);
@@ -395,7 +389,7 @@ export function createWeather(host) {
     return [...here, ...goingUp.things(me, share, { friend: here.some(([, , , after]) => after === 2), man })].map(([id, likely, script, after]) => [id, likely, whileSeen(script), after]);
   }
   // How likely anybody plays in it now, of about 100 for all the rest.
-  const playful = () => (shower ? playing.falling : on() && snowedBetween(wall - playing.after, wall, chosen.often, chosen.started).last !== null ? playing.lying : 0);
+  const playful = () => (shower ? playing.falling : on() && snowedBetween(wall - playing.after, wall, chosen.often, chosen.started, chosen.ended).last !== null ? playing.lying : 0);
   // How many fights there were in this snowfall, whoever began them, and whether there may be another one: of the snow's, or (`his`) the Snowman's own, which he has without any snow, too.
   function fightsNow() { if (fights.in !== began) Object.assign(fights, { in: began, before: fightsBegun() }); return fightsBegun() - fights.before; }
   const mayFight = () => fightsNow() < playing.fights && wall - began >= sooner(playing.first) && calmly(), mayHis = () => (!playful() || fightsNow() < playing.fights) && calmly();
@@ -403,7 +397,7 @@ export function createWeather(host) {
   const drawBehind = now => {
     if (!field) return;
     if (falling()) { drawFar(flakes); more.drawFar(); }
-    drawHeaps(field, now, wall, quick || helps ? settling.each : null);
+    drawHeaps(field, now, wall, quick || helps ? laysEvery() : field.swells ? sinksEvery : null);
     if (falling()) { drawLying(flakes); more.drawLying(); above.drawLying(); drawNear(flakes); more.drawNear(); above.drawNear(); }
     men.draw(now);
     ball?.drawBehind(now);
@@ -429,7 +423,7 @@ export function createWeather(host) {
     const its = ball?.level() ?? 'still';
     if (its !== 'still' && its !== 'active') return its;
     if (rub?.busy() || throws?.flies()) return 'fast';
-    if (quick || helpings.busy() || its === 'active' || anyClumps(clumps) || hangs(field) || slides(field) || field.sinks || men.moves() || stacks?.level() === 'active' || (!on() && !over())) return 'active';
+    if (quick || helpings.busy() || its === 'active' || anyClumps(clumps) || hangs(field) || slides(field) || field.swells || field.sinks || men.moves() || stacks?.level() === 'active' || (!on() && !over())) return 'active';
     return flakes.on || falling() || gaze.busy() ? 'drift' : 'still';
   }
 
@@ -437,16 +431,16 @@ export function createWeather(host) {
   const counts = () => ({ flakes: (flakes?.falling ?? 0) + more.count() + above.count(), strips: field?.drawn ?? 0,
     heaps: field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare).length : 0, big: shower?.heavy ?? false });
 
-  // (`snows`: it does now, whether flakes are made for it or not; `falling`: some can be seen; `ball`: { state, x, y, r } of the snowball, or null; `cap`: the squares of snow on somebody; `snowmen`: all of them; `company`: how often somebody kept one company in each way, who does now and whose turn it is; `throws`: how many at each other, `teases`: how many at the pointer in this snowfall, `gifts`: how many were held out to the person, and what became of those that nobody took: endings.js. These only to look at.)
+  // (`snows`: it does now, whether flakes are made for it or not; `falling`: some can be seen; `ball`: { state, x, y, r } of the snowball, or null; `cap`: the squares of snow on somebody; `snowmen`: all of them; `throws`: how many at each other, `teases`: how many at the pointer in this snowfall, `gifts`: how many were held out to the person, and what became of those that nobody took: endings.js. These only to look at.)
   // A window was shaken so much that whoever stood on it flew off (runtime/shake.js), and so does the snow that was still there.
-  function shaken(owner) { const lumps = field && on() && !idleIsHeld() ? shakenOff(field, owner) : []; if (lumps.length) drop(clumps, lumps, field.S); }
-  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, waits: me => !!balls() && !!field && offers.waits(me), shaken, ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), company: company.seen, throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
+  function shaken(owner) { const lumps = field && on() && !idleIsHeld() ? shakenOff(field, owner, clockNow()) : []; if (lumps.length) drop(clumps, lumps, field.S); }
+  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, waits: me => !!balls() && !!field && offers.waits(me), shaken, ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;
     for (const heap of field?.heaps.values() ?? []) heap.strip = null;   // (a companion that naps may hold on to all this for hours, with what it chose last: not to the pictures)
     field = flakes = shower = quick = lost = null; left = wanted = false; helpings.stops();
-    endClumps(clumps); more.end(); above.end(); ball?.clear(); rub?.clear(); press?.clear(); throws?.clear(); company.clear(); men.clear(); stacks?.clear();
+    endClumps(clumps); more.end(); above.end(); ball?.clear(); rub?.clear(); press?.clear(); throws?.clear(); men.clear(); stacks?.clear();
   }
 
   // Whether there is snow to play in where one is; for one that has no place yet, anywhere.

@@ -257,16 +257,18 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
+  s.apply('weather.started', '1234:2345');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: 0, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: 1234, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
-    { kind: 'off', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);

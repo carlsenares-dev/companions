@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { servePages, startApp } from './fake-app.mjs';
+import { nextSnow } from '../../engine/weather/showers.js';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 
 const MODULE = 'engine/weather/index.js';
 const browser = await launchBrowser();
@@ -58,7 +60,7 @@ test('a choice in the settings window reaches every monitor, with the one time i
   await choose({ often: 'often' });
   await everywhere({ ...second, more: 2, often: 'often' });
   assert.deepEqual(sent(), [['settings', 'weather.started'], ['settings', 'weather'], ['settings', 'weather.started'], ['settings', 'weather.more'], ['settings', 'weather.more'], ['settings', 'weather.often']], 'no overlay saves anything');
-  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), more: 0, piles: 'slowly', balls: true, bottom: false }, { ...second, often: 'often' });
+  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false }, { ...second, often: 'often' });
 
   // The frames follow it, and it can ask whether the computer saves power.
   await plan(overlays[0], `plan.level = () => 'fast';`);
@@ -92,9 +94,31 @@ test('weather saved from the last time begins by itself, on a page with somebody
   const { app, overlays } = await start(t, standIn, { weather: 'snow', 'weather.often': 'rarely', 'weather.started': '1234' });
   for (const win of overlays) {
     await level(win, 'active');
-    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false }]]);
+    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false }]]);
   }
   assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
+});
+
+for (const natural of [false, true]) test(`Stop snow in the menu reaches both overlays for a shower that ${natural ? 'came by itself' : 'was asked for'}`, { timeout: 120000 }, async t => {
+  const { app, overlays, settings } = await start(t, standIn, { 'desktop.alive': 'true' });      // (with nobody about there would be nothing to press)
+  const now = Date.now(), to = now + 200 * SNOW_WEATHER.showers.slot, wall = natural ? nextSnow(now, to, 'often', 0) + 1000 : now;
+  assert.ok(wall < to);
+  for (const win of [settings, ...overlays]) await win.evaluate(`Date.now = () => ${wall}`);
+  const started = natural ? 0 : wall - 1000;
+  await settings.evaluate(`__companions.runtime.setOptions({ weather: { kind: 'snow', often: 'often', started: ${started} } })`);
+  await settings.evaluate(`document.querySelector('[data-focus="appentry"]').click()`);
+  const button = `document.querySelector('[data-focus="weather.stop"]')`;
+  await settings.until(`!!${button}`, 'Stop snow is on the page');
+  for (const win of overlays) await level(win, 'active');
+  for (const win of overlays) await plan(win, 'plan.over = () => false;');
+  await settings.evaluate(`${button}.focus(); ${button}.click()`);
+  for (const win of overlays) {
+    await win.until(`import('/${MODULE}').then(({ calls }) => calls.some(([name, choice]) => name === 'set' && choice.kind === 'off' && choice.ended === ${wall}))`, 'the old snowfall clears');
+    assert.deepEqual(await weatherOf(win), { ...await weatherOf(settings), started, ended: wall, kind: 'snow', often: 'often' });
+  }
+  assert.equal(app.kept.store['weather.started'], `${started}:${wall}`);
+  assert.equal(await loaded(settings), 0);
+  assert.deepEqual(app.errors, []);
 });
 
 // Snow lies on one window and behind another. A frame that comes late, at the pace of a page where all rest, shows it in front of that one.
@@ -147,7 +171,7 @@ for (const [name, what, first] of [['balls', 'the snowballs', true], ['bottom', 
       await choose(on);
       for (const win of overlays) {
         await win.until(`import('/${MODULE}').then(({ calls }) => calls.filter(([name]) => name === 'set').at(-1)[1].${name} === ${on})`, `${win.label}: ${name} ${on}`);
-        assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false, [name]: on });
+        assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, [name]: on });
       }
     }
     assert.deepEqual(saves(app, key), [['settings', String(!first)], ['settings', String(first)]]);
