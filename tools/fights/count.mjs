@@ -2,7 +2,9 @@
 //   node tools/fights/count.mjs --chance 100 --each 10 --from 0       fights of pairs picked by chance, and of each pair in FIXED
 //   node tools/fights/count.mjs --narrow 4                            two that shoot on one window of 90 to 260 pixels, so many times each: do they fight?
 //   node tools/fights/count.mjs --gods 6 --among 20                   how often each god wins, against 40 others and against each other (so many times each pair)
+//   node tools/fights/count.mjs --gods 6 --god ares                  count one god against those same kinds of opponents
 //   node tools/fights/count.mjs --gods 6 --among 20 --part 2 --of 5   only a part of them, where all would take too long
+//   node tools/fights/count.mjs --clash 20                            gods whose big attacks crash into each other, so many times each pair: who wins, and why
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
 //   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
 // Every fight is printed as a line of its own ("@fight {...}"), what they come to at the end.
@@ -13,7 +15,9 @@ export const FIXED = [['ares', 'artemis'], ['bit', 'chrome'], ['clawd', 'cerberu
 const SHOOTERS = [['snowman', 'jack-o-lantern'], ['artemis', 'cupid'], ['frog', 'android'], ['zeus', 'apollo'], ['mail', 'clock'], ['phoenix', 'koro'], ['santa', 'zombie']], MIXED = [['snowman', 'clawd'], ['bit', 'frog'], ['artemis', 'duck']], CLOSE = [['bit', 'chrome'], ['clawd', 'duck'], ['ares', 'cat']];
 const WIDTHS = [90, 120, 160, 200, 260];
 const GODS = ['ares', 'zeus', 'poseidon', 'hades', 'athena', 'artemis', 'hermes', 'apollo', 'aphrodite', 'cupid', 'persephone', 'bastet', 'anubis'];
-const args = process.argv.slice(2), WHO = args[0] === '--who', option = (name, or) => (args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : or);
+const args = process.argv.slice(2), WHO = args[0] === '--who';
+const arg = name => args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined;
+const option = (name, or) => Number(arg(name) ?? or);
 const S = 6, W = 1920, H = 1080;                                     // a big screen at the usual size, twice as fine
 const win = (id, x1, x2, y, b, z) => ({ surface: { id: `${id}:top`, ownerId: id, kind: 'edge', x1: x1 + 4, x2: x2 - 4, y, weight: 2 }, occluder: { id, l: x1, r: x2, t: y, b, z } });
 const WINDOWS = [win('browser', 58, 1018, 270, 890, 1), win('writer', 1056, 1862, 390, 930, 2)];
@@ -73,6 +77,8 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
     r.errors = world.errors.length;
     if (r.errors) r.error = String(world.errors[0]?.stack).split('\n').slice(0, 4).join(' | ');
     if (D) r.began = Math.round(D.start - t0);
+    // (Two gods whose big attacks crash into each other: when that was, and what each had left then.)
+    if (D?.gods) { r.crash = D.gods.met ? Math.round(D.gods.met - t0) : null; r.left = pair.map(me => D.f.get(me).hp); r.last = D.gods.last?.design.id ?? null; }
     if (brief) for (const key of ['frames', 'over', 'deep', 'held', 'wide', 'attacks', 'caught', 'back', 'single']) delete r[key];
   } finally { await world.close(); }
   return r;
@@ -117,19 +123,39 @@ function tellNarrow(l) {
 }
 // How each god does. An ultra is the big attack some have (the "ultra" in a design's "fight").
 function tellGods(l) {
+  const tellOne = (name, its, god) => {
+    const n = its.length, of = f => pct(its.filter(f).length, n);
+    if (n) console.log(`  ${name}: ${n} fights, won ${of(r => r.winner === god)}, lost ${of(r => r.winner && r.winner !== god)}, draw ${of(r => r.end === 'draw')}, peace ${of(r => r.end === 'peace')}, called off ${of(r => !r.winner && !['draw', 'peace'].includes(r.end))}, its ultra ${of(r => r.ultra === god)}`);
+  };
   for (const among of [false, true]) {
     console.log(among ? 'Against the other gods:' : 'Against others:');
     for (const god of GODS) {
-      const its = l.filter(r => r.gods === among && (r.a === god || r.b === god)), n = its.length, of = f => pct(its.filter(f).length, n);
-      if (n) console.log(`  ${god}: ${n} fights, won ${of(r => r.winner === god)}, lost ${of(r => r.winner && r.winner !== god)}, draw ${of(r => r.end === 'draw')}, peace ${of(r => r.end === 'peace')}, called off ${of(r => !r.winner && !['draw', 'peace'].includes(r.end))}, its ultra ${of(r => r.ultra === god)}`);
+      const its = l.filter(r => r.gods === among && (r.a === god || r.b === god));
+      tellOne(god, its, god);
+      if (!among) for (const kind of ['ordinary', 'daring', 'godmode']) {
+        tellOne(`  ${kind}`, its.filter(r => r.opponentKind === kind), god);
+      }
     }
   }
 }
+// Gods whose big attacks crash into each other: how it ends for each and for each pair, how often the crash came, and why it was won.
+function tellClash(l) {
+  const seconds = its => [0.1, 0.5, 0.9].map(p => (its.map(r => (r.crash ?? 0) / 1000).sort((a, b) => a - b)[Math.floor(its.length * p)] ?? 0).toFixed(0)).join('/');
+  const tellOne = (name, its, god) => {
+    const of = f => pct(its.filter(f).length, its.length), met = its.filter(r => r.crash);
+    console.log(`  ${name}: ${its.length} fights, ${god} won ${of(r => r.winner === god)}, lost ${of(r => r.winner && r.winner !== god)}, draw ${of(r => r.end === 'draw')}, called off ${of(r => !r.winner && r.end !== 'draw')}, `
+      + `the crash came ${of(r => r.crash)}, after ${seconds(met)} s; more hits left decided ${pct(met.filter(r => r.left[0] !== r.left[1]).length, met.length)}, the last blow ${pct(met.filter(r => r.left[0] === r.left[1] && r.last).length, met.length)}`);
+  };
+  console.log('Two whose big attacks crash into each other:');
+  for (const god of new Set(l.flatMap(r => [r.a, r.b]))) tellOne(god, l.filter(r => r.a === god || r.b === god), god);
+  for (const pair of new Set(l.map(r => [r.a, r.b].sort().join(' and ')))) tellOne(pair, l.filter(r => [r.a, r.b].sort().join(' and ') === pair), pair.split(' and ')[0]);
+}
 function tell(every) {
-  const narrows = every.filter(r => r.on), gods = every.filter(r => r.gods !== undefined), fights = every.filter(r => !r.on && r.gods === undefined);
+  const narrows = every.filter(r => r.on), clashes = every.filter(r => r.meet), gods = every.filter(r => r.gods !== undefined), fights = every.filter(r => !r.on && !r.meet && r.gods === undefined);
   if (narrows.length) tellNarrow(narrows);
   if (gods.length) tellGods(gods);
-  for (const r of [...narrows, ...gods].filter(r => r.errors || r.end === 'never').slice(0, 12)) console.log('!!', r.a, r.b, r.seed, r.on ?? '', r.end, r.error ?? '');
+  if (clashes.length) tellClash(clashes);
+  for (const r of [...narrows, ...gods, ...clashes].filter(r => r.errors || r.end === 'never').slice(0, 12)) console.log('!!', r.a, r.b, r.seed, r.on ?? '', r.end, r.error ?? '');
   if (!fights.length) return;
   for (const [a, b] of FIXED) line(`${a} and ${b}`, fights.filter(r => r.a === a && r.b === b && r.seed < 1000));
   line('by chance', fights.filter(r => r.seed >= 1000)); line('all', fights);
@@ -157,16 +183,28 @@ if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8'
 else {
   const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
   if (WHO) { await who(...tools); process.exit(0); }
-  const [{ ids }, , , { randomFrom, seedOf }] = tools, from = option('from', 0), rnd = randomFrom(seedOf(`pairs:${from}`)), jobs = [], fights = [];
+  const [{ ids, designs }, , , { randomFrom, seedOf }] = tools, from = option('from', 0), rnd = randomFrom(seedOf(`pairs:${from}`)), jobs = [], fights = [];
   for (const [a, b] of FIXED) for (let k = 0; k < option('each', 0); k++) jobs.push([a, b, from + k]);
   for (let k = 0; k < option('chance', 0); k++) { const a = ids[Math.floor(rnd() * ids.length)]; let b; do b = ids[Math.floor(rnd() * ids.length)]; while (b === a); jobs.push([a, b, 1000 + from + k]); }
   for (const wide of WIDTHS) for (const near of [true, false]) for (const pair of [...SHOOTERS, ...MIXED, ...CLOSE]) for (let k = 0; k < option('narrow', 0); k++) jobs.push([...pair, from + k, { on: narrow(wide, near) }, { on: wide, near, shoot: SHOOTERS.includes(pair) ? 2 : MIXED.includes(pair) ? 1 : 0 }]);
   if (option('gods', 0) || option('among', 0)) {
-    // (The same others for every god, whichever part of all this it is.)
-    const by = randomFrom(seedOf('others')), others = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).slice(0, 40).map(([, id]) => id), all = [];
-    for (let k = 0; k < option('gods', 0); k++) for (const god of GODS) for (const id of others) all.push([...(k % 2 ? [id, god] : [god, id]), 5000 + from + k, { brief: true }, { gods: false }]);
-    for (let k = 0; k < option('among', 0); k++) GODS.forEach((a, i) => GODS.slice(i + 1).forEach(b => all.push([...(k % 2 ? [b, a] : [a, b]), 5000 + from + k, { brief: true }, { gods: true }])));
+    const only = arg('god'), gods = only ? GODS.filter(id => id === only) : GODS;
+    if (!gods.length) throw new Error(`Unknown god: ${only}`);
+    // Include every daring opponent and Clawd. Use the same ordinary opponents for each god and each part.
+    const kindOf = id => designs[id].fight?.godmode ? 'godmode' : designs[id].fight?.daring !== undefined ? 'daring' : 'ordinary';
+    const by = randomFrom(seedOf('others')), sample = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).map(([, id]) => id);
+    const fixed = sample.filter(id => kindOf(id) !== 'ordinary');
+    const others = [...fixed, ...sample.filter(id => kindOf(id) === 'ordinary')].slice(0, 40), all = [];
+    for (let k = 0; k < option('gods', 0); k++) for (const id of others) for (const god of gods) all.push([...(k % 2 ? [id, god] : [god, id]), 5000 + from + k, { brief: true }, { gods: false, opponentKind: kindOf(id) }]);
+    for (let k = 0; k < option('among', 0); k++) GODS.forEach((a, i) => GODS.slice(i + 1).filter(b => !only || a === only || b === only).forEach(b => all.push([...(k % 2 ? [b, a] : [a, b]), 5000 + from + k, { brief: true }, { gods: true }])));
     console.log(`Others: ${others.join(', ')}`);
+    jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
+  }
+  if (option('clash', 0)) {
+    const { ability, loadAbilities } = tools[5];
+    await loadAbilities(designs);
+    const four = ids.filter(id => (designs[id].fight?.god || designs[id].fight?.godmode) && ability(designs[id].fight.ultra)?.meets), all = [];
+    for (let k = 0; k < option('clash', 0); k++) four.forEach((a, i) => four.slice(i + 1).filter(b => designs[a].fight.god || designs[b].fight.god).forEach(b => all.push([...(k % 2 ? [b, a] : [a, b]), 7000 + from + k, { brief: true }, { meet: true }])));
     jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
   }
   const began = Date.now(), most = option('minutes', 9) * 60000;

@@ -2191,7 +2191,7 @@ mod tests {
     }
 
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
-        AppWindow { id, pid: id as u32, owner: "a.exe".into(), class: "A".into(), bounds, z, in_parts: None }
+        AppWindow { id, pid: id as u32, owner: "a.exe".into(), class: "A".into(), bounds, z }
     }
 
     #[test]

@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn icons_behind_a_window_have_no_spot_and_share_their_weight() {
         let cells: Vec<(i32, Rect)> = (0..4).map(|i| (i, Rect::new(0, 5 + i * 100, 120, 75 + i * 100))).collect();
-        let window = AppWindow { id: 1, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(0, 200, 800, 900), z: 1, in_parts: None };
+        let window = AppWindow { id: 1, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(0, 200, 800, 900), z: 1 };
         let spots = spots_of(&cells, &[window.clone()], false, |_, _| 5.0, ("explorer.exe", "Windows Explorer"));
         // Icons 2 and 3 lie under the window.
         assert_eq!(spots.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["icon0", "icon1"]);

@@ -624,13 +624,6 @@ function lumpsOff({ S, H, kind: { lumps: { most, wide }, windows: { least } } },
   return lumps;
 }
 
-// All that still lies on a window comes off at once: it was shaken so much that nobody could stand on it (runtime/shake.js). (One that
-// has just come back gets all of its own first.)
-export function shakenOff(field, owner) {
-  const heap = field.heaps.get(owner);
-  return heap && owner !== FLOOR && heap.goneAt == null && !heap.whole ? aim(field, lumpsOff(field, heap, 1), owner) : NOTHING;
-}
-
 // Where each one comes down: on the next edge below that shows there, never on the one it fell off (a window pulled down would catch its own).
 function aim(field, lumps, from = null) {
   for (const lump of lumps) for (const heap of field.heaps.values()) {
