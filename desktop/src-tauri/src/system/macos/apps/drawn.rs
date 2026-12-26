@@ -11,6 +11,8 @@ use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButto
 
 use super::super::super::{Edge, Monitor, Rect, Taskbar};
 use super::dock::{Dock, Shows};
+use super::ax::{Application, Element, Name};
+use super::observe::{take_heard, Heard, Observer};
 use super::{ax, trusted, DOCK_ID, S};
 
 /// A color channel this much apart isn't the same any more: what the glass changes of a picture behind it, and what an icon
@@ -130,13 +132,24 @@ pub(super) fn run(command: &mut Command) {
 }
 
 /// Moves the pointer there on a way, as a hand does.
-fn point(x: f64, y: f64) {
-    for k in (0..20).rev() {
-        let at = CGPoint { x, y: y - 4.0 * k as f64 };
-        let moved = CGEvent::new_mouse_event(None, CGEventType::MouseMoved, at, CGMouseButton::Left);
-        CGEvent::post(CGEventTapLocation::HIDEventTap, moved.as_deref());
-        std::thread::sleep(Duration::from_millis(20));
+pub(super) fn point(x: f64, y: f64) {
+    for at in way_to(y) {
+        move_to(x, at);
+        std::thread::sleep(STEP);
     }
+}
+
+/// How high the pointer is on its way to there, one step after the other.
+fn way_to(y: f64) -> impl Iterator<Item = f64> {
+    (0..20).rev().map(move |k| y - 4.0 * k as f64)
+}
+const STEP: Duration = Duration::from_millis(20);
+/// How long a Dock that is to move is looked at before the pointer sets out.
+const STANDS: Duration = Duration::from_millis(300);
+
+fn move_to(x: f64, y: f64) {
+    let moved = CGEvent::new_mouse_event(None, CGEventType::MouseMoved, CGPoint { x, y }, CGMouseButton::Left);
+    CGEvent::post(CGEventTapLocation::HIDEventTap, moved.as_deref());
 }
 
 /// How far down the screen's work area reaches, as a program that begins now is told.
@@ -148,7 +161,7 @@ fn work_ends() -> f64 {
 
 /// The Dock along the bottom, hiding itself or not, as far as `Dock` asks for it.
 fn bar(monitor: &Monitor, auto_hide: bool) -> Taskbar {
-    Taskbar { id: DOCK_ID, monitor: monitor.id.clone(), bounds: Rect::default(), edge: Edge::Bottom, auto_hide, z: 0 }
+    Taskbar { id: DOCK_ID, monitor: monitor.id.clone(), bounds: Rect::default(), edge: Edge::Bottom, auto_hide, z: 0, slide: None }
 }
 
 /// The Dock after it has started, as soon as it has been the way it should be for a while.
@@ -172,6 +185,74 @@ fn dock_when(monitor: &Monitor, hides: bool, is: impl Fn(Shows) -> bool) -> Dock
     }
 }
 
+/// Has the Dock hide itself or stay up, and start anew with that.
+fn restart(hides: bool) {
+    run(Command::new("/usr/bin/defaults").args(["write", super::dock::BUNDLE, "autohide", "-bool", if hides { "true" } else { "false" }]));
+    run(Command::new("/usr/bin/killall").arg("Dock"));
+    std::thread::sleep(Duration::from_secs(3));
+}
+
+/// Where the Dock's list begins, every few milliseconds, while the pointer brings it out and sends it away, twice: the course that desktop/app/slide.js
+/// goes by comes from a film of the screen, and the app sees the list. And when the Dock said that something was selected in it (`Heard::Shown`). It is
+/// looked at from before the pointer sets out: the slide can be over before the pointer has gone its way.
+#[test]
+#[ignore]
+fn live_dock_slides() {
+    let theirs = std::env::var("RUNNER_ENVIRONMENT").is_ok_and(|v| v == "github-hosted");
+    assert!(theirs, "only on a Mac of GitHub's: it changes the Dock's settings and moves the pointer");
+    ax::set_default_timeout();
+    assert!(trusted(), "macOS doesn't let this program ask the Dock");
+    run(&mut Command::new("/usr/bin/sw_vers"));
+    restart(true);
+    let monitor = super::super::snapshot().monitors.into_iter().find(|m| m.primary).expect("a screen");
+    let screen = monitor.bounds;
+    let middle = ((screen.left + screen.right) as f64 / 2.0, (screen.top + screen.bottom) as f64 / 2.0);
+    point(middle.0, middle.1);
+    let pid = dock_when(&monitor, true, |s| s == Shows::Hidden).pid;
+    let app = Application::new(pid);
+    let is_list = |k: &Element| ax::attr(k, Name::Role).is_ok_and(|r| ax::string(Some(&r)) == "AXList");
+    let list = app.children().expect("the Dock").into_iter().find(is_list).expect("its list");
+    let _observer = Observer::new(pid, &app, &[Heard::Shown]);
+    let mut still = Vec::new();
+    for (what, y) in [("coming", screen.bottom as f64 - 1.0), ("going", middle.1), ("coming", screen.bottom as f64 - 1.0), ("going", middle.1)] {
+        take_heard();
+        let (start, mut way, mut steps) = (Instant::now(), way_to(y), Vec::<(f64, f64)>::new());
+        let (mut tops, mut said, mut looks) = (Vec::<(f64, i32)>::new(), Vec::new(), 0);
+        while start.elapsed() < STANDS + Duration::from_secs(2) {
+            super::run_loop_for(Duration::from_millis(2), false);
+            let ms = || start.elapsed().as_secs_f64() * 1e3;
+            if !take_heard().is_empty() {
+                said.push(ms());
+            }
+            let frame = ax::attrs(&list, &[Name::Position, Name::Size]).ok().and_then(|v| ax::frame(v[0].as_deref(), v[1].as_deref()));
+            looks += 1;
+            if let Some(f) = frame.filter(|f| tops.last().is_none_or(|t| t.1 != f.top)) {
+                tops.push((ms(), f.top));
+            }
+            if start.elapsed() >= STANDS + STEP * steps.len() as u32 {
+                if let Some(at) = way.next() {
+                    steps.push((ms(), at));
+                    move_to(middle.0, at);
+                }
+            }
+        }
+        // It comes for the pointer's last step, which is at the screen's edge, and goes for its first, which is far from the Dock.
+        let (first, last) = (steps[0].0, steps[steps.len() - 1].0);
+        let calls = if what == "coming" { last } else { first };
+        println!("\n{what}: the pointer set out at {first:.0} ms and was there at {last:.0}; the screen ends at {}; {looks} looks in {:.0} ms", screen.bottom, start.elapsed().as_secs_f64() * 1e3);
+        // (The first top is where it stood.)
+        let Some(&(moves, _)) = tops.get(1) else {
+            println!("  it didn't move: its top stays at {tops:?}; it said something at {said:?} ms");
+            still.push(what);
+            continue;
+        };
+        println!("  first seen to move {:.0} ms after the step it {} for; from then on, the list's top by the milliseconds:", moves - calls, if what == "coming" { "comes" } else { "goes" });
+        println!("  {}", tops.iter().map(|(ms, top)| format!("{:.0}: {top}", ms - moves)).collect::<Vec<_>>().join(", "));
+        println!("  it said something at {:?}, by the same clock", said.iter().map(|ms| (ms - moves).round()).collect::<Vec<_>>());
+    }
+    assert!(still.is_empty(), "the Dock didn't move: {still:?}");
+}
+
 #[test]
 #[ignore]
 fn live_dock_as_drawn() {
@@ -180,11 +261,6 @@ fn live_dock_as_drawn() {
     ax::set_default_timeout();
     assert!(trusted(), "macOS doesn't let this program ask the Dock");
     run(&mut Command::new("/usr/bin/sw_vers"));
-    let restart = |hides: bool| {
-        run(Command::new("/usr/bin/defaults").args(["write", super::dock::BUNDLE, "autohide", "-bool", if hides { "true" } else { "false" }]));
-        run(Command::new("/usr/bin/killall").arg("Dock"));
-        std::thread::sleep(Duration::from_secs(3));
-    };
     let main = |snap: &super::Snapshot| snap.monitors.iter().find(|m| m.primary).expect("a screen").clone();
     let monitor = main(&super::super::snapshot());
     let screen = monitor.bounds;

@@ -52,6 +52,7 @@ fn main() {
         // the settings window
         "settings_attach",
         "settings_sent",
+        "settings_look",
         "made_save",
         "made_delete",
         "made_restore",

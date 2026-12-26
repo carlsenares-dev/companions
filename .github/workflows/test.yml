@@ -282,7 +282,7 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     strategy: *systems
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 75        # (every text of the menu in ten languages, at four sizes, takes a quarter of an hour alone)
     steps:
       - *checkout
       - *node

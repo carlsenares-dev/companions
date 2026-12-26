@@ -53,8 +53,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   const open = new Map(), openedAt = new Map(), texts = new Map();   // key -> frame, when it was opened, and the text in it: { lines, top: the first that shows, scrolls }
   let stack = [], wholeScreen = null, keyboard = null;   // every window's key, the front one last; the full-screen one's; the one that is typed in
   const front = key => { stack = [...stack.filter(k => k !== key), key]; };
-  // On macOS a full-screen window is on a Space of its own: either it is on the screen, or all others are.
-  const onScreen = key => system !== 'macOS' || !wholeScreen || (stack.at(-1) === wholeScreen) === (key === wholeScreen);
+  // On macOS a full-screen window is on a Space of its own: either it is on the screen, or all others are. With Stage Manager only
+  // the windows of the app in front are: the settings window, or the test's.
+  let stage = false;
+  const isAside = key => stage && (stack.at(-1) === OWN.key) !== (key === OWN.key) && !(key === OWN.key && is('Stage Manager leaves the settings window'));
+  const onScreen = key => system !== 'macOS' || (!isAside(key) && (!wholeScreen || (stack.at(-1) === wholeScreen) === (key === wholeScreen)));
   let app = null, next = 30;
   const changed = () => at(20, () => { if (app?.exit === null) app.changed(); });
   if (is('another window')) { open.set('win:7', { x: 700, y: 200, width: 400, height: 300 }); front('win:7'); }
@@ -89,8 +92,30 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
   const windows = {
+    pid: 9,
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); openedAt.set(w.key, time); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
     async hasKeyboard(w) { return keyboard === w.key; },
+    // What the app is to macOS, and all windows, the one in front first.
+    async app() { return app.toSystem(); },
+    async who() {
+      const ids = stack.filter(key => open.has(key) && onScreen(key)).map(key => ({ key, id: parseInt(key.slice(4), 16), pid: windows.pid, layer: 0 })), its = app.onScreen();
+      const order = [...ids, ...its.filter(w => w.layer === 0)].sort((a, b) => stack.indexOf(b.key) - stack.indexOf(a.key));
+      return { front: keyboard === OWN.key ? app.pid : windows.pid, name: '', order: [...its.filter(w => w.layer), ...order] };
+    },
+    async hide() { app.hidden(); },
+    async reopen() { app.command({ do: 'openSettings' }); },
+    async dock(pid, what) {
+      if (is('other programs can not be looked at')) return { icons: 0, why: 'made up' };
+      if (what !== 'look' && is('it has no icon in the Dock')) throw new Error('it has no icon in the Dock');
+      if (what === 'quit' && is('there is no Quit in its menu in the Dock')) throw new Error('there is no Quit in its menu in the Dock');
+      return { icons: app.icon(what), why: null };
+    },
+    async stageManager(on) {
+      if (is('Stage Manager can not be switched on')) return 'made up';
+      stage = on && !is('Stage Manager does nothing here');
+      changed();
+      return null;
+    },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
     async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); app.pointed(); } },
     async pointer() { return { ...pointer, ...((is('the pointer can not be moved') || is('its button can not be pressed')) && { why: 'made up' }) }; },
@@ -271,6 +296,39 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       text: id => (disk.made.has(id) ? JSON.stringify(disk.made.get(id)) : null), reports: () => (is('the system notes a hang') ? ['companions.hang'] : []) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, haltedAt = 0, rested = 0, tickets = 0, silent = false, asks = 0;
     let minimized = false, refuses = false, refusesDrafts = false, sent = 0;
+    // What it is to macOS: in the Dock, hidden (Cmd+H), and how often it left the Dock.
+    let inDock = false, hidden = false, left = 0;
+    if (keyboard === OWN.key) keyboard = null;
+    the.toSystem = () => {
+      const active = keyboard === OWN.key;
+      return { kind: inDock ? 'regular' : 'accessory', active, hidden, menuBar: active && inDock && !is("the menu bar stays another app's") };
+    };
+    // The companions' own window. (The app has another at their level, which stays whatever becomes of that one.)
+    const theirs = () => {
+      const staged = own && isAside(own);
+      if ((hidden && is('Hide hides the companions')) || (staged && is('Stage Manager takes the companions along'))) return [];
+      return [{ key: 'overlay', id: 1, layer: 21, frame: staged && is('Stage Manager sets the companions aside') ? { x: 10, y: 300, width: 160, height: 100 } : { x: 0, y: 0, width: W, height: H } }];
+    };
+    the.onScreen = () => [
+      ...theirs(), { key: 'another', id: 3, layer: 21, frame: { x: 0, y: 0, width: 200, height: 30 } },
+      ...(own && !minimized && !hidden && onScreen(own) ? [{ key: own, id: parseInt(own.slice(4), 16), layer: 0 }] : []),
+      ...(left && own && is('the old settings window stays there') ? [{ key: 'old', id: 2, layer: 0 }] : []),
+    ].map(w => ({ ...w, pid: the.pid }));
+    const givesBack = () => { if (keyboard === OWN.key) keyboard = [...held].at(-1)?.key ?? null; };
+    the.hidden = () => { hidden = true; givesBack(); the.changed(); };
+    the.icon = what => {
+      if (what === 'click' && !is('a click on its icon does nothing')) comeForward();
+      if (what === 'quit' && is('Quit in the Dock asks nobody')) end();
+      else if (what === 'quit' && is('Quit in the Dock only says that it asks')) { say({ kind: 'dock', quit: true }); end(); }
+      else if (what === 'quit' && !is('Quit in the Dock does nothing')) { say({ kind: 'dock', quit: true }); the.command({ do: 'quit' }); }
+      return inDock ? 1 + (left && is('a second icon stays in the Dock') ? 1 : 0) : 0;
+    };
+    const getsIntoDock = () => { inDock = !is('it never comes into the Dock'); };
+    // The keyboard goes back to the test's window, and then it is a menu bar app again.
+    function leavesDock() {
+      const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; };
+      if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, () => { if (!own) givesBack(); }); } else { givesBack(); at(100, leaves); }
+    }
     the.refuseCompanions = on => { refuses = on; };
     the.refuseDrafts = on => { refusesDrafts = on; };
     the.drafts = () => [...disk.drafts].map(([id, text]) => ({ id, text }));
@@ -318,7 +376,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     the.changed = () => {
       const all = [...open].map(([key, f]) => ({ key, f }));
-      if (((own && !minimized) || ghost) && !is('settings left out')) all.push({ key: own || ghost, f: OWN });
+      if (((own && !minimized && !hidden) || ghost) && !is('settings left out')) all.push({ key: own || ghost, f: OWN });
       all.splice(0, all.length, ...all.filter(({ key }) => onScreen(key)));
       world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height, z: stack.indexOf(key) + 1 })),
         surfaces: all.filter(({ f }) => f.y >= (is('no room above') ? 27 : 45)).map(({ key, f }) => ({ id: `${key}:top`, ownerId: key, kind: 'edge', x1: f.x + 4, x2: f.x + f.width - 4, y: f.y })) };
@@ -543,14 +601,15 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     // The settings window while nobody can see it: the system draws it no more, and its next picture waits.
     const pictures = [];
     const covers = f => f.x <= OWN.x && f.y <= OWN.y && f.x + f.width >= OWN.x + OWN.width && f.y + f.height >= OWN.y + OWN.height;
-    const inView = () => Boolean(own) && !minimized && onScreen(own) && ![...open].some(([key, f]) => stack.indexOf(key) > stack.indexOf(own) && covers(f));
+    const inView = () => Boolean(own) && !minimized && !hidden && onScreen(own) && ![...open].some(([key, f]) => stack.indexOf(key) > stack.indexOf(own) && covers(f));
     let dark = false;                        // (nobody could see this window once, and it is never drawn again)
     const drawn = () => (inView() && !dark) || is('the system goes on drawing it');
     // Asked for from the tray, with the keyboard.
     function comeForward() {
-      minimized = false;
+      minimized = hidden = false;
+      getsIntoDock();
       front(own);
-      keyboard = own;
+      if (!is('its window comes without the keyboard')) keyboard = own;
       if (system === 'macOS') the.full(false);   // (its Space is the one on the screen now)
       the.changed();
     }
@@ -564,7 +623,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', row: null, bin: false, idle: null, built: 0, kept: false, held: null };   // idle: what is on in the editor, now and then; held: when a Quit was
+    const shown = { view: 'everyone', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', away: false, row: null, bin: false, idle: null, built: 0, kept: false, held: null };   // idle: what is on in the editor, now and then; held: when a Quit was
     // While the app keeps nothing (`stall`): what waits for the end of that, the skins somebody changed, by their names.
     let stalls = false;
     const waiting = new Map();
@@ -649,21 +708,24 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (is('a drop does nothing')) return;
         keep(MADE, { name: SKIN.name, looks: is('drawn differently') ? 'bad' : SKIN.looks });
         if (is('stays off the screen')) return;
-        at(80, () => { shown.id = MADE; comes(MADE); });
+        at(80, () => { Object.assign(shown, { view: 'one', id: MADE }); comes(MADE); });
       },
       press({ on }) {
-        const [what, which] = on.split(':');
+        const [what, which] = on.split(':'), missing = () => { throw new Error(`there is no ${on}`); };
         if (what === 'roster') {
           // (Whoever leaves the page has typed the name.)
           if (shown.typed && which !== shown.id) {
             if (!is('a name typed meanwhile is lost')) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
             shown.typed = null;
           }
-          Object.assign(shown, { id: which, notes: [] });
+          Object.assign(shown, { view: 'one', id: which, notes: [] });
         }
         if (on === 'made:save') saveAs(shown.id);
         if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
-        if (on === 'makeentry') shown.bin = false;
+        if (['everyone', 'add'].includes(on)) shown.view = on;
+        if (on === 'makeentry') Object.assign(shown, { view: 'make', bin: false });
+        if (on === 'make:companion') { if (shown.view !== 'make') missing(); shown.view = 'new'; }
+        if (['made:color', 'made:app'].includes(on) && shown.view !== 'new') missing();
         if (on === 'made:bin') {
           if (!disk.bin.size || is('a deleted one is not in the list')) throw new Error(`there is no ${on}`);
           shown.bin = true;
@@ -673,6 +735,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!shown.bin || !gone) throw new Error(`there is no ${on}`);
           disk.bin.delete(number);
           keep(which, { ...gone, ...(is('its file comes back different') && { more: 1 }) }, 0);
+          Object.assign(shown, { view: 'one', id: which });
           if (is('brought back, it is on the screen by itself')) at(20, () => comes(which));   // (the app itself doesn't know any more whether it was)
         }
         if (on === 'makeentry') shown.row = null;
@@ -682,7 +745,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (is("an app's companion is not saved")) return;
           const its = { name: is("an app's companion has another name") ? 'Companion' : shown.dropped, looks: 'an icon' };
           keep(THIRD, its);
-          at(80, () => { Object.assign(shown, { id: THIRD, row: null }); comes(THIRD, is("an app's companion looks different on the screen") && { ...its, looks: 'bad' }); });
+          at(80, () => { Object.assign(shown, { view: 'one', id: THIRD, row: null }); comes(THIRD, is("an app's companion looks different on the screen") && { ...its, looks: 'bad' }); });
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
@@ -692,7 +755,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
         if (what === 'color') shown.skin.color = on.split(':')[1];
         if (on === 'grid') shown.skin.text += ` ${shown.skin.color}`;
-        if (what === 'skin') {
+        if (what === 'skin' && on.split(':').length > 2) {
           const [file, text] = [...disk.drafts].find(([, kept]) => JSON.parse(kept).source.id === on.split(':')[3]) ?? [];
           if (!file || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
           const { name, source: { id, colored } } = JSON.parse(text);
@@ -702,16 +765,21 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
           keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));
-          at(80, () => { Object.assign(shown, { id: SECOND, row: null }); comes(SECOND, is('the screen has the old one') && picked(BY_ITSELF)); });
+          at(80, () => { Object.assign(shown, { view: 'one', id: SECOND, row: null }); comes(SECOND, is('the screen has the old one') && picked(BY_ITSELF)); });
         }
-        if (on === 'appentry') shown.view = 'app';
-        if (on === 'weather') {
-          if (shown.view !== 'app') throw new Error(`there is no ${on}`);
+        // (A small menu under it: off, and how often it snows.)
+        if (on === 'weather') { if (shown.view !== 'everyone') missing(); shown.pop = on; }
+        if (what.startsWith('weather/')) {
+          if (!shown.pop) missing();
+          shown.pop = null;
           if (is('its switch does nothing')) return;
-          Object.assign(sky, sky.on ? { on: false, offAt: time, falls: sky.falls + 1 } : { on: true, started: clock.now(), lies: false, failed: false });
+          if (on !== 'weather/1') Object.assign(sky, { on: true, started: clock.now(), lies: false, failed: false });
+          else { if (sky.on) Object.assign(sky, { on: false, offAt: time, falls: sky.falls + 1 }); snowEnds(); }
         }
-        if (what === 'onscreen') {
+        // Whoever is there stands in the list, and so does the one that is looked at. The others are in Add companions.
+        if (what === 'onscreen' || what === 'put') {
           const i = cast.findIndex(c => c.id === which);
+          if (what === 'put' ? shown.view !== 'add' : i < 0 && !(shown.view === 'one' && shown.id === which)) missing();
           if ((is('a switch does nothing') && time - t0 > HOUR) || (which === MADE && is('brought back, it can not be switched on'))) return;
           at(300, () => { if (i < 0) { if (!(is('one does not come back') && time - t0 > HOUR && which === ids[1])) comes(which); } else { cast.splice(i, 1); where(); } });
         }
@@ -736,14 +804,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           keep(which, { ...shown.undo, ...(is('comes back different') && { looks: 'bad' }) }, 0);
           at(20, () => comes(which));
         }
-        if (on === 'weather') snowEnds();
-        if (what === 'size') {
+        if (what === 'skin' && on.split(':').length === 2) {
           at(5, () => say({ kind: 'host', event: 'stored', key: 'companion.bit' }));
-          if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ size: Number(which) }); });
+          if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ skin: which }); });
         }
       },
       type({ into, text }) { if (into === 'name') shown.skin.name = text; else shown.typed = text; },
-      look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, notes: shown.notes, said: shown.said, hidden: !drawn(), ...shown.row }),
+      look: () => ({ title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : STRINGS.everyone, notices: shown.says, notes: shown.notes, said: shown.said, lists: [STRINGS[shown.away ? 'motionHidden' : 'onScreen']], hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
       if (isHeld(false)) return;
@@ -776,9 +843,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       }
       if (is('settings stay in the world')) ghost = own;
       own = null;
-      minimized = false;
+      minimized = hidden = false;
+      leavesDock();
       if (pages.length) pages.at(-1).closed = time;
-      shown.view = 'one';
+      shown.view = 'everyone';
       say({ kind: 'panel', closed: true });
       the.changed();
     }
@@ -798,7 +866,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         paused = halted = !(halted && !is('stays paused'));
         haltedAt = time;
         say({ kind: 'paused', paused });
-        if (!is(paused ? 'the settings miss the pause' : 'the settings miss the end of the pause') && !(is('misses what changes while nobody sees it') && !drawn())) shown.says = paused ? [STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows']] : [];
+        if (!is(paused ? 'the settings miss the pause' : 'the settings miss the end of the pause') && !(is('misses what changes while nobody sees it') && !drawn())) shown.away = paused;
         where();
       }
       const c = cast.find(x => x.id === what.id);
@@ -813,7 +881,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
-        own = keyboard = OWN.key;
+        own = OWN.key;
+        if (!is('its window opens without the keyboard')) keyboard = own;
+        getsIntoDock();
         if (!is('its page has no process of its own')) pages.push({ closed: null });
         front(own);
         say({ kind: 'panel', window: own });
@@ -886,7 +956,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       at(2000, tells);
     }
 
-    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H } });
+    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H }, native: { number: 1, window: { left: 0, top: 0, right: W, bottom: H } } });
     say({ kind: 'page', config: { unit: 1, debug: { fps: Number.isFinite(CAP) ? CAP : null } } });
     say({ kind: 'attach' });
     app = the;
@@ -942,6 +1012,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }

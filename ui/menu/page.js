@@ -39,8 +39,9 @@ export function page(place, does, { title, tip = null, small = null, signs = nul
     tabs ? tabRow(does, tabs) : null, above,
     body ? kept('body', body) : h('div', { class: `body scroll ${kind}`.trim(), key: `body ${tabs?.now ?? ''}`, ...(tabs && { role: 'tabpanel', 'aria-label': tabs.options.find(([key]) => key === tabs.now)[1] }) }, content));
 }
-// How many letters a name has: a long one is smaller on the big picture (css/frame.js). Those of Chinese, Japanese and Korean are wider.
-const longOf = name => [...String(name)].reduce((sum, letter) => sum + (letter > '\u2E7F' ? 1.8 : 1), 0);
+// How many letters a name has: a long one is smaller on the big picture (css/frame.js). Those of Chinese, Japanese and Korean are wider, and so are
+// a few of the others.
+const longOf = name => [...String(name)].reduce((sum, letter) => sum + (letter > '\u2E7F' || /[MWЖМШЩЫЮ]/.test(letter) ? 1.8 : 1), 0);
 // In the place of a page that couldn't be made (its function threw): that it didn't work, and another try. The side bar and the way back are
 // there as ever.
 export const failed = (place, does) => page(place, does, { title: t('made.no.failed') }, btn(t('tryAgain'), does.redraw, { focus: 'tryAgain' }));
