@@ -11,9 +11,7 @@ const files = new Map(), deleted = new Map(), drafts = new Map(), discarded = ne
 const app = window.app = {
   fail: {},                                  // command -> the code it is refused with
   wait: {},                                  // command -> a promise its answer waits for
-  plays: false,                              // whether a Show me finds room, and if not why it says it can't (runtime/showme.js)
-  reason: 'room',
-  pictures: 'unasked',                       // whether a Mac lets it look at the files on the desktop (desktop/app/pictures.js)
+  plays: false,                              // whether a Show me finds room
   given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
   dialog: true,                              // whether macOS shows its dialog when it is asked for that
   apps: APPS.slice(0, 60),                   // the apps installed on this computer
@@ -24,18 +22,14 @@ const app = window.app = {
   // Another window has kept a draft (or it's gone: null).
   drafts: (id, text) => app.tell({ type: text === null ? 'draftRemoved' : 'draftSaved', id, rev: ++rev, text }),
 };
-const isNew = new URLSearchParams(location.search).get('menu') !== 'old';     // which menu it is (check-menu.mjs)
 const screen = () => ({ rev: ++rev, companions: [...cast] });
 const away = (to, from, id) => { to.set(id, { text: from.get(id), at: Date.now(), rev: ++rev }); from.delete(id); };
 const gone = (from, there) => ({ all: [...from].filter(([id]) => !there.has(id)).map(([id, one]) => ({ id, ...one })).sort((a, b) => b.rev - a.rev), more: false });
 const commands = {
-  async settings_attach(args) {
+  settings_attach: args => {
     events = args.events;
-    const everybody = await (await fetch('/companions/index.json')).json();
     return { version: '0.9.0', paused: false, debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
-      cast, made: { rev, files: [] }, madeProblems: [], ...(isNew && { desktopPictures: app.pictures }),
-      // (Three have come with a newer version: the new menu says who they are.)
-      store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]), 'panel.known': JSON.stringify(everybody.slice(0, -3)) } };
+      cast, made: { rev, files: [] }, madeProblems: [], store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]) } };
   },
   set_on_screen: ({ id, on }) => { cast = [...cast.filter(one => one !== id), ...on ? [id] : []]; return screen(); },
   set_hidden: ({ on }) => { app.tell({ type: 'paused', on }); return null; },
@@ -52,13 +46,11 @@ const commands = {
   draft_deleted: () => gone(discarded, drafts),
   accessibility_state: () => app.given,
   ask_accessibility: ({ open }) => (open || app.given ? null : app.dialog),
-  desktop_pictures_state: () => app.pictures,
-  ask_desktop_pictures: ({ open }) => (open ? app.pictures : app.pictures = 'asking'),
   settings_sent: ({ stay }) => (stay ? app.held : null),
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
   installed_apps: () => app.apps,
   installed_app_icon: ({ id, size }) => { if (!hasIcon(id)) throw { code: 'gone', message: ASKED }; return iconOf(id, size); },
-  show_me: () => (app.plays ? { played: true } : { played: false, reason: app.reason }),
+  show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),
   debug_log: ({ entry }) => { if (entry.kind === 'error' && !entry.message.includes(ASKED)) app.errors.push(entry.message); },
 };
 window.__TAURI__ = { core: { Channel: class {}, async invoke(command, args = {}) {

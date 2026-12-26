@@ -1,6 +1,5 @@
 // Live preview or host-contract check, using Chrome's virtual time. No dependencies.
 // node tools/livecheck.mjs [milliseconds=180000] [natural|exercise|contract] [ids]
-// node tools/livecheck.mjs [milliseconds] contract [new|old]    with which settings menu (ui/menu-new.js, menu-old.js); the new one by itself
 // `ids` (comma-separated) puts only those companions on screen, which is much quicker and lighter
 // than everyone; the ones the exercise (check-preview.js) uses by name always come along.
 // Every random number on the page comes from one seed, which it prints: SEED=<that> plays the same again.
@@ -15,9 +14,7 @@ import { findBrowser } from '../web/test/browser.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const budget = Number(process.argv[2] || 180000), mode = process.argv[3] || 'natural';
 const everyone = JSON.parse(await fs.readFile(path.join(ROOT, 'companions/index.json'), 'utf8'));
-const isContract = mode === 'contract', menu = (isContract && process.argv[4]) || 'new';
-if (!['new', 'old'].includes(menu)) { console.error(`There is no menu called ${menu}: new or old.`); process.exit(1); }
-const only = isContract ? undefined : process.argv[4]?.split(',').map(id => id.trim()).filter(Boolean);
+const only = process.argv[4]?.split(',').map(id => id.trim()).filter(Boolean);
 let ids = everyone;
 if (only) {
   const unknown = only.filter(id => !everyone.includes(id));
@@ -71,7 +68,7 @@ const server = http.createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'companions-live-'));
 const chrome = findBrowser();
-const page = isContract ? `/tools/check-runtime.html?menu=${menu}` : '/preview/?timer';
+const page = mode === 'contract' ? '/tools/check-runtime.html' : '/preview/?timer';
 // (English, whatever this computer's languages: the same page in every check.)
 const args = ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
   `--user-data-dir=${profile}`, '--enable-logging=stderr', '--v=0', '--window-size=1200,1600',
@@ -88,11 +85,11 @@ try {
   const consoleLines = errors.split('\n').filter(l => /CONSOLE|Uncaught/i.test(l));
   const failures = consoleLines.filter(l => !/HEARTBEAT|EXERCISE|CONTRACT PASS/.test(l));
   const count = Number(dom.match(/data-on-screen="(\d+)"/)?.[1] ?? 0);
-  const passed = isContract ? dom.includes('data-check="pass"') : count === ids.length;
-  console.log(`${mode}: ${budget} ms; ${isContract ? `${passed ? 'contract passed' : 'contract failed'} with the ${menu} menu` : `${count}/${ids.length} on screen, seed ${seed}`}`);
+  const passed = mode === 'contract' ? dom.includes('data-check="pass"') : count === ids.length;
+  console.log(`${mode}: ${budget} ms; ${mode === 'contract' ? (passed ? 'contract passed' : 'contract failed') : `${count}/${ids.length} on screen, seed ${seed}`}`);
   console.log(consoleLines.join('\n') || 'no page console output');
   console.log(failures.length ? `${failures.length} page errors` : 'no JavaScript console errors');
-  if (!passed || failures.length) { process.exitCode = 1; if (isContract) console.log(dom.match(/<pre>[\s\S]*?<\/pre>/)?.[0] || dom.slice(-1000)); }
+  if (!passed || failures.length) { process.exitCode = 1; if (mode === 'contract') console.log(dom.match(/<pre>[\s\S]*?<\/pre>/)?.[0] || dom.slice(-1000)); }
 } finally {
   clearTimeout(timeout); child.kill(); server.close();
   if (path.dirname(profile) === path.resolve(os.tmpdir()) && path.basename(profile).startsWith('companions-live-')) {
