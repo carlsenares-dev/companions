@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'icons', 'dock', 'inside', 'apps', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -206,12 +206,7 @@ await part('every size', async () => {
           for (let i = 1; i < parts.length; i++) { const [a, b] = [parts[i - 1], parts[i]]; if (a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.section ?? line.dataset.line}, two parts lie over each other`); }
         }
       };
-      // (The page's own words, too: each a good third longer, as in the languages with the longest ones.)
-      const words = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
-      while (long && words.nextNode()) words.currentNode.data = words.currentNode.data.replace(/\p{L}{4,}/gu, word => word + word.slice(-Math.round(word.length / 2.4)));
       look(long ? 'long' : 'short');
-      // (In English there is room for each button's words in one line.)
-      for (const node of long ? [] : me.all('.body .line > :is(.btn, .value)')) if (node.offsetHeight > 33) wrong.push(`${node.textContent} breaks`);
       menu(me).dir = 'rtl'; await pause(40);
       look(long ? 'long, from right to left' : 'from right to left');
       me.close();

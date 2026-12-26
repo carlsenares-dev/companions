@@ -20,35 +20,6 @@ test('the size is 3 until one is chosen, and a saved size stays', () => {
   assert.equal(store({ [KEYS.size]: 'big' }).s.saved().size, 3, 'a broken one falls back');
 });
 
-test('somebody who had paused everyone: with a menu that has no button for that they are alive, and what was saved stays', async () => {
-  const PAUSED = { [KEYS.alive]: 'false' };
-  // A page as it is with this menu: its runtime with what it can be told, which hears everything that is changed.
-  function page(values, more) {
-    const sent = [], told = [], hears = [], s = createStore({ values, send: async (key, value) => { sent.push([key, value]); }, ...more });
-    let now = s.saved();
-    const runtime = { getOptions: () => now, getCompanions: () => [], on: (type, hear) => { hears.push(hear); return () => {}; },
-      setOptions(next) { told.push(next); now = { ...now, ...next }; for (const hear of hears) hear({ type: 'options' }); } };
-    s.bind(runtime);
-    return { s, sent, told, runtime };
-  }
-  const now = page(PAUSED, {});
-  assert.equal(now.s.saved().alive, true);
-  now.s.apply(KEYS.alive, 'true'); now.s.apply(KEYS.alive, 'false');           // (from another page: nothing to hear)
-  now.runtime.setOptions({ alive: false }); now.runtime.setOptions({ alive: true });
-  now.runtime.setOptions({ size: 5 });
-  await settle();
-  assert.deepEqual([now.told, now.sent, now.s.get(KEYS.alive)], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
-  // The menu with the button: what was saved counts again, and what is chosen is saved.
-  const before = page(PAUSED, { hasPause: true });
-  assert.equal(before.s.saved().alive, false);
-  before.runtime.setOptions({ alive: true });
-  before.s.apply(KEYS.alive, 'false');
-  await settle();
-  assert.deepEqual([before.told, before.sent], [[{ alive: true }, { alive: false }], [[KEYS.alive, 'true']]]);
-  // The test switch counts with both.
-  for (const hasPause of [true, false]) assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true, hasPause }).saved().alive, false);
-});
-
 test('until switched, a click opens the settings only for the companions of the first start', () => {
   const { s } = store();
   assert.equal(s.opensSettings('clawd'), true);
@@ -286,18 +257,16 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
-  s.apply('weather.started', '1234:2345');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
-    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'rarely', started: 0, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);
@@ -366,18 +335,6 @@ test('"Extra sharp" is off until somebody switches it on, whatever else is in th
   assert.equal(s.extraSharp(), true);
   await settle();
   assert.deepEqual(sent, [['desktop.extraSharp', 'true']], 'only what was switched here is sent');
-});
-
-test('big attacks are in front of windows until somebody switches that off, whatever else is in the file', async () => {
-  for (const value of [undefined, 'true', 'no', '0', '', 'False']) assert.equal(store(value === undefined ? {} : { [KEYS.bigAttacksOver]: value }).s.bigAttacksOver(), true, String(value));
-  const { s, sent } = store({ [KEYS.bigAttacksOver]: 'false' });
-  assert.equal(s.bigAttacksOver(), false, 'the saved value wins');
-  s.apply(KEYS.bigAttacksOver, 'true');
-  assert.equal(s.bigAttacksOver(), true, 'switched on another page');
-  s.setBigAttacksOver(false);
-  assert.equal(s.bigAttacksOver(), false);
-  await settle();
-  assert.deepEqual(sent, [['desktop.bigAttacksOver', 'false']], 'only what was switched here is sent');
 });
 
 test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {

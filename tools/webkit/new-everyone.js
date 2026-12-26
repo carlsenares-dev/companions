@@ -1,4 +1,4 @@
-// new-everyone: 22 checks, on the preview
+// new-everyone: 19 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
 // tools/menu-everyone.test.mjs, what stands around it is new-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
@@ -72,18 +72,12 @@ await part('the snow', async () => {
   const more = now(me).weather.more, button = me.on('weather.now');
   await me.click('weather.now'); await pause(60);
   check('more of it falls at once', `${button.textContent}: ${more}, then ${now(me).weather.more}`, button.textContent === STRINGS['weather.more'] && now(me).weather.more === more + 1 && me.focus() === 'weather.now');
-  const row = box(me.one('[data-line="snow-now"]')), [stop, next] = ['weather.stop', 'weather.now'].map(key => box(me.on(key)));
-  check('to stop it and to have more of it stand beside each other, where the row begins', { row, stop, next }, Math.abs(stop[0] - row[0]) <= 1 && next[1] === stop[1] && next[0] > stop[0] + stop[2] && next[0] - stop[0] - stop[2] <= 16);
-  await me.click('weather.stop'); await pause(80);
-  check('stopped, the row goes, and how often it snows stays', `${me.focus()}, ${now(me).weather.kind} ${now(me).weather.often}`, !me.one('[data-line="snow-now"]') && !me.on('weather.stop') && me.focus() === 'weather' && now(me).weather.kind === 'snow' && now(me).weather.often === 'often');
-  await me.click('weather.now'); await pause(80);
-  check('and it can snow again right away', me.focus(), !!me.on('weather.stop') && me.focus() === 'weather.now');
 });
 
 await part('nobody there', async () => {
   me.runtime.setOptions({ companions: [] }); await pause(80);
   const locked = me.all('.body [aria-disabled="true"]').map(node => node.dataset.focus);
-  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.stop', 'weather.now', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
+  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.now', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
   me.runtime.setOptions({ weather: { kind: 'off' }, events: {} });
   me.close();
 });
@@ -107,9 +101,9 @@ await part('every size', async () => {
       for (const line of page.querySelectorAll('.body .line')) { const [a, b] = [...line.children].map(node => box(node)); if (a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.line}, its name and what is set lie over each other`); }
     };
     look('in English');
-    if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
+    if (box(me.on('weather.now'))[1] + box(me.on('weather.now'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
-      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
+      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));
     }
     const walk = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);

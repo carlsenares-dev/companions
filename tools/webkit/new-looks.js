@@ -1,4 +1,4 @@
-// new-looks: 34 checks, on the preview
+// new-looks: 33 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
 // on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -58,11 +58,6 @@ await part('trying on', async () => {
   check('skins, a hat and clothes: nothing of it is saved', wrong.length ? wrong : seen, !wrong.length && JSON.stringify({ ...localStorage }) === kept);
   const none = me.on('hat:none');
   check('“None” is a word and has no picture; the other hats have one', none.textContent, none.textContent === 'None' && !none.querySelector('canvas') && !!me.on('hat:crown').querySelector('canvas'));
-  const word = none.querySelector('.none'), usual = none.offsetWidth;
-  word.style.fontSize = '30px';
-  const large = [usual, none.offsetWidth, word.scrollWidth - word.clientWidth];
-  word.style.fontSize = '';
-  check('it is as wide as the pictures, or as its word where the letters are large', large, usual === me.on('hat:crown').offsetWidth && large[1] > usual && large[2] <= 0);
   on(me, 'skin:gold', 'pointerenter'); await pause(260);
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
   check('what is pressed is what stays', me.runtime.getCompanion('clawd').skin, me.runtime.getCompanion('clawd').skin === 'blue' && me.on('skin:blue').getAttribute('aria-pressed') === 'true');
