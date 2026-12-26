@@ -87,11 +87,10 @@ test('a square of the paper that a JPEG tinted is the paper’s, and a pale colo
   // Gold beside green paper tints the square between them (Anubis, ten pixels a square).
   const { rows } = ours.find(({ id }) => id === 'anubis'), picture = pictureOf(rows, { pitch: 10, margin: MARGIN, quality: 75, ground: '#8fd3a9' }), drawing = drawingOf(picture, readPicture(picture));
   assert.deepEqual([drawing.art[0].length, drawing.kept.painted], [rows[0].length, rows.flat().filter(Boolean).length]);
-  // Closer to its paper than a tint may be, and on the outside.
-  const pale = '#f7f5f2', off = apart(pale, '#ffffff'), body = Array.from({ length: 14 }, (_, r) => Array.from({ length: 14 }, (_, c) => (r === 6 && (c === 4 || c === 9) ? '#202028' : r < 3 ? pale : '#c04040')));
-  assert.ok(off > 0.02 && off < 0.03, `${off}`);
-  const own = pictureOf(body, { pitch: 20, margin: MARGIN, quality: 90, ground: '#ffffff' });
-  assert.equal(drawingOf(own, readPicture(own)).kept.painted, 14 * 14);
+  // His blue, which he has on the outside too, as close to white paper as a tint may be.
+  const pale = '#f8f6f3', off = apart(pale, '#ffffff'), white = rows.map(row => row.map(hex => (hex === '#2b5fc4' ? pale : hex)));
+  assert.ok(off > 0.022 && off < 0.03 && white.flat().filter(hex => hex === pale).length > 4, `${off}`);
+  for (const pitch of [10, 20]) assert.equal(compared({ id: 'pale', rows: white }, { pitch, margin: MARGIN, quality: 90, ground: '#ffffff' }), 'right', `${pitch}`);
 });
 
 // A drawing of squares of two by two, with one detail of a single square.
