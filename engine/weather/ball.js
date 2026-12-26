@@ -365,7 +365,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       const c = columnAt(field, heap, ball.x);
       if (c < 0 && (heap.owner !== FLOOR || ball.x < 0 || ball.x > field.W) && !(heap.pieces.some(({ x1, x2 }) => ball.x >= x1 && ball.x < x2) && isUnder(on, ball.x, edge))) { goes('fall'); return false; }
       if (c >= 0) on.units = Math.min(on.units, seat(heap, ball.x)); else if (on.units === Infinity) on.units = 0;      // (one that forms where something is in front)
-      if (on.snowy && c >= 0 && !snowUnder(heap, ball.x)) goes('sink');      // (it melted)
+      if (on.snowy && c >= 0 && !snowUnder(heap, ball.x)) { if (heap.shedding) on.snowy = false; else goes('sink'); }      // (shaken off its window, or melted)
     } else {
       const g = on.ledge?.geom();
       if (!g || on.at > g.x2 - g.x1 || !(on.ledge === world.FLOOR || world.showsAt(on.ledge, g.x1 + on.at, g.y + 1) || isUnder(on, g.x1 + on.at, g.y))) { goes('fall'); return false; }
