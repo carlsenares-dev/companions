@@ -284,6 +284,43 @@ test('in another language it finds that one’s words and the English ones', t =
   assert.ok(menu.find('ペンギン').includes('tux'), 'without spaces between words, anywhere');
 });
 
+test('the picture and switch say what matched, including a skin or something it can wear', t => {
+  t.after(() => setLanguage('en'));
+  const menu = computer().open();
+  menu.go('add');
+  function reason(query, id) {
+    assert.ok(menu.find(query).includes(id), query);
+    const tree = menu.tree(), pick = control(tree, `add:${id}`), put = control(tree, `put:${id}`), ref = put.props['aria-describedby'];
+    assert.ok(ref && pick.props['aria-describedby'] === ref, query);
+    const [hint] = every(tree, props => props.id === ref);
+    assert.equal(hint.tag, 'small');
+    return textOf(hint);
+  }
+  assert.equal(reason('Neptune', 'poseidon'), 'Skin: Neptune');
+  assert.equal(reason('Poseidon Nept', 'poseidon'), 'Skin: Neptune');
+  assert.equal(reason('earthquakes', 'poseidon'), 'Found in the description');
+  assert.equal(reason('hoodie', 'clawd'), 'Clothes: Hoodie');
+  assert.ok(!menu.find('hoodie').includes('poseidon'));
+  assert.equal(reason('fedora', 'poseidon'), 'Hat: Fedora');
+  setLanguage('de', { 'skin.poseidon.neptune': 'Neptun der Römer', 'menu.skin': 'Haut', 'hat.fedora': 'Filzhut' });
+  for (const query of ['römer', 'neptune']) assert.equal(reason(query, 'poseidon'), 'Haut: Neptun der Römer');
+  assert.equal(reason('filzhut', 'poseidon'), 'Hat: Filzhut');
+});
+
+test('the search finds one by a skin that only it has, in the menu’s language and in English', t => {
+  t.after(() => setLanguage('en'));
+  const menu = computer().open();
+  menu.go('add');
+  assert.ok(menu.find('husky').includes('dog') && menu.find('neptune').includes('poseidon'));
+  setLanguage('de', { 'skin.poseidon.neptune': 'Neptun der Römer' });
+  for (const query of ['römer', 'neptune']) assert.ok(menu.find(query).includes('poseidon'), query);
+});
+
+// The page shows them as pictures with their names: a list of them in words would only be another place that can go out of date.
+test('no description lists the skins', () => {
+  for (const id of IDS) assert.doesNotMatch(DESIGNS[id].about, /\b(?:own (?:outfits|skins|looks|coats|colors|typefaces)|(?:outfits|skins) of (?:his|her|its|their) own)\b/i, id);
+});
+
 test('nobody found: it says so, and one press shows everybody again', () => {
   const menu = computer().open();
   menu.go('add', { kind: 'group:Apps' });
@@ -304,8 +341,10 @@ test('each has a picture that leads to its page and a switch, and both say whose
   assert.deepEqual([picks.length, switches.length], [IDS.length, IDS.length]);
   assert.deepEqual([control(tree, 'add:ferris').props['aria-label'], control(tree, 'add:snowman').props['aria-label']], ['Ferris, crab', 'Snowman']);
   assert.deepEqual([control(tree, 'put:bit').props['aria-checked'], control(tree, 'put:dog').props['aria-checked']], ['true', 'false']);
+  const named = tree => ['aria-label', 'title'].map(what => control(tree, 'put:dog').props[what]), before = named(tree);
   control(tree, 'put:dog').props.onclick({ stopPropagation() {} });
   assert.equal(control(menu.tree(), 'put:dog').props['aria-checked'], 'true');
+  assert.deepEqual([before, named(menu.tree())], [['On screen: Barley', 'Put Barley on screen'], ['On screen: Barley', 'Take Barley off screen']], 'the switch keeps its name, and its title says what a click does');
   control(tree, 'add:dog').props.onclick();
   assert.deepEqual([menu.did, menu.place.page, menu.place.id], [['dog'], 'one', 'dog']);
   const keys = every(tree, props => props['data-focus']).map(node => node.props['data-focus']);

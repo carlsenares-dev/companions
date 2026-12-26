@@ -4,8 +4,9 @@
 import { language } from '../../../engine/i18n.js';
 import { companionName } from '../../content.js';
 import { t } from '../../strings.js';
+import { foundBy } from '../find.js';
 import { page } from '../page.js';
-import { btn, search, sw } from '../parts.js';
+import { btn, hinted, nobody, search, sw } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h } from '../tree.js';
 import { kindsOf, shownOf } from './add.js';
@@ -14,16 +15,16 @@ export function clicks(place, does) {
   const { all } = does.runtime.inspect, { opens } = does.host, parts = listOf(place, does);
   const every = (on, says) => btn(says, () => does.change(says, { read: opens.saved, write: opens.restore }, () => opens.all(on)), { focus: on ? 'allOn' : 'allOff' });
   // Each part is one stop for the Tab key, on its first switch. The arrow keys go on from there.
-  const who = (id, i) => {
+  const who = (id, i, why) => {
     const me = all[id], name = companionName(me.design);
     const toggle = on => does.change(t('frame.of', { name, what: t('clicks.title') }), { read: () => opens.of(id), write: to => opens.set(id, to), canBe: () => Object.hasOwn(all, id) }, () => opens.set(id, on));
-    return h('div', { class: 'who', key: id }, pic(me, EVEN.who), h('span', { class: 'name', key: 'name' }, name), sw({ focus: `clicks:${id}`, key: 'switch', on: opens.of(id), label: name, tabindex: i ? '-1' : null, toggle }));
+    return hinted({ class: 'who', key: id }, pic(me, EVEN.who), h('span', { class: 'name', key: 'name' }, name, foundBy(why, id)), sw({ focus: `clicks:${id}`, key: 'switch', on: opens.of(id), label: name, tabindex: i ? '-1' : null, toggle }));
   };
   return page(place, does, { title: t('clicks.title'), kind: 'pictures',
     // (The two hold for everybody. While only a few are shown, whom somebody searched for, that would be easy to get wrong.)
     above: h('div', { class: 'above', key: 'above' }, place.query.trim() ? null : [every(true, t('allOn')), every(false, t('allOff'))], search(does, { value: place.query, find: query => does.turn({ query }) })) },
-  parts.map(({ key, title, ids }) => h('section', { key, 'aria-label': title }, key === 'found' ? null : h('h2', {}, title), h('div', { class: 'whos', onkeydown: does.along }, ids.map(who)))),
-  parts.length ? null : h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn({ query: '' }); }, { focus: 'showAll' })));
+  parts.map(({ key, title, ids, why }) => h('section', { key, 'aria-label': title }, key === 'found' ? null : h('h2', {}, title), h('div', { class: 'whos', onkeydown: does.along }, ids.map((id, i) => who(id, i, why))))),
+  parts.length ? null : nobody(does));
 }
 
 // Those on the screen first, then the others in the kinds of Add companions; or whom the search finds. [{ key, title, ids }], none empty.

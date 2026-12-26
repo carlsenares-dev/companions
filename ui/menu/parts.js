@@ -10,7 +10,7 @@ export const icon = (which, more = '') => h('span', { class: cls('ic', more), 'a
 
 // Locked: it can't be changed here, and why (a click says that, too: menu.js).
 const lock = (locked, title = null) => ({ title: locked ?? title, 'aria-disabled': locked ? 'true' : null });
-// on: true, false, or 'some' (some of them do). A click on some switches all of them on.
+// on: true, false, or 'some' (some of them do). A click on some switches all of them on. label: what it switches, the same on and off; what a click does is the title.
 export const sw = ({ focus, key = focus, on, label, toggle, locked = null, title = null, tabindex = null }) => h('button', { key, 'data-focus': focus, type: 'button', role: 'switch', 'aria-checked': on === 'some' ? 'mixed' : String(!!on), 'aria-label': label,
   ...lock(locked, title), tabindex, class: cls('sw', on === 'some' ? 'some' : on && 'on', locked && 'locked'), onclick: event => { event.stopPropagation(); if (!locked) toggle(on !== true); } }, h('span'));
 // One of several that can be on at the same time (a check mark), or the one of a few that counts (`one`: a round one). For lists of the
@@ -51,7 +51,31 @@ export function more(does, { focus, label, items }) {
 // ---------- a quiet group ----------
 // A small heading, and under it a box with a row for each thing: its name at the left, what is set at the right.
 export const group = (title, ...rows) => h('section', { key: title, class: 'part', 'data-part': title }, h('h2', {}, title), h('div', { class: 'box' }, rows));
-export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '' } = {}) => h('div', { class: cls('line', kind), key, 'data-line': key }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
+// The few words in a row belong to its buttons too. Focus keys are unique on the page, even when two rows say the same thing.
+export function hinted(props, ...children) {
+  const row = h('div', props, children), buttons = [], hints = [];
+  function collect(node) {
+    if (node.tag === 'button' && node.props['data-focus']) buttons.push(node.props);
+    if (node.tag === 'small' && node.children.length) hints.push(node);
+    for (const child of node.children ?? []) collect(child);
+  }
+  collect(row);
+  if (!buttons.length) return row;
+  const focus = encodeURIComponent(buttons[0]['data-focus']);
+  hints.forEach((hint, i) => { hint.props.id = `menu-hint-${i}-${focus}`; });
+  for (const button of buttons) {
+    const ids = hints.filter(hint => !button['aria-label']?.includes(hint.children.join(''))).map(hint => hint.props.id);
+    const why = button['aria-disabled'] === 'true' && button.title;
+    if (why && !hints.some(hint => hint.children.join('') === why)) {
+      const id = `menu-lock-${encodeURIComponent(button['data-focus'])}`;
+      row.children.push(h('span', { key: id, id, hidden: true }, why));
+      ids.push(id);
+    }
+    if (ids.length) button['aria-describedby'] = ids.join(' ');
+  }
+  return row;
+}
+export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '' } = {}) => hinted({ class: cls('line', kind), key, 'data-line': key }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
 // A row that leads to a page of its own, and says in a few words how things stand there.
 export const way = (name, says, onclick, { focus }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: 'line way', onclick }, h('span', { class: 'name' }, name, h('small', {}, says)), icon('open'));
 // The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed.
@@ -77,6 +101,9 @@ export const search = (does, { value: text, find }) => h('label', { class: 'sear
   h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
     onkeydown: event => { if (event.key !== 'Escape' || event.isComposing || !text) return; event.preventDefault(); event.stopPropagation(); find(''); } }),
   text ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: () => { does.goTo('find'); find(''); } }, icon('away')) : null);
+
+// In the place of what is searched for when nobody is found: that, and all of them again. everybody: what the page turns to then (does.turn).
+export const nobody = (does, everybody = { query: '' }) => h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn(everybody); }, { focus: 'showAll' }));
 
 // Choices beside each other, one stop for the Tab key: the chosen one, else the first. The arrow keys, Home and End move along it
 // (does.along), Enter or Space picks. choices: trees of buttons; isOn: the place of the chosen one, or -1.
