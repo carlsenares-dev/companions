@@ -3,8 +3,6 @@
 import { pointOf } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { armOf, armsKind } from '../arms.js';
-import { ability } from '../abilities.js';
-import { ownTravel, walks } from '../catalog.js';
 import { floats } from '../abilities/anybody.js';
 import { bodyPoint } from '../abilities/snooze.js';
 
@@ -39,30 +37,16 @@ function outlineOf(me, dir, ever = false) {
 }
 // By how many whole pixels of its own something round comes closer to it than to the edge of its body: under a large head on thin legs there is room, before a tail there is less
 // than none. `rounds`: what stands there, one above the other, in its pixels: { wide, tall (half of each), up (how high its middle is), blunt: as wide at its ends }. `low`: by how
-// many of them it is lower than it is drawn. `leans`: so far it leans over to there, for each pixel up. `ever`: as above.
-export function roomFor(me, dir, rounds, { low = 0, leans = 0, ever = false } = {}) {
+// many of them it is lower than it is drawn. `ever`: as above.
+export function roomFor(me, dir, rounds, { low = 0, ever = false } = {}) {
   const widest = Math.max(...rounds.map(({ wide }) => wide));
   let touches = -Infinity;
   for (const [k, far] of outlineOf(me, dir, ever).rows.entries()) for (const { wide, tall, up, blunt } of far === undefined ? [] : rounds) {
     const off = Math.abs(k + 0.5 - low - up) / tall;
-    if (off < 1) touches = Math.max(touches, far + leans * (k + 0.5) + (blunt ? wide : wide * Math.sqrt(1 - off * off)));
+    if (off < 1) touches = Math.max(touches, far + (blunt ? wide : wide * Math.sqrt(1 - off * off)));
   }
   const room = touches === -Infinity ? 0 : me.shapes.normal.bw / 2 + widest - touches;
   return room < 0 ? Math.floor(room) : Math.max(0, Math.floor(room - 0.6));
-}
-
-// The boxes its body takes on the page with its middle at x on the ground at y, a row each, { l, t, r, b }: to that side as far as it is drawn there (`leans`: as above), to the other as far as anything of it reaches.
-export function rowsOver(me, dir, x, y, { s = me.s, leans = 0 } = {}) {
-  const behind = me.shapes.normal.bw / 2, ends = far => x + dir * far * s;
-  return outlineOf(me, dir, true).rows.map((far, k) => { const a = ends(far + leans * (k + 0.5)), b = ends(-behind); return { l: Math.min(a, b), r: Math.max(a, b), t: y - (k + 1) * s, b: y - k * s }; }).filter(({ l }) => Number.isFinite(l));
-}
-// And what it needs besides on its way there, [] or [a box]: where it comes to a stop with its body in that box, or (`off`) where it sets out and goes by, from one end of that to the other. Whoever goes by rises a little: it hops, or
-// flies in a low arc. And the way of one that can't walk may have loops in it (`loops`, half as high as they are: where it sets out, where it stops; a bee).
-const RISES = 8;                                          // the most that anybody does, its pixels
-export function wayBy(me, { l, t, r, b }, { s = me.s, off = false } = {}) {
-  const design = designOf(me), way = walks(design) ? null : ownTravel(design).map(ability).find(one => one?.travel);
-  const [sets, stops] = way?.loops ?? [0, 0], far = off ? sets : stops, high = off ? Math.max(RISES, 2 * far) : 2 * far;
-  return high ? [{ l: l - far * s, t: t - high * s, r: r + far * s, b }] : [];
 }
 
 // ---------- its head and its mouth ----------

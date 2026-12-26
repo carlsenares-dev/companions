@@ -1,0 +1,23 @@
+{
+  "near": {"at":0,"of":"59cf819f"},
+  "nap": {"at":1,"of":"9e57e599"},
+  "kobanslide": {"at":2,"of":"c62455e4"},
+  "kobancall": {"at":3,"of":"5cadb17d"},
+  "kobanrepair": {"at":4,"of":"1cf7e010"},
+  "pointer": {"at":5,"of":"fe0bf1eb"},
+  "pests:bug": {"at":6,"of":"05e5acc3"},
+  "fight.duel": {"at":7,"of":"8601ca1e"},
+  "lounge": {"at":8,"of":"18d077d2"},
+  "text": {"at":9,"of":"2b9213d4"},
+  "sunglasses": {"at":10,"of":"ddb9bc22"},
+  "think": {"at":11,"of":"8601ca1e"},
+  "jetpack": {"at":12,"of":"8601ca1e"},
+  "hook": {"at":13,"of":"8601ca1e"},
+  "wormhole": {"at":14,"of":"8601ca1e"},
+  "skywindows": {"at":15,"of":"ef065f67"},
+  "parachute": {"at":16,"of":"fd7df578"},
+  "party.host": {"at":17,"of":"8601ca1e"},
+  "party.join": {"at":18,"of":"8601ca1e"},
+  "fight.evil": {"at":19,"of":"66475a40"},
+  "weather": {"at":20,"of":"501a6cd9"}
+}

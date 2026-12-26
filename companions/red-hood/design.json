@@ -1,0 +1,282 @@
+{
+ "id": "red-hood",
+ "name": "Red Riding Hood",
+ "group": "Classics",
+ "kind": "girl with a wolf",
+ "about": "Little Red Riding Hood from the old tale, with a basket of cake. The wolf is hers. He comes up behind her as her grandmother, as somebody else, or as a tree. She knows every time, and lets him.",
+ "body": {
+  "kind": "art",
+  "art": [
+   ".......RR....",
+   "....RRRRR....",
+   "...LRRRRRR...",
+   "..LRRRRRRRR..",
+   "..RRhhhhhRR..",
+   "..RhhSSShhR..",
+   "..RhSSSSShR..",
+   "..RSSSSSSSR..",
+   "..RSSSSSSSR..",
+   "..RPSSmSSPR..",
+   "..rRSSSSSRr..",
+   "...rRWWWRr...",
+   "...RRWWWRR...",
+   "..RRrWwWrRR..",
+   "..rrrwwwrrr.."
+  ],
+  "palette": {
+   "R": "#D9342F",
+   "r": "#A5222A",
+   "L": "#EE6A5C",
+   "h": "#6A3B22",
+   "S": "#F6CDA2",
+   "P": "#F0988A",
+   "m": "#B4524A",
+   "W": "#FFF9EE",
+   "w": "#E4D8C4",
+   "B": "#6E4326",
+   "a": "#B98146",
+   "b": "#8A5A2C",
+   "Y": "#F4D9A0"
+  },
+  "main": "R",
+  "paint": [
+   "R",
+   "r",
+   "L"
+  ],
+  "eyes": {
+   "style": "bead",
+   "at": [
+    [
+     4,
+     6
+    ],
+    [
+     7,
+     6
+    ]
+   ],
+   "w": 2,
+   "h": 3,
+   "iris": "#2A1A12",
+   "white": "#FFFFFF"
+  },
+  "arms": {
+   "style": "block",
+   "row": 11,
+   "at": 3,
+   "width": 2,
+   "length": 4,
+   "sleeve": 3,
+   "art": [
+    "RR",
+    "RR",
+    "rr",
+    "SS"
+   ],
+   "gripL": "basket",
+   "wristL": -1.5708,
+   "upright": true
+  },
+  "legs": {
+   "style": "block",
+   "cols": [
+    4,
+    6
+   ],
+   "width": 3,
+   "length": 2,
+   "art": [
+    "BB.",
+    "BB."
+   ],
+   "sideArt": [
+    "BB.",
+    "BBB"
+   ]
+  },
+  "head": {
+   "cols": [
+    2,
+    10
+   ],
+   "top": 3
+  },
+  "clothesRow": 12,
+  "variants": {
+   "doze": {
+    "art": [
+     ".......RR....",
+     "....RRRRR....",
+     "...LRRRRRR...",
+     "..LRRRRRRRR..",
+     "..RRRRRRRRR..",
+     "..RRRRRRRRR..",
+     "..RRRRRRRRR..",
+     "..RrrrrrrrR..",
+     "..RhSSSSShR..",
+     "..RPSSmSSPR..",
+     "..rRSSSSSRr..",
+     "...rRWWWRr...",
+     "...RRWWWRR...",
+     "..RRrWwWrRR..",
+     "..rrrwwwrrr.."
+    ],
+    "eyes": []
+   }
+  },
+  "side": {
+   "art": [
+    "...RR........",
+    "...RRRRR.....",
+    "..LRRRRRR....",
+    "..RRRRRRRR...",
+    ".RRRRRhhhR...",
+    ".RRRRhhSSR...",
+    ".RRRRhSSSS...",
+    ".RRRRSSSSS...",
+    ".rRRRSSSSSS..",
+    ".rRRRSSPSS...",
+    "..rrRRSSS....",
+    "...rRRWW.....",
+    "..rRRRWWW....",
+    "..rRRrWwW....",
+    ".rrrrrwww...."
+   ],
+   "eyes": [
+    [
+     8,
+     6
+    ]
+   ],
+   "eye": {
+    "w": 1
+   },
+   "legs": [
+    5,
+    6
+   ],
+   "armRow": 11,
+   "armCol": 5,
+   "back": {
+    "col": 1,
+    "rows": [
+     10,
+     14
+    ]
+   },
+   "head": {
+    "cols": [
+     1,
+     8
+    ],
+    "top": 3
+   },
+   "variants": {
+    "doze": {
+     "art": [
+      "...RR........",
+      "...RRRRR.....",
+      "..LRRRRRR....",
+      "..RRRRRRRR...",
+      ".RRRRRRRRR...",
+      ".RRRRRRRRR...",
+      ".RRRRrrrrr...",
+      ".RRRRhSSSS...",
+      ".rRRRSSSSSS..",
+      ".rRRRSSPSS...",
+      "..rrRRSSS....",
+      "...rRRWW.....",
+      "..rRRRWWW....",
+      "..rRRrWwW....",
+      ".rrrrrwww...."
+     ],
+     "eyes": []
+    }
+   }
+  }
+ },
+ "items": {
+  "basket": {
+   "art": [
+    "..aaa..",
+    ".a...a.",
+    "aWRWRWa",
+    "bBaBaBb",
+    "BaBaBaB",
+    ".bbbbb."
+   ],
+   "grip": [
+    4,
+    3
+   ],
+   "front": true
+  },
+  "cake": {
+   "art": [
+    ".m..",
+    "WWWW",
+    "YmmY",
+    "YYYY"
+   ],
+   "grip": [
+    1,
+    3
+   ]
+  }
+ },
+ "moves": {
+  "walk": "patter",
+  "travel": [
+   "wolfride"
+  ],
+  "attack": "wolfgulp",
+  "sleep": "wolfpillow",
+  "idle": [
+   "baddisguise",
+   "bigeyes"
+  ]
+ },
+ "outfits": [
+  "head"
+ ],
+ "skins": {
+  "moss": {
+   "label": "Moss",
+   "colors": {
+    "R": "#5E8C46",
+    "r": "#3F6530",
+    "L": "#86B266"
+   }
+  },
+  "snow": {
+   "label": "In the snow",
+   "colors": {
+    "R": "#E9F1F8",
+    "r": "#B4C6D8",
+    "L": "#FFFFFF",
+    "W": "#7FA3C8",
+    "w": "#5F83AA",
+    "h": "#8A5A34"
+   }
+  },
+  "woodcut": {
+   "label": "Woodcut",
+   "colors": {
+    "R": "#C8322B",
+    "r": "#8E1F1C",
+    "L": "#C8322B",
+    "S": "#F4ECDD",
+    "P": "#E4D6BE",
+    "h": "#26211C",
+    "m": "#26211C",
+    "W": "#FFFDF6",
+    "w": "#CFC3AE",
+    "B": "#26211C",
+    "a": "#6B5F50",
+    "b": "#26211C",
+    "Y": "#E4D6BE"
+   }
+  }
+ }
+}

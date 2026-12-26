@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { design, startLive } from './live-runtime.mjs';      // (first: it brings the page)
-import { pointerAt, pointerInput, pressBegan, resetPointer, restingFor, sincePress, travelled, working } from '../engine/pointer.js';
+import { pointerAt, pointerInput, resetPointer, restingFor, travelled, working } from '../engine/pointer.js';
 import * as weather from './lib/stand-in-weather.mjs';
 
 let live = null;
@@ -38,18 +38,6 @@ test('a hand counts, however slow, and so does a click without a move', () => {
   assert.deepEqual([restingFor(9000), working(9000)], [0, true]);
   assert.equal(move(102.2, 200, 9100, { pressed: false }), true);
   assert.equal(restingFor(9100), 0);
-});
-
-test('a move with the button down starts a press only on the first move of the hold', () => {
-  move(100, 200, 1000, { pressed: true });
-  assert.deepEqual([pressBegan(), sincePress(1000)], [1000, 0]);
-  move(110, 200, 1100, { pressed: true });
-  assert.deepEqual([pressBegan(), sincePress(1100)], [1000, 0]);
-  pointerInput({ type: 'up' }, 1200);
-  assert.deepEqual([pressBegan(), sincePress(1300)], [1000, 100]);
-  pointerInput({ type: 'down' }, 1400);
-  move(120, 200, 1500, { pressed: true });
-  assert.deepEqual([pressBegan(), sincePress(1500)], [1400, 0]);
 });
 
 test('for the runtime nobody is back by that', async () => {

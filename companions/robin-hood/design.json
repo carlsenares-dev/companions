@@ -1,0 +1,490 @@
+{
+ "id": "robin-hood",
+ "name": "Robin Hood",
+ "group": "Classics",
+ "kind": "outlaw",
+ "about": "The outlaw of the old ballads, in Lincoln green. He takes from whoever has the most and gives to whoever has the least, and then he looks again. No arrow of his goes the straight way. He carries his own bush with him, for hiding, and thinks nobody has noticed.",
+ "body": {
+  "kind": "art",
+  "art": [
+   "RR...........",
+   "RRR.lC.......",
+   ".RRRlCCC.....",
+   "..RrCCCCC....",
+   "...rCCCCCCC..",
+   "cccCCCCCCCCCC",
+   ".ccccccccccc.",
+   "..HSSSSSSSH..",
+   "..HSSSSSSSH..",
+   "..SSSSSSSSS..",
+   "..SPSSSSSPS..",
+   "...SHHHHHS...",
+   "...GHSSSHG...",
+   "...GGHHHGG...",
+   "...GGgGgGG...",
+   "...bbbYbbb...",
+   "...GGGGGGG..."
+  ],
+  "palette": {
+   "R": "#D8412F",
+   "r": "#A82A22",
+   "C": "#4E9A3E",
+   "c": "#35742C",
+   "l": "#7FC45E",
+   "G": "#4E9A3E",
+   "g": "#35742C",
+   "L": "#66AF4E",
+   "H": "#7A4522",
+   "S": "#F4C79C",
+   "P": "#EE9A86",
+   "b": "#5F3B1E",
+   "Y": "#F2C230",
+   "B": "#8A5A2E",
+   "V": "#B07A3C",
+   "z": "#D9CBB6",
+   "F": "#FBF6EA",
+   "a": "#C9A56A",
+   "A": "#8D97A3",
+   "W": "#FFFFFF",
+   "J": "#4E9A3E",
+   "j": "#35742C",
+   "i": "#7FC45E"
+  },
+  "main": "G",
+  "paint": [
+   "G",
+   "g",
+   "L",
+   "C",
+   "c",
+   "l",
+   "J",
+   "j",
+   "i"
+  ],
+  "eyes": {
+   "style": "bead",
+   "at": [
+    [
+     4,
+     8
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "w": 2,
+   "h": 3,
+   "iris": "#2A1A12",
+   "white": "#FFFFFF"
+  },
+  "arms": {
+   "style": "block",
+   "row": 13,
+   "at": 3,
+   "width": 2,
+   "length": 4,
+   "sleeve": 3,
+   "art": [
+    "LG",
+    "GG",
+    "gg",
+    "SS"
+   ],
+   "gripL": "bow",
+   "wristL": -1.5708,
+   "upright": true
+  },
+  "legs": {
+   "style": "block",
+   "cols": [
+    3,
+    7
+   ],
+   "width": 3,
+   "length": 2,
+   "art": [
+    "BB.",
+    "bb."
+   ],
+   "sideArt": [
+    "BB.",
+    "bbb"
+   ]
+  },
+  "head": {
+   "cols": [
+    2,
+    10
+   ],
+   "top": 5
+  },
+  "hat": {
+   "letters": [
+    "R",
+    "r",
+    "C",
+    "c",
+    "l"
+   ],
+   "head": {
+    "cols": [
+     2,
+     10
+    ],
+    "top": 7
+   }
+  },
+  "clothesRow": 13,
+  "variants": {
+   "wink": {
+    "art": [
+     "RR...........",
+     "RRR.lC.......",
+     ".RRRlCCC.....",
+     "..RrCCCCC....",
+     "...rCCCCCCC..",
+     "cccCCCCCCCCCC",
+     ".ccccccccccc.",
+     "..HSSSSSSSH..",
+     "..HSSSSSSSH..",
+     "..SSHHSSSSS..",
+     "..SPSSSSSPS..",
+     "...SHHHHHS...",
+     "...GHWWWHG...",
+     "...GGHHHGG...",
+     "...GGgGgGG...",
+     "...bbbYbbb...",
+     "...GGGGGGG..."
+    ],
+    "eyes": [
+     [
+      7,
+      8
+     ]
+    ]
+   },
+   "bush": {
+    "art": [
+     ".............",
+     "..RR.........",
+     "..RRR........",
+     "...RRr.ii....",
+     ".....riJJJ...",
+     "...iJJJJJJji.",
+     "..JJJJjJJJJJ.",
+     ".iJJJJJJJjJJj",
+     ".JjSSSSSSSJJJ",
+     "JJJSSSSSSSjJJ",
+     "JJJSSSSSSSJJj",
+     "jJJjJJJJjJJJJ",
+     "JJJJJiJJJJJjJ",
+     "JjJJJJJjJJiJJ",
+     "JJJJiJJJJJJJj",
+     "jJJjJJJjJJJjJ",
+     ".jjjjjjjjjj.."
+    ],
+    "arms": false,
+    "hat": {
+     "head": {
+      "cols": [
+       3,
+       9
+      ],
+      "top": 4
+     }
+    }
+   },
+   "hush": {
+    "art": [
+     ".............",
+     "..RR.........",
+     "..RRR........",
+     "...RRr.ii....",
+     ".....riJJJ...",
+     "...iJJJJJJji.",
+     "..JJJJjJJJJJ.",
+     ".iJJJJJJJjJJj",
+     ".JjJJJJjJJJJJ",
+     "JJJJiJJJJJjJJ",
+     "JjJJJJJJiJJJj",
+     "jJJjJJJJjJJJJ",
+     "JJJJJiJJJJJjJ",
+     "JjJJJJJjJJiJJ",
+     "JJJJiJJJJJJJj",
+     "jJJjJJJjJJJjJ",
+     ".jjjjjjjjjj.."
+    ],
+    "eyes": [],
+    "arms": false,
+    "hat": {
+     "head": {
+      "cols": [
+       3,
+       9
+      ],
+      "top": 4
+     }
+    }
+   },
+   "puff": {
+    "art": [
+     "..RR.........",
+     "..RRR........",
+     "...RR........",
+     "....Rr.ii....",
+     ".....riJJJ...",
+     "...iJJJJJJji.",
+     "..JJJJjJJJJJ.",
+     ".iJJJJJJJjJJj",
+     ".JjJJJJjJJJJJ",
+     "JJJJiJJJJJjJJ",
+     "JjJJJJJJiJJJj",
+     "jJJjJJJJjJJJJ",
+     "JJJJJiJJJJJjJ",
+     "JjJJJJJjJJiJJ",
+     "JJJJiJJJJJJJj",
+     "jJJjJJJjJJJjJ",
+     ".jjjjjjjjjj.."
+    ],
+    "eyes": [],
+    "arms": false,
+    "hat": {
+     "head": {
+      "cols": [
+       3,
+       9
+      ],
+      "top": 4
+     }
+    }
+   }
+  },
+  "side": {
+   "art": [
+    "..RR...........",
+    "..RRRR.CC......",
+    "....RRRlCCC....",
+    ".....rCCCCCC...",
+    "....cCCCCCCCC..",
+    "...cccCCCCCCCCC",
+    ".V..ccccccccc..",
+    "V...HHHSSSSS...",
+    "VzF.HHHSSSSS...",
+    "V.zFHHSSSSSSS..",
+    "V.BBHHSPSSSS...",
+    "V.BBSSSSHHHH...",
+    "V..BBGHHSSS....",
+    "V..BBGGHHH.....",
+    ".V...GGGG......",
+    "..V..bbbbY.....",
+    ".....GGGGG....."
+   ],
+   "eyes": [
+    [
+     10,
+     8
+    ]
+   ],
+   "eye": {
+    "w": 1
+   },
+   "legs": [
+    5,
+    6
+   ],
+   "armRow": 13,
+   "armCol": 6,
+   "back": {
+    "col": 4,
+    "rows": [
+     12,
+     16
+    ]
+   },
+   "head": {
+    "cols": [
+     3,
+     11
+    ],
+    "top": 5
+   },
+   "hat": {
+    "head": {
+     "cols": [
+      3,
+      11
+     ],
+     "top": 7
+    }
+   },
+   "variants": {
+    "nobow": {
+     "art": [
+      "..RR...........",
+      "..RRRR.CC......",
+      "....RRRlCCC....",
+      ".....rCCCCCC...",
+      "....cCCCCCCCC..",
+      "...cccCCCCCCCCC",
+      "....ccccccccc..",
+      "....HHHSSSSS...",
+      ".zF.HHHSSSSS...",
+      "..zFHHSSSSSSS..",
+      "..BBHHSPSSSS...",
+      "..BBSSSSHHHH...",
+      "...BBGHHSSS....",
+      "...BBGGHHH.....",
+      ".....GGGG......",
+      ".....bbbbY.....",
+      ".....GGGGG....."
+     ]
+    }
+   }
+  }
+ },
+ "items": {
+  "bow": {
+   "art": [
+    "Vz.",
+    "z.V",
+    "z.V",
+    "z.V",
+    "z.V",
+    "z.B",
+    "z.B",
+    "z.V",
+    "z.V",
+    "z.V",
+    "z.V",
+    "Vz."
+   ],
+   "grip": [
+    0,
+    8
+   ],
+   "front": true
+  },
+  "bowUp": {
+   "art": [
+    ".V..",
+    ".zV.",
+    ".z.V",
+    ".z.V",
+    ".z.V",
+    "SSSB",
+    ".z.V",
+    ".z.V",
+    ".z.V",
+    ".zV.",
+    ".V.."
+   ],
+   "grip": [
+    0,
+    5
+   ]
+  },
+  "bowDrawn": {
+   "art": [
+    ".....V....",
+    "....z.V...",
+    "...z...V..",
+    "..z....V..",
+    "SFaaaaaBaA",
+    "..z..SSV..",
+    "...z...V..",
+    "....z.V...",
+    ".....V...."
+   ],
+   "grip": [
+    4,
+    4
+   ]
+  },
+  "arrow": {
+   "art": [
+    ".A.",
+    ".a.",
+    ".a.",
+    ".a.",
+    ".a.",
+    ".a.",
+    "FaF",
+    "FaF"
+   ],
+   "grip": [
+    1,
+    7
+   ]
+  }
+ },
+ "moves": {
+  "walk": "patter",
+  "travel": [
+   "robinrope"
+  ],
+  "attack": "robinshots",
+  "sleep": "robinnap",
+  "idle": [
+   "robinshare",
+   "robinbush",
+   "robingold"
+  ],
+  "pointer": "robinbush"
+ },
+ "outfits": [
+  "head"
+ ],
+ "skins": {
+  "scarlet": {
+   "label": "Scarlet",
+   "colors": {
+    "G": "#C5343A",
+    "g": "#8F1F2B",
+    "L": "#E05A55",
+    "C": "#C5343A",
+    "c": "#8F1F2B",
+    "l": "#E8766C",
+    "R": "#FFD23F",
+    "r": "#C48F17",
+    "J": "#C5343A",
+    "j": "#8F1F2B",
+    "i": "#E8766C"
+   }
+  },
+  "autumn": {
+   "label": "Autumn leaves",
+   "colors": {
+    "G": "#C9702B",
+    "g": "#94481A",
+    "L": "#E09040",
+    "C": "#D98A2B",
+    "c": "#A4551B",
+    "l": "#F2B84B",
+    "R": "#7FA83A",
+    "r": "#557A24",
+    "J": "#D98A2B",
+    "j": "#A4551B",
+    "i": "#F2B84B"
+   }
+  },
+  "night": {
+   "label": "By night",
+   "colors": {
+    "G": "#34406E",
+    "g": "#222A4C",
+    "L": "#4A5A92",
+    "C": "#34406E",
+    "c": "#222A4C",
+    "l": "#5E70AC",
+    "R": "#D5DDF0",
+    "r": "#8FA0C4",
+    "H": "#4B3A4A",
+    "J": "#34406E",
+    "j": "#222A4C",
+    "i": "#5E70AC"
+   }
+  }
+ }
+}

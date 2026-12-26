@@ -372,8 +372,6 @@ test('one who is near brings it a hat or a scarf, once, 5 to 20 s after its face
       const count = gifts.length;
       await desk.play(MINUTE, 50);
       assert.equal(gifts.length, count, `${how}: another one`);
-      // (One of them may just be keeping it company, or building a tiny one beside it.)
-      await desk.until(() => ['clawd', 'bit'].every(id => desk.me(id).idle), MINUTE);
       for (const id of ['clawd', 'bit']) assert.deepEqual(leftOn(desk.me(id)), [], id);
       assert.deepEqual([desk.errors, desk.odd, man.stack.length], [[], [], 2]);
     } finally { await desk.close(); }
