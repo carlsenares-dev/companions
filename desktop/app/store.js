@@ -157,7 +157,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
         const [started, more, often, piles, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
-        runtime.setOptions({ weather: { kind, often, started: started ?? '0', more, piles, balls, bottom } });
+        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, more, piles, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
       else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
       else if (key === TOGETHER) runtime.setOptions({ gatherings: value });

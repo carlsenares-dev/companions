@@ -193,17 +193,19 @@ export const halfWidth = me => (Math.max(me.shapes.normal.bw, me.shapes.side.bw)
 // A spot on the surface under the point p, beside it on the side `from` is (its own x by default):
 // right under it when the point is high enough above that surface for its head to stay clear of
 // it, else beside it, clear of it (`under`: right under it whatever, for a point that isn't the
-// pointer). Where another companion is (or is going), the other side, or a step further out. Null
-// when there's no such spot (no room there, it doesn't show, or it's floor it may not stay on).
-export function spotBeside(me, p, { from = me.x, under = false } = {}) {
+// pointer; `sameSide`: never on the other side of it than `from`). Where another companion is (or is
+// going), the other side if allowed, or a step further out. Null when there's no such spot
+// (no room there, it doesn't show, or it's floor it may not stay on).
+export function spotBeside(me, p, { from = me.x, under = false, sameSide = false } = {}) {
   const s = me.s, below = surfaceBelow(p.x, p.y, undefined, undefined, l => fits(me, l)), l = below.ledge, g = below.g;
   const half = 9 * s, clear = clearOf(me), low = !under && p.y > g.y - heightOf(me) - clear;
   if (g.x2 - g.x1 < 2 * half) return null;
-  const side = Math.sign(from - p.x) || 1, beside = halfWidth(me) + clear, step = 2 * halfWidth(me);
-  const tries = low ? [side * beside, -side * beside, side * (beside + step), -side * (beside + step)] : [0, side * step, -side * step];
+  const side = Math.sign(from - p.x) || 1, gap = halfWidth(me) + clear, step = 2 * halfWidth(me);
+  const tries = low ? [side * gap, -side * gap, side * (gap + step), -side * (gap + step)] : [0, side * step, -side * step];
   for (const off of tries) {
+    if (sameSide && off * side < 0) continue;
     const x = clamp(p.x + off, g.x1 + half, g.x2 - half);
-    if (low && Math.abs(x - p.x) < beside) continue;     // the surface ends there: it would be under the pointer
+    if (low && Math.abs(x - p.x) < gap) continue;     // the surface ends there: it would be under the pointer
     if (!visibleOn(l, x, g.y, s) || hiddenOn(me, l, x) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
     return { ledge: l, dx: x - g.x1, rest: 'stand' };
   }

@@ -1196,7 +1196,7 @@ Without `weather` there is none, and `runtime.hasWeather` is false. With it, the
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-`setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom } })` changes any of these, and `getOptions().weather` gives them:
+`setOptions({ weather: { kind, often, started, more, piles, balls, bottom } })` changes any of the seven, and `getOptions().weather` gives them:
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
   are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
@@ -1207,18 +1207,11 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
   page), all the snow of that shower lies there at once, as it does here with less motion or an idle held still. A page that begins after it, or slept until then, has its snow as well, for as long as that lies.
   Switched off and on again in the middle of a shower, as much lies there as on a page that begins at that moment; where some of the old snow still goes, that much is there
   within the same two seconds, whoever asked for it.
-- `ended`: when snow was last stopped, also on the wall clock, 0 for never. `runtime.commands.stopSnow()` clears falling and lying snow as when switched off and returns `true`.
-  It returns `false` when weather is off, nobody is on the page, or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
-  Showers that began at or before `ended` are skipped in full, including ones that came by themselves. A new shower can be asked for at once, at least 1 ms after the stop.
-  `weather.started` holds both as `<started>:<ended>` after a stop. A single time still saves as before, and the saved form can be passed as `started`.
-  Changing the start alone keeps the stop. A stop more than a second ahead of the clock is ignored.
-- `more`: how many helpings of snow the shower at `started` has on top of what falls in it, from 0 to as many as somebody asks for (`engine/weather/helpings.js`). One is as much as falls in two minutes, however fast it piles up.
-  `runtime.commands.moreSnow()` ("More snow now") asks for one more, or, once less than a minute of that shower is left, for a new shower (`started` is now) with one. There always is one more: it says `false` only
-  while it's off. It is a number and no wish, so that a page that hears of it twice, late or not of every press has as many as the others: each page adds what it hasn't laid yet, and that settles within two
-  seconds, everywhere it is open (`level()` is `'active'` for as long). A page that begins later, or slept, has all of them there at once, however many. They bring no more fights or snowmen.
-  For them the hills get higher than for what falls by itself, up to about half as high again, and the nearer an edge is to that, the less of it stays. So that each press can be seen all the same, it snows thicker for some seconds on a page that is open (no thicker than in a
-  big snowfall, and not with less motion), and what there is no more room for swells the hills for a moment and slides over the ends of the edge in lumps. How much lies there after so many of them is the same on every page, whether anybody saw that or not.
-  With `bottom` they also lie at the bottom of the screen in front of windows, where nothing falls; from then on that counts as under the open sky.
+- `more`: how many helpings of snow the shower at `started` has on top of what falls in it, 0 to 8 (`engine/weather/helpings.js`). One is as much as falls in two minutes, however fast it piles up.
+  `runtime.commands.moreSnow()` ("More snow now") asks for one more, or, once less than a minute of that shower is left, for a new shower (`started` is now) with one. It says whether there was any more to be had: `false` with
+  eight of them, and while it's off. It is a number and no wish, so that a page that hears of it twice, late or not of every press has as many as the others: each page adds what it hasn't laid yet, and that settles within two
+  seconds, everywhere it is open (`level()` is `'active'` for as long). A page that begins later, or slept, has all of them there at once. They bring no more flakes, fights or snowmen, and the nearer an edge is to all it can hold, the
+  less of it stays. With `bottom` they also lie at the bottom of the screen in front of windows, where nothing falls; from then on that counts as under the open sky.
   It is saved with the shower it is for, as `<started>:<n>`: with another `started`, or anything else saved there, it is 0. `setOptions` takes that, or the number alone for the `started` that comes with it or is set.
 - `piles`: how fast what falls piles up, `'slowly'` (the default) or `'fast'`: then each lot of snow brings three times as much, from no more flakes, and what companions
   do in the snow after so long (their first fight, the snowman) comes in a third of the time. What fell until it is changed stays as it is. One this version doesn't know stays saved and counts as the default.
@@ -1239,7 +1232,7 @@ saves power now), `wallNow()` (the computer's time), `report(error)` (puts an er
 hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started, ended, more, piles, balls, bottom }, { settles })`: right after it was made, and before the next step after each change. `settles`:
+- `set({ kind, often, started, more, piles, balls, bottom }, { settles })`: right after it was made, and before the next step after each change. `settles`:
   what fell since `started` is to be seen settling (`startShower({ ago })`). With the kind
   `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
