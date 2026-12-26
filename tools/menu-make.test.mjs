@@ -145,7 +145,8 @@ test('“Save as a file” says before it’s clicked that what isn’t finished
     return every(laid[0], ({ role }) => role === 'menuitem').map(textOf).find(text => text.startsWith(STRINGS['made.saveFile']));
   };
   for (const kind of ['companion', 'skin', 'animation']) assert.deepEqual([says(kind, { isUnfinished: true }), says(kind, {})], [STRINGS['made.saveFile'] + STRINGS['made.saveWithout'], STRINGS['made.saveFile']], kind);
-  assert.equal(says('companion', { isUnfinished: true, noFile: 'From an icon.' }), STRINGS['made.saveFile']);
+  assert.equal(says('companion', { goesWithout: true }), STRINGS['made.saveFile'] + STRINGS['made.saveWithout'], 'one of its skins');
+  for (const more of [{ isUnfinished: true }, { goesWithout: true }]) assert.equal(says('companion', { ...more, noFile: 'From an icon.' }), STRINGS['made.saveFile']);
 });
 
 test('a long name in “Yours” breaks, and however much is said over the list, that scrolls by itself and the list keeps its height', () => {

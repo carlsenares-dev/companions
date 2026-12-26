@@ -65,6 +65,8 @@ export const CSS = LOOK_CSS + `
 .languages .lang i { flex: none; width: 12px; height: 12px; box-shadow: inset 0 0 0 2px var(--off); }
 .languages .lang.on i { background: linear-gradient(var(--set) 0 0) center / 4px 4px no-repeat; box-shadow: inset 0 0 0 2px var(--set); }
 .sheet-body { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* (The squares behind the big picture begin gradually: the head right above it has none, and there would be an edge.) */
+.sheet-body .stage::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(2 * var(--space-5)); background: linear-gradient(var(--stage), transparent); }
 .sheet-loading { margin: var(--space-5) var(--space-4); color: var(--ink-3); }
 @media (max-width: 640px) {
   .sheet { width: 100%; max-width: 100%; height: 88vh; height: 88dvh; margin: auto 0 0; box-shadow: 0 -2px 0 var(--ink); }
@@ -72,7 +74,7 @@ export const CSS = LOOK_CSS + `
   .sheet-head h2 { display: none; }
   .motion { flex: 1; }
   .motion label { flex: 1; }
-  .motion span { padding: 0 var(--space-1); }
+  .motion span { padding: 0 var(--space-1); font-size: var(--text-mid); line-height: 1.15; text-align: center; white-space: normal; }   /* (two words under each other where one line has no room) */
   .languages { inset-inline-end: var(--space-2); }
 }
 @media (pointer: coarse) { .sheet-head { --control-high: 40px; } }

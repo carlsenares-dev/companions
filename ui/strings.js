@@ -178,7 +178,7 @@ export const STRINGS = {
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
-  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
+  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',

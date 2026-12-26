@@ -1196,10 +1196,12 @@ try {
       "the page's own design: a bad one changes nothing, one added while they run can go on the page, and one is taken away", JSON.stringify(later));
     // Its name is text wherever it shows: over it, and in the menu.
     await page.eval('Companions.openSettings();');
-    await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && ${SHADOW}.querySelectorAll('.companion-settings [data-focus^="roster:"]').length > ${ALL};`, 5000);
+    await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 5000);
+    await page.eval(`const s = ${SHADOW}; ${MENU.everybody}`);
+    const isListed = await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENU.one)}).length > ${ALL};`, 5000);
     const shown = await page.eval(`const root = ${SHADOW};
       return { labels: [...root.querySelectorAll('.target')].map(t => t.getAttribute('aria-label')), text: root.querySelector('dialog').textContent.includes(${JSON.stringify(NAME)}), img: root.querySelectorAll('img').length, bad: window.__test.violations.length };`);
-    check(shown.labels.includes(NAME) && shown.text && !shown.img && !shown.bad, "the page's own design: markup in its name is shown as text", JSON.stringify(shown));
+    check(isListed && shown.labels.includes(NAME) && shown.text && !shown.img && !shown.bad, "the page's own design: markup in its name is shown as text", JSON.stringify({ isListed: !!isListed, ...shown }));
     await page.eval('Companions.closeSettings(); await Companions.reset();');
     check(await page.waitFor(`return Companions.regions().some(r => r.id === '${MINE}');`), "the page's own design: it stays over a reset()");
     check(files(page) > 5 && files(page, 'stomp') === 1, "the page's own design: its moves came, each from its own file", `${files(page)} files`);
@@ -1480,7 +1482,7 @@ try {
       "language: the page's own (data-language) comes first, and only its file loads", JSON.stringify({ ...options, parts: langParts() }));
     // The menu's texts are a file of their own that comes with the menu.
     await page.eval('Companions.openSettings();');
-    const german = await page.waitFor(`return !!${SHADOW}.querySelector('.companion-settings')?.textContent.includes('Größe');`, 5000);
+    const german = await page.waitFor(`return !!${SHADOW}.querySelector('.sheet-body')?.textContent.includes('Größe');`, 5000);
     check(german && langParts().join() === 'de,de-menu', "language: the menu's texts load with the menu, and it shows them", langParts().join());
     await page.eval('Companions.closeSettings();');
     // The visitor's choice: one with texts is in use (with its menu texts, the menu having been

@@ -1,24 +1,10 @@
 // What a person made for a companion, deleted, or its unfinished changes discarded, and how it comes back: the same for a skin
 // (skins-menu.js) and for an animation (menu/own-moves.js). In its place stands an Undo for a while, the menu's own Undo has it for longer
-// (ctx.did), and what couldn't come back is said until it has.
+// (ctx.did; its Redo takes nothing away again: menu/history.js), and what couldn't come back is said until it has.
 //
 // `one` is a thing as those two have it: { for, id, name, … }. Its buttons are called (data-focus) `${ctx.button}:undo:…`, `:again:…`,
 // `:delete:…` and `:discard:…`, and behind that what ctx.key(one) says.
-import { same } from '../engine/made-source.js';
 import { t } from './strings.js';
-
-// A step of the menu's own Undo (menu/history.js) for something that is taken away: here, and for a whole companion (made.js) or what is
-// unfinished of one (drawing.js). Undo brings it back. Redo takes it away again only just as it came back: once somebody has made something newer
-// of it (used, unfinished, renamed), that stays, and the step falls out.
-//   isAway()   whether it's gone and can come back
-//   looks()    what there is of it now, kept and unfinished, with its names: anything that can be compared, or null
-//   back()     brings it back. "beside": but something of it came back as another one, so what is in its place now isn't only what this step took
-export function takenStep({ name, isAway, looks, back, again }) {
-  let came = null;                           // what there was of it when it came back
-  return { name, again,
-    async back() { const how = await back(); came = how && how !== 'beside' ? looks() : null; return how; },
-    untouched: isBack => (isBack ? came !== null && !isAway() && same(looks(), came) : isAway()) };
-}
 
 // ctx: { button, key(one), things (maker/own-skins.js or maker/own-animations.js), visits (the menu's one, from drawing.js), undo (undo.js),
 //   redraw(), focus(key, …), deletedChanged(), sees(id) and did(change) as those two have them,
@@ -68,8 +54,7 @@ export function createTakenAway(ctx) {
     gone.set(keyOf(one), { ...one, from, text, isAway });
     undo.offer(from, text, back && (async () => (await bringBack(one, from, back, isAway)) === 'back'), { key: called(one, 'undo') });
   }
-  // false: it isn't back, and can be asked for again; 'lost': not even that. 'said': it is, and there was something to say about it; 'beside':
-  // that, and something of it is another one now (takenStep).
+  // false: it isn't back, and can be asked for again; 'lost': not even that. 'said': it is, and there was something to say about it.
   async function bringBack(one, from, back, isAway) {
     const key = keyOf(one), answer = await during(back());
     if (answer.refused && !answer.id) {
@@ -86,15 +71,16 @@ export function createTakenAway(ctx) {
     ctx.isBack?.(is, answer);
     redraw();
     ctx.focus(...ctx.wayTo(is));
-    return answer.beside || is.id !== one.id ? 'beside' : isSaid ? 'said' : 'back';
+    return isSaid ? 'said' : 'back';
   }
-  // One that is gone can be brought back from the menu's own Undo, too (did), for as long as nobody brought it back or lost it since:
-  // isAway() as above. again(): takes it away once more. (Each step knows that of itself: of one thing the unfinished changes can
-  // have been discarded, and then all of it deleted.)
-  function did(one, name, isAway, back, again) {
+  // It's gone, with the Undo in its place (leaves), and the menu's own can bring it back, too, for as long as nobody brought it back or lost it
+  // since. name: what that one says of it. (Each step knows that of itself: of one thing the unfinished changes can have been discarded, and
+  // then all of it deleted.)
+  function goesWithUndo(one, { name, from, text, back, isAway }) {
     let isLost = false;
-    ctx.did?.(takenStep({ name, again, isAway: () => ctx.hasPage(one.for) && !isLost && isAway(), looks: () => (ctx.hasPage(one.for) ? things.asItIs(one.for, one.id) : null),
-      async back() { const how = await back(); isLost = how === 'lost'; return !isLost && how; } }));
+    leaves(one, from, text, back, isAway);
+    ctx.did?.({ name, untouched: () => ctx.hasPage(one.for) && !isLost && isAway(),
+      async back() { const how = await bringBack(one, from, back, isAway); isLost = how === 'lost'; return !isLost && how; } });
   }
   // What didn't come back as it was (`draft`, that its unfinished changes didn't, is for isHalf). Gives whether there was something of that to say.
   function tellRest(one, { beside, became, text, refused }) {
@@ -114,30 +100,17 @@ export function createTakenAway(ctx) {
 
   // ---------- deleting ----------
   const restore = (one, rev) => (rev === undefined ? things.restore(one.for, one.id) : things.restore(one.for, one.id, rev));
-  // Takes it away, with the Undo in its place. The answer has `back`, which brings back just that one. (What it's chosen for stays as it
-  // is, so it's there again as soon as it's back.)
-  async function takeAway(one) {
-    const answer = await during(things.remove(one.for, one.id)), { rev } = answer, from = called(one, 'delete'), isAway = () => !ctx.isKept(one);
-    const back = async () => { const is = await restore(one, rev); if (is.draft) { isHalf(one, rev); ctx.notBack(one); } return is; };
-    if (answer.refused) return answer;
-    isWhole(one);                            // (what a deletion that failed has cost it goes with this one)
-    undo.drop(called(one, 'discard'));       // (what comes back with this one is what it had last)
-    ctx.deletedChanged?.();
-    leaves(one, from, t('made.deleted', { name: one.name }), back, isAway);
-    return { ...answer, back: () => bringBack(one, from, back, isAway) };
-  }
+  // (What it's chosen for stays as it is, so it's there again as soon as it's back.)
   const remove = once(async (one, byKey) => {
-    const answer = await takeAway(one), { refused } = answer, no = refused && whyNot(one, answer);
+    const answer = await during(things.remove(one.for, one.id)), { rev, refused } = answer, no = refused && whyNot(one, answer);
     if (refused && ctx.asks?.(one, answer)) return;
     if (refused?.code === 'gone') { goes(one, 'delete', no); return; }
     if (refused) { ctx.fail(one, refused.text, no); return; }
-    let { back } = answer;
-    did(one, t('frame.delete', { name: one.name }), () => !ctx.isKept(one), () => back(), async () => {
-      const next = await takeAway(one);
-      if (next.back) ({ back } = next);
-      if (next.draft) { isHalf(one); ctx.notBack(one); redraw(); }
-      return next;
-    });
+    const back = async () => { const is = await restore(one, rev); if (is.draft) { isHalf(one, rev); ctx.notBack(one); } return is; };
+    isWhole(one);                            // (what a deletion that failed has cost it goes with this one)
+    undo.drop(called(one, 'discard'));       // (what comes back with this one is what it had last)
+    ctx.deletedChanged?.();
+    goesWithUndo(one, { name: t('frame.delete', { name: one.name }), from: called(one, 'delete'), text: t('made.deleted', { name: one.name }), back, isAway: () => !ctx.isKept(one) });
     afterwards(one, byKey);
   });
   // Where there is no room for one more among the deleted ones: without an Undo. was: what there was of it when somebody was asked (asItIs of
@@ -171,18 +144,12 @@ export function createTakenAway(ctx) {
   // ---------- discarding ----------
   // isNew: it was never used, so with its unfinished changes all of it goes.
   const discard = once(async (one, isNew, byKey) => {
-    const from = called(one, 'discard'), back = () => things.undoDiscard(one.for, one.id), isAway = () => { const is = ctx.find(one); return isNew ? !is : !!is && !is.draft; };
-    async function letGo() {
-      const answer = await during(things.discard(one.for, one.id));
-      if (answer.refused) return answer;
-      ctx.deletedChanged?.();
-      leaves(one, from, isNew ? t('made.discarded', { name: one.name }) : t('made.changesDiscarded'), back, isAway);
-      return answer;
-    }
-    const { refused } = await letGo();
+    const { refused } = await during(things.discard(one.for, one.id));
     if (refused?.code === 'gone' && isNew) { goes(one, 'discard', refused.text); return; }
     if (refused) { ctx.fail(one, refused.text, refused.text); return; }
-    did(one, t('made.discardOne', { name: one.name }), isAway, () => bringBack(one, from, back, isAway), letGo);
+    ctx.deletedChanged?.();
+    goesWithUndo(one, { name: t('made.discardOne', { name: one.name }), from: called(one, 'discard'), text: isNew ? t('made.discarded', { name: one.name }) : t('made.changesDiscarded'),
+      back: () => things.undoDiscard(one.for, one.id), isAway: () => { const is = ctx.find(one); return isNew ? !is : !!is && !is.draft; } });
     afterwards(one, byKey);
   });
 

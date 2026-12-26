@@ -94,7 +94,8 @@ both('deleted, back, deleted again and back: the same to the letter, with its un
   for (const time of ['once', 'twice']) {
     assert.equal(await page.back(), 'Delete Sunset', time);
     assert.deepEqual([files(), worn(), page.tiles()], [before, sunset, ['Sunset (unfinished) (on)']], time);
-    assert.equal(await page.again(), 'Delete Sunset', time);
+    assert.deepEqual([await page.again(), files(), page.tiles()], [null, before, ['Sunset (unfinished) (on)']], `${time}: Redo leaves it there`);
+    await page.click(`skin:delete:bit:${sunset}`);
     assert.deepEqual([files(), page.tiles(), page.lines()], [{ made: {}, drafts: {} }, [], [{ text: 'Sunset was deleted', buttons: ['Undo'] }]], time);
   }
   // The button in its line is the same Undo: after it there is nothing left to take back twice.
@@ -119,8 +120,9 @@ both('discarded: the unfinished changes come back, and so does one that was neve
     const less = files();
     assert.deepEqual([Object.keys(less.drafts).length, less.made], [1, before.made]);
     assert.deepEqual([await page.back(), files()], [name, before]);
-    assert.deepEqual([await page.again(), files()], [name, less]);
-    assert.deepEqual([await page.back(), files()], [name, before]);
+    assert.deepEqual([await page.again(), files()], [null, before], 'Redo doesn’t throw them away again');
+    await page.click(`skin:discard:bit:${id}`);
+    assert.deepEqual([files(), await page.back(), files()], [less, name, before], 'whoever wants that discards them again');
   }
 });
 
@@ -132,16 +134,28 @@ both('unfinished changes that were discarded before all of it was deleted come b
   const less = files();
   await page.click(`skin:delete:bit:${sunset}`);
   assert.deepEqual([await page.back(), files(), await page.back(), files()], ['Delete Sunset', less, 'Discard Sunset', before]);
-  assert.deepEqual([await page.again(), files(), await page.again(), files()], ['Discard Sunset', less, 'Delete Sunset', { made: {}, drafts: {} }]);
+  assert.deepEqual([await page.again(), files()], [null, before], 'and there is no Redo of either');
+});
+
+both('what was chosen before and after a Discard is still there for Redo, in its order, and the Discard isn’t', async (t, kind) => {
+  const { page, files, worn } = await begin(t, kind), sunset = await colors(page, 1, 'Sunset');
+  await colors(page, 2, 'Dusk', { key: `skin:change:bit:${sunset}`, uses: false });
+  const moss = await colors(page, 3, 'Moss'), before = files();
+  await page.click(`own:${sunset}`);
+  await page.click(`skin:discard:bit:${sunset}`);
+  await page.click(`own:${moss}`);
+  assert.deepEqual([await page.back(), await page.back(), await page.back(), worn()], ['Bit: Moss', 'Discard Sunset', 'Bit: Sunset', moss]);
+  assert.deepEqual([await page.again(), worn(), await page.again(), worn(), await page.again(), files()], ['Bit: Sunset', sunset, 'Bit: Moss', moss, null, before]);
 });
 
 // What somebody makes of one after it came back. (Another name comes from another window: given here it would be the newest step itself.)
 const NEWER = {
+  'left as it was': () => {},
   'used': (page, id) => colors(page, 4, 'Dawn', { key: `skin:change:bit:${id}` }),
   'left unfinished': (page, id) => colors(page, 5, 'Dusk', { key: `skin:change:bit:${id}`, uses: false }),
   'renamed': async (page, id, other) => { assert.equal((await other.skins.rename(BIT, id, 'Dawn')).refused, undefined); await settle(); },
 };
-for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [['delete', 'Delete Sunset'], ['discard', 'Discard Sunset']]) both(`Redo takes nothing newer with it: ${what} since it came back, after ${press}`, async (t, kind) => {
+for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [['delete', 'Delete Sunset'], ['discard', 'Discard Sunset']]) both(`Redo takes nothing away: ${what} since it came back, after ${press}`, async (t, kind) => {
   const { page, files, w } = await begin(t, kind), other = await w.open(), sunset = await colors(page, 1, 'Sunset');
   await colors(page, 2, 'Sunset', { key: `skin:change:bit:${sunset}`, uses: false });
   const before = files();
@@ -149,7 +163,7 @@ for (const [what, makes] of Object.entries(NEWER)) for (const [press, name] of [
   assert.deepEqual([await page.back(), files()], [name, before]);
   await makes(page, sunset, other);
   const now = files();
-  assert.notDeepEqual(now, before);
+  if (what !== 'left as it was') assert.notDeepEqual(now, before);
   assert.deepEqual([await page.again(), files()], [null, now]);
 });
 
@@ -201,7 +215,7 @@ both('another companion’s page is open by then: the one that comes back is Bit
   await settle();
   assert.deepEqual([page.tiles(), await page.back(), page.tiles(), page.chosen], [['Grim (on)'], 'Delete Sunset', ['Grim (on)'], 'ghost']);
   assert.deepEqual([files(), worn(), window.chosen('ghost')], [before, sunset, grim]);
-  assert.deepEqual([await page.again(), Object.keys(files().made), worn('ghost')], ['Delete Sunset', [grim], grim]);
+  assert.deepEqual([await page.again(), files(), worn('ghost')], [null, before, grim]);
 });
 
 both('two windows: what the other one brought back or colored since stays as it is there', async (t, kind) => {

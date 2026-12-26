@@ -741,6 +741,30 @@ for (const kind of ['preview', 'app']) test(`colored, used, changed, taken off, 
   assert.deepEqual([skins.unsent(), page.words()], [[], []]);
 });
 
+for (const kind of ['preview', 'app']) test(`the file of a companion somebody made goes without what isn’t finished of its skins, and it’s known here that there is some (${kind})`, async t => {
+  const w = world(kind), window = await w.open(), says = () => [page.menu.hasUnfinished(ID), skinsIn(w).map(one => one.split(' ')[1])];
+  t.after(() => { for (const one of [...w.windows]) one.close(); });
+  await put(window, withTinted(small(), [A, 11]));
+  window.runtime.setCompanion(ID, { skin: A });
+  await settle();
+  const page = skinsPage(t, window, { chosen: ID });
+  assert.deepEqual(says(), [false, ['11']]);
+  await page.click(`skin:change:${ID}:${A}`);
+  page.editor.color(tinted(small(), 2, A), 'Moss');
+  page.editor.back(); await settle();
+  assert.deepEqual(says(), [true, ['11']], 'changed');
+  await page.click(`skin:discard:${ID}:${A}`);
+  assert.deepEqual(says(), [false, ['11']], 'discarded');
+  await page.click('skins:make');
+  const { id } = page.editor.given;
+  page.editor.color(tinted(small(), 3, id), 'Sunset');
+  page.editor.back(); await settle();
+  assert.deepEqual(says(), [true, ['11']], 'a new one that was never used');
+  await page.click(`skin:continue:${ID}:${id}`);
+  await page.editor.use(); await settle();
+  assert.deepEqual(says(), [false, ['11', '3']], 'used');
+});
+
 for (const kind of ['preview', 'app']) test(`a skin that was colored in one window and deleted in the other: “Use it” makes one of its own (${kind})`, async t => {
   const w = world(kind), window = await w.open(), other = await w.open();
   t.after(() => { for (const one of [...w.windows]) one.close(); });

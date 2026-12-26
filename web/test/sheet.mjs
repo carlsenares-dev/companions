@@ -92,7 +92,7 @@ async function open({ width = 1280, height = 800, dpr = 1, isPhone = false, isDa
       await sleep(80);
     },
     point: (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 }),
-    async over(what) { const { left, top, width, height } = await page.see(`$(${JSON.stringify(what)}).scrollIntoView({ block: 'nearest' }); return box(${JSON.stringify(what)});`); await page.point(left + width / 2, top + height / 2); },
+    async over(what) { const { left, top, width, height } = await page.see(`$(${JSON.stringify(what)}).scrollIntoView({ block: 'center' }); await new Promise(requestAnimationFrame); return box(${JSON.stringify(what)});`); await page.point(left + width / 2, top + height / 2); },
     async key(key, { code = key, number = { Escape: 27 }[key] ?? 0, modifiers = 0 } = {}) { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: number, modifiers }); await sleep(80); },
     // A choice in the small menu that a value opens.
     async choose(key, n) { await page.press(at(key)); await page.press('.pop button', n); },
@@ -124,7 +124,7 @@ const CHECKS = {
     // Everything that touches along the edge between the head and the menu, and what the head is drawn with.
     const EDGE = `const sheet = $('.sheet'), ground = q => getComputedStyle($(q)).backgroundColor, line = q => { const { borderTopWidth, borderBottomWidth, boxShadow, outlineStyle } = getComputedStyle($(q)); return [borderTopWidth, borderBottomWidth, boxShadow].join(' '); };
       const head = box('.sheet-head'), menu = box('.companions-menu'), all = box(sheet);
-      return { grounds: [...new Set([getComputedStyle(sheet).backgroundColor, ground('.list'), ground('.stage')])], theme: [sheet.dataset.theme, $('.companions-menu').dataset.theme].join(), lines: [...new Set(['.sheet-head', '.companions-menu', '.list', '.stage'].map(line))],
+      return { grounds: [...new Set([getComputedStyle(sheet).backgroundColor, ground('.list')])], theme: [sheet.dataset.theme, $('.companions-menu').dataset.theme].join(), lines: [...new Set(['.sheet-head', '.companions-menu', '.list', '.stage'].map(line))],
         gaps: [menu.top - head.bottom, menu.left - all.left, all.right - menu.right, all.bottom - menu.bottom], fonts: [...new Set(['.sheet-head h2', '.motion span', '.item'].map(q => getComputedStyle($(q)).fontFamily))], corner: getComputedStyle(sheet).borderTopLeftRadius,
         title: box('.sheet-head h2').left - box('.item .ic').left, high: head.height };`;
     // The strip where the side bar goes up into the head is of one color, as it's really on the screen.
@@ -133,13 +133,19 @@ const CHECKS = {
       const colors = new Set(); for (let i = 0; i < data.length; i += 4) colors.add([...data.subarray(i, i + 3)].join());
       return width === 5 && colors.size === 1 ? [...colors][0] : null;
     }
+    // And where the big picture begins, right of it: from the head into the picture no dot is another color than the one above it.
+    async function isEven(page) {
+      const { left, width, top } = await page.see("return box('.stage');"), high = 6, { width: across, data } = decodePng(await page.picture({ x: Math.ceil(left) + 1, y: Math.round(top) - high / 2, width: Math.floor(width) - 3, height: high })), size = data.length / across / high;
+      let most = 0; for (let i = across * size; i < data.length; i++) most = Math.max(most, Math.abs(data[i] - data[i - across * size]));
+      return across > 100 && most <= 1;
+    }
     const seen = {};
     for (const isDark of [false, true]) {
       const page = await open({ isDark }), label = `looks, ${isDark ? 'dark' : 'light'}`;
       await page.openSheet();
-      const edge = await page.see(EDGE), color = await isOne(page);
+      const edge = await page.see(EDGE), color = await isOne(page), even = await isEven(page);
       seen[isDark] = color;
-      check(edge.grounds.length === 1 && color && edge.lines.length === 1 && edge.lines[0].startsWith('0px 0px none') && edge.gaps.every(gap => Math.abs(gap) < 0.6), `${label}: the head, the side bar and the ground of the picture are one, with no line and no gap between them`, { ...edge, color });
+      check(edge.grounds.length === 1 && color && even && edge.lines.length === 1 && edge.lines[0].startsWith('0px 0px none') && edge.gaps.every(gap => Math.abs(gap) < 0.6), `${label}: the head, the side bar and the ground of the picture are one, with no line and no gap between them`, { ...edge, color, even });
       check(edge.fonts.length === 1 && edge.corner === '0px' && Math.abs(edge.title) < 1, `${label}: the head has the menu's letters, no round corners, and its name begins where the side bar does`, edge);
       await PAGES.add(page);
       check((await page.see("return box('.page').top - box('.sheet-head').bottom;")) < 0.6 && await isOne(page) === color, `${label}: on a page without the picture, too`);
@@ -206,13 +212,13 @@ const CHECKS = {
     await page.press(at('add:duck'));
     await page.press(at('hero:about'));
     check(await page.see("return $('.note p')?.textContent.length > 10;"), 'keeps: the page of one who isn\'t on the page says who it is');
-    const picture = () => page.see("return $('.little-still').toDataURL();"), before = await picture();
+    await page.see("window.__picture = $('.little-still').toDataURL();");
+    const isAsBefore = is => page.seen(`($('.little-still').toDataURL() === window.__picture) === ${is}`, 3000);
     await page.over(at('skin:gold'));
-    await sleep(500);
-    const tried = await picture();
+    const tried = await isAsBefore(false);
     await page.over('.sheet-head h2');
-    await sleep(500);
-    check(tried !== before && await picture() === before, 'keeps: a skin is tried on in the picture while the pointer is on it');
+    const over = await isAsBefore(true);
+    check(tried && over, 'keeps: a skin is tried on in the picture while the pointer is on it', { tried, over });
     check(!stills().length, 'keeps: no still picture of a move is asked for until then', stills());
     await page.press(at('tab:moves'));
     await page.seen("$('.film')", 15000);
