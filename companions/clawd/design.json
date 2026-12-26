@@ -73,6 +73,9 @@
       "todosteps"
     ]
   },
+  "fight": {
+    "ultra": "ultracode"
+  },
   "does": {
     "jetpack": true,
     "hook": true,
