@@ -65,8 +65,8 @@ The older parts take what they need from around them in one object, `ctx`. Most 
 more: `() => null`. What they remember while the page is open (`{ open, at }`) is an object from `place.still('recolor', () => ({ … }))`.
 
 `parts.js` has the parts: `icon`, `sw` (switch), `check`, `btn`, `link`, `value` (a button with its menu), `more` (three dots), `group`,
-`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `nobody` (when it finds
-nobody), `note`, `sign`, `done`. `pics.js` has `pic(me, {…})`, a small picture of it as it was chosen, not as it looks for a moment; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
+`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `note`, `sign`, `done`. `pics.js` has
+`pic(me, {…})`, a small picture; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
 `moves(canvas, me)` lets one hop about while the pointer is on it, `stop(canvas)` ends that.
 
 Groups that stand one under the other in the page have their space between them. Two columns are

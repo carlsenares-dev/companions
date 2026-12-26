@@ -344,7 +344,7 @@ const PARTS = {
     await visit('Bit, Moves');
     await small('level', 'the choice of an activity');
     runtime.setCompanion('bit', { activity: 'still' });
-    await until(says1('one.still'), 'that it keeps still');
+    await until(says1('stillActions'), 'that it keeps still');
     await visit('Bit keeps still');
     runtime.setCompanion('bit', { activity: null });
     runtime.setPreference('panel.moves', 'groups'); await drawn();
@@ -374,7 +374,7 @@ const PARTS = {
     app.reason = 'room';
     await instead(runtime, { isReady: () => false, ready: () => new Promise(() => {}) }, async () => {
       await open('bit');
-      await until(says1('loading'), 'that they are loaded');
+      await until(says1('loadingMoves'), 'that they are loaded');
       await visit('the moves, on their way', page);
     });
     await instead(runtime, { isReady: () => false, ready: async () => { throw new Error('refused because the script asked for it'); } }, async () => {
@@ -631,7 +631,7 @@ const PARTS = {
     await until(() => !companions[luma], 'all of them going');
     // Nothing is left there, and that is said, too.
     await yours();
-    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('editor.shape.empty'), 'nothing there'); await visit('nothing that somebody made', page); });
+    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('make.nothing'), 'nothing there'); await visit('nothing that somebody made', page); });
   },
   // Somebody's own skins on a companion's page: every kind of line.
   async skins() {

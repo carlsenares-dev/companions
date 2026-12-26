@@ -217,11 +217,11 @@ test('Check for updates asks the app, one question at a time, and says each of i
 // ---------- this computer ----------
 const MAC = { dock: true, places: true, accessibility: true, desktopPictures: 'unasked', overFullScreenDefault: true, pagesOn: ['chromium', 'webkit'] };
 
-test('This computer: starting with it, and over full screen', { timeout: 120000 }, async t => {
+test('This computer: starting with it, over full screen, and the big attacks over windows', { timeout: 120000 }, async t => {
   const { app, kept, hand } = await start(t, { config: MAC });
   await hand.press('appentry');
   const rows = await app.windows.settings.evaluate(`[...document.querySelectorAll('[data-section="system"] [data-section]')].map(one => one.dataset.section)`);
-  assert.deepEqual(rows, ['start', 'fullscreen'], 'these two, and each is clicked here');
+  assert.deepEqual(rows, ['start', 'fullscreen', 'bigAttacks'], 'these three, and each is clicked here');
   assert.deepEqual([await hand.isOn('start'), app.starts], [false, false]);
   await hand.press('start');
   await hand.turned('start', true);
@@ -241,6 +241,13 @@ test('This computer: starting with it, and over full screen', { timeout: 120000 
   await hand.undo();
   await hand.turned('fullscreen', true);
   await soon(() => kept.store[KEYS.overFullScreen] !== 'false', 'and back');
+  assert.equal(await hand.isOn('bigAttacks'), true, 'on until somebody switches it off');
+  await hand.press('bigAttacks');
+  await hand.turned('bigAttacks', false);
+  await soon(() => kept.store[KEYS.bigAttacksOver] === 'false', 'the app has it');
+  await hand.undo();
+  await hand.turned('bigAttacks', true);
+  await soon(() => kept.store[KEYS.bigAttacksOver] !== 'false', 'and back');
 });
 
 // ---------- where they walk ----------

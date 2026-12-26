@@ -117,7 +117,6 @@ export default `
 & .search input::placeholder { color: var(--ink-3); opacity: 1; }
 & .search .wipe { flex: none; display: grid; place-items: center; width: var(--control-low); height: var(--control-low); margin-inline-end: calc(-1 * var(--space-1)); }
 & .search .wipe:hover { color: var(--ink); }
-& .nobody { display: grid; justify-items: start; gap: var(--space-3); }
 & .pictures { padding-top: 2px; }
 & .pictures section + section { margin-top: var(--space-5); }
 & .pictures h2 { margin-bottom: var(--space-2); }

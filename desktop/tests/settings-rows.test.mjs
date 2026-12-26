@@ -48,8 +48,8 @@ const SYSTEMS = {
 // The rows there are, by their keys, with the ones in "Choose apps" and under an app.
 const APP_ROWS = ['apps', 'apps/app:com.example.notes', 'apps/app:com.example.fox', 'apps/app:com.example.fox/pages:com.example.fox', 'apps/app:com.example.chat'];
 const ROWS = {
-  macOS: { computer: ['start', 'fullscreen'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
-  Windows: { computer: ['start'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
+  macOS: { computer: ['start', 'fullscreen', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
+  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
   Linux: { computer: ['start'], walk: [], size: [], about: ['version', 'licenses'] },
 };
 
@@ -113,7 +113,7 @@ for (const system of Object.keys(SYSTEMS)) {
 // ---------- each says what is saved, and saves only that ----------
 const LISTS = [APPS_PAGES, APPS_PAGES_OFF];
 const SAVES = {
-  'computer/start': ['start'], 'computer/fullscreen': [KEYS.overFullScreen], 'size/extraSharp': [KEYS.extraSharp],
+  'computer/start': ['start'], 'computer/fullscreen': [KEYS.overFullScreen], 'computer/bigAttacks': [KEYS.bigAttacksOver], 'size/extraSharp': [KEYS.extraSharp],
   'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:apps': [PLACES.apps], 'walk/place:byHand': [PLACES.byHand],
   'walk/apps/app:com.example.notes': [APPS_OFF], 'walk/apps/app:com.example.fox': [APPS_OFF],
   'walk/apps/app:com.example.fox/pages:com.example.fox': LISTS, 'walk/apps/app:com.example.chat': LISTS,
@@ -144,12 +144,12 @@ for (const system of Object.keys(SYSTEMS)) {
 
 test('what was saved the other way round is what the rows say when the page opens', { timeout: 60000 }, async t => {
   const store = {
-    [KEYS.overFullScreen]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [PLACES.byHand]: 'false',
+    [KEYS.overFullScreen]: 'false', [KEYS.bigAttacksOver]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [PLACES.byHand]: 'false',
     [APPS_OFF]: '["com.example.notes"]', [APPS_PAGES_OFF]: '["com.example.chat","com.example.fox"]',
   };
   const page = await open(t, 'macOS', { store, starts: true });
   assert.deepEqual(switches(await page.rows()), {
-    'computer/start': true, 'computer/fullscreen': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
+    'computer/start': true, 'computer/fullscreen': false, 'computer/bigAttacks': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
     'walk/apps/app:com.example.notes': false, 'walk/apps/app:com.example.fox': true, 'walk/apps/app:com.example.fox/pages:com.example.fox': false, 'walk/apps/app:com.example.chat': false,
     'walk/place:byHand': false, 'size/extraSharp': true,
   });
@@ -159,7 +159,7 @@ test('what was saved the other way round is what the rows say when the page open
 test('what another page saves is what a row says when it is asked for the next time', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS');
   for (const [path, key, value, on] of [
-    ['computer/fullscreen', KEYS.overFullScreen, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
+    ['computer/fullscreen', KEYS.overFullScreen, 'false', false], ['computer/bigAttacks', KEYS.bigAttacksOver, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
     ['walk/apps/app:com.example.notes', APPS_OFF, '["com.example.notes"]', false], ['walk/apps/app:com.example.chat', APPS_PAGES_OFF, '["com.example.chat"]', false], ['size/extraSharp', KEYS.extraSharp, 'true', true],
   ]) {
     page.win.send({ type: 'stored', key, value });

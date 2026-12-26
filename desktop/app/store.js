@@ -8,7 +8,8 @@
 // The runtime doesn't store the size or Alive; this does, under the desktop's own keys. Alive counts only with the menu that has
 // a button for it (`hasPause`): with the other one nobody could set it back, so everyone is alive, and what was saved stays as it is.
 
-export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp' };
+export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
+  bigAttacksOver: 'desktop.bigAttacksOver' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -263,6 +264,12 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.extraSharp, String(Boolean(on)));
   }
 
+  // Whether the big attacks in a duel are in front of all windows (`attacksInFront` in the overlays' world). On until switched off.
+  const bigAttacksOver = () => cache.get(KEYS.bigAttacksOver) !== 'false';
+  function setBigAttacksOver(on) {
+    storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
+  }
+
   // Where companions go: `which` is 'icons', 'taskbar', 'apps' or 'byHand'; on until switched off.
   function placeOn(which) {
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
@@ -328,6 +335,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   return {
     storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

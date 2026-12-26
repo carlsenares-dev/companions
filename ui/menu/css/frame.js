@@ -59,7 +59,7 @@ export default `
 & .stage .little-place { position: absolute; inset: 0; }
 & .stage .head { position: relative; z-index: 2; pointer-events: none; color: var(--stage-ink); }
 & .stage .head > * { pointer-events: auto; }
-& .stage .head small { flex: none; margin-inline-start: var(--space-1); font-size: var(--text); }
+& .stage .head small { flex: none; font-size: var(--text); }
 /* (large there; a long one is smaller, so that a button fits beside it: --long, in page.js. Between more of them it breaks) */
 & .stage h1 { min-width: 0; font-size: max(var(--text), min(var(--text-name), var(--name-room) / var(--long) / var(--letter))); line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
 /* (a move can bring a dark sky, and clouds: what is written on it has its own ground around the letters) */
@@ -154,6 +154,7 @@ export default `
   & .tabs { flex-wrap: wrap; height: auto; min-height: var(--tabs-high); }
   & .tabs > [role="tablist"] { height: var(--tabs-high); }
   & .told { inset-inline: 0; max-width: calc(100% - 2 * var(--space-4)); }
+  & .inside { grid-template-columns: minmax(0, 1fr); }
   & .line { flex-wrap: wrap; }
 }
 @media (pointer: coarse) { &.tree { --row-high: 48px; --row-low: 40px; --item-high: 48px; --control-low: 36px; --control-high: 40px; } & input:is([type="text"], [type="search"]) { font-size: 16px; } }   /* (16: an iPhone zooms in at a field with smaller letters) */
