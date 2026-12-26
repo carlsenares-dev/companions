@@ -12,7 +12,6 @@ import { t } from './strings.js';
 import { afterPaint, buttonOf, h, icon, noteOf } from './dom.js';
 import { lazyPicture } from './portrait.js';
 import { companionName } from './content.js';
-import { takenStep } from './taken-away.js';
 import { createVisits } from './visits.js';
 
 const NEW = { design: { body: {} } };        // one that is no companion yet, so its switches are as they are at first
@@ -41,7 +40,6 @@ export function createDrawingMenu(ctx) {
   }
   const find = id => all().find(one => one.id === id) ?? null;
   const nameOf = id => find(id)?.name ?? made.drawing(id)?.name ?? unnamed();
-  const colored = id => { const one = find(id); return one && { name: one.name, source: one.source }; };
 
   // ---------- the visit ----------
   // Its own: canChoose, nothing is there yet, so somebody may take a ready shape in it (leaving). way: which page of the first question
@@ -145,55 +143,38 @@ export function createDrawingMenu(ctx) {
     const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const answer = await takeAway(its).finally(() => discarding.delete(id));
-    if (answer.refused) {
-      failed.set(id, answer.refused.text);
-      undo.say(answer.refused.text);
+    const { refused } = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    if (refused) {
+      failed.set(id, refused.text);
+      undo.say(refused.text);
       redraw();
       return;
     }
-    did(its);
-    if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
-  }
-  // Takes it away, with the Undo in its place.
-  async function takeAway(one) {
-    const { id, name } = one, answer = await during(drafts.discard(id));
-    if (answer.refused) return answer;
     failed.delete(id);
     ctx.deletedChanged?.();
-    offerBack({ ...one, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
-    return answer;
+    offerBack({ ...its, text: its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded') });
+    // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
+    ctx.did?.({ name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) });
+    if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
   function offerBack(one) {
     gone.set(one.id, one);
     undo.offer(`discard:${one.id}`, one.text, () => bringBack(one), { key: `undo:draft:${one.id}` });
   }
-  // Gives the id it's back under, or null.
+  // Gives whether it's back.
   async function bringBack(one) {
     const { id } = one, answer = await during(drafts.undoDiscard(id));
     if (answer.refused) {
       const over = answer.refused.code === 'gone';
       if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
-      return null;
+      return false;
     }
     gone.delete(id);
     failed.delete(id);
     ctx.deletedChanged?.();
     redraw();
     ctx.focus(`continue:${answer.id}`);
-    return answer.id;
-  }
-  // The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. (Under another id it's that one from there on.)
-  function did(one) {
-    let its = one;
-    ctx.did?.(takenStep({ name: t('made.discardOne', { name: one.name }), isAway: () => gone.has(its.id) && !find(its.id), looks: () => colored(its.id),
-      async back() {
-        const id = await bringBack(its);
-        if (id === null) return false;
-        its = { ...its, ...find(id), name: its.name, id };
-        return true;
-      },
-      again: () => takeAway(its) }));
+    return true;
   }
   const goneOne = id => { const one = gone.get(id), offered = one && undo.offered(`discard:${id}`); return offered && !find(id) ? { ...one, offered, button: undo.beside(`discard:${id}`) } : null; };
 
@@ -291,7 +272,6 @@ export function createDrawingMenu(ctx) {
       const every = all();
       return { fresh: every.filter(one => one.new).map(one => ({ ...one, name: one.name ?? unnamed() })), changed: new Set(every.filter(one => !one.new).map(({ id }) => id)) };
     },
-    colored,                                 // what isn't used yet of that one: { name, source }, or null
     theirs, way,
     draw,                                    // a new one, as from its button on "Make your own"
     openDraft: id => open(id, `roster:${id}`),

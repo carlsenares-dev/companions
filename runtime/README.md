@@ -57,9 +57,6 @@ Known limits of a duel:
 
 - Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
   seconds it's a draw.
-- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
-- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
-  below, and the duel is over.
 - A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
   for a moment. On a website where companions ride along with the page the duel can end there.
 - Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is

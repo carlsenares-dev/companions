@@ -116,13 +116,13 @@ drawing, so that also somebody who never changed anything sees who is New in a l
 | `does.put(id, on)`, `does.hide()` | on the screen or off it; everyone away for a while, or back |
 | `does.setRow(() => row, on)` | a switch in one of the host's rows, see below |
 | `does.change(what, { read, write, canBe }, () => …)` | anything else that can be read and written. `read()` has to say what is so at that moment |
-| `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work |
+| `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work. **Leave `again` out where something of a person's was taken away:** Redo never deletes. Brought back, that step is over, and Redo takes what was undone before it |
 
 The last argument of `set`, `setAll` and `change` can have `pull: 'size'`: until the slider is let go of, all of it is one Undo. Undo puts
 back what this change set and nothing beside it, never goes over a newer choice, and leaves out a skin that was deleted meanwhile; for
 anything else that can be gone by then (an animation) say so with `canBe: value => …`. Don't call `runtime.setCompanion` or `setOptions`
 yourself: that would have no Undo. Deleting one of a person's own and discarding what they haven't finished coloring have their Undo
-already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.did`).
+already, beside it and for ⌘Z (`around.mine`, `around.maker`: they tell `does.did`), and no Redo.
 
 `does.say('…')` shows a few words for a moment, and a screen reader says them.
 
@@ -184,9 +184,9 @@ no room, or `null` for one that can have none. `around.mine.files(maker)` is wha
 `around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
 
 What both skins and animations need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
-back) and `ui/own-name.js` (another name, and saving one as a file). `takenStep` in the first one is the step of Undo and Redo for whatever
-is taken away, a companion too: Redo takes it away again only as long as nobody has made anything newer of it. `ui/menu/naming.js` is the
-field in which a name is typed where it stands.
+back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.
+Known limit: what is typed there is gone when in that very moment another window gives the same thing another name, or it becomes one from a newer
+version, which can't be renamed here.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
 frame's; pass the key (`data-focus`) of the button that opened it. Never put it in a page. It brings its own styles, and no rule of the
@@ -230,8 +230,7 @@ resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anyt
 Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
 opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
 `opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
-and the same whenever the same is set, or Undo takes it for a newer choice. That is also what was chosen for a companion that is deleted for
-the moment. `all` and `restore` are done as a whole or not at all: they may give a promise of `false`, once the host has put back what was.
+and the same whenever the same is set, or Undo takes it for a newer choice.
 
 ## Styles, texts, checks
 

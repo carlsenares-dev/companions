@@ -46,10 +46,10 @@ const MIN_HEIGHT: f64 = 520.0;
 /// Free above the window where the screen allows it, so companions can stand on it: they show whole or
 /// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
 const ABOVE: f64 = 72.0;
-/// The page's background, also shown while it loads (no white flash): the menu's ground
-/// (ui/menu/css/look.js), light or dark like the system.
-const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xd2, 0xd2, 0xd2, 0xff);
-const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x42, 0x42, 0x42, 0xff);
+/// The page's background, also shown while it loads (no white flash): the menu's frame in its
+/// Blue colors (ui/theme.js), light or dark like the system.
+const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xdc, 0xe7, 0xf2, 0xff);
+const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x0a, 0x14, 0x20, 0xff);
 
 /// Sent to the settings page over the channel it passed to `settings_attach`.
 #[derive(Clone, Serialize)]

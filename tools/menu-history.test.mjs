@@ -115,10 +115,11 @@ test('one that somebody else has to do waits for the answer, and one that is ref
 });
 
 // Steps that somebody else does. can: what `back` and `again` answer or throw. asked: how often they were. isIt: whether it's still as the step left it.
+// takes: one that took something away, which has no `again`.
 function steps(history) {
-  const done = [], add = (name, { can = () => true, isIt = () => true } = {}) => {
+  const done = [], add = (name, { can = () => true, isIt = () => true, takes = false } = {}) => {
     const it = { name, asked: 0, can, isIt }, does = how => async () => { it.asked++; const answer = it.can(); if (answer !== false && !answer?.refused) done.push(`${how} ${name}`); return answer; };
-    history.add({ name, back: does('back'), again: does('again'), untouched: isBack => it.isIt(isBack) });
+    history.add({ name, back: does('back'), ...(!takes && { again: does('again') }), untouched: isBack => it.isIt(isBack) });
     return it;
   };
   return { done, add };
@@ -172,6 +173,32 @@ test('Redo is barred no more than Undo, and something new ends it as ever', asyn
   assert.equal(await history.redo(), null);
 });
 
+test('one that took something away is over once it’s undone, and Redo has all the others in their order', async () => {
+  const { history, saved, set } = begin(), { add, done } = steps(history);
+  set('size', 6); add('delete A', { takes: true }); set('skin', 'gold'); add('discard B', { takes: true }); add('delete C', { takes: true }); set('hat', 'crown');
+  const all = async does => { const said = []; for (let what; said.length < 20 && (what = await does()) !== null;) said.push(what); return said; };
+  assert.deepEqual(await all(history.undo), ['hat crown', 'delete C', 'discard B', 'skin gold', 'delete A', 'size 6']);
+  assert.deepEqual([await all(history.redo), saved], [['size 6', 'skin gold', 'hat crown'], { skin: 'gold', size: 6, hat: 'crown' }]);
+  assert.deepEqual([await all(history.undo), await all(history.redo)], [['hat crown', 'skin gold', 'size 6'], ['size 6', 'skin gold', 'hat crown']], 'nor is there one of them on the way back again');
+  assert.deepEqual(done, ['back delete C', 'back discard B', 'back delete A']);
+  add('delete D', { takes: true });
+  assert.deepEqual([await history.undo(), await history.redo(), await history.undo()], ['delete D', null, 'hat crown'], 'alone it leaves nothing to redo');
+});
+
+test('it leaves the others to Redo also when it was refused first, passed by, or touched by somebody', async () => {
+  const { history } = begin(), { add, done } = steps(history), said = async (does, times) => { const all = []; for (let i = 0; i < times; i++) all.push(await does()); return all; };
+  add('size'); add('delete A', { takes: true }); add('skin'); const never = add('delete B', { takes: true, can: no }); add('hat');
+  assert.deepEqual(await said(history.undo, 5), ['hat', false, 'skin', 'delete A', 'size']);
+  assert.deepEqual(await said(history.redo, 4), ['size', 'skin', 'hat', null], 'while it’s still refused');
+  await said(history.undo, 3);
+  never.can = () => true;
+  assert.deepEqual([...await said(history.undo, 2), ...await said(history.redo, 4)], ['delete B', null, 'size', 'skin', 'hat', null], 'and once it has been undone last');
+  // Somebody else has brought it back: it falls out, and nothing else does.
+  add('delete C', { takes: true, isIt: () => false }); add('cape');
+  assert.deepEqual([...await said(history.undo, 2), ...await said(history.redo, 3)], ['cape', 'hat', 'hat', 'cape', null]);
+  assert.deepEqual(done.filter(one => one.includes('delete')), ['back delete A', 'back delete B']);
+});
+
 test('one that throws is refused, and those who press faster than the answers come get one after the other', async () => {
   const { history } = begin(), { add } = steps(history), error = console.error;
   console.error = () => {};
@@ -190,6 +217,18 @@ test('what is changed while an Undo is still under way comes after it', async ()
   answers(no());
   assert.equal(await slow, false);
   assert.deepEqual([await history.undo(), await history.redo()], ['new', 'new']);
+});
+
+test('... and one that is undone only after that is no step for Redo any more: it would go over what is newer', async () => {
+  const { history } = begin(), { add } = steps(history);
+  let answers;
+  add('old'); add('slow', { can: () => new Promise(done => { answers = done; }) });
+  const slow = history.undo(); await null; await null;
+  add('new');
+  answers();
+  assert.equal(await slow, 'slow');
+  assert.equal(await history.redo(), null);
+  assert.deepEqual([await history.undo(), await history.undo(), await history.redo()], ['new', 'old', 'old']);
 });
 
 test('it remembers sixty', async () => {

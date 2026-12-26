@@ -370,7 +370,7 @@ test('somebody goes elsewhere while it’s on its way: it comes back all the sam
   const app = keptApp(), page = await app.open(), other = await app.open(), there = ['bit'], given = [];
   for (const one of [page, other]) t.after(one.drafts.stop);
   await page.runtime.addDesign(design('bit'));
-  const m = menuOn(t, page, coloring, { canShow: row => there.includes(row.for), pictureOf: () => null, isBack(row, back, isHere) { given.push([row.id, back.id, isHere]); return true; } });
+  const m = menuOn(t, page, coloring, { canShow: row => there.includes(row.for), pictureOf: () => null, hasUnfinished: () => false, isBack(row, back, isHere) { given.push([row.id, back.id, isHere]); return true; } });
   const back = async name => {
     m.at.page = 'make';
     const pressed = m.press(m.deleted().find(one => one.name === name), words('made.bin.back'));
