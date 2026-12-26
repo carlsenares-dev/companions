@@ -216,7 +216,7 @@
     "colors": { "I": "#FFF0F0", "Q": "#FF9A8A", "A": "#FF3A2A", "C": "#C2185B", "Z": "#5A0A2A", "J": "#FF3A2A" }
   },
   "outfits": ["head"],
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7 },
   "moves": {
     "walk": "profile",
     "attack": "thunderer",
