@@ -11,7 +11,7 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, unsaved, files, windows, screen, travel, clicks, snow, life, rest. Each starts the app afresh (made:
+// Parts (--only): start, made, unseen, unsaved, files, windows, dock (macOS), screen, travel, clicks, snow, life, rest. Each starts the app afresh (made:
 // four times, files: three times, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something
@@ -94,7 +94,7 @@ try {
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, only, note, trace,
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, only, note, trace, lent: lentOut(),
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },

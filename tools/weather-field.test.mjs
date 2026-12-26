@@ -6,7 +6,7 @@ import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, mayLieAt, comesDownAt } from '../engine/weather/field.js';
+import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt } from '../engine/weather/field.js';
 import { lay } from './lib/snow-lays.mjs';
 import { edgesOf, INSET } from './lib/cut-edges.mjs';
 
@@ -733,6 +733,23 @@ test('two that begin to move at once are being tiled: they keep their snow for a
   same(p.heap('a').h, before);
   p.wait(500);
   assert.ok(p.to({ ...at(180), a: shift(A, 190) }).length > 0, 'moved by itself later it shakes');
+});
+
+test('shaken so much that nobody stays on it, a window loses all that was left there, and only once', () => {
+  const p = page(APART), heap = p.heap('a');
+  fill(p.field);
+  const moved = p.to({ ...APART, a: shift(A, 60) }), left = sum(heap.h);
+  assert.ok(moved.length > 0 && left > 0, 'moved, it keeps some');
+  const shownLeft = shown(heap), lumps = shakenOff(p.field, 'win:a');
+  assert.ok(lumps.length > 0 && lumps.every(lump => lump.y === A[1] && lump.toY > lump.y && lump.to !== 'win:a'), 'the rest comes down somewhere below');
+  near(units(lumps), shownLeft, 0.5, 'all that showed');
+  assert.equal(sum(heap.h), 0);
+  assert.equal(shakenOff(p.field, 'win:a').length, 0);
+  const others = [sum(p.heap('b').h), sum(p.floor.h)];
+  for (const owner of ['floor', 'win:none']) assert.equal(shakenOff(p.field, owner).length, 0, owner);
+  p.to({ a: shift(A, 60), c: C });                           // (b is closed: its snow hangs there for a moment)
+  assert.equal(shakenOff(p.field, 'win:b').length, 0);
+  assert.deepEqual([sum(p.heap('b').h), sum(p.floor.h)], others);
 });
 
 test('after a gap nothing is shaken and nothing falls', () => {

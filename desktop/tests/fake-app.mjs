@@ -11,9 +11,10 @@ import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
 // `instead`: { a file's path there: its text }, for a test that needs another one in its place.
-export async function servePages({ instead = {} } = {}) {
+// menu: which settings menu they have, where it isn't the one the app shows (app/which-menu.js).
+export async function servePages({ instead = {}, menu = null } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
-  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root, ...(menu ? ['--menu', menu] : [])], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   for (const [file, text] of Object.entries(instead)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -78,8 +79,8 @@ function keepDrafts(files) {
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
 // saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
-// the same later, for a page opened then.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null, pixels = [1, 1] }) {
+// the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null, pixels = [1, 1], frozen = false }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -94,7 +95,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
     pages: 0,                                // how many overlays were loaded: each has its number
-    hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below)
+    hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below): the overlays are paused
+    stretch: 0,                              // how often they went on after that
     starts: false,                           // with the computer
     newer: 'newest',                         // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
   };
@@ -240,6 +242,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     set_hidden({ on }, tell) {
       if (app.hidden === on) return;
       app.hidden = on;
+      for (const [to, event] of overlays(on ? { type: 'pause' } : { type: 'resume', stretch: ++app.stretch })) tell(to, event);
       tell('settings', { type: 'paused', on });
     },
     set_start_with_windows: ({ on }) => (app.starts = on),
@@ -312,9 +315,9 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
+        return { label, page: ++app.pages, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
-          debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
+          debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden };
       }
       if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });
       const m = member(args.id);

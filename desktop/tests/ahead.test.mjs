@@ -27,6 +27,24 @@ test('a window that moves is as much further on as it goes in that time, with it
   assert.equal(again, SETTLES);
 });
 
+test('the window that is dragged says where it really is and when it was seen there, not where we put it, and no other one does', () => {
+  const ahead = createAhead(() => 4), other = win(900, 300, 1200, 600, 'win:2'), looks = w => w.occluders.map(o => o.look);
+  const look = (at, x, y) => ({ id: 'win:1', at, x, y, w: 300, h: 200 }), dragged = (l, t, at) => ({ ...world([win(l, t, l + 300, t + 200), other]), look: look(at, l, t) });
+  assert.deepEqual(looks(ahead(dragged(100, 100, 5000), 1000).world), [look(5000, 100, 100), undefined]);
+  const next = dragged(120, 80, 5020), { world: there } = ahead(next, 1020);
+  assert.ok(there.occluders[0].l > 120, 'it is drawn further on');
+  assert.deepEqual(looks(there), [look(5020, 120, 80), undefined]);
+  // The same world once more, when it stands still: that is no new look.
+  assert.deepEqual(looks(ahead(next, 1020 + SETTLES + 1).world), [look(5020, 120, 80), undefined]);
+  assert.deepEqual(looks(ahead(next, 1020 + STOPS + 1).world), [look(5020, 120, 80), undefined]);
+  // Let go of, nothing is said of it any more, and the world is the one that came.
+  const free = world([win(120, 80, 420, 280), other]), { world: is } = ahead(free, 1300);
+  assert.equal(is, free);
+  assert.deepEqual(looks(is), [undefined, undefined]);
+  // One that isn't on this screen is nobody's here.
+  assert.deepEqual(looks(ahead({ ...free, look: { ...look(5400, 2000, 80), id: 'win:3' } }, 1400).world), [undefined, undefined]);
+});
+
 test('one that is made wider goes on that side only, and so does its edge', () => {
   const { world: w } = told([1000, world([win(100, 100, 400, 300)])], [1020, world([win(100, 100, 420, 300)])]);
   assert.deepEqual([box(w.occluders[0]), w.surfaces[0].x1, w.surfaces[0].x2], [[100, 100, 420 + LAG, 300], 104, 416 + LAG]);

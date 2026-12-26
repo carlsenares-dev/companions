@@ -1,8 +1,8 @@
 //! The app's macOS pieces outside the overlays (`overlay/macos.rs`): where the app bundle is
 //! (`place.rs`, for `identity.rs` and `autostart.rs`), moving it into Applications
-//! (`moving.rs`, with `installing.rs` and `handover.rs`), giving the keyboard back when the settings window closes (`panel.rs`), the
-//! menu bar icon (`tray.rs`), the app's own menu (`menu.rs`), and asking for the Accessibility permission
-//! (`accessibility.rs`).
+//! (`moving.rs`, with `installing.rs` and `handover.rs`), being a menu bar app, or a regular one while the settings window
+//! is open (`front.rs`), Quit from the Dock (`dock_quit.rs`), the menu bar icon (`tray.rs`), the app's own menu
+//! (`menu.rs`), and asking for the Accessibility permission (`accessibility.rs`).
 
 mod handover;
 mod installing;
@@ -11,55 +11,14 @@ mod installing_outside;
 mod place;
 pub mod accessibility;
 pub mod desktop_pictures;
+pub mod dock_quit;
+pub mod front;
 pub mod menu;
 pub mod moving;
 
 pub use place::{app_bundle, bundle_identifier, is_build_output, replacing_needs_password, Place};
 
-use std::sync::Mutex;
-
-use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication, NSWorkspace};
 use tauri::image::Image;
-
-/// The app that was in front when the settings window was asked for (its process id), to give
-/// the keyboard back to when the window closes.
-static BEFORE_SETTINGS: Mutex<Option<libc::pid_t>> = Mutex::new(None);
-
-/// The app in front now, unless it is this one.
-fn front_app() -> Option<libc::pid_t> {
-    let pid = NSWorkspace::sharedWorkspace().frontmostApplication()?.processIdentifier();
-    (pid != std::process::id() as libc::pid_t).then_some(pid)
-}
-
-/// If this app is active, the app `before` (if it still runs) gets the keyboard back; else this
-/// app steps back and the system chooses.
-fn give_keyboard_back(before: Option<libc::pid_t>) {
-    let Some(mtm) = MainThreadMarker::new() else { return };
-    let app = NSApplication::sharedApplication(mtm);
-    if !app.isActive() {
-        return; // you went to another app already
-    }
-    let before = before.and_then(NSRunningApplication::runningApplicationWithProcessIdentifier).filter(|a| !a.isTerminated());
-    if !before.is_some_and(|a| a.activateWithOptions(NSApplicationActivationOptions::empty())) {
-        app.deactivate();
-    }
-}
-
-/// The settings window is about to open or come forward (which activates this app): remember
-/// the app in front, unless that is this one already (the window is open and in use).
-pub fn settings_opening() {
-    if let Some(pid) = front_app() {
-        *BEFORE_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(pid);
-    }
-}
-
-/// The settings window closed. If that left this app active (it has no other window that takes
-/// the keyboard), the app you were in before gets it back.
-pub fn settings_closed() {
-    let before = BEFORE_SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).take();
-    give_keyboard_back(before);
-}
 
 /// Bit, the app's face, with a pixel popping off its top corner (16 x 16 art pixels), its eyes and
 /// mouth left clear: the app icon's drawing in one color (`node scripts/icons.mjs --template`

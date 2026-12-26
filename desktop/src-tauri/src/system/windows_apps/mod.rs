@@ -1251,7 +1251,7 @@ mod tests {
 
     #[test]
     fn a_page_shows_only_while_it_is_on_and_its_window_is_in_front() {
-        let win = |id: u64, z: u32, left: i32| AppWindow { id, pid: id as u32, owner: "x.exe".into(), class: String::new(), bounds: Rect::new(left, 0, left + 800, 600), z };
+        let win = |id: u64, z: u32, left: i32| AppWindow { id, pid: id as u32, owner: "x.exe".into(), class: String::new(), bounds: Rect::new(left, 0, left + 800, 600), z, in_parts: None };
         // Chrome (window 1): its address bar alone, or with its page read the address bar and a
         // picture on the page. Discord (window 2): only its page.
         let found = Found {
@@ -1282,7 +1282,7 @@ mod tests {
 
     #[test]
     fn the_test_switch_names_one_window_and_nothing_else_counts() {
-        let w = AppWindow { id: 1, pid: 42, owner: "Electron.exe".into(), class: String::new(), bounds: Rect::new(0, 0, 10, 10), z: 1 };
+        let w = AppWindow { id: 1, pid: 42, owner: "Electron.exe".into(), class: String::new(), bounds: Rect::new(0, 0, 10, 10), z: 1, in_parts: None };
         assert_eq!(Named::parse(" electron.exe "), Named::Program("electron.exe".into()));
         assert_eq!(Named::parse("pid:42"), Named::Process(42));
         for nothing in ["", "none", "NONE", "pid:x"] {
