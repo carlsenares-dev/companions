@@ -1255,7 +1255,7 @@ test('in a browser: colored with the mouse, played by the companion, and still t
     await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }'; document.head.append(style); })()`);
   };
   const drafts = async () => (await run(`import('/engine/made-file.js').then(({ readDraft }) => window.__companion.drafts.all().length && Object.values(localStorage).map(text => text.slice(text.indexOf('{'))).map(text => { try { return readDraft(text); } catch { return null; } }).filter(one => one?.source).map(one => one.source))`)) || [];
-  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en&menu=old` });
+  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en` });
   await opened();
   for (const one of ['makeentry', 'made:color', 'start:noLegs', 'start:empty']) await clicks(one);
   await is('grid'); await clicks(`color:${GREEN}`);

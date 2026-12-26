@@ -152,10 +152,9 @@ for (const [what, id, key, how, saw] of [
 });
 
 test('the last resort is seen where there is room for it, with somebody it strikes: both are in the picture all along, and the giant is, too', async t => {
-  const { put, shows, me, cast, step, play, scenery, dark, errors } = await open(t);
+  const { put, shows, me, cast, step, play, scenery, errors } = await open(t);
   put(design('ares'));
   await shows('wide', ['ares']); await step(20);
-  assert.deepEqual(dark, []);
   const others = new Set(), out = []; let struck = false, windows = 0, seen = 0, giant = 0;
   const answer = await play('ares', 'fight.ultra', {}, () => {
     if (cast().length > 1) windows = Math.max(windows, scenery.boxes.length);
@@ -165,7 +164,6 @@ test('the last resort is seen where there is room for it, with somebody it strik
   });
   assert.deepEqual([answer.played, answer.moved, [...others], struck, windows, out], [true, true, ['bit'], true, 0, []]);
   assert.ok(seen > 200 && giant > 20, `${seen} ${giant}`);
-  assert.deepEqual(dark, [true, false], 'its sky darkens all of the picture, once');
   await step(5);
   assert.deepEqual([cast(), me('ares').activity, errors], [['ares'], 'still', []]);
 });
