@@ -305,7 +305,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       if (isUnread()) return say('not-shown', 'made.bin.no.not-shown');
       if (!now()) return refuse('gone');                       // (deleted again already)
       removed.delete(key);
-      return { id: draft };
+      return { id: draft, ...await kind.afterRestore?.(id, now().thing, one) };
     }),
     learn(draft, { for: id, id: one }) {
       const had = targets.get(draft);

@@ -9,11 +9,12 @@
 import { design } from '../live-runtime.mjs';
 import { readDraft, readKept } from '../../engine/made-file.js';
 import { cleanAnimation } from '../../engine/own-file.js';
+export { isSwitched } from '../../engine/play-moments.js';
 import { madeId, momentsOf, sixOf } from './our-plays.mjs';
 
-export const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance'];
+export const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance', 'hop', 'travel', 'pointer', 'win', 'lose'];
 const lettersOf = ({ colors }) => Object.keys(colors)[0];
-const BIT = design('bit'), files = momentsOf(BIT), { times, ...hops } = files.idle.play, whole = files.idle.on.art.map(row => row.replace(/[^.]/g, lettersOf(files.idle)));
+const BIT = design('bit'), files = momentsOf(BIT, { more: MOMENTS }), { times, ...hops } = files.idle.play, whole = files.idle.on.art.map(row => row.replace(/[^.]/g, lettersOf(files.idle)));
 files.fly = { ...files.idle, play: { ...hops, as: 'fly', pictures: [whole, whole.with(0, whole[0].replace(/[^.]/, '.'))].map(art => ({ art, ms: 200 })) } };   // (flying they have to be as large as the main drawing)
 
 export function moved(n, id, as = 'idle', name = 'Dance') {

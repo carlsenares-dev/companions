@@ -7,8 +7,7 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // The runtime doesn't store the size or Alive; this does, under the desktop's own keys.
 
-export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
-  bigAttacksOver: 'desktop.bigAttacksOver' };
+export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -158,7 +157,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
         const [started, more, often, piles, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
-        runtime.setOptions({ weather: { kind, often, started: started ?? '0', more, piles, balls, bottom } });
+        runtime.setOptions({ weather: { kind, often, started: Number(started) || 0, more, piles, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
       else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
       else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
@@ -216,12 +215,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   const extraSharp = () => cache.get(KEYS.extraSharp) === 'true';
   function setExtraSharp(on) {
     storage.set(KEYS.extraSharp, String(Boolean(on)));
-  }
-
-  // Whether the big attacks in a duel are in front of all windows (`attacksInFront` in the overlays' world). On until switched off.
-  const bigAttacksOver = () => cache.get(KEYS.bigAttacksOver) !== 'false';
-  function setBigAttacksOver(on) {
-    storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
   }
 
   // Where companions go: `which` is 'icons', 'taskbar', 'apps' or 'byHand'; on until switched off.
@@ -289,6 +282,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   return {
     storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opensFor,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }
