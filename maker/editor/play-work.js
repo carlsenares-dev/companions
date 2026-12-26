@@ -151,7 +151,7 @@ import { areaAt, mirrorColumn } from './tools.js';
 
 export const PACES = { quick: 100, normal: 200, slow: 400 };   // ms a picture shows
 const paceOf = ms => (ms < 150 ? 'quick' : ms < 300 ? 'normal' : 'slow');
-const MOMENTS = ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
+const MOMENTS = ['idle', 'dance', 'walk', 'fly', 'hop', 'travel', 'pointer', 'sleep', 'attack', 'win', 'lose'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
 const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
 const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
@@ -793,7 +793,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   }
   // The number of the picture that shows before the one on the grid, or null.
   function beforeIt() {
-    const { as, back, pictures: { length } } = now(), round = ['walk', 'fly', 'sleep', 'dance'].includes(as);
+    const { as, back, pictures: { length } } = now(), round = ['walk', 'fly', 'sleep', 'dance', 'pointer', 'travel', 'win'].includes(as);
     return open > 0 ? open - 1 : !round || length < 2 ? null : back ? 1 : length - 1;
   }
   const whyNone = as => (startsOf(as).length ? null : viewsFor(as).some(view => offered(view).length) ? 'size' : 'kind');

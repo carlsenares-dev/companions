@@ -1,7 +1,7 @@
 // A person's own animations on a companion's tab Moves (ui/menu/own-moves.js, ui/menu/pages/moves-own.js), as somebody uses them: with the
 // page's own buttons, on both hosts, over what is really kept (maker/own-animations.js) on their disks.
 //   node --test tools/menu-own-moves.test.mjs        node tools/menu-own-moves.test.mjs 400      (that many random runs, in the place of four)
-import { drawn, fileOf, idFor, later, numberOf, redrawn, settle } from './lib/animation-windows.mjs';  // (first: it brings what the engine needs of a page while it loads)
+import { designOf, drawn, fileOf, idFor, later, numberOf, redrawn, settle } from './lib/animation-windows.mjs';  // (first: it brings what the engine needs of a page while it loads)
 import { movesPage } from './lib/moves-page.mjs';
 import { hostWorld, onBoth } from './lib/own-hosts-outside.mjs';
 import { sixes } from './lib/play-windows.mjs';
@@ -25,7 +25,7 @@ async function begin({ w, finish, t }, files = [], how = {}) {
 }
 // Somebody makes a new one in that group and uses it.
 async function makes({ page, finish }, group, n, name, { as, uses = true } = {}) {
-  await page.click(`moves:new:${group}`);
+  await page.make(group);
   const { id, as: its } = page.editor.given;
   page.editor.draws(drawn(n, { id, as: as ?? its }), name);
   await settle();
@@ -38,10 +38,10 @@ async function makes({ page, finish }, group, n, name, { as, uses = true } = {})
 onBoth(FILE, 'where one can be made, there is a way to a new one; Dances are only there for that', async its => {
   const { page, window } = await begin(its);
   assert.deepEqual(page.groups(), ['Walk', 'Sleep', 'Travel', 'Free time', 'Dances', 'Attacks', 'Basics']);
-  assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['+'], '+', '+', '+', '+', false]);
+  assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['+'], '+', '+', '+', '+', true]);
   assert.equal(page.find('does:walk'), null, 'nothing to choose from yet');
-  for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'attack']]) {
-    await page.click(`moves:new:${group}`);
+  for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['travel', 'travel'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'attack']]) {
+    await page.make(group);
     assert.deepEqual([page.isOpen(), page.editor.given.as, page.editor.given.design.id], [true, as, BIT], group);
     page.editor.back();
     await settle();
@@ -82,6 +82,125 @@ onBoth(FILE, 'one that is left unfinished waits in its group, goes on, and can b
   await its.finish(page.editor.use()); await settle();
   assert.deepEqual([page.theirs('walk'), kept(its.w), begun(its.w)], [['(My walk)'], ['My walk walk 1'], []]);
 });
+
+for (const ways of ['tiles', 'groups']) {
+  onBoth(FILE, `${ways}: New names the moments, with direct entry when only one fits`, async its => {
+    const { page, window } = await begin(its, [], { ways });
+    const open = async group => { if (ways === 'groups') await page.click('moves:' + group); };
+    for (const [group, names] of [['walk', ['When it walks', 'When it hops']], ['free', ['Now and then', 'With the mouse pointer']], ['attacks', ['When a bug turns up', 'When it wins', 'When it loses']]]) {
+      await open(group);
+      const focus = 'moves:new:' + group;
+      assert.equal(page.find(focus).getAttribute('aria-haspopup'), 'menu');
+      await page.key(focus);
+      const items = page.container.querySelectorAll('.pop button');
+      assert.deepEqual(items.map(item => item.textContent), names);
+      assert.ok(items.every(item => item.getAttribute('role') === 'menuitem'));
+      items.at(-1).click(); await settle();
+      assert.equal(page.editor.given.as, { walk: 'hop', free: 'pointer', attacks: 'lose' }[group]);
+      page.editor.back(); await settle();
+    }
+    await open('travel');
+    await page.key('moves:new:travel');
+    assert.equal(page.editor.given.as, 'travel');
+    page.editor.back(); await settle();
+    const flier = await movesPage(its.t, window, { ways, chosen: 'jellyfish' });
+    if (ways === 'groups') await flier.click('moves:travel');
+    assert.equal(flier.find('moves:new:travel'), null);
+    if (ways === 'groups') await flier.click('moves:walk');
+    await flier.key('moves:new:walk');
+    assert.equal(flier.editor.given.as, 'fly');
+  });
+
+  onBoth(FILE, `${ways}: the only new attack of a nonfighter is for bugs`, async its => {
+    const bit = designOf(BIT), quiet = { ...bit, moves: { ...bit.moves, no: [...bit.moves.no ?? [], 'fight.duel'] } };
+    const { page } = await begin(its, [], { ways, window: { bases: { bit: quiet } } });
+    if (ways === 'groups') await page.click('moves:attacks');
+    await page.key('moves:new:attacks');
+    assert.equal(page.editor.given.as, 'attack');
+  });
+
+  onBoth(FILE, `${ways}: picks, resets and Undo in a shared group are independent`, async its => {
+    const { page, chosen } = await begin(its, [[1, 'walk', 'Stride'], [2, 'hop', 'Jump'], [3, 'attack', 'Kick'], [4, 'win', 'Cheer'], [5, 'lose', 'Sigh']], { ways });
+    if (ways === 'groups') await page.click('moves:walk');
+    await page.click('does:' + A); await page.click('does:' + B);
+    assert.deepEqual([chosen('walk'), chosen('hop')], [A, B]);
+    await page.click('does:walk');
+    assert.deepEqual([chosen('walk'), chosen('hop')], [null, B]);
+    await page.back();
+    assert.deepEqual([chosen('walk'), chosen('hop')], [A, B]);
+    if (ways === 'groups') await page.click('moves:attacks');
+    for (const id of [C, D, idFor(5)]) await page.click('does:' + id);
+    const picks = () => ['attack', 'win', 'lose'].map(chosen);
+    assert.deepEqual(picks(), [C, D, idFor(5)]);
+    await page.click('does:' + D);
+    assert.deepEqual(picks(), [C, null, idFor(5)]);
+    await page.back();
+    assert.deepEqual(picks(), [C, D, idFor(5)]);
+  });
+
+  onBoth(FILE, `${ways}: a thirteenth trip is saved off and a click gives the same reason`, async its => {
+    const ready = designOf(BIT).moves.travel.length;
+    const files = Array.from({ length: 12 - ready }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page, window } = await begin(its, files, { ways });
+    if (ways === 'groups') await page.click('moves:travel');
+    const { id } = await its.finish(window.animations.open(BIT, { as: 'travel' }));
+    const answer = await its.finish(window.animations.use(BIT, id, { ...drawn(22, { id, as: 'travel' }), name: 'Extra' }));
+    assert.equal(answer.says, 'twelve');
+    await settle();
+    assert.equal(page.isOn('does:' + id), false);
+    await page.click('does:' + id);
+    assert.ok(page.lines().some(one => one.text.includes('Twelve is the most. Take one off first.')));
+    const readyName = 'does:' + designOf(BIT).moves.travel[0];
+    await page.click(readyName);
+    await page.click('does:' + id);
+    assert.equal(page.isOn('does:' + id), true);
+    assert.equal(page.why(readyName), 'Twelve is the most. Take one off first.');
+    await page.click('does:' + A);
+    assert.equal(page.why(readyName), null);
+    await page.click(readyName);
+    assert.equal(page.isOn(readyName), true);
+  });
+
+  onBoth(FILE, `${ways}: Use it under Free time remembers the pointer switch even while everyone has it off`, async its => {
+    const { page, window, chosen } = await begin(its, [], { ways });
+    if (ways === 'groups') await page.click('moves:free');
+    window.runtime.setCompanion(BIT, { does: { pointer: false } });
+    page.does.runtime.getOptions = () => ({ companions: [BIT], events: { pointer: false } });
+    await page.make('free', 'With the mouse pointer');
+    const { id } = page.editor.given;
+    page.editor.draws(drawn(1, { id, as: 'pointer' }), 'Hello');
+    await settle();
+    await its.finish(page.editor.use());
+    await settle();
+    const pair = () => [chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer];
+    assert.deepEqual(pair(), [id, true]);
+    assert.equal(page.heard(), 'Off for everyone');
+    assert.equal(page.isOn('does:' + id), false);
+    await page.back();
+    assert.deepEqual(pair(), [null, false]);
+    await page.again();
+    assert.deepEqual(pair(), [id, true]);
+  });
+
+  onBoth(FILE, `${ways}: an off pointer choice is unmarked and one Undo restores both settings`, async its => {
+    const { page, window, chosen } = await begin(its, [[1, 'pointer', 'Wave'], [2, 'idle', 'Rock']], { ways });
+    if (ways === 'groups') await page.click('moves:free');
+    window.runtime.setCompanion(BIT, { plays: { pointer: A }, does: { pointer: false } });
+    page.render();
+    const pair = () => [chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer, page.isOn('does:' + A), chosen(B)];
+    assert.deepEqual(pair(), [A, false, false, true]);
+    await page.key('does:' + A);
+    assert.deepEqual(pair(), [A, true, true, true]);
+    await page.back();
+    assert.deepEqual(pair(), [A, false, false, true]);
+    await page.again();
+    assert.deepEqual(pair(), [A, true, true, true]);
+    page.does.runtime.getOptions = () => ({ companions: [BIT], events: { pointer: false } });
+    page.render();
+    assert.ok(page.theirs('free').includes('Wave: Off for everyone'));
+    assert.equal(page.isOn('does:' + A), false);
+  });
+}
 
 // ---------- which one it does ----------
 onBoth(FILE, 'one of them each: a click picks, the companion’s own is one of the choices, and Undo goes back', async its => {
@@ -490,7 +609,7 @@ onBoth(FILE, 'one that couldn’t be deleted and lost its unfinished changes on 
 
 onBoth(FILE, 'left while “Use it” is still being saved, it’s all there', async its => {
   const { page, window, chosen } = await begin(its);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   const { id } = page.editor.given;
   let open; const waits = new Promise(done => { open = done; }), { hook } = window;
   window.hook = async (go, what, args) => { if (what === 'made.save') await waits; return hook(go, what, args); };
@@ -504,7 +623,7 @@ onBoth(FILE, 'left while “Use it” is still being saved, it’s all there', a
 
 onBoth(FILE, 'a window that closes with a stroke in hand keeps it', async its => {
   const { page, window } = await begin(its);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id, as: 'walk' }), 'Strut'); await settle();
   page.editor.hold(drawn(2, { id, as: 'walk' }), 'Strut');
@@ -528,7 +647,7 @@ onBoth(FILE, 'when the companion goes while one of its animations is open, that 
 onBoth(FILE, 'what can’t be kept is said as long as it isn’t, also after the editor was left', async its => {
   const { page } = await begin(its);
   its.w.refuse.add('drafts.save');
-  await page.click('moves:new:free');
+  await page.make('free');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id }), 'Hop'); await its.tick();
   page.editor.back(); await its.tick();
@@ -540,7 +659,7 @@ onBoth(FILE, 'what can’t be kept is said as long as it isn’t, also after the
 
 onBoth(FILE, 'what couldn’t be kept is kept later, and the editor hears of it', async its => {
   const { page } = await begin(its);
-  await page.click('moves:new:free');
+  await page.make('free');
   its.w.refuse.add('drafts.save');
   page.editor.draws(drawn(1, { id: page.editor.given.id }), 'Hop'); await its.tick(1000);
   its.w.refuse.clear(); page.did();
@@ -550,7 +669,7 @@ onBoth(FILE, 'what couldn’t be kept is kept later, and the editor hears of it'
 
 onBoth(FILE, 'used while another page is behind the editor, its companion’s page opens', async its => {
   const { page } = await begin(its);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id, as: 'walk' }), 'Strut'); await settle();
   page.isSeen = false; page.did();
@@ -676,7 +795,7 @@ onBoth(FILE, 'more than there may be: the way to a new one says why it’s close
   for (const n of files) await its.finish(window.host.save(idFor(n), fileOf(n, { id: idFor(n), as: 'sleep', name: `Nap ${n}` }), 0));
   page.redraw(); await settle();
   assert.match(page.why('moves:new:walk') ?? '', /50 animations/);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   assert.equal(page.isOpen(), false);
 });
 
@@ -697,6 +816,6 @@ onBoth(FILE, 'as groups it’s the same: the rows, their menus, and what is to b
   assert.ok(page.tiles('free').includes('* Hopp was deleted'));
   await page.click(`own:undo:${B}`);
   assert.deepEqual([page.tiles('free').includes('(Hopp)'), kept(its.w)], [true, ['Hopp idle 2', 'Strut walk 1']]);
-  await page.click('moves:new:free');
+  await page.make('free');
   assert.equal(page.editor.given.as, 'idle');
 });

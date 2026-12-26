@@ -442,6 +442,8 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
   pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',
+  bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
+  bigAttacksOverAbout: 'For a few seconds, in a fight',
   overFullScreen: 'Show over full-screen apps',
   overFullScreenOn: 'Companions stay on screen when an app is full screen: click to hide them then',
   overFullScreenOff: 'Click so that companions stay on screen when an app is full screen',
@@ -775,6 +777,8 @@ export const STRINGS = {
   'editor.when.travel': 'When it goes far',
   'editor.when.sleep': 'When it sleeps',
   'editor.when.attack': 'When a bug turns up',
+  'editor.when.win': 'When it wins',
+  'editor.when.lose': 'When it loses',
   'editor.when.idle': 'Now and then',
   'editor.when.dance': 'Dances',
   'editor.when.pointer': 'With the mouse pointer',
