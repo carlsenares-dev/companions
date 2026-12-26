@@ -14,7 +14,7 @@ use objc2::Message;
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSString};
 
 #[derive(Default)]
-pub(super) struct Observers(Vec<(Retained<NSNotificationCenter>, Retained<ProtocolObject<dyn NSObjectProtocol>>)>);
+pub struct Observers(Vec<(Retained<NSNotificationCenter>, Retained<ProtocolObject<dyn NSObjectProtocol>>)>);
 
 // SAFETY: NSNotificationCenter is thread-safe (objc2 marks it Send and Sync), and the observer
 // tokens are only ever handed back to their center's `removeObserver:`, which may be called from

@@ -13,7 +13,7 @@ import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, 
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'dock', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -37,11 +37,12 @@ const PAGE_ENDS = 30000;   // the longest the page process of a settings window 
 //   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
 //   clock         { now(), sleep(ms) }
 //   cpuLimit      percent of one processor core at rest
+//   lent          whether a setting of the whole computer may be changed for a moment (unattended.mjs lentOut())
 //   only          the parts to run (all)
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
@@ -1108,6 +1109,133 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
       return `${mb(had)}, gone ${took()}`;
     });
+  });
+
+  // ---------- what the app is to macOS ----------
+  // A menu bar app, and while its settings window is open one like any other: in the Dock and in Cmd+Tab, with its menu in
+  // the menu bar. Its companions are to notice nothing of that: every look at the screen has to find their window there.
+  if (system === 'macOS') await run('dock', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) } }, async () => {
+    const OVERLAYS = 21;                     // (the level of the companions' windows: LEVEL in src-tauri/src/overlay/macos.rs)
+    let own = null, over = null;             // the settings window (its key), and one of the test's, another app's
+    const idOf = key => parseInt(key.slice(4), 16);
+    async function look() {
+      const it = await windows.app(app.pid), { front, order } = await windows.who(), its = order.filter(w => w.pid === app.pid);
+      const place = key => order.findIndex(w => key && w.id === idOf(key));
+      return { ...it, front, companions: its.some(w => w.layer === OVERLAYS), plain: its.filter(w => w.layer === 0).length, own: place(own), over: place(over?.key) };
+    }
+    // Looks until `problem` finds nothing any more, and for `on` ms after that, in which it may not come back. `never`: what no
+    // look may see, before that or after.
+    async function sees(what, problem, { ms = 10000, on = 0, never = () => null } = {}) {
+      let from = null;
+      for (const begun = now(); ; await sleep(50)) {
+        const seen = await look(), wrong = (seen.companions ? null : 'the companions are not on the screen any more') ?? never(seen), p = wrong ?? problem(seen);
+        if (wrong || (p && (from !== null || now() - begun > ms))) throw new Error(`${what}: ${p}`);
+        if (!p) from ??= now();
+        if (from !== null && now() - from >= on) return seen;
+      }
+    }
+    const inTheDock = s => (s.kind === 'regular' ? null : `macOS has it as ${s.kind}, not as a regular app`);
+    const inTheMenuBar = s => (s.kind === 'accessory' ? null : `macOS has it as ${s.kind}, not as a menu bar app`);
+    const itsWindow = s => (s.own < 0 ? 'its settings window is not on the screen' : s.over >= 0 && s.over < s.own ? "the test's window is in front of its settings window" : null);
+    const inFront = s => inTheDock(s) ?? itsWindow(s);
+    // (Whether an app that asks for it by itself becomes the active one is up to macOS. After a click on its icon it is.)
+    const itsMenuBar = s => (s.active && !s.menuBar ? "it is the active app, but the menu bar is another one's" : null);
+    const active = s => inFront(s) ?? (s.active ? itsMenuBar(s) : 'it is not the active app');
+    const opens = async () => { if (!isOpen()) own = await openSettings(); };
+    async function icon(what) {
+      const { icons, why } = await windows.dock(app.pid, what);
+      if (why) throw new NotTested(why);
+      return icons;
+    }
+    const oneIcon = async () => { const icons = await icon('look'); if (icons !== 1) throw new Error(`it has ${icons} icons in the Dock`); };
+
+    await check('without its settings window it is a menu bar app', async () => { await sees('it runs', s => inTheMenuBar(s) ?? (s.active ? 'it is the active app' : null), { on: 1000 }); });
+    if (!await check('its settings window opens, and it is an app like any other, in front', async () => {
+      over = await windows.open(MIDDLE);
+      await opens();
+      const s = await sees('it is opened', s => inFront(s) ?? itsMenuBar(s), { on: 500 });
+      return s.active ? 'with its menu bar' : 'macOS did not make it the active app by itself';
+    })) return ['bit'];
+    await check('minimized it stays in the Dock, and a click on its icon there brings it to the front, with its menu bar', async () => {
+      await opens();
+      await oneIcon();
+      app.command({ do: 'minimizeSettings' });
+      await sees('it is minimized', s => (s.own < 0 ? null : 'its window is still on the screen'), { on: 1500, never: inTheDock });
+      await icon('click');
+      await sees('its icon is clicked', active, { never: inTheDock });
+    });
+    await check('hidden like any app, its settings window goes and the companions stay, until it is opened from the tray', async () => {
+      await opens();
+      await windows.hide(app.pid);
+      await sees('it is hidden', s => (s.hidden && s.own < 0 ? null : 'its window is still on the screen'), { on: 1500, never: inTheDock });
+      app.command({ do: 'openSettings' });
+      await sees('it is opened from the tray', s => (s.hidden ? 'it is still hidden' : inFront(s) ?? itsMenuBar(s)), { never: inTheDock });
+    });
+    await check('when it closes, the keyboard goes back first, and then it is a menu bar app again', async () => {
+      await opens();
+      if (!(await look()).active) await icon('click');
+      await sees('it is in use', active);
+      app.command({ do: 'closeSettings' });
+      await sees('its settings window closes', s => (s.own >= 0 ? 'its window is still on the screen' : inTheMenuBar(s) ?? (s.front === windows.pid ? null : "the test's window is not the one in use")),
+        { on: 1000, never: s => (s.kind === 'accessory' && s.front === app.pid ? 'it left the Dock with the keyboard' : null) });
+      if (!await windows.hasKeyboard(over)) throw new Error("the test's window did not get the keyboard back");
+      await until('its settings window is gone altogether', () => (isOpen() ? 'the log does not say so' : null), 10000);
+    });
+    await check('opened again as from the Finder it comes with its menu bar', async () => {
+      if (isOpen()) throw new NotTested('its settings window is still open');
+      const from = app.log.read();
+      await windows.reopen(app.pid);
+      await until('its settings window opens', () => { own = app.log.find(e => e.kind === 'panel' && e.window, from)?.entry.window ?? null; return own ? null : 'it has not'; }, 20000);
+      await sees('it is opened again', active, { on: 500 });
+    });
+    await check('closed and opened again at once there is one window, in front, and one icon', async () => {
+      await opens();
+      const from = app.log.read();
+      app.command({ do: 'closeSettings' });
+      await sees('it closes', s => (s.own < 0 ? null : 'its window is still on the screen'));
+      app.command({ do: 'openSettings' });
+      await until('it opens again', () => { own = app.log.find(e => e.kind === 'panel' && e.window, from)?.entry.window ?? null; return own ? null : 'it has not'; }, 20000);
+      await sees('it is opened again', s => inFront(s) ?? (s.plain === 1 ? null : `${s.plain} windows of it are on the screen`), { on: 3000 });
+      await oneIcon();
+    });
+
+    // Another app comes to the front: the settings window has to leave the stage, as every app's. The companions stay.
+    // (Some computers don't let Stage Manager be switched on. Whether it is at work the test's own window tells, which is an
+    // ordinary app's.)
+    const staged = async () => {
+      if (!lent) return 'it is a setting of the whole computer';
+      const why = await windows.stageManager(true);
+      if (why) return why;
+      await opens();
+      app.command({ do: 'openSettings' });
+      await until("the test's window leaves the stage", () => (inWorld(over.key) ? 'it is still there' : null), 10000);
+      return null;
+    };
+    const why = await staged().catch(e => e.message);
+    if (why) note(`dock: nothing is known of Stage Manager: ${why}`);
+    else await check('with Stage Manager another app takes its settings window off the stage, and the companions stay', async () => {
+      await windows.closeAll();
+      over = await windows.open(MIDDLE);
+      await until('its settings window leaves the stage', () => (inWorld(own) ? 'it is still there' : null), 10000);
+      await sees('another app is in front', inTheDock, { on: 2000 });
+      app.command({ do: 'openSettings' });
+      await until('it comes back from the tray', () => (inWorld(own) ? null : 'it is not on the stage'), 10000);
+      await sees('it is opened from the tray', inTheDock, { on: 1000 });
+    });
+    if (lent) await windows.stageManager(false);
+
+    await check("Quit in the Dock's menu ends the app as the tray's does", async () => {
+      await opens();
+      const from = app.log.read();
+      await icon('quit');
+      for (const end = now() + 15000; !app.exit && now() < end;) await sleep(50);
+      app.log.read();
+      if (!app.exit) throw new Error('it still ran 15 s after that');
+      askedToQuit = true;
+      if (app.exit.code !== 0) throw new Error(`it ended with ${app.exit.why}`);
+      if (!app.log.find(e => e.kind === 'dock' && e.quit, from)) throw new Error('it ended without asking its settings window');
+    });
+    return ['bit'];
   });
 
   // ---------- the screen's edges ----------

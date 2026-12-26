@@ -33,13 +33,13 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, ClassType, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSColor, NSPanel, NSResponder, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
-    NSWindowStyleMask,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor, NSPanel, NSResponder, NSScreen,
+    NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{Theme, WebviewWindow};
 
 use super::{buttons, Pointer, Rect};
 
@@ -119,6 +119,23 @@ pub fn raise_quietly(window: &WebviewWindow, _behind: Option<u64>) {
             ns.deminiaturize(None);
         }
         ns.orderFrontRegardless();
+    }
+}
+
+/// Keeps an ordinary window of ours out of full screen, so its green button zooms it: closing, a full-screen window
+/// would leave an empty Space behind until it is taken down (`take_down.rs`). Main thread only.
+pub fn no_full_screen(window: &WebviewWindow) {
+    if let Some(ns) = ns_window(window) {
+        ns.setCollectionBehavior(ns.collectionBehavior() | NSWindowCollectionBehavior::FullScreenNone);
+    }
+}
+
+/// Makes an ordinary window of ours light or dark, its title bar and its page, or as the computer is (none). Main thread only.
+pub fn set_theme(window: &WebviewWindow, theme: Option<Theme>) {
+    if let Some(ns) = ns_window(window) {
+        // SAFETY: reading AppKit's appearance name constants.
+        let name = theme.map(|theme| unsafe { if theme == Theme::Dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } });
+        ns.setAppearance(name.and_then(NSAppearance::appearanceNamed).as_deref());
     }
 }
 
@@ -355,6 +372,7 @@ pub fn describe(native: &Native) -> Value {
         "level": ns.level(),
         "style_mask": format!("{:#x}", ns.styleMask().0),
         "collection": format!("{:#x}", ns.collectionBehavior().0),
+        "can_hide": ns.canHide(),
         "ignores_mouse": ns.ignoresMouseEvents(),
         "can_become_key": ns.canBecomeKeyWindow(),
         "prevents_activation": prevents_activation(&ns),
@@ -387,6 +405,21 @@ pub fn diagnostics() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_overlay_is_on_every_space_and_nowhere_in_the_systems_lists_of_windows() {
+        for over_full_screen in [false, true] {
+            let spaces = spaces(over_full_screen);
+            assert!(spaces.contains(NSWindowCollectionBehavior::CanJoinAllSpaces), "on every one");
+            assert!(spaces.contains(NSWindowCollectionBehavior::Transient), "not in Mission Control");
+            assert!(spaces.contains(NSWindowCollectionBehavior::IgnoresCycle), "not in the window cycle");
+            for ordinary in [NSWindowCollectionBehavior::Managed, NSWindowCollectionBehavior::ParticipatesInCycle, NSWindowCollectionBehavior::FullScreenPrimary] {
+                assert!(!spaces.contains(ordinary), "{ordinary:?}");
+            }
+            assert_eq!(spaces.contains(NSWindowCollectionBehavior::FullScreenAuxiliary), over_full_screen);
+            assert_eq!(spaces.contains(NSWindowCollectionBehavior::FullScreenNone), !over_full_screen);
+        }
+    }
 
     #[test]
     fn frames_flip_between_desktop_units_and_appkit() {

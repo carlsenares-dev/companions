@@ -703,7 +703,8 @@ A host can tell a window that moves where it will be when the next picture is on
 
 A surface of `kind: 'bar'` is the top of a bar that hides itself (a Dock, a taskbar), over the floor, for as long
 as it shows. Whoever stands on the floor where it comes up goes up with it, and back to the floor when it goes,
-gliding from one height the host tells to the next. With `weight: 0` nobody picks it on their own. What a host offers on it with the same
+gliding from one height the host tells to the next. A host that knows for every picture where the bar is in it says `inStep: true` on its
+surfaces for as long as it moves: then they are right on it (the desktop does, for a Mac's Dock: `desktop/app/slide.js`). With `weight: 0` nobody picks it on their own. What a host offers on it with the same
 `ownerId` (`kind: 'edge'`, a Dock's icons) goes along with it: when one of those is gone, whoever was on it is on the bar's top, or goes to the floor with the bar.
 
 A fall ends on what is there when it gets there (`fallOn` in `engine/travel.js`): the highest surface below its feet

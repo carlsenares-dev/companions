@@ -1,5 +1,6 @@
 // How the app's windows go: always in the two steps of src-tauri/src/take_down.rs. A window destroyed while its page
 // is still drawn took the whole app down on macOS, and only sometimes, so no run of the app would tell reliably.
+// And what makes the app one with a Dock icon on macOS (src-tauri/src/macos/front.rs), and leaves the overlays as they are.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -18,4 +19,25 @@ test('the settings window never closes by itself', () => {
   const panel = readFileSync(join(source, 'panel.rs'), 'utf8');
   const asked = panel.match(/WindowEvent::CloseRequested \{ api, \.\. \} = event \{(.*?)\n {8}\}/s)?.[1] ?? '';
   assert.match(asked, /^\s*(\/\/.*\s*)*api\.prevent_close\(\);/, 'whatever the page says, the window waits for take_down');
+});
+
+// The settings window makes the app one that macOS hides (Cmd+H, Hide Others in another app), and whose icon in the Dock is clicked.
+test('an overlay stays when the app is hidden', () => {
+  const overlay = readFileSync(join(source, 'overlay/macos.rs'), 'utf8'), attach = overlay.match(/\npub fn attach\(.*?\n\}/s)?.[0] ?? '';
+  assert.match(attach, /ns\.setCanHide\(false\);/);
+  assert.match(attach, /ns\.setHidesOnDeactivate\(false\);/);
+  assert.match(attach, /ns\.setCollectionBehavior\(spaces\(false\)\);/);
+  assert.deepEqual(files.filter(file => /setCanHide\(true\)|setHidesOnDeactivate\(true\)/.test(readFileSync(join(source, file), 'utf8'))), []);
+});
+
+test('the app opened again, or clicked in the Dock, opens the settings window', () => {
+  assert.match(readFileSync(join(source, 'lib.rs'), 'utf8'), /RunEvent::Reopen \{ \.\. \} => panel::open\(app\),/);
+});
+
+test('only the settings window makes the app a regular one, and says so when it goes', () => {
+  const uses = what => files.filter(file => readFileSync(join(source, file), 'utf8').includes(what)).map(file => file.replaceAll('\\', '/')).sort();
+  assert.deepEqual(uses('setActivationPolicy('), ['macos/front.rs']);
+  assert.deepEqual(uses('set_activation_policy('), []);
+  assert.deepEqual(uses('front::settings_opening('), ['panel.rs']);
+  assert.deepEqual(uses('front::settings_closed('), ['panel.rs']);
 });

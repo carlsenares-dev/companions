@@ -56,10 +56,10 @@ use super::super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, Cadence,
     Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
-use super::super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
+use super::super::{AppParts, AppWindow, Engine, On, Rect, Slide, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use super::desktop_folder::{desktop_folder, Access};
 use super::DOCK_ID;
-use self::ax::{Application, Element, Program};
+use self::ax::{Application, Element, Name, Program};
 use self::controls::{Depth, Turn, Walk};
 use self::dock::{Dock, Shows};
 use self::icons::InSight;
@@ -169,6 +169,8 @@ struct Found {
     desktop: Vec<Spot>,
     /// The Dock while it shows or slides: its frame, and its icons.
     dock: Option<(Rect, Vec<Spot>)>,
+    /// The last look at the Dock while it was on its way (`Dock::slide`).
+    slide: Option<Slide>,
     /// Windows that show web content (which one is in front, the snapshot says).
     web: Vec<WebWindow>,
 }
@@ -176,6 +178,8 @@ struct Found {
 #[derive(Clone, PartialEq)]
 struct Placed {
     at: Rect,
+    /// `shape` of the window then.
+    shape: [i32; 4],
     spots: Vec<Spot>,
 }
 
@@ -230,7 +234,7 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
     let mut out = Vec::new();
     for w in &snapshot.windows {
         let Some(p) = found.windows.get(&w.id) else { continue };
-        if p.at.width() != w.bounds.width() || p.at.height() != w.bounds.height() {
+        if p.shape != shape(w) {
             continue;
         }
         let (dx, dy) = (w.bounds.left - p.at.left, w.bounds.top - p.at.top);
@@ -239,7 +243,7 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
     if let Some((frame, spots)) = &found.dock {
         if let Some(bar) = snapshot.taskbars.iter_mut().find(|t| t.id == DOCK_ID) {
             if bar.auto_hide {
-                bar.bounds = *frame;
+                (bar.bounds, bar.slide) = (*frame, found.slide);
             }
             out.extend(spots.iter().map(|s| Spot { on: On::Taskbar(bar.id), ..s.clone() }));
         }
@@ -282,6 +286,13 @@ fn moved(s: &Spot, dx: i32, dy: i32) -> Spot {
     s.y += dy;
     s.bar = s.bar.map(|b| shift(&b, dx, dy));
     s
+}
+
+/// What of a window stays the same when it only moves: how wide and high it is, and from where to where the one its app knows reaches in it
+/// (all of it but for one in parts: tabs and a toolbar that go leave the page more).
+fn shape(w: &AppWindow) -> [i32; 4] {
+    let (all, own) = (&w.bounds, w.own());
+    [all.width(), all.height(), own.top - all.top, own.bottom - all.top]
 }
 
 fn shift(r: &Rect, dx: i32, dy: i32) -> Rect {
@@ -366,6 +377,8 @@ struct App {
     /// Its window elements by CGWindowID, as last listed.
     windows: HashMap<u32, Element>,
     listed: Option<Instant>,
+    /// The parts of its full-screen window it was last asked about (`apart`).
+    parts: Vec<u64>,
     /// Left alone until then (it failed or was slow), and how often in a row.
     rest_until: Option<Instant>,
     strikes: u32,
@@ -388,6 +401,7 @@ impl App {
             program,
             windows: HashMap::new(),
             listed: None,
+            parts: Vec::new(),
             rest_until: None,
             strikes: 0,
             observer: None,
@@ -410,6 +424,21 @@ impl App {
         Ok(self.windows.get(&id).cloned())
     }
 
+    /// Which parts of this window (`AppWindow::in_parts`) are windows of their own for the app after all. Asked once for the same parts.
+    fn apart(&mut self, w: &AppWindow) -> Result<Vec<u64>, AXError> {
+        let Some(parts) = w.in_parts.as_ref().filter(|p| p.others != self.parts) else { return Ok(Vec::new()) };
+        let mut own = Vec::new();
+        for window in self.element.windows()? {
+            let Some(id) = ax::window_id(&window).map(u64::from).filter(|id| parts.others.contains(id)) else { continue };
+            // (What an app shows of a full-screen window's bars is no standard window, should it list them.)
+            if ax::string(ax::attrs(&window, &[Name::Subrole])?[0].as_deref()) == "AXStandardWindow" {
+                own.push(id);
+            }
+        }
+        self.parts = parts.others.clone();
+        Ok(own)
+    }
+
     /// Left alone for a while after a failure or a slow look, longer each time in a row.
     fn strike(&mut self) {
         self.strikes = self.strikes.saturating_add(1);
@@ -426,9 +455,10 @@ fn matched<T>(windows: impl IntoIterator<Item = (Option<u32>, T)>, on_screen: &H
 /// What the thread keeps about one window between looks.
 struct Seen {
     pid: u32,
-    /// Where it was when what is kept here was found, and at the last pass.
+    /// Where it was when what is kept here was found, and its `shape` then; where it and its app's own frame were at the last pass.
     at: Rect,
-    last: Rect,
+    shape: [i32; 4],
+    last: (Rect, Rect),
     /// The walk through it that goes on with this pass, and how far the last one went.
     walk: Option<Walk>,
     depth: Depth,
@@ -454,11 +484,12 @@ struct Seen {
 
 impl Seen {
     /// A window nothing is known of yet.
-    fn new(pid: u32, at: Rect, depth: Depth) -> Seen {
+    fn new(w: &AppWindow, depth: Depth) -> Seen {
         Seen {
-            pid,
-            at,
-            last: at,
+            pid: w.pid,
+            at: w.bounds,
+            shape: shape(w),
+            last: (w.bounds, w.own()),
             walk: None,
             depth,
             controls: Vec::new(),
@@ -504,13 +535,15 @@ impl Seen {
 
     /// Whether what was read earlier stays when a new walk through it found `read` elements: when
     /// it stopped early, having found less than one before that didn't (its app was busy for a
-    /// moment). Once: if the next one stops early too, there is only that much to know.
-    fn keeps(&mut self, read: usize, cut_short: bool) -> bool {
-        let keep = cut_short && !self.cut_short && read < self.parts.len();
-        if keep {
+    /// moment). Once: if the next one stops early too, there is only that much to know. Never what
+    /// was read before the window changed its size (`resized`): nothing is where it was then.
+    /// Either way it is looked at again soon.
+    fn keeps(&mut self, read: usize, cut_short: bool, resized: bool) -> bool {
+        let less = cut_short && !self.cut_short && read < self.parts.len();
+        if less {
             (self.cut_short, self.looks) = (true, 1);
         }
-        keep
+        less && !resized
     }
 
     /// Whether it is looked at again soon: once after its first look (it may still have been
@@ -903,12 +936,12 @@ impl Looker {
         if app.rest_until.is_some_and(|t| now < t) {
             return;
         }
-        let seen = self.seen.entry(w.id).or_insert_with(|| Seen::new(w.pid, w.bounds, depth));
-        let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
+        let seen = self.seen.entry(w.id).or_insert_with(|| Seen::new(w, depth));
+        let resized = seen.shape != shape(w);
         let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
         // While it moves or changes its size its frames would be read here and there.
-        let still = seen.last == w.bounds;
-        seen.last = w.bounds;
+        let still = seen.last == (w.bounds, w.own());
+        seen.last = (w.bounds, w.own());
         if !still {
             seen.walk = None;
         }
@@ -1080,10 +1113,22 @@ impl Looker {
         let (parts, find) = (self.parts, find(self.parts, depth));
         let Some(app) = self.apps.get_mut(&w.pid) else { return };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        // Windows of their own that only lie like the parts of one: they are told as they are from the next look at the windows on.
+        match app.apart(w) {
+            Ok(own) if own.is_empty() => {}
+            Ok(own) => return super::stay_apart(own),
+            Err(e) => {
+                self.stats.failures += 1;
+                if ax::timed_out(e) {
+                    app.strike();
+                }
+                return;
+            }
+        }
         let begun = seen.walk.take().filter(|k| k.depth == depth || depth == Depth::Fields);
         let mut result = match begun {
             Some(walk) => Ok(Some(walk)),
-            None => app.window(w.id as u32, &self.on_screen, t0).map(|e| e.map(|e| Walk::new(&e, w.bounds, depth))),
+            None => app.window(w.id as u32, &self.on_screen, t0).map(|e| e.map(|e| Walk::new(&e, w.bounds, w.own(), depth))),
         };
         let turn = match &mut result {
             Ok(Some(walk)) => walk.go_on(),
@@ -1126,8 +1171,8 @@ impl Looker {
         }
         seen.looks = seen.looks.saturating_add(1);
         let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
-        let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
-        seen.at = w.bounds;
+        let resized = seen.shape != shape(w);
+        (seen.at, seen.shape) = (w.bounds, shape(w));
         let walk = match result {
             Ok(Some(walk)) => walk,
             other => {
@@ -1153,12 +1198,12 @@ impl Looker {
         } else {
             app.strikes = 0;
         }
-        if seen.keeps(walk.els.len(), walk.cut_short) {
+        if seen.keeps(walk.els.len(), walk.cut_short, resized) {
             return;
         }
         (seen.cut_short, seen.web, seen.cost) = (walk.cut_short, walk.web, walk.cost);
         seen.parts = controls::parts(&walk.els, &w.bounds);
-        let area = page::area(&walk.els, &w.bounds);
+        let area = page::area(&walk.els, &w.own());
         // The same web area where it was: what is known of its page stays.
         let same = |a: &Area, b: &Area| a.id == b.id && a.view == b.view;
         if !seen.area.as_ref().zip(area.as_ref()).is_some_and(|(a, b)| same(a, b)) {
@@ -1388,11 +1433,12 @@ impl Looker {
                 continue;
             }
             let spots = seen.controls.iter().chain(&seen.lines).map(|s| Spot { on: On::Window(w.id), ..s.clone() }).collect();
-            windows.insert(w.id, Placed { at: seen.at, spots });
+            windows.insert(w.id, Placed { at: seen.at, shape: seen.shape, spots });
         }
         let bar = snapshot.taskbars.iter().find(|t| t.id == DOCK_ID);
-        let dock = self.dock.as_ref().zip(bar).and_then(|(d, bar)| d.found(bar, S));
-        Found { windows, desktop: self.desktop.clone(), dock, web }
+        let dock = self.dock.as_ref().zip(bar);
+        let slide = dock.and_then(|(d, bar)| d.slide(bar));
+        Found { windows, desktop: self.desktop.clone(), dock: dock.and_then(|(d, bar)| d.found(bar, S)), slide, web }
     }
 
     /// Every 10 s: what the last 10 s cost and what each window has, for the debug log.
@@ -1457,6 +1503,10 @@ fn icons_always() -> bool {
 #[cfg(test)]
 mod drawn;
 #[cfg(test)]
+mod full_screen;
+#[cfg(test)]
 mod pictures_drawn;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod zoomed;

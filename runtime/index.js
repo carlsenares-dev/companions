@@ -701,8 +701,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       overTop.remember(me);
       if (!resting) return;
       const base = baseOf(me.anchor);
-      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way.)
-      const slides = me.anchor.slides || comesAndGoes(base), left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
+      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way. Where the
+      // host knows it for every picture, `inStep`, it is right on it.)
+      const slides = (me.anchor.slides || comesAndGoes(base)) && !base.geom()?.inStep, left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
       me.x = pt.x; me.y = overTop.level(me, Math.abs(left) < 0.5 ? pt.y : pt.y - left);
       if (slides && me.y === pt.y) me.anchor.slides = false;
       if (now > (me.nextVis || 0)) {

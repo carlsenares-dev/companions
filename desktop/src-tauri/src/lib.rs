@@ -15,6 +15,7 @@ mod kept;
 mod deleted_tests;
 #[cfg(test)]
 mod kept_outside_tests;
+mod look;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
@@ -187,6 +188,7 @@ pub fn run() {
             save_as::save_as_file,
             panel::settings_attach,
             panel::settings_sent,
+            panel::settings_look,
             panel::set_on_screen,
             panel::set_hidden,
             panel::set_start_with_windows,
@@ -209,10 +211,9 @@ pub fn run() {
             macos::desktop_pictures::ask_desktop_pictures,
         ])
         .setup(move |app| {
-            // macOS: no Dock icon and no menu bar of its own, like any menu bar app (the bundle's
-            // Info.plist says so from the start: LSUIElement).
+            // macOS: a menu bar app, until the settings window opens.
             #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            macos::front::start();
             let handle = app.handle();
             let dir = config_dir(handle);
             // Before everything that can fail: a version that didn't start properly lately looks for an
@@ -267,6 +268,8 @@ pub fn run() {
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
             tray::create(handle)?;
+            #[cfg(target_os = "macos")]
+            macos::dock_quit::start(handle);
             updater::start(handle, updates);
             test_commands::start(handle);
             // macOS: the copy it was moved from goes only now that this one runs.
@@ -298,7 +301,7 @@ pub fn run() {
             shut_down(app)
         }
         // macOS: the app opened again (Finder, Spotlight) while it runs opens the settings, as a
-        // second launch does elsewhere (the single-instance plugin).
+        // second launch does elsewhere (the single-instance plugin). So does a click on its icon in the Dock.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => panel::open(app),
         _ => {}

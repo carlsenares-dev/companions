@@ -141,6 +141,18 @@ pub fn show_in_front(window: &WebviewWindow) {
     platform::show_in_front(window);
 }
 
+/// Keeps an ordinary window of ours out of full screen. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn no_full_screen(window: &WebviewWindow) {
+    platform::no_full_screen(window);
+}
+
+/// Makes a window light or dark, or as the computer is, and no other window with it. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn set_theme(window: &WebviewWindow, theme: Option<tauri::Theme>) {
+    platform::set_theme(window, theme);
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]

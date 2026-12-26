@@ -232,7 +232,7 @@ impl<'a> Scan<'a> {
             return Verdict::Skip("overlay");
         }
         let owner = self.exe(hwnd, pid);
-        Verdict::Window(AppWindow { id: key(hwnd), pid, owner, class, bounds, z: 0 }, captioned)
+        Verdict::Window(AppWindow { id: key(hwnd), pid, owner, class, bounds, z: 0, in_parts: None }, captioned)
     }
 
     unsafe fn taskbar(&mut self, hwnd: HWND) -> Verdict {
@@ -249,7 +249,7 @@ impl<'a> Scan<'a> {
         // and is a round trip to Explorer (about 0.2 ms).
         let edge = edge_of(&bounds, &m.bounds);
         let auto_hide = *self.auto_hide.get_or_insert_with(|| auto_hide());
-        Verdict::Taskbar(Taskbar { id: key(hwnd), monitor: m.id.clone(), bounds, edge, auto_hide, z: 0 })
+        Verdict::Taskbar(Taskbar { id: key(hwnd), monitor: m.id.clone(), bounds, edge, auto_hide, z: 0, slide: None })
     }
 
     fn exe(&mut self, hwnd: HWND, pid: u32) -> String {
@@ -929,9 +929,9 @@ mod tests {
     fn full_screen_behind_the_focus_needs_the_taskbar_behind_it() {
         let work = Rect::new(0, 0, 1920, 1032);
         let m = Monitor { id: "M".into(), primary: true, bounds: SCREEN, work, scale: 1.0, dpr: 1.0, cutouts: Vec::new() };
-        let win = |id, z, bounds| AppWindow { id, pid: 1, owner: String::new(), class: String::new(), bounds, z };
+        let win = |id, z, bounds| AppWindow { id, pid: 1, owner: String::new(), class: String::new(), bounds, z, in_parts: None };
         let bounds = Rect::new(0, 1032, 1920, 1080);
-        let bar = |z| vec![Taskbar { id: 9, monitor: "M".into(), bounds, edge: Edge::Bottom, auto_hide: false, z }];
+        let bar = |z| vec![Taskbar { id: 9, monitor: "M".into(), bounds, edge: Edge::Bottom, auto_hide: false, z, slide: None }];
         let video = win(1, 5, SCREEN);
         let small = win(2, 6, Rect::new(100, 100, 400, 300));
         let maximized = win(3, 7, Rect::new(0, 0, 1920, 1032));

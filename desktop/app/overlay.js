@@ -24,6 +24,7 @@ import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
+import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { toRegions } from './regions.js';
@@ -82,8 +83,11 @@ const fit = world => ({ ...world, layered: true, viewport: { ...world.viewport, 
 let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
+// A Dock on its way in or out is where it is in the picture that is drawn now, not where it was when it was looked at.
+const slide = createSlide(dpr);
+if (config.world) slide.told(config.world, performance.now());
 const world = {
-  snapshot: () => current,
+  snapshot: () => slide.at(current, performance.now()),
   subscribe(changed) { watchers.add(changed); return () => watchers.delete(changed); },
 };
 // A window that moves is where it will be by the time the picture is on the screen.
@@ -414,7 +418,9 @@ async function hostEvent(event) {
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
     case 'world': {
       const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, ...o }) => o), current.over]), before = windows(), was = hidesSome();
-      timing?.worldCame(); setWorld(event.world);
+      timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.world);
+      // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
+      if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
       if (windows() === before) break;
       // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
