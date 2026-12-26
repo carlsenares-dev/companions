@@ -1701,7 +1701,7 @@ async function play(strip, row, onFrame) {
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
   const total = strip.ms ?? await play(strip, row, () => false);
-  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
+  const times = strip.times ?? Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -1981,10 +1981,20 @@ const STRIPS = [
     run: (g, w, [foe]) => fights.attackOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) },
   // Ares's wrath (abilities/wrath.js), what he unleashes when he's losing a fight: on his opponent, and on everyone.
   { ...DUEL, id: 'wrath', title: 'Wrath of Ares', S: 2, w: 170, h: 90, start: ['floor', 70], cast: ['ares', 'terminal', 'clawd', 'duck'],
-    about: 'When Ares is losing a fight he unleashes his wrath: he gathers his power, rises into a storm of ash and fire, and his war god form towers up in the clouds and hurls a burning spear at his opponent, or now and then at everyone on screen. Then he floats back down.',
+    about: 'When Ares is losing a fight he unleashes his wrath: he gathers his power, rises into a storm of ash and fire, and his war god form towers up in the clouds and hurls its burning spear straight up into them. It comes back as tall as the sky, down on his opponent, or now and then one on everyone on screen, and the ground burns and breaks. Then he floats back down.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.ares, label: 'Ares\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  ...[
+    { id: 'wrath-desk', S: 1, w: 480, h: 270, wrap: 4, start: ['floor', 150], times: [3600, 3850, 4080, 4140, 4180, 4210, 4240, 4270, 4310, 4360, 4420, 4500, 4600, 4750, 4850, 5000, 5250, 5400, 5460, 5500, 5540, 5600, 5720, 5850, 6000, 6250, 6600, 6950, 7250, 7800, 8300], foes: [['terminal', ['floor', 300]]] },
+    { id: 'wrath-hit', S: 2, w: 480, h: 270, wrap: 2, start: ['floor', 150], times: [3900, 4080, 4170, 4210, 4240, 4270, 4330, 4400, 5250, 5540, 5600, 5850, 6500, 7300], foes: [['terminal', ['floor', 300]]] },
+    { id: 'wrath-all', S: 1, w: 480, h: 270, wrap: 4, start: ['floor', 200], blocks: [[360, 440, 170]], times: [4900, 5350, 5500, 5600, 5750, 5900, 6100, 6400, 7000, 7400, 7900, 8400], foes: [['terminal', ['floor', 300]], ['clawd', ['floor', 60]], ['duck', [0, 400]], ['bit', ['floor', 240]]] },
+    { id: 'wrath-high', S: 1, w: 480, h: 270, wrap: 4, start: ['floor', 200], blocks: [[300, 420, 190]], times: [5000, 5350, 5500, 5540, 5600, 5750, 6000, 6600], foes: [['clawd', [0, 350]]] },
+    { id: 'wrath-small', S: 2, w: 253, h: 160, wrap: 4, start: ['floor', 70], times: [4080, 4200, 4240, 4300, 4380, 5000, 5350, 5520, 5560, 5640, 5800, 6100, 7300], foes: [['terminal', ['floor', 150]]] },
+    { id: 'wrath-dark', S: 1, w: 480, h: 270, wrap: 4, sky: '#1B1D23', start: ['floor', 300], times: [3400, 5350, 5560, 5640, 5750, 5900, 6200, 6800], foes: [['terminal', ['floor', 120]]] },
+  ].map(({ foes, ...look }) => ({ ...DUEL, title: look.id, about: '', frames: look.times.length, cast: ['ares', 'terminal', 'clawd', 'duck', 'bit'], ...look,
+    rows: ds => [{ design: ds.ares, label: look.id, with: foes.map(([id, start]) => ({ design: ds[id], start })) }],
+    run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) })),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',

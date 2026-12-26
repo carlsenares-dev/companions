@@ -300,13 +300,13 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return { design, why: rests[0]?.why ?? null };
   }
 
-  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
+  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
   const animations = {
     ready, canHave,
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
     whose: () => kept.whose(list, id => PICKED.some(as => choices.valueOf(id, as))),
     noMore: id => (canHave(id) === false ? null : place.noMore(id)),
-    list, unreadable, byItself, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
+    list, unreadable, byItself, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
   };
   known.set(runtime, { host, animations });
   return animations;

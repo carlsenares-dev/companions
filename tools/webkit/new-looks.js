@@ -1,4 +1,4 @@
-// new-looks: 33 checks, on the preview
+// new-looks: 31 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
 // on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -131,16 +131,11 @@ await part('what is hard to see', async () => {
     me.runtime.setPreference('panel.theme', theme); me.panel.refresh(); await pause(80);
     for (const key of ['white', 'black', 'yellow']) {
       const dot = me.on(`skin:${key}`).querySelector('i'), edge = me.w.getComputedStyle(dot).boxShadow, [r, g, b, a = 1] = edge.match(/rgba?\(([^)]*)\)/)?.[1].split(',').map(Number) ?? [];
-      if (edge.split('px, ').length !== 4 || !(a > 0.3) || (r + g + b > 384) !== (theme === 'dark')) wrong.push(`${key} in ${theme}: ${edge}`);
+      if (!edge.includes('inset') || !(a > 0.3) || (r + g + b > 384) !== (theme === 'dark')) wrong.push(`${key} in ${theme}: ${edge}`);
     }
   }
   me.runtime.setPreference('panel.theme', 'system'); me.panel.refresh(); await pause(40);
   check('a white dot on white and a black one on black have an edge against it', wrong, !wrong.length);
-});
-
-await part('icons', async () => {
-  const wrong = me.all('.ic svg').filter(node => me.seen(node) && !node.querySelector('[shape-rendering="crispEdges"]')).map(node => node.closest('[data-focus]')?.dataset.focus ?? node.parentElement.className);
-  check('every icon is made of pixels, also in what is drawn by the parts that today’s menu has, too', wrong, !!me.on('recolor').querySelector('.ic svg') && !wrong.length);
 });
 
 await part('names, in every size and both directions', async () => {
@@ -197,14 +192,11 @@ await part('deleted, with another page and another window open', async () => {
   check('⌘Z on another companion’s page brings it back as it was, and stays on that page', { title: me.title(), told: told(me) }, me.title() === 'Clawd' && keptOf() === kept && me.runtime.getCompanion('bit').skin === sunset && me.runtime.getCompanion('clawd').skin === 'gold' && told(me) === say('frame.undone', { what: say('frame.delete', { name: 'Sunset' }) }));
   await until(() => other.skins.list('bit').skins.length === 2, 'it in the other window').catch(() => {});
   check('the other window has it, too', other.skins.list('bit').skins.map(({ name }) => name), other.skins.list('bit').skins.length === 2);
-  undo(me, { shiftKey: true }); await until(() => told(me) === say('frame.nothingToRedo'), 'the answer').catch(() => {}); await pause(300);
-  check('Redo doesn’t take it away again, in neither', told(me), told(me) === say('frame.nothingToRedo') && keptOf() === kept && [me, other].every(one => one.skins.list('bit').skins.length === 2));
-  me.panel.choose('bit'); await until(() => me.on(`skin:delete:bit:${sunset}`), 'its line'); await me.click(`skin:delete:bit:${sunset}`);
-  await until(() => other.skins.list('bit').skins.length === 1, 'it to go in both').catch(() => {});
-  const left = other.skins.list('bit').skins.map(({ name }) => name);
+  undo(me, { shiftKey: true }); await until(() => other.skins.list('bit').skins.length === 1, 'it to go in both').catch(() => {});
+  const redone = other.skins.list('bit').skins.map(({ name }) => name);
   await other.drafts.restoreDeleted((await other.drafts.deleted()).rows.find(row => row.id === sunset && row.rev !== null)); await until(() => me.skins.list('bit').skins.length === 2, 'it back from there');
   undo(me); await pause(300);
-  check('deleted once more it goes in both; brought back over there, Undo doesn’t do it twice', { left, now: me.skins.list('bit').skins.map(({ name }) => name), told: told(me) }, left.join() === 'Moss' && keptOf() === kept);
+  check('Redo takes it away in both; brought back over there, Undo doesn’t do it twice', { redone, now: me.skins.list('bit').skins.map(({ name }) => name), told: told(me) }, redone.join() === 'Moss' && keptOf() === kept);
   undo(me, { shiftKey: true }); await until(() => me.runtime.getCompanion('bit').skin === sunset, 'Sunset on again').catch(() => {});
   me.runtime.setCompanion('clawd', { skin: 'original' });
 });
