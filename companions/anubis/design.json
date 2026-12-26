@@ -8,22 +8,23 @@
     "kind": "art",
     "art": [
       "..K.....K..",
-      ".KYK...KYK.",
-      ".KGK...KGK.",
-      ".KKKKKKKKK.",
-      ".KKKKKKKKK.",
-      ".KKKkkkKKK.",
-      ".GBKkkkKBG.",
-      ".BGdknkdGB.",
-      ".YGGYYYGGY.",
-      "..TBRBRBT..",
-      "..jJGJGJj..",
-      "..WWwGwWW..",
+      "..KK...KK..",
+      "..KY...YK..",
+      "..KGK.KGK..",
+      "..KKKKKKK..",
+      ".GLKKkKKLG.",
+      ".BKKKkKKKB.",
+      ".GBdKkKdBG.",
+      ".BGdkkkdGB.",
+      ".GBdknkdBG.",
+      "...YGYGY...",
+      ".YTBRBRBTY.",
+      "...jJGJj...",
       "..wWwGwWw.."
     ],
     "palette": {
       "K": "#25232C",
-      "k": "#3D3A48",
+      "k": "#4A4759",
       "d": "#16141B",
       "n": "#0B0A0E",
       "G": "#F2C14E",
@@ -55,77 +56,76 @@
       "j": -0.08
     },
     "eyes": {
-      "style": "bead",
-      "at": [[2, 4], [7, 4]],
-      "w": 2,
-      "h": 2,
+      "style": "block",
+      "at": [[3, 5], [6, 5]],
       "white": "#FFF6DD",
-      "iris": "#F2B640",
+      "iris": "#E39A2B",
       "lid": "@K"
     },
     "arms": {
       "style": "block",
-      "row": 9,
-      "at": 2,
-      "width": 2,
-      "length": 3,
+      "row": 11,
+      "at": 1,
+      "width": 1,
+      "length": 4,
       "sleeve": 1,
       "color": "#25232C",
       "hand": "#25232C",
-      "art": [
-        "Jj",
-        "GG",
-        "JJ"
-      ],
+      "art": ["J", "G", "J", "J"],
+      "sideArt": ["J", "G", "J", "J", "J", "J"],
+      "side": { "row": 12, "length": 6, "rest": "forward" },
       "grip": "was",
       "wrist": -1.5708,
-      "upright": true,
-      "wristSide": -0.8
+      "upright": true
     },
     "legs": {
       "style": "block",
       "cols": [3, 6],
       "width": 2,
-      "length": 2,
+      "length": 3,
       "art": [
+        "Jj",
         "Jj",
         "Gg"
       ]
     },
-    "head": { "cols": [2, 8], "top": 3 },
+    "head": { "cols": [2, 8], "top": 4 },
     "side": {
       "art": [
-        "....K.......",
-        "...KYK......",
-        "...KGKK.....",
-        "..KKKKKKKK..",
-        "..GKKKKKKKK.",
-        "..BKKKKKKKKK",
-        "..GBKKKkkkkn",
-        "..BGdKKkkkd.",
-        "..YGGYYGY...",
-        "...BTBRBT...",
-        "...jJGJGJ...",
-        "...WwWwGW...",
-        "...wWwWGw..."
+        "...K.......",
+        "...KK......",
+        "...KYK.....",
+        "...KGKK....",
+        "..BKKLKKk..",
+        "..GKKKKkkkk",
+        "..BdKKKkkkn",
+        "..GBdKKd...",
+        "..BGdKK....",
+        "..GBdKK....",
+        "...YGYGY...",
+        "...BTBRB...",
+        "...jJGJ....",
+        "...wWwWG..."
       ],
-      "eyes": [[8, 4]],
+      "eyes": [[6, 4]],
       "eye": { "w": 1 },
-      "legs": [5, 5],
-      "armCol": 8,
-      "back": { "col": 3, "rows": [8, 12] },
-      "head": { "cols": [3, 9], "top": 3 },
-      "nose": [11, 6],
+      "legs": [4, 5],
+      "armCol": 6,
+      "back": { "col": 3, "rows": [10, 13] },
+      "head": { "cols": [3, 7], "top": 4 },
+      "nose": [10, 6],
       "variants": {
         "shrine": {
           "art": [
-            "............K....",
-            "...........KYK...",
-            "...........KGK...",
-            "..........KKKKK..",
-            "..........GKKKKK.",
-            ".kK.......BKKkkkn",
-            "KKKKKkKKKKGKKkk..",
+            "..........K......",
+            "..........KK.....",
+            "..........KYK....",
+            "..........KGKK...",
+            ".........BKKLKk..",
+            ".........GKKKkkkn",
+            ".........BdKKdd..",
+            ".kKk.....GBKK....",
+            "KKKKKKkKKKBKK....",
             "KKKKKKKKKKKKKK...",
             "KdKKdKKKKKKKdKKKK",
             "YYYYYYYYYYYYYYYYY",
@@ -133,7 +133,7 @@
             "gGGGGGGGGGGGGGGGg",
             ".gg...........gg."
           ],
-          "eyes": [[13, 3]],
+          "eyes": [[13, 4]],
           "arms": false
         }
       }
@@ -148,15 +148,16 @@
         "G...",
         "g...",
         "G...",
+        "G...",
         "g...",
+        "G...",
         "G...",
         "g...",
         "G...",
         "GG..",
-        "G.G.",
-        "g.g."
+        "G.G."
       ],
-      "grip": [0, 9],
+      "grip": [-1, 11],
       "front": true
     }
   },
@@ -172,7 +173,7 @@
   "skins": {
     "gold": {
       "colors": { "L": "#2B5FC4", "G": "#FFF0A0", "g": "#D9A020", "Y": "#FFFFFF" },
-      "eyes": { "white": "#16234A", "iris": "#F4F4F4" }
+      "eyes": { "white": "#F4F4F4", "iris": "#16234A" }
     },
     "statue": {
       "label": "Tomb statue",
@@ -188,7 +189,7 @@
         "J": "#1A191F",
         "j": "#0E0D12"
       },
-      "eyes": { "white": "#141217", "iris": "#FFFFFF" },
+      "eyes": { "white": "#FFFFFF", "iris": "#141217" },
       "body": {
         "aura": [
           {
@@ -250,7 +251,7 @@
     "black": { "off": true }
   },
   "evil": {
-    "eyes": { "white": "#FFE2B0", "iris": "#FF2E14" },
+    "eyes": { "white": "#FF3B1F", "iris": "#FFB04A" },
     "colors": { "L": "#FF3B1F", "T": "#C2280E" }
   }
 }

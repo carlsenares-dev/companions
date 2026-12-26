@@ -8,7 +8,8 @@ import { STRINGS } from '../../ui/strings.js';
 import { APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, PLACES } from '../app/store.js';
 import { servePages, startApp } from './fake-app.mjs';
 
-const SHOWN = `[...document.querySelectorAll('[data-section="places"] [aria-checked]')].map(one => [one.getAttribute('aria-label'), one.getAttribute('aria-checked') === 'true'])`;
+const SHOWN = `[...document.querySelectorAll('.place .sw, .app .sw')].filter(sw => /^(place|app|pages):/.test(sw.dataset.focus))
+  .map(sw => [sw.closest('label').querySelector('.labeled-text').lastChild.textContent, sw.getAttribute('aria-checked') === 'true'])`;
 
 test('where companions go, with and without the permission', { timeout: 120000 }, async t => {
   const server = await servePages(), browser = await launchBrowser();
@@ -21,7 +22,6 @@ test('where companions go, with and without the permission', { timeout: 120000 }
     app.config = { places: true, ...config };
     const window = await app.openSettings();
     await window.evaluate(`__companions.panel.openApp('places') && 0`);
-    await window.evaluate(`document.querySelector('[data-focus="apps"]')?.click()`);      // (Choose apps, where there is something to choose)
     return window.evaluate(SHOWN);
   };
   const pagesOn = ['chromium', 'webkit'], mac = { dock: true, pagesOn };
@@ -38,20 +38,20 @@ test('where companions go, with and without the permission', { timeout: 120000 }
   await sleep(300);
   assert.equal(await row(), STRINGS['access.again']);
   assert.deepEqual(await open({ dock: false, accessibility: null, pagesOn }), [
-    [STRINGS.placeIcons, true], [STRINGS.placeTaskbar, true], [STRINGS.placeApps, true],
-    ['Mail', true], [STRINGS.itsPages, true], ['Chat', true], [STRINGS.placeByHand, true],
+    [STRINGS.placeIcons, true], [STRINGS.placeTaskbar, true], [STRINGS.placeApps, true], [STRINGS.placeByHand, true],
+    ['Mail', true], [STRINGS.itsPages, true], ['Chat', true],
   ]);
   assert.deepEqual(await open({ ...mac, accessibility: true }), [
-    [STRINGS.placeIconsMac, true], [STRINGS.placeDock, true], [STRINGS.placeApps, true],
-    ['Mail', true], [STRINGS.itsPages, true], ['Chat', true], [STRINGS.placeByHand, true],
+    [STRINGS.placeIconsMac, true], [STRINGS.placeDock, true], [STRINGS.placeApps, true], [STRINGS.placeByHand, true],
+    ['Mail', true], [STRINGS.itsPages, true], ['Chat', true],
   ]);
   await sleep(1300);                                           // (it has asked for the permission once more)
   for (const key of ['pages:com.example.mail', 'app:com.example.chat', 'place:byHand']) await click(key);
   await sleep(300);
   assert.deepEqual([kept.store[APPS_PAGES_OFF], kept.store[APPS_PAGES], kept.store[PLACES.byHand]], ['["com.example.mail","com.example.chat"]', undefined, 'false']);
-  assert.deepEqual((await app.windows.settings.evaluate(SHOWN)).slice(3).map(([, on]) => on), [true, false, false, false]);
+  assert.deepEqual((await app.windows.settings.evaluate(SHOWN)).slice(3).map(([, on]) => on), [false, true, false, false]);
   // Off stays off when the window opens again; on again stays on, by name.
-  assert.deepEqual((await open({ ...mac, accessibility: true })).slice(3).map(([, on]) => on), [true, false, false, false]);
+  assert.deepEqual((await open({ ...mac, accessibility: true })).slice(3).map(([, on]) => on), [false, true, false, false]);
   await click('app:com.example.chat');
   await sleep(300);
   assert.deepEqual([kept.store[APPS_PAGES_OFF], kept.store[APPS_PAGES]], ['["com.example.mail"]', '["com.example.chat"]']);

@@ -77,7 +77,7 @@ await part('an editor that is opened and left', async () => {
   await pause(40);
   check('Undo is the editor’s own while it’s open', String(key.defaultPrevented), me.skin('clawd') === 'gold');
   await me.click(me.one('.ed-back')); await until(() => !me.editor(), 'the editor is gone');
-  check('left, the page with the ways to a new one is there, and the side bar at the height it had', [me.title(), me.one('.them').scrollTop], me.title() === STRINGS['make.new'] && me.one('.them') === place && place.scrollTop === before[1] && me.seen(list) && !me.frame.hasAttribute('data-editing'));
+  check('left, the page is there again, and the side bar at the height it had', [me.title(), me.one('.them').scrollTop], me.title() === STRINGS['made.entry'] && me.one('.them') === place && place.scrollTop === before[1] && me.seen(list) && !me.frame.hasAttribute('data-editing'));
   check('nothing of it is left over it', me.one('.editing').childElementCount, me.one('.editing').hidden && me.one('.editing').childElementCount === 0 && page.isConnected === (me.one('.page') === page));
   check('and the keyboard’s focus is in the menu', me.focus(), me.frame.contains(me.d.activeElement) && me.seen(me.d.activeElement));
   me.runtime.setCompanion('clawd', { skin: 'original' });
@@ -393,9 +393,8 @@ await part('the page with the apps', async () => {
   check('⌘Z there is the field’s own', find.type, !me.undo({}, find).defaultPrevented);
   find.value = ''; find.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(80);
   body().scrollTop = 900; await pause(80);
-  const top = body().scrollTop, view = body().getBoundingClientRect(), tile = [...its.querySelectorAll('.app-list .tile-pick')].find(node => { const at = node.getBoundingClientRect(); return at.top > view.top + 40 && at.bottom < view.bottom && hasIcon(node.dataset.focus); });
-  // (One without an icon leads nowhere, and which one stands there depends on how high a row is.)
-  tile.click(); await until(() => on('apps:other'), `the page of ${tile.title}`); await pause(500);
+  const top = body().scrollTop, view = body().getBoundingClientRect(), tile = [...its.querySelectorAll('.app-list .tile')].find(node => { const at = node.getBoundingClientRect(); return at.top > view.top + 40 && at.bottom < view.bottom; });
+  (tile.matches('button') ? tile : tile.querySelector('button')).click(); await until(() => on('apps:other'), 'the one that was picked'); await pause(500);
   on('apps:other').click(); await pause(80);
   check('back from an app the list is where it was', [top, body().scrollTop], top > 0 && Math.abs(body().scrollTop - top) < 2);
   await press('back');
@@ -460,7 +459,7 @@ await part('in a page with strict rules', async () => {
   PAGES.one = example;
   const panel = mountSettings({ root, runtime: me.runtime, notices: () => notices }), one = selector => root.querySelector(selector), on = key => one(`[data-focus="${key}"]`);
   await pause(80);
-  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundImage.slice(0, 60)}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundImage.includes(me.w.getComputedStyle(one('.item.lit')).color));
+  check('it stands in a ShadowRoot, with its look', `${box(one('.companions-menu'))[2]} of ${box(host)[2]} px, ${me.w.getComputedStyle(one('.item.lit')).backgroundColor}`, box(host)[2] > 900 && box(one('.companions-menu'))[2] === box(host)[2] && me.w.getComputedStyle(one('.item.lit')).backgroundColor !== 'rgba(0, 0, 0, 0)');
   check('what the host has to say stands under the picture’s head', one('.page .notice')?.textContent, one('.page .notice p')?.textContent === notices[0].text && one('.page .notice').getBoundingClientRect().top >= one('.stage').getBoundingClientRect().bottom);
   on('notice:0').focus(); on('notice:0').click(); await pause(60);
   check('until it’s closed', String(!!one('.notice')), !one('.notice') && one('.companions-menu').contains(root.activeElement));
