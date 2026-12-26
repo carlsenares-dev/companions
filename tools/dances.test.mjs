@@ -25,8 +25,8 @@ const pebble = cleanSource(JSON.parse(readFileSync(new URL('./maker/bit.json', i
 const fileOf = source => writeMade({ design: { id: ID, ...build(source, { name: 'Pebble' }).design }, source });
 
 test('every moment is picked or switched', () => {
-  assert.deepEqual([PICKED, SWITCHED, MOMENTS], [['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'], ['idle', 'dance', 'travel'], [...PICKED, ...SWITCHED]]);
-  assert.deepEqual([...MOMENTS, 'jump', '', null, undefined].map(isSwitched), [...PICKED.map(() => false), true, true, true, false, false, false, false]);
+  assert.deepEqual([PICKED, SWITCHED, MOMENTS], [['walk', 'fly', 'sleep', 'attack'], ['idle', 'dance'], [...PICKED, ...SWITCHED]]);
+  assert.deepEqual([...MOMENTS, 'pointer', '', null, undefined].map(isSwitched), [false, false, false, false, true, true, false, false, false, false]);
 });
 
 test('a dance is a switch among its dances, on at the start, and Show me has it beside the ready ones', async () => {

@@ -32,8 +32,8 @@ const FULL = Object.keys(MADE_MOVES).filter(one => MADE_MOVES[one].as.includes('
 
 // ---------- the rows ----------
 test('without any there is a row for each moment they can draw one for, and all of them are empty', () => {
-  assert.deepEqual(own(bit), { rows: { walk: [], hop: [], travel: [], sleep: [], attack: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
-  assert.deepEqual(own(jellyfish), { rows: { fly: [], travel: [], sleep: [], attack: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(bit), { rows: { walk: [], sleep: [], attack: [], idle: [], dance: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(jellyfish), { rows: { fly: [], sleep: [], attack: [], idle: [], dance: [] }, gone: [], isFull: false });
   assert.deepEqual(ownMoves(bit, null), own(bit), 'also before it has been built');
 });
 

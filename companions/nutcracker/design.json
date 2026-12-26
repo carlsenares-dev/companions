@@ -1,0 +1,106 @@
+{
+  "id": "nutcracker",
+  "name": "Nutcracker",
+  "group": "Classics",
+  "kind": "wooden soldier",
+  "about": "Hoffmann's little wooden soldier stands guard on the edge of your window. When the lever on his back goes up, his jaw drops. He cracks walnuts for friends, fires the kernels at pests and sleeps at attention. The Mouse King wants just one thing from him. His moustache.",
+  "body": {
+    "kind": "art",
+    "fit": "careful",
+    "art": [
+      "..HHHHHHH..",
+      "..HHHYHHH..",
+      "..HHYYYHH..",
+      ".YYYYYYYYY.",
+      ".LLLLLLLLL.",
+      ".FFFFFFFFF.",
+      "WFFFFFFFFFW",
+      "WFFFFFFFFFW",
+      "WPPFFPFFPPW",
+      "KFKKKKKKKFK",
+      ".KKWWPWWKK.",
+      "..FBBBBBF..",
+      "...RRGRR...",
+      "...RGRGR...",
+      "...KKGKK...",
+      "...RRRRR..."
+    ],
+    "palette": {
+      "H": "#414B72", "L": "#32253B", "Y": "#FFC342",
+      "K": "#32253B", "G": "#FFC342", "R": "#D72F42",
+      "F": "#FFCE97", "P": "#F87960", "W": "#EAE7F3", "B": "#99502E", "D": "#414B72"
+    },
+    "main": "R",
+    "paint": ["H", "R", "D"],
+    "tones": { "H": -0.22, "D": -0.22 },
+    "eyes": { "style": "bead", "at": [[2, 6], [7, 6]], "w": 2, "h": 2, "iris": "@K", "white": "@W" },
+    "arms": {
+      "style": "block", "row": 12, "at": 3, "width": 2, "length": 4, "sleeve": 3,
+      "art": ["GG", "RR", "GG", "WW"],
+      "wave": "salute", "up": "armsUp"
+    },
+    "variants": {
+      "salute": {
+        "piece": true,
+        "behind": [[9, 4, [".WW..", "..WW.", "...WW", "...GG", "...RR", "...RR", "...RR", "..RRR", ".RRR.", "RRR.."]]]
+      },
+      "armsUp": {
+        "piece": true,
+        "behind": [
+          [-3, 4, ["WW...", "WW...", "GG...", "RR...", "RR...", "RR...", "RR...", "RR...", "RRRR.", ".RRRR"]],
+          [9, 4, ["...WW", "...WW", "...GG", "...RR", "...RR", "...RR", "...RR", "...RR", ".RRRR", "RRRR."]]
+        ]
+      }
+    },
+    "legs": {
+      "style": "block", "cols": [2, 6], "width": 3, "length": 3, "footRows": 1,
+      "art": [".WW", ".DD", "DDD"], "sideArt": ["WW.", "DD.", "DDD"]
+    },
+    "head": { "cols": [1, 9], "top": 0 },
+    "hat": { "letters": ["H", "Y", "L"], "head": { "cols": [1, 9], "top": 5 } },
+    "mouths": [[5, 10]],
+    "dress": ["R", "G"],
+    "clothesRow": 12,
+    "side": {
+      "art": [
+        ".HHHHHHH...",
+        ".HHHHHHY...",
+        ".HHHHHYY...",
+        "YYYYYYYYY..",
+        "LLLLLLLLLL.",
+        "WWWWFFFFF..",
+        "WWWWFFFFF..",
+        "WWWFFFFFFP.",
+        "WWWFFPPFFPP",
+        "WWWWKFFKKK.",
+        ".WWFFKKWWF.",
+        "..WFFFBBB..",
+        "..RRRRGR...",
+        "..RRRRGR...",
+        "..KKKKGK...",
+        "..RRRRRR..."
+      ],
+      "eyes": [[6, 6]],
+      "legs": [3, 4],
+      "armCol": 3,
+      "back": { "col": 2, "rows": [12, 15] },
+      "head": { "cols": [0, 8], "top": 0 },
+      "hat": { "head": { "cols": [0, 8], "top": 5 } },
+      "mouths": [[8, 10]],
+      "tail": { "at": [2, 10], "angle": 27, "art": ["BB", "BB", "BB", "BB", "BB", "GG", "BB"] }
+    }
+  },
+  "moves": {
+    "walk": "toymarch",
+    "attack": "walnutshot",
+    "sleep": "sentrynap",
+    "idle": ["walnut", "mouseking"],
+    "no": ["lean"]
+  },
+  "outfits": ["head", "body"],
+  "skins": {
+    "fir": { "label": "Fir and snow", "colors": { "R": "#168568", "H": "#10534C", "D": "#10534C", "Y": "#FFFCF1", "G": "#B8ECD9" }, "fx": "sparkle" },
+    "marzipan": { "label": "Marzipan", "colors": { "H": "#EF8BBB", "L": "#863653", "D": "#863653", "Y": "#FFF4CD", "K": "#50213B", "R": "#AD4472", "F": "#FFE2BE", "P": "#F4758F" } },
+    "unpainted": { "label": "Bare wood", "colors": { "H": "#B16A37", "L": "#68351F", "D": "#68351F", "Y": "#FFD186", "K": "#542C1F", "R": "#C37B44", "G": "#FFDA94", "F": "#F2C08B", "P": "#D38957", "W": "#FFE4BD" } }
+  }
+}

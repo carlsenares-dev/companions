@@ -90,7 +90,7 @@ export function buildToKeep(design, p, now) {
 }
 
 export function buildCompanion(design, p, now) {
-  if (typeof __COMPANIONS_EMBED__ === 'undefined' && p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
+  if (p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
   const side = p.view === 'side';
   // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
   // ("faces": "right", a 3/4 view). A pose says where its eyes look on the screen, so before
@@ -333,7 +333,11 @@ function artBody(design, p, bw, bh, now) {
   // into the picture can't open wide, so a design can have a look for that ("wide" in its eyes:
   // Glyph's "!"). Then the pictures somebody drew for it in the air (pose.fly, which resetPose
   // leaves alone too: plays.js).
-  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide), shown = asked || flown(p, now) || null;
+  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide);
+  // A short arm can vanish behind a large head. A front look can carry the raised sleeve past it.
+  const raised = !side && p.armR === 'up' && !p.hold && !p.grip && !p.apart &&
+    (p.armL === 'up' ? body.arms?.up : p.armL === 'side' && body.arms?.wave);
+  const shown = asked || flown(p, now) || raised || null;
   const under = !!shown && !!body.cycle?.under?.includes(shown);
   const cycle = (!shown || under) && body.cycle;
   const frame = cycle ? ask(now, t => cycle.variants[Math.floor(t * (p.pace ?? 1) / cycle.every) % cycle.variants.length]) : null;

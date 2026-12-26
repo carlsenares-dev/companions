@@ -36,7 +36,6 @@ import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
-import { playsFor } from '../../engine/plays-here.js';
 import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
@@ -79,8 +78,10 @@ import { ride as foxRide } from '../../engine/abilities/foxride.js';
 import { shieldUp } from '../../engine/abilities/reflection.js';
 import { ride as snailRide } from '../../engine/abilities/hitchhike.js';
 import { visit as monaVisit } from '../../engine/abilities/monastill.js';
+import { welcome as kobanWelcome } from '../../engine/abilities/kobancall.js';
 import { steal as monaSteal } from '../../engine/abilities/monastolen.js';
 import { portrait as monaPortrait } from '../../engine/abilities/monapaints.js';
+import { shareWalnut } from '../../engine/abilities/walnut.js';
 import { SLOTH as slothRide } from '../../engine/abilities/piggyback.js';
 import { rainyDay } from '../../engine/abilities/rainshower.js';
 import { highFive as androidHighFive, waveTo as androidWave } from '../../engine/abilities/highfive.js';
@@ -191,7 +192,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
+import { madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -228,6 +229,10 @@ import { seek } from '../../engine/abilities/minefield.js';
 import { ask } from '../../engine/abilities/notaask.js';
 import { summoned } from '../../engine/abilities/oldonecall.js';
 import { tapped } from '../../engine/abilities/oldonetap.js';
+import { followed } from '../../engine/abilities/fallin.js';
+import { trial as tartTrial } from '../../engine/abilities/herald.js';
+import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
+import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
 
@@ -1823,7 +1828,6 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
@@ -2045,12 +2049,6 @@ const STRIPS = [
     rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Two gods' big attacks crash into each other (engine/fights.js: clashOfGods, abilities/godsclash.js), and how it ends: the first of a pair has more hits left.
-  ...[['ares', 'zeus'], ['zeus', 'poseidon'], ['poseidon', 'ares'], ['ares', 'clawd'], ['clawd', 'zeus'], ['clawd', 'poseidon']].map(([a, b]) => (
-    { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
-      about: 'When two gods fight, neither is the stronger one. Before it is decided both let their big attacks loose at the same time, and these crash into each other. Both are thrown back and land on their feet. Whoever has taken fewer hits has won, and the other goes down on one knee.',
-      rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],
-      run: (g, w, [foe]) => fights.clashOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) })),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
@@ -3573,6 +3571,87 @@ const STRIPS = [
   { ...ACT, id: 'mona-sleep', title: 'Mona Lisa asleep', S: 4, w: 48, h: 42, frames: 40, wrap: 8, start: ['floor', 24], cast: ['mona-lisa'],
     about: 'On the wall, and it is night in the picture, too. One eye stays on duty.',
     rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
+  // The White Rabbit (abilities/lateparts.js, hurry.js, bylate.js, downwell.js, fallin.js, herald.js, eatme.js, umbrellanap.js).
+  { ...ACT, id: 'rabbit-late', title: 'The White Rabbit checks the time', S: 3, w: 84, h: 44, frames: 64, wrap: 8, start: ['floor', 28], longest: 45000, cast: ['white-rabbit'],
+    about: 'His watch is right. He loses a glove, runs back for it, loses the watch, runs back for it. And then it was yesterday.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: g => ability('bylate').idle(g) },
+  { ...ACT, id: 'rabbit-well', title: 'The White Rabbit goes down the rabbit hole', S: 3, w: 104, h: 76, frames: 40, wrap: 8, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['white-rabbit'],
+    about: 'He has no time to look where he is going. Then he comes down over there, slowly, past the shelves.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'downwell') },
+  { ...ACT, id: 'rabbit-followed', title: 'Somebody follows the White Rabbit', S: 3, w: 84, h: 46, frames: 72, wrap: 8, start: ['floor', 24], longest: 45000, cast: ['white-rabbit', 'clawd', 'fox'],
+    about: 'So slowly that there is time to look into a jar. It is empty. Alone, he comes out where he was before.',
+    rows: ds => [{ design: ds['white-rabbit'], label: 'With a\nfriend', with: [{ design: ds.fox, start: ['floor', 60] }] }, { design: ds['white-rabbit'], label: 'Alone' }],
+    run: (g, w, friends) => (friends.length ? followed([g, ...friends]) : ability('fallin').idle(g)) },
+  { ...ACT, id: 'rabbit-court', title: 'The White Rabbit holds court', S: 3, w: 84, h: 40, frames: 72, wrap: 8, start: ['floor', 24], longest: 45000, cast: ['white-rabbit', 'chrome'],
+    about: 'Who stole the tarts? Alone, he announces somebody who is late.',
+    rows: ds => [{ design: ds['white-rabbit'], label: 'With a\nfriend', with: [{ design: ds.chrome, start: ['floor', 60] }] }, { design: ds['white-rabbit'], label: 'Alone' }],
+    run: (g, w, friends) => tartTrial([g, ...friends]) },
+  { ...ACT, id: 'rabbit-walk', title: 'The White Rabbit in a hurry', S: 4, w: 76, h: 28, frames: 18, wrap: 6, start: ['floor', 12], cast: ['white-rabbit'],
+    about: 'Halfway he sees what time it is.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
+  { ...ACT, id: 'rabbit-pest', title: 'The White Rabbit and a bug', S: 3, w: 84, h: 34, frames: 32, wrap: 8, start: ['floor', 26], cast: ['white-rabbit'],
+    about: 'A small cake. It makes whoever eats it smaller.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('eatme').attack(g, mite); } } },
+  { ...ACT, id: 'rabbit-sleep', title: 'The White Rabbit asleep', S: 4, w: 48, h: 44, frames: 40, wrap: 8, start: ['floor', 24], cast: ['white-rabbit'],
+    about: 'In his umbrella, under his watch. He runs in his sleep, too.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 12000, bed: false }) },
+  // Humpty Dumpty (abilities/humptyparts.js, greatfall.js, paysextra.js, grinmeets.js, kingshorse.js, offthewall.js, eggcup.js, eggwaddle.js).
+  { ...ACT, id: 'humpty-falls', title: 'Humpty Dumpty never falls', S: 3, w: 84, h: 46, frames: 80, wrap: 8, start: ['floor', 42], longest: 60000, cast: ['humpty-dumpty', 'fox', 'chrome'],
+    about: 'With two friends, and with the King\'s men. His face is the wrong way up at first.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: 'With two\nfriends', with: [{ design: ds.fox, start: ['floor', 12] }, { design: ds.chrome, start: ['floor', 72] }] }, { design: ds['humpty-dumpty'], label: 'Alone' }],
+    run: (g, w, friends) => humptyFalls([g, ...friends]) },
+  { ...ACT, id: 'humpty-word', title: 'Humpty Dumpty pays a word extra', S: 3, w: 92, h: 40, frames: 80, wrap: 8, start: ['floor', 18], longest: 60000, cast: ['humpty-dumpty', 'clawd'],
+    about: 'It had no idea that it means that. Whoever watches isn\'t a word.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 76] }] }, { design: ds['humpty-dumpty'], label: 'Alone' }],
+    run: (g, w, friends) => aWordPaid([g, ...friends]) },
+  { ...ACT, id: 'humpty-smile', title: 'Humpty Dumpty smiles too much', S: 4, w: 48, h: 40, frames: 48, wrap: 8, start: ['floor', 24], longest: 30000, cast: ['humpty-dumpty'],
+    about: 'The ends of it meet behind, and the top comes off. Somebody lives in there.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }], run: g => ability('grinmeets').idle(g) },
+  { ...ACT, id: 'humpty-horse', title: 'Humpty Dumpty on the King\'s horse', S: 3, w: 104, h: 76, frames: 32, wrap: 8, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['humpty-dumpty'],
+    about: 'It goes as it does in chess, and never straight there.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'kingshorse') },
+  { ...ACT, id: 'humpty-walk', title: 'Humpty Dumpty gets along', S: 3, w: 84, h: 28, frames: 24, wrap: 8, start: ['floor', 12], cast: ['humpty-dumpty'],
+    about: 'A short way he waddles, a longer one he rolls.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: 'Short', setup: me => { me.goal = 34; } }, { design: ds['humpty-dumpty'], label: 'Longer', setup: me => { me.goal = 70; } }], run: (g, w) => travelTo(floorSpot(g.me.goal, w), g, 'walk') },
+  { ...ACT, id: 'humpty-pest', title: 'Humpty Dumpty and a bug', S: 3, w: 84, h: 44, frames: 32, wrap: 8, start: ['floor', 26], cast: ['humpty-dumpty'],
+    about: 'This once he falls on purpose.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('offthewall').attack(g, mite); } } },
+  { ...ACT, id: 'humpty-sleep', title: 'Humpty Dumpty asleep', S: 4, w: 48, h: 40, frames: 48, wrap: 8, start: ['floor', 24], cast: ['humpty-dumpty'],
+    about: 'In an egg cup, between two soldiers of toast. One of them keeps looking at him.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
+  { ...ACT, id: 'koban-windfall', title: 'Koban calls a windfall', S: 3, w: 77, h: 42, frames: 30, wrap: 6, start: ['floor', 25],
+    cast: ['lucky-cat', 'midas'], previewFor: 'lucky-cat',
+    about: 'A coin for a guest. Then another. Then one they both have to make room for.',
+    rows: ds => [{ design: ds['lucky-cat'], label: '', with: [{ design: ds.midas, start: ['floor', 60] }] }],
+    run: (g, w, friends) => kobanWelcome([g, ...friends]) },
+  { ...ACT, id: 'koban-repair', title: 'Koban mends a crack with gold', S: 4, w: 46, h: 29, frames: 24, wrap: 6, start: ['floor', 24],
+    cast: ['lucky-cat'], previewFor: 'lucky-cat',
+    about: 'The gold climbs the crack from the foot up.',
+    rows: ds => [{ design: ds['lucky-cat'], label: '' }], run: g => ability('kobanrepair').idle(g) },
+  { ...ACT, id: 'koban-travel', title: 'Koban hails a coin', S: 3, w: 85, h: 55, frames: 24, wrap: 6, start: ['floor', 30], blocks: [[57, 84, 23]],
+    cast: ['lucky-cat'], previewFor: 'lucky-cat',
+    about: 'One gold coin arrives edge-on and lifts the whole little statue to the next shelf.',
+    rows: ds => [{ design: ds['lucky-cat'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 70, w), g, 'kobanslide') },
+
+  { ...ACT, id: 'nutcracker-march', title: 'The Nutcracker on parade', S: 4, w: 60, h: 26, frames: 16, wrap: 4, start: ['floor', 12], cast: ['nutcracker'],
+    about: 'Right up to the stop, and down come the boots together.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: (g, w) => travelTo(floorSpot(46, w), g, 'walk') },
+  { ...ACT, id: 'nutcracker-walnut', title: 'The Nutcracker cracks a walnut', S: 4, w: 64, h: 36, frames: 24, wrap: 6, start: ['floor', 18], cast: ['nutcracker', 'bit'],
+    about: 'Up goes the lever, down comes the jaw. Bit gets the kernel.',
+    rows: ds => [{ design: ds.nutcracker, label: 'Bit', with: [{ design: ds.bit, start: ['floor', 46] }] }, { design: ds.nutcracker, label: 'Alone' }],
+    run: (g, w, friends) => shareWalnut([g, ...friends]) },
+  { ...ACT, id: 'nutcracker-king', title: 'The Nutcracker and the Mouse King', S: 4, w: 54, h: 36, frames: 36, wrap: 6, start: ['floor', 27], cast: ['nutcracker'],
+    about: 'The Mouse King steals his moustache. It tickles.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => ability('mouseking').idle(g) },
+  { ...ACT, id: 'nutcracker-shot', title: 'The Nutcracker and a pest', S: 3, w: 80, h: 32, frames: 24, wrap: 6, start: ['floor', 22], cast: ['nutcracker'],
+    about: 'He loads a walnut and fires the kernel.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('walnutshot').attack(g, mite); } } },
+  { ...ACT, id: 'nutcracker-nap', title: 'The Nutcracker asleep on duty', S: 5, w: 40, h: 28, frames: 24, wrap: 6, start: ['floor', 19], cast: ['nutcracker'],
+    about: 'A snore comes out, falls back in and cracks in two.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6400, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
@@ -3647,37 +3726,6 @@ const danceMadeStrip = {
   }),
   run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
 };
-
-function momentStrip(as, title, about, run, options = {}) {
-  const { way, view = 'front', sample = 'bit', ...strip } = options;
-  return {
-    ...ACT, id: `${as}-made`, title, about, cast: [sample], w: 70, h: 42, start: ['floor', 17], run, ...strip,
-    rows: designs => {
-      const base = designs[sample], animation = way ? madeOf(base, way, as, { view }) : leaningOf(base, as, { view });
-      const { design, rests } = effective(base, { animations: [animation], plays: { [as]: animation.play.id } }, error => { throw error; });
-      if (rests.length) throw new Error(`${as}: the animation rests (${rests[0].why})`);
-      return [{ design, label: design.name }];
-    },
-  };
-}
-const momentStrips = [
-  momentStrip('hop', 'A hop somebody made', 'The picture follows the small jump between two spots.',
-    g => travelTo({ ledge: FLOOR, dx: 38 * g.me.s, rest: 'stand' }, g, 'hop', true), { frames: 8, ms: 750 }),
-  momentStrip('travel', 'A trip somebody made', 'The pictures repeat as it glides up to a ledge.',
-    (g, world) => travelTo(blockSpot(0, 52, world), g, ownTravel(g.me.design).at(-1)),
-    { way: 'breathe', view: 'side', h: 58, blocks: [[36, 68, 23]], frames: 12, ms: 2900 }),
-  momentStrip('pointer', 'Pointer play somebody made', 'It goes beside the pointer, faces it and plays its pictures.',
-    async (g, world) => {
-      resetPointer();
-      pretendPointer(g, world, [[0, 42, 24], [0.01, 42.01, 24], [60, 42.01, 24]]).catch(() => {});
-      await playWithPointer(g, { shown: true });
-    }, { way: 'hop', frames: 14, wrap: 7, ms: 6600 }),
-  momentStrip('win', 'A victory somebody made', 'It plays whole rounds of its victory animation.',
-    g => playsFor(g.me.design).winIn(playNow(g.me, 'win'), g, 1),
-    { sample: 'clawd', way: 'wave', frames: 10, ms: 2120 }),
-  momentStrip('lose', 'A defeat somebody made', 'Its pictures play once before it pops.',
-    g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
-];
 
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
@@ -3833,8 +3881,45 @@ function sizeSheet(design, refs) {
   return sheet;
 }
 
+async function kobanProof() {
+  const ds = await loadDesigns(['lucky-cat', 'clawd', 'bit', 'midas']), design = ds['lucky-cat'];
+  const strips = STRIPS.filter(s => s.previewFor === design.id);
+  const cols = 5, cellW = Math.max(...strips.map(s => s.w * s.S)), cellH = Math.max(...strips.map(s => s.h * s.S));
+  const sheet = makeSheet({ file: 'lucky-cat/proof.png', group: 'Preview', title: 'Koban',
+    about: 'A porcelain beckoning cat', rows: strips.length + 1, cols, cellW, cellH,
+    rowLabels: ['', 'Windfall', 'Golden repair', 'Coin ride'] });
+  const demos = [
+    { label: 'Front', figures: [design], s: 8 },
+    { label: 'Profile', figures: [design], s: 8, view: 'side' },
+    { label: 'Desktop size', figures: [ds.clawd, design, ds.bit], s: 3 },
+    { label: 'Desktop size', figures: [ds.clawd, design, ds.bit], s: 3, dark: true },
+    { label: 'Profile at desktop size', figures: [ds.clawd, design, ds.bit], s: 3, view: 'side' },
+  ];
+  demos.forEach(({ label, figures, s, view, dark }, col) => {
+    const cell = sheet.open(0, col);
+    env.S = s;
+    inCell(sheet.ctx, cell, ctx => {
+      if (dark) { ctx.fillStyle = '#28333B'; ctx.fillRect(0, 0, cell.w, cell.h); }
+      const y = cell.h - 18;
+      ctx.fillStyle = dark ? '#768584' : GROUND;
+      ctx.fillRect(12, y, cell.w - 24, 2);
+      figures.forEach((figure, i) => drawStill(figure, s, figure === design ? { view } : {}, Math.round(cell.w * (i + 1) / (figures.length + 1)), y));
+      drawText(ctx, label, 10, 9, SMALL, dark ? '#DBE0DB' : MUTED);
+    });
+  });
+  for (const [i, strip] of strips.entries()) {
+    const row = { ...strip.rows(ds)[0], label: '' };
+    const center = { ...sheet, open(r, c) {
+      const cell = sheet.open(r, c), w = strip.w * strip.S;
+      return { ...cell, x: cell.x + Math.floor((cell.w - w) / 2), w };
+    } };
+    await recordRow(center, i + 1, strip, row, cols);
+  }
+  return sheet;
+}
+
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
@@ -3851,6 +3936,10 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
+    for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
+      await add(async () => stripSheet(strip, await loadDesigns(strip.cast), `${design.id}/${strip.id}.png`));
+    }
+    if (design.id === 'lucky-cat') await add(kobanProof);
   }
   return sheets;
 }
@@ -3901,6 +3990,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

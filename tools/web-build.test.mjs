@@ -16,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 33000;
+const FIGHTS_MOST = 31000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -93,7 +93,7 @@ test('the script leaves out what only some companions or hosts need, and says so
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
-  assert.ok(instead.length < 500, `${instead.length} characters`);
+  assert.ok(instead.length < 400, `${instead.length} characters`);
   const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
   const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());

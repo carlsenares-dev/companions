@@ -306,8 +306,10 @@ const ARM = {
   at: whole(-8, 8, { ours: [-8, 12] }), width: whole(1, 6, { ours: [1, 10] }), length: whole(1, 16, { ours: [1, 17] }), sleeve: whole(0, 16, { ours: [0, 17] }), color, hand: color, lift: flag,
 };
 const REST = either(RADIANS, oneOf(NAMES.arms)), ONE_ARM = object({ row: ROW, ...ARM, rest: REST });
+const ARM_LOOK = ours(value => isLook(value) ? value : WRONG);
 const ARMS = object({
   row: need(ROW), style: oneOf(['block', 'none']), ...ARM, swing: number(0, 4), rest: REST, right: part(ONE_ARM), only: part(oneOf(['left', 'right'])), side: part(ONE_ARM),
+  wave: ARM_LOOK, up: ARM_LOOK,
   art: part(LIMB_ART), artR: part(LIMB_ART), sideArt: part(LIMB_ART), grip: part(itemName), gripL: part(itemName), wrist: RADIANS, wristL: RADIANS, wristSide: RADIANS, upright: flag, layer: ours(oneOf(['front'])),
 }, { then: fitArms });
 const LEGS = object({
@@ -399,6 +401,7 @@ function fitBody(body, c) {
   if (cycle && !cycle.variants.every(look => !look || all.has(look))) c.drop(body, 'cycle');
   else if (cycle?.under && !cycle.under.every(look => all.has(look))) c.drop(body, 'cycle', 'under');
   if (eyes?.wide && !all.has(eyes.wide)) c.drop(body, 'eyes', 'wide');
+  for (const pose of ['wave', 'up']) if (arms?.[pose] && !body.variants?.[arms[pose]]) c.drop(body, 'arms', pose);
   // What hangs from it doesn't swing too high: the corners of the widest part go up by two rows at most.
   const swing = Math.sin((body.hanging?.turn ?? 8) * Math.PI / 180), wild = view => view?.hanging?.parts.some(({ art }) => art[0].length * swing > 2);
   if (wild(body)) c.drop(body, 'hanging');
@@ -592,16 +595,14 @@ export function takePictures(figure) {
 
 // Those that fit the body, each with its pictures: [{ play, looks }]. Reading them is free (sixteen of them are never
 // much to read): only the pictures that stay in the end count as drawings of the design (cleanDesign).
-export function cleanPlays(input, pictures, body, c, moves) {
+export function cleanPlays(input, pictures, body, c) {
   if (!Array.isArray(input)) { c.note('wrong', 'plays'); return []; }
   const out = [], had = new Set(), gone = new Set(), floats = kindOf(body) === 'floats', count = { front: Object.keys(body.variants || {}).length, side: Object.keys(body.side?.variants || {}).length };
   // Of too many the first ones stay.
   if (input.length > LIMITS.plays) { c.note('limit', 'plays'); for (const value of input.slice(LIMITS.plays)) if (isObject(value)) gone.add(value.id); }
   const read = value => {
     const play = PLAY(value, c);
-    if (play === WRONG || had.has(play.id) || (play.as === 'fly' ? !floats : floats && ['walk', 'hop', 'travel'].includes(play.as))) return WRONG;
-    if ((play.as === 'hop' && ['fly', 'none'].includes(moves?.walk)) || (play.as === 'pointer' && moves?.no?.includes('pointer'))
-      || (['win', 'lose'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
+    if (play === WRONG || had.has(play.id) || (play.as === 'walk' && floats) || (play.as === 'fly' && !floats)) return WRONG;
     const main = (play.view === 'side' ? body.side : body)?.art, looks = {};
     if (!main) return WRONG;
     for (const [look] of play.steps) {
@@ -942,7 +943,7 @@ export function cleanDesign(input, { made = true } = {}) {
     if (most > LIMITS.squares) throw new DesignError('big', 'There is too much to draw at once');
     const shared = turn * NAMES.shared.length;
     if (shared > left) { c.within('body', () => c.note('limit', 'cycle')); delete body.cycle; } else left -= shared;
-    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c, out.moves);
+    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
     seen.push(drawn(picture, staysSeen(body, lookFor({ body })), body, c));
   }
 

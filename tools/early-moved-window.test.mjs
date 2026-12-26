@@ -33,6 +33,9 @@ const MOVES = {
   docker: ['boxinbox', 'breach', 'landahoy', 'onemorebox'],
   gopher: ['afteryou', 'handalong', 'lastminute', 'seesaw'],
   'cheshire-cat': ['allmad', 'grinbite', 'grinlast', 'grinstays'],
+  'white-rabbit': ['bylate', 'downwell', 'eatme', 'fallin', 'herald'],
+  'humpty-dumpty': ['greatfall', 'grinmeets', 'kingshorse', 'offthewall', 'paysextra'],
+  nutcracker: ['mouseking', 'walnut', 'walnutshot'],
   pinocchio: ['birdnose', 'fibs', 'nosepoke', 'noseride'],
   sherlock: ['burningglass', 'deduce', 'footprints', 'threepipes', 'threeyears', 'violin'],
   dracula: ['enterfreely', 'facedown', 'nightmusic', 'noglass'],
@@ -43,11 +46,12 @@ const MOVES = {
   'nota-bot': ['notaask', 'notacross', 'notagrid', 'notatiles', 'notaword'],
   cthulhu: ['oldonecall', 'oldonerise', 'oldoneshadow', 'oldonestars', 'oldonetap'],
   'mona-lisa': ['monaframe', 'monamissing', 'monapaints', 'monastill', 'monastilllife', 'monastolen'],
+  'lucky-cat': ['kobancall', 'kobanrepair', 'kobanroll', 'kobanslide'],
 };
 // Those that also have a way of going with a friend.
-const TOGETHER = ['allmad', 'attachment', 'dinnerserved', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'handalong', 'jarscream', 'landahoy',
+const TOGETHER = ['allmad', 'attachment', 'dinnerserved', 'fallin', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'greatfall', 'handalong', 'herald', 'jarscream', 'kobancall', 'landahoy',
   'learnswords', 'littlehelpers', 'mayi', 'minefield', 'monapaints', 'monastill', 'monastolen', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall',
-  'noglass', 'notaask', 'oldonecall', 'oldonetap', 'pipette', 'remotecontrol', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'wireseat'];
+  'noglass', 'notaask', 'oldonecall', 'oldonetap', 'paysextra', 'pipette', 'remotecontrol', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'walnut', 'wireseat'];
 // What a move puts down on the window, or holds there: its kind.
 const THINGS = { attachment: 'bigclip', forgood: 'binthing', stopwatch: 'stillDust' };
 const FRAME = 16, LATE = 300;                             // ms: a frame, and how long somebody may be late

@@ -39,12 +39,11 @@ export function leaningOf(design, as, { view = 'front', n = 1 } = {}) {
   return { ...file, play: { ...play, ...(times && { times: 2 }), ...(as === 'attack' && { hit: 1 }), pictures: [wide, leaning].map(art => ({ ...rest, art, ms: 200 })) } };
 }
 
-export function momentsOf(design, { more = [] } = {}) {
+export function momentsOf(design) {
   const floats = airborne(design), side = mainOf(design, 'side') ? 'side' : 'front';
   const all = [floats ? madeOf(design, 'breathe', 'fly', { view: side, n: 1 }) ?? leaningOf(design, 'fly', { view: side, n: 1 }) : madeOf(design, 'step', 'walk', { view: side, n: 1 }) ?? leaningOf(design, 'walk', { view: side, n: 1 }),
     madeOf(design, 'breathe', 'sleep', { n: 2 }) ?? leaningOf(design, 'sleep', { n: 2 }), leaningOf(design, 'attack', { n: 3 }), madeOf(design, 'hop', 'idle', { n: 4 }) ?? leaningOf(design, 'idle', { n: 4 }), madeOf(design, 'breathe', 'dance', { n: 6 }) ?? leaningOf(design, 'dance', { n: 6 })];
-  const extra = ['hop', 'travel', 'pointer', 'win', 'lose'].flatMap((as, i) => more.includes(as) ? [leaningOf(design, as, { n: 7 + i })] : []);
-  return Object.fromEntries([...all, ...extra].filter(Boolean).map(file => [file.play.as, file]));
+  return Object.fromEntries(all.filter(Boolean).map(file => [file.play.as, file]));
 }
 
 export function sixOf({ play, ...file }, n) {

@@ -351,7 +351,7 @@ test('each field of an animation: wrong, out of its range or missing, and it is 
     const at = `plays.${i}`, [first] = steps, more = look => [...steps, [look, 100]];
     for (const v of [5, null, [], {}, 'play']) wrongPlay(id, at, v);
     for (const v of [...PATTERNS, 'my-', 'my-7hq2m0c4ztp', 'my-7HQ2M0C4ZTPE', 'my-7hq2m0c4ztpee', undefined]) wrongPlay(id, `${at}.id`, v);
-    for (const v of [...PATTERNS, 'jump', 'fly', 'Walk', undefined, ...['walk', 'idle', 'attack'].filter(other => other !== as)]) wrongPlay(id, `${at}.as`, v);   // (each wants a number that this one hasn't)
+    for (const v of [...PATTERNS, 'hop', 'fly', 'Walk', undefined, ...['walk', 'idle', 'attack'].filter(other => other !== as)]) wrongPlay(id, `${at}.as`, v);   // (each wants a number that this one hasn't)
     for (const v of [...PATTERNS, 'back', 'left', view === 'side' ? 'front' : 'side', undefined]) wrongPlay(id, `${at}.view`, v);
     for (const v of [0, 1, 'yes', null, [true]]) wrongPlay(id, `${at}.back`, v);
     assert.deepEqual(clean(change(PLAYED, `${at}.back`, false)), clean(change(PLAYED, `${at}.back`, undefined)), 'only forwards, as without it');

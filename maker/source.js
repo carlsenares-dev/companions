@@ -457,8 +457,8 @@ export function setFacing(source, right) {
   return !!right === !!faces ? source : tidy(right ? { ...rest, faces: 'right' } : { ...rest, side: side || { from: 'front' } }, source);
 }
 // as: "walk", "hop", "sleep" or "attack" with a move's name, "travel", "idle" or "no" with a list of them; null
-// for what it does by itself. An animation of its own has its id for a name, only in the place it was made for.
-// At a switched moment its id alone, without a list, joins what is picked there, or what it
+// for what it does by itself. An animation of its own has its id for a name, only in the place it was made for ("fly" and "dance" have
+// nothing else, and "dance" a list of them). For "idle" and "dance" its id alone, without a list, joins what is picked there, or what it
 // does by itself when nothing is; with MOST.idle there already nothing changes. An id that is in that pick already can stay in it.
 export function pickMove(source, as, value) {
   const { [as]: was, ...rest } = source.picks, isIts = id => (typeof id === 'string' && [was].flat().includes(id)) || !!source.plays?.some(play => play.id === id && play.as === as), may = name => mayPick(as, name) || isIts(name);
@@ -466,9 +466,7 @@ export function pickMove(source, as, value) {
   if (isSwitched(as) && isIts(value)) return isPicked(source.picks, { id: value, as }) ? source : changed(source, { ...source, picks: pickedToo(source, { id: value, as }) });
   const ok = Array.isArray(value) ? value.every(may) : may(value);
   const got = ok ? picksOf({ [as]: value })[as] : undefined;
-  if (got === undefined) return source;
-  const pointerOn = as === 'pointer' && isIts(got) && isMadeId(got);
-  return same(got, was) && (!pointerOn || source.pointerOn) ? source : { ...source, picks: { ...rest, [as]: got }, ...(pointerOn && { pointerOn }) };
+  return got === undefined || same(got, was) ? source : { ...source, picks: { ...rest, [as]: got } };
 }
 
 // ---------- its skins ----------
@@ -636,9 +634,7 @@ export function keepPlay(source, answer, { pick } = {}) {
   const wanted = pick ?? (!was || was.as !== as || isPicked(source.picks, was)), moved = was && was.as !== as;
   if (was && (moved || !wanted)) next.picks = unpicked(source, id);
   if (wanted && !isPicked(next.picks, kept)) next.picks = pickedToo(next, kept);
-  if (wanted && as === 'pointer') next.pointerOn = true;
-  const picked = isPicked(next.picks, kept);
-  return { source: changed(source, next), picked, problem: null, ...(as === 'travel' && wanted && !picked && { says: 'twelve' }) };
+  return { source: changed(source, next), picked: isPicked(next.picks, kept), problem: null };
 }
 // A source with these animations. What only others needed goes: their letters, and what "follows" says of letters no picture has.
 function settled(source, plays, follows) {

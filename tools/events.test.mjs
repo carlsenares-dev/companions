@@ -10,7 +10,7 @@ import { forAll } from '../engine/activity.js';
 import { duelOn } from '../engine/duel.js';
 import { props } from '../engine/stage.js';
 
-const OF = [['parties', 'party.host'], ['parties', 'party.join'], ['fights', 'fight.duel'], ['bugs', 'pests'], ['evil', 'fight.evil'], ['pointer', 'pointer']];
+const OF = [['parties', 'party.host'], ['parties', 'party.join'], ['fights', 'fight.duel'], ['bugs', 'pests'], ['evil', 'fight.evil']];
 async function page(run, { ids = ['bit', 'frog'], saved = {}, options, ...more } = {}) {
   const live = await startLive({ designs: Object.fromEntries(ids.map(id => [id, design(id)])), saved, ...more, options: { companions: ids, alive: false, gatherings: 'never', ...options } });
   try { await live.step(3); return await run(live); } finally { await live.stop(); }
@@ -137,7 +137,7 @@ const happens = (events, most, { ids = ['clawd', 'bit', 'frog', 'duck'], wanted 
   return [...seen].sort();
 }, { ids, options: { alive: true, activity: 'lively', gatherings: 'often', events } });
 test('none of the four starts by itself while it is off for everyone, and each does while it is on', async () => {
-  const all = Object.keys(EVENTS).filter(event => event !== 'pointer').sort();   // the pointer needs a person to invite play
+  const all = Object.keys(EVENTS).sort();
   assert.deepEqual(await happens(Object.fromEntries(all.map(event => [event, true])), 8 * HOURS, { wanted: all }), all);
   assert.deepEqual(await happens(Object.fromEntries(all.map(event => [event, false])), 3 * HOURS), []);
 });

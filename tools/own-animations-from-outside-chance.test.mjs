@@ -18,7 +18,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 // (Or behind the file's name: node tools/own-animations-from-outside-chance.test.mjs 300 1000, so many, from that number on.)
 const [, , MANY, FIRST] = process.argv, RUNS = Number(process.env.ANIMATION_RUNS ?? MANY) || 12, START = Number(process.env.ANIMATION_START ?? FIRST) || 0, STEPS = 170;
 const refusal = () => Object.assign(new Error('write-failed'), { code: 'write-failed' });
-const BY = { [BIT]: ['walk', 'sleep', 'attack', 'idle', 'hop', 'pointer', 'win', 'lose', 'travel'], [JELLY]: ['fly', 'sleep', 'attack', 'idle', 'pointer', 'win'] }, SKINS = [idFor(501), idFor(502)];
+const BY = { [BIT]: ['walk', 'sleep', 'attack', 'idle'], [JELLY]: ['fly', 'sleep', 'attack', 'idle'] }, SKINS = [idFor(501), idFor(502)];
 const numberIn = { made: text => inFile(text)?.number ?? null, drafts: text => inDraft(text)?.number ?? null };
 const skinFile = (id, color) => { const coloring = openColoring(designOf(BIT), { id, name: 'Sunset' }); coloring.choose(['B'], color); return writeSkin({ for: BIT, skin: coloring.result() }); };
 
