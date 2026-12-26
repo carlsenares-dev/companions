@@ -37,7 +37,7 @@ export const playsOf = me => (me.design.plays || []).filter(play => plays(me, pl
 // The one that plays instead of what it does by itself, or null.
 export const playNow = (me, as) => me.design.plays?.find(play => play.as === as && plays(me, play)) ?? null;
 
-// The name of a switched animation among its moves and for its switch (isPlayName in plays-here.js).
+// The name of one for now and then, or of a dance, among its "idle" or "dance" moves and for its switch (isPlayName in plays-here.js).
 export const playName = (design, { id }) => `${design.id}.${id}`;
 export const playOf = (me, name) => me.design.plays?.find(play => isSwitched(play.as) && playName(me.design, play) === name && plays(me, play)) ?? null;
 

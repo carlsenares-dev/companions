@@ -90,7 +90,7 @@ export function buildToKeep(design, p, now) {
 }
 
 export function buildCompanion(design, p, now) {
-  if (typeof __COMPANIONS_EMBED__ === 'undefined' && p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
+  if (p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
   const side = p.view === 'side';
   // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
   // ("faces": "right", a 3/4 view). A pose says where its eyes look on the screen, so before
