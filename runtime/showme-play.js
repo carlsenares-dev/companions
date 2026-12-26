@@ -230,7 +230,7 @@ export function createPlayer(rt) {
     switch (key) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
+      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
       case 'fight.ultra': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);

@@ -206,7 +206,7 @@
     "sleep": "sunsetnap",
     "idle": ["kithara", "delphi", "daphne", "healinglight", "twinlights", "lyregift"]
   },
-  "fight": { "god": true, "tempo": 0.7 },
+  "fight": { "tempo": 0.7 },
   "evil": {
     "eyes": { "white": "#FFE6A8", "iris": "#FF4A33" },
     "colors": {

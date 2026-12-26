@@ -81,6 +81,7 @@ class Element extends Target {
   getAttribute(key) { return this.attributes.get(key) ?? null; }
   setAttribute(key, value) { this.attributes.set(key, String(value)); if (key === 'tabindex') this.tabIndex = Number(value); }
   removeAttribute(key) { this.attributes.delete(key); }
+  toggleAttribute(key, on = !this.hasAttribute(key)) { if (on) this.setAttribute(key, ''); else this.removeAttribute(key); return on; }
   hasAttribute(key) { return this.attributes.has(key); }
   get className() { return this.getAttribute('class') ?? ''; }
   set className(value) { this.setAttribute('class', value); }
