@@ -5,7 +5,7 @@ import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
 import { duelOn } from '/engine/duel.js';
-import { attackOnce, clashOnce, ultraOnce } from '/engine/fights.js';
+import { attackOnce } from '/engine/fights.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
 
@@ -15,14 +15,11 @@ const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
 const failed = [];
-// (&front=1: no window hides anything of them.)
-const desktop = createPreviewWorld(document.getElementById('scene'));
-const world = q.get('front') ? { ...desktop, snapshot: (...all) => ({ ...desktop.snapshot(...all), layered: false }) } : desktop;
-const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world,
+const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world: createPreviewWorld(document.getElementById('scene')),
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
   options: { companions: ids, size: 3, pixelScale: 2, alive: false, gatherings: 'never', language: 'en',
-    initialSpots: Object.fromEntries(ids.map((id, i) => [id, { surfaceId: spots[i][0] === 'floor' ? 'floor' : `${spots[i][0]}:top`, at: Number(spots[i][1]), rest: 'stand' }])) } });
+    initialSpots: Object.fromEntries(ids.map((id, i) => [id, { surfaceId: `${spots[i][0]}:top`, at: Number(spots[i][1]), rest: 'stand' }])) } });
 runtime.on('change', c => { if (c.type === 'failed') failed.push(`${c.id}: ${c.text}`); });
 runtime.start();
 const settle = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
@@ -34,8 +31,7 @@ async function frame() {
 }
 const { all } = runtime.inspect, pair = ids.map(id => all[id]);
 const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
-// (&ultra=1: only the big attack of the first one, on the other. &clash=1: two gods' big attacks, which crash into each other.)
-const begin = () => { began = at; if (q.get('clash')) runtime.commands.runPair(...pair, (gA, gB) => clashOnce(gA, gB)); else if (q.get('ultra')) runtime.commands.runPair(...pair, (gA, gB) => ultraOnce(gA, gB)); else runtime.commands.startDuel(...pair); };
+const begin = () => { began = at; runtime.commands.startDuel(...pair); };
 const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
 
 // (One frame, so that they are drawn.)
