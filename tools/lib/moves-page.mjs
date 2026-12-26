@@ -109,16 +109,6 @@ export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', liv
     // A click, or the same button with the keyboard; and all that comes of it at once.
     async click(key) { click(button(key)); await settle(); },
     async key(key) { const el = button(key); el.focus(); send(el, 'click', { detail: 0 }); await settle(); },
-    async make(group, moment) {
-      await its.click(`moves:new:${group}`);
-      if (place.pop) {
-        const choices = container.querySelectorAll('.pop button');
-        const pick = moment ? choices.find(one => text(one) === moment) : choices[0];
-        if (!pick) throw new Error(`No ${moment} in ${group}`);
-        click(pick);
-        await settle();
-      }
-    },
     async menu(id) { if (place.pop !== `own:more:${id}`) await its.click(`own:more:${id}`); const list = container.querySelectorAll('.pop button').map(one => (one.hasAttribute('aria-disabled') ? `${text(one)} (${one.getAttribute('title')})` : text(one))); return list; },
     async choose(id, what, { byKey = false } = {}) {
       await its.menu(id);

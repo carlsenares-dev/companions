@@ -234,8 +234,8 @@ function checkEyes(eyes) {
 //   colors    { letter: "#rrggbb" }, for the paint and the pictures of the animations
 //   follows   { letter of colors: { part, color } }, a color of the figure on that part that it goes along with
 //   painted   { view: { part: rows } }, letters of colors over the pixels of that part (partsOf), "." for none
-//   plays     own animations (own-file.js), and picks: { picked moment: id, switched moment: [ids] } (play-moments.js).
-//             A pick can be of one that isn't there (yet).
+//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle", "dance": [ids] }, which of
+//             them it uses. A pick can be of one that isn't there (yet).
 // What can't be right in them is left out alone. (Whether an animation fits the figure isn't looked at: nothing plays it
 // from here.) The import asks this too (maker/skin/index.js), so what it makes and keeps is what is read here.
 const MOST_ADDED = { colors: 32, plays: 16, on: 12 }, MOST_INKS = 16, ON_FIGURE = ['head', 'body', 'arm', 'leg'];
