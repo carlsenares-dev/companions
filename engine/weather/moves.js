@@ -159,9 +159,9 @@ const UPRIGHT = new Set(['stand', 'sit', 'lounge']), ROOM = 6;           // how 
 export const uprightOn = me => UPRIGHT.has(me.anchor?.rest);
 export const standsInIt = me => uprightOn(me) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
 
-// A ball is made only where so much is drawn that everybody sees what it is made of (`playing.shows` units), whatever the field says about that place: on that edge at x; and for this one where it stands, or would (`at`: { ledge, x }), where its hands go
+// A ball is made only where so much is drawn that everybody sees what it is made of (`playing.shows` units, a quarter more or less), whatever the field says about that place: on that edge at x; and for this one where it stands, or would (`at`: { ledge, x }), where its hands go
 // down, or, without hands, beside its feet on that side (0: on either). (`is`: what is asked about there, instead.)
-export const showsAt = (ledge, x) => { const { S } = env, { shows } = SNOW_WEATHER.playing; return [0, -S, S].some(off => hooks.weather?.drawnAt?.(ledge, x + off) >= shows); };
+export const showsAt = (ledge, x) => { const { S } = env, { shows } = SNOW_WEATHER.playing; return [0, -S, S].some(off => hooks.weather?.drawnAt?.(ledge, x + off) + 0.25 >= shows); };
 export function snowFor(me, side = 0, { ledge, x } = { ledge: me.anchor && baseOf(me.anchor), x: me.x }, is = showsAt) {
   if (!ledge) return false;
   return handless(me) ? (side ? [side] : [1, -1]).some(to => is(ledge, x + to * (me.shape.bw / 2 + 1) * me.s)) : is(ledge, x);

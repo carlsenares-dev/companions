@@ -133,13 +133,13 @@ function comesBack(field, heap, c, units, got) {
 // Whether some of it still is.
 export function moves({ heaps }) { for (const { busy } of heaps.values()) if (busy) return true; return false; }
 
-const quarters = units => Math.floor(4 * units + TINY);        // (what is as high as it can get is so but for the last digit)
+const eighths = units => Math.floor(8 * units + TINY);         // (what is as high as it can get is so but for the last digit)
 const isSeen = units => units > 0.01;                          // (less than that is nowhere to be seen, and a trace of what settles creeps on over bare columns for long)
 // (`calm`: nobody did that, it only lands, settles or melts.)
 function setHeight(heap, c, units, trod = heap.trod[c], calm = false) {
   if (!units) trod = 0;
   const { h, trod: pressed, show } = heap, was = h[c] + pressed[c], is = units + trod;
-  if ((!heap.dirty || (heap.waits && heap.calm && !calm)) && show[c] && (quarters(is) !== quarters(was) || isSeen(is) !== isSeen(was) || Math.round(trod * 8) !== Math.round(pressed[c] * 8))) { heap.dirty = heap.waits = true; heap.calm = calm; }   // (half of what one pixel of it is; the last bit of it, too)
+  if ((!heap.dirty || (heap.waits && heap.calm && !calm)) && show[c] && (eighths(is) !== eighths(was) || isSeen(is) !== isSeen(was) || Math.round(trod * 8) !== Math.round(pressed[c] * 8))) { heap.dirty = heap.waits = true; heap.calm = calm; }   // (half a pixel of the page, or less; the last bit of it, too)
   h[c] = units; pressed[c] = trod;
 }
 // It is only `units` high now, without its prints: they are flat before any of the rest goes.

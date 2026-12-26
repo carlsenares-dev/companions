@@ -69,12 +69,12 @@ test('for any few on the screen, whatever is set: a press turns what is shown, c
 });
 
 // ---------- the page ----------
-async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = true, together = true, weather = () => import('../engine/weather/index.js'), settings = {}, lives = true, options = {} } = {}) {
+async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = true, weather = () => import('../engine/weather/index.js'), settings = {}, lives = true, options = {} } = {}) {
   const saved = new Map(), world = await live(ids, { weather, options, storage: { get: key => saved.get(key) ?? null, set: (key, value) => { saved.set(key, String(value)); } } }), { runtime } = world, place = createPlace();
   t.after(() => world.close());
   const at = { hidden, stopped: [], played: [], snows: [], said: [], shown: null, now: null, answer: { played: true, reason: null }, drawn: 0 }, laid = [], history = createHistory();
   const around = { onScreen: me => ({ on: runtime.inspect.cast.includes(me) || at.stopped.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), notices: () => [] };
-  const does = { place, runtime, around, has: { snow, together }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
+  const does = { place, runtime, around, has: { snow }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
     onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), fold: key => place.fold(key), reveal() {}, pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
     play: async (id, key) => { at.played.push([id, key]); return at.answer; }, isPlaying: (id, key) => at.now?.[0] === id && at.now[1] === key };
   Object.assign(does, createChanges({ runtime, around, everyone: null, history, say: does.say, redraw: does.redraw }));
@@ -116,11 +116,6 @@ test('the line beside a switch says what it is, or whose, when not all of them d
   assert.match(line('evil'), /Only Bit and Clawd$/);
   press('event:parties');
   assert.match(line('parties'), /They dance together$/, 'off, it says what it is');
-});
-
-for (const [together, first] of [[true, ['size', 'level', 'together', 'weather']], [false, ['size', 'level', 'weather']]]) test(`how often they get together ${together ? 'is set here' : 'has no line where the host says it itself'}`, async t => {
-  const { tree } = await begin(t, { together });
-  assert.deepEqual(every(tree(), props => props['data-focus']).slice(0, first.length).map(({ props }) => props['data-focus']), first);
 });
 
 test('of many it says how many', async t => {
