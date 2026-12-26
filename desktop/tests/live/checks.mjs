@@ -257,6 +257,14 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // by steps: on a slow computer there are fewer of them, and the hand is as quick.) Answers from which line of the log on. `there()`: what is
   // looked at while the hand rests after the first way, with the window still in it.
   async function swing(w, { far, ms, ways }, there = null) {
+    // How far along the window is, once it has caught up with the pointer: Windows moves it a moment later, and what is asked of the
+    // app then is where the window came to rest.
+    const cameAlong = async way => {
+      for (const end = now() + 2000; ; await sleep(50)) {
+        const went = (await windows.frame(w)).x - x;
+        if (Math.abs(went - way) <= 2 || now() > end) return went;
+      }
+    };
     const { x, y, width } = w.frame, { bounds, unit } = page(), feet = bounds.left + here(ONE).x * unit;
     const at = [0.15, 0.5].map(share => ({ x: u(x + width * share), y: y + 16 })).find(p => Math.abs(p.x - feet) > width / 6);
     before ??= await windows.pointer();
@@ -279,11 +287,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         }
         // (Asking takes a moment, so only where the hand has time.)
         if (way || !there) continue;
-        if ((await windows.frame(w)).x - x < far / 2) outline = true; else await there();
+        if (await cameAlong(far) < far / 2) outline = true; else await there();
       }
     } finally { await button(false); }
     if (outline) throw new NotTested('this computer drags only the outline of a window');
-    const went = (await windows.frame(w)).x - x, wanted = ways % 2 ? far : 0;
+    const wanted = ways % 2 ? far : 0, went = await cameAlong(wanted);
     if (Math.abs(went - wanted) > 20) throw new NotTested(`the pointer took the window ${u(went)} px along, not ${wanted}`);
     await sleep(1000);
     app.log.read();
@@ -1226,9 +1234,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       return off ? `the companions' window is ${u(width)} x ${u(height)} at ${u(x)}, ${u(y)}, not where the app put it` : null;
     }
     async function look() {
-      const it = await windows.app(app.pid), { front, order } = await windows.who();
+      const it = await windows.app(app.pid), { front, name, order } = await windows.who();
       const place = key => order.findIndex(w => key && w.id === idOf(key));
-      return { ...it, front, away: away(order), plain: order.filter(w => w.pid === app.pid && w.layer === 0).length, own: place(own), over: place(over?.key) };
+      return { ...it, front, name, away: away(order), plain: order.filter(w => w.pid === app.pid && w.layer === 0).length, own: place(own), over: place(over?.key) };
     }
     // Looks until `problem` finds nothing any more, and for `on` ms after that, in which it may not come back. `never`: what no
     // look may see, before that or after.
@@ -1283,7 +1291,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       for (const end = now() + 5000; (await look()).hidden && now() < end;) await sleep(50);
       await sees('it is in use', active);
       app.command({ do: 'closeSettings' });
-      await sees('its settings window closes', s => (s.own >= 0 ? 'its window is still on the screen' : inTheMenuBar(s) ?? (s.front === windows.pid ? null : "the test's window is not the one in use")),
+      await sees('its settings window closes', s => (s.own >= 0 ? 'its window is still on the screen' : inTheMenuBar(s) ?? (s.front === windows.pid ? null : `the test's window is not the one in use, but ${s.name || `the program ${s.front}`}`)),
         { on: 1000, never: s => (s.kind === 'accessory' && s.front === app.pid ? 'it left the Dock with the keyboard' : null) });
       if (!await windows.hasKeyboard(over)) throw new Error("the test's window did not get the keyboard back");
       await until('its settings window is gone altogether', () => (isOpen() ? 'the log does not say so' : null), 10000);

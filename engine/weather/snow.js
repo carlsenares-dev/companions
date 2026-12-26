@@ -3,21 +3,12 @@
 // snowball for the person, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
 // column is one unit wide), times in ms, unless something else is said.
+import { SNOW_TIMES } from './snow-times.js';
+
 const SECOND = 1000, MINUTE = 60 * SECOND;
 
 export const SNOW_WEATHER = {
-  id: 'snow',
-
-  // Time is cut into slots; a share of them has a shower, which begins within `latest` and is over before its slot is.
-  showers: {
-    slot: 20 * MINUTE, latest: 10 * MINUTE, shortest: 4 * MINUTE, longest: 7 * MINUTE,
-    share: { rarely: 1 / 18, sometimes: 1 / 6, often: 1 / 3 },   // (about every 6, 2 and 1 hours: the card in App settings says so)
-    asked: 5 * MINUTE,                                           // one somebody asked for
-    wind: 0.2,                                                   // at most so far sideways per unit fallen, either way
-    // So many of them are big snowfalls, which build up within `builds` and calm down in as long. Their gusts come one every so often, each with a share of what there
-    // can be (`strong`): at most so far sideways, with the shower's own wind.
-    heavy: 1 / 6, builds: 40 * SECOND, gusts: { every: 8 * SECOND, strong: [0.55, 1], most: 0.45 },
-  },
+  ...SNOW_TIMES,
 
   // How high it lies: at most, on a window and on the floor, and always `air` less than there is room above it. Where that isn't `least` units there is none, nor on a narrow window. On the floor
   // in front of a window that reaches down to it (within `near`, from more than `under` above it) only `under` units are drawn: that window's text stays readable.
@@ -51,18 +42,11 @@ export const SNOW_WEATHER = {
   // While they come it snows thicker, as in a big snowfall: that is there within `comes`, stays for `lasts` after the last of them and goes within `goes`.
   more: { helping: 2 * MINUTE, high: 1.5, slower: 2.5, stays: 0.92, from: 0.8, sinks: 0.7 * SECOND, lump: [3, 9], every: 280, joins: 150, flurry: { comes: 0.3 * SECOND, lasts: 3.5 * SECOND, goes: 1.5 * SECOND } },
 
-  // How long it lies after it last snowed there, and how long the highest heap then takes to melt. A gap in time (the
-  // computer slept) is gone through shower by shower as far back as `replay`, and before that only melted.
-  melting: { lies: 45 * MINUTE, melts: 10 * MINUTE, replay: 60 * MINUTE },
-
   // Steps of the clock: the lying snow is brought up to now so often while it falls, and so often when it doesn't. A frame that comes later than
   // `gap` is one after a gap (the computer slept), and in one frame nothing falls further than in `longest`.
   steps: { falling: 250, lying: 5 * SECOND, gap: 2 * SECOND, longest: 250 },
   // What fell in a shower that began a while ago settles within `lasts`, where the host wants that to be seen; its heaps are drawn again every `each`. Its flakes are all over the page within `flakes`, as in the middle of any.
   settling: { lasts: 1.8 * SECOND, each: 50, flakes: 0.2 * SECOND },
-
-  // Switched off, the flakes are gone after `flakes` and the lying snow after `heaps`.
-  clearing: { flakes: 1 * SECOND, heaps: 10 * SECOND },
 
   // A window that moves more than `nudge` page pixels shakes off `shaken` of its snow, including columns left under `remainder` units. Snow lies
   // on it again after `slips.still`. Windows that move together keep their snow and count as moving for `still`. A column under `least` units can't make a lump of its own.
