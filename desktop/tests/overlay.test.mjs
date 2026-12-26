@@ -32,7 +32,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       throw new Error(`Timed out: ${expression}\n${JSON.stringify(page.logs)}`);
     };
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `
-      const bridge = window.bridge = { calls: [], requests: [], gates: new Map(), failures: new Set(), lost: new Set(${JSON.stringify(lost)}) };
+      const bridge = window.bridge = { calls: [], requests: [], gates: new Map(), failures: new Set(), lost: new Set(${JSON.stringify(lost)}), refused: new Map() };
       bridge.block = id => { let release; const wait = new Promise(r => { release = r; }); bridge.gates.set(id, { wait, release }); };
       bridge.release = id => bridge.gates.get(id).release();
       const fetchFile = window.fetch.bind(window);
@@ -49,10 +49,11 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
         Channel: class {},
         invoke: async (command, args) => {
           bridge.calls.push({ command, args });
+          if (bridge.refused.has(command)) throw bridge.refused.get(command);   // (the app's own words, as Tauri hands them on)
           if (command === 'attach') {
             bridge.send = event => args.events.onmessage(event);
             for (const event of ${JSON.stringify(early)}) bridge.send(event);
-            return { page: 3, stretch: 0, companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
+            return { label: 'overlay-3', page: 3, stretch: 0, companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
               debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
@@ -61,8 +62,12 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     ` });
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });   // (the monitor's, as `attach` says)
     await page.send('Page.navigate', { url: server.base + '/desktop/dist/app/overlay.html' });
-    await until('!!window.__companions');
-    await evaluate(`window.rt = __companions.runtime; window.shows = []; rt.on('showMe', e => shows.push(e));`);
+    // (Without the debug log a page has no handle: it runs once it says where it takes clicks.)
+    if (debug.log === false) await until(`bridge.calls.some(c => c.command === 'set_hit_regions')`);
+    else {
+      await until('!!window.__companions');
+      await evaluate(`window.rt = __companions.runtime; window.shows = []; rt.on('showMe', e => shows.push(e));`);
+    }
     const send = event => evaluate(`bridge.send(${JSON.stringify(event)})`);
     // `but`: an error the test made itself.
     const clean = async (but = null) => {
@@ -260,6 +265,47 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.send({ type: 'appear', id: 'bit' });
     await p.until(`frames > 5 && rt.inspect.cast.length === 1`);
     await p.clean('a broken drawing');
+  });
+
+  await t.test('events the app calls the page with are heard like those of the channel, in their order', async () => {
+    const p = await overlay(['bit']), heard = `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'host').map(c => c.args.entry.event)`;
+    assert.equal(await p.evaluate(`typeof fromApp({ type: 'pause' })`), 'undefined', 'and it answers nothing, which the app would be sent');
+    await p.send({ type: 'resume', stretch: 1 });
+    await p.evaluate(`fromApp({ type: 'pause' })`);
+    await p.until(`${heard}.length === 3`);
+    assert.deepEqual(await p.evaluate(heard), ['pause', 'resume', 'pause']);
+    await p.clean();
+  });
+
+  await t.test('what the page still says when its overlay is gone is refused, and that is no error; any other refusal is one', async () => {
+    const p = await overlay(['bit']), said = `bridge.calls.filter(c => c.command === 'set_hit_regions').length`;
+    const refused = async why => {
+      await p.evaluate(`bridge.refused.set('set_hit_regions', ${JSON.stringify(why)}); window.said = ${said}`);
+      await p.until(`${said} > window.said + 1`);
+    };
+    const errors = () => p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').map(c => c.args.entry.message)`);
+    await refused('overlay-3 is not an overlay');
+    assert.deepEqual(await errors(), []);
+    await refused('overlay-30 is not an overlay');
+    assert.deepEqual([...new Set(await errors())], ['overlay-30 is not an overlay']);
+    await p.clean('overlay-30 is not an overlay');
+  });
+
+  await t.test('the debug log says how many canvases the page keeps and who made them; without it nothing is counted', async () => {
+    const p = await overlay(['bit']), last = `bridge.calls.findLast(c => c.command === 'debug_log' && c.args.entry.kind === 'kept')?.args.entry`;
+    await p.until(`!!${last}`);
+    const { counts, canvases, marker } = await p.evaluate(last);
+    assert.equal(marker, 0, 'no marker thrown away yet');
+    assert.deepEqual(canvases.page, { canvases: 1, bytes: 4 * await p.evaluate(`document.getElementById('stage').width * document.getElementById('stage').height`) }, 'the one everything is drawn on');
+    assert.deepEqual(Object.keys(counts), ['canvases', 'canvas bytes', 'canvases made', 'things']);
+    assert.ok(counts.canvases <= counts['canvases made'] && Object.values(canvases).every(x => x.canvases > 0 && x.bytes >= 0), JSON.stringify({ counts, canvases }));
+    assert.equal(Object.values(canvases).reduce((n, x) => n + x.canvases, 0), counts.canvases);
+    const loaded = page => page.evaluate(`performance.getEntriesByType('resource').some(e => e.name.endsWith('/kept.js'))`), own = page => page.evaluate(`Object.hasOwn(document, 'createElement')`);
+    assert.deepEqual([await loaded(p), await own(p)], [true, true]);
+    await p.clean();
+    const plain = await overlay(['bit'], [], [], { log: false });
+    assert.deepEqual([await loaded(plain), await own(plain), await plain.evaluate(`!!${last}`)], [false, false, false]);
+    await plain.clean();
   });
 
   await t.test('a test can send a companion to a window, and the debug log says where everyone is', async () => {
