@@ -27,14 +27,14 @@ import { createStill } from './still.js';
 
 const LATE = 1200;               // ms another scene may take to come until the still picture is shown for it
 const CLICK = 6;                 // how far a pointer moves in a click, at most
-const TOKENS = { color: ['stage', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
+const TOKENS = { color: ['stage', 'stage-squares', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
 
 export function createPicture(root, { scene: createScene = null, label = '', pick = () => {}, nameOf = id => id } = {}) {
   const make = (tag, name) => Object.assign(document.createElement(tag), { className: name });
-  const host = make('div', 'little away'), live = make('div', 'little-live'), floor = make('div', 'little-floor'), canvas = make('canvas', 'little-still'), sign = make('div', 'little-name'), probe = make('div', '');
+  const host = make('div', 'little away'), live = make('div', 'little-live'), canvas = make('canvas', 'little-still'), sign = make('div', 'little-name'), probe = make('div', '');
   host.setAttribute('aria-hidden', 'true');                    // (whoever is there stands in the list and on the page, too)
   sign.hidden = true; probe.hidden = true;
-  host.append(live, floor, canvas, sign, probe);
+  host.append(live, canvas, sign, probe);
   root.append(host);
   const still = createStill(canvas);
   let place = null, wants = null, tokens = {};                 // the free place, what is to be seen there, and the look as it is now

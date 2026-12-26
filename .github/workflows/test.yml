@@ -165,6 +165,9 @@ jobs:
       - name: Check the runtime's contract with its hosts
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 20000 contract
+      - name: The same with the settings menu there was before
+        if: ${{ !cancelled() }}
+        run: node tools/livecheck.mjs 20000 contract old
       - name: Check the preview, left alone
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 60000 natural
@@ -260,14 +263,6 @@ jobs:
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}
-      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows. So each in its own:
-      # in both, the Mac here takes half an hour for it.)
-      - name: The settings menu, in the app's own engine
-        if: ${{ !cancelled() }}
-        run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
-      - name: Companions somebody made, in Chrome and (macOS) WebKit
-        if: ${{ !cancelled() }}
-        run: node tools/check-made-designs.mjs
       # (These three are only in the app, no website has them: so each in the engine the app has there. In Chrome they
       # take a Mac here fifteen minutes more.)
       - name: The live preview, in the app's own engine
@@ -279,6 +274,29 @@ jobs:
       - name: The pixel editor, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-editor.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+
+  # (Beside the desktop tests and not in them: together they are longer than a Mac here may take, and these need nothing built.)
+  menu:
+    name: The settings menu (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    strategy: *systems
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *node
+      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows. So each in its own:
+      # in both, the Mac here takes half an hour for it.)
+      - name: The settings menu, in the app's own engine
+        if: ${{ !cancelled() }}
+        run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: The settings menu there was before, in the app's own engine
+        if: ${{ !cancelled() }}
+        run: node tools/check-menu.mjs --menu old --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: Companions somebody made, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
+        run: node tools/check-made-designs.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)
@@ -341,7 +359,7 @@ jobs:
   # Always, also when others failed or were left out: a job that was skipped would count as passed.
   all:
     name: All tests
-    needs: [changes, checks, idle, web, gallery, desktop-tests, app]
+    needs: [changes, checks, idle, web, gallery, desktop-tests, menu, app]
     if: always() && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

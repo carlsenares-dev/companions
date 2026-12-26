@@ -25,10 +25,10 @@ test('and the same limits', () => {
 });
 
 // (What it looks like and does, and whether a click on it opens the settings: runtime/index.js, app/store.js. The hundred are the menu's, the weather's and the apps'.)
-test('the settings have room for two keys of every companion there is and of all that somebody may make', () => {
+test('the settings have room for two keys of every companion there is, of all that somebody may make, and of five times as many deleted ones', () => {
   const [, most] = read('src/settings.rs').match(/^pub const MAX_KEYS: usize = (\d+);$/m);
   const ours = JSON.parse(readFileSync(new URL('../../companions/index.json', import.meta.url), 'utf8')).length;
-  assert.ok(ours > 100 && 2 * (ours + LIMITS.count) + 100 <= Number(most), `${ours} of ours and ${LIMITS.count} made ones, but ${most} keys`);
+  assert.ok(ours > 100 && 2 * (ours + 6 * LIMITS.count) + 100 <= Number(most), `${ours} of ours, ${LIMITS.count} made ones and the deleted ones, but ${most} keys`);
 });
 
 test('and where the name stands in each kind of file', () => {
