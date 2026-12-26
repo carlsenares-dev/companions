@@ -480,6 +480,153 @@ fn a_window_that_moves_is_not_read_before_it_holds_still_and_one_with_another_si
     assert_eq!(looker.stats.looks, 1);
 }
 
+/// What a walk meets in a window like that: a picture 200 below its top at the left, and at the right a group with another one so far `down`.
+fn two_pictures(window: &Rect, down: i32) -> Vec<controls::El> {
+    use controls::El;
+    let at = |x1: i32, y1: i32, x2: i32, y2: i32| Rect::new(window.left + x1, window.top + y1, window.left + x2, window.top + y2);
+    let mut els = vec![
+        El::new("AXWindow", "", *window, None),
+        El::new("AXImage", "", at(100, 200, 400, 350), Some(0)),
+        El::new("AXGroup", "", at(550, down - 100, 980, down + 250), Some(0)),
+        El::new("AXImage", "", at(600, down, 900, down + 200), Some(2)),
+    ];
+    els.iter_mut().enumerate().for_each(|(k, e)| e.id = k as u64);
+    els
+}
+
+/// A pass that reads the window and meets these elements. (`unread`: `Walk::over`.)
+fn read_as(looker: &mut Looker, w: &AppWindow, els: Vec<controls::El>, unread: Option<usize>) {
+    let looks = looker.stats.looks;
+    looker.seen.get_mut(&w.id).unwrap().walk = Some(Walk::over(els, w.bounds, Depth::All, unread));
+    looker.window(w, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
+    assert_eq!(looker.stats.looks, looks + 1);
+}
+
+/// A pass that finds the window with another frame: nothing is read.
+fn goes_to(looker: &mut Looker, w: &AppWindow) {
+    let looks = looker.stats.looks;
+    looker.window(w, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
+    assert_eq!(looker.stats.looks, looks);
+}
+
+/// The places told so far down in the window, and of each whether anybody comes down on it by themselves; none is told as `None`.
+fn told_at<const N: usize>(looker: &Looker, w: &AppWindow, down: [i32; N]) -> [Option<bool>; N] {
+    let mut snap = Snapshot { monitors: vec![monitor()], windows: vec![w.clone()], foreground: Some(w.id), ..Snapshot::default() };
+    place(&looker.found(&snap), &mut snap, &SpotRules::default());
+    let world = crate::system::to_world(&snap, "display:1", 0.0).unwrap();
+    down.map(|d| {
+        let y = w.bounds.top + d;
+        let spot = snap.spots.iter().find(|s| !s.by_hand && s.y == y)?;
+        // (The page goes by `byHand`: whoever is there stays, and a person may put somebody there.)
+        assert!(world.surfaces.iter().any(|s| s.y == y as f64 && s.by_hand != spot.free()));
+        Some(spot.free())
+    })
+}
+
+/// Whether the window is read again half of `REFIT` after the last read, and after all of it.
+fn again(looker: &Looker, w: &AppWindow) -> (bool, bool) {
+    let seen = &looker.seen[&w.id];
+    let looked = seen.looked.unwrap();
+    (seen.settling(looked + REFIT / 2), seen.settling(looked + REFIT))
+}
+
+#[test]
+fn after_a_change_of_size_nobody_comes_down_on_a_place_before_two_reads_have_found_it() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let zoomed = AppWindow { bounds: Rect::new(0, 33, 1400, 933), ..window.clone() };
+    // It didn't change its size: what a read finds counts, and it isn't read again for that.
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    assert_eq!((told_at(&looker, &window, [200, 500]), again(&looker, &window)), ([Some(true); 2], (false, false)));
+    // Zoomed. It is read as soon as it holds still, and its app is still at it: one of the pictures isn't where it will be.
+    goes_to(&mut looker, &zoomed);
+    assert_eq!(told_at(&looker, &zoomed, [200, 500]), [None; 2]);
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500, 640]), again(&looker, &zoomed)), ([Some(false), Some(false), None], (false, true)));
+    // The next read finds one of them again; for the other one there is one more.
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 640), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500, 640]), again(&looker, &zoomed)), ([Some(true), None, Some(false)], (false, true)));
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 640), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500, 640]), again(&looker, &zoomed)), ([Some(true), None, Some(true)], (false, false)));
+}
+
+#[test]
+fn a_read_that_stops_early_after_a_change_of_size_leaves_no_place_from_before() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let zoomed = AppWindow { bounds: Rect::new(0, 33, 1400, 933), ..window.clone() };
+    let early = |w: &AppWindow| {
+        let mut els = two_pictures(&w.bounds, 500);
+        els.truncate(3);
+        els
+    };
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    goes_to(&mut looker, &zoomed);
+    // Its app is busy, so time is up before the group was asked what it holds. The place that was there before the zoom is gone.
+    read_as(&mut looker, &zoomed, early(&zoomed), Some(2));
+    assert_eq!((told_at(&looker, &zoomed, [200, 500]), again(&looker, &zoomed)), ([Some(false), None], (false, true)));
+    // Then it finds all of them.
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500]), again(&looker, &zoomed)), ([Some(true), Some(false)], (false, true)));
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500]), again(&looker, &zoomed)), ([Some(true); 2], (false, false)));
+    // Back to its first size, and it is the second read that stops early: what the first one found stays, but that is no second time.
+    goes_to(&mut looker, &window);
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    read_as(&mut looker, &window, early(&window), Some(2));
+    assert_eq!((told_at(&looker, &window, [200, 500]), again(&looker, &window)), ([Some(false); 2], (false, true)));
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    assert_eq!((told_at(&looker, &window, [200, 500]), again(&looker, &window)), ([Some(true); 2], (false, false)));
+}
+
+#[test]
+fn a_window_that_changed_its_size_is_read_twice_or_three_times_soon_and_no_more() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let zoomed = AppWindow { bounds: Rect::new(0, 33, 1400, 933), ..window.clone() };
+    let moved = AppWindow { bounds: shift(&zoomed.bounds, 60, 20), ..window.clone() };
+    // Twice the same, also when it was moved in between.
+    goes_to(&mut looker, &zoomed);
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    goes_to(&mut looker, &moved);
+    assert_eq!(told_at(&looker, &moved, [200, 500]), [Some(false); 2]);
+    read_as(&mut looker, &moved, two_pictures(&moved.bounds, 500), None);
+    assert_eq!((told_at(&looker, &moved, [200, 500]), again(&looker, &moved)), ([Some(true); 2], (false, false)));
+    // Something in it goes on moving: only what stays where it is counts until its next regular read, and then all as ever.
+    goes_to(&mut looker, &window);
+    for (down, more) in [(400, true), (450, true), (500, false)] {
+        read_as(&mut looker, &window, two_pictures(&window.bounds, down), None);
+        assert_eq!((told_at(&looker, &window, [down]), again(&looker, &window)), ([Some(false)], (false, more)), "{down}");
+    }
+    assert_eq!(told_at(&looker, &window, [200]), [Some(true)]);
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 430), None);
+    assert_eq!((told_at(&looker, &window, [200, 430]), again(&looker, &window)), ([Some(true); 2], (false, false)));
+}
+
+#[test]
+fn the_page_of_a_window_that_changed_its_size_is_read_again_with_it() {
+    use controls::El;
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let bounds = window.bounds;
+    let look = |looker: &mut Looker| {
+        let web = El { read: controls::Read::Not, element: Some(ax::some_element(i32::MAX as u32)), id: 7, ..El::new("AXWebArea", "", bounds, Some(0)) };
+        looker.seen.get_mut(&5).unwrap().walk = Some(Walk::over(vec![El::new("AXWindow", "", bounds, None), web], bounds, Depth::All, None));
+        looker.look(&window, Depth::All);
+        looker.seen[&5].page.as_ref().expect("the same page").read.is_some()
+    };
+    assert!(look(&mut looker), "it has the size it had");
+    let seen = looker.seen.get_mut(&5).unwrap();
+    seen.was_read(true);
+    seen.agree();
+    assert!(!look(&mut looker));
+    // As long as it wasn't, or didn't answer, nothing is known of its places.
+    let seen = looker.seen.get_mut(&5).unwrap();
+    let mut waits = |read: Option<Instant>, strikes: u32| {
+        let page = seen.page.as_mut().unwrap();
+        (page.read, page.strikes) = (read, strikes);
+        seen.agree();
+        seen.refit.is_some()
+    };
+    assert_eq!([waits(None, 0), waits(Some(Instant::now()), 1), waits(Some(Instant::now()), 0)], [true, true, false]);
+}
+
 /// The window of `with_page` in full screen in parts: its page from `top` on, tabs and a toolbar above that.
 fn in_parts(window: &AppWindow, top: i32) -> AppWindow {
     AppWindow { in_parts: Some(InParts { page: Rect { top, ..window.bounds }, others: vec![7, 8] }), ..window.clone() }
@@ -513,12 +660,32 @@ fn the_page_of_a_window_in_parts_is_cut_to_the_pages_own_frame_and_its_toolbar_c
     use controls::El;
     let (all, own) = (Rect::new(0, 33, 1512, 982), Rect::new(0, 123, 1512, 982));
     // As Accessibility tells of it: the window is the page's, and the bars above that are among what it holds. The page is scrolled.
-    let els = [
-        El::new("AXWindow", "AXStandardWindow", all, None),
-        El::new("AXToolbar", "", Rect::new(0, 73, 1512, 123), Some(0)),
-        El::new("AXTextField", "", Rect::new(200, 84, 1200, 112), Some(1)),
-        El { read: controls::Read::Not, element: Some(ax::some_element(11)), ..El::new("AXWebArea", "", Rect::new(0, -500, 1512, 3000), Some(0)) },
-    ];
+    let tells = || {
+        [
+            El::new("AXWindow", "AXStandardWindow", own, None),
+            El::new("AXToolbar", "", Rect::new(0, 73, 1512, 123), Some(0)),
+            El::new("AXTextField", "", Rect::new(200, 84, 1200, 112), Some(1)),
+            El { read: controls::Read::Not, element: Some(ax::some_element(11)), ..El::new("AXWebArea", "", Rect::new(0, -500, 1512, 3000), Some(0)) },
+        ]
+    };
+    // What a walk makes of that, and which of them it finds on the screen.
+    let walked = |bounds: Rect| {
+        let mut walk = Walk::new(&ax::some_element(11), bounds, own, Depth::All);
+        let mut shown = Vec::new();
+        for el in tells() {
+            let (rect, shows) = walk.placed(el.rect, el.parent).expect("the frame that its app knows");
+            walk.els.push(El { rect, ..el });
+            shown.push(shows);
+        }
+        (walk, shown)
+    };
+    let (walk, shown) = walked(all);
+    assert_eq!(shown, [true; 4]);
+    assert_eq!(walked(own).1, [true, false, false, true], "a window that isn't in parts has nothing above itself");
+    // One that Accessibility has with the frame of all of them, or elsewhere, isn't this one.
+    let none = |told: Rect| Walk::new(&ax::some_element(11), all, own, Depth::All).placed(Some(told), None).unwrap_err();
+    assert_eq!((none(all), none(shift(&own, 0, 40))), (Turn::Elsewhere { size: true }, Turn::Elsewhere { size: false }));
+    let els = walk.els;
     assert_eq!(page::area(&els, &own).map(|a| a.view), Some(own));
     let fields = |window: &Rect| {
         let found = window_spots(&controls::parts(&els, window), window, Measure { unit: 1.0, size: 3.0 }, ("com.example.browser", "Browser"), Find { fields: true, edges: false, by_hand: false });

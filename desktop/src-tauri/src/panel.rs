@@ -446,7 +446,8 @@ impl Panel {
         Some((st.show.take(), st.reveal.take()))
     }
 
-    /// Whether a new window waits for this one to be gone.
+    /// Whether a new window waits for this one to be gone (for tests: `closed` says so when it is).
+    #[cfg(test)]
     fn opens_again(&self) -> bool {
         self.lock().again
     }
@@ -518,11 +519,10 @@ pub fn open(app: &AppHandle) {
         #[cfg(target_os = "macos")]
         about_to_show(&handle);
         if let Some(window) = handle.get_webview_window(LABEL) {
-            let panel = handle.state::<Panel>();
-            if panel.stays() {
+            // One on its way out goes in its own time (`take_down.rs`: sooner, it could take the app along), and
+            // when it is gone the next one opens (`WindowEvent::Destroyed`).
+            if handle.state::<Panel>().stays() {
                 let _ = come_forward(&handle, &window);
-            } else if panel.opens_again() {
-                crate::take_down::at_once(&window);
             }
             return;
         }
@@ -1438,7 +1438,8 @@ mod tests {
             assert!(!panel.opens_again(), "nobody waits for it to be gone");
             panel.show("bit");
             assert!(!panel.stays(), "too late");
-            assert!(panel.opens_again(), "somebody does now, so it goes at once");
+            assert!(panel.opens_again(), "somebody does now");
+            assert!(!panel.stays(), "asked for once more, it is still one window that opens");
             assert!(panel.closed(), "so it opens again");
             assert!(!panel.opens_again());
             assert_eq!(panel.lock().show.as_deref(), Some("bit"));

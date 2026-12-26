@@ -417,8 +417,8 @@ async function hostEvent(event) {
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
     case 'world': {
-      const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, ...o }) => o), current.over]), before = windows(), was = hidesSome();
-      timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.world);
+      const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
+      timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
       // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
       if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)

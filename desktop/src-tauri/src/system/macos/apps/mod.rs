@@ -19,7 +19,8 @@
 //!   decides what shows.
 //! - The window in front and those behind it that show a third or more are read for every free edge
 //!   and the lines by hand, the others behind it for their fields only. A window that moves or
-//!   changes its size isn't read before it holds still; until then it keeps what is known of it.
+//!   changes its size isn't read before it holds still; until then it keeps what is known of it. After a change of size it is
+//!   read again soon, and nobody comes down on a place in it before two reads have found it (`Refit`).
 //! - What a window shows of the web is read by `page.rs`, only while the window is in front and the
 //!   app's pages are on: at most once a second, not while the page moves (`spots::page_step`). The
 //!   places in it are gone when the window isn't in front any more.
@@ -56,7 +57,7 @@ use super::super::spots::{
     backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, Cadence,
     Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
-use super::super::{AppParts, AppWindow, Engine, On, Rect, Slide, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
+use super::super::{AppParts, AppWindow, Engine, Hold, On, Rect, Slide, Snapshot, Spot, SpotKind, WebWindow, DEFAULT_SIZE};
 use super::desktop_folder::{desktop_folder, Access};
 use super::DOCK_ID;
 use self::ax::{Application, Element, Name, Program};
@@ -84,6 +85,10 @@ const SLOW: Duration = Duration::from_millis(250);
 /// A window is looked at a second time this soon after its first look (it may still be
 /// building what it shows).
 const SETTLE: Duration = Duration::from_secs(1);
+/// A window that changed its size is read again this soon after the first read of it as it is now, and once more when the two found
+/// different places: its frame holds still before its app has laid out all that is in it.
+const REFIT: Duration = Duration::from_millis(300);
+const REFIT_READS: u32 = 3;
 /// Windows behind the foreground one that are looked into (those showing the most).
 const BACK_WINDOWS: usize = 4;
 /// An app's windows are listed again at most this often while one of them isn't known.
@@ -475,6 +480,8 @@ struct Seen {
     looked: Option<Instant>,
     /// Looks so far: a new window is looked at again soon.
     looks: u32,
+    /// Since it changed its size, until its places are known to be where they were found.
+    refit: Option<Refit>,
     read: Option<Instant>,
     /// The last walk stopped early; web areas it met and didn't enter; its app was asked for them.
     cut_short: bool,
@@ -501,6 +508,7 @@ impl Seen {
             cost: Cost::default(),
             looked: None,
             looks: 0,
+            refit: None,
             read: None,
             cut_short: false,
             web: 0,
@@ -547,10 +555,58 @@ impl Seen {
     }
 
     /// Whether it is looked at again soon: once after its first look (it may still have been
-    /// opening), and a few times while that stopped early or its app was just asked for its page.
+    /// opening), a few times while that stopped early or its app was just asked for its page, and after a change of size (`Refit`).
     fn settling(&self, now: Instant) -> bool {
         let soon = if self.cut_short || self.asked { 3 } else { 1 };
-        (1..=soon).contains(&self.looks) && due(self.looked, SETTLE, now)
+        let refits = self.refit.as_ref().is_some_and(|r| r.reads < REFIT_READS);
+        ((1..=soon).contains(&self.looks) && due(self.looked, SETTLE, now)) || (refits && due(self.looked, REFIT, now))
+    }
+
+    /// The places in it that catch a fall, as the last read found them.
+    fn catches(&self) -> Vec<Place> {
+        self.controls.iter().filter(|s| !s.by_hand && s.hold != Hold::Leaving).map(|s| place_in(s, &self.at)).collect()
+    }
+
+    /// A read of it is over, and what it found isn't among its places yet: they are still those of the read before. `resized`: the first one
+    /// since it changed its size, so there is none before.
+    fn was_read(&mut self, resized: bool) {
+        if resized {
+            self.refit = Some(Refit::default());
+        }
+        let before = if self.refit.is_some() && !resized { self.catches() } else { Vec::new() };
+        let Some(refit) = &mut self.refit else { return };
+        refit.reads += 1;
+        if refit.reads > REFIT_READS {
+            self.refit = None; // one of its regular reads: its places count like any window's
+            return;
+        }
+        (refit.before, refit.compare) = (before, true);
+    }
+
+    /// Compares what the last read found with the read before, once its page was read again as well (and answered). A place that both found
+    /// is one, and when they found the same there is nothing more to wait for.
+    fn agree(&mut self) {
+        let page_read = self.page.as_ref().is_none_or(|p| p.read.is_some() && p.strikes == 0);
+        if !page_read || !self.refit.as_ref().is_some_and(|r| r.compare) {
+            return;
+        }
+        let now = self.catches();
+        let Some(refit) = &mut self.refit else { return };
+        refit.compare = false;
+        if refit.reads > 1 && now.iter().all(|p| lies_in(p, &refit.before)) && refit.before.iter().all(|p| lies_in(p, &now)) {
+            self.refit = None;
+        } else {
+            refit.sure = now.into_iter().filter(|p| lies_in(p, &refit.before)).collect();
+        }
+    }
+
+    /// Its places as they are told: only for whoever is there or is put there as long as nobody knows whether they stay where they are. (Its
+    /// lines of text catch nobody.)
+    fn told(&self, on: On) -> Vec<Spot> {
+        let sure = |s: &Spot| self.refit.as_ref().is_none_or(|r| lies_in(&place_in(s, &self.at), &r.sure));
+        let hold = |s: &Spot| if s.hold == Hold::No && !sure(s) { Hold::Unsure } else { s.hold };
+        let controls = self.controls.iter().map(|s| Spot { on, hold: hold(s), ..s.clone() });
+        controls.chain(self.lines.iter().map(|s| Spot { on, ..s.clone() })).collect()
     }
 
     /// The places among its elements and those of its page. `bodies`: where companions are; the place of a page one of
@@ -570,6 +626,31 @@ impl Seen {
             p.keeps = p.cover.keep(&p.parts, &was, &mut self.controls, bodies, Instant::now());
         }
     }
+}
+
+/// A place in a window: its kind, from where to where it reaches and how low it lies, from the window's top left corner on.
+type Place = (SpotKind, i32, i32, i32);
+
+fn place_in(s: &Spot, window: &Rect) -> Place {
+    (s.kind, s.x1 - window.left, s.x2 - window.left, s.y - window.top)
+}
+
+/// Whether all of a place is part of one of these.
+fn lies_in(p: &Place, among: &[Place]) -> bool {
+    among.iter().any(|q| q.0 == p.0 && q.3 == p.3 && q.1 <= p.1 && q.2 >= p.2)
+}
+
+/// A window since it changed its size: the first read may find things where they were a moment before its app moved them, so nobody comes
+/// down on a place before the next read has found it, too.
+#[derive(Debug, Default)]
+struct Refit {
+    /// How often it was read since (`REFIT_READS` at most, soon after each other).
+    reads: u32,
+    /// The places before the last read, and whether that is to be compared with them (`Seen::agree`).
+    before: Vec<Place>,
+    compare: bool,
+    /// Those that two reads in a row have found.
+    sure: Vec<Place>,
 }
 
 /// What reading a window or its page cost: its elements, the calls to the app, the time in them.
@@ -963,6 +1044,9 @@ impl Looker {
             self.ask(w);
         }
         self.page(w, front, still && !resized, cadence);
+        if let Some(seen) = self.seen.get_mut(&w.id) {
+            seen.agree();
+        }
     }
 
     /// Asks an app of Chromium's to tell of its pages: only while they are on, and when its
@@ -1173,6 +1257,8 @@ impl Looker {
         let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
         let resized = seen.shape != shape(w);
         (seen.at, seen.shape) = (w.bounds, shape(w));
+        seen.was_read(resized);
+        let nothing_new = |seen: &mut Seen| seen.refit.iter_mut().for_each(|r| r.compare = false);
         let walk = match result {
             Ok(Some(walk)) => walk,
             other => {
@@ -1190,6 +1276,7 @@ impl Looker {
                 seen.docs.clear();
                 seen.parts.clear();
                 (seen.area, seen.page) = (None, None);
+                nothing_new(seen);
                 return;
             }
         };
@@ -1199,6 +1286,7 @@ impl Looker {
             app.strikes = 0;
         }
         if seen.keeps(walk.els.len(), walk.cut_short, resized) {
+            nothing_new(seen);
             return;
         }
         (seen.cut_short, seen.web, seen.cost) = (walk.cut_short, walk.web, walk.cost);
@@ -1211,6 +1299,10 @@ impl Looker {
         }
         seen.area = area;
         seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find, &self.control.bodies());
+        // Its page is laid out anew as well, so it is read as often.
+        if seen.refit.as_ref().is_some_and(|r| r.reads > 1) {
+            seen.page.iter_mut().for_each(|p| p.read = None);
+        }
         let mut docs = Vec::new();
         if parts.text && !text::terminal(&app.program.bundle) {
             for (i, shown) in controls::documents(&walk.els, &w.bounds, S) {
@@ -1432,8 +1524,7 @@ impl Looker {
             if seen.controls.is_empty() && seen.lines.is_empty() {
                 continue;
             }
-            let spots = seen.controls.iter().chain(&seen.lines).map(|s| Spot { on: On::Window(w.id), ..s.clone() }).collect();
-            windows.insert(w.id, Placed { at: seen.at, shape: seen.shape, spots });
+            windows.insert(w.id, Placed { at: seen.at, shape: seen.shape, spots: seen.told(On::Window(w.id)) });
         }
         let bar = snapshot.taskbars.iter().find(|t| t.id == DOCK_ID);
         let dock = self.dock.as_ref().zip(bar);

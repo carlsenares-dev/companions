@@ -50,6 +50,7 @@ export function makeCompanion(design, s) {
     pose: restPose(),
     anchor: null, dest: null, moving: false, steady: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
+    braced: 0,                                          // how it holds on to a window that goes too quickly (holdon.js), as one number: 0 when it doesn't
     aside: false, staysUntil: 0,                        // it is to step aside for somebody; until when nobody asks it to (apart.js)
     beneath: null,                                      // at whose feet it sleeps on purpose (underfoot.js)
     atIt: 0,                                            // the run (gen) in which it does one of its own things just now (acts.js)
@@ -510,8 +511,7 @@ export function drawCompanion(me, now) {
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
   const ctx = env.ctx, s = me.s, look = lookNow(me), drawing = drawingOf(me, now), { rig, box: b } = drawing;
-  // Dug into the ground it's drawn lower and cut off at the surface.
-  const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0;
+  const sunk = sunkBy(me);
   const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;
   const turned = Math.abs(me.rot) >= 0.001, at = putAt(me, rig, X, Y);
   if (sunk) { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, me.y + 1e5); ctx.clip(); }
@@ -544,12 +544,25 @@ export function drawCompanion(me, now) {
   me.rig = rig;
 }
 
+// Where the middle of its body shows, however it is turned, sunk in or lifted just now.
+export function middleAt(me, now) {
+  const rig = rigOf(me, now), { s, rot } = me, at = putAt(me, rig, me.x, me.y - me.jump + me.bob + hoverBob(me, now) + sunkBy(me)), above = at.pivot - at.y - middleRow(rig) * s;
+  return { x: at.x + Math.sin(rot) * above, y: at.pivot - Math.cos(rot) * above };
+}
+// From now on it is turned around its middle, and that is at (x, y). Its feet are then where they come to when it is upright.
+export function aroundMiddle(me, { x, y }) { Object.assign(me, { rotAround: 'center', x, y: y + middleOf(me) * me.s }); }
+// How far that middle is above its feet, in its pixels (putAt).
+export const middleOf = me => { const { level } = me.design.body, { bh, leg } = me.shape; return leg + (level ? bh - level.at[1] : bh / 2); };
+
 // Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround): its
 // top, its feet, or its middle, which is the point that stays where it is when something in it stays level.
 function putAt(me, rig, X, Y) {
   const y = Math.round(Y), s = me.s;
-  return { x: Math.round(X), y, pivot: me.rotAround === 'top' ? y + rig.top * s : me.rotAround === 'center' ? y + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * s : y };
+  return { x: Math.round(X), y, pivot: me.rotAround === 'top' ? y + rig.top * s : me.rotAround === 'center' ? y + middleRow(rig) * s : y };
 }
+const middleRow = rig => rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2;
+// Dug into the ground it's drawn so much lower, and cut off at the surface.
+const sunkBy = me => (me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * me.s : 0);
 
 // Turned more than a quarter turn (hanging upside down), its box is where the turned drawing is
 // (turned as drawTurned turns it), so it's clicked and grabbed where it shows.

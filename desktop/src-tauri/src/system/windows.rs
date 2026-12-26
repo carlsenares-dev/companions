@@ -47,7 +47,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::windows_apps::Apps;
-use super::{AppWindow, Edge, Monitor, Power, Rect, Snapshot, Taskbar, WatchOptions};
+use super::{AppWindow, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
 
 /// A frame smaller than this (physical pixels) is a helper or a leftover, not a window.
 const MIN_WIDTH: i32 = 40;
@@ -74,6 +74,7 @@ pub fn snapshot() -> Snapshot {
         let mut captioned: Vec<bool> = Vec::new();
         let mut taskbars: Vec<Taskbar> = Vec::new();
         let mut order: Vec<Slot> = Vec::new();
+        let seen = Seen::now();
         for hwnd in top_level_windows() {
             match scan.classify(hwnd) {
                 Verdict::Window(w, title_bar) => {
@@ -119,6 +120,7 @@ pub fn snapshot() -> Snapshot {
             foreground,
             active,
             fullscreen,
+            seen,
             // (The watcher adds the spots. Windows over the others lie above our overlays here, and no widgets lie on the desktop.)
             ..Snapshot::default()
         }

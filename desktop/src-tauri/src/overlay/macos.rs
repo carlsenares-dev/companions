@@ -192,11 +192,14 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
 
 /// Which Spaces an overlay is in: every one, hidden while Mission Control shows (transient),
 /// never in the window cycle, and full-screen apps' Spaces too when `over_full_screen`
-/// (`fullScreenAuxiliary`, else `fullScreenNone`).
+/// (`fullScreenAuxiliary`, else `fullScreenNone`). With Stage Manager it is on every app's stage
+/// (`canJoinAllApplications`, from macOS 13 on, the oldest the app runs on): while the settings window is open, this is
+/// an app whose windows leave the stage with it (`macos/front.rs`).
 fn spaces(over_full_screen: bool) -> NSWindowCollectionBehavior {
     let full_screen =
         if over_full_screen { NSWindowCollectionBehavior::FullScreenAuxiliary } else { NSWindowCollectionBehavior::FullScreenNone };
     NSWindowCollectionBehavior::CanJoinAllSpaces
+        | NSWindowCollectionBehavior::CanJoinAllApplications
         | NSWindowCollectionBehavior::Transient
         | NSWindowCollectionBehavior::IgnoresCycle
         | full_screen
@@ -367,6 +370,7 @@ pub fn describe(native: &Native) -> Value {
     let height = main_height(mtm).unwrap_or(0.0);
     json!({
         "label": label,
+        "number": ns.windowNumber(),
         "class": ns.class().name().to_string_lossy(),
         "window": to_desktop(ns.frame(), height),
         "level": ns.level(),
@@ -411,9 +415,17 @@ mod tests {
         for over_full_screen in [false, true] {
             let spaces = spaces(over_full_screen);
             assert!(spaces.contains(NSWindowCollectionBehavior::CanJoinAllSpaces), "on every one");
+            assert!(spaces.contains(NSWindowCollectionBehavior::CanJoinAllApplications), "on every app's stage");
             assert!(spaces.contains(NSWindowCollectionBehavior::Transient), "not in Mission Control");
             assert!(spaces.contains(NSWindowCollectionBehavior::IgnoresCycle), "not in the window cycle");
-            for ordinary in [NSWindowCollectionBehavior::Managed, NSWindowCollectionBehavior::ParticipatesInCycle, NSWindowCollectionBehavior::FullScreenPrimary] {
+            // (Of Primary, Auxiliary and CanJoinAllApplications AppKit takes one at most.)
+            for ordinary in [
+                NSWindowCollectionBehavior::Managed,
+                NSWindowCollectionBehavior::ParticipatesInCycle,
+                NSWindowCollectionBehavior::FullScreenPrimary,
+                NSWindowCollectionBehavior::Primary,
+                NSWindowCollectionBehavior::Auxiliary,
+            ] {
                 assert!(!spaces.contains(ordinary), "{ordinary:?}");
             }
             assert_eq!(spaces.contains(NSWindowCollectionBehavior::FullScreenAuxiliary), over_full_screen);

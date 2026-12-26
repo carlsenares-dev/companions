@@ -73,7 +73,7 @@ use objc2_app_kit::NSWorkspace;
 use objc2_core_graphics::{kCGDesktopIconWindowLevel, kCGDockWindowLevel};
 use objc2_foundation::{NSString, NSURL};
 
-use super::{AppWindow, Desktop, Edge, InParts, Monitor, Rect, Snapshot, Taskbar, Widget};
+use super::{AppWindow, Desktop, Edge, InParts, Monitor, Rect, Seen, Snapshot, Taskbar, Widget};
 use display::{Display, DockPrefs};
 use list::Listed;
 
@@ -130,10 +130,12 @@ static HELD: LazyLock<Mutex<Held>> = LazyLock::new(Default::default);
 pub fn snapshot() -> Snapshot {
     objc2::rc::autoreleasepool(|_| {
         let displays = display::displays();
+        let seen = Seen::now();
         let listed = list::windows();
         let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
         let mut snapshot = build(&displays, &listed, &display::dock_prefs(), list::frontmost_pid(), &mut held);
         snapshot.over = over(&listed, &snapshot.monitors, std::process::id());
+        snapshot.seen = seen;
         snapshot
     })
 }
@@ -163,6 +165,7 @@ fn build(
             in_parts: None,
         })
         .collect();
+    let front = front_pid.and_then(|pid| windows.iter().find(|w| w.pid == pid)).map(|w| w.id);
     for m in &monitors {
         join_parts(m, &mut windows, listed, held);
     }
@@ -182,7 +185,9 @@ fn build(
         }
     }
     let taskbars = dock_bar(&monitors, dock, count + 1).into_iter().collect();
-    let foreground = front_pid.and_then(|pid| windows.iter().find(|w| w.pid == pid)).map(|w| w.id);
+    // (Of a window in parts any of them can be the one in front: that is the window.)
+    let whole = |id: u64| windows.iter().find(|w| w.in_parts.as_ref().is_some_and(|p| p.others.contains(&id))).map_or(id, |w| w.id);
+    let foreground = front.map(whole);
     let active = front_pid.map(|pid| active_of(pid, listed));
     // Spots inside apps: the watcher adds them (`apps::Apps::place`).
     let desktops = desktops(listed, &monitors);

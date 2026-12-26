@@ -1,4 +1,4 @@
-//! The places in a window while it is zoomed to the whole screen and back: whether any is told that isn't there once the window has settled. The
+//! The places in a window while it is zoomed to the whole screen and back: whether anybody could come down on one that isn't there once the window has settled. The
 //! live part compiles and starts an app with one window (desktop/tests/live/zooming.swift), so it runs on a Mac of GitHub's only
 //! (`rust: live_places_through_a_zoom` on macOS in `.github/workflows/soak.yml`).
 
@@ -14,35 +14,48 @@ use super::{ax, place, trusted, AppParts, AppsControl, Looker};
 
 const HELPER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/live/zooming.swift");
 
-/// What the page was told at one time: the window's frame, and the places in it (id, kind, from, to, at).
+/// A place as the page was told of it, and whether anybody comes down on it by themselves (`Spot::free`).
+#[derive(Clone, Debug, PartialEq)]
+struct Place {
+    id: String,
+    kind: SpotKind,
+    x1: i32,
+    x2: i32,
+    y: i32,
+    catches: bool,
+}
+
+/// What the page was told at one time: the window's frame, and the places in it.
 #[derive(Clone, Debug, PartialEq)]
 struct Told {
     window: Rect,
-    places: Vec<(String, SpotKind, i32, i32, i32)>,
+    places: Vec<Place>,
 }
 
 fn told(window: Rect, spots: &[Spot], id: u64) -> Told {
-    let mut places: Vec<_> = spots.iter().filter(|s| s.on == On::Window(id)).map(|s| (s.id.clone(), s.kind, s.x1, s.x2, s.y)).collect();
-    places.sort_by(|a, b| (a.4, a.2, &a.0).cmp(&(b.4, b.2, &b.0)));
+    let place = |s: &Spot| Place { id: s.id.clone(), kind: s.kind, x1: s.x1, x2: s.x2, y: s.y, catches: s.free() };
+    let mut places: Vec<_> = spots.iter().filter(|s| s.on == On::Window(id)).map(place).collect();
+    places.sort_by(|a, b| (a.y, a.x1, &a.id).cmp(&(b.y, b.x1, &b.id)));
     Told { window, places }
 }
 
-/// The places told while the window was as it is at the end that aren't there then: how long they were told, and which. (`all`: when each began, in ms.)
+/// The places that caught a fall while the window was as it is at the end and that aren't there then: how long they did, and which. (`all`: when each began, in ms.)
 fn stale(all: &[(u64, Told)], until: u64) -> Vec<(u64, u64, i32)> {
     let Some((_, last)) = all.last() else { return Vec::new() };
     let ends = all.iter().skip(1).map(|(ms, _)| *ms).chain([until]);
-    let there = |p: &(String, SpotKind, i32, i32, i32)| last.places.iter().any(|q| (p.1, p.2, p.3, p.4) == (q.1, q.2, q.3, q.4));
+    let there = |p: &Place| last.places.iter().any(|q| (p.kind, p.x1, p.x2, p.y) == (q.kind, q.x1, q.x2, q.y));
     let settled = all.iter().zip(ends).filter(|((_, t), _)| t.window == last.window);
-    settled.flat_map(|((from, t), to)| t.places.iter().filter(|&p| !there(p)).map(move |p| (*from, to, p.4))).collect()
+    settled.flat_map(|((from, t), to)| t.places.iter().filter(|&p| p.catches && !there(p)).map(move |p| (*from, to, p.y))).collect()
 }
 
 #[test]
 fn a_place_that_is_gone_once_the_window_has_settled_was_told_wrongly() {
     let (small, large) = (Rect::new(100, 100, 900, 600), Rect::new(0, 30, 1500, 980));
-    let is = |window, ys: &[i32]| Told { window, places: ys.iter().map(|y| (format!("p{y}"), SpotKind::Edge, 200, 400, *y)).collect() };
-    let all = [(0, is(small, &[560])), (100, is(large, &[])), (300, is(large, &[560, 700])), (900, is(large, &[700, 940]))];
-    assert_eq!(stale(&all, 4000), [(300, 900, 560)]);
-    assert!(stale(&all[..1], 4000).is_empty());
+    let is = |window, ys: &[i32], catches| Told { window, places: ys.iter().map(|&y| Place { id: format!("p{y}"), kind: SpotKind::Edge, x1: 200, x2: 400, y, catches }).collect() };
+    let told = |first: bool| [(0, is(small, &[560], true)), (100, is(large, &[], true)), (300, is(large, &[560, 700], first)), (900, is(large, &[700, 940], true))];
+    assert_eq!(stale(&told(true), 4000), [(300, 900, 560)]);
+    assert!(stale(&told(true)[..1], 4000).is_empty());
+    assert!(stale(&told(false), 4000).is_empty(), "it caught nobody");
 }
 
 #[test]
@@ -80,7 +93,9 @@ fn live_places_through_a_zoom() {
                     let floor = snap.monitors.iter().find(|m| m.primary).map(|m| m.work.bottom);
                     let seen = looker.seen.get(&w.id).map(|s| (s.looks, s.cut_short, s.parts.len()));
                     println!("  {ms:>5} ms: window {:?}, floor {floor:?}, looks, cut short, elements {seen:?}", now.window);
-                    now.places.iter().for_each(|(id, kind, x1, x2, y)| println!("           {kind:?} {id} from {x1} to {x2} at {y}"));
+                    for Place { id, kind, x1, x2, y, catches } in &now.places {
+                        println!("           {kind:?} {id} from {x1} to {x2} at {y}{}", if *catches { "" } else { ", catches nobody" });
+                    }
                     all.push((ms, now));
                 }
             }
@@ -91,8 +106,9 @@ fn live_places_through_a_zoom() {
     println!("\nbefore:");
     let before = watched(4);
     let mut wrong = Vec::new();
-    if before.last().is_none_or(|(_, t)| t.places.is_empty()) {
-        wrong.push("the window has no places at all, so this shows nothing".to_string());
+    let none = |all: &[(u64, Told)]| all.last().is_none_or(|(_, t)| !t.places.iter().any(|p| p.catches));
+    if none(&before) {
+        wrong.push("nobody can come down anywhere in the window, so this shows nothing".to_string());
     }
     for (round, word) in ["zoom", "zoom", "busy", "busy", "zoom", "zoom"].iter().enumerate() {
         println!("\n{word}, round {round}:");
@@ -101,6 +117,9 @@ fn live_places_through_a_zoom() {
         let all = watched(9);
         if all.iter().all(|(_, t)| t.window == all[0].1.window) {
             wrong.push(format!("round {round}: the window didn't change its size"));
+        }
+        if none(&all) {
+            wrong.push(format!("round {round}, {word}: at the end nobody can come down anywhere in it"));
         }
         for (from, to, y) in stale(&all, 9000) {
             wrong.push(format!("round {round}, {word}: a place at {y} from {from} to {to} ms that isn't there at the end"));

@@ -47,11 +47,12 @@ export function wayOf(was, out, at) {
 export function createSlide(dpr = () => 1) {
   let bars = new Map();      // the bar's id -> its last look: { look, at, out, way, y, high (where it is all out), edge }
   let last = null;           // what at() gave, for whoever asks again for the same picture
-  const goesOn = bar => bar.look !== null;
+  let moving = false;        // one of them is on its way (nearly always none is, and on most computers never: then a world is just handed on)
+  const goesOn = bar => bar.look !== null, isBar = ({ kind }) => kind === 'bar';
   function told(world, now) {
+    if (!bars.size && !world.surfaces?.some(isBar)) return;
     const next = new Map(), edge = world.viewport.height;
-    for (const { kind, ownerId, y, slide } of world.surfaces ?? []) {
-      if (kind !== 'bar') continue;
+    for (const { ownerId, y, slide } of (world.surfaces ?? []).filter(isBar)) {
       const was = bars.get(ownerId);
       if (!slide || slide.out >= edge) next.set(ownerId, { look: null, at: now, out: 1, way: 0 });          // (it stands there, or nobody knows its way)
       else if (was?.look === slide.look) next.set(ownerId, was);                                          // (told again for something else)
@@ -60,10 +61,10 @@ export function createSlide(dpr = () => 1) {
         next.set(ownerId, { look: slide.look, at, out, way: wayOf(was, out, at), y, high: slide.out, edge });
       }
     }
-    bars = next; last = null;
+    bars = next; last = null; moving = [...bars.values()].some(goesOn);
   }
   function at(world, now) {
-    if (![...bars.values()].some(goesOn)) return world;
+    if (!moving) return world;
     if (last?.world === world && Math.abs(now - last.now) < 4) return last.is;
     const dots = dpr(), floor = world.floor?.y ?? world.viewport.height, lower = new Map();
     for (const [id, bar] of bars) {
@@ -81,5 +82,5 @@ export function createSlide(dpr = () => 1) {
     last = { world, now, is: { ...world, surfaces, occluders } };
     return last.is;
   }
-  return { told, at, moves: () => [...bars.values()].some(goesOn) };
+  return { told, at, moves: () => moving };
 }

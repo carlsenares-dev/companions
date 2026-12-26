@@ -642,6 +642,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
   // Optional, on an occluder that is moving: ahead: { id: 'app', z: 10, l: 76, t: 200, r: 640, b: 500 } (all that it covers
   // until the next picture is on the screen: lying snow, and a companion the window covers, are hidden behind that already)
+  // Optional, on an occluder that a person drags: look: { at: 5210, x: 76, y: 200, w: 528, h: 300 } (where the window really was at that time: below)
   // Optional: layered: true (its occluders really lie over each other, and cover the companions behind them, too: below)
   // Optional, on an occluder of a layered world: cuts: false (it hides what is under it, and no companion is cut off there)
   // Optional: byHand: true (a person may put somebody where it covers something)
@@ -700,6 +701,41 @@ snow. Code that keeps a place on a surface keeps `{ ledge, dx }` as an anchor, a
 A host can tell a window that moves where it will be when the next picture is on the screen (the desktop does:
 `desktop/app/ahead.js`). Then `told` on its surfaces is the `y` they have now: whether they are too close to the
 `ceiling` for somebody goes by that.
+
+**A window that is dragged too quickly** shakes off whoever is on it. For that a host gives its occluder `look: { at, x, y, w, h }` for as long as
+the person has that window in the hand, and to no other one that moves meanwhile: where the window really was when the host
+last saw it, in the snapshot's pixels, also beside the screen, and not where it is taken to be by the next picture (`ahead`). `at` is the time of that in
+milliseconds, by any clock that goes on evenly, and stays the same as long as nothing newer is known. `w` and `h` are null where the host doesn't know them.
+`at` is when the place was read, not when it was told. A window that jumps because the system moved it (zoomed, put into a half of the screen, on
+another Space) gets no `look`, or has another size in the next one: then the drag is over, what was before doesn't count any more, and nobody who was
+about to let go does. Without `look` everybody goes along with their window however it moves.
+
+What is too quick says one function, `shaken(was, look)` in `engine/shake.js`, with its numbers at the top. In points of the screen (a point is
+`pixelScale` of the snapshot's pixels):
+
+- **Up to 1,500 a second** nothing happens: an ordinary quick drag goes at about 1,000.
+- **From 1,500 on they hold on** (`engine/holdon.js`): they lean against the way it goes, arms out, feet on the edge, those without arms lower. That
+  is only how they are drawn, over whatever they are doing, and nothing of what they do ends. It is over when the window has been slower than
+  900 for 120 ms.
+- **They are thrown off** when it is jerked to and fro meanwhile: 170 points one way, as far back (a turn of 120 degrees or more) and as far back
+  again, all within 450 ms. So one straight drag throws nobody off, however quick or long it is, nor does one that goes past its place and back, nor
+  anything slower than 1,133 a second. With 3,000 or more on the way there it is a hard throw.
+
+It comes to the same with a look every 16 ms, every 50 or every 100, whenever they come. Only where the window was seen counts, so fewer looks never make a throw
+of what is none; at 150 ms it can take a second longer, and with more than 200 ms between two looks they just stay on.
+
+Then (`runtime/shake.js`) each of them lets go a little after the other, 30 to 150 ms later, if it is still on that window and still does the same:
+one that was pressed or picked up meanwhile, began something else or left the screen isn't thrown, nor is anybody whose window is let go of by then and moved, put
+somewhere or closed (looked at once more right before it goes), and nothing is left to come when the runtime stops. What
+it did ends as when it is picked up, for all who did it together (they go at once), and a sleeper wakes up. It flies off the way the window went,
+turning over once (hard: twice), stays on the screen, and lands on what is below it there, as in any other fall (below), with its parachute
+if it is high enough and has one. After it some just go on, most shake their heads, and after a hard throw, or a second one within six seconds, they are dazed
+(`dizzy`). One that floats is carried off a little, hovers until the window is calm, and goes back. The snow that is still on that window comes off with
+the first of them (`hooks.weather.shaken(owner)`).
+
+Whoever stands, sits, sleeps, walks or hangs on that window counts, and one on the head of somebody there; not one in the person's hand, in
+the air, or on anything else (the floor, a Dock). Hanging under a window they let go as soon as it moves, but go along with one that has `look`.
+`node --test tools/shake.test.mjs tools/shaken-off.test.mjs` checks this.
 
 A surface of `kind: 'bar'` is the top of a bar that hides itself (a Dock, a taskbar), over the floor, for as long
 as it shows. Whoever stands on the floor where it comes up goes up with it, and back to the floor when it goes,

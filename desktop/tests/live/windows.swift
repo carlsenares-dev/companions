@@ -294,7 +294,9 @@ final class Windows: NSObject, NSWindowDelegate {
         case "who":
             let front = NSWorkspace.shared.frontmostApplication
             answer(["front": Int(front?.processIdentifier ?? 0), "name": front?.localizedName ?? "nobody", "order": onScreen().map { told -> [String: Any] in
-                ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0]
+                let at = told[kCGWindowBounds as String] as? [String: Any] ?? [:]
+                let frame: [String: Any] = ["x": at["X"] ?? 0, "y": at["Y"] ?? 0, "width": at["Width"] ?? 0, "height": at["Height"] ?? 0]
+                return ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0, "frame": frame]
             }])
         // What the app with that process is to macOS now.
         case "app":
@@ -700,12 +702,14 @@ enum Dock {
         }
     }
 
+    // `why`: this computer doesn't let the test look, or can't be read by it. Anything that is missing in the Dock is an error.
     static func handle(_ bundle: URL, _ what: String) -> [String: Any] {
         guard AXIsProcessTrusted() else { return ["why": Savers.notAllowed] }
+        if what == "quit", Locale.preferredLanguages.first?.hasPrefix("en") != true { return ["why": "the Dock's menus are not in English"] }
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
         let there = icons(bundle)
         guard what != "look" else { return ["icons": there.count] }
-        guard let icon = there.first else { return ["why": "it has no icon in the Dock"] }
+        guard let icon = there.first else { return ["error": "it has no icon in the Dock"] }
         // (Either can come through and be answered with an error all the same. What comes of it is for the test to see.)
         AXUIElementPerformAction(icon.element, (what == "click" ? kAXPressAction : kAXShowMenuAction) as CFString)
         guard what == "quit" else { return ["icons": there.count] }
@@ -717,7 +721,7 @@ enum Dock {
                 return ["icons": there.count]
             }
         }
-        return ["why": "there is no Quit in its menu in the Dock"]
+        return ["error": "there is no Quit in its menu in the Dock"]
     }
 }
 

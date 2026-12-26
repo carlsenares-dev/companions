@@ -312,6 +312,26 @@ pub struct Snapshot {
     /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub desktops: Vec<Desktop>,
+    /// When all of this was read.
+    #[serde(skip)]
+    pub seen: Seen,
+}
+
+/// When the windows of a snapshot were read, for how fast one of them goes (`None`: nobody read any). Two snapshots that show the
+/// same are the same, whenever that was: it never counts as a change.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Seen(pub Option<std::time::Instant>);
+
+impl Seen {
+    pub fn now() -> Seen {
+        Seen(Some(std::time::Instant::now()))
+    }
+}
+
+impl PartialEq for Seen {
+    fn eq(&self, _: &Seen) -> bool {
+        true
+    }
 }
 
 /// A monitor's desktop with its icons.
@@ -430,7 +450,8 @@ pub struct Spot {
 pub enum Hold {
     #[default]
     No,
-    /// Nobody knows whether something lies over it (`covered`).
+    /// Nobody knows whether something lies over it (`covered`), or whether it stays where it was found: on a Mac, in a window that
+    /// has just changed its size.
     Unsure,
     /// It is gone, and stays a moment longer for whoever is on it, however many others there are.
     Leaving,

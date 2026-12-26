@@ -104,7 +104,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     },
     async hide() { app.hidden(); },
     async reopen() { app.command({ do: 'openSettings' }); },
-    async dock(pid, what) { return is('other programs can not be looked at') ? { icons: 0, why: 'made up' } : { icons: app.icon(what), why: null }; },
+    async dock(pid, what) {
+      if (is('other programs can not be looked at')) return { icons: 0, why: 'made up' };
+      if (what !== 'look' && is('it has no icon in the Dock')) throw new Error('it has no icon in the Dock');
+      if (what === 'quit' && is('there is no Quit in its menu in the Dock')) throw new Error('there is no Quit in its menu in the Dock');
+      return { icons: app.icon(what), why: null };
+    },
     async stageManager(on) {
       if (is('Stage Manager can not be switched on')) return 'made up';
       stage = on && !is('Stage Manager does nothing here');
@@ -298,22 +303,30 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const active = keyboard === OWN.key;
       return { kind: inDock ? 'regular' : 'accessory', active, hidden, menuBar: active && inDock && !is("the menu bar stays another app's") };
     };
+    // The companions' own window. (The app has another at their level, which stays whatever becomes of that one.)
+    const theirs = () => {
+      const staged = own && isAside(own);
+      if ((hidden && is('Hide hides the companions')) || (staged && is('Stage Manager takes the companions along'))) return [];
+      return [{ key: 'overlay', id: 1, layer: 21, frame: staged && is('Stage Manager sets the companions aside') ? { x: 10, y: 300, width: 160, height: 100 } : { x: 0, y: 0, width: W, height: H } }];
+    };
     the.onScreen = () => [
-      ...((hidden && is('Hide hides the companions')) || (own && isAside(own) && is('Stage Manager takes the companions along')) ? [] : [{ key: 'overlay', id: 1, layer: 21 }]),
+      ...theirs(), { key: 'another', id: 3, layer: 21, frame: { x: 0, y: 0, width: 200, height: 30 } },
       ...(own && !minimized && !hidden && onScreen(own) ? [{ key: own, id: parseInt(own.slice(4), 16), layer: 0 }] : []),
       ...(left && own && is('the old settings window stays there') ? [{ key: 'old', id: 2, layer: 0 }] : []),
     ].map(w => ({ ...w, pid: the.pid }));
-    the.hidden = () => { hidden = true; the.changed(); };
+    const givesBack = () => { if (keyboard === OWN.key) keyboard = [...held].at(-1)?.key ?? null; };
+    the.hidden = () => { hidden = true; givesBack(); the.changed(); };
     the.icon = what => {
       if (what === 'click' && !is('a click on its icon does nothing')) comeForward();
       if (what === 'quit' && is('Quit in the Dock asks nobody')) end();
+      else if (what === 'quit' && is('Quit in the Dock only says that it asks')) { say({ kind: 'dock', quit: true }); end(); }
       else if (what === 'quit' && !is('Quit in the Dock does nothing')) { say({ kind: 'dock', quit: true }); the.command({ do: 'quit' }); }
       return inDock ? 1 + (left && is('a second icon stays in the Dock') ? 1 : 0) : 0;
     };
     const getsIntoDock = () => { inDock = !is('it never comes into the Dock'); };
     // The keyboard goes back to the test's window, and then it is a menu bar app again.
     function leavesDock() {
-      const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; }, givesBack = () => { if (keyboard === OWN.key) keyboard = [...held].at(-1)?.key ?? null; };
+      const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; };
       if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, givesBack); } else { givesBack(); at(100, leaves); }
     }
     the.refuseCompanions = on => { refuses = on; };
@@ -596,7 +609,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       minimized = hidden = false;
       getsIntoDock();
       front(own);
-      keyboard = own;
+      if (!is('its window comes without the keyboard')) keyboard = own;
       if (system === 'macOS') the.full(false);   // (its Space is the one on the screen now)
       the.changed();
     }
@@ -860,7 +873,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
-        own = keyboard = OWN.key;
+        own = OWN.key;
+        if (!is('its window opens without the keyboard')) keyboard = own;
         getsIntoDock();
         if (!is('its page has no process of its own')) pages.push({ closed: null });
         front(own);
@@ -934,7 +948,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       at(2000, tells);
     }
 
-    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H } });
+    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H }, native: { number: 1, window: { left: 0, top: 0, right: W, bottom: H } } });
     say({ kind: 'page', config: { unit: 1, debug: { fps: Number.isFinite(CAP) ? CAP : null } } });
     say({ kind: 'attach' });
     app = the;

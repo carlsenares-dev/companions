@@ -133,12 +133,23 @@ pub(super) fn run(command: &mut Command) {
 
 /// Moves the pointer there on a way, as a hand does.
 pub(super) fn point(x: f64, y: f64) {
-    for k in (0..20).rev() {
-        let at = CGPoint { x, y: y - 4.0 * k as f64 };
-        let moved = CGEvent::new_mouse_event(None, CGEventType::MouseMoved, at, CGMouseButton::Left);
-        CGEvent::post(CGEventTapLocation::HIDEventTap, moved.as_deref());
-        std::thread::sleep(Duration::from_millis(20));
+    for at in way_to(y) {
+        move_to(x, at);
+        std::thread::sleep(STEP);
     }
+}
+
+/// How high the pointer is on its way to there, one step after the other.
+fn way_to(y: f64) -> impl Iterator<Item = f64> {
+    (0..20).rev().map(move |k| y - 4.0 * k as f64)
+}
+const STEP: Duration = Duration::from_millis(20);
+/// How long a Dock that is to move is looked at before the pointer sets out.
+const STANDS: Duration = Duration::from_millis(300);
+
+fn move_to(x: f64, y: f64) {
+    let moved = CGEvent::new_mouse_event(None, CGEventType::MouseMoved, CGPoint { x, y }, CGMouseButton::Left);
+    CGEvent::post(CGEventTapLocation::HIDEventTap, moved.as_deref());
 }
 
 /// How far down the screen's work area reaches, as a program that begins now is told.
@@ -182,7 +193,8 @@ fn restart(hides: bool) {
 }
 
 /// Where the Dock's list begins, every few milliseconds, while the pointer brings it out and sends it away, twice: the course that desktop/app/slide.js
-/// goes by comes from a film of the screen, and the app sees the list. And when the Dock said that something was selected in it (`Heard::Shown`).
+/// goes by comes from a film of the screen, and the app sees the list. And when the Dock said that something was selected in it (`Heard::Shown`). It is
+/// looked at from before the pointer sets out: the slide can be over before the pointer has gone its way.
 #[test]
 #[ignore]
 fn live_dock_slides() {
@@ -201,26 +213,44 @@ fn live_dock_slides() {
     let is_list = |k: &Element| ax::attr(k, Name::Role).is_ok_and(|r| ax::string(Some(&r)) == "AXList");
     let list = app.children().expect("the Dock").into_iter().find(is_list).expect("its list");
     let _observer = Observer::new(pid, &app, &[Heard::Shown]);
+    let mut still = Vec::new();
     for (what, y) in [("coming", screen.bottom as f64 - 1.0), ("going", middle.1), ("coming", screen.bottom as f64 - 1.0), ("going", middle.1)] {
-        point(middle.0, y);
-        let (start, mut tops, mut said) = (Instant::now(), Vec::<(f64, i32)>::new(), Vec::new());
-        while start.elapsed() < Duration::from_secs(2) {
+        take_heard();
+        let (start, mut way, mut steps) = (Instant::now(), way_to(y), Vec::<(f64, f64)>::new());
+        let (mut tops, mut said, mut looks) = (Vec::<(f64, i32)>::new(), Vec::new(), 0);
+        while start.elapsed() < STANDS + Duration::from_secs(2) {
             super::run_loop_for(Duration::from_millis(2), false);
-            let ms = start.elapsed().as_secs_f64() * 1e3;
+            let ms = || start.elapsed().as_secs_f64() * 1e3;
             if !take_heard().is_empty() {
-                said.push(ms);
+                said.push(ms());
             }
             let frame = ax::attrs(&list, &[Name::Position, Name::Size]).ok().and_then(|v| ax::frame(v[0].as_deref(), v[1].as_deref()));
+            looks += 1;
             if let Some(f) = frame.filter(|f| tops.last().is_none_or(|t| t.1 != f.top)) {
-                tops.push((ms, f.top));
+                tops.push((ms(), f.top));
+            }
+            if start.elapsed() >= STANDS + STEP * steps.len() as u32 {
+                if let Some(at) = way.next() {
+                    steps.push((ms(), at));
+                    move_to(middle.0, at);
+                }
             }
         }
-        // (The first one is where it stood.)
-        let moves = tops.get(1).expect("it moves").0;
-        println!("\n{what}: the list's top, by the milliseconds since it was first seen to move, {moves:.0} ms after the pointer was there; the screen ends at {}", screen.bottom);
+        // It comes for the pointer's last step, which is at the screen's edge, and goes for its first, which is far from the Dock.
+        let (first, last) = (steps[0].0, steps[steps.len() - 1].0);
+        let calls = if what == "coming" { last } else { first };
+        println!("\n{what}: the pointer set out at {first:.0} ms and was there at {last:.0}; the screen ends at {}; {looks} looks in {:.0} ms", screen.bottom, start.elapsed().as_secs_f64() * 1e3);
+        // (The first top is where it stood.)
+        let Some(&(moves, _)) = tops.get(1) else {
+            println!("  it didn't move: its top stays at {tops:?}; it said something at {said:?} ms");
+            still.push(what);
+            continue;
+        };
+        println!("  first seen to move {:.0} ms after the step it {} for; from then on, the list's top by the milliseconds:", moves - calls, if what == "coming" { "comes" } else { "goes" });
         println!("  {}", tops.iter().map(|(ms, top)| format!("{:.0}: {top}", ms - moves)).collect::<Vec<_>>().join(", "));
-        println!("  it said something at {:?}", said.iter().map(|ms| (ms - moves).round()).collect::<Vec<_>>());
+        println!("  it said something at {:?}, by the same clock", said.iter().map(|ms| (ms - moves).round()).collect::<Vec<_>>());
     }
+    assert!(still.is_empty(), "the Dock didn't move: {still:?}");
 }
 
 #[test]

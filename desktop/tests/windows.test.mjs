@@ -15,6 +15,14 @@ test('no window is destroyed but by take_down', () => {
   assert.deepEqual(direct, ['take_down.rs']);
 });
 
+test('no window goes sooner than take_down lets it, also when it is asked for again on its way out', () => {
+  const ways = [...readFileSync(join(source, 'take_down.rs'), 'utf8').matchAll(/\bpub(?:\([^)]*\))? fn (\w+)/g)].map(way => way[1]);
+  assert.deepEqual(ways, ['take_down']);
+  const open = readFileSync(join(source, 'panel.rs'), 'utf8').match(/\npub fn open\(.*?\n\}/s)?.[0] ?? '';
+  assert.match(open, /\.stays\(\)/);
+  assert.doesNotMatch(open, /take_down::/, 'the next window opens when the old one is gone');
+});
+
 test('the settings window never closes by itself', () => {
   const panel = readFileSync(join(source, 'panel.rs'), 'utf8');
   const asked = panel.match(/WindowEvent::CloseRequested \{ api, \.\. \} = event \{(.*?)\n {8}\}/s)?.[1] ?? '';
@@ -34,10 +42,17 @@ test('the app opened again, or clicked in the Dock, opens the settings window', 
   assert.match(readFileSync(join(source, 'lib.rs'), 'utf8'), /RunEvent::Reopen \{ \.\. \} => panel::open\(app\),/);
 });
 
+// tao gives the app the policy it was told before it runs, or else makes it a regular one, and only then comes `setup`.
+test('the app is told to be a menu bar app before it runs, so the Dock never shows it at the start', () => {
+  assert.match(readFileSync(join(source, 'lib.rs'), 'utf8'), /\.build\(context\)\s*\.expect\("[^"]*"\);\s*#\[cfg\(target_os = "macos"\)\]\s*let app = macos::front::start\(app\);\s*app\.run\(/);
+  const start = readFileSync(join(source, 'macos/front.rs'), 'utf8').match(/\npub fn start\(.*?\n\}/s)?.[0] ?? '';
+  assert.match(start, /app\.set_activation_policy\(ActivationPolicy::Accessory\);/);
+});
+
 test('only the settings window makes the app a regular one, and says so when it goes', () => {
   const uses = what => files.filter(file => readFileSync(join(source, file), 'utf8').includes(what)).map(file => file.replaceAll('\\', '/')).sort();
   assert.deepEqual(uses('setActivationPolicy('), ['macos/front.rs']);
-  assert.deepEqual(uses('set_activation_policy('), []);
+  assert.deepEqual(uses('set_activation_policy('), ['macos/front.rs']);
   assert.deepEqual(uses('front::settings_opening('), ['panel.rs']);
   assert.deepEqual(uses('front::settings_closed('), ['panel.rs']);
 });

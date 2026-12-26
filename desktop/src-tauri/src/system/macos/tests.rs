@@ -284,14 +284,19 @@ fn real_windows_of_an_app_are_never_made_one() {
 }
 
 #[test]
-fn a_dialog_over_a_window_in_parts_stays_a_window_in_front_of_it() {
+fn a_dialog_over_a_window_in_parts_stays_a_window_and_the_one_in_front_only_before_all_parts() {
     let mut list = browser_space();
     // Its own one, between the toolbar and the page in the list, and another app's in front.
     list.insert(6, browsers(710, xywh(500, 200, 400, 300)));
     list.insert(2, entry(711, NOTES, 0, 1.0, xywh(100, 300, 300, 200), "Notes", "Notes"));
     let s = of_browser(&list, &mut Held::default());
     assert_eq!(s.windows.iter().map(|w| (w.id, w.z)).collect::<Vec<_>>(), [(711, 3), (710, 2), (706, 1)]);
-    assert_eq!((&s.fullscreen[..], s.foreground), (&["display:1".to_string()][..], Some(710)));
+    // A part of it is in front, so its page is.
+    assert_eq!((&s.fullscreen[..], s.foreground), (&["display:1".to_string()][..], Some(706)));
+    let mut list = browser_space();
+    list.insert(4, browsers(710, xywh(500, 200, 400, 300)));
+    let s = of_browser(&list, &mut Held::default());
+    assert_eq!((s.windows.iter().map(|w| w.id).collect::<Vec<_>>(), s.foreground), (vec![710, 706], Some(710)));
 }
 
 #[test]

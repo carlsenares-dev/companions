@@ -11,10 +11,12 @@ use serde_json::json;
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{any_fine, apply, page_gone, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State, HALVES_CANVAS};
+use super::{
+    any_fine, apply, page_gone, platform, start_tracker, Halves, HostEvent, Look, Overlay, Overlays, Pointer, Shared, State, HALVES_CANVAS,
+};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
-use crate::system::{self, Monitor, Snapshot, World};
+use crate::system::{self, AppWindow, Monitor, Snapshot, World};
 
 /// The page that runs the runtime in every overlay (staged into dist/ by scripts/stage.mjs).
 const PAGE: &str = "app/overlay.html";
@@ -338,12 +340,14 @@ pub(super) fn on_snapshot(shared: &Arc<Shared>, app: &AppHandle, snapshot: Snaps
         let changed = !monitors.is_empty() && !same_monitors(&st.monitors, &monitors);
         let rebuild_now = changed && !st.rebuild;
         st.rebuild |= changed;
+        let dragged = dragged(&mut st, &snapshot);
+        let at = snapshot.seen.0.map_or(0.0, |seen| seen.saturating_duration_since(shared.started).as_secs_f64() * 1000.0);
         for o in st.overlays.iter_mut() {
             if o.events.is_some() {
                 let world = world_for(o, &snapshot);
                 if world.is_some() && world != o.world {
                     if let Some(w) = &world {
-                        o.send(HostEvent::World { world: w.clone() });
+                        o.send(HostEvent::World { world: w.clone(), look: dragged.map(|(id, bounds)| look_at(o, id, bounds, at)) });
                         if shared.logging() {
                             shared.log(json!({ "kind": "world", "overlay": o.label, "world": w }));
                         }
@@ -389,6 +393,89 @@ pub(super) fn world_for(o: &Overlay, snapshot: &Snapshot) -> Option<World> {
     world.viewport.height = f64::from(o.area.height()) / s;
     world.floor.y = world.floor.y.min(world.viewport.height);
     Some(world)
+}
+
+// ---------- the window in the person's hand ----------
+
+/// How far beside the pointer's way a window may be that goes along with it, in logical pixels: the pointer goes a few on its own first.
+const ALONG: f64 = 8.0;
+/// How long ago the pointer may have been where the window is by now.
+const BEHIND: Duration = Duration::from_millis(100);
+
+/// A press that is down. It drags the window in front when that goes the way the pointer went since. Any other one that moves meanwhile is
+/// moved by its program or by the system: a window in the back, one that is put into a half of the screen, a Dock.
+pub(super) struct Drag {
+    /// What was on screen when it began.
+    before: Option<Arc<Snapshot>>,
+    from: (f64, f64),
+    /// The pointer's way, the newest last: no more of it than a window can be behind.
+    way: VecDeque<(Instant, (f64, f64))>,
+}
+
+impl Drag {
+    fn new(p: Pointer, before: Option<Arc<Snapshot>>, now: Instant) -> Drag {
+        let from = (f64::from(p.x), f64::from(p.y));
+        Drag { before, from, way: VecDeque::from([(now, from)]) }
+    }
+
+    fn goes(&mut self, p: Pointer, now: Instant) {
+        self.way.push_back((now, (f64::from(p.x), f64::from(p.y))));
+        // (The last one before that stays: from there the pointer came.)
+        while self.way.get(1).is_some_and(|(at, _)| now.saturating_duration_since(*at) > BEHIND) {
+            self.way.pop_front();
+        }
+    }
+
+    /// The window it drags in `snapshot`, if it does. One that has another size than before isn't dragged any more, but resized, zoomed or
+    /// put somewhere by the system.
+    fn window<'a>(&self, snapshot: &'a Snapshot, along: f64) -> Option<&'a AppWindow> {
+        let front = snapshot.foreground?;
+        let is = snapshot.windows.iter().find(|w| w.id == front)?;
+        let was = self.before.as_ref()?.windows.iter().find(|w| w.id == front)?;
+        if (is.bounds.width(), is.bounds.height()) != (was.bounds.width(), was.bounds.height()) {
+            return None;
+        }
+        // Where the pointer was when the window was there.
+        let moved = (f64::from(is.bounds.left - was.bounds.left), f64::from(is.bounds.top - was.bounds.top));
+        let there = (self.from.0 + moved.0, self.from.1 + moved.1);
+        let on = |a: (f64, f64), b: (f64, f64)| beside(there, a, b) <= along;
+        let points = || self.way.iter().map(|(_, at)| *at);
+        (points().any(|at| on(at, at)) || points().zip(points().skip(1)).any(|(a, b)| on(a, b))).then_some(is)
+    }
+}
+
+/// How far a point is from the straight way between two others.
+fn beside(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let long = dx * dx + dy * dy;
+    let part = if long > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / long).clamp(0.0, 1.0) } else { 0.0 };
+    (p.0 - a.0 - part * dx).hypot(p.1 - a.1 - part * dy)
+}
+
+/// The tracker saw where the pointer is, and whether a button is down.
+pub(super) fn pointer_went(st: &mut State, p: Pointer, now: Instant) {
+    if !p.pressed() {
+        st.drag = None;
+    } else if let Some(drag) = st.drag.as_mut() {
+        drag.goes(p, now);
+    } else {
+        st.drag = Some(Drag::new(p, st.snapshot.clone(), now));
+    }
+}
+
+/// The window a person drags just now, and where it is in `snapshot`.
+fn dragged(st: &mut State, snapshot: &Snapshot) -> Option<(u64, Rect)> {
+    let drag = st.drag.as_mut()?;
+    // (The tracker looked a moment before the windows were read: one that keeps up with the pointer is further on than that already.)
+    drag.goes(platform::pointer().filter(|p| p.pressed())?, Instant::now());
+    let scale = snapshot.monitors.iter().map(|m| m.scale).filter(|s| s.is_finite()).fold(1.0, f64::max);
+    drag.window(snapshot, ALONG * scale).map(|w| (w.id, w.bounds))
+}
+
+/// That window as the page of an overlay hears of it.
+fn look_at(o: &Overlay, id: u64, bounds: Rect, at: f64) -> Look {
+    let (x, y) = o.to_page(bounds.left, bounds.top);
+    Look { id: system::window_key(id), at, x, y, w: f64::from(bounds.width()) / o.unit(), h: f64::from(bounds.height()) / o.unit() }
 }
 
 // ---------- staying on top ----------
@@ -535,7 +622,115 @@ mod tests {
             over: Vec::new(),
             widgets: Vec::new(),
             desktops: Vec::new(),
+            seen: system::Seen::default(),
         }
+    }
+
+    /// A press at (900, 310), on the title bar of the window in front, with another window behind it; then the pointer every 8 ms.
+    struct Hand {
+        drag: Drag,
+        now: Instant,
+    }
+    const TITLE: (i32, i32) = (900, 310);
+
+    impl Hand {
+        fn new() -> Hand {
+            let now = Instant::now();
+            Hand { drag: Drag::new(Hand::at(TITLE), Some(Arc::new(two((0, 0), (0, 0)))), now), now }
+        }
+        fn at((x, y): (i32, i32)) -> Pointer {
+            Pointer { x, y, buttons: 1 }
+        }
+        /// The pointer goes to these places, so far from where it pressed.
+        fn goes(&mut self, way: &[(i32, i32)]) -> &mut Hand {
+            for (x, y) in way {
+                self.now += Duration::from_millis(8);
+                self.drag.goes(Hand::at((TITLE.0 + x, TITLE.1 + y)), self.now);
+            }
+            self
+        }
+        fn drags(&self, snapshot: &Snapshot) -> Option<u64> {
+            self.drag.window(snapshot, ALONG).map(|w| w.id)
+        }
+    }
+
+    /// Two windows, so far from where they were: 7 in front, 8 behind it.
+    fn two(front: (i32, i32), back: (i32, i32)) -> Snapshot {
+        let win = |id: u64, z: u32, (x, y): (i32, i32)| AppWindow {
+            id,
+            pid: id as u32,
+            owner: "a.exe".into(),
+            class: "A".into(),
+            bounds: Rect::new(800 + x, 300 + y, 1200 + x, 700 + y),
+            z,
+        };
+        Snapshot { windows: vec![win(7, 2, front), win(8, 1, back)], foreground: Some(7), ..laptop() }
+    }
+
+    #[test]
+    fn the_window_in_front_that_goes_the_way_of_the_pointer_is_dragged() {
+        let mut hand = Hand::new();
+        // Quickly to the right and back again: where the pointer is, where it was a moment ago, and between two looks at it.
+        hand.goes(&[(20, 0), (44, 2), (68, 4), (92, 4), (70, 4), (48, 4)]);
+        for at in [(48, 4), (70, 4), (92, 4), (80, 4), (32, 1), (44, 9)] {
+            assert_eq!(hand.drags(&two(at, (0, 0))), Some(7), "{at:?}");
+        }
+        // Not where the pointer never was.
+        for at in [(120, 4), (60, 30), (-20, 0), (70, -200)] {
+            assert_eq!(hand.drags(&two(at, (0, 0))), None, "{at:?}");
+        }
+    }
+
+    #[test]
+    fn a_window_that_moves_by_itself_while_a_button_is_down_is_not_dragged() {
+        // The pointer rests, or goes on its own: a program moves its window, the system puts it into a half.
+        let mut hand = Hand::new();
+        hand.goes(&[(1, 0), (1, 1)]);
+        assert_eq!(hand.drags(&two((60, 0), (0, 0))), None);
+        assert_eq!(hand.drags(&two((-300, 0), (0, 0))), None);
+        // One behind the window in front that goes the pointer's way, and nothing in front at all.
+        let way: Vec<(i32, i32)> = (1..=20).map(|n| (3 * n, 0)).collect();
+        hand.goes(&way);
+        assert_eq!(hand.drags(&two((0, 0), (60, 0))), None);
+        let nothing = Snapshot { foreground: None, ..two((60, 0), (0, 0)) };
+        assert_eq!(hand.drags(&nothing), None);
+        // One that wasn't there when the button went down.
+        let mut new = two((60, 0), (0, 0));
+        new.windows[0].id = 9;
+        new.foreground = Some(9);
+        assert_eq!(hand.drags(&new), None);
+    }
+
+    #[test]
+    fn a_window_of_another_size_is_not_dragged_any_more_and_one_far_behind_the_pointer_neither() {
+        let mut hand = Hand::new();
+        hand.goes(&[(30, 0), (60, 0)]);
+        let mut half = two((60, 0), (0, 0));
+        half.windows[0].bounds.bottom += 40;
+        assert_eq!(hand.drags(&half), None, "higher, and as wide as before");
+        // The pointer went on: the window stayed where it was a while ago.
+        let way: Vec<(i32, i32)> = (1..=20).map(|n| (60 + 20 * n, 0)).collect();
+        hand.goes(&way);
+        assert_eq!(hand.drags(&two((60, 0), (0, 0))), None);
+        assert_eq!(hand.drags(&two((440, 0), (0, 0))), Some(7));
+    }
+
+    #[test]
+    fn a_page_hears_where_the_dragged_window_really_is_and_when() {
+        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
+        let bounds = Rect::new(-250, 500, 750, 1500);
+        // Beside its monitor, too, and as high as it is.
+        let look = |x, y, w, h| Look { id: "win:7".into(), at: 1234.5, x, y, w, h };
+        assert_eq!(look_at(&o, 7, bounds, 1234.5), look(-200.0, 400.0, 800.0, 800.0));
+        o.device_pixels = true;
+        assert_eq!(look_at(&o, 7, bounds, 1234.5), look(-250.0, 500.0, 1000.0, 1000.0));
+    }
+
+    #[test]
+    fn when_a_snapshot_was_taken_is_no_change() {
+        let now = Snapshot { seen: system::Seen::now(), ..laptop() };
+        assert!(now.seen.0.is_some());
+        assert_eq!(now, laptop());
     }
 
     #[test]

@@ -211,9 +211,6 @@ pub fn run() {
             macos::desktop_pictures::ask_desktop_pictures,
         ])
         .setup(move |app| {
-            // macOS: a menu bar app, until the settings window opens.
-            #[cfg(target_os = "macos")]
-            macos::front::start();
             let handle = app.handle();
             let dir = config_dir(handle);
             // Before everything that can fail: a version that didn't start properly lately looks for an
@@ -279,6 +276,8 @@ pub fn run() {
         })
         .build(context)
         .expect("Companions could not start");
+    #[cfg(target_os = "macos")]
+    let app = macos::front::start(app);
     app.run(|app, event| match event {
         // Only Quit ends the app: not the settings window closing, nor the overlays being
         // rebuilt for new monitors (for a moment there may be no window at all).
