@@ -1,4 +1,4 @@
-// new-frame: 104 checks, on the preview
+// new-frame: 106 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -219,6 +219,25 @@ await part('the side bar', async () => {
   me.runtime.setOptions({ companions: [] }); await me.click('everyone'); await pause(60);
   check('with nobody on the screen it says so, and the page is there', me.one('.them').textContent, me.one('.them').textContent === STRINGS['frame.nobody'] && me.head() === STRINGS.everyone && !!me.one('.stage'));
   me.runtime.setOptions({ companions: ['bit'] }); await pause(40);
+});
+
+await part('the pictures beside the names', async () => {
+  const { all } = me.runtime.inspect, high = id => all[id].design.body.art?.length ?? 0, drawn = Object.keys(all).filter(high).sort((a, b) => high(a) - high(b)), them = ['clawd', 'bit', drawn[0], drawn.at(-1), drawn.at(-2)].filter((id, i, list) => list.indexOf(id) === i);
+  me.runtime.setOptions({ companions: them }); await me.click('everyone'); await pause(80);
+  // How far the middle of what is drawn is from the middle of the name, in points; null until it's drawn.
+  const off = id => {
+    const row = me.on(`roster:${id}`), canvas = row.querySelector('canvas'), { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height), at = canvas.getBoundingClientRect(), name = row.querySelector('.name').getBoundingClientRect();
+    const rows = Array.from({ length: height }, (_, y) => y).filter(y => { for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]) return true; return false; });
+    return rows.length ? at.top + (rows[0] + rows.at(-1) + 1) / 2 * at.height / height - (name.top + name.height / 2) : null;
+  };
+  for (const [says, density] of [['', 'comfortable'], [', in a compact list, too', 'compact']]) {
+    me.runtime.setPreference('panel.density', density); me.panel.refresh(); await pause(80);
+    for (const id of them) me.on(`roster:${id}`).scrollIntoView({ block: 'nearest' });
+    await until(() => them.every(id => off(id) !== null), 'the pictures are drawn');
+    const far = them.map(id => `${id} ${off(id).toFixed(1)}`), place = me.one('.them');
+    check(`stand in the middle, low and tall ones${says}, and the list has nothing to scroll for it`, [far, place.scrollHeight - place.clientHeight], them.length > 3 && them.every(id => Math.abs(off(id)) <= 2) && place.scrollHeight <= place.clientHeight);
+  }
+  me.runtime.setPreference('panel.density', 'comfortable'); me.runtime.setOptions({ companions: ['bit'] }); me.panel.refresh(); await pause(40);
 });
 
 await part('hiding everyone', async () => {
