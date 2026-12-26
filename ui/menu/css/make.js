@@ -45,8 +45,7 @@ export default `
 & .small-print { margin-top: var(--space-4); color: var(--ink-3); }
 & .naming { width: 100%; margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); border: 0; text-align: center; }
 & .gone { align-items: stretch; gap: var(--space-1); text-align: center; }
-& .gone > .btn { align-self: center; justify-content: center; max-width: 100%; padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
-& .gone > .btn.undo { min-width: min(72px, 100%); }
+& .gone > .btn.undo { align-self: center; justify-content: center; min-width: 72px; max-width: 100%; padding-inline: var(--space-1); }
 & .gone .sign .pic { opacity: var(--off-pale); }
 
 /* ---------- which app: ../../app-list.js and ../../app-icons.js fill this page themselves ---------- */
@@ -86,8 +85,6 @@ export default `
 
 /* a smaller window */
 @container menu (width < 900px) {
-  /* (“Undo” is one of the long words in some languages: on a small tile it goes without its arrow) */
-  & .gone > .btn.undo > .ic { display: none; }
   & .star { gap: var(--space-5); min-height: 132px; }
   & .becomes { gap: var(--space-2); }
   & .five { gap: var(--space-2); }

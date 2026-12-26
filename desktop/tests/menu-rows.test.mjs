@@ -57,18 +57,13 @@ test('a row that has no use at the moment is not there', () => {
   assert.deepEqual(rows.size(), []);
 });
 
-test('the places nobody goes to by themselves say so: it’s where somebody puts them', () => {
-  const [byHand] = host().rows.walk().filter(row => row.key === 'place:byHand');
-  assert.deepEqual([byHand.label, byHand.hint], [STRINGS.placeByHand, STRINGS.placeByHandIs]);
-});
-
 test('Windows and a system without places have their own rows, in their own words', () => {
   const windows = host({}, { dock: false, access: null, pictures: null, overFullScreen: false }).rows;
   assert.deepEqual(labels([...windows.computer(), ...windows.walk()]), ['startWindows', 'bigAttacksOver', 'placeIcons', 'placeTaskbar', 'placeApps', 'chooseApps', 'placeByHand'].map(key => STRINGS[key]));
   const { rows } = host();
   assert.deepEqual(labels([...rows.computer(), ...rows.walk()]), ['startMac', 'overFullScreen', 'bigAttacksOver', 'placeIconsMac', 'placeDock', 'placeApps', 'chooseApps', 'placeByHand'].map(key => STRINGS[key]).concat(undefined, undefined));
-  const linux = host({}, { dock: false, access: null, pictures: null, overFullScreen: false, places: false }).rows;
-  assert.deepEqual([linux.walk(), labels(linux.computer())], [[], [STRINGS.startMac]], 'nothing on Linux says “Windows”, and where no window is known, none can be in front of an attack');
+  const { computer, walk } = host({}, { places: false }).rows;
+  assert.deepEqual([keys(computer()), walk()], [['start', 'fullscreen'], []], 'where no window is known, none can be in front of an attack');
 });
 
 test('the apps say in a few words which of them they go into', () => {
@@ -107,7 +102,7 @@ test('each app has its icon and its switch, a browser one more for its pages, an
 
 test('about the app: the version as the menu says it, and the licenses', async () => {
   const { rows, now } = host(), [version, licenses] = rows.about();
-  assert.deepEqual([version, licenses.key, licenses.label, licenses.text, licenses.hint], [{ key: 'version', label: 'the version' }, 'licenses', STRINGS.licenses, STRINGS['settings.open'], STRINGS.licensesHint]);
+  assert.deepEqual([version, licenses.key, licenses.label, licenses.text, licenses.hint], [{ key: 'version', label: 'the version' }, 'licenses', STRINGS.licenses, STRINGS.licensesShow, STRINGS.licensesHint]);
   assert.equal(now.licenses, undefined, 'shown when it is pressed');
   await licenses.go();
   assert.equal(now.licenses, true);

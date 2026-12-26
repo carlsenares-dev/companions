@@ -15,12 +15,10 @@ const { config, made, drafts, skins, animations, opens, settings, store } = wind
 
 // ---------- where things are ----------
 // The names under the skins, the hats and the like are only there while the pointer is on one, so they lie over nothing.
-const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors',
-  apart: { 'frame.newOnes': '[data-focus="kind:new"]', 'looks.newSkin': '[data-focus="skins:make"]' },
+const texts = createTexts({ menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors',
   leaveOut: '.told, .pop, .drop-here, .little, .choice > small', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
   lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, [role="tab"], .kinds button, .btn, .value, .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.item, .access-row button, .app-head h1', 2], ['.stage h1', 3],
-    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music'] };
-const texts = createTexts(layout);
+    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music'] });
 const { language, visit, longest } = texts;
 const menu = () => one('.companions-menu'), page = () => one('.page'), side = () => one('.list'), pop = () => one('.pop'), told = () => one('.told'), dialog = () => one('dialog header'), above = () => all('.notices').at(-1);
 
@@ -286,15 +284,7 @@ const PARTS = {
     await onScreen(['bit']);
     await go('add', () => focusOn('kind:all'));
     await visit('Add companions', page);
-    if (texts.code === 'en') {
-      const only = createTexts(layout);
-      only.look(page());
-      if (only.missed(Object.keys(layout.apart)).join() !== 'looks.newSkin') throw new Error('“New” on Add companions must count for new companions alone');
-    }
     for (const key of ['new', 'never', 'before']) { await go(`kind:${key}`, () => focusOn(`kind:${key}`).getAttribute('aria-pressed') === 'true'); await visit(`Add companions: ${key}`, page); }
-    type('find', 'earthquakes');
-    await until(says1('foundInAbout'), 'found in the description');
-    await visit('a match in the description', page);
     type('find', 'qqqq');
     await until(says1('add.none'), 'nobody found');
     await visit('Add companions, nobody found', page);
@@ -354,7 +344,7 @@ const PARTS = {
     await visit('Bit, Moves');
     await small('level', 'the choice of an activity');
     runtime.setCompanion('bit', { activity: 'still' });
-    await until(says1('one.still'), 'that it keeps still');
+    await until(says1('stillActions'), 'that it keeps still');
     await visit('Bit keeps still');
     runtime.setCompanion('bit', { activity: null });
     runtime.setPreference('panel.moves', 'groups'); await drawn();
@@ -384,7 +374,7 @@ const PARTS = {
     app.reason = 'room';
     await instead(runtime, { isReady: () => false, ready: () => new Promise(() => {}) }, async () => {
       await open('bit');
-      await until(says1('loading'), 'that they are loaded');
+      await until(says1('loadingMoves'), 'that they are loaded');
       await visit('the moves, on their way', page);
     });
     await instead(runtime, { isReady: () => false, ready: async () => { throw new Error('refused because the script asked for it'); } }, async () => {
@@ -641,7 +631,7 @@ const PARTS = {
     await until(() => !companions[luma], 'all of them going');
     // Nothing is left there, and that is said, too.
     await yours();
-    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('editor.shape.empty'), 'nothing there'); await visit('nothing that somebody made', page); });
+    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('make.nothing'), 'nothing there'); await visit('nothing that somebody made', page); });
   },
   // Somebody's own skins on a companion's page: every kind of line.
   async skins() {

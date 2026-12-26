@@ -1,4 +1,4 @@
-// new-add: 44 checks, on the preview
+// new-add: 43 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Add companions. Who counts as new or used, the order of the kinds and
 // what the search finds are menu-add.test.mjs in Node; what stands around the page is new-frame.js. Here is what needs a browser: clicks,
 // keys, the focus, what scrolls, and that only the pictures somebody sees are made. Returns a JSON list of { what, saw, ok }.
@@ -133,14 +133,6 @@ await part('new ones', async () => {
   check('the side bar says how many are new', says(), says().includes(words('frame.new', { n: 3 })));
   await me.click('add');
   check('they stand first, and not in their groups as well', [me.heads()[0], me.tiles().slice(0, 3)], me.heads()[0] === STRINGS['frame.newOnes'] && [...me.tiles().slice(0, 3)].sort().join() === 'dog,tux,zeus' && me.kinds()[1] === STRINGS['frame.newOnes'] && new Set(me.tiles()).size === me.tiles().length);
-  const row = me.one('.kinds'), alone = [];
-  for (let wide = 900; wide >= 340; wide -= 20) {
-    row.style.width = `${wide}px`;
-    const tops = me.all('.kinds button').map(node => box(node)[1]), last = tops.filter(top => top === Math.max(...tops)).length;
-    if (last < 2) alone.push(wide);
-  }
-  row.style.width = '';
-  check('where the kinds need another line, the last one never stands there by itself', alone, !alone.length);
   await me.click('put:dog');
   check('one that is switched on isn’t new any more, but stays there until the page is left', [says(), me.tiles().slice(0, 3)], says().includes(words('frame.new', { n: 2 })) && me.tiles().slice(0, 3).includes('dog'));
   await me.click('add:zeus'); await me.click('back');

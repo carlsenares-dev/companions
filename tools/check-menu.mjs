@@ -51,7 +51,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   nav: { file: '/tools/webkit/menu-nav.js', old: 82 },
   steps: { file: '/tools/webkit/menu-steps.js', old: 14 },
   work: { file: '/tools/webkit/menu-work.js', old: 18 },
-  colors: { file: '/tools/webkit/menu-colors.js', old: 48, new: 48 },
+  colors: { file: '/tools/webkit/menu-colors.js', old: 46, new: 46 },
   lost: { file: '/tools/webkit/menu-lost.js', old: 6, page: IN_ENGLISH },
   made: { file: '/tools/webkit/menu-made.js', old: 74, new: 71, page: IN_ENGLISH },
   drawing: { file: '/tools/webkit/menu-drawing.js', old: 81, new: 75, page: IN_ENGLISH },

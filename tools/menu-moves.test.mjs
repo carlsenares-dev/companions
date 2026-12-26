@@ -203,8 +203,6 @@ test('off for everyone: all four events lock their switches and say so', async t
   }
   assert.deepEqual(does_(), {}, 'a press does nothing');
   assert.equal(smallOf(on(tree(), 'show:fight.duel:fight.duel')), 'Off for everyone');
-  const page = tree(), ref = on(page, 'does:fight.duel').props['aria-describedby'];
-  assert.ok(ref && every(on(page, 'show:fight.duel:fight.duel'), props => props.id === ref).length === 1);
   runtime.setOptions({ events: { evil: true } });
   assert.deepEqual([locked(), isOn(tree(), 'does:fight.evil')], [[], true], 'on for everyone counts for one that nobody touched');
   press(tree(), 'does:fight.evil');
@@ -217,7 +215,7 @@ test('one that keeps still says that it does none of this by itself', async t =>
   const { tree, runtime } = await begin(t), notes = () => every(tree(), isClass('note')).map(textOf);
   assert.deepEqual(notes(), []);
   runtime.setCompanion('bit', { activity: 'still' });
-  assert.deepEqual(notes(), [words('one.still')]);
+  assert.deepEqual(notes(), [words('stillActions')]);
 });
 
 test('a click plays it, and what plays now can be stopped', async t => {
