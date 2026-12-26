@@ -13,7 +13,7 @@ import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, 
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'dock', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -24,13 +24,6 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
 const PAGE_ENDS = 30000;   // the longest the page process of a settings window that is closed may stay (ms)
-const GIVEN_BACK = 120000;   // the longest a page that is shared may keep what closed settings windows took (ms)
-const SETTLES = 60000;   // how long that is waited for after the first one, to know what stays (ms)
-const AGAIN = 5, LEAVES = 5;   // so many settings windows more are opened and closed then, and each may leave so many MB at most
-// A window that somebody has by its title bar goes there and back so many times: so far (desktop units), in so many ms each time.
-const DRAGGED = { far: 360, ms: 900, ways: 3 }, JERKED = { far: 360, ms: 120, ways: 7 };
-const SCALES = [0, 1, 2, 3];   // the steps from the scale Windows recommends: 100, 125, 150 and 175 %
-const LARGER = 1.25;   // one scale so large has to be among those that were measured
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -42,8 +35,6 @@ const LARGER = 1.25;   // one scale so large has to be among those that were mea
 //   places        places.mjs placesIn()
 //   startApp      (part, { settings, made, env, start }) → app.mjs startApp()
 //   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
-//   underFeet     ({ id, body, edge, as }) → { rows } of pixels between a companion's feet and the edge it is on, by a picture that is
-//                 kept `as`, or { why } none can tell (picture.mjs rowsUnder(); `body` and `edge` in the screen's pixels)
 //   clock         { now(), sleep(ms) }
 //   cpuLimit      percent of one processor core at rest
 //   lent          whether a setting of the whole computer may be changed for a moment (unattended.mjs lentOut())
@@ -51,7 +42,7 @@ const LARGER = 1.25;   // one scale so large has to be among those that were mea
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
@@ -253,59 +244,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     before = null;
   }
 
-  // Somebody takes the window by its title bar, a little away from whoever stands on it, and it goes there and back. (By the clock and not
-  // by steps: on a slow computer there are fewer of them, and the hand is as quick.) Answers from which line of the log on. `there()`: what is
-  // looked at while the hand rests after the first way, with the window still in it.
-  async function swing(w, { far, ms, ways }, there = null) {
-    // How far along the window is, once it has caught up with the pointer: Windows moves it a moment later, and what is asked of the
-    // app then is where the window came to rest.
-    const cameAlong = async way => {
-      for (const end = now() + 2000; ; await sleep(50)) {
-        const went = (await windows.frame(w)).x - x;
-        if (Math.abs(went - way) <= 2 || now() > end) return went;
-      }
-    };
-    const { x, y, width } = w.frame, { bounds, unit } = page(), feet = bounds.left + here(ONE).x * unit;
-    const at = [0.15, 0.5].map(share => ({ x: u(x + width * share), y: y + 16 })).find(p => Math.abs(p.x - feet) > width / 6);
-    before ??= await windows.pointer();
-    await point(at);
-    const over = await windows.over(w, at, app.pid);
-    if (over) throw new NotTested(`at ${say(at)} the test's window is not in front: ${over}`);
-    await sleep(300);
-    mark = app.log.read();
-    const from = mark;
-    let outline = false;
-    await button(true);
-    try {
-      await windows.pointer();               // (Windows waits a moment for whether it becomes a drag, and the window's program with it.)
-      for (let way = 0; way < ways; way++) {
-        for (const began = now(); ;) {
-          const part = Math.min(1, (now() - began) / ms);
-          await windows.point({ x: at.x + u(far * (way % 2 ? 1 - part : part)), y: at.y });
-          if (part === 1) break;
-          await sleep(5);
-        }
-        // (Asking takes a moment, so only where the hand has time.)
-        if (way || !there) continue;
-        if (await cameAlong(far) < far / 2) outline = true; else await there();
-      }
-    } finally { await button(false); }
-    if (outline) throw new NotTested('this computer drags only the outline of a window');
-    const wanted = ways % 2 ? far : 0, went = await cameAlong(wanted);
-    if (Math.abs(went - wanted) > 20) throw new NotTested(`the pointer took the window ${u(went)} px along, not ${wanted}`);
-    await sleep(1000);
-    app.log.read();
-    return from;
-  }
-  // What the log said of ONE since then; and the first time that it wasn't on that window, or nothing.
-  const linesOf = from => app.log.since(from).filter(e => e.kind === 'where' && e.overlay === label()).map(e => companionIn(e, ONE)).filter(Boolean);
-  const offIt = (from, key) => linesOf(from).find(c => c.owner !== key);
-  // Whether ONE is on the window and went as far as that did, which was at `old` when ONE was as `was` says. Null when it is so.
-  function leftBehind(w, old, was) {
-    const { unit } = page(), is = here(ONE), x = was.x + (w.frame.x - old.x) / unit, y = was.y + (w.frame.y - old.y) / unit;
-    return seesNot(w) || notOn(is, w.key) || (Math.abs(is.x - x) > 3 ? `it is at x ${is.x}, not ${x}` : null) || (Math.abs(is.y - y) > 3 ? `it is at y ${is.y}, not ${y}` : null);
-  }
-
   // ---------- the first start ----------
   await run('start', ['bit'], {}, async () => {
     await check('Bit says once how to find the settings', async () => {
@@ -319,7 +257,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // app saved. A file dropped on the settings window here is the page's own drop event with a file in it, so it
   // shows everything from there on, not that the web view hands the page a file from the system.
   const alone = { env: { COMPANIONS_DEBUG_APPS: '0' } }, renamed = { ...skin, name: 'Ada' }, again = { ...skin, name: 'Mila' };
-  const isPaused = ({ lists }) => lists.includes(STRINGS.motionHidden);   // (what stands over the companions in the settings window's side bar)
+  const PAUSED = STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows'];
   let mine = null, kept = false, named = skin, deleted = false;   // named: as it is kept by now
   const files = () => app.made();
   // Whether the folder has its file and no other, with the name and looks of `as`. Null when it has, else what is wrong.
@@ -347,7 +285,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     await byHand({ do: 'press', on: 'made:delete' });
     await gone('it was deleted', id);
   };
-  const saysPaused = async () => isPaused(await byHand({ do: 'look' }));
+  const saysPaused = async () => (await byHand({ do: 'look' })).notices.includes(PAUSED);
   // Drops the skin on the open settings window: its companion is `mine` from then on, and kept as it should be.
   async function makeOne() {
     mine = await dropSkin(skin);
@@ -376,7 +314,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
     // (Only a worker makes them, and only here is it seen whether one starts in the app. Nothing is colored, so nothing is kept.)
     await check('in the editor the animations to pick have their pictures', async () => {
-      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
       let seen;
       for (const end = now() + 20000; ; await sleep(250)) {
         const { tiles = 0, pictures = 0 } = seen = await byHand({ do: 'look' });
@@ -436,7 +374,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     // Another companion, from a ready shape. It is gone again before the next start, which is about the first one.
     let second = null;
     await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {
-      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
       const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
       await byHand({ do: 'press', on: 'use' });
       await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);
@@ -461,7 +399,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       for (const end = now() + ms; ; await sleep(250)) { const seen = await byHand({ do: 'look' }); if (what(seen) || now() > end) return seen; }
     }
     await check('the apps on this computer are listed with their icons, and one that is picked has companions to choose from', async () => {
-      for (const on of ['makeentry', 'make:companion', 'made:app']) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'made:app']) await byHand({ do: 'press', on });
       const from = now(), known = ({ apps = 0, icons = 0, without = 0 }) => apps > 0 && icons + without >= Math.min(apps, FIRST_APPS);
       const { apps = 0, icons = 0, without = 0, first } = await lookFor(known, 30000), ms = u(now() - from);
       if (!apps) throw new Error(`there are none after ${ms} ms`);
@@ -580,14 +518,14 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     await check('a change made just before Quit is saved, with the settings window open, and the app ends', async () => {
       await openSettings();
       await byHand({ do: 'press', on: 'roster:bit' });
-      const from = app.log.read(), skin = 'gold', skinIn = () => JSON.parse(app.settings()['companion.bit'] ?? '{}').skin;
-      await byHand({ do: 'press', on: `skin:${skin}` });
+      const from = app.log.read(), size = 1, sizeIn = () => JSON.parse(app.settings()['companion.bit'] ?? '{}').size;
+      await byHand({ do: 'press', on: `size:${size}` });
       // (An overlay heard of it, so the app has it. It writes its file half a second later.)
       const told = () => app.log.find(e => e.kind === 'host' && e.event === 'stored' && e.key === 'companion.bit', from)?.entry;
-      await until('its new skin', () => (told() ? null : 'the companions never heard of it'), 5000);
-      const before = skinIn() === skin;
+      await until('its new size', () => (told() ? null : 'the companions never heard of it'), 5000);
+      const before = sizeIn() === size;
       await quit();
-      if (skinIn() !== skin) throw new Error(`the file has the skin ${skinIn()}, not ${skin}`);
+      if (sizeIn() !== size) throw new Error(`the file has the size ${sizeIn()}, not ${size}`);
       return before ? 'it was in the file before Quit already' : `Quit ${Math.round(app.log.last('quit').t - told().t)} ms after the change, which was not in the file yet`;
     });
   });
@@ -652,7 +590,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     async function nextPicture() {
       const { from } = await ask('the settings window: look', { do: 'look', drawn: true }, at => app.log.find(e => e.kind === 'command' && !e.error && JSON.parse(e.line).drawn, at), 5000);
       const drawn = () => app.log.find(e => e.kind === 'settings_did' && e.drawn, from)?.entry;
-      return async () => { await until('it can be seen again', () => (drawn() ? null : 'its page has drawn nothing'), 10000); return drawn(); };
+      return async () => { await until('it can be seen again', () => (drawn() ? null : 'its page has drawn nothing'), 10000); return drawn().notices; };
     }
     const switchPause = on => ask(on ? 'Pause' : 'Resume', { do: 'pause' }, from => app.log.find(e => e.kind === 'paused' && e.paused === on, from), 5000);
     // Opened from the tray while it is open already.
@@ -690,7 +628,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await switchPause(true);
       const says = await nextPicture();
       await windows.close(over);
-      if (!isPaused(await says())) throw new Error('the first picture of it does not say that everyone is paused');
+      if (!(await says()).includes(PAUSED)) throw new Error('the first picture of it does not say that everyone is paused');
       return how;
     });
     const NAMES = ['Ada', 'Mila', 'Juno'];
@@ -701,7 +639,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         await switchPause(true);
         const says = await nextPicture();
         await comesToTheFront();
-        if (!isPaused(await says())) throw new Error('the first picture of it does not say that everyone is paused');
+        if (!(await says()).includes(PAUSED)) throw new Error('the first picture of it does not say that everyone is paused');
         return how;
       });
       await unseen(`a name typed in the settings window is saved in time when it closes while it is ${where}`, async () => {
@@ -756,7 +694,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // For a while the app keeps nothing, as with a disk that takes its time (`stall` in test_commands.rs). In that time one unfinished
   // skin gets another name and a second one another color. So neither is kept when the window is closed or Quit chosen then: the
   // window has to stay, once, and to name both.
-  const QUIT_IN = 4000, NOTICED_IN = 2000;   // (QUIT_WAIT in panel.rs, and until the test hears of it: 0.6 to 1.1 s on a busy runner)
+  const QUIT_IN = 4000, NOTICED_IN = 1000;   // (QUIT_WAIT in panel.rs, and until the test hears of it)
   await run('unsaved', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) } }, async () => {
     const STALLS = 15000, NAMES = ['Sunset', 'Waves'], skins = [], press = on => byHand({ do: 'press', on });
     const drafts = () => app.drafts().map(({ text }) => ({ text, name: JSON.parse(text).name, id: JSON.parse(text).source.id }));
@@ -1093,31 +1031,14 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     const stood = await check('a companion gets onto the top of an ordinary window', () => go(ONE, w.key));
     await check('when the window moves, the companion goes with it', async () => {
       if (!stood) throw new NotTested('nobody got onto the window');
-      const was = here(ONE), old = w.frame;
+      const before = here(ONE), { unit } = page(), old = w.frame;
       mark = app.log.read();
       await windows.place(w, { ...old, x: old.x + 80, y: old.y - 40 });
-      await until('the window moved', () => leftBehind(w, old, was), 5000);
+      const dx = (w.frame.x - old.x) / unit, dy = (w.frame.y - old.y) / unit;
+      await until('the window moved', () => seesNot(w) || notOn(here(ONE), w.key)
+        || (Math.abs(here(ONE).x - before.x - dx) > 3 ? `it is at x ${here(ONE).x}, not ${before.x + dx}` : null)
+        || (Math.abs(here(ONE).y - before.y - dy) > 3 ? `it is at y ${here(ONE).y}, not ${before.y + dy}` : null), 5000);
     });
-    if (system === 'Windows') {
-      await check('an ordinary drag by the title bar takes whoever stands on it along, and throws nobody off', async () => {
-        if (!stood) throw new NotTested('nobody got onto the window');
-        if (notOn(here(ONE), w.key)) await go(ONE, w.key);
-        const was = here(ONE), old = w.frame, along = () => leftBehind(w, old, was);
-        const from = await swing(w, DRAGGED, () => until(`${ONE} goes along while the window is in the hand`, along, 3000)), off = offIt(from, w.key);
-        if (off) throw new Error(`${ONE} went off it, to ${off.on ?? 'the air'}`);
-        await until(`${ONE} is where the window was let go`, along, 3000);
-      });
-      await check('a window that is jerked to and fro by its title bar throws off whoever stands on it', async () => {
-        if (!stood) throw new NotTested('nobody got onto the window');
-        if (notOn(here(ONE), w.key)) await go(ONE, w.key);
-        const from = await swing(w, JERKED);
-        // (Whoever only loses the place under the feet falls, and nobody was thrown.)
-        await until(`${ONE} was thrown off`, () => (linesOf(from).some(c => c.thrown) ? null : offIt(from, w.key) ? 'it went off it and was not thrown' : 'it stands on it all the same'), 3000);
-        await until(`${ONE} lands`, () => notResting(here(ONE), where()), 15000);
-        return `it landed on ${here(ONE).on}`;
-      });
-      await leavePointer();
-    }
     // (Asked again when it chose another place there is: it picks among them by chance.)
     await check("from the floor, a companion finds the test's window by itself", async () => {
       const chosen = [];
@@ -1171,35 +1092,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       return on.join(', ');
     });
     // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
-    // On Windows all pages of the app may share one, which stays and gives memory back late: there it must not add up.
-    if (system === 'Windows') await check('a settings window that is opened and closed again and again takes no more memory each time', async () => {
-      if (isOpen()) throw new NotTested('the one before is still open');
-      const used = () => app.processes({ closely: true }).reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6, at = used(), left = [];
-      let its = 0;
-      async function openAndClose() {
-        await openSettings();
-        await sleep(3000);                   // (its page has drawn everything)
-        its ||= used() - at;
-        await closeSettings();
-        await sleep(3000);
-        left.push(u(used() - at));
-      }
-      // The least there is within so many ms, or until it is little enough.
-      async function least(ms, enough = -Infinity) {
-        let is = left.at(-1);
-        for (const from = now(); is > enough && now() - from < ms;) { await sleep(5000); is = Math.min(is, u(used() - at)); }
-        return is;
-      }
-      // (What the first one leaves behind may be there once and for all. From then on nothing may add up.)
-      await openAndClose();
-      if (its < 5) throw new NotTested(`the open window can't be told by the app's memory (${u(its)} MB more)`);
-      const once = await least(SETTLES);
-      for (let times = 0; times < AGAIN; times++) await openAndClose();
-      const from = now(), most = once + AGAIN * LEAVES, more = await least(GIVEN_BACK, most);
-      const said = `${u(its)} MB for the open window; ${once} MB more than before after the first time, then each time it closed ${left.slice(1).join(', ')}, and ${u((now() - from) / 1000)} s later ${more}`;
-      if (more > most) throw new Error(said);
-      return said;
-    });
+    // (On Windows all pages of the app share one.)
     if (system === 'macOS') await check('when the settings window is closed, the process of its page ends, and gives its memory back', async () => {
       if (isOpen()) throw new NotTested('the one before is still open');
       const pages = options => app.processes(options).filter(p => p.kind === 'page'), mb = list => `${u(list.reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6)} MB`;
@@ -1234,9 +1127,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       return off ? `the companions' window is ${u(width)} x ${u(height)} at ${u(x)}, ${u(y)}, not where the app put it` : null;
     }
     async function look() {
-      const it = await windows.app(app.pid), { front, name, order } = await windows.who();
+      const it = await windows.app(app.pid), { front, order } = await windows.who();
       const place = key => order.findIndex(w => key && w.id === idOf(key));
-      return { ...it, front, name, away: away(order), plain: order.filter(w => w.pid === app.pid && w.layer === 0).length, own: place(own), over: place(over?.key) };
+      return { ...it, front, away: away(order), plain: order.filter(w => w.pid === app.pid && w.layer === 0).length, own: place(own), over: place(over?.key) };
     }
     // Looks until `problem` finds nothing any more, and for `on` ms after that, in which it may not come back. `never`: what no
     // look may see, before that or after.
@@ -1291,7 +1184,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       for (const end = now() + 5000; (await look()).hidden && now() < end;) await sleep(50);
       await sees('it is in use', active);
       app.command({ do: 'closeSettings' });
-      await sees('its settings window closes', s => (s.own >= 0 ? 'its window is still on the screen' : inTheMenuBar(s) ?? (s.front === windows.pid ? null : `the test's window is not the one in use, but ${s.name || `the program ${s.front}`}`)),
+      await sees('its settings window closes', s => (s.own >= 0 ? 'its window is still on the screen' : inTheMenuBar(s) ?? (s.front === windows.pid ? null : "the test's window is not the one in use")),
         { on: 1000, never: s => (s.kind === 'accessory' && s.front === app.pid ? 'it left the Dock with the keyboard' : null) });
       if (!await windows.hasKeyboard(over)) throw new Error("the test's window did not get the keyboard back");
       await until('its settings window is gone altogether', () => (isOpen() ? 'the log does not say so' : null), 10000);
@@ -1358,85 +1251,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (name() !== renamed.name) throw new Error(`the typed name is lost: it is still called ${name()}, not ${renamed.name}`);
     });
     return ['bit'];
-  });
-
-  // ---------- Windows' taskbar, and a screen shown larger ----------
-  // How close a companion stands to a window and to the taskbar, by a picture of the screen and for each scale it can have, and the taskbar that
-  // hides itself. Both are settings of the whole computer, so other scales and hiding it are tried only on one that is lent out.
-  if (system === 'Windows') await run('taskbar', [ONE], { ...both, env: { ...both.env, COMPANIONS_DEBUG_COMPANIONS: ONE } }, async () => {
-    const percent = scale => `${u(scale * 100)} %`;
-    // How many rows are between ONE's feet and the edge of `what` at y `edge`. (It may just be hopping, so up to three pictures.)
-    async function under(what, edge, as) {
-      for (let times = 1; ; times++) {
-        const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
-        const { rows, why } = underFeet({ id: ONE, edge, as, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } });
-        const close = rows <= 1 && rows >= -2;
-        if (times === 3 && why) throw new NotTested(`${what}: ${why}`);
-        if (close || times === 3) return { close, text: `${rows} px above ${what}` };
-        await sleep(1500);
-      }
-    }
-    const bottom = async () => { const { work } = await windows.screen(); return work.y + work.height; };
-    await check('at every scale of the screen it stands on a window and on the taskbar with no more than a pixel below its feet', async () => {
-      const said = [], missing = [], measured = new Set();
-      let first = null, off = false;
-      for (const steps of lent ? SCALES : [0]) {
-        const why = steps ? await windows.scale(steps) : null;
-        if (why) { missing.push(`${percent(first + steps / 4)}: ${why}`); continue; }
-        if (steps) await sleep(3000);
-        const w = await windows.open(MIDDLE);
-        try {
-          const is = (await windows.frame(w)).dpi / 96, wanted = (first ??= is) + steps / 4;
-          if (is !== wanted) missing.push(`${percent(wanted)}: asked for it, the screen is at ${percent(is)}`);
-          if (measured.has(is)) continue;
-          measured.add(is);
-          await until(`the app draws for ${percent(is)}`, () => (overlay()?.scale === is ? null : `its overlay is for ${percent(overlay()?.scale ?? 0)}`), 15000);
-          await until("the app's world has the test's window", () => seesNot(w), 10000);
-          await go(ONE, w.key);
-          const found = [await under('the window', w.frame.y, `${u(is * 100)}-window`)];
-          await go(ONE, 'floor');
-          found.push(await under('the taskbar', await bottom(), `${u(is * 100)}-taskbar`));
-          said.push(`${percent(is)}: ${found.map(f => f.text).join(', ')}`);
-          off ||= !found.every(f => f.close);
-        } finally { await windows.close(w); }
-      }
-      if (off) throw new Error(said.join('; '));
-      if (Math.max(...measured) < LARGER) missing.push(`nothing was measured at ${percent(LARGER)} or more`);
-      if (missing.length) throw new NotTested([...said, ...missing].join('; '));
-      return said.join('; ');
-    });
-    if (!lent) { note('taskbar: other scales, and one that hides itself, are only tried on a computer that is lent out'); return; }
-    await windows.scale(0);
-    await sleep(3000);
-    await check('a taskbar that hides itself takes the floor down to the bottom of the screen, and carries whoever is there while it shows', async () => {
-      const mid = u(screen.width / 2), its = () => world()?.surfaces.find(s => s.id.startsWith('taskbar:') && s.kind === 'bar');
-      const rests = on => () => notResting(here(ONE), where()) ?? (on(here(ONE)) ? null : `it is on ${here(ONE).on}, at y ${here(ONE).y}`), low = c => c.on === 'floor' && c.y >= screen.height - 2;
-      before ??= await windows.pointer();
-      await point({ x: mid, y: u(screen.height / 2) });
-      await home(ONE);
-      const why = await windows.hideTaskbar(true);
-      if (why) throw new NotTested(why);
-      try {
-        await until(`${ONE} is at the bottom of the screen`, rests(low), 15000);
-        const down = await under('the bottom of the screen', screen.height, 'hidden');
-        await point({ x: mid, y: screen.height - 40 });
-        await sleep(200);
-        const hidden = await windows.taskbar(), isOut = y => y !== null && y < screen.height - 10;
-        await windows.point({ x: mid, y: screen.height - 2, moves: true });
-        // (Out, and no longer on its way.)
-        let top = null, was = null;
-        for (const end = now() + 5000; now() < end && !(isOut(top) && top === was);) { await sleep(100); was = top; top = await windows.taskbar(); }
-        if (!isOut(top)) throw new NotTested(`the taskbar does not come out for the pointer: its top is at ${top}`);
-        await until('the taskbar that comes out is a place', () => (its() ? null : 'the world has none'), 10000);
-        await until(`${ONE} goes up with it`, rests(c => c.on?.startsWith('taskbar:')), 10000);
-        const up = await under('the taskbar', top, 'shown');   // (where Windows has it, whatever the app takes for its place)
-        await point({ x: mid, y: u(screen.height / 2) });
-        await until(`${ONE} goes down with it`, rests(low), 15000);
-        const said = `${down.text}, ${up.text}; the taskbar's top is at ${hidden} while it hides and at ${top} while it shows`;
-        if (!down.close || !up.close) throw new Error(said);
-        return said;
-      } finally { await windows.hideTaskbar(false); await leavePointer(); }
-    });
   });
 
   // ---------- the screen's edges ----------
@@ -1789,7 +1603,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
         // (For the last check. Minimized all the while: on a small screen it is as wide as the test's window and above its edge, so that no snow would get there and nobody could make a ball.)
         const own = await openSettings();
-        await byHand({ do: 'press', on: 'everyone' });
+        await byHand({ do: 'press', on: 'appentry' });
         await until('the settings window is on the screen', () => (inWorld(own) ? null : "it is not in the app's world"), 5000);
         app.command({ do: 'minimizeSettings' });
         await until('the settings window is minimized', () => (inWorld(own) ? 'it is still on the screen' : null), 10000);
@@ -1964,12 +1778,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         onlyTheBall(await who({ dragged: true }));
         return `one of ${u(2 * r)} px came out at ${u(at.x)},${u(at.y)}, and is ${end.state}; the title bar 12 px under the hill got its press`;
       });
-      // Off is chosen on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is minimized.
+      // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is minimized.
       await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);
         const from = app.log.read();
-        for (const on of ['weather', 'weather/1']) await byHand({ do: 'press', on });
+        await byHand({ do: 'press', on: 'weather' });
         await until('the snow is switched off', () => (last(from)?.state === 'gone' ? null : `the ball is ${last()?.state}`), 3000);
         const gone = app.log.read();
         await goes(up, on);

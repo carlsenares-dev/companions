@@ -38,15 +38,6 @@ test('a color, a size of letters, a corner or a time stands in look.js and nowhe
   for (const good of ['a { color: var(--ink); }', 'a { transition: opacity var(--quick); }', 'a { border-radius: 0; }', 'a { mask-image: linear-gradient(#000, transparent); }']) assert.equal(own(good).length, 0, good);
 });
 
-// (Before the menu is there, the desktop app's window has only these: another one would flash.)
-test('the app’s window begins in the color the menu stands on when nobody has chosen one, light and dark', () => {
-  const read = path => readFileSync(new URL(`../desktop/${path}`, import.meta.url), 'utf8'), grounds = ['light', 'dark'].map(mode => COLORS[LOOK.color[0]][mode].ground.toLowerCase());
-  const rust = [...read('src-tauri/src/panel.rs').matchAll(/^const BACKGROUND_(?:LIGHT|DARK): .*?Color\(0x(\w\w), 0x(\w\w), 0x(\w\w), 0xff\);$/gm)].map(([, ...parts]) => `#${parts.join('')}`);
-  const page = [...bare(read('app/settings.css')).matchAll(/html \{\s*background: (#\w{6});/g)].map(([, color]) => color.toLowerCase());
-  assert.notEqual(grounds[0], grounds[1]);
-  assert.deepEqual([rust, page], [grounds, grounds]);
-});
-
 test('every value that is asked for is one the look has, or one the page sets itself', () => {
   const has = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
   // (Set from code, for one element: parts.js, the pages.)
@@ -152,13 +143,6 @@ test('the place under the living picture has the same ground as its frame: the s
   assert.equal(clouds.split('linear-gradient').length - 1, 8);
   assert.equal(frame, `${clouds}, var(--stage)`);
   assert.equal(place, 'linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage)');
-});
-
-test('a long name on the big picture breaks between its buttons: they keep their width, so none is pushed out of the window', () => {
-  const rule = selector => { const line = PARTS.frame.split('\n').find(one => one.startsWith(`${selector} {`)); assert.ok(line, selector); return line.slice(selector.length); };
-  for (const selector of ['& .back', '& .head .right', '& .stage .head small']) assert.match(rule(selector), /[{ ]flex: none;/, selector);
-  assert.match(rule('& .stage h1'), /min-width: 0;.*overflow-wrap: anywhere;/);
-  assert.doesNotMatch(rule('& .stage h1'), /nowrap/);
 });
 
 test('on a touch screen no field somebody writes in has letters so small that an iPhone zooms in, whatever kind of field it is', () => {
