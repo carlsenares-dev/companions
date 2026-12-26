@@ -178,7 +178,7 @@ export const STRINGS = {
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
-  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
+  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
@@ -610,7 +610,6 @@ export const STRINGS = {
   'editor.picture.stays': 'It stays on this computer.',
   'editor.picture.dropNow': 'Drop it here',
   'editor.picture.opening': 'Opening…',
-  'editor.picture.onlyOne': 'Only one picture can be used here. Not opened: {names}.',     // (of several files that were dropped at once)
   'editor.picture.skin': 'This looks like a player skin.',
   'editor.picture.skinWhere': 'To use it as a skin, leave the editor with Back and drop it on “Make your own”.',
   'editor.picture.asSkin': 'Use it as a skin',

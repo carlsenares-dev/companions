@@ -296,8 +296,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // Another page starts at its top, but for the list of apps: that one says where it was.
   const shownPage = (view = state.behind ?? state.view) => (view === 'companion' ? state.chosen.design.id : view === 'apps' && icons.step === 'one' ? 'apps:one' : view);
   const rowsOf = () => [...page.querySelectorAll('.strip, .index-in, .away')];
-  // Whether somebody sees this page now: not behind the editor, and not behind the list on a phone. (What was deleted is on "Make your own".)
-  function sees(which) { return state.view !== 'maker' && shownPage() === (which === 'bin' ? 'make' : which) && !isCovered(); }
+  // Whether somebody sees this page now: not behind the editor, and not behind the list on a phone.
+  function sees(which) { return state.view !== 'maker' && shownPage() === which && !isCovered(); }
   let drawnPage = null;
   function scrolled() {
     const putBack = scrolls([roster.list, main]), rows = rowsOf().map(row => [row.scrollLeft, row.scrollTop]);
