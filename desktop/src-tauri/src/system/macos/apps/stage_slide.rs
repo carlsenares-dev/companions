@@ -74,33 +74,36 @@ impl Drop for Process {
     }
 }
 
-fn start(bundle: &str, path: &str, exe: &str, file: &Path) -> Result<Process, Box<dyn std::error::Error>> {
+/// An app opened for the test, by its pid. It is gone again at the end.
+struct Opened(u32);
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        let _ = quiet(Command::new("/bin/kill").arg(self.0.to_string())).status();
+    }
+}
+
+/// Opens the file with this app, which isn't running yet. (Started as the program it is, Safari took no file from `open` on
+/// GitHub's Mac.)
+fn start(bundle: &str, name: &str, file: &Path) -> Result<Opened, Box<dyn std::error::Error>> {
     if ax::pid_of(bundle).is_some() {
-        return Err("a test app is already running".into());
+        return Err(format!("{name} is already running").into());
     }
-    let app = Process(
-        quiet(
-            Command::new(Path::new(path).join("Contents/MacOS").join(exe))
-                .args(["-ApplePersistenceIgnoreState", "YES"]),
-        )
-        .spawn()?,
-    );
-    let wait = Instant::now();
-    while ax::pid_of(bundle) != Some(app.0.id()) {
-        if wait.elapsed() >= Duration::from_secs(10) {
-            return Err("the test app did not register its pid".into());
-        }
-        thread::sleep(Duration::from_millis(50));
-    }
-    let mut open = Process(quiet(Command::new("/usr/bin/open").args(["-a", path]).arg(file)).spawn()?);
+    let said = Command::new("/usr/bin/open")
+        .args(["-a", name])
+        .arg(file)
+        .args(["--args", "-ApplePersistenceIgnoreState", "YES"])
+        .stdin(Stdio::null())
+        .output()?;
     let wait = Instant::now();
     loop {
-        match open.0.try_wait()? {
-            Some(status) if status.success() => return Ok(app),
-            Some(_) => return Err("open failed for a test app".into()),
-            None if wait.elapsed() >= Duration::from_secs(10) => return Err("open timed out for a test app".into()),
-            None => thread::sleep(Duration::from_millis(50)),
+        if let Some(pid) = ax::pid_of(bundle) {
+            return Ok(Opened(pid));
         }
+        if wait.elapsed() >= Duration::from_secs(20) {
+            return Err(format!("{name} did not start: {}, {}", said.status, String::from_utf8_lossy(&said.stderr).trim()).into());
+        }
+        thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -259,6 +262,7 @@ impl Desk {
             before = window;
             thread::sleep(BEFORE);
         }
+        self.look().rows.iter().for_each(|r| println!("{}#{} L{} a{} {} {}", r.who, r.id, r.layer, r.alpha, frame(r.frame), r.skip.unwrap_or("pass")));
         None
     }
 
@@ -454,6 +458,8 @@ fn live_stage_manager_slides() -> Result<(), Box<dyn std::error::Error>> {
     if !std::env::var("RUNNER_ENVIRONMENT").is_ok_and(|v| v == "github-hosted") {
         return Err("only on a Mac of GitHub's: this changes Stage Manager and opens windows".into());
     }
+    // SAFETY: read once, for a test: nothing else uses AppKit in this program meanwhile.
+    println!("screens: {:?}", display::refresh(unsafe { objc2::MainThreadMarker::new_unchecked() }));
     let stage = Stage::read()?;
     println!(
         "Stage Manager was {}. Activation uses NSRunningApplication.",
@@ -471,14 +477,14 @@ fn live_stage_manager_slides() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(&page, "<!doctype html><meta charset=utf-8><title>Stage Manager</title><p>Stage Manager</p>")?;
     let mut desk = Desk { pids: [0; 2], front: Front::start()?, held: Held::default(), manager: HashMap::new() };
 
-    let b = start("com.apple.Safari", "/Applications/Safari.app", "Safari", &page)?;
-    desk.pids[1] = b.0.id();
-    let b_window = desk.first_window(b.0.id()).expect("B showed a window");
-    let a = start("com.apple.TextEdit", "/System/Applications/TextEdit.app", "TextEdit", &text)?;
-    desk.pids[0] = a.0.id();
-    let a_window = desk.first_window(a.0.id()).expect("A showed a window");
+    let b = start("com.apple.Safari", "Safari", &page)?;
+    desk.pids[1] = b.0;
+    let b_window = desk.first_window(b.0).expect("B showed a window");
+    let a = start("com.apple.TextEdit", "TextEdit", &text)?;
+    desk.pids[0] = a.0;
+    let a_window = desk.first_window(a.0).expect("A showed a window");
     let originals = [a_window, b_window];
-    activate(a.0.id());
+    activate(a.0);
     thread::sleep(Duration::from_secs(1));
     if desk.front.pid().is_none() {
         eprintln!("frontmost app is unavailable from the run-loop helper");
