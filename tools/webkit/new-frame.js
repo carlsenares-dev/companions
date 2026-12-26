@@ -393,8 +393,9 @@ await part('the page with the apps', async () => {
   check('⌘Z there is the field’s own', find.type, !me.undo({}, find).defaultPrevented);
   find.value = ''; find.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(80);
   body().scrollTop = 900; await pause(80);
-  const top = body().scrollTop, view = body().getBoundingClientRect(), tile = [...its.querySelectorAll('.app-list .tile')].find(node => { const at = node.getBoundingClientRect(); return at.top > view.top + 40 && at.bottom < view.bottom; });
-  (tile.matches('button') ? tile : tile.querySelector('button')).click(); await until(() => on('apps:other'), 'the one that was picked'); await pause(500);
+  const top = body().scrollTop, view = body().getBoundingClientRect(), tile = [...its.querySelectorAll('.app-list .tile-pick')].find(node => { const at = node.getBoundingClientRect(); return at.top > view.top + 40 && at.bottom < view.bottom && hasIcon(node.dataset.focus); });
+  // (One without an icon leads nowhere, and which one stands there depends on how high a row is.)
+  tile.click(); await until(() => on('apps:other'), `the page of ${tile.title}`); await pause(500);
   on('apps:other').click(); await pause(80);
   check('back from an app the list is where it was', [top, body().scrollTop], top > 0 && Math.abs(body().scrollTop - top) < 2);
   await press('back');

@@ -53,10 +53,11 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
-`panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` are the menu's before it, and an old
+`gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive` (`false`: paused in the menu there was before, which alone reads and writes it), `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
 once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:
 On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
@@ -186,25 +187,25 @@ Known limits of what is kept:
 - **Whose click opens the settings** (`app/store.js`): what was chosen for that companion (`desktop.clickOpens.<id>`), else what was
   chosen for all (`desktop.clickOpens`), else the companions of the first start. Choosing for all empties the keys there are of
   single ones, since a page can't take a key away; it needs one key for everybody, and holds for companions that come later. One
-  that is switched to what holds for all has no choice of its own any more. `store.opensFor` gives this to a menu, with a way to
-  have all of it at once and put it back (`saved`, `restore`).
-- **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
-  `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
-  menu's colors (its theme is on the page too, so the window around it matches). The desktop's
-  own parts: on each companion's page the switch "Clicking it opens the settings" (below), and an
-  App settings page with Sharpness (the switch "Extra sharp", only while a screen has two or more pixels to a point
-  and only on macOS: Points, below; all of it is `app/sharp-row.js`), Where companions go (What companions stand on, below; on macOS with the
-  row for the Accessibility permission), Starting and full screen ("Start with Windows" or "Open
-  at login", and on macOS "Show over full-screen apps") and Licenses (a row whose button shows
-  `LICENSES.txt` in the window), then the menu's own Appearance and
-  Language ("Like the system" or one of ten languages, saved as `language`, the same on every
-  monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
+  that is switched to what holds for all has no choice of its own any more. `store.opens` gives this to the menu, with a way to
+  have all of it at once and put it back (`saved`, `restore`), also what was chosen for one that is deleted and can still be brought back.
+  Those are many keys and one change: the app gets them one after the other, the one for all first, and when it refuses one of them all go
+  back to what they were, in the page and in the app, and the menu says that it didn't work.
+- **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/menu/`,
+  its `README.md`) for a runtime of its own that knows every companion and never runs, in the
+  menu's colors (its look is on the page too, so the window around it matches). In its big picture companions live in a frame, a
+  page of its own (`maker/scene.html`, `maker/SCENE.md`): it rests while the window is hidden or something lies over it, loads only what
+  comes with the app and can ask the app for nothing (`tests/allowed.test.mjs`, `tests/big-picture.test.mjs`). What only the app can
+  set the menu gets as plain data and draws itself (`app/menu-rows.js`;
+  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings, above) and
+  `settings`, the rows of This computer ("Start with Windows" or "Open
+  at login", and on macOS "Show over full-screen apps"), of Where they walk (What companions stand on, below; on macOS with the
+  row for the Accessibility permission), under Size "Extra sharp" (only while a screen has two or more pixels to a point
+  and only on macOS: Points, below) and of About, the app's version with
+  "Check for updates" and Licenses (which shows `LICENSES.txt` in the window). Each row says what is so when it's asked for, and one
+  that has no use then isn't there. A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
-  What only the app can set is there as plain data, too, for a menu that draws it itself (`app/menu-rows.js`;
-  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings) and
-  `settings`, the rows of this computer, where companions walk, how sharp they are drawn, and about the app, with its version and
-  "Check for updates". Each row says what is so when it's asked for, and one that has no use then isn't there.
   One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
   screen then), is still open and keeps its memory.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
@@ -515,7 +516,7 @@ Known limits of what is kept:
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
   without it and never asks at start; saying no changes nothing. Until it is given, Where
-  companions go (App settings in the settings window) is only a row "Icons and text": "macOS asks you to allow
+  they walk (Settings in the settings window) is only the desktop's widgets and a row "Icons and text": "macOS asks you to allow
   this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they
   ask you first." Its
   Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
@@ -572,7 +573,7 @@ Known limits of what is kept:
   point, a quarter as many as the screen, and is enlarged without smoothing (`app/overlay.css`). Places and sizes are whole
   points, so whatever stands straight looks the same, square for square (a few small things that are drawn half a square off have soft edges, as on
   an ordinary screen). What is turned has edges in steps twice as large, and
-  snowflakes go by whole points, not by half ones. "Extra sharp" (App settings, off at first) gives the canvas all of the
+  snowflakes go by whole points, not by half ones. "Extra sharp" (under Size, off at first) gives the canvas all of the
   screen's pixels: every overlay changes in one of its next frames, and nobody's move or the snow starts anew. A size between two
   whole ones (2.5, 3.5) has them anyway, since its squares end between two points. Each screen goes by itself: one with one pixel
   to a point has all of its own either way. Boxes for clicks and the cursor are in points and stay the same.
@@ -1541,11 +1542,11 @@ Environment variables, all off by default:
   is asked for meanwhile about companions, skins, animations and drawings somebody made is done and answered after it, as with
   a disk that takes its time. It holds once the command is logged, and `{"kind":"stall","over":true}` is its end.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
-  `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
+  `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`; `"weather/3"` is the third choice in the small menu that `weather` has opened),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
   (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
   `{"do":"look"}` tells its title, its notices, what the cards on the open page say (`notes`), what a screen
-  reader was told last (`said`) and whether the system tells the page that nobody can see
+  reader was told last (`said`), what stands over the companions in the side bar (`lists`: "Hidden" while all are) and whether the system tells the page that nobody can see
   it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
   window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
@@ -2103,12 +2104,15 @@ window's title says which of them it is, a moment after the page has changed: wh
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
-- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page.
+- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page. `app/which-menu.js`: the one word that says which
+  settings menu it shows, `new` or `old`, the one there was before; `scripts/stage.mjs` leaves the other one's files out of the app.
+  `app/old-menu.js`, `old-menu.css`, `sharp-row.js`: what only the old one has from the app.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
   `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
 - `app/menu-rows.js`: what only the app can set, as plain data for a menu that draws it (tested in `tests/menu-rows.test.mjs`, and
-  on the real page in `tests/menu-host.test.mjs`).
+  on the real page, pressed where it's drawn, in `tests/menu-host.test.mjs` and `tests/settings-rows.test.mjs`; the mouse and the keyboard for that are
+  `tests/window-hands.mjs`). What somebody saved in either of the two menus counts in the other, too: `tests/both-menus.test.mjs`.
 - `app/store.js`: every page's view of the settings store (tested in `tests/store.test.mjs`; whose click opens the settings in
   `tests/clicks.test.mjs`).
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
@@ -2175,7 +2179,7 @@ window's title says which of them it is, a moment after the page has changed: wh
   itself, or a development copy with an identity of its own), decided once at start.
 - `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, its language for
   the uninstaller, Start with Windows on uninstall).
-- `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), `LICENSES.txt`
+- `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), of the two settings menus the one it shows, and `LICENSES.txt`
   among it; `scripts/crate-licenses.mjs`: the Rust crates in the app and their license texts, for a
   build of the app (`--crates`); `src-tauri/licenses/` has the texts of the crates published without
   one (both tested in `tests/stage.test.mjs`).

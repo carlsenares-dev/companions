@@ -164,6 +164,32 @@ test('a switch of the host’s: what is so is asked for again each time, and one
   assert.deepEqual([saved, said.at(-1)], [{ login: true }, 'Nothing to undo']);
 });
 
+test('a host that answers later that it couldn’t: what it put back is seen, it is said, and there is no Undo for it', async t => {
+  const { does, said, drawn } = await begin(t);
+  let is = 'before', answer;
+  const how = { read: () => is, write: to => { is = to; return Promise.resolve(false); } };
+  does.setAll({ size: 5 }, 'Size');
+  does.change('All on', how, () => { is = 'all'; return new Promise(done => { answer = done; }); });
+  assert.deepEqual([is, said], ['all', []], 'it is seen at once');
+  is = 'before';
+  const before = drawn();
+  answer(false);
+  await new Promise(done => setTimeout(done));
+  assert.equal(said.length, 1);
+  assert.ok(drawn() > before, 'the menu is drawn again');
+  await does.undo();
+  assert.equal(said.at(-1), 'Undone: Size', 'the step before it is the next');
+  // One that says nothing, or that it was done, is as ever.
+  for (const says of [undefined, true, Promise.resolve(true), Promise.resolve()]) does.change('One', { read: () => is, write: to => { is = to; } }, () => { is = {}; return says; });
+  await new Promise(done => setTimeout(done));
+  assert.equal(said.length, 2);
+  // And an Undo the host can't do says so, and stays.
+  is = 'before';
+  does.change('Other', how, () => { is = 'other'; });
+  await does.undo();
+  assert.equal(said.at(-1), said[0]);
+});
+
 test('something done elsewhere that has its own way back joins in', async t => {
   const { does, said } = await begin(t), done = [];
   does.did({ name: 'Delete Pip', back: async () => { done.push('back'); }, again: async () => { done.push('again'); }, untouched: () => true });
