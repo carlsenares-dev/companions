@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn the_apps_of_a_snapshot_come_from_window_spots_only_front_first() {
         use crate::system::{Hold, Rect, Spot, SpotKind};
-        let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z, in_parts: None };
+        let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z };
         let spot = |on: On, app: &str| Spot {
             id: "s".into(),
             on,
@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn an_app_that_shows_web_content_is_listed_once_its_window_is_in_front() {
         use crate::system::{Hold, Rect, Spot, SpotKind, WebWindow};
-        let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z, in_parts: None };
+        let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z };
         let web = |id: u64, app: &str, browser: bool| WebWindow { id, app: app.into(), app_name: app.trim_end_matches(".exe").into(), engine: Engine::Chromium, browser, front: false };
         let address = Spot {
             id: "field1".into(),

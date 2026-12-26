@@ -210,7 +210,8 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 `together` is there unless the host says `together: false`, because it sets that itself (the runtime's `gatherings`). Then Everyone has no
 line for it. What the lists `storesAtOnce` is about are: What is saved, above.
 Without `make` there are no companions of one's own either: no "Yours", no unfinished ones, no files.
-A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says.
+A move that a host plays in pages of its own (its `showMe`: the app, on the desktop) goes on to its end, whatever the button here says. A host
+whose `showMe` plays on this very page says `playsHere: true` (the website's sheet): there a second press ends it.
 
 What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, and under Size on Everyone:
 `settings.size()`. Each gives a list of plain data, asked at every drawing (`preview/menu-host.js` has some of each).

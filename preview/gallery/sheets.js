@@ -14,13 +14,13 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, holdIdle, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
-import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
+import { travelTo, arrive, fallDown, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
@@ -45,7 +45,6 @@ import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '
 import { ability } from '../../engine/abilities.js';
 import wrath from '../../engine/abilities/wrath.js';
 import { effective } from '../../runtime/own.js';
-import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
 import { sweethearts } from '../../engine/abilities/sweethearts.js';
 import { visit } from '../../engine/abilities/gatherflowers.js';
@@ -227,13 +226,11 @@ import { tapped } from '../../engine/abilities/oldonetap.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
 
-// An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld; or a window that is dragged: dragTo).
+// An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
-let shelf = null, dragged = null, whole = false;
-const onDragged = ({ l, t, r, b }) => ({ occluders: [dragged], surfaces: [{ id: 'dragged:top', ownerId: 'dragged', kind: 'edge', x1: l, x2: r, y: t }],
-  undersides: [{ id: 'dragged:under', ownerId: 'dragged', x1: l, x2: r, y: b, room: floorY() - b }] });
-const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(dragged && onDragged(dragged)), ...(whole && { home: null }) }), colorAt: () => PAPER };
+let shelf = null, whole = false;
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(whole && { home: null }) }), colorAt: () => PAPER };
 initWorld(emptyDesk);
 env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
@@ -1617,28 +1614,12 @@ function makeWorld(strip, design = null) {
   env.S = S; env.W = strip.w * S + (whole ? 0 : 200 * S); env.H = strip.h * S;   // the sandcastle stays outside the picture
   const [a, b, rise] = SHELF.map(v => v * k * S);
   shelf = design && strip.hangs?.(design) ? { id: 'shelf', ownerId: null, x1: a, x2: b, y: floorY() - rise, room: rise } : null;
-  dragged = null;
-  if (strip.drags) dragTo(strip, 0); else refreshWorld();
+  refreshWorld();
   const blocks = (strip.blocks || []).map(([x1, x2, rise], i) => ({
     x1: x1 * S, x2: x2 * S, rise: rise * S,
     ledge: { id: `block${i}`, ownerId: null, kind: 'edge', weight: 1, geom: () => ({ x1: x1 * S, x2: x2 * S, y: floorY() - rise * S }) },
   }));
   return { S, k, w: strip.w * S, h: strip.h * S, sky: strip.sky, blocks, floor: FLOOR, shelf };
-}
-
-// A window that a person drags (`drags` in a strip): from and to, and how high its top and its bottom are above the floor, at first, and
-// how far to the side it is after so many ms (`way`). What becomes of who is on it is up to the runtime (runtime/shake.js), whose
-// runs and settling are only this much here.
-const LIFE = 5;                  // a desktop is so many times as wide as such a picture, and windows are dragged so much further there
-function dragTo({ drags: { window: [x1, x2, top, bottom], way } }, ms) {
-  const { S } = env, x = way(ms) * S;
-  dragged = { id: 'dragged', z: 5, l: x1 * S + x, t: floorY() - top * S, r: x2 * S + x, b: floorY() - bottom * S, look: { at: clock.now(), x: x * LIFE, y: 0, w: null, h: null } };
-  refreshWorld();
-}
-function shakes(failed) {
-  const run = (c, action, { settling }) => { const g = startRun(c); tick(g).then(() => { settling(); return action(g); }).catch(e => { if (!(e instanceof Cancelled)) failed(e); }); };
-  const settle = c => { Object.assign(c, { moving: false, dest: null, along: null, sleeping: false, bob: 0, alpha: 1 }); resetPose(c); setShape(c, 'normal'); snapShape(c); };
-  return createShake({ run, settle, here: () => true, mates: () => [], stood: () => null });
 }
 
 // A strip's world made k times bigger (in companion pixels) for a big companion, drawn with
@@ -1656,11 +1637,6 @@ function drawWorld(ctx, world) {
     const top = floorY() - b.rise;
     ctx.fillStyle = BLOCK; ctx.fillRect(b.x1, top, b.x2 - b.x1, b.rise);
     ctx.fillStyle = BLOCK_TOP; ctx.fillRect(b.x1, top, b.x2 - b.x1, 2 * world.S);
-  }
-  if (dragged) {
-    const { l, t, r, b } = dragged;
-    ctx.fillStyle = BLOCK; ctx.fillRect(l, t, r - l, b - t);
-    ctx.fillStyle = BLOCK_TOP; ctx.fillRect(l, t, r - l, 2 * world.S);
   }
   const q = world.shelf;
   if (q) { ctx.fillStyle = BLOCK; ctx.fillRect(q.x1, q.y - 3 * world.S, q.x2 - q.x1, 3 * world.S); ctx.fillStyle = BLOCK_TOP; ctx.fillRect(q.x1, q.y - world.S, q.x2 - q.x1, world.S); }
@@ -1681,7 +1657,7 @@ async function play(strip, row, onFrame) {
   const me = makeCompanion(row.design, world.S);
   row.setup?.(me);
   const putDown = (c, [ledgeName, at]) => {
-    const ledge = ledgeName === 'floor' ? FLOOR : world.blocks[ledgeName]?.ledge ?? discoverLedges().find(l => l.id === ledgeName);
+    const ledge = ledgeName === 'floor' ? FLOOR : world.blocks[ledgeName].ledge;
     arrive(c, { ledge, dx: at * world.S - ledge.geom().x1, rest: 'stand' });
     snapShape(c);
   };
@@ -1695,13 +1671,10 @@ async function play(strip, row, onFrame) {
     try { await strip.run(g, world, others.map(startRun)); } catch (e) { if (!(e instanceof Cancelled)) failed = e; }
     done = true;
   })();
-  const shake = strip.drags && shakes(e => { failed = e; });
   const draw = ctx => {
-    const letUp = shake?.braces();
     env.ctx = ctx; drawWorld(ctx, world); drawStage(clock.now());
     for (const c of everyone) drawCompanion(c, clock.now());
     drawStageFront(clock.now()); fx.draw(clock.now());
-    letUp?.();
   };
   const t0 = clock.now();
   let doneAt = null;
@@ -1712,10 +1685,9 @@ async function play(strip, row, onFrame) {
     if (failed) throw new Error(`${strip.id}, ${row.label}: ${failed.message}`);
     if (done && doneAt === null) doneAt = elapsed;
     const end = strip.ms ?? (doneAt !== null ? doneAt + TAIL : Infinity);
-    if (elapsed >= end) { for (const c of everyone) c.gen++; await clock.step(FRAME); dragged = null; return end; }
+    if (elapsed >= end) { for (const c of everyone) c.gen++; await clock.step(FRAME); return end; }
     if (elapsed > (strip.longest ?? LONGEST)) throw new Error(`${strip.id}, ${row.label}: still running after ${(strip.longest ?? LONGEST) / 1000} s`);
     await clock.step(FRAME);
-    if (shake) { dragTo(strip, clock.now() - t0); shake.step(); for (const c of everyone) fallOn(c, clock.now()); }
     for (const c of everyone) {
       morph(c, clock.now());
       if (c.anchor && !c.moving) { const pt = spotPoint(c, c.anchor); if (pt) { c.x = pt.x; c.y = pt.y; } }
@@ -1820,10 +1792,6 @@ function music() {
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
-// A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
-const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
-const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
-  run: async (g, w) => { const { me } = g; if (me.stripRest === 'hang') { arrive(me, hangSpot(me, { near: me })); snapShape(me); } await wait(60000, g); } };
 const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2, 26, 40]] };
 
 const STRIPS = [
@@ -1941,11 +1909,6 @@ const STRIPS = [
     cast: ['clawd', 'cat', 'zeus', 'ghost', 'docker', 'snail', 'snowman', 'spider', 'almost', 'bit'], rows: ds => hitRows(Object.keys(ds).map(id => [id]))(ds),
     about: 'What falls off a window comes down on it: a heap up to its eyes. It waits in there, only its eyes moving, then it digs itself out with a jump, the heap falls apart, and it shakes itself.',
     run: async (g, w) => { hitAs(g.me, g.me.stripRest, w); await wait(60, g); await hitBy(g); } },
-  { ...JERKED, id: 'shaken-off', title: 'Shaken off a window',
-    about: 'A window that is dragged too quickly: they hold on, leaning back with their arms out. Jerked to and fro it throws them off: they turn over in the air, come down, and shake their heads.' },
-  { ...JERKED, id: 'shaken-off-ways', title: 'Shaken off, each in its own way', ms: 3600, cast: ['bit', 'snail', 'snake', 'cthulhu', 'zeus', 'bat', 'ghost'],
-    rows: ds => ['bit', 'snail', 'snake', 'cthulhu', 'zeus', 'bat', 'ghost'].map(id => ({ design: ds[id], label: id === 'bat' ? `${ds[id].name}\nhanging` : ds[id].name, setup: me => { me.stripRest = id === 'bat' ? 'hang' : ''; } })),
-    about: 'Who has no arms leans lower. Who hangs there holds on by the feet, and comes down upright. One that floats isn\'t thrown: it is carried off a little, hovers, and goes back to its place.' },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },

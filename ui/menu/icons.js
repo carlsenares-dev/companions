@@ -21,6 +21,7 @@ const PIXELS = {
   file: ['.xxxx...', '.x..xx..', '.x...xx.', '.x....x.', '.x....x.', '.x....x.', '.x....x.', '.xxxxxx.'],
   undo: ['..x.....', '.xx.....', 'xxxxxx..', '.xx...x.', '..x....x', '.......x', '......x.', '..xxxx..'],
   still: ['..xxxx..', '.x....x.', 'x.x..x.x', 'x.x..x.x', 'x.x..x.x', 'x.x..x.x', '.x....x.', '..xxxx..'],
+  globe: ['..xxxx..', '.xx..xx.', 'xxxxxxxx', 'x.x..x.x', 'x.x..x.x', 'xxxxxxxx', '.xx..xx.', '..xxxx..'],     // (in the head of the website's sheet)
   stopped: ['...xx...', '..xxxx..', '..x..x..', '.xx..xx.', '.xx..xx.', 'xxxxxxxx', 'xxx..xxx', 'xxxxxxxx'],
 };
 // (In a field of 16 by 16, as whoever draws one has it: parts.js.)

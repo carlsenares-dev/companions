@@ -195,6 +195,7 @@ ${each('dark', '[data-theme="dark"]')}
 //   --fill     the ground (none, unless it says one)
 //   --frame    its outermost pixels: another color than the ground for what is chosen
 //   --under    its lowest row: a button's edge, which goes when it's pressed
+// (PLATE is the ground of one: a host draws what it puts beside the menu with it, too, as web/sheet-new.js does.)
 const PLATES = ['.btn', '.value', '.back', '.search', '.naming', '.name-field', '.item', '.row', '.undo', '.choice', '.choice small', '.tile-pick', '.kinds button', '.seg button', '.movetile.add', '.plain .movetile', '.still small', '.dots', '.goes-on',
   '.play', '.at', '.pop button', '.notice', '.note', '.told', '.recolor-pick', '.eyes-face', '.whole > .sign', '.gone > .sign', '.star', '.app-way', '.app-letter', '[role="tab"]'].join(', ');
 // A small one, with corners of a single pixel: a switch, and a box to check. --fill, --line round it (what is behind it shows inside, unless
@@ -204,7 +205,7 @@ const SMALL = '.sw, .check > span';
 const PRESSED = '.btn, .value, .back, .tile-pick, .play-tile, .choice, .kinds button, .seg button, .item, .pick, .fold, .grouprow, .way, .link, .dots, .goes-on, .play, .movetile.add';
 
 const plain = color => `linear-gradient(var(${color}) 0 0)`, area = (color, at, size) => `${plain(color)} ${at} / ${size} no-repeat`, less = n => `calc(100% - ${n}px)`;
-const PLATE = [area('--fill', '2px 4px', `${less(4)} ${less(8)}`), area('--fill', '4px 2px', `${less(8)} ${less(4)}`), area('--under', '4px 100%', `${less(8)} 2px`),
+export const PLATE = [area('--fill', '2px 4px', `${less(4)} ${less(8)}`), area('--fill', '4px 2px', `${less(8)} ${less(4)}`), area('--under', '4px 100%', `${less(8)} 2px`),
   area('--frame', '0 4px', `100% ${less(8)}`), area('--frame', '2px 2px', `${less(4)} ${less(4)}`), area('--frame', '4px 0', `${less(8)} 100%`)].join(', ');
 const edges = (corner, across, down = across) => [[across, `${corner}px 0`, `${less(2 * corner)} 2px`], [across, `${corner}px 100%`, `${less(2 * corner)} 2px`], [down, `0 ${corner}px`, `2px ${less(2 * corner)}`], [down, `100% ${corner}px`, `2px ${less(2 * corner)}`]].map(([image, at, size]) => `${image} ${at} / ${size} no-repeat`);
 const every = way => `repeating-linear-gradient(${way}, var(--line) 0 2px, transparent 0 4px)`;
