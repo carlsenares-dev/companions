@@ -25,7 +25,7 @@ const MOUTHS = {
   persephone: [5, 7, 5, 7], anansi: [5, 6, 7, 7], medusa: [6, 9, 6, 9], midas: [4, 7, 5, 7], kitsune: [4, 8, 6, 8], jiangshi: [3, 8, 7, 9],
   wolpertinger: [4, 9, 8, 11], ratatoskr: [2, 8, 8, 9],
   almost: [5, 10, 7, 11], goldfish: [7, 8, 8, 8], lull: [4, 9, 6, 10], matryoshka: [5, 6, 5, 6], floppy: [5, 5, 6, 5],
-  'blue-jackal': [4, 9, 6, 9], ahuizotl: [5, 9, 7, 9],
+  'blue-jackal': [4, 9, 6, 9], ahuizotl: [5, 9, 7, 9], nutcracker: [3, 10, 7, 10],
 };
 const byColumn = (a, b) => a[0] - b[0];
 
