@@ -51,12 +51,11 @@ const cleared = () => { for (const key of Object.keys(localStorage)) if (/my-|co
 let me = await open('bit'), walk = null;
 await part('a new one', async () => {
   const titles = me.all('.page section').map(node => node.dataset.part);
-  check('each group that can have some has a way to a new one, Dances only that', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
+  check('each group that can have some has a way to a new one, Dances only that', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && !me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
   const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['editor.walk']).querySelector('.movetile')), its = box(add);
   check('it stands beside the others, and is narrower', [its, beside], Math.abs(its.top - beside.top) < 1 && its.left >= beside.right && its.width < beside.width);
   check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['editor.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
   await me.click('moves:new:walk');
-  await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor, with how to begin');
   check('the editor opens in the place of the page', me.focus(), !!me.editor() && !me.seen(me.on('tab:moves')) && me.focus().startsWith('begin:'));
   await me.click(me.one('.ed-begin'));
@@ -126,7 +125,6 @@ await part('deleted, and back', async () => {
 
 await part('left in the middle', async () => {
   await me.click('moves:new:free');
-  await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor');
   await me.click(me.one('.ed-begin')); await pause(40);
   const id = me.ids().find(one => one !== walk && !me.list().animations.some(({ id: its }) => its === one));

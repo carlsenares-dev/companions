@@ -60,7 +60,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
-    onStep: about => onChange(about.source, about.name), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && { enablePointer: true }) }),
+    onStep: about => onChange(about.source, about.name), onUse: (design, { source, name }) => onDone({ design, source, name }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
     draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
@@ -198,7 +198,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function animations(open) {
     const about = now(), { source } = about, result = results.get(about), { moment, message } = work.state();
     if (open && (result ? result !== built?.of : !built)) built = { of: result, rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: shownColors(source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
-    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: !work.pointer() && isOn('pointer') === false });
+    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
   }
   // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
   function closed(about, no = reason(about)) { return screen.using() ? { text: t('keeping'), isBrief: true } : no ? { text: no, isBrief: false } : null; }

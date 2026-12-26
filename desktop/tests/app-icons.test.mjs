@@ -38,8 +38,6 @@ async function start(t, more) {
     // From the list of companions to the three that come of an app's icon.
     async pick(id) {
       await m.does(`hands.click('makeentry')`);
-      await m.until(`hands.on('make:companion')`, 'Make your own');
-      await m.does(`hands.click('make:companion')`);
       await m.until(`hands.on('made:app')`, 'the way to the apps');
       await m.does(`hands.click('made:app')`);
       await m.until(`hands.on('apps:app:${id}')`, 'the apps');
@@ -60,7 +58,7 @@ test('an app of the list becomes a companion on the screen, whichever way the wi
   assert.deepEqual(await m.does(`return hands.all('.app-list .tile-name').map(one => one.textContent)`), ['Barrow', 'Lantern', 'Pebble']);
   assert.ok(await m.does(`const own = hands.all('[role="radio"] canvas'); return own.length >= 1 && own.length <= 3`));
   await m.does(`hands.click('apps:use')`);
-  await m.until(`document.activeElement.dataset.focus?.startsWith('onscreen:my-') && hands.all('.page h1')[0].textContent === 'Lantern'`, 'its page, with the keyboard on its switch');
+  await m.until(`hands.on('hero:onScreen') === document.activeElement`, 'its page, with the keyboard on its switch');
   const [[id, text]] = kept.files, { design, source } = JSON.parse(text);
   assert.deepEqual([design.name, source.icon, kept.cast.includes(id)], ['Lantern', true, true]);
   await app.windows['overlay-0'].until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is on the overlay');
@@ -88,7 +86,7 @@ test('an app of the list becomes a companion on the screen, whichever way the wi
   app.fail.made_save = 0;
   await m.until(`hands.isReady('apps:use')`, 'another try');
   await m.does(`hands.click('apps:use')`);
-  await m.until(`hands.all('.page h1')[0].textContent === 'Pebble' && !hands.on('apps:use')`, 'its page');
+  await m.until(`hands.on('hero:onScreen')`, 'its page');
   assert.deepEqual(m.names(), ['Lantern', 'Lantern 2', 'Pebble']);
   // (What the app refuses is logged, as { code, message }: for the page's log an Object.)
   assert.deepEqual(errorsOf(m).filter(line => !line.includes('write-failed') && line !== 'Object'), []);
@@ -107,8 +105,7 @@ test('a dropped app comes right away; an icon that can not be had is said; and n
   const asked = app.asked.filter(({ command }) => command === 'installed_app_icon').map(({ args }) => args.size);
   assert.ok(asked.includes(256) && asked.includes(36) && asked.every(size => size >= 16 && size <= 256), String(asked));
   assert.equal(await app.closeSettings(), true);
-  const { 'panel.known': everyone, ...store } = kept.store;      // (all companions there are by their ids, a jack-o’-lantern among them)
-  assert.ok(![store, app.logged, app.errors].some(what => /barrow|lantern|pebble/i.test(JSON.stringify(what))));
+  assert.ok(![kept.store, app.logged, app.errors].some(what => /barrow|lantern|pebble/i.test(JSON.stringify(what))));
   assert.deepEqual([kept.files.size, kept.drafts.size], [0, 0], 'looked at is not made');
 });
 
@@ -116,6 +113,6 @@ test('where the page can have no worker it makes them itself', { timeout: 120000
   const m = await start(t, { instead: { 'maker/app-icon/worker.js': 'throw new Error("no worker today");' } });
   await m.pick('app-of-lantern');
   await m.does(`hands.click('apps:use')`);
-  await m.until(`hands.all('.page h1')[0].textContent === 'Lantern' && !hands.on('apps:use')`, 'its page');
+  await m.until(`hands.on('hero:onScreen')`, 'its page');
   assert.deepEqual(m.names(), ['Lantern']);
 });

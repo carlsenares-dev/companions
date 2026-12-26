@@ -5,7 +5,7 @@ import { loadDesigns } from '../../engine/designs.js';
 import { arrive, baseOf } from '../../engine/travel.js';
 import { snapShape } from '../../engine/companion.js';
 import { discoverLedges, FLOOR } from '../../engine/world.js';
-import { ACTIONS, readyTravel, possible } from '../../engine/catalog.js';
+import { ACTIONS, ownTravel, possible } from '../../engine/catalog.js';
 
 export const W = 1440, H = 900;             // the screen, in its logical pixels
 const MENU_BAR = 30, DOCK = 830;            // where windows start, and the top of the Dock
@@ -56,7 +56,7 @@ function seed(n) {
 export async function generalWays() {
   const designs = await loadDesigns(), found = [];
   for (const { id: way } of ACTIONS.filter(a => a.general)) {
-    const design = Object.values(designs).find(d => !readyTravel(d).length && possible(d, way)) ?? Object.values(designs).find(d => possible(d, way));
+    const design = Object.values(designs).find(d => !ownTravel(d).length && possible(d, way)) ?? Object.values(designs).find(d => possible(d, way));
     if (design) found.push({ way, id: design.id });
   }
   return found;
@@ -64,7 +64,7 @@ export async function generalWays() {
 // Every companion's own ways: [{ way, id }], each once.
 export async function ownWays() {
   const found = new Map();
-  for (const d of Object.values(await loadDesigns())) for (const way of readyTravel(d)) if (!found.has(way)) found.set(way, { way, id: d.id });
+  for (const d of Object.values(await loadDesigns())) for (const way of ownTravel(d)) if (!found.has(way)) found.set(way, { way, id: d.id });
   return [...found.values()];
 }
 // The general ways in use on this frame, by what the companion wears or has put into the world: a pack
@@ -169,21 +169,4 @@ export async function show(d, id, key, { most = 4000, during = null } = {}) {
       off: Math.round(seen.off), frames, endsOff: Math.round(outside(me.bbox)), rests: !!pt && me.idle && me.alpha === 1 && !me.moving && Math.abs(me.y - pt.y) < 3, on: base?.id ?? null,
       kept: settings === JSON.stringify(runtime.getCompanion(id)) && before === JSON.stringify([...d.saved]) };
   } finally { for (const [way, a] of all) a.travel = real.get(way); }
-}
-
-// The settings menu over that desktop, at the moves of `id`, for a host whose companions play elsewhere: showMe(id, key, options) is its
-// answer. click(key): on that Show me. said(): what the menu says then.
-export async function menu(d, id, showMe) {
-  const { mountSettings } = await import('../../ui/menu-new.js'), root = document.createElement('div'), press = selector => root.querySelector(selector).click();
-  document.body.append(root);
-  const menu = mountSettings({ root, runtime: d.runtime, showMe });
-  menu.choose(id);
-  press('[data-focus="tab:moves"]');
-  press('[data-focus="moves:basics"]');      // (the ones everybody has are closed at first)
-  return {
-    click: key => press(`[data-focus^="show:"][data-focus$=":${key}"]`),
-    settle: () => new Promise(resolve => setTimeout(resolve, 50)),
-    said: () => root.querySelector('.told').textContent,
-    close() { menu.destroy(); root.remove(); },
-  };
 }

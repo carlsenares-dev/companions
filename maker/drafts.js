@@ -425,7 +425,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // (It can look like this all the same, when its old look couldn't be saved again: the next try goes on from there.)
     const its = used();
     if (isHere(draft)) w.was = its;
-    if (done.refused?.code === 'not-picked') return { id: draft, became: 'refused', refused: done.refused };
     if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', done.refused.code === 'too-big' ? 'made.draft.no.' : 'made.draft.use.') };
 
     await w.sending;

@@ -25,9 +25,9 @@ const kinds = { bit, clawd, dachshund, jellyfish, lamp };
 test('a row for each moment, with what its kind of body does by itself on', () => {
   for (const [name, source] of Object.entries(kinds)) {
     const made = design(source), floats = source.kind === 'floats', all = rows(source);
-    assert.deepEqual(all.map(({ as }) => as), floats ? ['fly', 'travel', 'sleep', 'attack', 'win', 'lose', 'idle', 'dance', 'pointer'] : ['walk', 'hop', 'travel', 'sleep', 'attack', 'win', 'lose', 'idle', 'dance', 'pointer'], name);
+    assert.deepEqual(all.map(({ as }) => as), floats ? ['fly', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'] : ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'], name);
     for (const { as, on, several, tiles, waits } of all) {
-      const does = [made.moves[as] ?? (several || ['win', 'lose'].includes(as) ? [] : null)].flat();
+      const does = [made.moves[as] ?? (several ? [] : null)].flat();
       assert.deepEqual(on, as === 'travel' && !does.length ? [GENERAL] : does, `${name}: ${as}`);
       assert.deepEqual(tiles.filter(one => one.on).length, on.length, `${name}: ${as}, each of them has a tile`);
       assert.deepEqual(waits, []);
@@ -36,15 +36,6 @@ test('a row for each moment, with what its kind of body does by itself on', () =
     }
   }
   assert.equal(jellyfish.kind, 'floats'); assert.equal(clawd.kind, 'legs');
-});
-
-test('only fighters have win and lose rows, both without ready tiles', () => {
-  const d = design(bit), quiet = { ...d, moves: { ...d.moves, no: ['fight.duel'] } };
-  for (const as of ['win', 'lose']) {
-    assert.deepEqual(row(bit, as).tiles, []);
-    assert.ok(!momentsOf(bit, quiet).some(one => one.as === as));
-    assert.equal(keyOf(as, playId(1)), as);
-  }
 });
 
 test('the same is on before the drawing has been built, and then nothing is gray', () => {

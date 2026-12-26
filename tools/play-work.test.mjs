@@ -398,10 +398,10 @@ test('a piece that needed room, put down and taken back with Undo: the grid has 
 const usual = { bit: 'side', medusa: 'side', snail: 'side' };
 test('what is offered, and from where: walking from the side, flying as its first way does', () => {
   const at = (name, as) => { const { work } = open(name); work.moment(as); return [work.state().view, work.views()]; };
-  assert.deepEqual(open('bit').work.moments(), ['idle', 'dance', 'walk', 'hop', 'travel', 'pointer', 'sleep', 'attack', 'win', 'lose'].map(as => ({ as, why: null })));
-  assert.deepEqual(open('jellyfish').work.moments().map(({ as }) => as), ['idle', 'dance', 'fly', 'pointer', 'sleep', 'attack', 'win', 'lose']);
+  assert.deepEqual(open('bit').work.moments(), ['idle', 'dance', 'walk', 'sleep', 'attack'].map(as => ({ as, why: null })));
+  assert.deepEqual(open('jellyfish').work.moments().map(({ as }) => as), ['idle', 'dance', 'fly', 'sleep', 'attack']);
   // (It stands on the ground and never walks: a walk would be seen here and nowhere else.)
-  assert.deepEqual(open({ design: load('corner') }).work.moments().map(({ as }) => as), ['idle', 'dance', 'travel', 'pointer', 'sleep', 'attack', 'win', 'lose']);
+  assert.deepEqual(open({ design: load('corner') }).work.moments().map(({ as }) => as), ['idle', 'dance', 'sleep', 'attack']);
   for (const name of Object.keys(usual)) assert.deepEqual(at(name, 'walk'), ['side', ['front', 'side']], name);
   assert.deepEqual([at('jellyfish', 'fly'), at('bit', 'sleep'), at('jellyfish', 'walk')], [['front', ['front', 'side']], ['front', ['front', 'side']], ['front', ['front', 'side']]]);
   // (The two keep their places whatever is chosen: only the one it begins with differs.) A bee is seen from the side only as it flies.
@@ -417,7 +417,7 @@ test('what is offered, and from where: walking from the side, flying as its firs
 
 test('Clawd, whose body is a block, has the same beginnings, and what comes out is the block with the pictures laid in', () => {
   const design = load('clawd');
-  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(10).fill(null)]);
+  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(5).fill(null)]);
   for (const view of ['front', 'side']) {
     const { work } = open({ design });
     work.look(view);

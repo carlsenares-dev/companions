@@ -74,7 +74,7 @@ async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = 
   t.after(() => world.close());
   const at = { hidden, stopped: [], played: [], snows: [], said: [], focused: [], shown: null, now: null, answer: { played: true, reason: null }, drawn: 0 }, laid = [], history = createHistory();
   const around = { onScreen: me => ({ on: runtime.inspect.cast.includes(me) || at.stopped.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), notices: () => [] };
-  const does = { place, runtime, around, has: { snow, together, animations: true }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
+  const does = { place, runtime, around, has: { snow, together }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
     onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), goTo: key => at.focused.push(key), fold: key => place.fold(key), reveal() {}, pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
     play: async (id, key) => { at.played.push([id, key]); return at.answer; }, isPlaying: (id, key) => at.now?.[0] === id && at.now[1] === key };
   Object.assign(does, createChanges({ runtime, around, everyone: null, history, say: does.say, redraw: does.redraw }));
@@ -91,18 +91,6 @@ async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = 
 function* inside(tree) { yield tree; for (const child of tree.children ?? []) yield* inside(child); }
 const every = (tree, fits) => [...inside(tree)].filter(node => node.props && fits(node.props, node)), textOf = tree => (typeof tree === 'string' ? tree : (tree?.children ?? []).map(textOf).join(' ').trim());
 const isOn = props => props['aria-checked'] === 'true';
-
-test('pointer play can be stopped for everyone without changing the saved switch', async t => {
-  const { runtime, press, now, does, on } = await begin(t, { ids: ['bit'] });
-  runtime.setCompanion('bit', { does: { pointer: true } });
-  press('event:pointer');
-  assert.equal(now().events.pointer, false);
-  assert.equal(runtime.getCompanion('bit').does.pointer, true);
-  await does.undo();
-  assert.equal(now().events.pointer, undefined);
-  does.has.animations = false;
-  assert.equal(on('event:pointer'), undefined);
-});
 
 test('an event’s switch is one Undo, and what somebody switched since stays', async t => {
   const { on, press, now, does, runtime, at } = await begin(t);
