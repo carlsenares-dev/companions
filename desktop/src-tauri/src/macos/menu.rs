@@ -1,7 +1,8 @@
-//! The app's own menu. It is in the menu bar while the settings window is open (`front.rs`), and the shortcuts in that
-//! window come from it: Cmd+W, Cmd+Q, undo, copy and paste, those of the services, and macOS's own for emoji and
-//! dictation. So only what that window needs is in it. Not Enter Full Screen: the window has none
-//! (`overlay::no_full_screen`).
+//! The app's own menu. An app without a Dock icon has no menu bar to show it in (Apple says so of
+//! `NSApplicationActivationPolicyAccessory`), but the shortcuts in the settings window come from it: Cmd+W, Cmd+Q,
+//! undo, copy and paste, those of the services, and macOS's own for emoji and dictation. So only what that window
+//! needs is in it. Not Enter Full Screen: a window of an app without a Dock icon can't, unless it is told to
+//! (`NSWindowCollectionBehaviorFullScreenPrimary`), and Tauri doesn't tell it.
 //!
 //! The words are macOS's own for these, in the app's language (`texts.rs`), and written again when that changes.
 //! What macOS adds by itself (dictation, emoji, the window's places, Close All) is in macOS's language for this

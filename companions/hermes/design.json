@@ -223,7 +223,7 @@
     "sleep": "waysidenap",
     "idle": ["heraldletter", "tortoiselyre", "cattletrick", "soulguide"]
   },
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7 },
   "evil": {
     "eyes": { "white": "#FFF0CB", "iris": "#F03A28" },
     "colors": {

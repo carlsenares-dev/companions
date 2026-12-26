@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use objc2_application_services::AXError;
 
 use super::super::super::spots::{Cadence, MIN_SPAN, WEIGHT_TASKBAR_ICONS};
-use super::super::super::{hides_into, AppsPace, Edge, Hold, Monitor, On, Rect, Slide, Spot, SpotKind, Taskbar};
+use super::super::super::{hides_into, AppsPace, Edge, Hold, Monitor, On, Rect, Spot, SpotKind, Taskbar};
 use super::ax::{self, Application, Element, Name};
 use super::observe::{Heard, Observer};
 
@@ -160,11 +160,6 @@ pub(super) struct Dock {
     items_size: Option<(i32, i32)>,
     stale: bool,
     pub looked: Option<Instant>,
-    /// How many looks there were, and how far above its screen's bottom edge the list ended when it was last all out.
-    looks: u32,
-    above_edge: Option<i32>,
-    /// The last look, if it found the Dock on its way and where that ends is known (`out` as the list says).
-    slide: Option<Slide>,
 }
 
 impl Dock {
@@ -180,9 +175,6 @@ impl Dock {
             items_size: None,
             stale: true,
             looked: None,
-            looks: 0,
-            above_edge: None,
-            slide: None,
         }
     }
 
@@ -227,7 +219,8 @@ impl Dock {
             }
         };
         let Some(frame) = frame else { return Ok(Shows::Hidden) };
-        self.saw(frame, &screens_of(bar, frame, monitors), Instant::now());
+        self.state = shows(self.frame, frame, &screens_of(bar, frame, monitors));
+        self.frame = Some(frame);
         let size = (frame.width(), frame.height());
         if matches!(self.state, Shows::Shown(_)) && (self.stale || self.items_size != Some(size)) {
             self.read_items(&list, &frame)?;
@@ -235,31 +228,6 @@ impl Dock {
             self.stale = false;
         }
         Ok(self.state)
-    }
-
-    /// Its list was at this frame then, on these screens (`screens_of`).
-    fn saw(&mut self, frame: Rect, screens: &[Rect], seen: Instant) {
-        self.state = shows(self.frame, frame, screens);
-        self.frame = Some(frame);
-        self.looks = self.looks.wrapping_add(1);
-        let bottom = screens.iter().find(|s| s.intersect(&frame).is_some()).map(|s| s.bottom);
-        if let Shows::Shown(list) = self.state {
-            self.above_edge = bottom.map(|b| b - list.bottom);
-        }
-        // (By where it ends, not by where it begins: one that magnifies its icons is higher as long as the pointer is on it.)
-        let out = bottom.zip(self.above_edge).map(|(b, above)| b - above - frame.height());
-        self.slide = out.filter(|_| matches!(self.state, Shows::Sliding(Some(_)))).map(|out| Slide { seen, look: self.looks, out });
-    }
-
-    /// The last look at one along the bottom that hides itself, while it is on its way and was all out before.
-    pub fn slide(&self, bar: &Taskbar) -> Option<Slide> {
-        let along = bar.auto_hide && bar.edge == Edge::Bottom;
-        self.slide.filter(|_| along).map(|s| Slide { out: s.out + if self.lower(bar) { LOWER } else { 0 }, ..s })
-    }
-
-    /// Whether it is drawn lower than its list says (`drawn`).
-    fn lower(&self, bar: &Taskbar) -> bool {
-        bar.edge == Edge::Bottom && objc2::available!(macos = 26.0)
     }
 
     /// The items' kinds and frames, relative to the list (one call for the list, one per item).
@@ -281,7 +249,7 @@ impl Dock {
     /// The Dock as it is drawn, while it shows or slides: where it is, and its icons' spots (`s`: points per pixel of a
     /// companion at the default size); `on` is set by whoever places them.
     pub fn found(&self, bar: &Taskbar, s: f64) -> Option<(Rect, Vec<Spot>)> {
-        self.placed(self.lower(bar), s)
+        self.placed(bar.edge == Edge::Bottom && objc2::available!(macos = 26.0), s)
     }
 
     /// The same, `lower` than its list says or right where that is.
@@ -398,7 +366,7 @@ mod tests {
     }
 
     fn bar(bounds: Rect, edge: Edge) -> Taskbar {
-        Taskbar { id: 1, monitor: "display:1".into(), bounds, edge, auto_hide: true, z: 9, slide: None }
+        Taskbar { id: 1, monitor: "display:1".into(), bounds, edge, auto_hide: true, z: 9 }
     }
 
     /// Hidden, its list lies on the screen beside its own, on that side: whole, or with only a part of it.
@@ -560,7 +528,7 @@ mod tests {
     fn where_the_pointer_is_for_a_dock_goes_by_its_side_of_the_screen_it_is_on() {
         let screen = |id: &str, bounds| Monitor { id: id.into(), primary: id == "1", bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: Vec::new() };
         let screens = [screen("1", SCREEN), screen("2", Rect::new(1512, -200, 3432, 880))];
-        let bar = |edge, bounds, auto_hide| Taskbar { id: 1, monitor: "1".into(), bounds, edge, auto_hide, z: 9, slide: None };
+        let bar = |edge, bounds, auto_hide| Taskbar { id: 1, monitor: "1".into(), bounds, edge, auto_hide, z: 9 };
         let is = |bar: &Taskbar, x, y| pointer(bar, &screens, (x, y));
         let below = bar(Edge::Bottom, Rect::new(0, 982, 1512, 1042), true);
         assert_eq!([981, 979, 978, 922, 921, 882, 881].map(|y| is(&below, 700, y)), [Pointer::Edge, Pointer::Edge, Pointer::Over, Pointer::Over, Pointer::Near, Pointer::Near, Pointer::Away]);
@@ -583,7 +551,7 @@ mod tests {
     }
 
     fn hiding() -> Taskbar {
-        Taskbar { id: 1, monitor: "display:1".into(), bounds: Rect::new(0, 982, 1512, 1042), edge: Edge::Bottom, auto_hide: true, z: 9, slide: None }
+        Taskbar { id: 1, monitor: "display:1".into(), bounds: Rect::new(0, 982, 1512, 1042), edge: Edge::Bottom, auto_hide: true, z: 9 }
     }
 
     #[test]
@@ -600,30 +568,6 @@ mod tests {
             assert!(now > top);
         }
         assert!(with_icons(Shows::Hidden).found(&hiding(), 1.0).is_none() && with_icons(Shows::Sliding(None)).found(&hiding(), 1.0).is_none());
-    }
-
-    #[test]
-    fn each_look_at_a_dock_on_its_way_says_when_it_was_and_where_the_dock_ends_up() {
-        let (mut dock, bar, t) = (Dock::new(0), hiding(), Instant::now());
-        let lower = if dock.lower(&bar) { LOWER } else { 0 };
-        let mut look = |ms: u64, list: Rect| {
-            dock.saw(list, &[SCREEN], t + Duration::from_millis(ms));
-            dock.slide(&bar).map(|s| (s.seen, s.look, s.out - lower))
-        };
-        let then = |ms| t + Duration::from_millis(ms);
-        // Nobody knows where it ends before it was all out once.
-        assert_eq!([look(0, at(0.0)), look(50, at(0.4)), look(100, at(1.0)), look(150, at(1.0))], [None; 4]);
-        // Going: every look counts, also one that finds it where it was, until nothing of it is on the screen.
-        assert_eq!(look(200, at(0.8)), Some((then(200), 5, 922)));
-        assert_eq!(look(250, at(0.8)), Some((then(250), 6, 922)));
-        assert_eq!([look(300, at(0.0)), look(350, at(0.0))], [None; 2]);
-        // Coming, higher than it was for the pointer on it: it ends as far above the edge, and begins higher.
-        assert_eq!(look(400, Rect::new(180, 950, 1320, 1016)), Some((then(400), 9, 906)));
-        // One that stays up or lies at a side of the screen has no course that is known.
-        dock.saw(at(0.5), &[SCREEN], t);
-        for other in [Taskbar { auto_hide: false, ..hiding() }, Taskbar { edge: Edge::Left, ..hiding() }] {
-            assert!(dock.slide(&bar).is_some() && dock.slide(&other).is_none());
-        }
     }
 
     #[test]

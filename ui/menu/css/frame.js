@@ -23,15 +23,12 @@ export default `
 & .item:hover, & .row:hover { --fill: var(--hover-on-ground); }
 & .list h2 { flex: none; padding: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-3); font-size: var(--text-small); }
 & .list hr { flex: none; height: 1px; margin: auto var(--space-2) var(--space-2); border: 0; background: var(--rule-on-ground); }
-/* (room at both ends for a picture that reaches over its row: pics.js) */
-& .them { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-block: calc(-1 * var(--space-2)) 0; margin-inline: calc(-1 * var(--list-start)) calc(-1 * var(--list-end)); padding-block: var(--space-2) var(--space-0); padding-inline: var(--list-start) var(--list-end); }
+& .them { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-block: calc(-1 * var(--space-1)) 0; margin-inline: calc(-1 * var(--list-start)) calc(-1 * var(--list-end)); padding-block: var(--space-1) 0; padding-inline: var(--list-start) var(--list-end); }
 /* (WebKit before 18.2 doesn't know scrollbar-width) */
 & .them::-webkit-scrollbar { display: none; }
 & .them p { padding: var(--space-2); color: var(--ink-3); }
 & .row { padding-inline-end: var(--space-2); }
 & .pick { flex: 1; min-width: 0; min-height: var(--row-high); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
-/* (what reaches over its row lies on the one above, which is the one to be clicked there) */
-& .pick > .pic { pointer-events: none; }
 & .row.off .pick { opacity: var(--off-pale); }
 /* (many of them: lower rows, so that about sixteen can be seen) */
 & .many .pick { min-height: var(--row-low); }
@@ -39,15 +36,9 @@ export default `
 & .many .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 & .many .them { margin-bottom: var(--space-2); }
 & .list.many h2 { padding-top: var(--space-2); }
-/* (the one thing that is lit is filled with the color, and all that stands on it is in the other one. Its ring is round it, those of the two in it are in it) */
-& .item.lit, & .row.lit { --fill: var(--set); --frame: var(--set); --ink: var(--set-ink); --ink-2: var(--set-ink); --ink-3: var(--set-ink); --off: var(--set-ink); color: var(--ink); font-weight: var(--heavy); }
-& .row.lit > * { --focus: var(--set-ink); }
-& .row.lit > .pick:focus-visible { outline-offset: calc(-1 * (var(--focus-wide) + var(--focus-gap))); }
-& .row.lit .sw.on { --fill: var(--set-ink); --line: var(--set-ink); }
-& .row.lit .sw.on span { background: var(--set); }
-/* (one that isn’t on the screen: only its picture is pale, or its name couldn’t be read there) */
-& .row.lit.off .pick { opacity: 1; }
-& .row.lit.off .pick > .pic { opacity: var(--off-pale); }
+/* (the one thing that is lit has a frame, which says it alone) */
+& .item.lit, & .row.lit { --fill: var(--list); --frame: var(--ring); font-weight: var(--heavy); }
+& .item.lit small { color: inherit; }
 
 /* a page */
 & .page { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sheet); }
@@ -55,7 +46,7 @@ export default `
 & .head { flex: none; display: flex; align-items: center; gap: var(--space-3); min-height: var(--head-high); padding: 0 var(--side); }
 & .head .right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-3); }
 /* (the frame with the living picture, which lies over it, has the same: maker/scene.css) */
-& .stage { position: relative; flex: none; height: var(--stage-high); background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage); }
+& .stage { position: relative; flex: none; height: var(--stage-high); background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, conic-gradient(var(--stage-squares) 25%, transparent 0 50%, var(--stage-squares) 0 75%, transparent 0) 0 0 / 48px 48px var(--stage); }
 & .stage .little-place { position: absolute; inset: 0; }
 & .stage .head { position: relative; z-index: 2; pointer-events: none; color: var(--stage-ink); }
 & .stage .head > * { pointer-events: auto; }
