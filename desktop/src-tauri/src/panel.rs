@@ -14,7 +14,6 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use serde_json::Value;
 use std::collections::BTreeMap;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -22,7 +21,6 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 use crate::autostart::Autostart;
 use crate::identity::Identity;
 use crate::installed::Installed;
-use crate::look::Look;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
@@ -48,10 +46,10 @@ const MIN_HEIGHT: f64 = 520.0;
 /// Free above the window where the screen allows it, so companions can stand on it: they show whole or
 /// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
 const ABOVE: f64 = 72.0;
-/// The page's background, also shown while it loads (no white flash): the ground of the menu's first
-/// color (ui/menu/css/look.js), light or dark like the system.
-const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xea, 0xf3, 0xfb, 0xff);
-const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x1a, 0x26, 0x32, 0xff);
+/// The page's background, also shown while it loads (no white flash): the menu's frame in its
+/// Blue colors (ui/theme.js), light or dark like the system.
+const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xdc, 0xe7, 0xf2, 0xff);
+const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x0a, 0x14, 0x20, 0xff);
 
 /// Sent to the settings page over the channel it passed to `settings_attach`.
 #[derive(Clone, Serialize)]
@@ -446,8 +444,7 @@ impl Panel {
         Some((st.show.take(), st.reveal.take()))
     }
 
-    /// Whether a new window waits for this one to be gone (for tests: `closed` says so when it is).
-    #[cfg(test)]
+    /// Whether a new window waits for this one to be gone.
     fn opens_again(&self) -> bool {
         self.lock().again
     }
@@ -516,31 +513,22 @@ pub fn open(app: &AppHandle) {
         if handle.try_state::<Settings>().is_none() {
             return;
         }
+        // macOS: the app in front now gets the keyboard back when the window closes.
         #[cfg(target_os = "macos")]
-        about_to_show(&handle);
+        crate::macos::settings_opening();
         if let Some(window) = handle.get_webview_window(LABEL) {
-            // One on its way out goes in its own time (`take_down.rs`: sooner, it could take the app along), and
-            // when it is gone the next one opens (`WindowEvent::Destroyed`).
-            if handle.state::<Panel>().stays() {
+            let panel = handle.state::<Panel>();
+            if panel.stays() {
                 let _ = come_forward(&handle, &window);
+            } else if panel.opens_again() {
+                crate::take_down::at_once(&window);
             }
             return;
         }
         if let Err(e) = build(&handle) {
-            #[cfg(target_os = "macos")]
-            crate::macos::front::settings_closed(&handle);
             handle.state::<Overlays>().logger()(serde_json::json!({ "kind": "error", "message": format!("the settings window did not open: {e}") }));
         }
     });
-}
-
-/// macOS: the app is one with a Dock icon and a menu bar while the window is open, and gives the keyboard back when it
-/// closes (`macos/front.rs`). Not in a test on a computer in use, which is not to see anything.
-#[cfg(target_os = "macos")]
-fn about_to_show(app: &AppHandle) {
-    if !app.state::<Overlays>().stays_behind() {
-        crate::macos::front::settings_opening();
-    }
 }
 
 /// Shows the window in front with the keyboard, as the person who asked for it expects; in a test on a
@@ -554,13 +542,9 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     window.show()?;
     window.set_focus()?;
     // macOS: a window comes in front of another app's only with its own app, and whether that becomes the active one
-    // is up to the system (macOS 14). In front it is all the same. (`set_focus` asks for it, but not for a window that
-    // is still coming out of the Dock.)
+    // is up to the system (macOS 14). In front it is all the same.
     #[cfg(target_os = "macos")]
-    {
-        crate::overlay::show_in_front(window);
-        crate::macos::front::settings_in_front(app);
-    }
+    crate::overlay::show_in_front(window);
     Ok(())
 }
 
@@ -577,7 +561,7 @@ fn say_first(app: &AppHandle, ticket: u64, held: Held) {
         match window {
             Some(window) if held == Held::Quit => {
                 #[cfg(target_os = "macos")]
-                about_to_show(&handle);
+                crate::macos::settings_opening();
                 let _ = come_forward(&handle, &window);
             }
             Some(window) if overlays.stays_behind() => crate::overlay::show_behind(&window),
@@ -587,13 +571,7 @@ fn say_first(app: &AppHandle, ticket: u64, held: Held) {
     });
 }
 
-/// The look the menu chose for the window (`settings_look`), or as long as there is none, the computer's theme on the menu's first color.
-fn look(app: &AppHandle) -> Look {
-    Look::kept(&app.state::<Settings>()).unwrap_or(Look { theme: None, light: BACKGROUND_LIGHT, dark: BACKGROUND_DARK })
-}
-
 fn build(app: &AppHandle) -> tauri::Result<()> {
-    let look = look(app);
     // Made at the size it keeps: on macOS a change of size waits for the event loop, so
     // `place_on_primary` would still measure the window as it was, and put it too high.
     let (width, height) = app.primary_monitor().ok().flatten().map_or((WIDTH, HEIGHT), |monitor| size_on(&monitor));
@@ -601,7 +579,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .title(app.state::<Identity>().name())
         .inner_size(width, height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
-        .background_color(look.ground(tauri::Theme::Light))
+        .background_color(BACKGROUND_LIGHT)
         .additional_browser_args(crate::BROWSER_ARGS)
         // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
         .disable_drag_drop_handler()
@@ -611,12 +589,11 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     // the window's background, with the title in the system's letters for it.
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
-    // (There Tauri's theme is the whole app's: `Look::wear` does it for the window alone.)
-    #[cfg(not(target_os = "macos"))]
-    let builder = builder.theme(look.theme);
     let window = builder.build()?;
-    // Whether the computer is dark the window can tell once it's made (it isn't shown yet).
-    look.wear(&window);
+    // Dark like the system: the window can tell once it's made (it isn't shown yet).
+    if matches!(window.theme(), Ok(tauri::Theme::Dark)) {
+        let _ = window.set_background_color(Some(BACKGROUND_DARK));
+    }
     let closing = app.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
@@ -624,11 +601,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
             api.prevent_close();
             if !waits_for_page(&closing) {
                 gone(&closing);
-            }
-        }
-        if let WindowEvent::ThemeChanged(computer) = event {
-            if let Some(window) = closing.get_webview_window(LABEL) {
-                self::look(&closing).follow(&window, *computer);
             }
         }
         if let WindowEvent::Destroyed = event {
@@ -643,8 +615,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
             }
         }
     });
-    #[cfg(target_os = "macos")]
-    crate::overlay::no_full_screen(&window);
     place_on_primary(app, &window);
     come_forward(app, &window)?;
     // Which window it is, for the debug log: it can stand in the companions' world like any other.
@@ -727,9 +697,9 @@ fn gone(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         if let Some(window) = handle.get_webview_window(LABEL) {
             crate::take_down::take_down(window);
-            // macOS: the app you were in gets the keyboard back, and this one leaves the Dock.
+            // macOS: the app you were in gets the keyboard back.
             #[cfg(target_os = "macos")]
-            crate::macos::front::settings_closed(&handle);
+            crate::macos::settings_closed();
         }
     });
 }
@@ -929,19 +899,6 @@ pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>
         None => go(window.app_handle(), ticket),
     }
     Ok(held)
-}
-
-/// The menu's theme and its two grounds, for the window around it (`look.rs`): at once, and for every window from now on.
-/// `theme` is `"light"`, `"dark"` or null, the same as the computer. Anything else is refused, and nothing changes.
-#[tauri::command]
-pub async fn settings_look(window: WebviewWindow, settings: tauri::State<'_, Settings>, theme: Value, light: Value, dark: Value) -> Result<(), String> {
-    check(&window)?;
-    let asked = Look::read(&serde_json::json!({ "theme": theme, "light": light, "dark": dark })).ok_or("not a look: a theme or null, and two colors as #rrggbb")?;
-    settings.set(crate::look::KEY, &asked.text()).map_err(|e| e.to_string())?;
-    let app = window.app_handle().clone();
-    let handle = app.clone();
-    // (The one that is kept by then, so of two that come at once the last one stays.)
-    app.run_on_main_thread(move || look(&handle).wear(&window)).map_err(|e| e.to_string())
 }
 
 /// A click on a companion whose switch says so (an overlay's page): the settings window opens, or
@@ -1438,8 +1395,7 @@ mod tests {
             assert!(!panel.opens_again(), "nobody waits for it to be gone");
             panel.show("bit");
             assert!(!panel.stays(), "too late");
-            assert!(panel.opens_again(), "somebody does now");
-            assert!(!panel.stays(), "asked for once more, it is still one window that opens");
+            assert!(panel.opens_again(), "somebody does now, so it goes at once");
             assert!(panel.closed(), "so it opens again");
             assert!(!panel.opens_again());
             assert_eq!(panel.lock().show.as_deref(), Some("bit"));

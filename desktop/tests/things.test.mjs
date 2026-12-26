@@ -18,7 +18,7 @@ test.after(() => browser.close());
 
 test('its box goes to the app inside its own, a grab names nobody, and every end lets go once', { timeout: 120000 }, async t => {
   const server = await servePages({ instead: { [MODULE]: BALL } });
-  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { weather: 'snow' }, cast: ['bit'] } });
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', weather: 'snow' }, cast: ['bit'] } });
   t.after(async () => { await app.close(); server.close(); });
   const win = await app.openOverlay(0);
   const mouse = (type, { x, y }, buttons = 0) => win.page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 });
@@ -125,7 +125,7 @@ test('its box goes to the app inside its own, a grab names nobody, and every end
 
 test('a window that moved brings the next frames soon while a thing that gives way has a box, and only then', { timeout: 120000 }, async t => {
   const server = await servePages({ instead: { [MODULE]: `${BALL}\nplan.level = () => 'still';` } });
-  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { weather: 'snow' }, cast: ['bit'] } });
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', weather: 'snow' }, cast: ['bit'] } });
   t.after(async () => { await app.close(); server.close(); });
   const win = await app.openOverlay(0);
   const ball = script => win.evaluate(`import('/${MODULE}').then(({ ball, calls }) => { const things = calls.find(([name]) => name === 'createWeather')?.[1].things; return ${script}; })`);

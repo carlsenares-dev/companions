@@ -238,7 +238,7 @@
     }
   },
   "outfits": ["head"],
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7 },
   "moves": {
     "walk": "profile",
     "attack": "huntress",

@@ -362,7 +362,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const next = readLook(runtime);
     if (isSame(look, next)) return;
     look = next;
-    for (const node of [container, themeRoot]) if (node) { node.classList.add('companions-look'); Object.assign(node.dataset, { theme: look.theme, color: look.color, density: look.density }); }
+    for (const node of [container, themeRoot]) if (node) { node.classList.add('companions-look'); Object.assign(node.dataset, { theme: look.theme, density: look.density }); }
     if (editor) applyTheme(editor, { ...look, colors: 'neutral' });
     picture?.dress();
   }

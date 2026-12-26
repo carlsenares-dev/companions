@@ -7,7 +7,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
-import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp as startPages } from './fake-app.mjs';
 import { measure, median, STATES, table } from './live/answering.mjs';
 import { allDesigns, smallOf } from './live/cast.mjs';
@@ -105,13 +104,13 @@ test('the script goes into a checkout made for it, once, before the page\u2019s 
 test('in the page: the time runs from the click until the page is drawn and nothing holds the window up', { timeout: 90000 }, async t => {
   const server = await servePages(), browser = await launchBrowser();
   t.after(async () => { await browser.close(); server.close(); });
-  const [one, other] = allDesigns().map(d => d.id).filter(id => id !== 'bit');
-  const app = await startPages({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit', one, other] } }), settings = await app.openSettings();
+  const app = await startPages({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), settings = await app.openSettings();
   const line = async ok => { for (const end = Date.now() + 30000; Date.now() < end; await sleep(20)) { const e = app.logged.find(ok); if (e) return e; } throw new Error(`no such line: ${JSON.stringify(app.logged.slice(-4))}`); };
   await settings.evaluate(fs.readFileSync(path.join(LIVE, 'answers-page.js'), 'utf8'));
   const ready = await line(e => e.kind === 'ready');
-  assert.deepEqual([ready.title, ready.ms > 0], [STRINGS.everyone, true]);
+  assert.deepEqual([ready.title, ready.ms > 0], ['Bit', true]);
   const click = async id => { settings.send({ type: 'byHand', does: 'press', on: `roster:${id}` }); return line(e => e.kind === 'answered' && e.id === id); };
+  const [one, other] = allDesigns().map(d => d.id).filter(id => id !== 'bit');
   const plain = await click(one);
   assert.ok(plain.drawn > 0 && plain.ms >= plain.drawn, JSON.stringify(plain));
   // Work that comes after the page is drawn, as pictures that are drawn once they come into view: a click would wait for it.

@@ -95,9 +95,8 @@ pub(super) struct Walk {
     pub cut_short: bool,
     /// Web areas met and not entered.
     pub web: u32,
-    /// The window's frame when it began, the one its app has for it (`AppWindow::own`), and how far it goes.
+    /// The window's frame when it began, and how far it goes.
     pub at: Rect,
-    own: Rect,
     pub depth: Depth,
     pub cost: super::Cost,
     queue: VecDeque<(Element, Option<usize>)>,
@@ -125,20 +124,9 @@ fn holds(role: &str, subrole: &str, within: &str, depth: Depth) -> Option<Name> 
 }
 
 impl Walk {
-    /// `own`: the frame Accessibility has for the window; other than `bounds` for one in parts, whose elements lie in all of `bounds`.
-    pub fn new(window: &Element, bounds: Rect, own: Rect, depth: Depth) -> Walk {
+    pub fn new(window: &Element, bounds: Rect, depth: Depth) -> Walk {
         let queue = VecDeque::from([(window.clone(), None)]);
-        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, own, depth, cost: Default::default(), queue, spent: Duration::ZERO }
-    }
-
-    /// A walk that has met these elements and is over with its next turn, for the tests. `unread`: its time was up before it asked for something that this one holds.
-    #[cfg(test)]
-    pub fn over(els: Vec<El>, bounds: Rect, depth: Depth, unread: Option<usize>) -> Walk {
-        let mut walk = Walk::new(&ax::some_element(i32::MAX as u32), bounds, bounds, depth);
-        let left = walk.queue.pop_front().map(|(element, _)| element);
-        walk.queue.extend(left.zip(unread).map(|(element, holder)| (element, Some(holder))));
-        (walk.els, walk.spent) = (els, WALK_ALL);
-        walk
+        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, depth, cost: Default::default(), queue, spent: Duration::ZERO }
     }
 
     /// Walks on for a turn, breadth first (a toolbar's fields come early). What doesn't show in
@@ -171,11 +159,14 @@ impl Walk {
             Err(_) => return Ok(None), // gone meanwhile
         };
         let (role, subrole) = (ax::string(v[0].as_deref()), ax::string(v[1].as_deref()));
-        let (rect, shows) = match self.placed(ax::frame(v[2].as_deref(), v[3].as_deref()), parent) {
-            Ok(placed) => placed,
-            Err(turn) => return Ok(Some(turn)),
-        };
+        let rect = ax::frame(v[2].as_deref(), v[3].as_deref());
+        if let (None, Some(r)) = (parent, rect) {
+            if let Some(size) = elsewhere(&r, &self.at) {
+                return Ok(Some(Turn::Elsewhere { size }));
+            }
+        }
         self.web += u32::from(role == "AXWebArea");
+        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
         let within = parent.map_or("", |p| self.els[p].role.as_str());
         let (me, mut read) = (self.els.len(), Read::Not);
         if let Some(name) = holds(&role, &subrole, within, self.depth).filter(|_| shows) {
@@ -191,23 +182,6 @@ impl Walk {
         }
         self.els.push(El { id: ax::hash(&el), role, subrole, rect, parent, read, element: Some(el) });
         Ok(None)
-    }
-
-    /// The frame an element counts with, of the one its app tells, and whether something of it shows (then it is asked what it holds). The window
-    /// itself has to be where the window list has it, by the frame that its app knows; it counts with all of its parts, or what
-    /// lies in the others (tabs, a toolbar) wouldn't show. An error: how the turn ends when it is somewhere else.
-    pub fn placed(&self, told: Option<Rect>, parent: Option<usize>) -> Result<(Option<Rect>, bool), Turn> {
-        let mut rect = told;
-        if let (None, Some(r)) = (parent, told) {
-            if let Some(size) = elsewhere(&r, &self.own) {
-                return Err(Turn::Elsewhere { size });
-            }
-            if self.own != self.at {
-                rect = Some(self.at);
-            }
-        }
-        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
-        Ok((rect, shows))
     }
 
     /// Whoever still has something in the queue wasn't read.
@@ -567,7 +541,7 @@ mod tests {
     #[test]
     fn whoever_holds_what_a_walk_did_not_get_to_was_not_read() {
         let app = ax::some_element(1);
-        let mut walk = Walk::new(&app, WINDOW, WINDOW, Depth::All);
+        let mut walk = Walk::new(&app, WINDOW, Depth::All);
         walk.queue = VecDeque::from([(app.clone(), Some(2)), (app, Some(2))]);
         walk.els = [("AXWindow", None), ("AXGroup", Some(0)), ("AXList", Some(0))].map(|(role, parent)| El::new(role, "", WINDOW, parent)).into();
         walk.end();
