@@ -14,7 +14,12 @@ const pick = (from, like) => Object.fromEntries(Object.keys(like).map(key => [ke
 
 export function createChanges({ runtime, around, everyone, history, say, redraw }) {
   const { all } = runtime.inspect, named = (id, what) => t('frame.of', { name: companionName(all[id].design), what });
-  const changing = (name, how, does) => { history.change(name, how, does); redraw(); };
+  // (A host can answer later that it couldn't do it: a promise of false. Then it's as it was, which is said, and to be seen.)
+  function changing(name, how, does) {
+    const done = history.change(name, how, does);
+    redraw();
+    done?.then?.(isDone => { if (isDone === false) { say(t('made.no.failed')); redraw(); } });
+  }
 
   // ---------- one companion ----------
   // Of these settings only what is named is changed, and only that is put back: `does: { jetpack: false }` is one switch. null takes one

@@ -8,7 +8,7 @@ import { companionName } from '../../content.js';
 import { isIn, search as find } from '../../search.js';
 import { t } from '../../strings.js';
 import { page } from '../page.js';
-import { btn, fold, icon, link, search } from '../parts.js';
+import { btn, fold, icon, link, nobody, search } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h } from '../tree.js';
 import { SIGNS, figure, flat } from './make-signs.js';
@@ -87,5 +87,5 @@ function who(place, does) {
   const shown = parts.map(([heading, ids]) => [heading, some(ids)]).filter(([, those]) => those.length);
   return page(place, does, { title: t(title), kind: 'making', right: search(does, { value: place.query, find: text => does.turn({ query: text }) }) },
     shown.length ? shown.map(([heading, those]) => h('section', { key: heading, 'aria-label': heading }, h('h2', {}, heading), h('div', { class: 'tiles five', onkeydown: does.along }, those.map(one))))
-      : h('p', { key: 'nobody', role: 'status' }, t('add.none')));
+      : nobody(does));
 }

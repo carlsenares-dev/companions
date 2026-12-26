@@ -1,8 +1,8 @@
 // What the app's settings page hands a menu, tried from outside: the rows of Settings on each system, hiding everyone, looking for
 // a newer version, and whose click opens the settings. The page is the real one in a headless Chrome, with a stand-in for the app
-// (fake-app.mjs); what it hands over is caught on its way to the menu.   node --test desktop/tests/settings-rows.test.mjs
+// (fake-app.mjs); what it hands over is caught on its way to the menu. (What is drawn of it, and clicked: menu-host.test.mjs.)
+//   node --test desktop/tests/settings-rows.test.mjs
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { ICONS } from '../../ui/menu/icons.js';
@@ -12,9 +12,10 @@ import { servePages, startApp } from './fake-app.mjs';
 
 // Between the page and its menu. A path is a part of Settings and the rows on the way: ['walk', 'apps', 'app:notes'].
 const BETWEEN = `
-import { mountSettings as mount } from './panel-itself.js';
+import { mountSettings as mount } from './menu/menu.js';
 import { hostRows } from './menu/host-rows.js';
-export * from './panel-itself.js';
+export const isNew = true;
+export const groundsOf = () => ({ light: '#ffffff', dark: '#000000' });
 export const mountSettings = options => { window.given = options; return mount(options); };
 const plain = row => Object.fromEntries(Object.entries(row).map(([name, is]) => [name, name === 'rows' ? is().map(plain) : is instanceof Element ? { element: is.tagName } : typeof is === 'function' ? 'a function' : is]));
 window.rows = () => Object.fromEntries(Object.entries(given.settings).map(([part, list]) => [part, list().map(plain)]));
@@ -33,7 +34,7 @@ window.drawn = part => {
   return list;
 };
 `;
-const server = await servePages({ instead: { 'ui/panel-itself.js': fs.readFileSync(new URL('../../ui/panel.js', import.meta.url), 'utf8'), 'ui/panel.js': BETWEEN } });
+const server = await servePages({ instead: { 'ui/menu-new.js': BETWEEN } });
 const browser = await launchBrowser();
 test.after(async () => { await browser.close(); server.close(); });
 
@@ -64,7 +65,8 @@ async function open(t, system, { store = {}, starts = false, hidden = false, con
     turn: (path, on) => evaluate(`turn(${JSON.stringify(path.split('/'))}, ${on})`),
     // What is saved, the start with the computer too.
     saved: () => ({ ...app.kept.store, start: String(app.starts) }),
-    asked: command => app.asked.filter(one => one.command === command),
+    // (Whom somebody has seen and used by now the menu keeps for itself, at its first drawing: ui/menu/known.js.)
+    asked: command => app.asked.filter(one => one.command === command && !['panel.known', 'panel.used'].includes(one.args?.key)),
   };
 }
 // Every row by its path, one after the other: 'walk/apps/app:com.example.notes' and so on.
@@ -370,14 +372,14 @@ test('two questions at once both get an answer, however late it comes', { timeou
 // ---------- whose click opens the settings, in the page ----------
 test("whose click opens the settings: the page knows who is there, and the app has every choice", { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS', { store: { [CLICK_OPENS + 'clippy']: 'true', [CLICK_OPENS + 'my-000000000001']: 'true', [CLICK_OPENS + '__proto__']: 'true' } });
-  const opens = what => page.evaluate(`given.opens.${what}`), before = await opens('saved()');
-  assert.deepEqual(before, { rule: '', own: { clippy: true } }, 'only those there are');
+  const opens = what => page.evaluate(`given.opens.${what}`), before = await page.evaluate('window.before = given.opens.saved()');
+  assert.deepEqual([before.rule, await opens('saved().own.clippy'), await opens(`saved().own['my-000000000001']`)], ['', true, true], 'also of one that is deleted for the moment');
   assert.deepEqual([await opens(`of('bit')`), await opens(`of('clippy')`), await opens(`of('tux')`)], [true, true, false]);
   await opens('all(false)');
   await until(() => page.app.kept.store[CLICK_RULE] === 'none' && page.app.kept.store[CLICK_OPENS + 'clippy'] === '', 'the app has it');
   assert.deepEqual([await opens(`of('bit')`), await opens(`of('clippy')`)], [false, false]);
-  await opens(`restore(${JSON.stringify(before)})`);
-  assert.deepEqual([await opens('saved()'), await opens(`of('bit')`), await opens(`of('clippy')`)], [before, true, true]);
+  await page.evaluate('given.opens.restore(before)');
+  assert.deepEqual([await opens('saved()'), await opens(`of('bit')`), await opens(`of('clippy')`), await opens(`of('my-000000000001')`)], [before, true, true, true]);
   await until(() => page.app.kept.store[CLICK_RULE] === '' && page.app.kept.store[CLICK_OPENS + 'clippy'] === 'true', 'and what was put back');
   page.win.send({ type: 'stored', key: CLICK_RULE, value: 'all' });
   await until(() => opens(`of('tux')`), 'another page chose it for all');

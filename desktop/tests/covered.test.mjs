@@ -15,7 +15,7 @@ const world = (...windows) => ({ type: 'world', world: { viewport: { width: 1200
 
 // Bit on its window, where the other one can cover it. `shows()`: whether anything is painted where it is.
 async function start(t, more = {}) {
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false' }, cast: ['bit'] }, ...more });
+  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: {}, cast: ['bit'] }, ...more });
   t.after(() => app.close());
   const win = await app.openOverlay(0);
   win.send(world(OWN));

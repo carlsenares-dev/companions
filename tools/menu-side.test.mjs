@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { side } = await import('../ui/menu/side.js'), { page } = await import('../ui/menu/page.js'), { hasOf } = await import('../ui/menu/has.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { draw, h } = await import('../ui/menu/tree.js');
+const { inSkin, layOver, takeOff } = await import('../engine/look-over.js');
 const { EVEN, riseOf } = await import('../ui/menu/pics.js'), { OUTFITS, hatHeight } = await import('../engine/outfits.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
@@ -123,6 +124,7 @@ test('a name on the big picture says how long it is, so that a long one is small
   assert.equal(long({ title: 'Bit', picture: null }), 3);
   assert.equal(long({ title: h('button', {}, 'Chromie'), label: 'Chromie', picture: null }), 7, 'also when it can be pressed');
   assert.ok(long({ title: '\u30d3\u30c3\u30c8', picture: null }) > 5, 'Japanese letters are wider');
+  assert.ok(long({ title: 'WWWWWW', picture: null }) >= 1.5 * long({ title: 'llllll', picture: null }), 'an M or a W is wider than other letters');
   assert.equal(long({ title: 'Settings' }), undefined, 'without the picture every title is as large');
 });
 
@@ -149,6 +151,14 @@ test('small signs say who stopped, who keeps still and whose changes aren’t fi
   const signs = Object.fromEntries(every(tree(), isClass('pick')).map(node => [node.props['data-item'], every(node, props => props.role === 'img').map(one => one.props['aria-label'])]));
   applySettings(all.clawd, {});
   assert.deepEqual(signs, { bit: ['Not on screen right now'], clawd: ['Still'], tux: ['Unfinished changes'] });
+});
+
+test('its picture there is as it was chosen, also while it wears something else for a moment', () => {
+  const { tree } = begin(), its = () => every(tree(), (props, node) => node.tag === 'canvas')[0].props.mark, before = its(), layer = inSkin('gold');
+  layOver(all.bit, layer);
+  try { assert.equal(its(), before); } finally { takeOff(all.bit, layer); }
+  applySettings(all.bit, { skin: 'gold' });
+  try { assert.notEqual(its(), before, 'a skin that was chosen is to be seen'); } finally { applySettings(all.bit, {}); }
 });
 
 test('many on the screen, or a compact list: the rows are lower', () => {

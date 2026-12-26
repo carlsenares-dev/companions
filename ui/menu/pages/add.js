@@ -4,7 +4,7 @@ import { GROUP_ORDER, groupOf } from '../../groups.js';
 import { isIn, search as find } from '../../search.js';
 import { t } from '../../strings.js';
 import { page } from '../page.js';
-import { beside, btn, search, sw } from '../parts.js';
+import { beside, nobody, search, sw } from '../parts.js';
 import { EVEN, moves, pic, stop } from '../pics.js';
 import { h } from '../tree.js';
 
@@ -57,5 +57,5 @@ export function add(place, does) {
     above: beside(does, { class: 'kinds', key: 'kinds', role: 'group', 'aria-label': t('add.kinds') }, kinds.map(({ key, title }) => h('button', { type: 'button', key, 'data-focus': `kind:${key}`, class: key === chosen?.key ? 'on' : null,
       'aria-pressed': String(key === chosen?.key), onclick: () => does.turn({ kind: key, query: '' }) }, title)), kinds.indexOf(chosen)) },
   parts.some(({ ids }) => ids.length) ? parts.map(part)
-    : h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn({ kind: 'all', query: '' }); }, { focus: 'showAll' })));
+    : nobody(does, { kind: 'all', query: '' }));
 }
