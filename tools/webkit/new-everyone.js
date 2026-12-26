@@ -103,7 +103,7 @@ await part('every size', async () => {
     look('in English');
     if (box(me.on('weather.now'))[1] + box(me.on('weather.now'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
-      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
+      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));
     }
     const walk = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);

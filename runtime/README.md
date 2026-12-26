@@ -63,14 +63,11 @@ designs with a loaded ultra. An ordinary opponent with an ultra of its own, such
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
 
-Two gods whose ultras can meet (`meets`, `comes` and `through` in the ability; also a god and Clawd) fight as equals. Once a
-duel, when either is about to lose or to finish it, or when time is up, it is settled by their ultras, one after the other
-(`clashOfGods` in `engine/fights.js`; what the two share is in `engine/abilities/godsclash.js`). Whoever has more hits left wins;
-with as many, whoever landed the last blow, else the first of the two. The one that is going to lose goes first: its attack
-comes at the other (`comes`) and is held right before it, until the other's own goes through it there (`through`). The first
-one goes to pieces, all that is large of it in that same frame, and the second one flies on to whoever began and hits, once.
-An ability brings these two for itself, never for a pair, so any two of them can meet. The one that lost goes down on one
-knee before the other, which stands in a small glow, and nobody pops but an evil one that lost, after that: it is itself again.
+Two gods whose ultras can meet (`meets` in the ability; also a god and Clawd) fight as equals. Once a duel, when either
+is about to lose or to finish it, or when time is up, both let their ultras loose at the same moment, and these crash
+into each other between the two (`clashOfGods` in `engine/fights.js`, the crash itself in `engine/abilities/godsclash.js`).
+Whoever has more hits left then has won; with as many, whoever landed the last blow; if nobody landed any, it's a draw
+and both bow. The one that lost goes down on one knee, and nobody pops but an evil one that lost, which is itself again.
 Nobody who watches is struck.
 
 Known limits of a duel:
@@ -664,6 +661,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // until the next picture is on the screen: lying snow, and a companion the window covers, are hidden behind that already)
   // Optional, on an occluder that a person drags: look: { at: 5210, x: 76, y: 200, w: 528, h: 300 } (where the window really was at that time: below)
   // Optional: layered: true (its occluders really lie over each other, and cover the companions behind them, too: below)
+  // Optional, in a layered world: attacksInFront: false (a big attack in a duel stays behind windows, as everything else)
   // Optional, on an occluder of a layered world: cuts: false (it hides what is under it, and no companion is cut off there)
   // Optional: byHand: true (a person may put somebody where it covers something)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
@@ -777,6 +775,9 @@ is on is then in front of the companion, too (`engine/cover.js`):
   off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
   hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
 - **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
+- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' crashing into each other) until that duel is over, everybody it is about
+  and all they have on the screen is in front of all windows. After it each of them goes back behind a window only once clear of it, and moves on to where it can be
+  seen. Clicks there are the window's all the while. `attacksInFront: false` in the world switches this off, also in the middle of one.
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
   minutes in one go it comes in again over the nearer side of the screen, if there is a place where it can be seen; an evil one does at
   once, and a Show me brings it out first (`runtime/sight.js`). Half covered it lives as always.
@@ -1540,7 +1541,7 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
 websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
-`colors`, `made`, `drawing`, `skins` and `apps` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
+`colors`, `made`, `drawing`, `skins`, `apps` and `texts` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
 stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
@@ -1555,9 +1556,10 @@ still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
-lies over something, breaks, or isn't translated (`menu-texts.js`). Coloring a companion, with its drafts and the
-editor, is looked at in each language that has the texts for it. The page draws those scroll bars itself, so the
-answer doesn't depend on the computer.
+lies over something, breaks, or isn't translated (`texts.js`, for both menus). The new menu's (`window-texts.js`) also finds out from the
+files of the app's window which texts they can show, and fails for one that nobody looked at. In the menu before (`menu-texts.js`) coloring
+a companion, with its drafts and the editor, is looked at in each language that has the texts for it. The page draws those scroll bars
+itself, so the answer doesn't depend on the computer. `--languages de,ja` looks at these only, while you mend something there.
 `--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had

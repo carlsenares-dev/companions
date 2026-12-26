@@ -119,12 +119,12 @@ test('how the menu shows things: each is saved, and goes back alone', async () =
   assert.deepEqual(look(), ['comfortable', 'tiles', 'dots']);
 });
 
-test('the languages: each by its own name and marked as that language, and what “System” is here', async () => {
+test('the languages: each by its own name and marked as that language, and what “Same as computer” is here', async () => {
   const { menu, on, choose, now, does } = begin(), items = menu('language');
-  assert.deepEqual(items.map(item => textOf(item.children[1])), ['System', ...Object.values(LANGUAGES)]);
+  assert.deepEqual(items.map(item => textOf(item.children[1])), ['Same as computer', ...Object.values(LANGUAGES)]);
   assert.deepEqual(items.slice(1).map(item => item.children[1].props.lang), Object.keys(LANGUAGES));
   assert.equal(textOf(items[0].children[2]), 'Deutsch');
-  assert.equal(on('language')['aria-label'], 'Language: System');
+  assert.equal(on('language')['aria-label'], 'Language: Same as computer');
   choose('language', '日本語');
   assert.deepEqual([now.language, on('language')['aria-label']], ['ja', 'Language: 日本語']);
   await does.undo();
