@@ -21,9 +21,16 @@ export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves } })
   return { rows: rows.sort((a, b) => order.get(keyOf(a)) - order.get(keyOf(b))), lines: all.flatMap(one => one.lines) };
 }
 
+// The way to what was deleted lately, while there is something: on the first page, and under "Yours", where whoever misses one looks first.
+export function toBin(does) {
+  const { mine, maker } = does.around, n = mine.deleted(maker, EVEN.made)?.count ?? 0;
+  return n ? btn([t('make.bin'), h('small', {}, String(n))], () => does.into('make', { step: { name: 'bin' } }), { focus: 'made:bin' }) : null;
+}
+
 export function yours(place, does) {
-  const { rows, lines } = theirsOf(place, does), seen = place.still('seen', () => new Map());
-  return page(place, does, { title: t('looks.yours'), kind: 'making', notes: lines }, rows.length ? h('div', { class: 'tiles five', key: 'yours' }, rows.map(row => (row.gone ? away(row, seen) : thing(row, seen, { place, does })))) : h('p', { key: 'nothing' }, t('make.nothing')));
+  const { rows, lines } = theirsOf(place, does), seen = place.still('seen', () => new Map()), deleted = toBin(does);
+  return page(place, does, { title: t('looks.yours'), kind: 'making', notes: lines }, rows.length ? h('div', { class: 'tiles five', key: 'yours' }, rows.map(row => (row.gone ? away(row, seen) : thing(row, seen, { place, does })))) : h('p', { key: 'nothing' }, t('editor.shape.empty')),
+    deleted && h('div', { class: 'small-ones', key: 'small' }, deleted));
 }
 // (One that was deleted is still seen, pale, as it was.)
 function pictureOf(row, { all }) {

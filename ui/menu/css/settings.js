@@ -2,8 +2,9 @@
 export default `
 /* (a link that looks and is as large as the buttons above it) */
 & a.btn { color: inherit; text-decoration: none; }
-/* (a button stays where it is, however much the answer under the name says) */
+/* (a button stays where it is, however much the answer under the name says, and however long its words are) */
 & .line:has(> .name > [role="status"]) > .btn { align-self: flex-start; flex: none; margin-top: calc((var(--line-high) - var(--control-low)) / 2); }
+& .line > .name > [role="status"] { overflow-wrap: anywhere; }
 /* (what belongs to a row that belongs to another one) */
 & .line.inner.deep { margin-inline-start: calc(2 * var(--indent)); }
 /* (a color to choose) */

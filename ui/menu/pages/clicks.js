@@ -5,7 +5,7 @@ import { language } from '../../../engine/i18n.js';
 import { companionName } from '../../content.js';
 import { t } from '../../strings.js';
 import { page } from '../page.js';
-import { btn, search, sw } from '../parts.js';
+import { btn, nobody, search, sw } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h } from '../tree.js';
 import { kindsOf, shownOf } from './add.js';
@@ -23,7 +23,7 @@ export function clicks(place, does) {
     // (The two hold for everybody. While only a few are shown, whom somebody searched for, that would be easy to get wrong.)
     above: h('div', { class: 'above', key: 'above' }, place.query.trim() ? null : [every(true, t('allOn')), every(false, t('allOff'))], search(does, { value: place.query, find: query => does.turn({ query }) })) },
   parts.map(({ key, title, ids }) => h('section', { key, 'aria-label': title }, key === 'found' ? null : h('h2', {}, title), h('div', { class: 'whos', onkeydown: does.along }, ids.map(who)))),
-  parts.length ? null : h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn({ query: '' }); }, { focus: 'showAll' })));
+  parts.length ? null : nobody(does));
 }
 
 // Those on the screen first, then the others in the kinds of Add companions; or whom the search finds. [{ key, title, ids }], none empty.
