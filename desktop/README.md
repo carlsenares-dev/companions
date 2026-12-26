@@ -56,7 +56,7 @@ name). `{ "version": 1, "values": { ... } }`, strings under string keys: the run
 (`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive`, `desktop.hinted`,
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
