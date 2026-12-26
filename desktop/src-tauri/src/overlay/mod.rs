@@ -141,6 +141,18 @@ pub fn show_in_front(window: &WebviewWindow) {
     platform::show_in_front(window);
 }
 
+/// Keeps an ordinary window of ours out of full screen. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn no_full_screen(window: &WebviewWindow) {
+    platform::no_full_screen(window);
+}
+
+/// Makes a window light or dark, or as the computer is, and no other window with it. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn set_theme(window: &WebviewWindow, theme: Option<tauri::Theme>) {
+    platform::set_theme(window, theme);
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]
@@ -468,6 +480,18 @@ pub struct Region {
     pub exact: bool,
 }
 
+/// Where the window that a person drags really is, in an overlay's page pixels, also beside its monitor (`look` in
+/// runtime/README.md): `id` as in `World::occluders`, `at` when it was seen there (ms, by a clock that never jumps).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Look {
+    id: String,
+    at: f64,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
 /// Sent to an overlay's page over the channel it passed to `attach`. Points are in the
 /// overlay's page pixels.
 #[derive(Clone, Serialize)]
@@ -476,8 +500,12 @@ pub enum HostEvent {
     Pause,
     /// With the number of this stretch, for the lists of where clicks are taken (`lease.rs`).
     Resume { stretch: u64 },
-    /// What is on this monitor now (only sent when it changed).
-    World { world: World },
+    /// What is on this monitor now (only sent when it changed), and the window a person drags just now.
+    World {
+        world: World,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        look: Option<Look>,
+    },
     /// Time since the last input anywhere; `active`: there was input other than moving the
     /// pointer since the last one (a key or a click somewhere), which wakes sleepers. `worked`: time since the
     /// person last worked anywhere (`work::Work`).
@@ -816,6 +844,8 @@ struct State {
     /// Where the cursor was last seen, and whether the system doesn't say it any more.
     pointer: Option<Pointer>,
     unseen: bool,
+    /// The press that is down anywhere, for telling which window it drags.
+    drag: Option<desktop::Drag>,
     /// When the cursor last moved (for telling other input from pointer moves).
     moved_at: Instant,
     work: work::Work,
@@ -884,6 +914,7 @@ impl Overlays {
             pause: Pause { display: pretend == Some(Pretend::DisplayOff), ..Pause::default() },
             pointer: None,
             unseen: false,
+            drag: None,
             moved_at: Instant::now(),
             work: work::Work::new(Instant::now()),
             snowballs: Snowballs::default(),
@@ -1387,6 +1418,7 @@ impl Shared {
             st.moved_at = now;
         }
         (st.pointer, st.unseen) = (Some(p), false);
+        desktop::pointer_went(&mut st, p, now);
         press::look(self, &mut st, p, now);
         let switches = self.reevaluate(&mut st);
         transfer::carry(self, &mut st, p);

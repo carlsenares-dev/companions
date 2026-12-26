@@ -18,7 +18,6 @@
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how
 //                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself
 //     ultra: async (g, targets, strike) => { ... },         // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
-//     meets: { lands, colors: me => [...], piece, clash },  // ... that can crash into another god's (godsclash.js): how many ms until it lands, its colors from light to dark, what flies off it
 //     fall: async (g, from) => { ... },                     // its own way of going down when it's beaten ("fall" in its "fight")
 //     snow: async g => { ... },                             // what only it does where snow lies ("weather" in its moves: weather/moves.js), three to eight seconds, also in a Show me
 //                                                           // without any snow; false before its first frame where there is no room for it. The snow itself it touches through insnow.js
