@@ -9,7 +9,6 @@ import { TEST_SKINS } from './skin/test-skins.mjs';
 
 // A move that only they have, and that can't be loaded.
 const MOVE = '/engine/abilities/playerbows.js';
-const NEW = 'companions-menu';                                // the only settings menu on the page
 let broken = false;
 const server = await serve({ csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:",
   rewrite: (path, params, body) => (broken && path === MOVE ? "throw new Error('This move is broken.');" : body) });
@@ -19,9 +18,8 @@ test.after(async () => { await browser.close(); server.close(); });
 const { design, source } = await openSkin(await encodePng(TEST_SKINS.keeper.draw())), id = newMadeId();
 const text = writeMade({ design: { ...design, id, name: 'Kim' }, source });
 
-// Opens the preview with Kim kept and on screen. before: what runs before the page's own scripts. isOld: with the settings menu there was
-// before (preview/menu-here.js).
-async function open(before = '', { isOld = false } = {}) {
+// Opens the preview with Kim kept and on screen. before: what runs before the page's own scripts.
+async function open(before = '') {
   const page = await openTarget(browser.cdp);
   const evaluate = async expression => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -33,36 +31,31 @@ async function open(before = '', { isOld = false } = {}) {
     localStorage.setItem('onScreen', '["clawd","${id}"]');
     ${before}
   }` });
-  await page.send('Page.navigate', { url: `${server.base}/preview/index.html${isOld ? '?menu=old' : ''}` });
+  await page.send('Page.navigate', { url: `${server.base}/preview/index.html` });
   for (const end = Date.now() + 20000; !await evaluate('!!window.__companion').catch(() => false); await sleep(50)) {
     if (Date.now() > end) assert.fail(`The preview didn't start:\n${page.logs.map(l => l.text).join('\n')}`);
   }
   const seen = await evaluate(`({ onScreen: __companion.runtime.getOptions().companions, saved: JSON.parse(localStorage.getItem('onScreen')),
-    kept: localStorage.getItem('made.${id}') !== null, menu: [...document.querySelectorAll('.companions-menu, .companion-settings')].map(one => one.classList[0]).join() })`);
+    kept: localStorage.getItem('made.${id}') !== null, menu: !!document.querySelector('.companion-settings') })`);
   await page.close();
   return seen;
 }
 
 test('one that was on screen is there again', { timeout: 60000 }, async () => {
   const { onScreen, menu } = await open();
-  assert.deepEqual([onScreen, menu], [['clawd', id], NEW]);
-});
-
-test('also with the settings menu there was before, which its address asks for', { timeout: 60000 }, async () => {
-  const { onScreen, menu } = await open('', { isOld: true });
-  assert.deepEqual([onScreen, menu], [['clawd', id], 'companion-settings']);
+  assert.deepEqual([onScreen, menu], [['clawd', id], true]);
 });
 
 test('one whose design can not be loaded stays away, and the page starts', { timeout: 60000 }, async () => {
   broken = true;
   try {
     const { onScreen, menu, kept } = await open();
-    assert.deepEqual([onScreen, menu, kept], [['clawd'], NEW, true]);
+    assert.deepEqual([onScreen, menu, kept], [['clawd'], true, true]);
   } finally { broken = false; }
 });
 
 test('the page starts when it can not hear what is kept', { timeout: 60000 }, async () => {
   const { onScreen, saved, menu, kept } = await open(`navigator.locks.request = async () => { throw new DOMException('No.', 'SecurityError'); };`);
-  assert.deepEqual([onScreen, menu, kept], [['clawd'], NEW, true]);
+  assert.deepEqual([onScreen, menu, kept], [['clawd'], true, true]);
   assert.ok(saved.includes(id), 'it is on screen again the next time');
 });

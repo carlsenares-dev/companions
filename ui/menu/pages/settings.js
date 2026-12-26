@@ -3,7 +3,6 @@ import { LANGUAGES } from '../../../engine/i18n.js';
 import { languagesOf } from '../../languages.js';
 import { SOURCE_URL } from '../../source-code.js';
 import { t } from '../../strings.js';
-import { LOOK } from '../../theme.js';
 import { hostRows } from '../host-rows.js';
 import { page } from '../page.js';
 import { group, line, sw, value, way } from '../parts.js';
@@ -35,14 +34,10 @@ function looks(does) {
   const { look } = does;
   const choice = (key, label, options) => line(label, value(does, { focus: `look:${key}`, label, now: look[key], options, pick: to => does.setLook(key, to, label) }));
   return [choice('theme', t('settings.theme'), [['system', t('settings.sameTheme')], ['light', t('themeLight')], ['dark', t('themeDark')]]),
-    choice('color', t('editor.hue'), LOOK.color.map(color => [color, t(`settings.${color}`), patch(color, look.theme)])),
     line(t('settings.compact'), sw({ focus: 'look:density', on: look.density === 'compact', label: t('settings.compact'), toggle: on => does.setLook('density', on ? 'compact' : 'comfortable', t('settings.compact')) })),
     choice('moves', t('settings.moves'), [['tiles', t('settings.tiles')], ['groups', t('settings.groups')]]),
     choice('dots', t('settings.colors'), [['dots', t('settings.dots')], ['pictures', t('listAsPictures')]])];
 }
-
-// A little of a color beside its name, its ground and the edge they stand on: it has that whole look, light or dark as the menu is.
-const patch = (color, theme) => h('i', { class: 'patch companions-look', 'data-color': color, 'data-theme': theme });
 
 // Where the code is stands here for every host: its license asks for that (ui/source-code.js). open(): for a host whose page can't open
 // another one.

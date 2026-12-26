@@ -1,4 +1,4 @@
-// new-moves: 40 checks, on the preview
+// new-moves: 38 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the moves of one companion, the second tab of its page. What stands
 // around it is new-frame.js; which move stands where, for all companions, is tools/menu-moves.test.mjs. Here are what a click, the
 // keyboard and the engines' layout do with it. Returns a JSON list of { what, saw, ok }.
@@ -118,17 +118,6 @@ await part('its Activity', async () => {
   me.key('z', { metaKey: true }); await until(() => !me.runtime.getCompanion('bit').activity, 'it is as everyone again');
   await me.click('tab:looks'); await pause(40);
   check('with the looks it isn’t there', String(!!me.on('level')), !me.on('level'));
-});
-
-// (The preview's own row: chatting with Clawd.)
-await part('a row of the host’s', async () => {
-  await me.moves('clawd');
-  const row = me.on('host:0:0'), chat = me.d.querySelector('#chatbar'), field = me.d.querySelector('#chatInput'), before = chat.classList.contains('open');
-  await me.click(row); await pause(80);
-  check('stands with what that one does when it’s free, and does what the host says: the chat opens, ready to write in', [row.textContent, row.closest('.moves-of').dataset.part, me.d.activeElement?.id], !before && chat.classList.contains('open')
-    && row.closest('.moves-of').dataset.part === STRINGS['moves.free'] && row.textContent.includes(STRINGS.chatsWithYou) && me.d.activeElement === field && !me.plays().length);
-  me.key('Escape', {}, field); await pause(60);
-  check('and Escape closes it', chat.className, !chat.classList.contains('open') && me.title() === 'Clawd');
 });
 me.close();
 

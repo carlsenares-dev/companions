@@ -2,7 +2,6 @@
 // moment as a row like the companion's own moves (moves-list.js), with a small menu of what else can be done with it; and every group that
 // can have some has the way to a new one. moves.js draws all of that, as tiles or as rows.
 import { t } from '../../strings.js';
-import { beginName, isNamed as isNamedNow, nameField as fieldFor } from '../naming.js';
 import { btn, icon, more, note } from '../parts.js';
 import { h } from '../tree.js';
 
@@ -37,16 +36,32 @@ function joined(group, its) {
 }
 
 // ---------- what stands on one of theirs ----------
-export const isNamed = ({ place }, row) => !!row.own?.does.rename && isNamedNow(place, row.id);
-export const nameField = (ctx, row) => fieldFor(ctx, { id: row.id, focus: `own:name:${row.id}`, back: row.focus, name: row.label, label: t('moves.own.renameOne', { name: row.label }), rename: row.own.does.rename });
+// Another name is typed where the name stands. Enter keeps it, and so does whatever is clicked next; Escape leaves it as it was.
+const naming = place => place.still('moves:naming', () => ({ id: null }));
+export const isNamed = ({ place }, row) => !!row.own && naming(place).id === row.id;
+export function nameField({ place, does }, row) {
+  const now = naming(place), end = (text, isBack) => {
+    if (now.id !== row.id) return;
+    now.id = null;
+    if (text !== null) row.own.does.rename(text);
+    if (isBack) does.goTo(row.focus); else does.redraw();
+  };
+  return h('input', { type: 'text', key: 'naming', class: 'naming', 'data-focus': `own:name:${row.id}`, value: row.label, 'aria-label': t('moves.own.renameOne', { name: row.label }), maxlength: '48', spellcheck: 'false', autocomplete: 'off', dir: 'auto',
+    onfocus: event => event.currentTarget.select(), onblur: event => end(event.currentTarget.value, false),
+    onkeydown: event => {
+      if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+      event.preventDefault(); event.stopPropagation();
+      end(event.key === 'Enter' ? event.currentTarget.value : null, true);
+    } });
+}
 // Its small menu, and on one that isn't finished the way back into the editor, where the others have their mark.
 export function menuOf({ place, does }, row) {
-  const { does: can, isNew, isChanged, locked, id } = row.own, key = `own:more:${id}`;
+  const { does: can, isNew, locked, id } = row.own, key = `own:more:${id}`;
   return more(does, { focus: key, label: t('moves.own.more', { name: row.label }), items: [
     [t(isNew ? 'made.continue' : 'editor.own.change'), () => can.change(key), locked],
     ...(can.discard ? [[t(isNew ? 'made.discard' : 'moves.own.dropChanges'), can.discard]] : []),
-    ...(can.rename ? [[t('moves.own.rename'), () => beginName({ place, does }, id, `own:name:${id}`)]] : []),
-    ...(can.save ? [[t('made.saveFile'), () => can.save(does.say), null, isChanged ? t('made.saveWithout') : null]] : []),
+    [t('moves.own.rename'), () => { naming(place).id = id; does.goTo(`own:name:${id}`); }, locked],
+    ...(can.save ? [[t('made.saveFile'), () => can.save(does.say)]] : []),
     ...(can.remove ? [null, [t('made.delete'), can.remove]] : []),
   ] });
 }

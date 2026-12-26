@@ -11,9 +11,8 @@
 // says whether it can have any. What the answers say, and what holds whatever happens: kept-things.js, which does all of this for skins
 // and animations alike. In here is what only a skin has: how it fits, what is worn, and the list.
 //
-// When there is no room to keep a deleted one, remove is refused with "no-undo", and nothing has changed. removeForGood(companion, skin, was)
-// deletes it all the same, without a way back: a menu asks before (made.skin.forGood…  in ui/strings.js). was: what there was of it
-// when it asked, as asItIs(companion, skin) gave it. When that has changed since, nothing is deleted, and the answer is "changed".
+// When there is no room to keep a deleted one, remove is refused with "no-undo", and nothing has changed. removeForGood(companion, skin)
+// deletes it all the same, without a way back: a menu asks before (made.skin.forGood…  in ui/strings.js).
 //
 // use says worn, too: whether it's on now (not when the companion is another character by now: then it's kept and chosen). When it's
 // kept but couldn't be put on, the answer has both, the id and refused.
@@ -148,7 +147,7 @@ export function createSkins({ runtime, made, drafts, host }) {
       missing: !isOwnSkin(chosen) || isThere?.worn || (!isThere && all[id].design.skins?.[chosen]) ? null : { id: chosen, name: isThere?.name ?? its.get(chosen)?.name ?? kept.nameOf(id, chosen), why: isThere ? 'another' : 'gone' } };
   }
 
-  const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
+  const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
   const skins = {
     ready, canHave,
     // The companions for which `list` has something: for a menu that shows all of them.
@@ -158,7 +157,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     noMore: id => (canHave(id) ? placeOf(id).noMore(id) : null),
     // (skin as it counts on that companion's drawing of today, to be looked at: maker/source.js, counted. Never to be kept.)
     counts: countsIn,
-    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
+    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
   };
   known.set(runtime, { host, skins });
   return skins;
