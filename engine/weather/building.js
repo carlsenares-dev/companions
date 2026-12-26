@@ -5,7 +5,8 @@
 // Theirs has a scarf in the friend's color. They dress it by turns, each from its side, and whoever waits watches, with what it brings in its hand.
 // There are three sizes, for two as for one alone: a big one of three balls, a small one of two, and a tiny one of two little balls. Which it is goes by chance, by the room there is and by who builds it, and never is it
 // the same one twice in a row (likes); one that somebody chose is the largest there is room for. The big one is hard work for one alone: the last ball gets up only with the second heave. The tiny one is made with a light hand and a lot of love: they bow down to it to dress it.
-// There is one on an edge, but every second big one gets a tiny one beside it when it has stood there for a while (bigOn), by whoever is free, one or two: as close as parent and child, looking the same way.
+// There is one on an edge, but a tiny one can come beside a big one that stands there, one of theirs or one of the person's own (bigsOn; parents.js says which, and when), by whoever is free, one or two: as close as parent and child,
+// looking the same way.
 //
 // Whoever does it does it with the body it has: on its legs or pushing itself along (GLIDES), with its hands or with its head. Everything that isn't theirs is the site's,
 // and when anything ends this, the site knows by itself what becomes of it: here is only what they do, each movement with what leads up to it and how it settles.
@@ -14,7 +15,7 @@
 // crosses over to the other side. The numbers are `building` in snow.js.
 import { clockNow } from '../clock.js';
 import { env, animate, wait, tick, clamp, hash, lerp, easeOut, isCurrent, Cancelled } from '../core.js';
-import { cast, baseOf, handPoint, marginOn, onScreen, setShape, spanOf, spotScale, standHere, takesPlace } from '../companion.js';
+import { bodyAt, cast, baseOf, handPoint, marginOn, onScreen, setShape, spanOf, spotScale, standHere, takesPlace } from '../companion.js';
 import { hooks } from '../hooks.js';
 import { gatherings } from '../activity.js';
 import { walkStyle } from '../catalog.js';
@@ -31,14 +32,15 @@ import { depthAt, heapOn } from './field.js';
 import { BEGINS } from './snowman.js';
 import { allSeen } from './hidden.js';
 import { around, ballsOf, dressFor, dressOf, partSquares, PIECES, reachOf as reachOfMan } from './manlook.js';
-import { armOn, hasHands, hoversBy, limbOf, mouthOf, onHead, roomFor } from './builders.js';
+import { createParents } from './parents.js';
+import { armOn, hasHands, hoversBy, limbOf, mouthOf, onHead, roomFor, wayBy } from './builders.js';
 
 // Ways to walk that jump, blink, fly or roll it out of the edge's line: a ball can't be pushed like that.
 const GLIDES = new Set(['none', 'hop', 'zip', 'rubberband', 'lidwalk', 'pumpkinhop', 'bunnyhop', 'tumble', 'stiffhop']);
 const UNLIKE = 0.12;                                      // how far apart the colors of its scarf and its hat are at least (OKLab)
 const DYES = ['#3D86E0', '#3FB56C', '#D23FB0', '#E8842C'];     // for one that is only black and white
 const LOVE = ['#FFD3E1', '#FF6F96', '#D93D6E'];           // the heart over a tiny one
-const TURN = 2 * Math.PI, TINY = 1e-6;                    // (sums of fractions of a pixel aren't exact)
+const TURN = 2 * Math.PI, TINY = 1e-6, NONE = [];         // (sums of fractions of a pixel aren't exact)
 // From 0 to 1: evenly at both ends; and a little too far first, then back.
 const smooth = t => t * t * (3 - 2 * t), overshoot = t => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
@@ -54,44 +56,48 @@ export function inTurn(sizes, before, drawn) {
 }
 
 // field(): the snow, or null while there is no weather. lying(): the snowball for the person, or null. another(asked): whether this snowfall has one to come (one beside a big one is besides). drawn(k): by chance a number from 0 to 1 for each k, the same ones till the next snowman is begun.
-// waits(): somebody chose a play that is on, or waits for its snow: until it is over no big one gets a tiny one beside it but by those who chose.
-export function createBuilding({ kind, men, field, upToNow, lying, another, waits, drawn }) {
+// waits(): somebody chose a play that is on, or waits for its snow: until it is over no big one gets a tiny one beside it but by those who chose. handFree(), leaves(): see parents.js; only where the person has snowmen of their own.
+export function createBuilding({ kind, men, field, upToNow, lying, another, waits, drawn, handFree, leaves }) {
   const { building: own, playing, up: { every } } = kind;
   const SIZES = Object.keys(own.sizes);                  // from the largest to the smallest
+  const parents = createParents({ kind, men, handFree, leaves });
   let bigs = 0;                                          // how many big ones were finished
 
   // Which sizes there may be now, the one they'd like best first. `asked`: somebody wants to see one, so the last one's size is there, too, after all others.
   const likes = (asked = false) => { const all = inTurn(own.sizes, last, drawn); return asked && last && !all.includes(last) && own.sizes[last].often ? [...all, last] : all; };
 
-  // How far apart the middles of a big one and of a tiny one beside it are, whose pixels are `s`.
-  const between = (big, s) => (big.balls[0].across * big.s + ballsOf({ size: 'tiny' })[0].across * s) / 2 + own.beside.gap * s;
-  // The big one on a heap that gets a tiny one beside it now, or null: whole, there for a time of its own, and on an edge that is long enough, enough of which stays free with both of them on it, to press into and to walk on.
-  // (`asked`: see plan. By itself none comes while waits() says so.)
-  function bigOn(heap, asked = false) {
-    if (asked !== true && waits()) return null;
-    const { stood: [least, most], edge, free } = own.beside, big = men.now().men.find(man => man.awaits && man.heap === heap);
-    if (!big || big.stage || big.headless || !big.shown || clockNow() - big.born < lerp(least, most, hash(Math.round(big.at), 17, 3)) || heap.goneAt != null || men.full(heap, big)) return null;
-    const { S, W } = field(), { n, x0, show } = heap, from = Math.max(0, Math.ceil(-x0 / S)), to = Math.min(n, Math.floor((W - x0) / S));      // (what of it is on the page)
-    if (to - from < edge) return null;
-    let left = -(between(big, big.s) + (reachOfMan({ size: 'tiny' }) - reachOfMan(big.look)) * big.s) / S;
-    for (let c = from; c < to; c++) if (show[c] && !men.inTheWay(heap, x0 + c * S, x0 + (c + 1) * S)) left++;
-    return left >= free * (to - from) ? big : null;
+  // The big ones on a heap that get a tiny one beside them now: each one's time has come (parents.js), and it stands on an edge that is long enough, enough of which stays free with both of them on it, to press into and to walk on.
+  // `asked`: see plan. By itself none comes while waits() says so, and beside one of the person's own nobody builds who was asked to. `beside`: beside which: 'big', any that stands there; 'own', one of the person's; or just that one;
+  // null, none of the person's; undefined, whatever there is. For one `alone`, or two.
+  function bigsOn(heap, { asked = false, beside, alone = true } = {}) {
+    if ((asked !== true && waits()) || heap.goneAt != null) return NONE;
+    const isMeant = man => (man.own ? !asked && beside !== null && (beside === undefined || beside === 'big' || beside === 'own' || beside === man) && parents.isTime(alone, true) : (beside === undefined || beside === 'big' || beside === null) && (!!asked || parents.isTime(alone, false)));
+    return men.all.filter(man => man.heap === heap && isMeant(man) && parents.isDue(man) && !men.full(heap, man) && staysFree(heap, man));
   }
-  const besideDue = () => !!field() && men.now().men.some(man => man.awaits && bigOn(man.heap));
-  // The sizes they could build on that edge now, the one they'd like best first. (Beside a big one it is a tiny one, whatever the last one was.) For somebody who chose it that is the largest one, only that a big one takes one
-  // `alone` too long.
-  function sizesOn(ledge, asked, alone) {
+  function staysFree(heap, big) {
+    const { edge, free } = own.beside, { S, W } = field(), { n, x0, show } = heap, from = Math.max(0, Math.ceil(-x0 / S)), to = Math.min(n, Math.floor((W - x0) / S));      // (what of it is on the page)
+    if (to - from < edge) return false;
+    let left = -parents.takes(big) / S;
+    for (let c = from; c < to; c++) if (show[c] && !men.inTheWay(heap, x0 + c * S, x0 + (c + 1) * S)) left++;
+    return left >= free * (to - from);
+  }
+  const isParent = big => men.has(big) && !!field() && bigsOn(big.heap, { beside: big.own ? big : null }).includes(big), besideDue = () => !!field() && men.all.some(man => (man.own || man.awaits) && isParent(man));
+  // What they could build on that edge now, what they'd like best first: { size, big: beside which, or null, after: how many sizes they'd like better }. (Beside a big one it is a tiny one, whatever the last one was; where one of theirs
+  // stands there is no other.) For somebody who chose it that is the largest one, only that a big one takes one `alone` too long.
+  function wishesOn(ledge, { asked = false, beside }, alone) {
     const now = field(), heap = now && heapOn(now, ledge);
-    if (!heap) return [];
-    if (bigOn(heap, asked)) return asked === 'gift' ? [] : ['tiny'];
-    return asked === true ? SIZES.filter(size => own.sizes[size].often > 0 && !(alone && size === 'big')) : asked === 'gift' || another(asked) ? likes(asked) : [];
+    if (!heap) return NONE;
+    const bigs = asked === 'gift' ? NONE : bigsOn(heap, { asked, beside, alone }).map(big => ({ size: 'tiny', big, after: asked === true ? SIZES.length : 0 }));
+    if ((beside !== undefined && beside !== null) || bigs.some(({ big }) => !big.own)) return bigs;
+    const sizes = asked === true ? SIZES.filter(size => own.sizes[size].often > 0 && !(alone && size === 'big')) : (asked === 'any' || parents.isTime(alone, false)) && (asked === 'gift' || another(asked)) ? likes(asked) : NONE;
+    return [...bigs, ...sizes.map((size, k) => ({ size, big: null, after: asked === true ? SIZES.indexOf(size) : k }))];
   }
 
   // ---------- where ----------
   // Half as wide as it is, whichever way it's turned, and how far all it is drawn with reaches to the side it pushes to (page pixels; a front that faces a way is mirrored to the left).
   const halfOf = (me, s = me.s) => Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 * s, reachTo = (me, dir, s = me.s) => Math.max(me.shapes.normal.bw / 2, Math.abs(spanOf(me)[dir > 0 || (me.look?.design || me.design).body.faces === 'right' ? 1 : 0])) * s;
-  // The free stretches of an edge for a snowman `high` page pixels high: what shows of it, up to whoever or whatever else is on it. [{ x1, x2 }]. others: those that stand there and stay. `clear`: how far its middle stays from their ends.
-  function stretches({ S }, heap, high, others, clear) {
+  // The free stretches of an edge for a snowman `high` page pixels high: what shows of it, up to whoever or whatever else is on it. [{ x1, x2 }]. others: those that stand there and stay. `clear`: how far its middle stays from their ends. `big`: the one it comes beside.
+  function stretches({ S }, heap, high, others, clear, big = null) {
     const { x0, n, show, limit, max } = heap, free = c => c >= 0 && c < n && show[c] && limit[c] === max, all = [], ball = lying();
     for (const { x1, x2, room } of heap.pieces) {
       if (room < high) continue;
@@ -105,25 +111,24 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const things = others.map(o => ({ x: o.x, y: o.y, half: halfOf(o) }));
     if (ball && ball.state !== 'flying' && ball.state !== 'rolling') things.push({ x: ball.x, y: ball.y, half: ball.r * S });
     // (To the person's own ones it keeps as far as the largest does, however small it is.)
-    things.push(...men.ownOn(heap).map(one => ({ ...one, half: one.half + (own.sizes.big.clear - clear) * S })));
+    things.push(...men.standOn(heap, big).map(one => ({ ...one, half: one.half + (one.own ? (own.sizes.big.clear - clear) * S : 0) })));
     return things.filter(({ y }) => Math.abs(y - heap.y) < high).reduce((left, { x, half }) => left.flatMap(one => (x + half + S <= one.x1 || x - half - S >= one.x2 ? [one]
       : [{ x1: one.x1, x2: x - half - S }, { x1: x + half + S, x2: one.x2 }].filter(({ x1, x2 }) => x2 > x1))), all);
   }
-  // Where on an edge these can build one of that size, one place after the other, what costs them least first: { heap, ledge, x, s, size, parts, costs }. A part is what each of them does: { me, dir: to which side it pushes,
+  // Where on an edge these can build one of that size (beside `big`: see wishesOn), one place after the other, what costs them least first: { heap, ledge, x, s, size, parts, costs }. A part is what each of them does: { me, dir: to which side it pushes,
   // rolls: the balls it makes, one after the other, [{ i: which, from, to: where that begins and ends, begins, pushed: where it stands then }], begins: where it goes first, near: where it stands beside it, ends: and in the
   // end }. They stand there, and it comes between them; or they are only coming (`stays(o)`: who of the others won't have stepped aside by then), and it can be anywhere. `asked`: see plan. `enough`: how much snow there has to be on average.
   // `at`: only with its middle just there on the page.
-  function* placesOn(ledge, builders, size, { stays = null, asked = false, enough = own.sizes[size].deep, at: wanted = null } = {}) {
+  function* placesOn(ledge, builders, { size, big = null }, { stays = null, enough = own.sizes[size].deep, at: wanted = null } = {}) {
     const now = field(), heap = now && heapOn(now, ledge), edge = heap && ledge.geom();
     if (!edge || heap.goneAt != null) return;
-    const big = bigOn(heap, asked);
-    if (big ? size !== 'tiny' : men.full(heap)) return;
+    if (!big && men.full(heap)) return;
     upToNow();
-    const { S } = now, alone = builders.length < 2, sizeOf = me => (stays ? spotScale(me, { ledge }) : me.s), s = Math.min(...builders.map(sizeOf), big?.s ?? Infinity), { clear, way: [least, most], likes, short, back, ...needs } = own.sizes[size], high = needs.high * s;
-    if (alone && size === 'big' && !reaches(builders[0], s)) return;
+    const { S } = now, alone = builders.length < 2, sizeOf = me => (stays ? spotScale(me, { ledge }) : me.s), smaller = Math.min(...builders.map(sizeOf)), s = big ? parents.sizeFor(big, smaller) : smaller, { clear, way: [least, most], likes, short, back, ...needs } = own.sizes[size], high = needs.high * s;
+    if (!s || (alone && size === 'big' && !reaches(builders[0], s))) return;
     const balls = ballsOf({ size }), sizes = balls.map(({ across }) => across / 2 * s), begun = BEGINS / 2 * s, [left, right] = [...builders].sort((a, b) => a.x - b.x), x1 = left.x, x2 = (right ?? left).x;
     const others = cast.filter(o => !builders.includes(o) && takesPlace(o) && (!stays || stays(o)));
-    let free = stretches(now, heap, high, others, clear);
+    let free = stretches(now, heap, high, others, clear, big);
     // (Nothing between the two.)
     if (!stays) free = free.filter(one => one.x1 <= x1 + S && one.x2 >= x2 - S);
     if (!free.length) return;
@@ -145,7 +150,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const partOf = (me, dir, x, one) => {
       const { mine: [i, ...more], its, half, margin, fronts: [front, ...others], beside, reach, tail } = bodyOf(me, dir), to = x - dir * (i ? sizes[0] + sizes[1] : 0);
       // (Whoever has the big one behind it works before that, and in the end stands on its other side.)
-      const ends = big && (x - big.x) * dir > 0 ? big.x - dir * (own.sizes.big.back * big.s + reach) : x - dir * (back * s + reach);
+      const ends = big && (x - big.x) * dir > 0 ? big.x - dir * (parents.endsAt(big, -dir) + reach) : x - dir * (back * s + reach);
       const [a, b] = onScreen(me, its, Math.max(one.x1 + half, edge.x1 + margin), Math.min(one.x2 - half, edge.x2 - margin)), ofWay = at => ((to - at) * dir - begun - front.from) / S;
       const way = clamp(stays ? likes : ofWay(me.x), least, clamp(ofWay(dir > 0 ? a : b), least, most)), from = to - dir * way * S, begins = from - dir * (begun + front.from);
       const rolls = [{ i, from, to, begins, pushed: to - dir * (sizes[i] + front.to) }, ...more.map((i, k) => {
@@ -159,7 +164,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const places = [], step = stays ? every * S : S;
     function* along({ x1, x2 }) {
       const from = x1 + clear * S, to = x2 - clear * S;
-      if (big) { for (const x of [big.x - between(big, s), big.x + between(big, s)]) if (x >= from && x <= to) yield x; } else if (wanted !== null) { if (wanted >= from && wanted <= to) yield wanted; } else for (let x = from; x <= to; x += step) yield x;
+      if (big) { for (const x of [parents.childAt(big, -1, s), parents.childAt(big, 1, s)]) if (x >= from && x <= to) yield x; } else if (wanted !== null) { if (wanted >= from && wanted <= to) yield wanted; } else for (let x = from; x <= to; x += step) yield x;
     }
     for (const one of free) for (const x of along(one)) {
       if (alone) for (const dir of [1, -1]) { const part = (stays || (x - left.x) * dir > 0) && !(big && (x - big.x) * dir > 0) && partOf(left, dir, x, one); if (part) places.push({ x, parts: [part], costs: part.costs }); }
@@ -169,13 +174,19 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
       }
     }
     places.sort((a, b) => a.costs - b.costs);
+    // (Beside one of the person's own: all of it, and whoever builds, wherever they stand meanwhile and after.)
+    const boxesOf = ({ x, parts }) => [{ l: x - reachOfMan({ size }) * s, t: heap.y - high, r: x + reachOfMan({ size }) * s, b: heap.y }, ...parts.flatMap(({ me, near, ends, rolls }) => {
+      const all = [near, ends, ...rolls.flatMap(({ begins, pushed }) => [begins, pushed])].map(at => bodyAt(me, at, heap.y, sizeOf(me)));
+      const box = { l: Math.min(...all.map(({ l }) => l)), t: all[0].t, r: Math.max(...all.map(({ r }) => r)), b: heap.y };
+      return [box, ...wayBy(me, box, { s: sizeOf(me) })];
+    })];
     const wins = world.windowList(), seen = (x, up) => world.showsAt(ledge, x, heap.y - up, wins), at = x => Math.floor((x - heap.x0) / S);
     for (const place of places) {
       const { x, parts } = place, ways = [...parts.map(({ rolls }) => rolls[0].from), x], from = at(Math.min(...ways)), to = at(Math.max(...ways));
       let sum = 0;
       for (let c = from; c <= to; c++) sum += heap.h[c];
       if (sum / (to - from + 1) >= enough && [2, high / 2, high - 1].every(up => seen(x, up))
-        && parts.every(({ me, ends, rolls }) => [ends, ...rolls.map(({ begins }) => begins)].every(at => world.visibleOn(ledge, at, heap.y, sizeOf(me), wins)))) yield { ...place, heap, ledge, s, size, big };
+        && parts.every(({ me, ends, rolls }) => [ends, ...rolls.map(({ begins }) => begins)].every(at => world.visibleOn(ledge, at, heap.y, sizeOf(me), wins))) && (!big?.own || parents.leaves(big, boxesOf(place)))) yield { ...place, heap, ledge, s, size, big };
     }
   }
   // Whether one alone gets the last ball of a big one up there, whose pixels are `s`: from on its head, with a hop that isn't too high for it. (Its head as high as it is where it stands.)
@@ -184,36 +195,39 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     return -(top + tall) * s / me.s - head + 2 <= own.reaches;
   }
   // Where they can build one now from where they stand, the one asked first, of the first size that there is room for: such a place with `alone`, and `span`: from where to where all of it goes on. Or null.
-  // `asked`: see plan. `waits`: more snow is about to lie there, so they wait for that where a larger one would only need more of it. `fits(x1, x2)`: only where all of it may go on between there. `at`: see placesOn.
-  function fit(builders, { asked = false, waits = false, fits = () => true, at = null } = {}) {
+  // `asked`: see plan. `waits`: more snow is about to lie there, so they wait for that where a larger one would only need more of it. `fits(x1, x2)`: only where all of it may go on between there. `at`: see placesOn. `beside`: see bigsOn.
+  function fit(builders, { asked = false, waits = false, fits = () => true, at = null, beside } = {}) {
     const alone = builders.length < 2, ledge = baseOf(builders[0].anchor);
-    for (const size of sizesOn(ledge, asked, alone)) {
-      const spanOfAll = ({ x, s, parts }) => { const { back } = own.sizes[size], ends = parts.flatMap(({ rolls, half }) => rolls.flatMap(({ begins }) => [begins - half, begins + half])); return [Math.min(x - back * s, ...ends), Math.max(x + back * s, ...ends)]; };
+    for (const wish of wishesOn(ledge, { asked, beside }, alone)) {
+      const spanOfAll = ({ x, s, parts }) => { const { back } = own.sizes[wish.size], ends = parts.flatMap(({ rolls, half }) => rolls.flatMap(({ begins }) => [begins - half, begins + half])); return [Math.min(x - back * s, ...ends), Math.max(x + back * s, ...ends)]; };
       let found = null;
-      for (const place of placesOn(ledge, builders, size, { asked, at })) { const span = spanOfAll(place); if (fits(...span)) { found = { ...place, alone, span }; break; } }
-      if (!found && waits && !placesOn(ledge, builders, size, { asked, at, enough: 0 }).next().done) return null;
+      for (const place of placesOn(ledge, builders, wish, { at })) { const span = spanOfAll(place); if (fits(...span)) { found = { ...place, alone, span }; break; } }
+      if (!found && waits && !placesOn(ledge, builders, wish, { at, enough: 0 }).next().done) return null;
       if (found) return found;
     }
     return null;
   }
 
-  // Where on that edge two who come there, or one alone, could build one: [{ x, at: where each of them begins, size, after: how many sizes they'd like better, costs }]. stays(o): who of the others won't have stepped aside by then.
+  // Where on that edge two who come there, or one alone, could build one: [{ x, at: where each of them begins, size, big: the one of the person's own it is beside, or null, after: how many sizes they'd like better, costs }]. stays(o): who of the others won't have stepped aside by then.
   // `asked`: see plan; then all that are larger are better, and one beside a big one is the last there is. `enough`, `at`: see placesOn.
   function placesFor(ledge, builders, stays, { asked = false, enough, at = null } = {}) {
-    return sizesOn(ledge, asked, builders.length < 2).flatMap((size, k) => Array.from(placesOn(ledge, builders, size, { stays, asked, enough, at }), ({ x, parts, costs, big }) => (
-      { x, size, after: asked === true ? SIZES.indexOf(size) + !!big : k, costs, at: builders.map(me => parts.find(part => part.me === me).begins) })));
+    return wishesOn(ledge, { asked }, builders.length < 2).flatMap(wish => Array.from(placesOn(ledge, builders, wish, { stays, enough, at }), ({ x, parts, costs }) => (
+      { x, size: wish.size, big: wish.big?.own ? wish.big : null, after: wish.after, costs, at: builders.map(me => parts.find(part => part.me === me).begins) })));
   }
 
   // ---------- who and when ----------
   // How this one would build one now, with the friend it has for it or alone: a script for its run token that says whether it came to that, or null: not here, or not now. `asked`:
   // somebody wants to see it, so it doesn't wait for the page's pace: 'any', as it would come by itself; true, just this was chosen, so it is the largest there is room for (sizesOn) and counts for nothing that comes by itself.
-  // 'gift', it has a ball that nobody took (endings.js): then it needs only snow for one and room, not this snowfall's moment. claimed(beside): it has really begun, beside a big one or not. `fits`: see fit.
-  function plan(me, friend, { asked = false, claimed = () => {}, fits } = {}) {
+  // 'gift', it has a ball that nobody took (endings.js): then it needs only snow for one and room, not this snowfall's moment. claimed(beside): it has really begun, beside a big one or not. `fits`: see fit. `beside`: see bigsOn; what it
+  // found one of the person's own for is that one's, and nothing else comes of it when that can't be any more.
+  function plan(me, friend, { asked = false, claimed = () => {}, fits, beside } = {}) {
     const { wait: pace } = gatherings(), joins = friend && pace < Infinity, heap = me.anchor && field() && heapOn(field(), baseOf(me.anchor));
     // (Beside a big one whoever is free: one alone, too, where the two can't.)
-    const all = [...(joins && (asked || due()) ? [[me, friend]] : []), ...(!joins || (heap && bigOn(heap, asked)) ? [[me]] : [])], builders = all.find(who => fit(who, { asked, fits }));
-    if (!builders) return null;
-    const two = builders.length > 1, script = gs => together(gs, { asked, claimed, fits });
+    const all = [...(joins && (asked || due()) ? [{ who: [me, friend], beside }] : []), ...(!joins ? [{ who: [me], beside }] : heap && bigsOn(heap, { asked, beside }).length ? [{ who: [me], beside: beside === undefined ? 'big' : beside }] : [])];
+    let found = null;
+    const its = all.find(({ who, beside }) => (found = fit(who, { asked, fits, beside })));
+    if (!its) return null;
+    const two = its.who.length > 1, big = found.big?.own ? found.big : null, script = gs => together(gs, { asked, claimed, fits, beside: big });
     return g => (two ? hooks.playWith?.(me, [friend], script) ?? false : script([g]));
   }
 
@@ -228,11 +242,12 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     for (const me of builders) standHere(me);
     const all = builders.every(me => me.anchor && deepUnder(me) >= playing.deep) && fit(builders, how);
     if (!all) return false;
-    const { heap, ledge, x, s, size, alone, span, big } = all, look = dressFor({ ...colorsFor(builders), size, rows: rowsAt(x, size), face: big ? big.look.face : -all.parts.find(({ me }) => me === builders[0]).dir });
-    const site = men.claim({ heap, x, s, look, who: builders, gs: seen, most: own.takes, span, beside: big });
+    const { heap, ledge, x, s, size, alone, span, big } = all, look = dressFor({ ...colorsFor(builders), size, rows: rowsAt(x, size), face: big ? parents.facing(big) : -all.parts.find(({ me }) => me === builders[0]).dir });
+    const site = men.claim({ heap, x, s, look, who: builders, gs: seen, most: own.takes, span, beside: big, ...(big?.own && parents.begins(big)) });
     if (!site) return false;
-    if (how.asked !== true) last = size;
-    if (big) big.awaits = false;
+    if (how.asked !== true && !big?.own) last = size;
+    if (!how.asked || how.asked === 'gift') parents.notes(!!big?.own);
+    if (big && !big.own) big.awaits = false;
     claimed(!!big);
     const gs = asLongAs(seen, site.open), parts = site.parts = all.parts.map(part => ({ ...part, g: gs[builders.indexOf(part.me)] }));      // (the site's to know, for a page that moves sideways meanwhile: scene.js)
     try {
@@ -281,10 +296,10 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     } finally { if (me.gen === run) straight(me); }
     await staysOn([g], ledge);
   }
-  // How far its middle is from that of a snowman when it stands right beside all its balls.
-  function besideOf(me, dir, { balls, s }) {
+  // How far its middle is from that of a snowman when it stands right beside all its balls, or `leans` on them (roomFor).
+  function besideOf(me, dir, { balls, s }, leans = 0) {
     const k = s / me.s, wide = Math.max(...balls.map(({ across, dc }) => across / 2 + Math.abs(dc)));
-    return wide * s + (me.shapes.normal.bw / 2 - roomFor(me, dir, balls.map(({ across, tall, top, dc }, i) => ({ wide: (across / 2 + Math.abs(dc)) * k, tall: tall / 2 * k, up: -(top + tall / 2) * k, blunt: i > 0 })), { low: hoversBy(me) })) * me.s;
+    return wide * s + (me.shapes.normal.bw / 2 - roomFor(me, dir, balls.map(({ across, tall, top, dc }, i) => ({ wide: (across / 2 + Math.abs(dc)) * k, tall: tall / 2 * k, up: -(top + tall / 2) * k, blunt: i > 0 })), { low: hoversBy(me), leans })) * me.s;
   }
 
   // ---------- what they do ----------
@@ -910,7 +925,9 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     await proud(b ? [a, b] : [a], all, !!b);
   }
 
-  return { plan, fit, placesFor, due, besideDue, together, brings, besideOf };
+  // What somebody does who builds one, for those who do something else with one (moments.js): each for a part, { me, g, dir }.
+  const does = { ready, goTo, shuffles, looksAt, eyes, arm, arms, aims, tilt, sinks, hops, shaped, straight, topOf };
+  return { does, plan, fit, placesFor, due, besideDue, isParent, together, brings, besideOf, leaves: parents.leaves, step: parents.step, clear: parents.clear };
 }
 
 // What it can give something in its colors: those it wears most, the colorful ones first; nothing like snow or coal.

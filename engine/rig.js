@@ -333,11 +333,7 @@ function artBody(design, p, bw, bh, now) {
   // into the picture can't open wide, so a design can have a look for that ("wide" in its eyes:
   // Glyph's "!"). Then the pictures somebody drew for it in the air (pose.fly, which resetPose
   // leaves alone too: plays.js).
-  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide);
-  // A short arm can vanish behind a large head. A front look can carry the raised sleeve past it.
-  const raised = !side && p.armR === 'up' && !p.hold && !p.grip && !p.apart &&
-    (p.armL === 'up' ? body.arms?.up : p.armL === 'side' && body.arms?.wave);
-  const shown = asked || flown(p, now) || raised || null;
+  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide), shown = asked || flown(p, now) || null;
   const under = !!shown && !!body.cycle?.under?.includes(shown);
   const cycle = (!shown || under) && body.cycle;
   const frame = cycle ? ask(now, t => cycle.variants[Math.floor(t * (p.pace ?? 1) / cycle.every) % cycle.variants.length]) : null;

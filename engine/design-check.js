@@ -306,10 +306,8 @@ const ARM = {
   at: whole(-8, 8, { ours: [-8, 12] }), width: whole(1, 6, { ours: [1, 10] }), length: whole(1, 16, { ours: [1, 17] }), sleeve: whole(0, 16, { ours: [0, 17] }), color, hand: color, lift: flag,
 };
 const REST = either(RADIANS, oneOf(NAMES.arms)), ONE_ARM = object({ row: ROW, ...ARM, rest: REST });
-const ARM_LOOK = ours(value => isLook(value) ? value : WRONG);
 const ARMS = object({
   row: need(ROW), style: oneOf(['block', 'none']), ...ARM, swing: number(0, 4), rest: REST, right: part(ONE_ARM), only: part(oneOf(['left', 'right'])), side: part(ONE_ARM),
-  wave: ARM_LOOK, up: ARM_LOOK,
   art: part(LIMB_ART), artR: part(LIMB_ART), sideArt: part(LIMB_ART), grip: part(itemName), gripL: part(itemName), wrist: RADIANS, wristL: RADIANS, wristSide: RADIANS, upright: flag, layer: ours(oneOf(['front'])),
 }, { then: fitArms });
 const LEGS = object({
@@ -401,7 +399,6 @@ function fitBody(body, c) {
   if (cycle && !cycle.variants.every(look => !look || all.has(look))) c.drop(body, 'cycle');
   else if (cycle?.under && !cycle.under.every(look => all.has(look))) c.drop(body, 'cycle', 'under');
   if (eyes?.wide && !all.has(eyes.wide)) c.drop(body, 'eyes', 'wide');
-  for (const pose of ['wave', 'up']) if (arms?.[pose] && !body.variants?.[arms[pose]]) c.drop(body, 'arms', pose);
   // What hangs from it doesn't swing too high: the corners of the widest part go up by two rows at most.
   const swing = Math.sin((body.hanging?.turn ?? 8) * Math.PI / 180), wild = view => view?.hanging?.parts.some(({ art }) => art[0].length * swing > 2);
   if (wild(body)) c.drop(body, 'hanging');

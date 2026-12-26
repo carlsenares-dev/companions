@@ -28,12 +28,14 @@ import { coat } from './paintover.js';
 import { sized, TINY } from './crabparts.js';
 import { footing } from './footing.js';
 import { slam } from './warleap.js';
+import { inStep, holds, clash } from './godsclash.js';
 
 const WORD = 'ULTRACODE';                      // (the same in every language: it's what one types)
 const MANY = 120, RINGS = 4;                   // how many little ones there are, and in how many rings
 const BEATS = [330, 290, 250, 330];            // ms from one ring to the next
 const FLY = 640, STREAM = 460;                 // ms one takes down to its place, and from the first to leave to the last
 const HOME = 560;                              // ms one takes back
+const LUNGE = 190;                             // ms their ball takes over to another god's big attack (godsclash.js)
 const RAINBOW = ['#FF5D5D', '#FF8A3D', '#FFB52E', '#FFD93B', '#B8E04A', '#5FD16B', '#35CFA5', '#3FC3EE', '#4C8DFF', '#7B6CFF', '#B45CF5', '#F25CC0'];
 const HUES = RAINBOW.length, OWN = HUES;       // (OWN: its own colors)
 const LIGHT = '#FFF1C2', GOLD = '#FFD25A';
@@ -145,8 +147,19 @@ function crowd(me, foes) {
     }
   });
   // Their places in the heap, row by row from the ground: it covers whoever it is, and is no higher than there is room.
+  // (Against another god's big attack they make a ball instead, on Clawd's side of it, and that goes for it: `lunge`.)
+  const meeting = foes[0]?.meeting;
   for (const hit of hits) {
     const mine = hit.mine = list.filter(k => k.hit === hit).sort((a, b) => a.delay - b.delay), { foe } = hit, W = foe.shape.bw * foe.s + 6 * s, H = heightOf(foe) + 3 * s, w = 7 * u, h = 4 * u;
+    if (meeting) {
+      const across = Math.sqrt(mine.length * w * h * 1.5 * 4 / Math.PI), rows = Math.round(across / h);
+      Object.assign(hit, { wide: across, high: across });
+      for (let i = 0, row = 0; i < mine.length; row++) {
+        const n = Math.max(1, Math.round(across * Math.sqrt(Math.max(0.04, 1 - (2 * (row + 0.5) / rows - 1) ** 2)) / w));
+        for (let at = 0; at < n && i < mine.length; at++, i++) Object.assign(mine[i], { row, dx: (at - (n - 1) / 2) * w + (hash(i, row, 3) - 0.5) * u, dy: across / 2 - row * h });
+      }
+      continue;
+    }
     const all = mine.length * w * h * 1.3, tall = clamp(Math.sqrt(all * H / W), Math.min(H, 5 * h), Math.max(5 * h, foe.y - 8 * u));
     hit.wide = Math.max(W, all / tall); hit.high = 0;                        // (on a very small screen there are too few for everyone)
     for (let i = 0, row = 0; i < mine.length; row++) {
@@ -156,9 +169,10 @@ function crowd(me, foes) {
     }
   }
   const far = 0.52 * env.H * share, spark = sparkOf(far), halo = sparkOf(1.3 * near, true), glow = sparkOf(Math.max(...hits.map(hit => Math.min(hit.wide / 2, hit.high))) + 14 * s, true);
-  const S = { kind: 'ultracode', owner: me, alpha: 1, strip, hits, u, wide, share, middle, turn: 0, dark: 0, light: 0, shake: 0, ringAt: radii.map(() => Infinity), saluteAt: Infinity, goAt: Infinity, hitAt: Infinity, homeAt: Infinity, late: null };
+  const S = { kind: 'ultracode', owner: me, alpha: 1, strip, hits, u, wide, share, middle, turn: 0, dark: 0, light: 0, shake: 0, ringAt: radii.map(() => Infinity), saluteAt: Infinity, goAt: Infinity, hitAt: Infinity, homeAt: Infinity, late: null, lunge: 0 };
   // The place of one in the heap on its foe, who may still be backing away.
-  const over = ({ foe, wide: w }) => clamp(foe.x, Math.min(w / 2, env.W / 2), Math.max(env.W - w / 2, env.W / 2)), heap = ({ hit, dx, dy }) => ({ x: over(hit) + dx, y: hit.foe.y - (hit.foe.jump || 0) + dy });
+  const aside = meeting ? Math.sign(me.x - foes[0].x) || 1 : 0, off = ({ wide: w }) => aside * w * lerp(1.15, 0.42, S.lunge);
+  const over = hit => { const { foe, wide: w } = hit; return clamp(foe.x + (aside && off(hit)), Math.min(w / 2, env.W / 2), Math.max(env.W - w / 2, env.W / 2)); }, heap = ({ hit, dx, dy }) => ({ x: over(hit) + dx, y: hit.foe.y - (hit.foe.jump || 0) + dy });
   const inRing = (k, now) => {
     const q = middle(), t = clamp((now - S.ringAt[k.ring] - k.lag) / 280, 0, 1), a = k.a + (k.ring % 2 ? -1 : 1) * S.turn;
     return { x: q.x + Math.cos(a) * k.r * popIn(t), y: q.y + Math.sin(a) * k.r * popIn(t) + 2 * u, t };
@@ -205,12 +219,12 @@ function crowd(me, foes) {
     const ctx = env.ctx, a = ctx.globalAlpha, smooth = ctx.imageSmoothingEnabled, c = middle();
     ctx.imageSmoothingEnabled = false;
     if (!front) {
-      if (S.dark > 0) { ctx.globalAlpha = a * 0.28 * S.dark; ctx.fillStyle = '#17122B'; ctx.fillRect(0, 0, env.W, env.H); }
+      if (S.dark > 0) { ctx.globalAlpha = a * (meeting ? 0.14 : 0.28) * S.dark; ctx.fillStyle = '#17122B'; ctx.fillRect(0, 0, env.W, env.H); }
       ctx.globalAlpha = a * 0.75;
       if (S.light > 0) halo(c.x, c.y, frameFor(S.light, now / 170));
       ctx.globalAlpha = a;
       for (const hit of hits) bang(hit, now);
-    } else if (S.shake > 0) for (const hit of hits) glow(over(hit), hit.foe.y - hit.high * 0.4, frameFor(S.shake, now / 170));
+    } else if (S.shake > 0) for (const hit of hits) glow(over(hit), hit.foe.y - (meeting ? 0 : hit.high * 0.4), frameFor(S.shake, now / 170));
     for (const k of list) {
       const q = placed(k, now);
       if (!q || !!q.front !== front) continue;
@@ -242,6 +256,7 @@ function crowd(me, foes) {
 
 export default {
   label: 'Ultracode',
+  meets: { lands: 6720, colors: () => ['#FFF1C2', '#FFC36B', '#F0936F', '#D97757', '#A8503A'], piece: ['.22222.', '2242422', '.22222.', '.2.2.2.'], clash },
   async ultra(g, targets, strike) {
     const me = g.me, s = me.s, big = 2 * s, p = me.pose, foes = targets.filter(Boolean), first = foes[0], own = me.anchor ? footing(me) : null;
     if (!first) return;
@@ -314,6 +329,12 @@ export default {
       await animate(STREAM + 45 * RINGS + FLY, g, hover);
       // All of them on it. It trembles, and light comes out from under them.
       await animate(380, g, t => { hover(); S.shake = t; });
+      // Against another god's big attack: all of them at it, at once.
+      if (first.meeting) {
+        await animate(await inStep(first, LUNGE, g, hover), g, t => { hover(); S.lunge = t * t; });
+        strike(first);
+        await holds(g, hover);
+      }
       // And the spark opens.
       S.aim();
       const t0 = S.hitAt = clockNow();

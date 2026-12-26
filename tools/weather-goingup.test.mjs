@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { snowballDesk } from './lib/snowball-desk.mjs';
+import { refreshWorld } from '../engine/world.js';
+import { stackDesk } from './lib/stack-desk.mjs';
 import { previewDesk } from './lib/preview-desk.mjs';
 import { only } from './lib/snow-sizes.mjs';
 import { hooks } from '../engine/hooks.js';
@@ -92,6 +94,39 @@ test('two never have a third one standing between them', async () => {
   await desk.until(() => { for (const o of props) if (o.kind === 'snowball') thrown.add(o.owner); return thrown.size === 2; }, 90 * SECOND);
   const [one, two] = [...thrown], other = [a, b, c].find(me => !thrown.has(me));
   assert.ok((other.x - one.x) * (other.x - two.x) > 0, `${other.x} between ${one.x} and ${two.x}`);
+});
+
+test('where the window has gone by the time they set out for a snowman, nothing comes of it, and both stay', async () => {
+  for (const next of ['the window goes', 'it stays']) {
+    await page(['clawd', 'cat'], { seed: 'gone' });
+    await desk.play(101 * SECOND);
+    // (It goes after they have chosen their places on it, and before they take the first step.)
+    const together = hooks.playWith;
+    let went = 0;
+    hooks.playWith = (me, friends, script) => together(me, friends, gs => { went++; if (next === 'the window goes') { desk.let([[], []]); refreshWorld(); } return script(gs); });
+    does('clawd', 1);
+    await desk.play(3 * SECOND);
+    assert.equal(went, 1, `${next}: two set out`);
+    assert.deepEqual(desk.runtime.getOptions().companions, ['clawd', 'cat'], next);
+    assert.deepEqual(desk.errors.map(String), [], next);
+    assert.equal(['clawd', 'cat'].some(id => deep(desk.me(id)) > 0 || desk.me(id).dest), next === 'it stays', next);
+  }
+});
+
+test('two who are asked for a snowball fight don\'t stand in front of a snowman for it, where there is another place', async () => {
+  for (const [x, at] of [[800, [700, 900]], [800, [800, 980]], [640, [500, 640]], [980, [980, 1160]]]) {
+    await desk?.close(); desk = null;
+    desk = await stackDesk({ who: ['clawd', 'cat'], windows: [[200, 1400, 520]], host: { idle: () => Infinity }, start: start += 1e8 });
+    ['clawd', 'cat'].forEach((id, i) => desk.world.place(id, 'floor', 60 + 60 * i));
+    const man = await desk.stack(x, [12, 9, 6]);
+    desk.mouse.to({ x: 5, y: 5 }); await desk.lie();
+    ['clawd', 'cat'].forEach((id, i) => desk.world.place(id, 'w0:top', at[i])); await desk.play(200);
+    const [a, b] = ['clawd', 'cat'].map(desk.me), before = fightsBegun();
+    desk.runtime.commands.run(a, async g => { await hooks.weather.plays(g, 'fight', b, { falls() {}, tells() {} }); });
+    await desk.until(() => fightsBegun() > before, 60 * SECOND);
+    const half = 12 * S;
+    for (const me of [a, b]) assert.ok(Math.abs(me.x - man.x) > half + me.shape.bw / 2 * me.s - S, `${me.design.id} at ${Math.round(me.x)}, the snowman at ${Math.round(man.x)}`);
+  }
 });
 
 test('two come together for a snowman, as soon as it is time for one', async () => {
