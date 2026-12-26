@@ -51,7 +51,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
@@ -1624,7 +1624,20 @@ fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
 /// No made companion comes or goes meanwhile, so the page knows everyone who is on its monitor.
 #[tauri::command]
 pub async fn attach(window: WebviewWindow, events: Channel<HostEvent>) -> Result<OverlayConfig, String> {
+    let events = if cfg!(target_os = "macos") { as_data({ let window = window.clone(); move |script| window.eval(script) }) } else { events };
     attach_page(&Parts::of(window.app_handle()), window.label(), events)
+}
+
+/// A page's events on macOS: `run` gets each of them as a script that is one call with one argument, all of it JSON
+/// (`fromApp` in app/overlay.js). WebKit reads such a script as data. Any other it compiles and keeps for a while, up to
+/// 2000 of them, and Tauri's channel makes every event a script like no other, with a number in it. A played day of four
+/// hours made the page 10 to 20 MB larger that way, and nothing larger like this. (On Windows the page didn't grow in
+/// hours, so there the channel stays.)
+fn as_data(run: impl Fn(String) -> tauri::Result<()> + Send + Sync + 'static) -> Channel<HostEvent> {
+    Channel::new(move |body| match body {
+        InvokeResponseBody::Json(event) => run(format!("fromApp({event})")),
+        InvokeResponseBody::Raw(_) => Ok(()), // (no event is)
+    })
 }
 
 /// `attach` for the page of the overlay `label`.
@@ -1984,6 +1997,31 @@ mod tests {
             Ok(())
         });
         (attach_page(parts, label, events).unwrap(), heard)
+    }
+
+    #[test]
+    fn on_macos_a_page_gets_each_event_as_one_call_with_plain_data() {
+        let ran: Arc<Mutex<Vec<String>>> = Arc::default();
+        let into = Arc::clone(&ran);
+        let events = as_data(move |script| {
+            into.lock().unwrap().push(script);
+            Ok(())
+        });
+        let said = [
+            HostEvent::Pause,
+            HostEvent::Idle { ms: 1000, active: true, worked: 2000 },
+            HostEvent::Stored { key: "a \"key\"".into(), value: "one)\ntwo\u{2028}('three')".into() },
+        ];
+        for event in &said {
+            events.send(event.clone()).unwrap();
+        }
+        let ran = ran.lock().unwrap();
+        assert_eq!(ran.len(), said.len());
+        for (script, event) in ran.iter().zip(&said) {
+            // (Anything beside the one argument, or one that isn't JSON, and WebKit compiles it.)
+            let data = script.strip_prefix("fromApp(").and_then(|rest| rest.strip_suffix(')')).unwrap();
+            assert_eq!(serde_json::from_str::<Value>(data).unwrap(), serde_json::to_value(event).unwrap());
+        }
     }
 
     /// The app's parts with two monitors side by side, their overlays without pages yet, and a folder of

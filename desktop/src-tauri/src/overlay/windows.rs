@@ -34,7 +34,6 @@ use webview2_com::ProcessFailedEventHandler;
 use ::windows::core::Interface;
 
 use super::{buttons, Pointer, Rect};
-use crate::system::shell::{whose, Whose};
 
 const CLICK_THROUGH: u32 = WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
 const SUBCLASS_ID: usize = 0xC0_4E;
@@ -288,6 +287,23 @@ pub fn raise(native: &Native) {
     }
 }
 
+/// The shell's own pop-ups (Start, search, the notification center, Alt-Tab and Task View, the
+/// taskbar and its thumbnails, menus) come and go on top of everything; the overlays let them
+/// while one has the focus. A taskbar left in front is covered again once the focus goes
+/// elsewhere (`needs_raise`).
+const SHELL_CLASSES: [&str; 10] = [
+    "Shell_TrayWnd",
+    "Shell_SecondaryTrayWnd",
+    "Windows.UI.Core.CoreWindow",
+    "XamlExplorerHostIslandWindow",
+    "MultitaskingViewFrame",
+    "TaskListThumbnailWnd",
+    "NotifyIconOverflowWindow",
+    "TopLevelWindowForOverflowXamlIsland",
+    "ForegroundStaging",
+    "#32768",
+];
+
 fn class_of(hwnd: HWND) -> String {
     let mut buf = [0u16; 256];
     let n = unsafe { GetClassNameW(hwnd, &mut buf) }.max(0) as usize;
@@ -315,8 +331,8 @@ fn covers(front: &Front, area: &Rect, in_front: impl FnOnce() -> bool) -> bool {
 }
 
 /// Whether an overlay goes back on top now that `front` has the focus. Never while the shell has
-/// it (the taskbar, Start, search, flyouts, jump lists, task view: `system::shell`): those come
-/// and go over the companions. Otherwise when `front` covers the overlay (`covers`), or when a taskbar
+/// it (the taskbar, Start, search, flyouts, jump lists, task view: `SHELL_CLASSES`): those go
+/// over the companions. Otherwise when `front` covers the overlay (`covers`), or when a taskbar
 /// of the overlay's monitor is in front of it (`taskbar_in_front`, asked last: it walks the
 /// z-order). A click on the taskbar raises it over the overlays (both are topmost) and nothing
 /// else brings them back, so a companion inside its search box stayed hidden behind it.
@@ -326,8 +342,7 @@ fn needs_raise(
     front_in_front: impl FnOnce() -> bool,
     taskbar_in_front: impl FnOnce() -> bool,
 ) -> bool {
-    let shell = matches!(whose(front.class), Whose::Taskbar | Whose::PopUp);
-    !shell && (covers(front, area, front_in_front) || taskbar_in_front())
+    !SHELL_CLASSES.contains(&front.class) && (covers(front, area, front_in_front) || taskbar_in_front())
 }
 
 /// Whether `target` is in front of `from`, walking up the z-order with `prev` (the window just
@@ -513,7 +528,7 @@ mod tests {
         assert!(needs_raise(&Front { click_through: true, ..notepad }, &area, || panic!("walked"), || true));
         // While the shell has the focus (the taskbar itself, the other monitor's, Start or search,
         // a flyout, a jump list, task view, a menu) the taskbar stays in front.
-        for class in ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "ControlCenterWindow", "XamlExplorerHostIslandWindow", "#32768"] {
+        for class in SHELL_CLASSES {
             assert!(!needs_raise(&Front { class, ..notepad }, &area, || true, || true), "{class}");
         }
     }

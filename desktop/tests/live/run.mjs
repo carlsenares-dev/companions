@@ -11,7 +11,7 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, unsaved, files, windows, dock (macOS), taskbar (Windows), screen, travel, clicks, snow, life, rest. Each starts the app afresh (made:
+// Parts (--only): start, made, unseen, unsaved, files, windows, dock (macOS), screen, travel, clicks, snow, life, rest. Each starts the app afresh (made:
 // four times, files: three times, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something
@@ -21,14 +21,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
-import { decodePng } from '../../../web/test/png.mjs';
 import { programOf, startApp } from './app.mjs';
 import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeApp, writeSkin } from './cast.mjs';
 import { liveTest, PARTS } from './checks.mjs';
 import { placesIn } from './places.mjs';
 import { lentOut } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
-import { look, rowsUnder, take } from './picture.mjs';
+import { look, take } from './picture.mjs';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const stop = why => { console.error(why); process.exit(2); };
@@ -70,15 +69,9 @@ function picture(part, name) {
 // Once, whether pictures of the screen can be taken here and show the test's window and a companion.
 function tryPicture({ window, id, body }) {
   const file = path.join(tmp, 'try.png'), problem = take(file);
-  return problem ?? look(file, { width: screen.width, frame: window.frame, body, colors: colorsOf(id) });
-}
-const colorsOf = id => Object.values(designOf(id).body.palette ?? {}).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
-// How close it stands to the edge it is on, by a picture that is kept: rowsUnder() in picture.mjs.
-function underFeet({ id, body, edge, as }) {
-  const file = path.join(OUT, 'pictures', `feet-${as}.png`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const why = take(file);
-  return why ? { why } : rowsUnder(decodePng(fs.readFileSync(file)), { body, edge, colors: colorsOf(id) });
+  if (problem) return problem;
+  const colors = Object.values(designOf(id).body.palette ?? {}).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+  return look(file, { width: screen.width, frame: window.frame, body, colors });
 }
 
 // (Its real name: macOS says that one of a folder. And somebody's own documents are left alone: how macOS is answered there
@@ -95,13 +88,13 @@ for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) 
 let windows, screen, done = { results: [], notes: [] };
 const results = [];
 try {
-  windows = await openHelper(tmp, system === 'Windows' ? { args: ['per-monitor'] } : {});   // (the part `taskbar` changes the scale)
+  windows = await openHelper(tmp);
   screen = await windows.screen();
   const about = `${system} ${os.release()}, a screen of ${screen.width} x ${screen.height} (scale ${screen.scale}), the work area ${JSON.stringify(screen.work)}`;
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, underFeet, only, note, trace, lent: lentOut(),
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, only, note, trace, lent: lentOut(),
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },

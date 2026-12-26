@@ -170,8 +170,6 @@ pub mod installed;
 #[cfg(any(windows, test))]
 mod long;
 mod picture;
-#[cfg(any(windows, test))]
-pub(crate) mod shell;
 pub mod spots;
 #[cfg(test)]
 mod tests;
@@ -282,8 +280,7 @@ pub struct Snapshot {
     /// Front to back.
     pub windows: Vec<AppWindow>,
     pub taskbars: Vec<Taskbar>,
-    /// The foreground window's id when it is one of `windows` (Windows: also while a bubble of it or the shell has the focus,
-    /// `shell::in_front`).
+    /// The foreground window's id when it is one of `windows`.
     pub foreground: Option<u64>,
     /// The foreground window's id whatever it is (also a tool window, a menu or the taskbar),
     /// so every change of focus gives a new snapshot. The app keeps its overlays on top with it.
