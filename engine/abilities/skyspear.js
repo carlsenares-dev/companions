@@ -224,8 +224,13 @@ function burner(me, fire, spear, u, at) {
 // The great spear broken in the middle, a prop: the blade is thrown up and over the way it was struck (`way`), what is behind it the other way. Both turn,
 // each by itself, come down on the ground, and burn away to embers.
 const BROKEN = 1250;                   // ms until nothing is left of it
+// Where it breaks and how far up the upper half goes, in squares, when `long` of them show (at somebody high up only few do: then through its blade).
+export function breaks(long, blade) {
+  const mid = Math.round(Math.min(long * 0.6, Math.max(blade + 5, Math.min(long * 0.5, blade * 1.7))));
+  return [mid, Math.min(long, mid + blade * 1.6)];
+}
 function broken(me, fire, { u, half, blade }, spear, blow, way) {
-  const t0 = clockNow(), { H } = env, long = Math.hypot(blow.floor * Math.tan(blow.angle), blow.floor) / u, mid = Math.round(Math.max(blade + 5, Math.min(long * 0.5, blade * 1.7))), end = Math.min(long, mid + blade * 1.6), dir = Math.sign(way[0]) || 1;
+  const t0 = clockNow(), { H } = env, long = Math.hypot(blow.floor * Math.tan(blow.angle), blow.floor) / u, [mid, end] = breaks(long, blade), dir = Math.sign(way[0]) || 1;
   for (let c = -half - 2; c <= half + 2; c++) for (let q = mid - 2; q < mid + 2; q++) if (hash(c, 0, 3) * 4 > q - mid + 2 === q < mid) spear.wipe(c, -q);   // (where it broke it's jagged)
   const halves = [[0, mid, dir * 0.1, -0.5, dir * 2.6], [mid, end, dir * 0.3, -0.22, -dir * 1.9]].map(([q0, q1, vx, vy, spin]) => {
     const m = (q0 + q1) / 2, from = blow.at(m * u);

@@ -487,7 +487,9 @@ async function whitehorses(g, targets, strike, hold = null) {
         hold.leaves(falls(sea));
         for (const h of sea.horses) hold.leaves(foams(sea, h));
         props.delete(sea);
-        hold.leaves(puddle(me, lerp(me.x, foe.x, 0.62), me.y, water, 26));
+        // (On what he stands on himself: beside the end of it there's nothing it could lie on.)
+        const { x1 = -Infinity, x2 = Infinity } = me.anchor?.ledge.geom() ?? {}, wide = Math.min(26, (x2 - x1) / 2 / s);
+        hold.leaves(puddle(me, clamp(lerp(me.x, foe.x, 0.62), x1 + wide * s, x2 - wide * s), me.y, water, wide));
       }, () => {
         gallop(9);
         Object.assign(leader, { a, z, rears: 0.55 + 0.2 * Math.sin(clockNow() / 90), lands: lerp(0.45, 0.88, kick) + 0.12 * Math.sin(clockNow() / 80), pitch: lerp(0.1, -0.12, kick) + 0.03 * Math.sin(clockNow() / 110) });

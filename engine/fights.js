@@ -408,7 +408,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null }, favorGod =
 const fighterOf = (D, me) => D.f.get(me);
 const foeOf = (D, me) => (D.fighters[0] === me ? D.fighters[1] : D.fighters[0]);
 // Two gods (or one, and an equal of theirs) whose ultras can meet ("meets", "comes" and "through" in the ability): { due: it is time for that, last: who landed the last blow }.
-const meetsOf = me => { const it = (me.design.fight?.god || me.design.fight?.godmode) && ability(me.design.fight.ultra); return (it?.comes && it.meets) || null; };
+const meetsOf = me => { const it = (me.design.fight?.god || me.design.fight?.godmode) && ability(me.design.fight.ultra); return (it?.comes && it.through && it.meets) || null; };
 const godsIn = D => (D.fighters.every(meetsOf) ? { due: false, last: null } : null);
 // (Out of time, what's begun is still fought out: an attack under way, an ultra, or that of one that's losing and has it to come.)
 const late = D => clockNow() >= D.endAt;
@@ -1847,7 +1847,7 @@ async function ending(g, D) {
   resetPose(me);
   if (R.off) { mark(me, HUH); await lookAround(g); }
   else if (R.peace) await befriend(g, D);
-  else if (R.clash && !R.ko) { lookAt(me, foeOf(D, me)); await wait(500, g); me.pose.eyes = 'center'; }
+  else if (R.clash) { lookAt(me, foeOf(D, me)); await wait(500, g); me.pose.eyes = 'center'; }
   else if (me === R.winner) await victory(g, D);
   else if (R.draw) { lookAt(me, foeOf(D, me)); await wait(300, g); await happyHop(g, 1); }
   else { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }

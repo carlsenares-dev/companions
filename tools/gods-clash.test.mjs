@@ -13,11 +13,12 @@ const { watch, clashOnce } = await import('../engine/fights.js');
 const { props } = await import('../engine/stage.js');
 const { env } = await import('../engine/core.js');
 const { hexToRgb } = await import('../engine/color.js');
+const { breaks } = await import('../engine/abilities/skyspear.js');
 await loadAbilities(designs);
 
 const told = name => process.argv.find(one => one.startsWith(`--${name}=`))?.slice(name.length + 3);
 const FOUR = ['ares', 'zeus', 'poseidon', 'clawd'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
-const attackOf = id => ability(designs[id].fight.ultra), CAN = FOUR.filter(id => attackOf(id).comes);
+const attackOf = id => ability(designs[id].fight.ultra), CAN = FOUR;
 const PAIRS = CAN.flatMap((a, i) => CAN.slice(i + 1).map(b => [a, b]));
 // (The first of each wins, so the second one goes first.)
 const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
@@ -74,6 +75,9 @@ async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, '
         if (saw.M.touched) [A, B].forEach((me, i) => { saw.steps = Math.max(saw.steps, Math.hypot(me.x - before[i].x, me.y - me.jump - before[i].y)); });
       }
       for (const { kind, owner, k } of props) if (kind === 'knee' && k === 1 && !owner.jump && owner.shape.leg === 0) { saw.kneels.add(owner.design.id); saw.kneltAlpha = owner.alpha; }
+      const pool = saw.M?.touched && [...props].find(p => p.kind === 'pool');
+      if (pool) saw.pool = { x: pool.x, y: pool.y, r: pool.r * pool.owner.s, on: pool.owner.anchor?.ledge.geom() };
+      if (D.result && duelOn() && A.pose.armL === 'up' && A.pose.armR === 'up') saw.cheers = true;
       if ([...props].some(p => p.kind === 'glow')) { saw.glowed = world.now; saw.glows = [...props].find(p => p.kind === 'glow').owner.design.id; }
     };
     saw.done = async () => {
@@ -99,7 +103,7 @@ const PLACES = {
 
 const general = only && asked !== 'none' ? test.skip : test;                                // (what isn't about a pair, when only a pair was asked for)
 
-test('every one of them can go first and can answer', () => { for (const id of CAN) for (const what of ['ultra', 'comes', 'through']) assert.equal(typeof attackOf(id)[what], 'function', `${id}: ${what}`); });
+test('every one of them can go first and can answer', () => { for (const id of CAN) for (const what of ['ultra', 'comes', 'through', 'meets']) assert.ok(attackOf(id)[what], `${id}: ${what}`); });
 
 for (const [a, b] of THESE) {
   test(`${a} against ${b}, who goes first: ${b}'s attack breaks at ${a}'s, which strikes ${b}, wherever they stand`, async t => {
@@ -202,9 +206,23 @@ general('more hits left wins; as many, and it is whoever landed the last blow; a
 
 general('an evil one that loses goes down on one knee, too, and then it pops and is itself again; one that wins stays as it is', async () => {
   const lost = await meet('ares', 'zeus', { evil: 'zeus' });
-  assert.deepEqual([lost.D.result.winner, [...lost.kneels], lost.kneltAlpha, lost.gone, !!lost.B.evil], [lost.A, ['zeus'], 1, true, false]);
+  assert.deepEqual([lost.D.result.winner, [...lost.kneels], lost.kneltAlpha, lost.gone, !!lost.B.evil, lost.cheers], [lost.A, ['zeus'], 1, true, false, undefined], 'and nobody cheers a second time');
   const won = await meet('ares', 'zeus', { evil: 'ares' });
   assert.deepEqual([won.D.result.winner, won.gone, [...won.kneels]], [won.A, false, ['zeus']]);
+});
+
+general('the puddle that is left of the sea lies on what Poseidon stands on, not in the air beside it', async () => {
+  for (const where of [['left', 500, 'floor', 900], ['floor', 900, 'left', 700], ['left', 300, 'right', 900], ['floor', 500, 'floor', 1000]]) {
+    const { pool } = await meet('ares', 'poseidon', { where });
+    assert.ok(pool && pool.x - pool.r >= pool.on.x1 - 1 && pool.x + pool.r <= pool.on.x2 + 1 && Math.abs(pool.y - pool.on.y) < 2, `${where}: ${JSON.stringify(pool)}`);
+  }
+});
+
+general('the great spear breaks into two pieces one can see, however little of it shows', () => {
+  for (const blade of [12, 20, 30]) for (let long = 10; long < 240; long++) {
+    const [mid, end] = breaks(long, blade);
+    assert.ok(mid >= 5 && end - mid >= 3 && end <= long, `${long} squares, a blade of ${blade}: ${mid}, ${end}`);
+  }
 });
 
 general('nobody who watches is struck', async () => {
