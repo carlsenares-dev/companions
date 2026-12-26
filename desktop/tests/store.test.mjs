@@ -257,16 +257,18 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
+  s.apply('weather.started', '1234:2345');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: 0, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: 1234, more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
-    { kind: 'snow', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
-    { kind: 'off', often: 'often', started: 1234, more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);
@@ -335,6 +337,18 @@ test('"Extra sharp" is off until somebody switches it on, whatever else is in th
   assert.equal(s.extraSharp(), true);
   await settle();
   assert.deepEqual(sent, [['desktop.extraSharp', 'true']], 'only what was switched here is sent');
+});
+
+test('big attacks are in front of windows until somebody switches that off, whatever else is in the file', async () => {
+  for (const value of [undefined, 'true', 'no', '0', '', 'False']) assert.equal(store(value === undefined ? {} : { [KEYS.bigAttacksOver]: value }).s.bigAttacksOver(), true, String(value));
+  const { s, sent } = store({ [KEYS.bigAttacksOver]: 'false' });
+  assert.equal(s.bigAttacksOver(), false, 'the saved value wins');
+  s.apply(KEYS.bigAttacksOver, 'true');
+  assert.equal(s.bigAttacksOver(), true, 'switched on another page');
+  s.setBigAttacksOver(false);
+  assert.equal(s.bigAttacksOver(), false);
+  await settle();
+  assert.deepEqual(sent, [['desktop.bigAttacksOver', 'false']], 'only what was switched here is sent');
 });
 
 test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {

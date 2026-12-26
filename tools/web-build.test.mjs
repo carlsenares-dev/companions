@@ -248,7 +248,7 @@ test('the script has no weather, and something in its place with all the runtime
   const here = await slotFrom(pathToFileURL(path.join(folder, 'weather.mjs'))), real = await slotFrom('../runtime/weather.js');
   assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
   // Without weather to be had they answer the same.
-  for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  for (const [what, ...given] of [['on'], ['options'], ['stops'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
   assert.deepEqual([await here.code(), await real.code()], [null, null]);
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // What only the weather uses: the same names, and the answers of the real ones when there is no weather.

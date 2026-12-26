@@ -8,9 +8,12 @@ import { turnTo } from './jump.js';
 import { trailProp, loop } from './buzztrail.js';
 
 const FAR = 34;                      // from how far on it's a beeline, her pixels
+const LOOPS = [8, 4];                // half as high as the loop is that gets her going, and the one at the end, her pixels
 
 export default {
   label: 'Bee flight',
+  // (For whoever has to know how much room she needs besides: engine/weather/builders.js.)
+  loops: LOOPS,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, quick = me.hurry ? 0.55 : 1;
     let end = spotPoint(me, spot);
@@ -33,7 +36,7 @@ export default {
           me.s = Math.round(lerp(s, s1, clamp((t - 0.35) / 0.3, 0, 1)));
         });
       } else {
-        await loop(g, dir, { r: 8, ms: 640 * quick });
+        await loop(g, dir, { r: LOOPS[0], ms: 640 * quick });
         // Back a little, and off.
         me.rotAround = 'center';
         await animate(170 * quick, g, t => { me.x = x0 - dir * 4 * s * easeOut(t); me.jump = 2 * s * t; me.rot = -dir * 0.12 * t; });
@@ -49,7 +52,7 @@ export default {
           me.s = Math.round(lerp(s, s1, clamp((t - 0.35) / 0.3, 0, 1)));
         });
         me.rot = 0;
-        await loop(g, dir, { r: 4, ms: 400 * quick });
+        await loop(g, dir, { r: LOOPS[1], ms: 400 * quick });
       }
       Object.assign(me, { x: end.x, y: end.y });
     } finally {
