@@ -5,6 +5,7 @@ export function createStorage(storage) {
   const memory = new Map(), failed = new Set();
   return {
     get(key, fallback = null) {
+      if (failed.has(key)) return memory.get(key) ?? fallback;      // (what was there before can still be read, and isn't what was chosen)
       try {
         const value = storage?.get ? storage.get(key, null) : storage?.getItem(key);
         if (value != null) { memory.set(key, value); return value; }

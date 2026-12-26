@@ -67,8 +67,8 @@ for (const [as, longest] of Object.entries(MORE)) test(`${as} round limit in the
 });
 
 test('an earlier reader locks a companion with an unknown moment', async t => {
-  const app = await earlierApp(process.env.OWN_MOMENTS_BEFORE ?? '1041c985', ['engine/made-file.js']);
-  if (!app) return t.skip('the earlier reader is unavailable');
+  const app = process.env.EARLIER ? await earlierApp(process.env.EARLIER, ['engine/made-file.js']) : null;
+  if (!app) return t.skip('only with EARLIER, a commit that is here');
   try {
     const old = await app.load('engine/made-file.js'), source = small(), example = exampleOf(source, 'hop');
     const kept = keepPlay(source, example).source, text = writeMade({ design: { ...build(kept).design, id: ID }, source: kept });

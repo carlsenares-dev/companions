@@ -4,13 +4,14 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (113.6 kB gzip) and
-the files of those on screen (8.2–60.8 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (72.8 kB gzip), what plays a Show
-me (5.3 kB gzip) and, opening them, every design, for the pictures and descriptions (233.9 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (37.4 kB gzip, including
+build step on your side, no account, no cookies. A page loads only the script (120.1 kB gzip) and
+the files of those on screen (8.4–62.9 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (91.8 kB gzip), what plays a Show
+me (6.0 kB gzip), opening them every design, for the pictures and descriptions (237.1 kB gzip), and with a companion's tab
+Moves the still pictures of its moves (20 kB for one companion on average). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (38.0 kB gzip, including
 shared parts; what is only theirs may have 30.5 kB, `tools/web-build.test.mjs`). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
-minutes (10.4 kB gzip, including shared parts), the sky windows once somebody would go by them (8.0 kB gzip, including shared
+minutes (10.7 kB gzip, including shared parts), the sky windows once somebody would go by them (8.1 kB gzip, including shared
 parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
 These sizes were measured with more than a hundred companions.
 
@@ -351,8 +352,8 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads the code for them (4.6 kB gzip), the first `showMe` also what plays one
-(5.3 kB gzip), and the first `party` the dancing (10.4 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
+The first of these calls (`place` or `party`) loads the code for them (5.2 kB gzip), the first `showMe` also what plays one
+(6.0 kB gzip), and the first `party` the dancing (10.7 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
 that: call it early, and the first party doesn't wait for the files. While they load everybody goes on with what they do.
 When the dancing can't be had, the promise comes with an empty list. A visitor in Still or Hidden never loads it.
 
@@ -384,7 +385,7 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
 
   (A few wide ones need up to 5 more for the two smaller sizes.)
 - `heap: false` leaves out the little snow, for a page that has drawn a hill there itself. `heap: { top, edge, body, front }` gives it colors of yours,
-  any of the four: its upper layer, the line along the top, what is below, and the drift in front. With `lies: true` among them the hill doesn't come up softly but lies there whole
+  any of the four: where the light falls, the line along the top, what is below that, and what is far down. With `lies: true` among them the hill doesn't come up softly but lies there whole
   from the first picture, for a page that has drawn [the same hill](#the-hill-of-a-snowman) until then.
 - The promise is `true` once it stands there, whole. It is `false`, and nothing of it stays, when there is no room, when one of the two isn't on the page, is napping,
   in the visitor's hand or in a duel, when one is called away or picked up before the head is on (after that it is finished all the same), when the place goes away, after `destroy()`, or while there is one already.
@@ -398,20 +399,19 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
   `Companions.snowman(false)` takes it away at once.
 - `pause()`, and a tab in the background, hold all of it, both promises too: they go on where they were, and answer, after `resume()`.
 
-The first one loads its code (50.2 kB gzip); a page that never asks loads nothing of it. When it can't be had, both answer `false`.
+The first one loads its code (50.7 kB gzip); a page that never asks loads nothing of it. When it can't be had, both answer `false`.
 
 #### The hill of a snowman
 
-To draw it yourself: its middle is at `x`, its foot on the edge they stand on. It is made of half squares (2 CSS pixels at size 4), in columns that begin at `x`. A column whose middle is
-`d` squares from `x` is `h(d)` squares high, to the nearest half:
+To draw it yourself: its middle is at `x`, its foot on the edge they stand on. It is one smooth line with a soft edge. `d` squares beside `x` (a square is 4 CSS pixels at size 4) it is `h(d)` squares high:
 
 ```js
 const h = d => (Math.abs(d) < wide / 2 ? high * Math.min(1, 1.06 * Math.cos(d / wide * Math.PI) ** 2) : 0);
 ```
 
-`'big'` is 104 `wide` and 8 `high`, `'small'` 96 and 7, `'tiny'` 60 and 4. (Where the edge ends sooner on one side, half of `wide` is there a square less than it reaches.) From the top down
-the first `1.2 + 0.6 * h(d) + 0.4 * (h(d + 5) - h(d - 5))` half squares have the color `top`, at least one and all but the lowest, the very first of them in columns of more than two `edge`; the rest is `body`.
-With `edge` like `top` that is the hill to within half a square here and there. Say the `size` when you ask, load the file before (`Companions.snowman(false)`), and leave yours there for
+`'big'` is 104 `wide` and 8 `high`, `'small'` 96 and 7, `'tiny'` 60 and 4. (Where the edge ends sooner on one side, half of `wide` is there a square less than it reaches.) Its very edge has the color `edge`,
+which goes over into `top` within the first 0.7 squares. The light goes `0.6 + 0.3 * h(d) + 0.2 * (h(d + 5) - h(d - 5))` squares deep, but at least half a square and at most 0.55 of what lies there. From the top down to there `top` gets a little of `body`,
+below that it is more and more `body`, and far down more and more `front`. With `edge` like `top` that is the hill to within half a square. Say the `size` when you ask, load the file before (`Companions.snowman(false)`), and leave yours there for
 some 50 ms after you have asked: ours is drawn right over it. (After a try that came to nothing, wait for `Companions.snowman(false)` first.)
 
 ## Page hints
@@ -466,10 +466,14 @@ modal dialog is open on the page.
 ## Content-Security-Policy
 
 The script works under a strict policy, like `default-src 'self'`: no inline scripts, no inline
-styles, no `eval`, no fetches, no images or fonts. It loads its companions' files as module scripts
+styles, no `eval`, no fonts. It loads its companions' files as module scripts
 from its own folder, so served from your own site, `script-src 'self'` is all it needs. Its styles go in a constructable stylesheet inside its own
 shadow root, and positions are set as style properties; a policy allows both without
 `'unsafe-inline'`.
+
+One thing in the settings is more than scripts: the small pictures of a companion's moves, on its tab Moves. They are a list
+(`stills.json`) and a picture (`stills.png`) from the same folder. Under a policy with a `default-src` that doesn't allow that
+(`'none'`), add `connect-src 'self'; img-src 'self'`, or the moves stand there with their names alone.
 
 Older browsers without constructable stylesheets (Safari before 16.4) get a `<style>` element
 instead. For those, give the tag a nonce and allow it for styles too:
@@ -486,15 +490,19 @@ The nonce must be new on every page load, like any nonce.
 
 ## Privacy
 
-No cookies, no tracking, and nothing is sent anywhere: the script makes no network requests at
-all. A visitor's choices stay in their own browser, and only once they change something:
+No cookies, no tracking, and nothing is sent anywhere: all the script asks for are its own files, from the folder it lies in.
+A visitor's choices stay in their own browser, and only once they change something. Whoever only looks around in the settings
+leaves nothing behind (`test/sheet.mjs` goes everywhere in them and looks at both stores):
 
 - `localStorage`: `companions.onScreen`, `companions.size`, `companions.activity`,
   `companions.companion.<id>` (each one's looks, behavior and what it does), `companions.language`
-  (the language picked in the settings) and how the settings look: `companions.panel.theme`,
-  `.panel.colors`, `.panel.list`, `.panel.density` and `.panel.columns`. Older versions also kept
-  `companions.gatherings` and `companions.panel.tab`; they are no longer read, and `reset()`
-  removes them with the rest.
+  (the language picked in the settings), `companions.events` (what is switched for all of them at once) and how the settings look:
+  `companions.panel.theme`, `.panel.color`, `.panel.density`, `.panel.moves` and `.panel.dots`. With the first
+  change also `companions.panel.known` and `.panel.used`: the companions that aren't new to this visitor,
+  and those that were ever on the page (ids, for "New" and "Used before" under Add companions).
+  Older versions also kept `companions.gatherings` and, of the settings, `companions.panel.colors`,
+  `.panel.list`, `.panel.filter`, `.panel.columns` and `.panel.tab`; they are no longer read, and
+  `reset()` removes them with the rest.
 - `sessionStorage`: `companions.motion`, the Pause choice, for this visit only.
 
 `data-storage="mysite"` puts them under `mysite.` instead. Where site data is blocked (some
@@ -567,9 +575,10 @@ The characters belong to their owners, whatever the license of the code: [NOTICE
   again in a puff in Still and Hidden, and walks off in Moving.
 - **Pause:** the settings sheet has Moving, Still and Hidden. The choice lasts for the visit.
   Beside it a globe picks the language: like this page (or like the system, when the page names none of ours), or one of ten. The sheet is the shared
-  menu (`ui/panel.js`, `runtime/README.md`) in its own colors (light or dark like the system, or
-  as picked under Look and language), a window in the middle on a computer and a sheet along the
-  bottom on a phone, where the list of companions comes first and a companion's page over it.
+  menu (`ui/menu/`, its README says what this host has) in its own look (light or dark like the system, or
+  as picked in its Settings), a window in the middle on a computer and a sheet along the
+  bottom on a phone, where the side bar comes first and every page over it. How often they get together is the page's to say
+  (`data-gatherings`), so the settings have no line for it. A move picked there plays on the page itself.
 - **Phones:** one companion at size 3 (unless `phone` says otherwise). Touching a companion holds
   it instead of scrolling the page. They stand above the browser's toolbars. While the visitor
   types in a field they keep still, and the on-screen keyboard doesn't push them over the field.
@@ -670,7 +679,8 @@ viewport.
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion, cut to the parts of it that take clicks, and the round settings button. |
-| `sheet.js` | The settings sheet: the shared menu (`ui/panel.js`) in a dialog, with its head: the Pause control, the language and close. |
+| `sheet.js` | The settings sheet: the shared menu in a dialog, with its head: the Pause control, the language and close. |
+| `sheet-new.js`, `sheet-old.js` | Which menu the sheet shows, and how its head looks: `ui/menu/`, or the one there was before (`ui/panel.js`). `sheet.js` names one of them, a build has only that one, and `node web/build.mjs --menu old` builds the other. |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `on-demand.js` | Where the parts come from that only a page's own script asks for (`made.js`, `directed.js`): modules when unbundled; in the build, their own files. |
 | `made.js`, `made-moves.js` | The companions a page brings itself (`addDesign`): checked, with their moves, kept for the next start. |
@@ -683,7 +693,7 @@ viewport.
 | `parts.mjs` | What goes into each companion's file and each language's, for the build. |
 | `check.mjs` | The embed's check in headless Chrome. |
 | `check-world.mjs` | The page world's check on the fixture pages. |
-| `test/` | `controls.mjs`: nobody stays on a control, whatever the page is like. The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
+| `test/` | `controls.mjs`: nobody stays on a control, whatever the page is like. `sheet.mjs`: what is in the settings sheet and what isn't, what is kept, moves on the page, narrow windows and phones, and the sizes. The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
 | `demo/` | The demo page (the GitHub Pages front page). |
 | `dist/` | The build's output (not in git). |
 
@@ -694,6 +704,7 @@ cd web && npm ci && cd ..                # once: esbuild, pinned in package.json
 node web/build.mjs                       # web/dist/companions.min.js, its .map, web/dist/companions/ and LICENSES.txt
 node web/build.mjs --only clawd,chrome   # with just these
 node web/build.mjs --out <file>          # the script somewhere else (companions/ and LICENSES.txt next to it)
+node web/build.mjs --menu old            # with the settings menu there was before
 ```
 
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
@@ -769,12 +780,17 @@ more files, and every page would load a few more of them (33 for a companion on 
 What only the parts use (`engine/plans.js` for player skins, the menu's pictures in `ui/portrait.js`) goes into their files, not into the script: the build looks
 which modules the script holds without them.
 
+The menu has pages that only other hosts lead to: making a companion of one's own, with its files, and which of them a click opens the
+menu for. The website's has a few empty functions in their place (`MENU_WITHOUT` in `build.mjs`).
+
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 121 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
-the limit after reviewing the size and documenting new headroom here. The designs already weigh
+the limit after reviewing the size and documenting new headroom here. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
+same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
+left out: `LEFT_OUT` in `build.mjs`.) The designs already weigh
 more than the main script; loading them by group is the next step if menu loading becomes slow.
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
@@ -788,6 +804,9 @@ opens nothing.
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP
 node web/check.mjs --no-build --shots <dir>  # with the file already built; screenshots there
+node web/check.mjs --menu old                # with the settings menu there was before
+node web/test/sheet.mjs                      # what is in the settings sheet; --shots <dir> takes pictures of its pages
+node web/test/sheet.mjs --only sizes         # which files its first opening and its tab Moves bring, and how large they are
 node web/check-world.mjs                     # the page world on every fixture page
 node web/check-world.mjs --only article,sticky --out <dir>
 node web/check-world.mjs --only glyphs       # companions on headings and line ends change no pixel of the text

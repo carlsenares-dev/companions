@@ -43,6 +43,9 @@ export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep
   chosen(id) { const me = all[id]; playsFor(me.design)?.settingsChanged(me); }, fault() {}, setIn: () => false,
   base: id => all[id]?.design ?? null, state: () => ({ again: {}, gone: [], rests: [] }),
   set() { throw new Error("setOwn isn't in the website's script (web/build.mjs)."); } });`;
+// A window that a person drags too quickly shakes off whoever is on it (runtime/shake.js), but only where the host tells how it goes (`look` in
+// runtime/README.md). A page has no such window, and Try it on our site doesn't tell of its own: both have this instead.
+export const WITHOUT_SHAKE = 'export const createShake = () => ({ see() {}, step() {}, braces: () => () => {}, carries: () => false, clear() {} });';
 const CARE = [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`];
 const careFor = designs => (designs.some(design => carefulFields(design).length) ? CARE : []);
 

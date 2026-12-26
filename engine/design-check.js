@@ -476,7 +476,8 @@ function shapes(value, c) {
 const TOP = object({
   id: ours(value => (isKey(value) ? value : WRONG)), group: ours(name), kind: ours(name), name: need(name), about: text(1200),
   outfits: names(oneOf(['head', 'body']), 2), does: map((key, c) => NAMES.actions.includes(key) || c.can.has(key), flag, 64), bed: flag,
-  fight: object({ hits: (value, c) => { const got = row(whole(1, 9), whole(1, 9))(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }, tempo: number(0.5, 1.5), ultra: ours(move()), fall: ours(move()) }),
+  fight: object({ hits: (value, c) => { const got = row(whole(1, 9), whole(1, 9))(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }, tempo: number(0.5, 1.5), ultra: ours(move()), fall: ours(move()),
+    god: ours(flag), godmode: ours(flag), daring: ours(number(0, 0.5)) }),
   clothes: ours(map(isKey, name, 8)), blocks: ours(map(isKey, name, 8)), babies: ours(flag), evil: ours(object({ colors: SKIN_COLORS, eyes: object({ white: eyeTint, iris: eyeTint }) })), winter: ours(SEASON),
   colors: ours(object({ body: need(color), eye: need(solid) })),
   shapes,

@@ -56,7 +56,9 @@ name). `{ "version": 1, "values": { ... } }`, strings under string keys: the run
 (`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.alive`, `desktop.hinted`,
+`desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
+on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
 once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:
 On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
@@ -201,12 +203,21 @@ Known limits of what is kept:
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
+  Asked for in those two seconds (the tray, its icon in the Dock), the next one opens when they are over.
   What only the app can set is there as plain data, too, for a menu that draws it itself (`app/menu-rows.js`;
   `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings) and
   `settings`, the rows of this computer, where companions walk, how sharp they are drawn, and about the app, with its version and
   "Check for updates". Each row says what is so when it's asked for, and one that has no use then isn't there.
   One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
   screen then), is still open and keeps its memory.
+- **The window around the menu** looks as the menu says (`src-tauri/src/look.rs`): `settings_look` with
+  `{ theme, light, dark }`, `theme` being `"light"`, `"dark"` or `null` for the same as the computer, and the other two the
+  grounds of the two themes as `#rrggbb`. All three have to be there. Anything else is refused and changes nothing. The title
+  bar takes the theme and the window that theme's ground at once, and it is kept (`desktop.look`), so the next window opens in
+  it. With `null` the window takes the other ground by itself when the computer changes between light and dark. Until there
+  is one, or when it can't be read, it is `null` with the menu's Blue (`BACKGROUND_LIGHT` and `BACKGROUND_DARK` in `panel.rs`).
+  Only the settings window has it, not the companions' windows or the tray's menu. Its page is in that theme too: with
+  `"dark"` its `prefers-color-scheme` is dark, whatever the computer is.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
   1. The app sends `closing { ticket, wait }` and waits for three seconds at most.
   2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
@@ -248,7 +259,8 @@ Known limits of what is kept:
   (`QUIT_WAIT` in `panel.rs`). Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 
-  Logging out, the end of a Windows session and an update from the tray are never held, and don't ask the page.
+  Quit in the Dock's menu is the same Quit. Logging out, the end of a Windows session and an update from the tray are never
+  held, and don't ask the page.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
   back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on, which }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
@@ -494,13 +506,25 @@ Known limits of what is kept:
 
 ## On macOS
 
-- **A menu bar app.** No Dock icon and no menu bar of its own. Starting it, and clicking or
+- **A menu bar app.** No Dock icon, not even for a moment at the start, and no menu bar of its own. Starting it, and clicking or
   dragging a companion, never takes the keyboard from the app you are in: each overlay is a
-  panel that never activates the app (`overlay/macos.rs`). The settings window does activate it
-  while open (Cmd+W closes it, Cmd+Q quits); closing it gives the keyboard back to the app that
-  had it. Only Cmd+Q and the menu's Quit can be held by what isn't saved (Closing the settings window, above):
-  when macOS ends the app (logging out), or another program asks it to end, it does, without asking the page. The shortcuts come from a menu of the app's own (`macos/menu.rs`), which macOS doesn't show for an app
-  without a Dock icon.
+  panel that never activates the app (`overlay/macos.rs`).
+- **While the settings window is open it is an app like any other** (`macos/front.rs`): its icon is in the Dock and in
+  Cmd+Tab, its menu (`macos/menu.rs`) in the menu bar, and Stage Manager and Mission Control treat the window like any
+  app's. Minimized, hidden or on another Space, it is still open. A click on the icon in the Dock brings it to the front, like
+  the tray's Settings…. When it closes, the keyboard goes back first, to the app you used last, and then the app is a menu bar
+  app again (a moment later: an app that comes and goes within a second can leave a second icon in the Dock).
+  - The companions stay as they are: their overlays are on every Space and, with Stage Manager, on every app's stage
+    (`canJoinAllApplications`), out of the window cycle, Mission Control and the menu Window. Hide Companions and Hide Others
+    (Cmd+H) hide only the settings window (`canHide`); Hide everyone hides the companions.
+  - Cmd+Q, the menu's Quit, and Quit in the Dock's menu (`macos/dock_quit.rs`) can be held by what isn't saved (Closing the
+    settings window, above): when macOS ends the app (logging out), or another program asks it to end, it does, without
+    asking the page. Open at a log out, the app isn't started again by macOS at the next login, only by Open at login.
+  - The question about moving to Applications, the first start with its hint and an update that installs itself come without
+    a Dock icon. After an update from the tray the app starts without its settings window, so without one, too.
+  - Known limits: the green button zooms the window, it has no full screen (closing, it would leave an empty Space for two
+    seconds). A window About Companions that is still open when the settings window closes stays until it is closed. Where macOS doesn't
+    switch to a Space with an app's windows (System Settings > Desktop & Dock), a settings window on another Space stays there.
 - **Where the overlays are.** One above the Dock's level, so companions are drawn over the Dock;
   Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
   (the same level) come in front when they appear. On every Space; hidden while Mission Control
@@ -588,6 +612,21 @@ Known limits of what is kept:
   from such an overlay, so there a thing takes the first press). One that moves or changes its size all the time and is all that changes
   is told once a second (`system/macos/watch.rs`), so that it wakes no resting page each time: until then a thing goes by where it was. On Windows there is no such
   list: small floating windows lie above our overlay there.
+- **A browser in full screen on a Mac.** Chrome shows its window in parts there: the tabs, the toolbar and the page are windows of their
+  own for macOS, one below the other, while Accessibility has one window, the page's. They count as that one (`join_parts` in
+  `system/macos/mod.rs`): it has the page's id and the frame of all of them, so the page, the address bar and the tabs have their places as in
+  an ordinary window, the screen counts as full, and no part covers whoever is on it. Joined are windows of one process, each as wide as the
+  screen, that lie without a gap from the menu bar or the screen's top to its bottom in just one way, with others over them only where
+  those hang from the top (a toolbar that slides down), and only in a Space of its own: the process shows the title bar strip that macOS
+  makes there, or everything is as it was when that was last there. So two windows one above the other, a palette over a document
+  and the halves of a Split View stay what they are, and so do parts that Accessibility lists as standard windows of their own. Known limits: a
+  Split View isn't joined, so in its Chrome half only the page can be the window in front; without the strip, before it was ever seen (the app
+  starts while the menu bar is down there), the parts stay apart until the menu bar goes up; and while a hidden toolbar slides down over the
+  page, whoever stands near the page's top is drawn over it and gets the presses there. Whichever part is in front, the page counts as the
+  window in front, so its places are read. `live_browser_in_full_screen` takes Chrome and Safari to full screen and
+  back with a page of ours, prints their windows, their layers and their places, and fails when something of this isn't so. It
+  starts browsers and moves the pointer, so it runs on a Mac of GitHub's only:
+  `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_browser_in_full_screen -f commit=<40 digits>`.
 
 ## What it costs
 
@@ -702,9 +741,10 @@ Besides window tops and the taskbar, companions find places inside apps:
   companion can stand a little beside a narrow upright picture. `live_pictures_as_drawn` puts made-up files on the desktop and compares
   the rule with a picture of the screen; like `live_dock_as_drawn` (below) it runs on a Mac of GitHub's only.
 - **The desktop's widgets** (macOS): the top of each card, without its round corners, is a place like a window's
-  top, behind every window and in front of the icons. A widget that is moved takes them along, and when it is taken
-  away they fall. With widgets in rows, one right under another has no room on top; where only a part of its top is
-  under another one, they stand on the rest. macOS tells of each widget's window without any permission
+  top, behind every window. Icons and widgets lie equally far in front (`DESKTOP_Z` in `system/mod.rs`): a widget hides nobody
+  who stands on an icon below it, nor an icon anybody on a widget, and only the part of an icon's top that no widget
+  lies over is a place. A widget that is moved takes them along, and when it is taken away they fall. With widgets in rows, one right
+  under another has no room on top; where only a part of its top is under another one, they stand on the rest. macOS tells of each widget's window without any permission
   (`system/widgets.rs`, `widgets` in `system/macos/mod.rs`), in the same look at the window list as the windows, so
   they cost no call of their own. The card is taken to be 8 points smaller than its window on every side, which was
   measured on macOS 26 with a small widget; other sizes and versions weren't looked at.
@@ -715,7 +755,8 @@ Besides window tops and the taskbar, companions find places inside apps:
   it has slid in and holds still. Whoever is on one goes down with the Dock and comes up with it again when it turns round
   on its way; when the icon goes and the Dock stays, they are on the Dock then. macOS tells that a Dock along the bottom is about 6 points higher up
   than it is drawn (measured on macOS 26 with one that hides itself and one that stays up), and that is put right for its top and its icons from macOS 26 on (`drawn` in
-  `macos/apps/dock.rs`). Hidden, it lies beyond the edge of its screen; a second screen there doesn't show it (`screens_of`). Known limit: for a Dock at a side of the screen this isn't measured, and it counts as
+  `macos/apps/dock.rs`). `live_dock_slides` (the same way) brings it out and sends it away with the
+  pointer and prints where its list is every few milliseconds, from before the pointer sets out, and when the Dock said something, to compare with the course that `app/slide.js` has. Hidden, it lies beyond the edge of its screen; a second screen there doesn't show it (`screens_of`). Known limit: for a Dock at a side of the screen this isn't measured, and it counts as
   drawn where macOS says. `live_dock_as_drawn` lays both kinds along the bottom over a picture of the screen. It changes the Dock's settings
   and takes pictures, so it runs on a Mac of GitHub's only:
   `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_dock_as_drawn -f commit=<40 digits>`.
@@ -938,7 +979,12 @@ when the one it was falling to is closed or moved (`fallOn` in `engine/travel.js
 
 **A Dock or taskbar that hides itself** is a place to stand while it shows, as wide as it is drawn: it catches who falls
 onto it, takes up who stands at the screen's bottom edge there, and brings them down again as it goes (surfaces of the kind
-`bar` in `system/mod.rs`), also when it turns round halfway. While a Dock gets wider and narrower under the pointer (it magnifies its icons), whoever
+`bar` in `system/mod.rs`), also when it turns round halfway. On a Mac they are right on it on its way: the app looks at the Dock every 50 ms then, and as it
+always goes the same way at the same pace (measured in a film of macOS 26: out in 0.19 s, gone in 0.18), each look tells the page where it is in every picture until the next one
+(`app/slide.js`), its glass, its icons and whoever is on them alike. A look always wins over what was expected. Known limits: nobody knows that it begins to move, or turns round, before a look has
+seen it and the page has drawn that, up to a tenth of a second: until then who stands at the screen's edge is in it as it comes, who is on it is above it as it goes, and after a turn (one or two
+looks) they are up to its height off; and the first time after the app has started nobody knows how far out it comes, so then they go after it bit by bit, as with
+a taskbar on Windows. For another pace (another macOS, a Dock whose slide somebody made slower or faster) each look puts them right, with a small jump. While a Dock gets wider and narrower under the pointer (it magnifies its icons), whoever
 stands on it stays where they are. On a Mac this needs the Accessibility permission, without which macOS doesn't say where such a Dock is.
 Known limit on Windows: with another display right below or beside it (on the side the taskbar hides to), a hidden taskbar
 counts as that display's, since most of it lies there: companions there are hidden behind a strip as high as the taskbar that nobody sees.
@@ -1082,7 +1128,17 @@ itself or addresses, and nothing of password fields. There is one exception, whi
 which files the icons on the desktop stand for (The pictures on the desktop, below). Only windows that are on screen are
 read (the window list decides: Accessibility also lists windows in Stage Manager's other stages
 and other Spaces), the foreground one first. A window in front, or one behind it that shows at least a third, is read
-whole: at most 1,500 elements, 30 ms at a time, 150 ms in all; until a read is done the last one counts. Of the others only
+whole: at most 1,500 elements, 30 ms at a time, 150 ms in all; until a read is done the last one counts. When one stops early and has
+found less than the last (the app was busy), that one counts a second longer, but never one from before the window changed its size: its
+places lay where nothing may be now. After a change of size a window is read as soon as its frame holds still for two looks, and nothing tells
+whether the app has laid out all that is in it by then. So it is read again 0.3 s later, its page as well, and once more when the two reads
+differ (three at most; `Refit` in `macos/apps/mod.rs`), and nobody comes down on a place in it before two reads in a row have found it. Whoever is
+on one that is still there stays, and a person can put somebody there. Known limit: a place that two reads 0.3 s apart both find where it was
+a moment earlier counts until the next read.
+`live_places_through_a_zoom` zooms a small window like an app's settings (`tests/live/zooming.swift`), also while its app is busy, prints what
+is told of it all the way, and fails when somebody could have come down on a place that isn't there in the end, or nobody can come down
+anywhere in it by then; it runs on a Mac of GitHub's only:
+`gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_places_through_a_zoom -f commit=<40 digits>`. Of the others only
 the fields are looked for. A window whose frame Accessibility tells differently from the window list (it moves, or it is
 a thumbnail of Stage Manager's) has no places until both agree.
 
@@ -1510,7 +1566,8 @@ Environment variables, all off by default:
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
   input), but not that somebody works; `away` reports an hour of idle time, so they nap as if nobody were there;
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
-  settings window opens behind all others, and the app asks no question (the companions still show);
+  settings window opens behind all others (on macOS without an icon in the Dock), and the app asks no question (the companions
+  still show);
   `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each
   frame began, the pace it was planned at and the power mode that was for, how many ms its parts took (moving, drawing,
   working out where companions can be clicked, telling the app that, the companions' scripts, deciding on the next one),
@@ -1668,6 +1725,23 @@ nothing more is saved after that if it was the first one. `saving.log` beside th
 done to it, with the time. Only on a computer that GitHub lends out one also goes into the Documents folder on macOS, for a
 moment: the report notes whether macOS asks first, and nothing fails for it. In this part there is also a picture of the
 screen for a check that could not be tested (only the first, when the system's window can't be looked at at all).
+
+The part `dock`, on macOS only, is about what the app is to macOS (A menu bar app, above). The system itself is asked, every 50 ms:
+
+- without its settings window it is a menu bar app; with it a regular one, with one icon in the Dock and that window in front. Each
+  time the window is opened or brought back, the app has to be the active one with the menu bar its own, within ten seconds;
+- minimized it stays in the Dock, and a click on the icon there brings the window back; so does opening the app as from the Finder;
+- hidden as with Cmd+H or another app's Hide Others, the window goes, and opened from the tray it is back;
+- when the window closes, the test's own window has the keyboard back before the app leaves the Dock; closed and opened again at
+  once there is one window and one icon;
+- with Stage Manager another app takes the settings window off the stage. That is a setting of the whole computer, so it is switched on only
+  on one that GitHub lends out, and off again. Where the test's own window doesn't leave the stage either, the report says that nothing
+  is known of it;
+- Quit in the Dock's menu ends the app as the tray's does: a name that is still being typed in the settings window is saved.
+
+In every one of these looks the companions' own window has to be on the screen, where the app put it (the log says which it is: `native`
+of the overlay). The Dock is read and pressed through accessibility, which needs the same permission as the pointer below; without it, or
+where the Dock isn't in English, those checks are not tested. An icon or a Quit that is missing there is a failure.
 
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
 somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
@@ -2095,9 +2169,14 @@ window's title says which of them it is, a moment after the page has changed: wh
 - `app/lease.js`: how the page tells the app where it takes clicks, and that it still lives (tested in `tests/lease.test.mjs`).
 - `app/hand.js`: what is in the hand, as page and app speak of it (tested in `tests/hand.test.mjs`, in every order of events).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `app/slide.js`: where a Mac's Dock that hides itself is in the picture that is drawn now, from the last look at it and its measured course
+  (tested in `tests/slide.test.mjs`, also as a film of it coming, going and turning round).
 - `app/ahead.js`: where a window that moves will be when the next picture is on the screen. The page's world has it there, with
   the places on it, so companions on it, their things, bubbles and clicks and its snow go along with it instead of trailing
-  32 ms behind (tested in `tests/ahead.test.mjs`, with drags looked at 60 times a second).
+  32 ms behind (tested in `tests/ahead.test.mjs`, with drags looked at 60 times a second). The window that a person drags also says where it
+  really is (`look`): dragged too quickly it shakes off whoever is on it (`runtime/README.md`, World provider). The app says which one that is
+  (`Drag` in `src-tauri/src/overlay/desktop.rs`): the one in front, while a button is down and it goes the way the pointer went, in the size it had. Not one that
+  its program or the system moves meanwhile.
 - `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
@@ -2124,6 +2203,8 @@ window's title says which of them it is, a moment after the page has changed: wh
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
+- `src-tauri/src/look.rs`: the look of the settings window around its page (tested): what is accepted, what is kept, and
+  which ground it has when.
 - `src-tauri/src/kept.rs`: a folder of files a person made, and all that can become of one of them. Two use it:
   `src-tauri/src/made.rs`, the companions, skins and animations: what such a file is, their limits, and the commands
   (tested, with a table of what each command does with whatever lies there), and `src-tauri/src/drafts.rs`, the drawings
@@ -2136,8 +2217,9 @@ window's title says which of them it is, a moment after the page has changed: wh
   (`transfer.rs`), whose the pressed button is and what is in the hand (`press.rs`), where a page takes clicks and for how long
   (`lease.rs`), when the person last worked (`work.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
-- `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
-  back when the settings window closes (`mod.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build
+- `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon (`mod.rs`), being a menu bar app, or a regular one while
+  the settings window is open, and giving the keyboard back when it closes (`front.rs`: when it is which is tested), Quit from the
+  Dock (`dock_quit.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build
   output, Applications, a read-only volume, translocation), moving it into Applications
   (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
   to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking

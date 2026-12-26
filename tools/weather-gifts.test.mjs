@@ -258,6 +258,8 @@ for (const [how, what] of Object.entries({ 'held out': 'makes one of their own o
     // (A hill that came there only now takes nothing for a moment: things.js.)
     await on(() => desk.hills().some(({ parts: [box] }) => box.y < TOP && box.x < 1190 && box.x + box.width > 1220)); await desk.play(300);
     if (how === 'on its way out') await on(() => desk.ball(), { asks: [id] }); else { await heldOut(id); await desk.play(300); }
+    // (In the one frame in which the snow sank it has no place to press.)
+    if (how !== 'taken') await on(() => desk.hills().some(({ parts }) => parts.some(box => box.y < TOP - 14 && box.x < 1200 && box.x + box.width > 1200)), { asks: [id] });
     const { units } = desk.ball().offer, snow = watched();
     if (how === 'taken') assert.deepEqual(await desk.grab(), { thing: 'snowball' }, id);
     else {

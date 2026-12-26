@@ -852,7 +852,7 @@
       "fx": "gold"
     }
   },
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7 },
   "outfits": ["head"],
   "moves": {
     "walk": "bloomwalk",

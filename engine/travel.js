@@ -16,6 +16,7 @@ import { can, walkStyle, ownTravel, readyTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
 import { isPlayName, playsFor } from './plays-here.js';
 import { skyWindowsTo, skyBusy, skyReady } from './skywindows.js';
+import { tumble } from './thrown.js';
 
 export { arrive, baseOf } from './companion.js';
 
@@ -320,7 +321,9 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 // `dropped`: it was let go of. What was aimed at is what is nearest to its feet: a surface across its
 // body, between its head and its feet, if that is nearer than the next one below. Then it gets up onto it.
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
-export async function fallDown(g, { dropped = false, byHand = false } = {}) {
+// `pace`: how fast it goes down as this begins (screen pixels a second). `thrown`: it is thrown off what it was on
+// ({ away, up, turns }: tumble), turned as it is just then around its middle.
+export async function fallDown(g, { dropped = false, byHand = false, pace = 0, thrown = null } = {}) {
   const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
   // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
@@ -341,9 +344,9 @@ export async function fallDown(g, { dropped = false, byHand = false } = {}) {
   const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  const way = h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
+  const way = thrown ? 'thrown' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
-  if (h > 1) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }); if (!spot) return; }
+  if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it
     const x0 = me.x, y0 = me.y;
     await animate(120, g, t => { const end = spotPoint(me, spot) || { x, y: gg.y }; me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t); });
@@ -353,7 +356,7 @@ export async function fallDown(g, { dropped = false, byHand = false } = {}) {
 
 // ---------- landing on what is there ----------
 // The world goes on while one comes down: a window is dragged in under it, the one it was going to is closed, a Dock slides up from below. So
-// until its feet are on something, `me.fall` says how it falls, and fallOn looks every frame where that ends: { g, own, spot, x, at, from, first, seen, feet, last, down, cut }
+// until its feet are on something, `me.fall` says how it falls, and fallOn looks every frame where that ends: { g, own, spot, x, at, from, first, seen, feet, last, down, cut, pace, thrown, on }
 //   spot   where its way was told to go. While nothing has changed, `me.dest` is the same object; then that is where it ends now
 //   x      where it comes down (screen): straight below, or as far beside that as it keeps from the ends of what it lands on
 //   own    it is one of its own ways, which works out for itself how it gets to `spot`. That may not jump, or it would, so it is at `at` ({ x, y }),
@@ -361,25 +364,26 @@ export async function fallDown(g, { dropped = false, byHand = false } = {}) {
 //          So it is when a way laid out once, as it began, leaps to where that is now, or is `down` on it and goes on past it
 //   from   on a trip that it set out on itself, the surface it left (null: none); undefined when it just fell
 //   first, seen   the surfaces as it began and at the last look (surface -> geometry); feet, side, last: how high its feet were at that look, how far right, and when
+//   pace, thrown  how fast it goes down as it begins, and how it was thrown off (fallDown). `on`: a throw that is over in the air: it falls on from there at that pace
 const GLIDE = 60, LEAP = 1000, ASIDE = 400;                    // its pixels per second
 
 // Comes down to a place that was at `last` ({ x, y }) a moment ago, and may be gone since: it falls on from there then. Gives where the caller lets it
 // rest (the same object when nothing came in between), or null when it rests somewhere else already.
-async function comeDown(way, goal, g, from, last) {
-  const me = g.me, spot = me.dest = { ...goal }, own = way !== 'parachute' && way !== 'fall', at = spotPoint(me, spot) ?? last, seen = edgesNow(me);
-  const fall = me.fall = { g, own, spot, x: at.x, at, from, first: seen, seen, feet: me.y - me.jump, side: me.x, last: clockNow(), down: false, cut: false };
+async function comeDown(way, goal, g, from, last, { pace = 0, thrown = null } = {}) {
+  const me = g.me, spot = me.dest = { ...goal }, own = !FALLS[way], at = spotPoint(me, spot) ?? last, seen = edgesNow(me);
+  const fall = me.fall = { g, own, spot, x: at.x, at, from, first: seen, seen, feet: me.y - me.jump, side: me.x, last: clockNow(), down: false, cut: false, pace, thrown, on: null };
   try {
     if (own) await ownTrip(way, spot, stoppable(g, () => fall.cut), from);
-    else await (way === 'fall' ? drop : WAYS.parachute)(spot, g);
+    else await FALLS[way](spot, g);
   } catch (e) {
     if (!fall.cut || !isCurrent(g)) throw e;
     clearProps(me);                                            // (as for one that is interrupted: settle in the runtime)
     Object.assign(me, { y: me.y - me.jump, jump: 0, bob: 0, sink: 0, chute: 0, alpha: 1 });
     resetPose(me); setShape(me, 'normal', 'front');
   } finally { if (me.fall === fall) me.fall = null; }
-  if (!fall.cut && (me.dest === spot || !me.dest)) return spot.ledge === goal.ledge && spot.dx === goal.dx ? goal : spot;
+  if (!fall.cut && fall.on === null && (me.dest === spot || !me.dest)) return spot.ledge === goal.ledge && spot.dx === goal.dx ? goal : spot;
   const there = spotPoint(me, me.dest);
-  if (!there || there.y - me.y > 1) await fallDown(g);         // (it came to where something was)
+  if (!there || there.y - me.y > 1) await fallDown(g, { pace: fall.on ?? 0 });   // (it came to where something was, or it was thrown)
   else { if (fall.cut) await touchDown(g); arrive(me, me.dest); }
   return null;
 }
@@ -442,29 +446,34 @@ export function fallOn(me, now, trips = true) {
 }
 
 // Just falling, until its feet are on what is there.
+export const PULL = 300;                                              // its pixels per second, every second
 async function drop(spot, g) {
-  const me = g.me, p = me.pose, s = me.s, y0 = me.y, t0 = clockNow(), half = 150 * s;   // half: of its pull, px/s²
+  const me = g.me, p = me.pose, s = me.s, y0 = me.y, t0 = clockNow(), half = PULL / 2 * s, { pace } = me.fall;
   Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up', eyes: 'wide' });
   for (let last = 0, end = spotPoint(me, me.dest); me.y < end.y;) {
     await tick(g);
-    const t = (clockNow() - t0) / 1000 / (g.tempo ?? 1), left = Math.sqrt(Math.max(0, end.y - y0) / half) - last;
+    const t = (clockNow() - t0) / 1000 / (g.tempo ?? 1), left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
     end = goesTo(me) || end;
     if (left > 0) me.x += clamp((end.x - me.x) * Math.min(1, (t - last) / left), -120 * s * (t - last), 120 * s * (t - last));
-    me.y = Math.min(end.y, y0 + half * t * t);
+    me.y = Math.min(end.y, y0 + pace * t + half * t * t);
     last = t;
   }
   await touchDown(g);
 }
+
 // Its feet are on it: a squash, and over to its place there, if it was caught beside that.
-async function touchDown(g, ms = 160, dust = true) {
+export async function touchDown(g, ms = 160, dust = true, also = () => {}) {
   const me = g.me, x0 = me.x;
   me.fall = null;
   pulse(me, 'squash');
   if (dust) fx.burst(me.x, me.y, me.s, ['#E9E2D8', '#D8CFC2'], 6, 5, 0, 320);
-  await animate(ms, g, t => { const end = goesTo(me); if (end) { me.x = lerp(x0, end.x, t); me.y = end.y; } });
+  await animate(ms, g, t => { const end = goesTo(me); if (end) { me.x = lerp(x0, end.x, t); me.y = end.y; } also(t); });
 }
 // Where it comes down now, or null: that is gone, or nobody wants it to go anywhere any more.
-const goesTo = me => me.dest && spotPoint(me, me.dest);
+export const goesTo = me => me.dest && spotPoint(me, me.dest);
+// The ways that only end where fallOn says. (All others are somebody's own.)
+const FALLS = { fall: drop, thrown: (spot, g) => tumble(spot, g), parachute: (spot, g) => WAYS.parachute(spot, g) };
+
 
 // ---------- flying ----------
 // Up to a cruising height above both ends, then down onto the target.
@@ -554,15 +563,15 @@ export async function parachuteTo(spot, g) {
   let end = place() || { x: me.x, y: me.y };
   setShape(me, 'normal', 'front');
   Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up', eyes: 'wide' });   // jump off: a moment of free fall
-  const x0 = me.x, y0 = me.y, dir = Math.sign(end.x - x0) || 1;
+  const x0 = me.x, y0 = me.y, dir = Math.sign(end.x - x0) || 1, pace = me.fall?.pace ?? 0;
   const t0 = clockNow();
   for (;;) {
     await tick(g);
     const ts = (clockNow() - t0) / 1000;
     end = place() || end;
     me.x = x0 + dir * Math.min(ts * 14 * s, Math.abs(end.x - x0) * 0.25);
-    me.y = Math.min(end.y, y0 - 12 * s * ts + 84 * s * ts * ts);
-    if (ts > 0.6 || me.y >= end.y) break;
+    me.y = Math.min(end.y, y0 + (pace || -12 * s) * ts + 84 * s * ts * ts);
+    if (ts > (pace ? 0.25 : 0.6) || me.y >= end.y) break;      // (falling already, it opens sooner)
   }
   const opened = clockNow();
   let baseX = me.x, last = opened;
