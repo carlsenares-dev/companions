@@ -2,6 +2,7 @@
   "id": "zombie",
   "name": "Mortimer",
   "group": "Monsters",
+  "kind": "zombie",
   "about": "A polite old zombie in his Sunday suit, with a daisy growing out of his head after all those years under the lawn. Others tip their hats; Mortimer tips his head, all of it. He waves until his arm flies off and has to crawl back to him. He travels underground, comes up daisy first, and keeps offering people a cauliflower (\"Brains?\").",
   "body": {
     "kind": "art",

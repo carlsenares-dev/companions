@@ -1,4 +1,4 @@
-// The person's pointer, for companions that play with it ("Plays with the pointer", the catalog's
+// The person's pointer, for companions that play with it ("Pointer play", the catalog's
 // `pointer`) and to keep them out of its way. The pointer is the person's tool, so play is calm,
 // short and never in the way:
 //
@@ -22,7 +22,7 @@ import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Cancelled } from './core.js';
 import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
-import { unseen } from './cover.js';
+import { hiddenOn, unseen } from './cover.js';
 import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
@@ -204,7 +204,7 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
   for (const off of tries) {
     const x = clamp(p.x + off, g.x1 + half, g.x2 - half);
     if (low && Math.abs(x - p.x) < beside) continue;     // the surface ends there: it would be under the pointer
-    if (!visibleOn(l, x, g.y, s) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
+    if (!visibleOn(l, x, g.y, s) || hiddenOn(me, l, x) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
     return { ledge: l, dx: x - g.x1, rest: 'stand' };
   }
   return null;

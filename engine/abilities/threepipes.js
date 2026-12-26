@@ -49,7 +49,7 @@ export function burst(me, o) {
 }
 
 export default {
-  label: 'Solves a three pipe problem',
+  label: 'Blows bubbles',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

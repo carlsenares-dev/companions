@@ -10,7 +10,7 @@ import { hurried } from './souls.js';
 import { feeler, tipTo, slipAway, ripples, drops, bubbles, sinkTo, upright, EYES } from './oldoneparts.js';
 
 export default {
-  label: 'Goes down into the deep and rises elsewhere',
+  label: 'Dives and rises',
   async travel(spot, g0, start) {
     const g = hurried(g0), me = g.me, p = me.pose, out = [];
     if (!spotPoint(me, spot)) return;

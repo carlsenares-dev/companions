@@ -10,6 +10,7 @@ mod installing;
 mod installing_outside;
 mod place;
 pub mod accessibility;
+pub mod desktop_pictures;
 pub mod menu;
 pub mod moving;
 

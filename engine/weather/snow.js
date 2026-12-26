@@ -1,4 +1,4 @@
-// Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, hills.js: the form it settles into, heaps.js,
+// Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, hills.js: the form it settles into, ends.js: how it slides over an edge's end, heaps.js,
 // flakes.js and clumps.js: how it looks, hits.js, ride.js, stuck.js and bury.js: what it does to somebody, ball.js, press.js, rub.js, offers.js and throwback.js: the
 // snowball for the person, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
@@ -70,6 +70,11 @@ export const SNOW_WEATHER = {
   // leaves `leaves` of its snow where it lands, spread over the columns around it like this.
   lumps: { most: 24, wide: 3, gravity: 300, leaves: 0.5, spread: [0.04, 0.07, 0.11, 0.16, 0.24, 0.16, 0.11, 0.07, 0.04] },
 
+  // What somebody left too near the end of a window's edge goes over that (ends.js), heights in units: when it is higher anywhere than `from` ([times the highest that a hill is there, and so much more]) it slides, `within` that time, until it is
+  // no higher than `rests` (the same) anywhere. It falls in lumps of so many units (`lump`, from and to), so many units `beside` the window's side: so long one takes to slide out there (`out`), going down by `down` units a second from the start. Where another edge begins no more than `next` units from there (aside, up or down) it comes down on that.
+  // Where the end is a new one, the window made narrower, it does so from `fresh` on (the same), once that has stood `still` for so long.
+  slips: { from: [1.3, 1.8], fresh: [1, 1.1], rests: [1, 0.1], within: 1.2 * SECOND, still: 250, lump: [3, 9], beside: [1, 3.5], next: [4, 3], out: 160, down: 14 },
+
   // Where feet come down the snow is pressed down by `deep` units, but by no more than `most` of its height. Each time somebody treads there again it
   // is packed by `again` units more, until it is down by a share of its height that is between the first two of `packs` and another one every so many
   // units (the third): a path that is used a lot is uneven. At least `keeps` units always stay, so a window that is walked on all day keeps its snow.
@@ -136,8 +141,8 @@ export const SNOW_WEATHER = {
   buried: { units: 10, within: 500, heaps: 240, wider: 4, waits: 1500, digs: 420, hop: 6, falls: 520, bursts: 5 },
 
   // How a heap is drawn: `fine` pixels to a unit, its line evened out so many times (`evens`), with no bump and no dent less than `least` units wide. The `light` falls on `least` units of it and on the more the higher it is (`part`), more on slopes to the left and less on those to the right (`slope`, over `wide` columns to either side). The drift in
-  // `front`, which whoever stands there is in, is so high a `part` of it, and comes a little later (`aside`): the other side is in the shade. It `hides` at most that part of somebody, and over the outer columns of it, so many (`bowl`), a little more: it goes round it softly. At the bottom of the screen the last `toe` of a hill isn't drawn: it doesn't end in a thin line. Nor is at the ends of an edge what is less than `tips.thin` high, over the last `tips.long` columns less and less. A print is a soft mark on the drift in front, where it is pressed down by more than `shows` (in a thin layer nothing of it is seen: that would be a dashed line). At the ends it goes down over the window's `corner`, that round (page pixels), up to `over` units. A heap that changed is drawn again after `pause` at the earliest, and after `calm` where snow only lands, settles or melts.
-  mounds: { fine: 2, evens: 4, least: 5, light: { least: 0.6, part: 0.3, slope: 2, wide: 5 }, front: { part: 0.42, aside: 4 }, hides: 0.3, bowl: 2, toe: 0.4, tips: { thin: 0.7, long: 9 }, shows: 0.5, corner: 9, over: 1.5, pause: 250, calm: 700 },
+  // `front`, which whoever stands there is in, is so high a `part` of it, and comes a little later (`aside`): the other side is in the shade. It `hides` at most that part of somebody, and over the outer columns of it, so many (`bowl`), a little more: it goes round it softly. One that is drawn lower than the edge it is on by more than `hangs` of its pixels hangs there on purpose. At the bottom of the screen the last `toe` of a hill isn't drawn: it doesn't end in a thin line. Nor is at the ends of an edge what is less than `tips.thin` high, over the last `tips.long` columns less and less. A print is a soft mark on the drift in front, where it is pressed down by more than `shows` (in a thin layer nothing of it is seen: that would be a dashed line). At the ends it goes down over the window's `corner`, that round (page pixels), up to `over` units. A heap that changed is drawn again after `pause` at the earliest, and after `calm` where snow only lands, settles or melts.
+  mounds: { fine: 2, evens: 4, least: 5, light: { least: 0.6, part: 0.3, slope: 2, wide: 5 }, front: { part: 0.42, aside: 4 }, hides: 0.3, hangs: 2, bowl: 2, toe: 0.4, tips: { thin: 0.7, long: 9 }, shows: 0.5, corner: 9, over: 1.5, pause: 250, calm: 700 },
 
   // Every `every` one grain of a heap may catch the light, with this `chance`.
   glints: { every: 60 * SECOND, chance: 0.6 },

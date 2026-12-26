@@ -1028,7 +1028,8 @@ try {
     const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/fights-*.js'] });
     await without.waitFor('return Companions.regions().length === 2;');
     await dueNow(without);
-    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
+    // (One that is on its way somewhere has to arrive first, as above.)
+    for (let i = 0; i < 150 && !files(without); i++) await sleep(100);
     await sleep(3000);
     const automatic = files(without);
     const played = await without.eval("return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });");
@@ -1278,6 +1279,98 @@ try {
       'a place and a party: with less motion it stands there and stays, and nobody dances', JSON.stringify(calm));
     await still.eval('localStorage.clear(); sessionStorage.clear();');
     await still.close();
+
+    // Two build a snowman where the page says, with a file that comes with the first one; what is there goes when the page says so.
+    const THERE = "[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].filter(one => one.layer === -0.5).length", scenes = page => page.requests.filter(u => /\/web\/dist\/companions\/directed-scene-[A-Z0-9]+\.js$/.test(u)).length;
+    // (On an edge with room for the tiny one: what its two do is the same, and sooner done. Nobody else is there, who could walk to where they are put.)
+    const PAIR = `const box = open('win', 120, 300), two = ['bit', 'clawd'], at = { place: { on: box, x: 150 } };
+      const some = async is => { for (let k = 0; k < 100; k++) { if (await is()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+      for (const { id } of Companions.regions()) await Companions.setOnScreen(id, false);
+      await some(() => !${CAST}.length);
+      for (const [i, id] of two.entries()) if (!await some(() => Companions.setOnScreen(id, true, { place: { on: box, x: 50 + 200 * i } }))) throw new Error(id + ' has no place there');`;
+    const builds = await openPage('/web/test/spots.html', { startOptions });
+    await builds.waitFor('return window.__started && Companions.regions().length === 2;');
+    const early = await builds.eval(`${OPEN} ${PAIR} window.__at = at; const had = ${THERE};
+      const nobody = await Companions.showMe('bit', 'snowman', { with: 'chrome-not-here', ...at }), alone = await Companions.showMe('bit', 'snowman', { with: 'bit', ...at }), narrow = await Companions.showMe('bit', 'snowman', { with: 'clawd', size: 'big', ...at }), left = ${THERE};
+      const answer = Companions.showMe('bit', 'snowman', { with: 'clawd', ...at });
+      await new Promise(r => setTimeout(r, 1500));
+      const begun = ${THERE}, gone = await Companions.snowman(false);
+      return { had, nobody, alone, narrow, left, begun, gone, answer: await answer, after: ${THERE} };`);
+    check(!early.nobody && !early.alone && !early.narrow && early.left === early.had, 'a snowman: where there is no room for it or nobody to build it with, nothing happens', JSON.stringify(early));
+    check(early.begun === early.had + 1 && early.gone === true && early.answer === false && early.after === early.had, 'a snowman: the page ends it before it is done, and nothing of it is left', JSON.stringify(early));
+    // Nor when one of the two is in the visitor's hand, or naps.
+    const where = await builds.eval(`for (let i = 0; i < 100 && !Companions.hold('bit'); i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 200)); const q = Companions.regions().find(one => one.id === 'bit'); return { x: q.x + q.width / 2, y: q.y + q.height / 2 };`);
+    await mouse(builds, 'mouseMoved', where.x, where.y, { button: 'none', buttons: 0 }); await mouse(builds, 'mousePressed', where.x, where.y, { buttons: 1 });
+    for (let i = 1; i <= 6; i++) { await mouse(builds, 'mouseMoved', where.x + 2 * i, where.y - 10 * i, { buttons: 1 }); await sleep(30); }
+    const held = await builds.eval(`const me = ${CAST}.find(one => one.design.id === 'bit'); return { held: !!me.held, stood: await Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at }), there: ${THERE} };`);
+    await mouse(builds, 'mouseReleased', where.x + 12, where.y - 60);
+    const naps = await builds.eval(`const me = ${CAST}.find(one => one.design.id === 'clawd'); for (let i = 0; i < 100 && !${CAST}.every(one => one.anchor && !one.held); i++) await new Promise(r => setTimeout(r, 50));
+      me.sleeping = true; const stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at }), there = ${THERE}; me.sleeping = false; return { stood, there };`);
+    check(held.held && !held.stood && !held.there && !naps.stood && !naps.there, 'a snowman: not with one who is in the visitor\'s hand or naps', JSON.stringify({ held, naps }));
+    // (While one that came to nothing still sinks away, the page asks again.)
+    const built = await builds.eval(`const first = Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at }); await new Promise(r => setTimeout(r, 1500)); Companions.snowman(false);
+      const no = await first, sinks = ${THERE}, stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at, after: 500 }), there = ${THERE}, gone = [${CAST}.every(me => me.anchor)];
+      for (let i = 0; i < 100 && ${THERE} === there; i++) await new Promise(r => setTimeout(r, 100));
+      return { no, sinks, stood, there, gone, after: ${THERE} };`);
+    check(built.no === false && built.sinks === 1 && built.stood === true, 'a snowman: the page asks again right after one came to nothing, and gets it', JSON.stringify(built));
+    check(built.stood === true && built.gone[0] && built.after === built.there - 1, 'a snowman: two build one, and it goes by itself after the time the page says', JSON.stringify(built));
+    // The page lays something new under both in the moment in which it asks, puts it away once he stands, and has him stand on a mark of its own from then on.
+    const foot = await builds.eval(`${OPEN} const wait = ms => new Promise(r => setTimeout(r, ms)), { env } = globalThis[Symbol.for('companions.modules')]['engine/core.js'];
+      const both = open('both', 120, 300), mark = document.createElement('i'), seen = []; mark.style.cssText = 'position: fixed; left: 260px; top: 300px'; document.body.append(mark); document.querySelector('#win').remove();
+      const answer = Companions.showMe('bit', 'snowman', { with: 'clawd', place: { on: both, x: 150 }, foot: { on: mark, x: 10 }, heap: { lies: true } });
+      for (let i = 0; i < 100 && !${THERE}; i++) await wait(10);
+      // (Where its snow is drawn, in every frame.)
+      const [one] = ${THERE.replace('.length', '')}, draw = one?.draw;
+      if (one) one.draw = now => { const at = []; env.ctx.drawImage = function (...how) { at.push(how.at(-4), how.at(-3)); return Object.getPrototypeOf(this).drawImage.apply(this, how); }; try { draw(now); } finally { delete env.ctx.drawImage; } if (at.length) seen.push(at.slice(0, 2).join()); };
+      const stood = await answer; both.remove(); await wait(2500);
+      const places = [...new Set(seen)], there = ${THERE}; seen.length = 0; mark.style.top = '340px'; await wait(300);
+      const next = seen.at(-1); mark.style.display = 'none';
+      for (let i = 0; i < 100 && ${THERE}; i++) await wait(100);
+      return { stood, places, there, next, after: ${THERE} };`);
+    const [[x, y] = []] = foot.places.map(at => at.split(',').map(Number));
+    check(foot.stood === true, 'a snowman: also when the page lays that under both in the very moment in which it asks', JSON.stringify(foot));
+    check(foot.places.length === 1 && foot.there === 1 && foot.next === `${x},${y + 40}` && foot.after === 0, 'a snowman: once built it stands where the page says apart from that, without a jump, goes along with it and comes down when that is gone', JSON.stringify(foot));
+    check(scenes(builds) === 1 && scenes(page) === 0, 'a snowman: its file loads once, with the first of them, and with nothing else a page asks for', `${scenes(builds)} and ${scenes(page)} times`);
+    reportLogs(builds, 'a snowman');
+    await builds.eval('localStorage.clear(); sessionStorage.clear();');
+    await builds.close();
+
+    // With less motion it is there at once. Without its file there is none, and they go on; and nothing is left once they are stopped.
+    const calmly = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
+    await calmly.waitFor('return window.__started && Companions.regions().length === 2;');
+    const whole = await calmly.eval(`${OPEN} ${PAIR} const t = performance.now(), stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }), took = performance.now() - t, there = ${THERE};
+      const who = two.map(id => Math.round(${CAST}.find(me => me.design.id === id).x)); await Companions.destroy();
+      return { stood, took, there, who, after: ${THERE} };`);
+    check(whole.stood && whole.took < 1500 && whole.who.join() === '170,370' && whole.there === 1 && whole.after === 0, 'a snowman: with less motion it is there at once and nobody goes anywhere, and it is gone with the companions', JSON.stringify(whole));
+    await calmly.close();
+    const fileless = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-scene-*.js'] });
+    await fileless.waitFor('return window.__started && Companions.regions().length === 2;');
+    const noFile = await fileless.eval(`${OPEN} ${PAIR} return { stood: await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }), ahead: await Companions.snowman(false), on: Companions.regions().length };`);
+    check(noFile.stood === false && noFile.ahead === false && noFile.on === 2, 'a snowman: with its file missing there is none, and the companions go on', JSON.stringify(noFile));
+    await fileless.eval('localStorage.clear(); sessionStorage.clear();');
+    await fileless.close();
+    // Stopped and started again while its file loads (that waits until Fetch.disable): what was asked before is over, and the next ones are built as ever. In Hidden, where no frame comes, nothing is left waiting for one.
+    const again = await openPage('/web/test/spots.html', { startOptions });
+    await again.waitFor('return window.__started && Companions.regions().length === 2;');
+    await again.send('Fetch.enable', { patterns: [{ urlPattern: '*/directed-scene-*.js' }] });
+    await again.eval(`${OPEN} ${PAIR} window.__stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }).then(is => { __stood = is; }, e => { __stood = String(e); });`);
+    for (let i = 0; i < 50 && !scenes(again); i++) await sleep(100);
+    const waited = await again.eval(`const was = __stood; await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)}); return was;`);
+    await again.waitFor('return Companions.regions().length === 2;');
+    await again.eval(`document.querySelector('#win').remove(); ${OPEN} ${PAIR} window.__at = at;`);
+    await again.send('Fetch.disable');
+    await again.waitFor("return __stood !== 'loading';", 5000);
+    const next = await again.eval(`await new Promise(r => setTimeout(r, 300)); const no = __stood, left = ${THERE}, soon = its => Promise.race([its, new Promise(r => setTimeout(r, 20000, 'waits'))]), asks = () => Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at });
+      const stood = await soon(asks()), gone = await soon(Companions.snowman(false)), second = asks(); await new Promise(r => setTimeout(r, 1500));
+      const begun = ${THERE}, t = performance.now(); Companions.setOptions({ motion: 'hidden' });
+      const hidden = [await soon(second), await soon(Companions.snowman(false)), await soon(asks())], took = performance.now() - t;
+      Companions.setOptions({ motion: 'moving' }); await new Promise(r => setTimeout(r, 300));
+      return { no, left, stood, gone, begun, hidden, took, after: ${THERE} };`);
+    check(waited === 'loading' && next.no === false && next.left === 0 && next.stood === true && next.gone === true, 'a snowman: stopped and started again while its file loads, that one is over, and the next is built', JSON.stringify({ waited, ...next }));
+    check(next.begun === 1 && next.hidden.join() === 'false,true,false' && next.took < 1000 && next.after === 0, 'a snowman: Hidden, chosen while they build, ends it at once, and the page is told', JSON.stringify(next));
+    reportLogs(again, 'a snowman: stopped, started and hidden');
+    await again.eval('localStorage.clear(); sessionStorage.clear();');
+    await again.close();
 
     // Their file can't be had: said, and nobody comes.
     const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-*.js'] });

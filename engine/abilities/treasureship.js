@@ -55,7 +55,7 @@ const voyage = me => ({ x, y, s, now, k }) => {
 };
 
 export default {
-  label: 'Dreams of a treasure ship',
+  label: 'Treasure ship',
   sleep: {
     zeds: () => false,                                       // (its dream shows that it's asleep)
     async fallAsleep(g) {

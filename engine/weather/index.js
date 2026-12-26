@@ -16,9 +16,10 @@ import { fighters, fightsBegun } from '../abilities/snowballfight.js';
 import { unseen as isCovered } from '../cover.js';
 import { isHidden, whileSeen } from './hidden.js';
 import { showerAt, snowedBetween, strengthAt } from './showers.js';
-import { createField, advance, atLeast, clear, forget, grow, setBottom, sync, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, take, put } from './field.js';
+import { createField, advance, atLeast, clear, forget, grow, setBottom, sync, goneOver, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, take, put } from './field.js';
+import { slides } from './ends.js';
 import { createPrints, tread } from './prints.js';
-import { drawHeaps, drawFeetRow } from './heaps.js';
+import { drawHeaps, drawFeetRow, seenDownTo } from './heaps.js';
 import { fightsWithin } from './fight.js';
 import { createFlakes, spreadFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawFar, drawLying, drawNear } from './flakes.js';
 import { createHeavier } from './heavier.js';
@@ -42,7 +43,7 @@ import { createBuilding } from './building.js';
 import { createHelpings } from './helpings.js';
 import { dismayed } from './reactions.js';
 import { createCaps } from './caps.js';
-import { createClumps, drop, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
+import { createClumps, drop, slideOut, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
 
 export { showerAt, playInSnow };
 
@@ -221,15 +222,17 @@ export function createWeather(host) {
     }
     // The lying snow, now and then: what it does in a frame nobody could see.
     // (Once more as soon as a shower is over: until then the field takes what windows do for something that happens while it snows.)
-    const late = wall - field.at, due = gap || quick !== null || helps || late < 0 || (!shower && late > 0 && field.fell === field.at) || late >= (shower || !on() || field.sinks || moves(field) ? steps.falling : steps.lying);
+    const late = wall - field.at, due = gap || quick !== null || helps || late < 0 || (!shower && late > 0 && field.fell === field.at) || late >= (slides(field) ? settling.each : shower || !on() || field.sinks || moves(field) ? steps.falling : steps.lying);
     if (due) { if (on()) upToNow(); else { left = clear(field, wall); lost = wall; } }
     if (on()) tread(prints, field, cast(), due);
-    const still = idleIsHeld(), lumps = sync(field, world, now, gap);
+    const still = idleIsHeld(), lumps = sync(field, world, now, gap), slid = goneOver(field);
     if (below) soon();
     if (still || !on()) endClumps(clumps);
     else {
       if (anyClumps(clumps)) for (const lump of bury.step(clumps, stepClumps(clumps, field.S, field.H, dt))) land(field, lump);
-      if (lumps.length) drop(clumps, lumps, field.S);      // (these begin to fall now)
+      // (These begin to fall now. What went over the end of an edge in a gap came down long ago.)
+      if (lumps.length) drop(clumps, lumps, field.S);
+      if (slid.length && !gap) slideOut(clumps, slid, field.S);
     }
     gaze.begins();
     men.step(at, wall, field, { on: on(), gap, still, flaky: falling() ? began : null, wet: !!shower });
@@ -290,6 +293,9 @@ export function createWeather(host) {
   // Whoever is in the snow, not only on it: as long as this run of it goes on, or until it says 0, so many units of what lies there are in front of it.
   const wading = new WeakMap(), wades = (g, units) => { if (isCurrent(g)) wading.set(g.me, { g, units }); };
   const deepIn = me => { const its = wading.get(me); return its && isCurrent(its.g) ? Math.max(1, Math.round(its.units)) : 1; };
+
+  // How far down one of them is seen, drawn from l to r, or null: all of it (heaps.js; only for those that have the drift in front of them).
+  const downTo = (me, l, r) => (field && cast().some(o => o === me || o.babies?.some(({ c }) => c === me)) ? seenDownTo(field, me, l, r) : null);
 
   // Whether something above that one catches the snow, so that none comes down on it.
   const inside = ({ bbox: { l, r, t } }) => shelteredAt(field, l, r, t);
@@ -409,7 +415,7 @@ export function createWeather(host) {
     const its = ball?.level() ?? 'still';
     if (its !== 'still' && its !== 'active') return its;
     if (rub?.busy() || throws?.flies()) return 'fast';
-    if (quick || helpings.busy() || its === 'active' || anyClumps(clumps) || hangs(field) || field.sinks || men.moves() || stacks?.level() === 'active' || (!on() && !over())) return 'active';
+    if (quick || helpings.busy() || its === 'active' || anyClumps(clumps) || hangs(field) || slides(field) || field.sinks || men.moves() || stacks?.level() === 'active' || (!on() && !over())) return 'active';
     return flakes.on || falling() || gaze.busy() ? 'drift' : 'still';
   }
 
@@ -418,7 +424,7 @@ export function createWeather(host) {
     heaps: field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare).length : 0, big: shower?.heavy ?? false });
 
   // (`snows`: it does now, whether flakes are made for it or not; `falling`: some can be seen; `ball`: { state, x, y, r } of the snowball, or null; `cap`: the squares of snow on somebody; `snowmen`: all of them; `throws`: how many at each other, `teases`: how many at the pointer in this snowfall, `gifts`: how many were held out to the person, and what became of those that nobody took: endings.js. These only to look at.)
-  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, snowsOn, waits: me => !!balls() && !!field && offers.waits(me), ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
+  const mine = { on, snows: () => shower !== null, falling: seen, notice, things, fights: beginsFight, mayFight: mayHis, thrower, apart, across, midst, inBall: hits.inBall, builds, plays: goingUp.plays, ...hands, wades, downTo, snowsOn, waits: me => !!balls() && !!field && offers.waits(me), ball: () => ball?.now() ?? null, cap: caps.on, snowmen: () => men.now(), throws: () => throws?.seen() ?? null, teases: () => teasing?.thrown() ?? 0, gifts: () => (balls() ? { held: offers.held(), ...endings.seen() } : null) };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;

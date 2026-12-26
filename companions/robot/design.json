@@ -2,6 +2,7 @@
   "id": "robot",
   "name": "Beep",
   "group": "Originals",
+  "kind": "robot",
   "about": "Beep, a little robot of our own: a boxy body with a screen for a face that shows friendly pixel expressions, an antenna with a blinking light, and one wheel. It rolls along facing you, leaning into it and rocking to a stop; for far trips it flies on rocket feet, and from high up it whirs down on a propeller that pops out of its antenna. It scans the screen with a beam, sweeps up stray pixels with a little broom, beeps a little tune and oils its squeaky wheel. Its battery runs down as it goes about: when it's low it goes to the edge of what it's on, plugs in and charges, which is its sleep (the battery bar fills up, little sparks instead of z's). Pests get zapped from its antenna, pulled in with a magnet or vacuumed up. With Bit on screen it gives Bit a ride on its head. Its own outfits: Tin toy, Rusty and Pastel.",
   "body": {
     "kind": "art",
@@ -60,6 +61,7 @@
     "eyes": { "style": "bead", "at": [[2, 5], [6, 5]], "h": 2, "iris": "#7DF3FF", "white": "#E9FFFF" },
     "arms": { "style": "block", "row": 6, "width": 1, "length": 3, "art": ["A", "A", "c"] },
     "legs": { "style": "none", "length": 0 },
+    "clothesRow": 9,
     "head": { "cols": [1, 9], "top": 3 },
     "jets": [[3, 13], [7, 13]],
     "hat": { "letters": ["e", "o", "O", "a", "b", "B"], "head": { "cols": [1, 9], "top": 3 } },

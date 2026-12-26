@@ -16,7 +16,7 @@ const WIDE = 14, HIGH = 10;                    // the tab over a pest, in the pe
 const TOP = 17, CROSS = 3.5;                   // how wide its top is, and how far from the near end the cross is (half pixels)
 
 export default {
-  label: 'Closes the tab',
+  label: 'Close tab',
   async attack(g, mite) {
     const me = g.me, p = me.pose, duel = !!mite.foe, dir = Math.sign(mite.x - me.x) || 1, quick = duel ? 0.55 : 1, arm = dir > 0 ? 'armR' : 'armL';
     setShape(me, 'normal', 'front');
@@ -52,8 +52,12 @@ export default {
       p.eyes = dir > 0 ? 'right' : 'left'; p[arm] = 'up';
       await wait(200 * quick, g);
       props.add(tab);
-      // Down over it, with a little bump.
+      // Down over it, with a little bump. (Right beside the other in a duel, Chromie makes room for it: the tab stands next to it, not on it.)
+      const beside = () => { const q = size(); return dir > 0 ? Math.min(me.x, q.x - q.w / 2 - (me.shape.bw / 2 + 1) * me.s) : Math.max(me.x, q.x + q.w / 2 + (me.shape.bw / 2 + 1) * me.s); };
+      const aside = duel && shove(g, beside, 140);
+      if (aside) aside.catch(() => {});
       await animate(300 * quick, g, t => { tab.up = 1 - t * t; });
+      if (aside) await aside;
       tab.up = 0;
       if (!duel) mite.still = true;
       const at = size();

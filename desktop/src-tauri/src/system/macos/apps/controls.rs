@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
-use super::super::super::spots::{Part, Role};
+use super::super::super::spots::{Covered, Part, Role, ONE_LINE};
 use super::super::super::{Rect, DEFAULT_SIZE};
 use super::ax::{self, Element, Name};
 
@@ -238,6 +238,8 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
             pictured[p] |= matches!(e.role.as_str(), "AXImage" | "AXHeading");
         }
     }
+    // (Between two parts of a window a splitter is a gap to take hold of; in a page it is a line, as a thin group is.)
+    let page = els.first().is_some_and(|e| e.role == "AXWebArea");
     els.iter()
         .enumerate()
         .map(|(i, e)| {
@@ -245,7 +247,7 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
             let role = role(els, i, holds[i], pictured[i]);
             // A line between two others, or a scroll bar beside them: nothing people look at.
             let thin = !holds[i] && e.rect.is_some_and(|r| r.height() <= LINE || r.width() <= LINE);
-            let between = matches!(e.role.as_str(), "AXSplitter" | "AXScrollBar" | "AXValueIndicator" | "AXGrowArea" | "AXMatte") || (e.role == "AXGroup" && thin);
+            let between = (e.role == "AXSplitter" && !page) || matches!(e.role.as_str(), "AXScrollBar" | "AXValueIndicator" | "AXGrowArea" | "AXMatte") || (e.role == "AXGroup" && thin && !page);
             Part {
                 role,
                 rect: shown.unwrap_or_default(),
@@ -255,6 +257,8 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
                 search: e.subrole == "AXSearchField",
                 text: role == Role::Document,
                 id: e.id,
+                page: false,
+                covered: Covered::default(),
             }
         })
         .collect()
@@ -270,6 +274,8 @@ fn role(els: &[El], i: usize, holds: bool, pictured: bool) -> Role {
         _ if parent == "AXList" => Role::Item,
         "AXTextField" | "AXComboBox" | "AXTextArea" if within(els, i, |p| matches!(p.role.as_str(), "AXRow" | "AXCell")) => Role::Label,
         "AXTextField" | "AXComboBox" => Role::Field,
+        // A page's text box as low as one line of words is that line; the box around it (a chat's) the page doesn't tell of.
+        "AXTextArea" if els[0].role == "AXWebArea" && e.rect.is_some_and(|r| r.height() < ONE_LINE) => Role::Label,
         "AXTextArea" if e.rect.is_some_and(|r| r.height() <= TEXT_BOX) => Role::Field,
         "AXTextArea" => Role::Document,
         // A page that is read (`page.rs`); in a window's own walk it never is.
@@ -281,8 +287,11 @@ fn role(els: &[El], i: usize, holds: bool, pictured: bool) -> Role {
         "AXCheckBox" | "AXRadioButton" | "AXLink" | "AXDisclosureTriangle" | "AXIncrementor" | "AXColorWell" | "AXLevelIndicator" | "AXMenuItem" => Role::Control,
         "AXSlider" | "AXProgressIndicator" => Role::Track,
         "AXImage" => Role::Image,
+        // The rows of a page's table, and its cells (a window's are kept free as they are).
+        "AXRow" | "AXCell" if els[0].role == "AXWebArea" => Role::Item,
         "AXStaticText" | "AXHeading" | "AXRow" | "AXCell" | "AXDateField" | "AXTimeField" => Role::Label,
         "AXToolbar" if e.read == Read::Whole => Role::Bar,
+        "AXSplitter" => Role::Line,
         "AXUnknown" if !holds => Role::Other,
         "AXGroup" | "AXScrollArea" | "AXSplitGroup" | "AXTabGroup" | "AXLayoutArea" | "AXSheet" | "AXDrawer" | "AXTable" | "AXOutline" | "AXList" | "AXBrowser"
         | "AXRadioGroup" | "AXGrid" | "AXOpaqueProviderGroup" | "AXUnknown" => container,
@@ -509,6 +518,24 @@ mod tests {
             El::new("AXImage", "", Rect::new(200, 300, 400, 420), Some(1)),
         ];
         assert_eq!(parts(&card, &WINDOW)[1].role, Role::Container);
+    }
+
+    #[test]
+    fn in_a_page_rows_and_cells_hold_things_a_splitter_or_a_thin_group_is_a_line_and_a_low_text_box_only_words() {
+        let of = |outer: &str, role: &str, rect: Rect| {
+            let els = vec![El::new(outer, "", WINDOW, None), El::new("AXTable", "", Rect::new(200, 200, 700, 700), Some(0)), El::new(role, "", rect, Some(1))];
+            let p = parts(&els, &WINDOW).pop().unwrap();
+            (p.role, p.hidden)
+        };
+        let (row, thin) = (Rect::new(200, 300, 600, 340), Rect::new(200, 300, 600, 301));
+        assert_eq!((of("AXWebArea", "AXRow", row), of("AXWindow", "AXRow", row)), ((Role::Item, false), (Role::Label, false)));
+        assert_eq!((of("AXWebArea", "AXCell", row), of("AXWindow", "AXCell", row)), ((Role::Item, false), (Role::Label, false)));
+        assert_eq!((of("AXWebArea", "AXSplitter", thin), of("AXWindow", "AXSplitter", thin).1), ((Role::Line, false), true));
+        assert_eq!((of("AXWebArea", "AXGroup", thin).1, of("AXWindow", "AXGroup", thin).1), (false, true));
+        // A chat's box: the line of words alone, and one with room around it.
+        let high = |h: i32| Rect::new(200, 300, 600, 300 + h);
+        assert_eq!([24, 31, 32, 40].map(|h| of("AXWebArea", "AXTextArea", high(h)).0), [Role::Label, Role::Label, Role::Field, Role::Field]);
+        assert_eq!(of("AXWindow", "AXTextArea", high(24)).0, Role::Field);
     }
 
     #[test]

@@ -231,11 +231,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (!sky.on && (sky.offAt === null || (time - sky.offAt > 10000 && !is('snow stays when it is switched off')))) return null;
       return { flakes: falling, heaps: sky.lies ? HEAPS : 0, strips: sky.strips, ...(!is('its log says nothing of big snowfalls') && { big: is('a big snowfall') }) };
     }
-    // Asked once for each frame. (Lying snow that keeps them up does so for the first one of every minute.)
+    // Asked once for each frame. (Lying snow that keeps them up does so for the first one of every minute. A snowball that
+    // somebody throws is in the air for the first second of it.)
     let minute = 0;
     function forFrames() {
       const now = weatherNow(), first = Math.floor(time / 60000) !== minute;
       minute = Math.floor(time / 60000);
+      if (now && time % 60000 < 1000 && is('snowballs are thrown')) return 'fast';
       return now?.flakes ? (is('snow wants the fast pace') ? 'fast' : 'drift') : now && first && is('lying snow keeps the frames up') ? 'drift' : 'still';
     }
     // Called every two seconds.

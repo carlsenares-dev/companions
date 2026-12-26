@@ -5,11 +5,11 @@ import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { stream, drops, bezier } from './water.js';
-import { rainbowProp } from './rainbowslide.js';
+import { rainbowProp } from './rainbowarch.js';
 import { trunkTip, WATER } from './slonikparts.js';
 
 export default {
-  label: 'Takes a trunk shower',
+  label: 'Takes shower',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

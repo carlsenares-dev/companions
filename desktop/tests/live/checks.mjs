@@ -44,7 +44,7 @@ const PAGE_ENDS = 30000;   // the longest the page process of a settings window 
 export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
-  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
+  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
   const STILL = { ...QUIET, ...Object.fromEntries(PLAYERS.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) };
 
   // ---------- results ----------
@@ -1422,10 +1422,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     // stand there as a snowman.
     async function inFront() {
       let b = await aBall();
-      for (const part of [0.1, 0.9, 0.16, 0.84, 0.24, 0.76]) {
+      // (Three places on each side weren't enough: once snow lay on one side and somebody stood on the other. Those in the middle come last.)
+      for (const part of [0.1, 0.9, 0.16, 0.84, 0.24, 0.76, 0.32, 0.68, 0.4, 0.6, 0.5]) {
         const x = u(where().width * part);
         if (!isOver(b)) return b;
-        if (Math.abs(here(ONE).x - x) < 110) continue;
+        if ((part > 0.3 && part < 0.7 ? PLAYERS : [ONE]).some(id => Math.abs(here(id).x - x) < 110)) continue;
         await take(b);
         await sets(b, { x, y: above(60) });
         b = await aBall();
@@ -1457,9 +1458,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
 
     try {
       if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
-        // (For the last check. Behind the test's window from the start: a window opened later has no snow on it yet, and nobody stands in any to make a ball.)
-        await openSettings();
+        // (For the last check. Minimized all the while: on a small screen it is as wide as the test's window and above its edge, so that no snow would get there and nobody could make a ball.)
+        const own = await openSettings();
         await byHand({ do: 'press', on: 'appentry' });
+        await until('the settings window is on the screen', () => (inWorld(own) ? null : "it is not in the app's world"), 5000);
+        app.command({ do: 'minimizeSettings' });
+        await until('the settings window is minimized', () => (inWorld(own) ? 'it is still on the screen' : null), 10000);
         await until('the log says where everybody is', () => (where() ? null : 'it does not'), 5000);
         await apart();
         await openBehind(PLAYERS);
@@ -1631,7 +1635,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         onlyTheBall(await who({ dragged: true }));
         return `one of ${u(2 * r)} px came out at ${u(at.x)},${u(at.y)}, and is ${end.state}; the title bar 12 px under the hill got its press`;
       });
-      // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is behind the test's.
+      // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is minimized.
       await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);

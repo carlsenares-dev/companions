@@ -486,6 +486,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         line: None,
         stand_only: false,
         by_hand: false,
+        hold: Hold::No,
         weight: 1.5,
         app: "app.exe".into(),
         app_name: "App".into(),
@@ -548,6 +549,19 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
     let json = serde_json::to_value(to_world(&snap, PRIMARY, 0.0).unwrap()).unwrap();
     let line = json["surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "win:2a:edge2:top").unwrap().clone();
     assert_eq!((&line["byHand"], &line["weight"]), (&serde_json::json!(true), &serde_json::json!(0.0)));
+    assert!(line.get("near").is_none());
+    // The same for one that is only for who is there already, whatever kind it is.
+    for (hold, kind) in [(Hold::Unsure, SpotKind::Edge), (Hold::Leaving, SpotKind::Edge), (Hold::Unsure, SpotKind::Line)] {
+        snap.spots = vec![Spot { hold, ..spot("edge2", On::Window(0x2a), kind, 200, 600, 300) }];
+        let now = to_world(&snap, PRIMARY, 0.0).unwrap();
+        let s = now.surfaces.iter().find(|s| s.id.contains("edge2")).unwrap();
+        assert!(s.by_hand && s.weight == 0.0 && s.near.is_none(), "{s:?}");
+    }
+    // One that is only a guess says how close somebody has to be let go.
+    snap.spots = vec![Spot { by_hand: true, weight: 0.0, ..spot("near2+0", On::Window(0x2a), SpotKind::Guess, 200, 600, 300) }];
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let line = surface(&world, "win:2a:near2+0:top").expect("the line");
+    assert_eq!((line.kind, line.by_hand, line.near, line.sit), ("edge", true, Some(spots::NEAR_BY), None));
 }
 
 #[test]
@@ -606,4 +620,48 @@ fn what_lies_over_the_windows_is_told_in_page_pixels_where_it_is_on_the_monitor(
     assert_eq!(world(&snap, PRIMARY)["over"], serde_json::json!([there(200.0, 300.0, 440.0, 420.0), there(0.0, 520.0, 80.0, 620.0)]));
     assert_eq!(world(&snap, LAPTOP)["over"], serde_json::json!([there(1456.0, 320.0, 1536.0, 400.0)]));
     assert_eq!(world(&snap, PRIMARY)["occluders"], world(&two_monitors(snap.windows.clone()), PRIMARY)["occluders"], "it hides nothing");
+}
+
+// ---------- live, on a real desktop ----------
+
+/// Looks for places as the app does, while the program `COMPANIONS_PAGES_OF` names (as `Spot::app`
+/// does) shows a web page in the window in front: for `COMPANIONS_WATCH_SECONDS` (default 60) with
+/// its pages switched off, as long with them on, and as long off again. Prints a line of JSON when
+/// each part begins and ends, whenever that program's window or the places in it change, and with
+/// the finder's numbers (every 10 s). `desktop/tests/live/electron.mjs` runs it and reads them.
+#[test]
+#[ignore]
+fn live_pages_off_on_and_off_again() {
+    use std::time::{Duration, Instant};
+    let app = std::env::var("COMPANIONS_PAGES_OF").expect("COMPANIONS_PAGES_OF names the program");
+    let seconds = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    #[cfg(target_os = "macos")]
+    println!("{}", serde_json::json!({ "trusted": trusted() }));
+    let (off, on) = (SpotRules::default().with_pages_off([&app]), SpotRules::default().with_pages([&app]));
+    let control = AppsControl::default();
+    control.set_rules(off.clone());
+    let (its, mut last) = (app_key(&app), None);
+    let options = WatchOptions { apps: Some(AppParts::ALL), control: control.clone() };
+    let watcher = watch(options, move |s| {
+        let window = s.web.iter().find(|w| app_key(&w.app) == its);
+        let places = s.spots.iter().filter(|p| app_key(&p.app) == its).count();
+        let found = serde_json::json!({ "window": window.is_some(), "front": window.is_some_and(|w| w.front), "places": places });
+        if last.as_ref() != Some(&found) {
+            println!("{found}");
+            last = Some(found);
+        }
+    });
+    for (part, rules) in [("off", &off), ("on", &on), ("again", &off)] {
+        control.set_rules(rules.clone());
+        println!("{}", serde_json::json!({ "part": part }));
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(seconds) {
+            std::thread::sleep(Duration::from_millis(50));
+            if let Some(numbers) = take_apps_stats() {
+                println!("{}", serde_json::json!({ "numbers": numbers }));
+            }
+        }
+    }
+    println!("{}", serde_json::json!({ "part": "end" }));
+    drop(watcher);
 }

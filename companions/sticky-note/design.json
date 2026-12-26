@@ -2,6 +2,7 @@
   "id": "sticky-note",
   "name": "Memo",
   "group": "Originals",
+  "kind": "sticky note",
   "about": "Memo, a sticky note come alive: a square of yellow paper with a little curled corner, big eyes and a small smile. It totters along on its corners, and it sticks: it climbs the sides of windows by peeling itself off and sticking itself on again a little higher, sticks itself up under windows where nobody else can hang, peels off and flutters down like a leaf, and for far trips folds itself into a paper plane. It scribbles little doodles on itself, sticks itself to a friend's head for a moment (\"Don't forget!\"), holds on when a breeze lifts its corner, and when it's sad it crumples up and smooths itself out again. Pests get slapped and stuck to it, then shaken off, or hit with a tiny paper plane. With Clippy on screen, Clippy offers to help and clips onto it. It sleeps rolled up in itself. Own skins: Pink, Orange, Lined, Graph paper, Index card, Kraft paper, Charcoal.",
   "body": {
     "kind": "art",
@@ -40,6 +41,7 @@
     "eyes": {"style": "bead", "at": [[2, 3], [7, 3]], "color": "#3A2F28", "w": 2, "h": 3},
     "arms": {"style": "none", "row": 6},
     "legs": {"style": "none", "length": 0},
+    "clothesRow": 8,
     "head": {"cols": [0, 10], "top": 0},
     "variants": {
       "fold": {

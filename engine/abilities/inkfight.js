@@ -67,7 +67,7 @@ async function squirt(g, to, ms) {
 
 // From afar: a deep breath, and a jet of ink; a cloud billows up round the pest and it's lost in it.
 const ink = {
-  label: 'Squirts an ink cloud',
+  label: 'Ink cloud',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
@@ -107,7 +107,7 @@ const ink = {
 // Up close: a tentacle shoots out and wraps round it, squeezes, lifts it off its feet, gives it a
 // shake and flings it away.
 const wrap = {
-  label: 'Wraps it up in a tentacle',
+  label: 'Tentacle grip',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     setShape(me, 'normal', 'front');
@@ -161,7 +161,7 @@ export const MOVES = [
 ];
 
 export default {
-  label: 'Squirts ink, wraps it in a tentacle',
+  label: 'Ink and arms',
   range: 'near',
   moves: MOVES,
   showcase: MOVES.map(m => [m.move.label, m.move.attack]),

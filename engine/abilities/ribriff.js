@@ -25,7 +25,7 @@ function notesProp(me) {
 }
 
 export default {
-  label: 'A riff on its ribs',
+  label: 'Flying notes',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s;

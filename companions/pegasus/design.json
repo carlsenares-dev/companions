@@ -2,6 +2,7 @@
   "id": "pegasus",
   "name": "Pegasus",
   "group": "Mythology",
+  "kind": "winged horse",
   "about": "Pegasus, the winged horse of Greek myth: white, with a pale-gold mane and tail, big feathered wings on his back and hooves that shine with the lightning he carries for Zeus. He trots along, and flies on beating wings, galloping on the air. Where his hoof strikes the ground a little spring wells up, as Hippocrene did on Mount Helicon, and he drinks from it; he looks up as his own constellation lights up star by star, stretches his wings, and gives a friend a ride through the air the way he carried Bellerophon (Zeus, Athena or Hermes when they're about). Pests get lightning from his hooves or a buffet of his wings, and he fights the same way. He dozes standing up, as horses do, his wings folded. His own looks: Constellation, Golden bridle (Athena's gift) and Thunder-bearer.",
   "body": {
     "kind": "art",
@@ -75,16 +76,16 @@
       "sized": {
         "16x10": {
           "art": [
-            "..W.......w.....",
-            "..WW.....wcGw...",
-            "..wWW...GwAGWW..",
-            "..WwWW.GGAWWWWw.",
-            "..vWwWWGAWWWWWW.",
-            "..vwWWWAWWWWWWWw",
-            "...vwWWAWWWWWMMM",
-            "..wwvWAWWWWWcMkM",
-            "wwWWGAWWWWWWwMMw",
-            "..vwwwwwwwwwv..."
+            ".W........w.....",
+            ".WW......wcGw...",
+            ".wWW...GGwAGWW..",
+            ".WwWW.GGGAWWWWw.",
+            ".vWwWWGAAWWWWWW.",
+            ".vwWWWAWWWWWWWWw",
+            "..vwWWAWWWWWWMMM",
+            ".wwvWAWWWWWWcMkM",
+            "wWWGAWWWWWWWwMMw",
+            ".vwwwwwwwwwwv..."
           ],
           "eyes": [[11, 3]]
         }
@@ -154,35 +155,35 @@
     "sized": {
       "10x12": {
         "art": [
-          "..w.....w.",
-          ".Gwc.G.cWw",
-          "GAWWGAGWWw",
-          "GAWGAAGWWW",
-          "AGWWGWWWWW",
-          "AWWWWWWWWW",
-          "GWWWWWWWWW",
-          "AWcWWWWWcW",
-          "AWcWWWWWcW",
-          "DwWWMMMWWw",
-          ".wWMkMkMWw",
-          "..vWMMMWv."
+          "..w....w..",
+          ".GwcGGcWw.",
+          "GAWWAAWWw.",
+          "GAWGAAWWWw",
+          "AGWWGWWWWw",
+          "AWWWWWWWWw",
+          "GWWWWWWWWw",
+          "AWcWWWWcWw",
+          "AWcWWWWcWw",
+          "DwWWMMWWw.",
+          ".wWMkkMWw.",
+          "..vWMMWv.."
         ],
-        "eyes": [[2, 4], [7, 4]]
+        "eyes": [[2, 4], [6, 4]]
       },
       "12x10": {
         "art": [
-          "...w.....w..",
-          "..Gwc.G.cWw.",
-          "GGAWWGAGWWw.",
-          "GGAWGAAGWWWw",
-          "AAGWWGWWWWWw",
-          "AAWWWWWWWWWw",
-          "GGWWWWWWWWWw",
-          "DDwWWMMMWWw.",
-          "..wWMkMkMWw.",
-          "...vWMMMWv.."
+          "..w......w..",
+          ".Gwc.GG.cWw.",
+          "GAWWGAAGWWw.",
+          "GAWGAAAGWWWw",
+          "AGWWGWWWWWWw",
+          "AWWWWWWWWWWw",
+          "GWWWWWWWWWWw",
+          "DwWWMMMMWWw.",
+          ".wWMkMMkMWw.",
+          "..vWMMMMWv.."
         ],
-        "eyes": [[3, 4], [8, 4]]
+        "eyes": [[2, 4], [8, 4]]
       }
     }
   },
@@ -239,7 +240,7 @@
       }
     },
     "bridle": {
-      "label": "Golden bridle",
+      "label": "Golden reins",
       "colors": { "Z": "#FFD24A", "z": "#C98A12", "H": "#FFD83A", "h": "#E0A021" },
       "extra": {
         "front": [[1, 4, ["Z", "Z", "Z", "Z"]], [9, 4, ["Z", "Z", "Z", "Z"]], [1, 8, ["ZZzZZZzZZ"]]],
@@ -247,7 +248,7 @@
       }
     },
     "thunder": {
-      "label": "Thunder-bearer",
+      "label": "Thunder",
       "colors": {
         "W": "#C3CCE0",
         "w": "#A3AEC8",

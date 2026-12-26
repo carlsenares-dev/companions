@@ -5,7 +5,7 @@ import { standHere } from '../acts.js';
 import { stir } from './seasons.js';
 
 export default {
-  label: 'Flowers grow around it',
+  label: 'Flower ring',
   async idle(g) {
     standHere(g.me);
     if (g.me.anchor) await stir(g);

@@ -2,6 +2,7 @@
   "id": "jack-o-lantern",
   "name": "Jack-o'-lantern",
   "group": "Holidays",
+  "kind": "pumpkin",
   "about": "The Jack-o'-lantern, a carved pumpkin with a candle flickering inside its face, a curly stem with a leaf and little vine arms: Halloween's lantern, cute rather than spooky. It hops along on its round bottom, rolls off bumping over its own stem, is carried over by three little bats, and lets itself down from high up on a vine, hanging from its stem. Now and then it carves itself a new face (a big grin, a wink, heart eyes, a spooky one) and keeps it, its candle gutters and nearly goes out, and a little bat comes to doze on its stem. With Mallow on screen they have a spook-off. It spits pumpkin seeds at pests, sprays a fan of them or rolls right into them, and at bedtime its candle goes out with a curl of smoke. Own skins: Turnip (the first jack-o'-lanterns were carved turnips), Will-o'-the-wisp and Candy pail.",
   "body": {
     "kind": "art",
@@ -68,7 +69,7 @@
       "letters": ["T", "t", "G", "g", "v"],
       "head": { "cols": [2, 9], "top": 3 }
     },
-    "clothesRow": 7,
+    "clothesRow": 11,
     "flicker": {
       "every": 110,
       "frames": [
@@ -546,7 +547,7 @@
       }
     },
     "wisp": {
-      "label": "Will-o'-the-wisp",
+      "label": "Ghost light",
       "body": {
         "aura": [
           {

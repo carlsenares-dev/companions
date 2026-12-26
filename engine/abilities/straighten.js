@@ -213,7 +213,7 @@ async function tidied(g) {
 }
 
 export default {
-  label: 'Straightens everybody up',
+  label: 'Lines up friends',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -55,7 +55,7 @@ export async function riseUp(g, ledge, ms = 1100) {
 }
 
 export default {
-  label: 'Sinks into a ring of flowers',
+  label: 'Flower ring',
   async travel(spot, g0, from) {
     const g = hurried(g0), me = g.me;
     let end = spotPoint(me, spot);

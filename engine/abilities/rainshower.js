@@ -18,7 +18,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
-import { cloud } from './lightning.js';
+import { cloud } from './cloud.js';
 import { fireOf, burning } from './fire.js';
 import { mouthOf } from './firebreath.js';
 import { turnTo } from './jump.js';
@@ -149,7 +149,7 @@ export async function rainyDay(gS, gD) {
 }
 
 export default {
-  label: 'Loves the rain',
+  label: 'Loves rain',
   async idle(g) {
     const me = g.me;
     // Nugget comes to keep it warm now and then (less often, or never, as the screen's pace for

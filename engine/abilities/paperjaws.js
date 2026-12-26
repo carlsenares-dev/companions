@@ -17,7 +17,7 @@ const JAWS = 7;                  // how far in front of its middle its jaws clos
 const clack = (me, side) => fx.burst(me.x + side * JAWS * me.s, me.y - 6 * me.s, me.s, ['#FFFFFF', paperOf(me)[0]], 4, 7, 0, 200);
 
 export default {
-  label: 'Snaps at pests as a paper fortune teller',
+  label: 'Paper bite',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, side = Math.sign(mite.x - me.x) || 1, was = shapeOf(me);
     const open = { x: 9 * s + (mite.foe ? 3 : 0) * s };          // how far off it the jaws stop

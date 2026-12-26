@@ -1,9 +1,9 @@
 // Runs inside menu.html (tools/check-menu.mjs): choosing which parts of a companion take the picked color, on its page
-// (ui/recolor.js), with the mouse, by touch and with the keyboard.
+// (ui/recolor.js), with the mouse, by touch and with the keyboard. In today's menu, and with --menu new in the new one.
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
 const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
-const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
+const { isNew } = await import('/preview/menu-here.js'), { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
 async function part(name, run) {
@@ -28,7 +28,7 @@ const RED = '#C03A2E', BLUE = '#2E5AC0', ARMS = { wide: 'my-armswide0000', thin:
 }
 await frames();
 const companions = runtime.inspect.all, paintOf = id => runtime.getCompanion(id).paint;
-const picker = () => one('.recolor-pick'), says = () => one('.recolor-says').textContent, heard = () => one('.said').textContent;
+const picker = () => one('.recolor-pick'), says = () => one('.recolor-says').textContent, heard = () => one(isNew ? '.told' : '.said').textContent;
 
 // ---------- what a person does ----------
 const figure = id => colorGroups(companions[id].design);
@@ -56,7 +56,7 @@ async function open(id, skin) {
 }
 // Its picture at the top of the page and in the list, and what the picker shows, as they are now.
 const shot = node => { const c = document.createElement('canvas'); c.width = node.width; c.height = node.height; c.getContext('2d').drawImage(node, 0, 0); return c.toDataURL(); };
-const pictures = id => [one('.portrait canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
+const pictures = id => [one(isNew ? '.little canvas' : '.portrait canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
 const colorsNow = id => { const { look, design } = companions[id]; return Object.fromEntries(figure(id).groups.map(g => [g.letters.join(''), g.letters.map(ch => look.color('@' + ch, 0, 0, 0)).join()])); };
 const differing = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]);
 
@@ -80,7 +80,7 @@ await part('the line', async () => {
 // color that is drawn is one of the group the square belongs to. (The edges of an arm or a weapon that is turned are
 // mixed with what is behind them, and have a color of their own.)
 await part('the pictures', async () => {
-  let squares = 0, mixed = 0, faint = 0;
+  let squares = 0, mixed = 0, faint = 0, alike = 0;
   const wrong = [], lost = [], nothing = [], ROLES = ['', '~', '^', '_', '+'];
   // (What a browser draws can get lost at any moment: the menu draws it again then, and so it's waited for here, half a minute at most in all.)
   let waits = 60;
@@ -101,15 +101,19 @@ await part('the pictures', async () => {
           if (alpha < 13) { faint++; continue; }   // (not a twentieth of it is there: too little to read its color from, and WebKit leaves such an edge out of one drawing and not of another)
           if (at === null) { nothing.push(`${design.id} ${key} ${view} ${c},${r}: ${alpha}`); continue; }
           squares++;
-          const hex = '#' + [...px.subarray(k * 4, k * 4 + 3)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
-          const has = g => [...g.letters, ...g.hidden].some(ch => [...ROLES.map(role => role + ch), ...ch === main ? ROLES.map(role => role + 'main') : []].some(tag => look.color('@' + tag, c, r, 0).slice(0, 7).toUpperCase() === hex));
-          const those = groups.map((g, n) => (has(g) ? n : -1)).filter(n => n >= 0);
-          if (!those.length) mixed += at >= 0; else if (at >= 0 && !those.includes(at)) wrong.push(`${design.id} ${key} ${view} ${c},${r}: ${hex}, ${alpha} of 255 there, switches ${groups[at].letters.join('')}`);
+          const rgb = [...px.subarray(k * 4, k * 4 + 3)], hex = '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+          const colorsOf = g => [...g.letters, ...g.hidden].flatMap(ch => [...ROLES.map(role => role + ch), ...ch === main ? ROLES.map(role => role + 'main') : []].map(tag => look.color('@' + tag, c, r, 0).slice(0, 7).toUpperCase()));
+          const those = groups.map((g, n) => (colorsOf(g).includes(hex) ? n : -1)).filter(n => n >= 0);
+          // A canvas keeps its colors multiplied by how much of a square is there. So where little of it is, colors that are
+          // close read the same: #020000 as #000000 at the edge of a turned tail. Its own may be a step of that away.
+          const readsAs = color => rgb.every((v, i) => Math.abs(v - parseInt(color.slice(1 + i * 2, 3 + i * 2), 16)) * alpha / 255 <= 1);
+          if (at < 0 || those.includes(at)) continue;
+          if (!those.length) mixed++; else if (colorsOf(groups[at]).some(readsAs)) alike++; else wrong.push(`${design.id} ${key} ${view} ${c},${r}: ${hex}, ${alpha} of 255 there, switches ${groups[at].letters.join('')}`);
         }
       });
     }
   }
-  check('every square of every picture switches the color that is seen there', `${squares} squares, ${wrong.length} switch another one (${wrong.slice(0, 12).join('; ')}), ${nothing.length} drawn that it doesn't know (${nothing.slice(0, 12).join('; ')}), ${mixed} in a mixed color, ${faint} too faint to see`, squares > 70000 && !wrong.length && !nothing.length);
+  check('every square of every picture switches the color that is seen there', `${squares} squares, ${wrong.length} switch another one (${wrong.slice(0, 12).join('; ')}), ${nothing.length} drawn that it doesn't know (${nothing.slice(0, 12).join('; ')}), ${mixed} in a mixed color, ${alike} at an edge in a color that reads like another, ${faint} too faint to see`, squares > 70000 && !wrong.length && !nothing.length);
   check('each of its colors has squares for the line around it', lost.join('; ') || 'all', !lost.length);
 });
 

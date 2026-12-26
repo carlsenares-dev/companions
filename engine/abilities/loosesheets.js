@@ -57,7 +57,7 @@ function sheetsProp(me) {
 }
 
 export default {
-  label: 'Holds a few sheets together',
+  label: 'Holds papers',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

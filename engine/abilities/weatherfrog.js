@@ -15,8 +15,8 @@ import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { cloud } from './lightning.js';
-import { rainbowProp } from './rainbowslide.js';
+import { cloud } from './cloud.js';
+import { rainbowProp } from './rainbowarch.js';
 import { plainLook } from './ownlook.js';
 import { fitted } from './anybody.js';
 import { cellPoint } from './heads.js';
@@ -180,7 +180,7 @@ export async function forecast(g, said, comes) {
 }
 
 export default {
-  label: 'Tells the weather',
+  label: 'Tells weather',
   async idle(g) {
     const me = g.me;
     if (me.idle && (isSnowy(me) || clockNow() - (me.forecastAt ?? -Infinity) < AGAIN)) return lookAround(g);

@@ -2,6 +2,7 @@
   "id": "cat",
   "name": "Pudding",
   "group": "Critters",
+  "kind": "cat",
   "about": "Proof that cats are liquid: a blue-grey tabby that melts into a puddle with two ears, pours itself down from windows and naps in a glass bowl. Pudding hunts a red dot, never gets it, and never wanted it. It rubs along a friend, purring, until they reach out to pet it: that's enough of that. A slow blink means it likes you.",
   "body": {
     "kind": "art",
@@ -432,7 +433,7 @@
       }
     },
     "calico": {
-      "label": "Calico",
+      "label": "Three colors",
       "colors": {
         "F": "#FFFAF2",
         "f": "#E6DCD0",

@@ -28,7 +28,7 @@ function lassoProp(me, arm) {
 }
 
 export default {
-  label: 'Catches pests with a loop of tape',
+  label: 'Tape lasso',
   range: 'far',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, half = me.shapes.normal.bw / 2, high = me.shapes.normal.bh + me.shapes.normal.leg, side = Math.sign(mite.x - me.x) || 1, arm = side > 0 ? 'R' : 'L', hand = side > 0 ? 'armR' : 'armL';

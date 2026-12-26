@@ -18,7 +18,7 @@ Math.random = () => { seed = (seed * 48271) % 2147483647; return seed / 21474836
 
 const { createRuntime } = await import('../../runtime/index.js');
 const { chooseSpot, sleep, spawnBabies } = await import('../../engine/acts.js');
-const { arrive, baseOf, fallDown, travelTo, walkOn } = await import('../../engine/travel.js');
+const { arrive, baseOf, fallDown, hopTo, travelTo, walkOn } = await import('../../engine/travel.js');
 const { discoverLedges, surfaceBelow, surfacesNow, visibleOn, FLOOR } = await import('../../engine/world.js');
 const { fits, highest } = await import('../../engine/companion.js');
 const { wait } = await import('../../engine/core.js');
@@ -264,6 +264,80 @@ test('a line they cover something on: whoever is put there stays, and nobody goe
   seat(me, 600);
   assert.deepEqual([...chooses(me, 200)].sort(), ['floor', 'win:0:top']);
   assert.equal(fits(me, discoverLedges().find(l => l.id === 'win:0:edge2:top')), false);
+});
+
+test('a line that is only a guess takes only who is let go right at it', async t => {
+  const guess = withLines();
+  guess.surfaces.push({ ...guess.surfaces.at(-1), id: 'win:0:near1:top', y: 600, near: 8 });
+  const d = await desktop(t, ['bit'], guess), [me] = d.cast;
+  await d.run(500);
+  for (const off of [0, -5, 5, -8, 8]) assert.equal(await drop(d, me, 500, 600 + off), 'win:0:near1:top', `feet ${off} px below it`);
+  await d.run(3000);
+  assert.deepEqual([standsOn(me), me.y], ['win:0:near1:top', 600], 'it stays there');
+  // From further away it falls past, on the next line that is there for sure.
+  for (const off of [-9, -60, 9]) assert.equal(await drop(d, me, 500, 600 + off), 'win:0:edge1:top', `feet ${off} px below it`);
+});
+
+/// The same window with a line in it that is by hand only from now on, or not any more: something may lie over it, nobody
+/// knows yet (system/covered.rs).
+const doubted = (byHand, more = {}) => ({ ...withLines(false), byHand: true, surfaces: [...withLines(false).surfaces,
+  { id: 'win:0:edge3:top', ownerId: 'win:0', kind: 'edge', x1: 204, x2: 1296, y: 700, sit: false, app: 'app', weight: byHand ? 0 : 1, room: 150, ...(byHand && { byHand }), ...more }] });
+
+test('whoever is on its way to a line that is by hand only from now on gets there, and nobody else sets out for it', async t => {
+  const d = await desktop(t, ['bit', 'clawd'], doubted(false)), [me, other] = d.cast;
+  await d.run(500);
+  const line = () => discoverLedges({ byHand: true }).find(l => l.id === 'win:0:edge3:top');
+  for (const way of ['hop', 'jetpack', 'parachute', 'wormhole', 'hook', 'skywindows']) for (const wait of [200, 700]) {
+    d.show(doubted(false));
+    seat(me, 400);
+    await d.run(66);
+    d.runtime.commands.run(me, async g => { await travelTo({ ledge: line(), dx: 500, rest: 'stand' }, g, way); });
+    await d.run(wait);
+    assert.ok(me.moving, `${way}: under way after ${wait} ms`);
+    d.show(doubted(true));
+    assert.ok(!chooses(other, 200).has('win:0:edge3:top'));
+    assert.ok(await d.until(() => !me.moving, 20000));
+    assert.equal(standsOn(me), 'win:0:edge3:top', `${way}, ${wait} ms on its way`);
+    await d.run(1000);
+    assert.equal(standsOn(me), 'win:0:edge3:top', `${way}: and stays`);
+  }
+});
+
+test('who walks along a line that is by hand only from now on stops where it is, and is no guest there once it is free again', async t => {
+  const d = await desktop(t, ['bit'], doubted(false)), [me] = d.cast;
+  await d.run(500);
+  const line = discoverLedges().find(l => l.id === 'win:0:edge3:top');
+  arrive(me, { ledge: line, dx: 100, rest: 'stand' });
+  d.runtime.commands.run(me, async g => { await travelTo({ ledge: line, dx: 900, rest: 'stand' }, g, 'walk'); });
+  await d.run(1500);
+  assert.ok(me.moving);
+  d.show(doubted(true));
+  await d.run(66);
+  const at = me.x;
+  d.runtime.commands.run(me, async g => { await wait(500, g); });
+  await d.run(300);
+  assert.equal(standsOn(me), 'win:0:edge3:top');
+  assert.ok(Math.abs(me.x - at) < 20, `${at} -> ${me.x}`);
+  // Free again: anybody may choose it, and it is no line it was put on.
+  d.show(doubted(false));
+  assert.ok(chooses(me, 200).has('win:0:edge3:top'));
+  assert.equal(await drop(d, me, 900, 695), 'win:0:edge3:top');
+  assert.deepEqual([line.byHand, me.put], [false, null]);
+});
+
+test('a line comes back that nobody knows yet is free: who is let go there is on it at once, and stays once it is', async t => {
+  const d = await desktop(t, ['bit'], doubted(true)), [me] = d.cast;
+  await d.run(500);
+  for (const off of [0, -30]) {
+    // The page scrolled, and its lines are told again.
+    d.show({ ...withLines(false), byHand: true });
+    await d.run(300);
+    d.show(doubted(true));
+    assert.equal(await drop(d, me, 700, 700 + off), 'win:0:edge3:top', `feet ${off} px below it`);
+    d.show(doubted(false));
+    await d.run(3000);
+    assert.deepEqual([standsOn(me), me.y], ['win:0:edge3:top', 700]);
+  }
 });
 
 test('it leaves a line it was put on by itself after a while, and falls when the line goes away', async t => {
@@ -637,6 +711,28 @@ test('one is in the middle of something on a line that gets another name twice: 
   d.show(freeFrom(500));
   assert.ok(await d.until(() => { assert.ok(Math.abs(me.x - last) < 15 && me.y === 800, `from ${last} to ${me.x}, ${me.y}`); last = me.x; return ended !== null; }, 20000));
   assert.equal(ended, 1150);
+});
+
+// (Many moves count with the size they began with, and put it back as they go: a small jump, a long way over.)
+test('the size is changed in the middle of a move: from the next picture on everybody has the new one, and keeps it', async t => {
+  for (const [id, way] of Object.entries({
+    clock: async (me, g) => { for (let k = 0; k < 8; k++) await hopTo(() => ({ x: 400 + 30 * k, y: BOTTOM }), g); await wait(3000, g); },
+    bit: async (me, g) => { for (let k = 0; k < 8; k++) await hopTo(() => ({ x: 400 + 30 * k, y: BOTTOM }), g); await wait(3000, g); },
+    unicorn: (me, g) => travelTo({ ledge: discoverLedges().find(l => l.id === 'win:0:top'), dx: 600, rest: 'stand' }, g, 'hop'),
+    clawd: async (me, g) => { await sleep(g, () => false, { bed: false }); await wait(3000, g); },
+  })) for (const size of [SIZE + 2, SIZE - 1]) {
+    const d = await desktop(t, [id], world([200, 500, 1300, 900]), { alive: false }), [me] = d.cast;
+    await d.run(500);
+    seat(me, 400);
+    d.runtime.commands.run(me, g => way(me, g));
+    assert.ok(await d.until(() => me.jump > 5 || me.y < BOTTOM - 40 || me.sleeping, 20000), `${id} is in the middle of it`);
+    d.runtime.setOptions({ size });
+    const drawn = [];
+    d.runtime.on('draw', () => drawn.push(me.s));
+    await d.run(6000);
+    assert.deepEqual([...new Set(drawn)], [size], `${id}, from ${SIZE} to ${size}`);
+    await d.runtime.destroy();
+  }
 });
 
 test('one that gets a new drawing stays on the line it was put on, also when it walks along it', async t => {

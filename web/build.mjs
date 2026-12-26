@@ -4,8 +4,10 @@
 // the abilities it uses), one with every design (for the pictures and descriptions in menus), one
 // with the settings sheet and its menu (web/sheet.js, ui/), one with the fights (engine/fights.js), one
 // with parties and games (engine/together.js), one with what plays a Show me (runtime/showme-play.js), one per language (its texts, i18n/<code>.json) and the parts they
-// share. The script loads a companion's file only when it's put on screen, the designs only when a menu needs them, the
-// menu when the visitor reaches for the settings (web/menu.js), the fights, parties and games when one is due
+// share, and a folder per companion with the still pictures of its moves (companions/<id>/stills.png and .json).
+// The script loads a companion's file only when it's put on screen, the designs only when a menu needs them, the
+// menu when the visitor reaches for the settings (web/menu.js), the still pictures of one companion when its tab Moves opens there
+// (ui/menu/stills.js), the fights, parties and games when one is due
 // (runtime/fights.js, together.js), what plays a Show me with the first one or the menu (runtime/showme.js) and a language only when it's the one in use, so a companion more adds only its line
 // in the list and the name of its file (some 25 bytes of gzip). Next to the script also
 // goes LICENSES.txt, every license text and credit (tools/licenses.mjs).
@@ -72,7 +74,7 @@ export const WEATHER_GONE = {};`,
   'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', reacts: () => false, strike: () => false, putBack() {} });`,
   // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
-  'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge;',
+  'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
   // (Of the weather's choices only which plays a Show me can ask for: none. The menu has a copy of the real ones: COPIED.)
   'engine/weather-options': 'export const WEATHER_PLAYS = [];',
@@ -80,7 +82,7 @@ export const WEATHER_GONE = {};`,
   'engine/hint': 'export const hintAt = () => ({ way: null });',
   // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
-  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes;`,
+  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
@@ -181,6 +183,12 @@ async function exportsOf(file) {
   const r = await esbuild.build({ entryPoints: [file], bundle: false, write: false, metafile: true, format: 'esm', logLevel: 'silent' });
   return Object.values(r.metafile.outputs)[0].exports;
 }
+// The menu looks for the still pictures of a companion's moves in companions/<id>/. For a part that is a folder beside its own file.
+const besideTheParts = source => {
+  const [before, after, ...more] = source.split("'../../companions/'");
+  if (after === undefined || more.length) { console.error("ui/menu/stills.js names the companions' folder another way than web/build.mjs expects."); process.exit(1); }
+  return `${before}'./'${after}`;
+};
 const partsPlugin = {
   name: 'companions-parts',
   setup(build) {
@@ -188,6 +196,7 @@ const partsPlugin = {
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
+    build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {
       if (a.namespace !== 'file' && a.namespace !== 'entry') return null;
       const file = path.resolve(a.resolveDir, a.path);
@@ -366,6 +375,17 @@ if (existing?.length) {
 await fs.mkdir(partsDir, { recursive: true });
 await fs.writeFile(path.join(partsDir, MARK), 'Made by web/build.mjs; emptied on the next build.\n');
 for (const file of [...partFiles, ...script.outputFiles]) await fs.writeFile(file.path, file.path.endsWith('.map') ? mapOf(file) : file.contents);
+// The still pictures of each one's moves, by the names the menu knows without asking (ui/menu/stills.js): nothing here lists them.
+const stills = [];
+for (const id of ids) {
+  for (const name of ['stills.png', 'stills.json']) {
+    const contents = await fs.readFile(path.join(ROOT, 'companions', id, name)).catch(e => { if (e.code !== 'ENOENT') throw e; });
+    if (!contents) continue;
+    await fs.mkdir(path.join(partsDir, id), { recursive: true });
+    await fs.writeFile(path.join(partsDir, id, name), contents);
+    stills.push(contents.length);
+  }
+}
 await fs.writeFile(path.join(path.dirname(out), LICENSES), licenseTexts);
 
 // ---------- sizes ----------
@@ -382,6 +402,7 @@ console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of t
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
 console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}), one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
 console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
+console.log(`the still pictures of their moves ${kB(stills.reduce((n, size) => n + size, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);
 console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);
@@ -389,6 +410,7 @@ console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with wha
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
+console.log(`two building a snowman on a page ${kB([...sizeOf].find(([file]) => file.startsWith('directed-scene-'))[1]).trim()} gzip, loaded with the first one`);
 console.log(`languages besides English: ${languages.length ? languages.map(code => `${code} ${kB(partSize('lang-' + code)).trim()} + ${kB(partSize('lang-' + code + '-menu')).trim()} with the menu`).join(', ') + ' gzip' : 'none yet'}`);
 if (scriptGz > BUDGET) { console.error(`The script is over budget by ${kB(scriptGz - BUDGET).trim()}.`); process.exit(1); }
 if (designsGz > DESIGNS_BUDGET) {

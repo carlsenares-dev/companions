@@ -2,6 +2,7 @@
   "id": "anubis",
   "name": "Anubis",
   "group": "Mythology",
+  "kind": "jackal god",
   "about": "Anubis, the Egyptian god of the dead and of embalming, guardian of the tombs and guide of souls: a black jackal's head with tall gold-lined ears, a striped wig of gold and lapis, a broad usekh collar, gold arm bands, a white pleated kilt and his was-sceptre. He weighs hearts against Ma'at's feather, wraps pests up like little mummies, blows away on the desert wind and sleeps on his shrine like the statue in Tutankhamun's tomb. Own outfits: Tomb statue, Inpu and Night.",
   "body": {
     "kind": "art",
@@ -79,7 +80,7 @@
       "grip": "was",
       "wrist": -1.5708,
       "upright": true,
-      "wristSide": -0.35
+      "wristSide": -0.8
     },
     "legs": {
       "style": "block",
@@ -111,7 +112,7 @@
       "eyes": [[8, 4]],
       "eye": { "w": 1 },
       "legs": [5, 5],
-      "armCol": 5,
+      "armCol": 8,
       "back": { "col": 3, "rows": [8, 12] },
       "head": { "cols": [3, 9], "top": 3 },
       "nose": [11, 6],
@@ -208,7 +209,7 @@
       }
     },
     "inpu": {
-      "label": "Inpu",
+      "label": "Red jackal",
       "colors": { "J": "#B0532C", "j": "#843B1E", "B": "#2A3A66", "b": "#1A2547" }
     },
     "night": {

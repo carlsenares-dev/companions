@@ -30,7 +30,7 @@ const crown = me => me.y - me.jump - (me.shape.bh + 1) * me.s;
 const rocks = now => Math.sin(now / 1300) * 0.7;
 
 export default {
-  label: 'Naps in a crescent moon',
+  label: 'Moon nap',
   sleep: {
     zeds: me => ({ x: me.x + 4 * me.s, y: crown(me) - me.s }),
     async fallAsleep(g) {

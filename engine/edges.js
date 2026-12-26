@@ -7,16 +7,19 @@
 // before, on the piece that is there now.
 //
 // And the top of a bar that comes and goes at the bottom of the screen (a Dock or a taskbar that hides itself) is a surface of the kind 'bar',
-// over the floor, while it shows. It takes up what is on the floor there, and brings it back when it goes. A host sees it only now and then on
-// its way, so who is taken up or down goes there bit by bit (`slides`: follow in the runtime).
+// over the floor, while it shows. It takes up what is on the floor there, and brings it back when it goes. What a host tells of on it (a Dock's
+// icons) goes up and down with it: whoever is on one of those goes over to its top when that one is gone, and to the floor along with the bar. A
+// host sees all this only now and then on its way, so who is taken up or down goes there bit by bit (`slides`: follow in the runtime). A bar can get
+// wider and narrower at both ends while somebody is on it (a Dock that magnifies its icons): they stay where they are then, as long as it is under them.
 //
 // No website has either (web/build.mjs leaves this file out).
-import { env } from './core.js';
+import { env, clamp } from './core.js';
 import { FLOOR, ledgeOf } from './world.js';
 
 export const placesHeld = [];                                  // functions that give lists of places (companion.js, stage.js)
 
 let geometry = new Map(), cut = false;                         // id -> surface, as the world told it last; cut: some are pieces, or bars
+let bars = [];
 const edgeOf = g => g.edge ?? g.id, beginOf = g => g.from ?? g.x1;
 // The piece of an edge at x, else the nearest one to it, null when the edge is gone. `id`: the one to take where two meet.
 function pieceAt(edge, x, id) {
@@ -28,15 +31,19 @@ function pieceAt(edge, x, id) {
   }
   return best;
 }
+// The bar that a surface is the top of, or is on.
+const barOf = (g, among = bars) => (g.ownerId == null ? null : among.find(bar => bar.ownerId === g.ownerId) ?? null);
+export const comesAndGoes = ledge => !!barOf(ledge);
 const goOver = (place, ledge, x) => Object.assign(place, { ledge, dx: x - ledge.geom().x1, slides: true });
 
 // The world is a new one (refreshWorld in world.js).
 export function newWorld(now) {
-  const before = geometry, wasCut = cut;
+  const before = geometry, wasCut = cut, barsBefore = bars;
   geometry = now;
-  cut = [...now.values()].some(g => g.edge || g.from != null || g.kind === 'bar');
+  bars = [...now.values()].filter(g => g.kind === 'bar');
+  cut = bars.length > 0 || [...now.values()].some(g => g.edge || g.from != null);
   if (!cut && !wasCut) return;
-  const bars = [...now.values()].filter(g => g.kind === 'bar'), floor = FLOOR.geom().x1;
+  const floor = FLOOR.geom().x1;
   for (const place of new Set(placesHeld.flatMap(list => [...list()]))) {
     if (place?.ledge === FLOOR && place.dx != null) {
       const x = floor + place.dx, bar = bars.find(g => x >= g.x1 && x <= g.x2);
@@ -44,7 +51,12 @@ export function newWorld(now) {
       continue;
     }
     const was = place?.dx != null && before.get(place.ledge?.id);
-    if (was && was.kind === 'bar' && !now.has(was.id)) goOver(place, FLOOR, was.x1 + place.dx);
+    if (was && barOf(was, barsBefore) && (was.kind === 'bar' || was.kind === 'edge')) {
+      const x = was.x1 + place.dx, is = now.get(was.id), bar = barOf(was);
+      if (!is) goOver(place, bar ? ledgeOf(bar) : FLOOR, bar ? clamp(x, bar.x1, bar.x2) : x);
+      else if (is.kind === 'bar' && is.x2 - is.x1 !== was.x2 - was.x1) place.dx = clamp(x, is.x1, is.x2) - is.x1;
+      continue;
+    }
     const is = was && pieceAt(edgeOf(was), was.x1);
     if (!is) continue;
     const x = beginOf(is) + was.x1 + place.dx - beginOf(was), piece = pieceAt(edgeOf(was), x, was.id);

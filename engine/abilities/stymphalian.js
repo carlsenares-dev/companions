@@ -49,7 +49,7 @@ const FLAPS = ['up', 'glide', 'down', 'glide'];
 const SIZE = { up: [14, 7], glide: [14, 5], down: [14, 7] };
 const BEAK = [13, 1];                   // where the darts leave from, from a bird's middle (facing right)
 const DART = [[0, 0, '#FFFFFF'], ...art(['H', 'h', 'B', 'b']).map(([c, r, t]) => [c, r + 1, t])];   // a bronze feather, its point at (0, 0)
-const FLOCK = 4, ROUNDS = 3;
+const FLOCK = 4, ROUNDS = 3;            // (in a duel only two volleys: one round the other, and the one that strikes)
 
 // The flock as one prop, drawn in front of everyone: each bird at (x, y) (its middle) facing dir,
 // beating its wings at its own pace.
@@ -79,7 +79,7 @@ export default {
   label: 'Stymphalian birds',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, s = me.s, side = Math.sign(me.x - mite.x) || 1;   // they come in over it from its side
+    const me = g.me, s = me.s, duel = !!mite.foe, side = Math.sign(me.x - mite.x) || 1;   // they come in over it from its side
     const ground = () => groundOf(mite);
     const target = () => ({ x: mite.x, y: Math.min(ground(), mite.y - 1.5 * s) });
     const slot = i => ({ x: mite.x + (i - (FLOCK - 1) / 2) * 10 * s, y: Math.max(8 * s, ground() - 27 * s - (i % 2) * 5 * s) });
@@ -87,7 +87,7 @@ export default {
     try {
       // Down out of the sky in a swooping line, one after another.
       const from = f.birds.map((b, i) => ({ x: me.x + side * (30 + i * 9) * s, y: Math.min(me.y, ground()) - (60 + i * 6) * s }));
-      await animate(1300, g, t => f.birds.forEach((b, i) => {
+      await animate(duel ? 760 : 1300, g, t => f.birds.forEach((b, i) => {
         const k = clamp((t - i * 0.08) / 0.68, 0, 1), e = easeInOut(k), q = slot(i);
         const x = lerp(from[i].x, q.x, e), y = lerp(from[i].y, q.y, e) + Math.sin(Math.PI * k) * 14 * s;
         b.dir = k < 0.9 ? Math.sign(q.x - from[i].x) || -side : Math.sign(mite.x - q.x) || -side;
@@ -96,9 +96,9 @@ export default {
       }));
       // Volley after volley of bronze feathers, the last one at the pest itself.
       const hover = () => { const now = clockNow(); f.birds.forEach((b, i) => { const q = slot(i); b.x = q.x; b.y = q.y + Math.sin(now / 160 + i * 1.3) * s; b.dir = Math.sign(mite.x - q.x) || b.dir; }); };
-      const shots = [];
-      for (let round = 0; round < ROUNDS; round++) {
-        const last = round === ROUNDS - 1;
+      const shots = [], rounds = duel ? 2 : ROUNDS;
+      for (let round = 0; round < rounds; round++) {
+        const last = round === rounds - 1;
         for (const [i, b] of f.birds.entries()) {
           hover();
           const from = { x: b.x + b.dir * (BEAK[0] - 7) * s, y: b.y + BEAK[1] * s };
@@ -123,17 +123,17 @@ export default {
           }));
           shots[shots.length - 1].catch(() => {});
           b.y -= s;                                           // the kick of the shot
-          await wait(110, g);
+          await wait(duel ? 40 : 110, g);
         }
-        await wait(last ? 200 : 260, g);
+        if (!duel) await wait(last ? 200 : 260, g);
       }
       await Promise.all(shots);
       killMite(mite);
       for (const d of darts) if (props.has(d)) animate(500, g, t => { d.alpha = 1 - t; }).catch(() => {});
-      await wait(380, g);
+      await wait(duel ? 60 : 380, g);
       // Off up into the sky, wheeling away.
       const at = f.birds.map(b => ({ x: b.x, y: b.y }));
-      await animate(1000, g, t => f.birds.forEach((b, i) => {
+      await animate(duel ? 640 : 1000, g, t => f.birds.forEach((b, i) => {
         const k = clamp((t - i * 0.07) / 0.72, 0, 1), e = k * k;
         b.dir = -side;
         b.x = at[i].x - side * e * 50 * s; b.y = at[i].y - e * 46 * s - Math.sin(Math.PI * k) * 4 * s;

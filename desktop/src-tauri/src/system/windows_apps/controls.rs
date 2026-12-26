@@ -1,7 +1,7 @@
 //! What the controls inside windows are for the shared rules (`role`, `parts`: the rules
 //! themselves are in `spots.rs`, `window_spots`); how a browser's own controls are read without
 //! ever stepping into its page; and which windows show web content (`Web`), so they aren't read
-//! at all unless the user switched their page on (`page.rs` reads it then).
+//! at all but for their page, while that is on (`page.rs` reads it).
 
 use std::time::{Duration, Instant};
 
@@ -11,12 +11,12 @@ use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, 
 use ::windows::Win32::UI::Accessibility::*;
 use ::windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetClassNameW};
 
-use super::super::spots::{Part, Role};
+use super::super::spots::{Covered, Part, Role, ONE_LINE};
 use super::uia::{el_of, El, Uia};
 
 /// Chromium's top-level windows: Chrome and Edge, apps made with Electron (`Chrome_WidgetWin_1`)
 /// and with CEF (`Chrome_WidgetWin_0`). Their own controls are read only through `walk_browser`;
-/// their page only when switched on (`page.rs`).
+/// their page only while it is on (`page.rs`).
 pub(super) fn chromium(class: &str) -> bool {
     class.starts_with("Chrome_WidgetWin_")
 }
@@ -24,8 +24,8 @@ pub(super) fn chromium(class: &str) -> bool {
 /// What a window shows of the web, told apart without reading anything in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Web {
-    /// Chromium's (Chrome, Edge, Electron, CEF, WebView2): its page is read only when the user
-    /// switched it on, and only while its window is in front (`page.rs`).
+    /// Chromium's (Chrome, Edge, Electron, CEF, WebView2): its page is read only while it is
+    /// on (`SpotRules::page_on`) and its window is in front (`page.rs`).
     Chromium,
     /// Gecko's (Firefox, Thunderbird) or the old MSHTML engine's: never read. Gecko draws even
     /// their toolbars, so any read would turn on its accessibility for the whole program.
@@ -36,7 +36,7 @@ pub(super) enum Web {
 /// (`Chrome_WidgetWin_0`, `Chrome_RenderWidgetHostHWND`), CEF's, Gecko's (Firefox and Thunderbird:
 /// `MozillaWindowClass` and the other `Mozilla*` classes) and the old MSHTML engine's
 /// (`Internet Explorer_Server`). Chromium's top-level windows are read through `walk_browser`
-/// (`chromium`), their page only when switched on.
+/// (`chromium`), their page only while it is on.
 pub(super) fn web_class(class: &str) -> Option<Web> {
     if class.starts_with("Mozilla") || class == "Internet Explorer_Server" {
         Some(Web::Sealed)
@@ -201,8 +201,10 @@ pub(super) fn role(kind: i32) -> Role {
         Role::Container
     } else if is(&[UIA_ToolBarControlTypeId, UIA_AppBarControlTypeId, UIA_StatusBarControlTypeId, UIA_HeaderControlTypeId]) {
         Role::Bar
+    } else if is(&[UIA_SeparatorControlTypeId]) {
+        Role::Line
     } else {
-        // The title bar, menus, scroll bars and their thumbs, separators, tooltips.
+        // The title bar, menus, scroll bars and their thumbs, tooltips.
         Role::Other
     }
 }
@@ -214,12 +216,34 @@ pub(super) fn descend(kind: i32) -> bool {
     matches!(role(kind), Role::Container | Role::Bar | Role::Item | Role::Document)
 }
 
-/// A window's elements as the shared rules see them (`spots::window_spots`). One whose inside
-/// wasn't read (a page's read is capped) is `Role::Other`: kept free, never a top.
-pub(super) fn parts(els: &[El]) -> Vec<Part> {
+/// Of these a page's read takes in what is right in them, though not deeper: whether a link or a button is drawn as a box
+/// shows by the room around its words.
+pub(super) const TAKES_IN: [UIA_CONTROLTYPE_ID; 3] = [UIA_HyperlinkControlTypeId, UIA_ButtonControlTypeId, UIA_SplitButtonControlTypeId];
+
+pub(super) fn takes_in(kind: i32) -> bool {
+    TAKES_IN.iter().any(|t| t.0 == kind)
+}
+
+/// What an element with such an inside is: one whose inside wasn't read (a page's read is capped) is `Role::Other`, kept
+/// free, never a top. A page's text box that holds its words in parts of their own is only that line of words when it is
+/// lower than `one_line`: the box around it (a chat's) the page doesn't tell of.
+fn role_of(kind: i32, unread: bool, worded: bool, height: i32, one_line: i32) -> Role {
+    if unread {
+        Role::Other
+    } else if worded && height < one_line {
+        Role::Label
+    } else {
+        role(kind)
+    }
+}
+
+/// A window's or a page's elements as the shared rules see them (`spots::window_spots`), on a screen with so many pixels
+/// to a unit.
+pub(super) fn parts(els: &[El], unit: f64) -> Vec<Part> {
+    let one_line = (ONE_LINE as f64 * unit).round() as i32;
     els.iter()
         .map(|e| Part {
-            role: if e.unread { Role::Other } else { role(e.kind) },
+            role: role_of(e.kind, e.unread, e.worded, e.rect.height(), one_line),
             rect: e.rect,
             parent: e.parent,
             hidden: e.offscreen,
@@ -227,6 +251,8 @@ pub(super) fn parts(els: &[El]) -> Vec<Part> {
             search: e.searchy,
             text: e.has_text,
             id: e.id,
+            page: false,
+            covered: Covered::default(),
         })
         .collect()
 }
@@ -275,6 +301,15 @@ mod tests {
     }
 
     #[test]
+    fn a_pages_text_box_as_low_as_a_line_is_only_its_words() {
+        let edit = UIA_EditControlTypeId.0;
+        assert_eq!(role_of(edit, false, true, 31, ONE_LINE), Role::Label, "a chat's box, a line high");
+        assert_eq!(role_of(edit, false, true, 32, ONE_LINE), Role::Field, "with room around its words");
+        assert_eq!(role_of(edit, false, false, 21, ONE_LINE), Role::Field, "a plain field");
+        assert_eq!(role_of(edit, true, true, 24, ONE_LINE), Role::Other, "not read");
+    }
+
+    #[test]
     fn web_content_is_told_by_class_names() {
         // Top-level windows read only through the browser walk: Chrome, Edge, Electron, CEF.
         for class in ["Chrome_WidgetWin_1", "Chrome_WidgetWin_0", "Chrome_WidgetWin_2"] {
@@ -284,7 +319,7 @@ mod tests {
             assert!(!chromium(class), "{class}");
         }
         // Windows showing web content, at the top or inside: Chromium's (WebView2, Chrome, CEF)
-        // can have their page switched on; Gecko's (Firefox, Thunderbird) and old MSHTML views'
+        // have a switch for their page; Gecko's (Firefox, Thunderbird) and old MSHTML views'
         // are never read.
         for class in ["Chrome_WidgetWin_0", "Chrome_WidgetWin_1", "Chrome_RenderWidgetHostHWND", "CefBrowserWindow"] {
             assert_eq!(web_class(class), Some(Web::Chromium), "{class}");

@@ -2,6 +2,7 @@
   "id": "spider",
   "name": "Bobbin",
   "group": "Monsters",
+  "kind": "spider",
   "about": "A fluffy little jumping spider whose feet get cold, so it knits its own socks: eight of them, no two alike. When Bobbin counts only seven, it looks everywhere but on its head. It never weaves a web: it leaps, a strand of wool behind it. A pest gets eight soft socks dropped on it.",
   "body": {
     "kind": "art",

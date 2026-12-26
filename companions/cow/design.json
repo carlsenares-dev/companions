@@ -2,6 +2,7 @@
   "id": "cow",
   "name": "Clover",
   "group": "Critters",
+  "kind": "cow",
   "about": "She's the cow that jumped over the moon, and she still does it whenever she has far to go: a golden crescent comes up, and over it she sails, her bell ringing. Otherwise Clover ambles along and chews clover with nothing on her mind. A four-leaf one makes her jump for joy. While she sleeps, a little moon glows over her horns.",
   "body": {
     "kind": "art",
@@ -301,7 +302,7 @@
       "eyes": { "white": "#FFFFFF", "iris": "#2A1A1E" }
     },
     "strawberry": {
-      "label": "Strawberry milk",
+      "label": "Strawberry",
       "colors": {
         "D": "#F58CA6",
         "M": "#FFD3DA",

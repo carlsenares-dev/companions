@@ -2,6 +2,7 @@
   "id": "goldfish",
   "name": "Marigold",
   "group": "Critters",
+  "kind": "goldfish",
   "about": "A goldfish who gets about by swimming against the glass until her bowl rolls. The bowl turns over and over, and the water stays level. There's a castle in there, and every time she turns round she sees it for the first time. It's the same with friends: she's delighted to meet you. Again.",
   "body": {
     "kind": "art",
@@ -31,6 +32,8 @@
       "o": "#6FB4D8",
       "N": "#9CCFE6",
       "n": "#B4DDF0",
+      "U": "#9CCFE6",
+      "u": "#B4DDF0",
       "i": "#FFFFFF",
       "a": "#E4F6FD",
       "s": "#D6F3FF",
@@ -62,6 +65,8 @@
       "o": 0.95,
       "N": 0.9,
       "n": 0.95,
+      "U": 0.9,
+      "u": 0.95,
       "i": 0.9
     },
     "eyes": {
@@ -341,7 +346,7 @@
         "swim1": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".OaiaaaaaaaaO.",
             "osisssssddssso",
             "owidwwwFPPFwwo",
@@ -359,7 +364,7 @@
         "swiml1": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".osissaaaaaaO.",
             "owiwwwssddaaaO",
             "owwdwwwFPPFsso",
@@ -377,7 +382,7 @@
         "swimr1": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".OaiaaaassssO.",
             "Oaaassssddwwwo",
             "ossdwwwFPPFwwo",
@@ -431,7 +436,7 @@
         "swim2": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".OaiaaaaaaaaO.",
             "osisssssddssso",
             "owiwwwwFPPFwwo",
@@ -449,7 +454,7 @@
         "swiml2": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".osissaaaaaaO.",
             "owiwwwssddaaaO",
             "owwwwwwFPPFsso",
@@ -467,7 +472,7 @@
         "swimr2": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".OaiaaaassssO.",
             "Oaaassssddwwwo",
             "osswwwwFPPFwwo",
@@ -575,7 +580,7 @@
         "spun": {
           "art": [
             "...NnnnnnnN...",
-            "..OOOOOOOOOO..",
+            "..OaaaaaaaaO..",
             ".OaiaaaaaaaaO.",
             "osisssssssssso",
             "owiwwwwwwwwwwo",
@@ -665,7 +670,7 @@
           "swim1": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".OaaaaaaaaiaO.",
               "osssssssddsiso",
               "owwdwwwFPPFiwo",
@@ -683,7 +688,7 @@
           "swiml1": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".OssssaaaaiaO.",
               "owwwwsssddaaaO",
               "owwdwwwFPPFsso",
@@ -701,7 +706,7 @@
           "swimr1": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".Oaaaaaassiso.",
               "Oaaassssddwiwo",
               "ossdwwwFPPFwwo",
@@ -755,7 +760,7 @@
           "swim2": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".OaaaaaaaaiaO.",
               "osssssssddsiso",
               "owwwwwwFPPFiwo",
@@ -773,7 +778,7 @@
           "swiml2": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".OssssaaaaiaO.",
               "owwwwsssddaaaO",
               "owwwwwwFPPFsso",
@@ -791,7 +796,7 @@
           "swimr2": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".Oaaaaaassiso.",
               "Oaaassssddwiwo",
               "ossswwwFPPFwwo",
@@ -899,7 +904,7 @@
           "spun": {
             "art": [
               "...NnnnnnnN...",
-              "..OOOOOOOOOO..",
+              "..OaaaaaaaaO..",
               ".OaaaaaaaaiaO.",
               "ossssssssssiso",
               "owwwwwwwwwwiwo",
@@ -932,6 +937,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "bowlroll",
+    "always": "bowlroll",
     "hop": "bowlroll",
     "travel": [
       "fishleap"
@@ -1225,7 +1231,7 @@
             "swim1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssddssso",
                 "owkdwwwFPPFwwo",
@@ -1243,7 +1249,7 @@
             "swiml1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".osissaaaaaaO.",
                 "owiwwwssddaaaO",
                 "owkdwwwFPPFsso",
@@ -1261,7 +1267,7 @@
             "swimr1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaassssO.",
                 "Oaaassssddwwwo",
                 "oskdwwwFPPFwwo",
@@ -1315,7 +1321,7 @@
             "swim2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssddssso",
                 "owkwwwwFPPFwwo",
@@ -1333,7 +1339,7 @@
             "swiml2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".osissaaaaaaO.",
                 "owiwwwssddaaaO",
                 "owkwwwwFPPFsso",
@@ -1351,7 +1357,7 @@
             "swimr2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaassssO.",
                 "Oaaassssddwwwo",
                 "oskwwwwFPPFwwo",
@@ -1459,7 +1465,7 @@
             "spun": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssssssso",
                 "owkwwwwwwwwwwo",
@@ -1549,7 +1555,7 @@
               "swim1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "osssssssddsiso",
                   "owwdwwwFPPFkwo",
@@ -1567,7 +1573,7 @@
               "swiml1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OssssaaaaiaO.",
                   "owwwwsssddaaaO",
                   "owwdwwwFPPFkso",
@@ -1585,7 +1591,7 @@
               "swimr1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".Oaaaaaassiso.",
                   "Oaaassssddwiwo",
                   "ossdwwwFPPFkwo",
@@ -1639,7 +1645,7 @@
               "swim2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "osssssssddsiso",
                   "owwwwwwFPPFkwo",
@@ -1657,7 +1663,7 @@
               "swiml2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OssssaaaaiaO.",
                   "owwwwsssddaaaO",
                   "owwwwwwFPPFkso",
@@ -1675,7 +1681,7 @@
               "swimr2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".Oaaaaaassiso.",
                   "Oaaassssddwiwo",
                   "ossswwwFPPFkwo",
@@ -1783,7 +1789,7 @@
               "spun": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "ossssssssssiso",
                   "owwwwwwwwwwkwo",
@@ -2087,7 +2093,7 @@
             "swim1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssddssso",
                 "owxdwwwFPPFwwo",
@@ -2105,7 +2111,7 @@
             "swiml1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".osissaaaaaaO.",
                 "owiwwwssddaaaO",
                 "owxdwwwFPPFsso",
@@ -2123,7 +2129,7 @@
             "swimr1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaassssO.",
                 "Oaaassssddwwwo",
                 "osxdwwwFPPFwwo",
@@ -2177,7 +2183,7 @@
             "swim2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssddssso",
                 "owxwwwwFPPFwwo",
@@ -2195,7 +2201,7 @@
             "swiml2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".osissaaaaaaO.",
                 "owiwwwssddaaaO",
                 "owxwwwwFPPFsso",
@@ -2213,7 +2219,7 @@
             "swimr2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaassssO.",
                 "Oaaassssddwwwo",
                 "osxwwwwFPPFwwo",
@@ -2321,7 +2327,7 @@
             "spun": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssssssso",
                 "owxwwwwxwwwwwo",
@@ -2411,7 +2417,7 @@
               "swim1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "osssssssddsiso",
                   "owwdwwxFPPFxwo",
@@ -2429,7 +2435,7 @@
               "swiml1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OssssaaaaiaO.",
                   "owwwwsssddaaaO",
                   "owwdwwxFPPFxso",
@@ -2447,7 +2453,7 @@
               "swimr1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".Oaaaaaassiso.",
                   "Oaaassssddwiwo",
                   "ossdwwxFPPFxwo",
@@ -2501,7 +2507,7 @@
               "swim2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "osssssssddsiso",
                   "owwwwwxFPPFxwo",
@@ -2519,7 +2525,7 @@
               "swiml2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OssssaaaaiaO.",
                   "owwwwsssddaaaO",
                   "owwwwwxFPPFxso",
@@ -2537,7 +2543,7 @@
               "swimr2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".Oaaaaaassiso.",
                   "Oaaassssddwiwo",
                   "ossswwxFPPFxwo",
@@ -2645,7 +2651,7 @@
               "spun": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "ossssssssssiso",
                   "owwwwwxwwwwxwo",
@@ -2684,6 +2690,8 @@
         "4": "#F2B927",
         "5": "#FFF3B8",
         "n": "#F6D06A",
+        "U": "#E0AE3A",
+        "u": "#F6D06A",
         "N": "#E0AE3A"
       },
       "body": {
@@ -2948,7 +2956,7 @@
             "swim1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssddssso",
                 "owidwwwFPPFwwo",
@@ -2966,7 +2974,7 @@
             "swiml1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".osissaaaaaaO.",
                 "owiwwwssddaaaO",
                 "owwdwwwFPPFsso",
@@ -2984,7 +2992,7 @@
             "swimr1": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaassssO.",
                 "Oaaassssddwwwo",
                 "ossdwwwFPPFwwo",
@@ -3038,7 +3046,7 @@
             "swim2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssddssso",
                 "owiwwwwFPPFwwo",
@@ -3056,7 +3064,7 @@
             "swiml2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".osissaaaaaaO.",
                 "owiwwwssddaaaO",
                 "owwwwwwFPPFsso",
@@ -3074,7 +3082,7 @@
             "swimr2": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaassssO.",
                 "Oaaassssddwwwo",
                 "osswwwwFPPFwwo",
@@ -3182,7 +3190,7 @@
             "spun": {
               "art": [
                 "...NnnnnnnN...",
-                "..OOOOOOOOOO..",
+                "..OaaaaaaaaO..",
                 ".OaiaaaaaaaaO.",
                 "osisssssssssso",
                 "owiwwwwwwwwwwo",
@@ -3272,7 +3280,7 @@
               "swim1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "osssssssddsiso",
                   "owwdwwwFPPFiwo",
@@ -3290,7 +3298,7 @@
               "swiml1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OssssaaaaiaO.",
                   "owwwwsssddaaaO",
                   "owwdwwwFPPFsso",
@@ -3308,7 +3316,7 @@
               "swimr1": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".Oaaaaaassiso.",
                   "Oaaassssddwiwo",
                   "ossdwwwFPPFwwo",
@@ -3362,7 +3370,7 @@
               "swim2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "osssssssddsiso",
                   "owwwwwwFPPFiwo",
@@ -3380,7 +3388,7 @@
               "swiml2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OssssaaaaiaO.",
                   "owwwwsssddaaaO",
                   "owwwwwwFPPFsso",
@@ -3398,7 +3406,7 @@
               "swimr2": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".Oaaaaaassiso.",
                   "Oaaassssddwiwo",
                   "ossswwwFPPFwwo",
@@ -3506,7 +3514,7 @@
               "spun": {
                 "art": [
                   "...NnnnnnnN...",
-                  "..OOOOOOOOOO..",
+                  "..OaaaaaaaaO..",
                   ".OaaaaaaaaiaO.",
                   "ossssssssssiso",
                   "owwwwwwwwwwiwo",
@@ -3542,6 +3550,8 @@
         "o": "#4E63B4",
         "N": "#6F86D6",
         "n": "#8FA4E8",
+        "U": "#6F86D6",
+        "u": "#8FA4E8",
         "C": "#6A5FB0",
         "c": "#4D4490",
         "k": "#FFD96A",

@@ -25,7 +25,7 @@ function note(me, k) {
 }
 
 export default {
-  label: 'Holds her head perfectly still',
+  label: 'Still head',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

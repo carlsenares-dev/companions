@@ -1,11 +1,13 @@
 // What the website's build puts where (web/build.mjs): the shared script holds nothing that grows with each companion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { ability } from '../engine/abilities.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
 import { PLANS } from '../engine/plans.js';
@@ -14,6 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
+const FIGHTS_MOST = 30500;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -59,6 +62,24 @@ test('the script knows every companion by name and group, in the order of the li
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
   for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
+  const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
+  assert.equal(scenes.length, 1);
+  assert.ok((await readFile(path.join(folder, 'companions', FILES.directed), 'utf8')).includes(`import("./${scenes[0]}")`));
+  assert.deepEqual(sources.filter(name => /engine\/weather\//.test(name)), []);
+});
+
+// (Everything a visitor's page gets when a duel is due. It may grow, but not unnoticed.)
+test('the fights, the plain blows with them, are a file of their own and stay small', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  spawnSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: 'ignore' });   // (whether the script itself keeps to its budget is another test's)
+  const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$/.test(name)), [], 'the script has none of it');
+  const parts = path.join(folder, 'companions'), [file] = (await readdir(parts)).filter(name => /^fights-.*\.js$/.test(name));
+  const text = await readFile(path.join(parts, file)), size = gzipSync(text).length;
+  assert.match(String(text), /Shoves it/);
+  assert.ok(size < FIGHTS_MOST, `${size} bytes gzip, ${FIGHTS_MOST} at the most`);
 });
 
 test('the script leaves out what only some companions or hosts need, and says so when skins somebody made are asked for', async t => {
@@ -97,6 +118,25 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   assert.ok(all.some(([, source]) => source === 'runtime/index.js'), 'what is in them is known');
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
+});
+
+test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {
+  const pictures = { 'stills.png': Buffer.from([1, 2, 3]), 'stills.json': '{ "nap": { "at": 0 } }' }, folders = { bit: true, spark: false };
+  // (The menu's page of moves isn't in the website's menu yet: here the menu has what it asks with.)
+  const { parts, files, fileOf } = buildWith(t, [], ['bit', 'spark'], tree => {
+    for (const [id, has] of Object.entries(folders)) {
+      rmSync(path.join(tree, 'companions', id));
+      mkdirSync(path.join(tree, 'companions', id));
+      writeFileSync(path.join(tree, 'companions', id, 'design.json'), readFileSync(path.join(ROOT, 'companions', id, 'design.json')));
+      if (has) for (const [name, contents] of Object.entries(pictures)) writeFileSync(path.join(tree, 'companions', id, name), contents);
+    }
+    writeFileSync(path.join(tree, 'ui/panel.js'), readFileSync(path.join(tree, 'ui/panel.js'), 'utf8') + "\nimport { stillsOf } from './menu/stills.js';\nglobalThis.stillsOf = stillsOf;\n");
+  });
+  const menu = readFileSync(path.join(parts, fileOf('menu')), 'utf8'), [, folder] = menu.match(/new URL\("([^"]+)",\s*import\.meta\.url\)/);
+  for (const [name, contents] of Object.entries(pictures)) assert.deepEqual(readFileSync(new URL(`bit/${name}`, new URL(folder, pathToFileURL(path.join(parts, fileOf('menu')))))), Buffer.from(contents), name);
+  assert.ok(!existsSync(path.join(parts, 'spark')), 'one without pictures has no folder');
+  assert.doesNotMatch(readFileSync(path.join(parts, '../c.js'), 'utf8'), /stills\.(png|json)/);
+  assert.deepEqual(files.filter(file => /stills\.(png|json)/.test(readFileSync(path.join(parts, file), 'utf8'))), [fileOf('menu')], 'only the menu asks for them');
 });
 
 test('a companion called like something the script has a part for has its own file all the same, and one that would take a part away stops the build', async t => {

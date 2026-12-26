@@ -5,7 +5,7 @@
 // It hangs by the two top corners of its drawing, so it suits anything with a straight top.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, lerp, rand, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, clamp, lerp, rand, easeOut, easeInOut, onPixel } from '../core.js';
 import { setShape, spotPoint, spotScale, pulse } from '../companion.js';
 import { linePx } from '../pixels.js';
 import { props } from '../stage.js';
@@ -27,7 +27,7 @@ function lineProp(me, a, b) {
     for (let i = 1; i < corners.length; i++) {
       for (const [c, r] of linePx(...px(corners[i - 1]), ...px(corners[i]), 0)) {
         ctx.fillStyle = LINE; ctx.fillRect(c * s, r * s, s, s);
-        ctx.fillStyle = LINE_SHADE; ctx.fillRect(c * s, (r + 0.5) * s, s, s / 2);
+        const half = onPixel((r + 0.5) * s); ctx.fillStyle = LINE_SHADE; ctx.fillRect(c * s, half, s, (r + 1) * s - half);
       }
     }
     ctx.globalAlpha = base;
@@ -50,7 +50,7 @@ function lineProp(me, a, b) {
 const drip = me => fx.emit({ kind: 'square', x: me.x + rand(-2, 5) * me.face * me.s, y: me.y - me.jump, vy: 6 * me.s, g: 90 * me.s, life: 420, size: 0.8, color: '#8FD0EE', fade: 0.7 });
 
 export default {
-  label: 'Travels on a washing line',
+  label: 'Washing line',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y;
     const end = () => spotPoint(me, spot);

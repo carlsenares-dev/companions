@@ -15,7 +15,7 @@ const naps = new WeakMap();      // the pond he sleeps in, the slices, and the h
 const seated = me => { Object.assign(me.pose, { variant: null, legs: 'none' }); me.view = 'front'; me.shape = { ...me.shapes.normal, leg: 0 }; me.target = { ...me.shape, view: 'front', face: me.face }; };
 
 export default {
-  label: 'Sleeps in a pond, a slice of cucumber on each eye',
+  label: 'Pond nap',
   sleep: {
     zeds: me => { const q = dishAt(me); return { x: q.x + 4 * me.s, y: q.y - me.s }; },
     async fallAsleep(g) {

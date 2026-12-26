@@ -311,16 +311,17 @@ mod tests {
         assert_eq!(from(&store(&[(OFF, "notepad.exe")])), SpotRules::default());
         assert_eq!(from(&store(&[(OFF, r#"{"a":1}"#)])), SpotRules::default());
         assert!(is_rule(ICONS) && is_rule(OFF) && !is_rule(SEEN) && !is_rule("desktop.size"));
-        // Pages: off until listed, by the same kind of list; the app's own switch still wins.
+        // Pages: on, also where nobody chose; the app's own switch still wins.
         let pages = from(&store(&[(OFF, r#"["chrome.exe"]"#), (PAGES, r#"["Discord.exe", "chrome.exe", 7]"#)]));
         assert_eq!(pages, SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["discord.exe", "chrome.exe"]));
         let on = |app: &str| pages.page_on(app, Engine::Chromium);
-        assert!(on("discord.exe") && !on("chrome.exe") && !on("ms-teams.exe"));
+        assert!(on("discord.exe") && !on("chrome.exe") && on("ms-teams.exe"));
         assert_eq!(from(&store(&[(PAGES, "discord.exe")])), SpotRules::default());
         assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(BY_HAND));
-        // Switched off by name, where they are on for the rest; and the places by hand.
+        // Switched off by name; and the places by hand.
         let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (BY_HAND, "false")]));
         assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_by_hand(false));
+        assert!([Engine::Chromium, Engine::WebKit].iter().all(|e| !rules.page_on("com.example.mail", *e)));
     }
 
     #[test]
@@ -382,7 +383,7 @@ mod tests {
 
     #[test]
     fn the_apps_of_a_snapshot_come_from_window_spots_only_front_first() {
-        use crate::system::{Rect, Spot, SpotKind};
+        use crate::system::{Hold, Rect, Spot, SpotKind};
         let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z };
         let spot = |on: On, app: &str| Spot {
             id: "s".into(),
@@ -396,6 +397,7 @@ mod tests {
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight: 1.0,
             app: app.into(),
             app_name: app.into(),
@@ -417,7 +419,7 @@ mod tests {
 
     #[test]
     fn an_app_that_shows_web_content_is_listed_once_its_window_is_in_front() {
-        use crate::system::{Rect, Spot, SpotKind, WebWindow};
+        use crate::system::{Hold, Rect, Spot, SpotKind, WebWindow};
         let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z };
         let web = |id: u64, app: &str, browser: bool| WebWindow { id, app: app.into(), app_name: app.trim_end_matches(".exe").into(), engine: Engine::Chromium, browser, front: false };
         let address = Spot {
@@ -432,6 +434,7 @@ mod tests {
             line: None,
             stand_only: true,
             by_hand: false,
+            hold: Hold::No,
             weight: 3.0,
             app: "chrome.exe".into(),
             app_name: "Google Chrome".into(),

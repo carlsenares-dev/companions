@@ -33,7 +33,7 @@ function mutter(me) {
 }
 
 export default {
-  label: 'Sleeps under its tail',
+  label: 'Tail nap',
   sleep: {
     async fallAsleep(g) {
       const me = g.me, p = me.pose, curl = me.design.body.variants?.curl;

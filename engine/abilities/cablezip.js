@@ -3,7 +3,7 @@
 // plug on its leading end. It hops onto the cable and rides it, up the arch and down the other side
 // faster and faster, little bits of data streaming off behind it and a progress pill over it
 // counting up to 100%. At the end it hops off onto the spot, the pill turns into a check, and the
-// cable whips back away from its start. (The arch is the rainbow's: rainbowProp in rainbowslide.js.)
+// cable whips back away from its start. (The arch is the rainbow's: rainbowProp in rainbowarch.js.)
 
 import { env, wait, animate, lerp, clamp, rand, pick, easeInOut } from '../core.js';
 import { spotPoint, spotScale, tripLength, setShape, pulse } from '../companion.js';
@@ -11,7 +11,7 @@ import { baseOf, hopTo } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { rainbowProp, lean } from './rainbowslide.js';
+import { rainbowProp, lean } from './rainbowarch.js';
 import { drawPill, popIn, unitOf } from './badge.js';
 import { blinkBusy, lightOn } from './usbparts.js';
 
@@ -100,7 +100,7 @@ async function zip(spot, g) {
 }
 
 export default {
-  label: 'Zips along a cable',
+  label: 'Cable ride',
   goes: (me, spot) => tripLength(me, spot) >= SHORT,
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);

@@ -20,7 +20,7 @@ export async function twistSkull(g, skull, ms = 320) {
 }
 
 export default {
-  label: 'Hops over bone by bone',
+  label: 'Bone parade',
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

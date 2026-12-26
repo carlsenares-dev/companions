@@ -2,6 +2,7 @@
   "id": "packet",
   "name": "Packet",
   "group": "Originals",
+  "kind": "data packet",
   "about": "Packet, a little data packet: one of Bit's family, a soft parcel of data with a colored header stripe across its top and a face. It zips along in quick little dashes, and for far trips it hops from window to window like a packet across the network, a dotted route behind it. Now and then it gets lost on the way and fades out, is sent again from where it started, and arrives with a little check: ACK. It pings a friend (a ring goes out, and a pong comes back with how many milliseconds it took), carries a message from one friend to another, and with Bit on screen it takes Bit along as its payload. Pests run into a little firewall or are dropped. It sleeps waiting in a queue. Its own looks: Priority, Encrypted, Parcel and Night.",
   "body": {
     "kind": "art",
@@ -36,6 +37,7 @@
     "eyes": { "style": "bead", "at": [[3, 4], [7, 4]], "color": "#183D31" },
     "arms": { "style": "none", "row": 6 },
     "legs": { "style": "none", "length": 0 },
+    "clothesRow": 8,
     "head": { "cols": [1, 10], "top": 0 },
     "side": {
       "art": [

@@ -18,7 +18,7 @@ import { upTall, hold, onAllFours } from './standtall.js';
 const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
 
 export default {
-  label: 'Stands up tall, and falls on it',
+  label: 'Body slam',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, toward = dir > 0 ? 'right' : 'left';
     let arms = null;

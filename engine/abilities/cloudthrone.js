@@ -19,7 +19,7 @@ const HIGH = 5;                         // how high it sits, its pixels, for a b
 const STROKE = [-1.05, -1.45];          // its arm's turn, hand at its beard and drawn down it (radians)
 
 export default {
-  label: 'Sits on a cloud throne',
+  label: 'Cloud throne',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), base = { x: me.x, y: me.y };
     setShape(me, 'normal', 'front');

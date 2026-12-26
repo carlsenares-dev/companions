@@ -118,7 +118,7 @@ const SIGN = [
 export const springSign = (me, x, y) => fx.emit({ kind: 'sprite', art: SIGN, x, y, vy: -5 * me.s, life: 1600, scale: Math.max(1, Math.round(me.s * 0.5)), wobble: true });
 
 export default {
-  label: 'Soaks in a hot spring',
+  label: 'Hot bath',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);                                            // up off an edge it sat on: it stands in the spring

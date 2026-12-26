@@ -84,7 +84,8 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 | File | What it does |
 |---|---|
-| `stage-link.js` | the editor's end: makes the frame, sends the designs, loads the frame again when it stops answering |
+| `stage-link.js` | the editor's end: sends the designs, and what is asked for |
+| `frame-link.js` | makes the frame, watches that it lives and loads it again when it stops answering; the same for the menu's big picture ([`SCENE.md`](SCENE.md)) |
 | `stage.html`, `stage.js`, `stage.css` | the frame, and its end of the messages |
 | `stage-lock.js` | the frame's first script: closes the functions the desktop app puts into its pages |
 | `stage-check.js` | the check of a design, used at both ends: one that somebody makes goes through `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)), one with the id of a companion that comes with the app has to be that one, unchanged, but for skins somebody made for it (`my-...`, as `worn()` in [`coloring.js`](coloring.js) gives them), which are checked by themselves, and animations somebody made for it: next section |
@@ -97,7 +98,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 - In a design somebody made from a drawing: `cleanDesign`, which knows `plays` as it knows everything else.
 - In one of ours, and in one made of a player skin: `stage-check.js` takes the animations out (`withoutPlays` in [`engine/lay-plays.js`](../engine/lay-plays.js): `plays`, the looks called `my-...-<n>` and the letters only those have). What is left has to be exactly the design as it comes with the app, or pass the check of player skins, as before: otherwise `changed` or `damaged`. Then `laidOver` puts them back, and takes only what `cleanDesign`'s own rules for animations let through (`cleanPlays`: known moments and fields, whole rows, few enough pictures and squares), with colors that are `#rrggbb` under letters that only pictures get, and something to see in every picture. If it has a word to say about any of them, all is refused: `plays`.
-- So nothing else gets in with an animation: any other field, move, look, letter or color is still there when the rest is compared, or is never read. What comes out is made anew from the app's own design and what was let through, not the object that came in.
+- So nothing else gets in with an animation: any other field, move, look, letter or color is still there when the rest is compared, or is never read. What comes out is made anew from the app's own design and what was let through, not the object that came in. The one field no file has, the skins of ours in which an animation rests (`notIn`), comes along only with keys of its own skins.
 
 ## Messages
 

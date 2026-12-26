@@ -53,6 +53,22 @@ test('whom it touched, and how that one took it', async t => {
   assert.equal(said.filter(l => l.kind === 'met').length, 1);
 });
 
+// (A snowman stands in the ball's list among the companions, as snowmen.js has it, and is none.)
+test('it bursts on a snowman: the log says so, and goes on with the next one', () => {
+  const said = [], met = new Set(), flies = { state: 'flying', let: 'dropped', x: 320, y: 990, r: 5, vx: 0, vy: 440, met };
+  let ball = flies, now = 0;
+  const reporter = createBallReporter({ ball: () => ball, unit: () => 3, send: line => said.push(line) }), frame = ms => reporter.frame(now += ms);
+  frame(0);
+  met.add({ x: 307, y: 1032, balls: [] });
+  frame(16);
+  ball = null;
+  frame(16); frame(2000);
+  assert.deepEqual(said.at(-1), { kind: 'ball', state: 'gone', was: 'flying', x: 320, y: 990, met: ['snowman'] });
+  ball = { state: 'lying', x: 500, y: 1018, r: 4, met: null };
+  frame(16);
+  assert.deepEqual([said.at(-1).state, said.length], ['lying', 3]);
+});
+
 test('let go standing still it drops and is put down where snow lies, and switched off in the hand it is gone', async t => {
   const { desk, states, last } = await logged(['bit']);
   t.after(() => desk.close());

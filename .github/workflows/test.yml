@@ -105,6 +105,8 @@ jobs:
         if: matrix.part == 'the app''s'
       - run: node tools/strings.mjs --check
         if: ${{ !cancelled() && matrix.part == 'the app''s' }}
+      - run: node tools/stills.mjs --check
+        if: ${{ !cancelled() && matrix.part == 'the app''s' }}
       # Which companions are drawn differently: information in the job's summary, not a failure. One that
       # can't be drawn is.
       - name: Compare every companion's drawings with the commit before
@@ -243,24 +245,52 @@ jobs:
           cache-on-failure: true
       - run: node desktop/scripts/stage.mjs
       - run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+      # (The made-up pages in the browser this machine has, with the app's own rules, which the step before compiled.)
+      - name: Places in web pages are on lines that can be seen
+        if: runner.os == 'macOS' && !cancelled()
+        run: node desktop/tests/lines/check.mjs --out "$RUNNER_TEMP/lines"
+      - name: Keep the pictures of a failed check
+        if: runner.os == 'macOS' && failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: places-in-pages
+          path: ${{ runner.temp }}/lines
+          if-no-files-found: ignore
+          retention-days: 3
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}
-      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows.)
-      - name: The settings menu, in Chrome and (macOS) WebKit
-        if: ${{ !cancelled() }}
-        run: node tools/check-menu.mjs
-      - name: Companions somebody made, in Chrome and (macOS) WebKit
-        if: ${{ !cancelled() }}
-        run: node tools/check-made-designs.mjs
-      # (These two are only in the app, no website has them: so each in the engine the app has there. In Chrome they
+      # (These three are only in the app, no website has them: so each in the engine the app has there. In Chrome they
       # take a Mac here fifteen minutes more.)
       - name: The live preview, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-stage.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: The menu's big picture, in the app's own engine
+        if: ${{ !cancelled() }}
+        run: node tools/check-scene.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
       - name: The pixel editor, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-editor.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+
+  # (Beside the desktop tests and not in them: together they are longer than a Mac here may take, and these need nothing built.)
+  menu:
+    name: The settings menu (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    strategy: *systems
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *node
+      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows. So each in its own:
+      # in both, the Mac here takes half an hour for it.)
+      - name: The settings menu, in the app's own engine
+        if: ${{ !cancelled() }}
+        run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: Companions somebody made, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
+        run: node tools/check-made-designs.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)
@@ -323,7 +353,7 @@ jobs:
   # Always, also when others failed or were left out: a job that was skipped would count as passed.
   all:
     name: All tests
-    needs: [changes, checks, idle, web, gallery, desktop-tests, app]
+    needs: [changes, checks, idle, web, gallery, desktop-tests, menu, app]
     if: always() && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

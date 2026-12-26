@@ -59,7 +59,7 @@ export async function leap(g, target, { s1 = g.me.s, high = 11, speed = 62 } = {
 }
 
 export default {
-  label: 'Leaps like a dolphin',
+  label: 'Dolphin jump',
   async hop(target, g, toScale) {
     const me = g.me, s = me.s, end = target();
     if (!end) return false;

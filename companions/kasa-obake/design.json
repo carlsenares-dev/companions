@@ -2,6 +2,7 @@
   "id": "kasa-obake",
   "name": "Kasa-obake",
   "group": "Mythology",
+  "kind": "umbrella ghost",
   "about": "The umbrella ghost of Japanese folklore, known from old pictures, playing cards and ghost stories: an old paper umbrella with one big eye, a long tongue and a single leg to hop on. It's a prankster that does no harm. It sneaks up behind a friend, licks them and springs open: \"BOO!\" It sleeps furled up in an umbrella stand.",
   "body": {
     "kind": "art",
@@ -75,6 +76,7 @@
         ".g.g."
       ]
     },
+    "clothesRow": 10,
     "head": { "cols": [5, 7], "top": 2 },
     "sized": {
       "15x11": {

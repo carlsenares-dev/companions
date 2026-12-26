@@ -8,7 +8,7 @@
 // It melts in pictures: 0 is all of it, the last of STAGES a little heap with what it wore: its hat, or the scarf of one that had none.
 //
 // Everything is squares, [column, row, color]: column 0 is its middle one, row -1 the lowest, which stands on the ground. Its own colors are `man` in snow.js.
-import { env, pick, chance } from '../core.js';
+import { env, density, pick, chance } from '../core.js';
 import { mixHex, blendHex } from '../color.js';
 import { SNOW_WEATHER } from './snow.js';
 import { keeps } from '../lost.js';
@@ -251,12 +251,12 @@ keeps(() => { lost++; });
 const NOTHING = { canvas: null, x: 0, y: 0, wide: 0, high: 0, good: () => true, again: () => NOTHING };
 export function pictureOf(squares, s, from = 0) {
   if (!squares.length) return NOTHING;
-  const dpr = globalThis.devicePixelRatio || 1, cs = squares.map(([c]) => c), rs = squares.map(([, r]) => r), left = Math.min(...cs) - 1, top = Math.min(...rs) - 1;
+  const dpr = density(), cs = squares.map(([c]) => c), rs = squares.map(([, r]) => r), left = Math.min(...cs) - 1, top = Math.min(...rs) - 1;
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), at = k => Math.round(k * s * dpr);
   canvas.width = at(Math.max(...cs) + 2 - left); canvas.height = at(Math.max(...rs) + 2 - top);
   for (const [c, r, color] of squares) { ctx.fillStyle = color; ctx.fillRect(at(c - left), at(r - top), at(c + 1 - left) - at(c - left), at(r + 1 - top) - at(r - top)); }
   const since = lost;
-  return { canvas, x: -at(-left) / dpr - 0.5 * s, y: -at(-top) / dpr - from * s, wide: canvas.width / dpr, high: canvas.height / dpr, good: () => since === lost && dpr === (globalThis.devicePixelRatio || 1), again: () => pictureOf(squares, s, from) };
+  return { canvas, x: -at(-left) / dpr - 0.5 * s, y: -at(-top) / dpr - from * s, wide: canvas.width / dpr, high: canvas.height / dpr, good: () => since === lost && dpr === density(), again: () => pictureOf(squares, s, from) };
 }
 // The last `most` pictures there were a need for: shelf(key, make) gives the one of that key, made anew when there is none or it can't be used any more.
 export function createShelf(most) {

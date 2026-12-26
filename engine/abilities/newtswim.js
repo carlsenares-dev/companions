@@ -12,7 +12,7 @@ const WAG = 0.5;                 // how far its tail beats (radians)
 const PITCH = 0.3;               // the most it noses up or down (radians)
 
 export default {
-  label: 'Swims through the air, tail and all',
+  label: 'Swims in air',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

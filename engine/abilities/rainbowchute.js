@@ -9,7 +9,7 @@ import { clamp, lerp, rand, pick, tick, wait, animate } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { rainbowProp, lean } from './rainbowslide.js';
+import { rainbowProp, lean } from './rainbowarch.js';
 import { maneOf } from './hornmagic.js';
 
 const GLINT = ['#FFFFFF', '#FFF6C8'];
@@ -22,7 +22,7 @@ const sparkles = (me, n, x = me.x, y = me.y) => {
 };
 
 export default {
-  label: 'Slides down a little rainbow',
+  label: 'Rainbow slide',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;

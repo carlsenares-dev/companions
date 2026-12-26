@@ -10,7 +10,7 @@
 // her outfit; the hinds are deer.js's and the light is her outfit's (moonlight.js).
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, rand, pick, wait, animate, easeOut } from '../core.js';
+import { env, density, clamp, lerp, rand, pick, wait, animate, easeOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
@@ -83,7 +83,7 @@ function drawChariot(c, x, y, now, back) {
 // place: pitched with the climb (a smooth turn of the whole drawing) and mirrored to face left.
 const canvases = { back: document.createElement('canvas'), front: document.createElement('canvas') };
 function place(c, now, back) {
-  const cv = canvases[back ? 'back' : 'front'], cx = cv.getContext('2d'), s = c.s, dpr = window.devicePixelRatio || 1;
+  const cv = canvases[back ? 'back' : 'front'], cx = cv.getContext('2d'), s = c.s, dpr = density();
   const w = (SPAN.r - SPAN.l) * s, h = (SPAN.b - SPAN.t) * s, ctx = env.ctx;
   cv.width = Math.ceil(w * dpr); cv.height = Math.ceil(h * dpr);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -138,7 +138,7 @@ function chariotProp(me, x, y, dir) {
 }
 
 export default {
-  label: 'Rides her chariot drawn by golden-horned deer',
+  label: 'Deer chariot',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

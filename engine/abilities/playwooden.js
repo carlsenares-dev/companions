@@ -13,7 +13,7 @@ import { dollsOf, score, PIP, SPOT, tallOf } from './dolls.js';
 import { sideForRow, knocked, allUp, allDown } from './nestopen.js';
 
 export default {
-  label: 'The small ones play while it looks away',
+  label: 'Secret games',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);

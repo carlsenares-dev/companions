@@ -70,7 +70,7 @@ export async function rise(g, ms = 650) {
 }
 
 export default {
-  label: 'Melts into a puddle',
+  label: 'Melts',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

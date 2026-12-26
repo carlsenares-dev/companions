@@ -11,7 +11,7 @@ import { spinTo } from './facespin.js';
 const FLAT = 1;                  // how far it settles (its squash, in steps)
 
 export default {
-  label: 'Naps on its sleepy side',
+  label: 'Sleepy side',
   sleep: {
     async fallAsleep(g) {
       const me = g.me;

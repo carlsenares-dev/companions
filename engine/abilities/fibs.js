@@ -185,7 +185,7 @@ async function alone(g) {
 }
 
 export default {
-  label: 'Tells a fib',
+  label: 'Tells lies',
   async idle(g) {
     const me = g.me;
     standHere(me);

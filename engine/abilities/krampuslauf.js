@@ -30,7 +30,7 @@ async function stamp(g, dir, k) {
 }
 
 export default {
-  label: 'The Krampuslauf',
+  label: 'Krampus run',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

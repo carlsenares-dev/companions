@@ -174,6 +174,8 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     // It is gone from the hand.
     drops(part) { if (open()) its.things = its.things.filter(thing => thing.part !== part); },
   });
+  // A point on the page that goes along with the heap: a movement keeps it from its first frame to its last, and the page can scroll meanwhile (scene.js).
+  const goesAlong = ({ heap }, { x, y, ...more }) => { const { x0, y: edge } = heap; return { ...more, get x() { return x + (heap.x0 - x0); }, get y() { return y + (heap.y - edge); } }; };
   // What building.js does with it. Each does nothing any more once it has ended.
   const siteOf = (man, site) => {
     const open = () => man.site === site, ballOf = i => site.rolling.find(one => one.i === i), full = i => ballsOf(man.look)[i];
@@ -184,10 +186,10 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
       // How large ball i will be, in page pixels: half of it.
       radius: i => full(i).across / 2 * man.s,
       // Where ball i is now, its middle, and how far it reaches to the side and up from there: { x, y, R, high }. Null when it isn't lying or carried about (any more).
-      ball(i) { const one = open() && ballOf(i); return one ? { x: one.x, y: one.y, R: one.across / 2 * man.s, high: one.tall / 2 * man.s } : null; },
+      ball(i) { const one = open() && ballOf(i); return one ? goesAlong(man, { x: one.x, y: one.y, R: one.across / 2 * man.s, high: one.tall / 2 * man.s }) : null; },
       // Where the middle of ball i belongs on the others, and the middle of a part of its dress (or of a piece of one).
-      spot(i) { const { top, tall, dc } = full(i); return { x: man.x + dc * man.s, y: man.y + (top + tall / 2) * man.s }; },
-      placeOf(part) { const { c, r } = around(partSquares(man.look, part)); return { x: man.x + c * man.s, y: man.y + (r + 0.5) * man.s }; },
+      spot(i) { const { top, tall, dc } = full(i); return goesAlong(man, { x: man.x + dc * man.s, y: man.y + (top + tall / 2) * man.s }); },
+      placeOf(part) { const { c, r } = around(partSquares(man.look, part)); return goesAlong(man, { x: man.x + c * man.s, y: man.y + (r + 0.5) * man.s }); },
       // Ball i lies at x and rolls from there to `to` with whoever pushes it: front() is where that one's front is.
       roll(i, x, to, front) { if (open()) begins(i, x, { from: x, to, front }); },
       // It is there.
@@ -231,7 +233,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
       // It is all there: the big one beside it sees it.
       done() { if (open()) greets(man); },
       // Where the hat is, for what twinkles on it.
-      hatAt: () => ({ x: man.x, y: man.y + (hatRow(man.look) - 2) * man.s }),
+      hatAt: () => goesAlong(man, { x: man.x, y: man.y + (hatRow(man.look) - 2) * man.s }),
     };
   };
   const groundFor = ({ heap, s }, { x, across, tall }) => heap.y - standsAt(heap, x, across / 4 * s) * field.S - tall / 2 * s;

@@ -12,8 +12,8 @@
 //! web engines' windows (Firefox, Thunderbird, old MSHTML views) not at all.
 //!
 //! Web pages (Chromium's: Chrome, Edge, Electron, CEF, WebView2) are told apart before any UI
-//! Automation call (`controls::Web`) and never read, unless the user switched that program's page
-//! on: then only while its window is the one in front, only its visible part, on change and at
+//! Automation call (`controls::Web`) and read until the user switches that program's page off:
+//! only while its window is the one in front, only its visible part, on change and at
 //! most once a second, never while it scrolls (`page.rs`, `spots::page_step`). Its spots are kept
 //! apart (`Found::pages`), so they are gone from the very next snapshot when the window goes
 //! behind another or the page is switched off; no call goes into the page from then on.
@@ -26,7 +26,7 @@
 //! - `uia.rs`: the automation object, elements as cached, visible lines, programs.
 //! - `controls.rs`: what each control is for the shared rules (`spots::window_spots`: fields and
 //!   every other free edge); a browser's own controls; web content.
-//! - `page.rs`: a web page's visible part, when switched on.
+//! - `page.rs`: a web page's visible part, while it is on.
 //! - `icons.rs`: desktop icons. `taskbar.rs`: the taskbar's search box.
 //! - `exe_icon.rs`: a program's own icon, for the settings window's list of apps.
 //! - `start_menu.rs`: the installed apps and their icons, for the settings window. (Nothing of the finder's.)
@@ -37,6 +37,8 @@
 mod controls;
 mod exe_icon;
 mod icons;
+#[cfg(test)]
+mod live;
 mod page;
 mod start_menu;
 mod taskbar;
@@ -56,9 +58,11 @@ use ::windows::Win32::UI::Accessibility::{
     UIA_TextPatternId,
 };
 
+use super::covered::Cover;
+use super::long::Cut;
 use super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, AppsControl, Cadence, Find,
-    Measure, PageStep, Part, Scroll, SpotRules,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
+    Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
@@ -84,6 +88,8 @@ const SLOW: Duration = Duration::from_millis(250);
 /// A window is looked at a second time this soon after its first look: a window that just
 /// opened may still be building what it shows.
 const SETTLE: Duration = Duration::from_secs(1);
+/// How long a wake-up asks a page what lies over its lines.
+const ASKING: Duration = Duration::from_millis(40);
 /// Windows behind the foreground one that are looked into (those showing the most; two
 /// monitors often show four or five).
 const BACK_WINDOWS: usize = 5;
@@ -369,6 +375,9 @@ struct Seen {
 struct Page {
     /// The page's document, found once and kept while it answers.
     doc: Option<IUIAutomationElement>,
+    /// Which of its parts hold a great many, as its reads found out.
+    sizes: page::Sizes,
+    cut: Cut,
     /// Looks for the document that found none in a row, and when to look again.
     misses: u32,
     find_at: Option<Instant>,
@@ -377,16 +386,40 @@ struct Page {
     read: Option<Instant>,
     changed: bool,
     scroll: Scroll,
+    /// What moved is read whatever it costs; other changes in it so often (`READS`).
+    jumped: bool,
+    reads_left: Allowance,
     /// The spots of the last read, where the window was then (a browser's own among them); None
     /// while there is none to show (not found yet, scrolling, failed): the window's own then.
     at: Rect,
     spots: Option<Vec<Spot>>,
+    /// Its elements then for the rules, what lies over their lines, and whether a place stays only for whoever is on it.
+    parts: Vec<Part>,
+    cover: Cover,
+    keeps: bool,
     /// For the log: the last read's elements and whether it was cut short; reads and calls since
     /// the last log line.
     elements: usize,
     capped: bool,
     reads: u32,
     calls: u32,
+}
+
+/// The places of a window's page as it was read, with the browser's own controls if it is one. `bodies`: where companions
+/// are; the place one of them is on doesn't go at once (`Cover::keep`).
+fn page_places(seen: &mut Seen, w: &AppWindow, size: f64, parts: AppParts, bodies: &[Rect]) {
+    let find = Find { fields: parts.controls, edges: parts.edges, by_hand: true };
+    let measure = Measure { unit: unit_of(&w.bounds) / DEFAULT_SIZE, size };
+    // A browser's own controls from its last look, where the window is now.
+    let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
+    let own: Vec<Part> = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
+    let Some(page) = seen.page.as_mut() else { return };
+    // The same ids as the window's own spots (a browser's address bar keeps its id, so a companion standing there stays
+    // when the page comes and goes).
+    let mut spots = window_spots(&join_page(&own, &page.parts, 0), &w.bounds, measure, (&seen.app.exe, &seen.app.name), find);
+    let was = page.spots.take().unwrap_or_default();
+    page.keeps = page.cover.keep(&page.parts, &was, &mut spots, bodies, Instant::now());
+    page.spots = Some(spots);
 }
 
 /// The window's program was switched off: forget what it had (the text patterns and its page
@@ -430,6 +463,8 @@ struct Stats {
     page_reads: u32,
     page_calls: u32,
     page_uia: Duration,
+    /// The longest single call of its reads.
+    page_longest: Duration,
 }
 
 fn run(shared: Arc<Shared>, parts: AppParts, control: AppsControl, changed: Box<dyn Fn() + Send>) {
@@ -510,8 +545,7 @@ impl Looker {
             let (snapshot, nudged, scrolled) = {
                 let mut st = shared.lock();
                 if !st.stop && !st.woken && (st.nudged.is_empty() || self.off) {
-                    let tick = if self.off { TICK_OFF } else { TICK };
-                    st = shared.wake.wait_timeout(st, tick).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
+                    st = shared.wake.wait_timeout(st, self.tick()).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
                 }
                 if st.stop {
                     return;
@@ -552,6 +586,19 @@ impl Looker {
                 }
             }
             self.log_stats();
+        }
+    }
+
+    /// How long it waits for something to happen before the next wake-up. (A page that is asked what is at a point has the
+    /// answer with the next one: `covered`.)
+    fn tick(&self) -> Duration {
+        let asking = || self.control.pace().factor() == 1 && self.seen.values().any(|s| s.page.as_ref().is_some_and(|p| p.cover.asking()));
+        if self.off {
+            TICK_OFF
+        } else if asking() {
+            Duration::ZERO
+        } else {
+            TICK
         }
     }
 
@@ -704,6 +751,7 @@ impl Looker {
             page.changed |= nudge.changed || nudge.scrolled;
             if nudge.scrolled {
                 page.scroll.heard(now, cadence.page_quiet);
+                page.jumped = true;
                 if page.scroll.moving(now, cadence.page_quiet) == Some(true) {
                     page.spots = None;
                 }
@@ -742,24 +790,64 @@ impl Looker {
         let page = seen.page.get_or_insert_with(Page::default);
         // A window that changed size has none of its spots shown (`placed`): read it again soon.
         if page.spots.is_some() && (page.at.width() != w.bounds.width() || page.at.height() != w.bounds.height()) {
-            page.changed = true;
+            (page.changed, page.jumped) = (true, true);
         }
         // While the document isn't there yet, look for it again when due, more rarely each time.
         let retry = page.doc.is_none() && page.find_at.is_some_and(|t| now >= t);
-        let since = |t: Option<Instant>| t.map(|t| now.saturating_duration_since(t));
-        match page_step(true, since(page.read), page.changed || retry, page.scroll.moving(now, cadence.page_quiet), cadence) {
+        let since = page.read.map(|t| now.saturating_duration_since(t));
+        let may = page.jumped || page.reads_left.left(READS, self.control.pace().factor(), now);
+        match page_step(true, since, (page.changed && may) || retry, page.scroll.moving(now, cadence.page_quiet), cadence) {
             PageStep::Off | PageStep::Keep => {}
-            PageStep::Scrolling => page.spots = None,
-            PageStep::Read => self.read_page(w, now, cadence),
+            PageStep::Scrolling => {
+                page.spots = None;
+                page.cover.scrolled();
+            }
+            PageStep::Read => {
+                if since.is_some_and(|d| d < cadence.page_poll) && !page.jumped && !retry {
+                    page.reads_left.spend();
+                }
+                page.jumped = false;
+                self.read_page(w, now, cadence);
+            }
         }
+        self.uncover(w);
+    }
+
+    /// Asks what lies over the lines of the page's places (`covered`): a few points each pass, first where somebody is.
+    unsafe fn uncover(&mut self, w: &AppWindow) {
+        let (parts, size) = (self.parts, self.size);
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        let Some(page) = seen.page.as_mut().filter(|p| p.at == w.bounds && !p.parts.is_empty()) else { return };
+        let Some(spots) = &page.spots else { return };
+        let (started, bodies) = (Instant::now(), self.control.bodies());
+        let known: HashMap<u64, usize> = page.parts.iter().enumerate().map(|(i, p)| (p.id, i)).collect();
+        page.cover.slower = self.control.pace().factor();
+        let (mut changed, mut failed) = (false, false);
+        while started.elapsed() < ASKING {
+            let unit = unit_of(&w.bounds) / DEFAULT_SIZE;
+            let Some(point) = page.cover.next(&page.parts, spots, &bodies, unit, Instant::now()) else { break };
+            let answer = page::at(&self.uia, &known, point.x, point.y);
+            failed = answer.is_err();
+            changed |= page.cover.hear(&page.parts, &bodies, answer.unwrap_or(None), Instant::now());
+            page.calls = page.calls.saturating_add(1);
+            if failed {
+                break;
+            }
+        }
+        page.changed |= std::mem::take(&mut page.cover.stirred);
+        if changed {
+            page.cover.mark(&mut page.parts);
+        }
+        if changed || page.keeps {
+            page_places(seen, w, size, parts, &bodies);
+        }
+        self.count(started.elapsed(), failed);
     }
 
     /// Reads the window's page: its document (found once), then its visible part, into spots
     /// with the browser's own controls if it is one.
     unsafe fn read_page(&mut self, w: &AppWindow, now: Instant, cadence: &Cadence) {
         let t0 = Instant::now();
-        let find = Find { fields: self.parts.controls, edges: self.parts.edges, by_hand: true };
-        let measure = Measure { unit: unit_of(&w.bounds) / DEFAULT_SIZE, size: self.size };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
         let Some(page) = seen.page.as_mut() else { return };
         page.read = Some(now);
@@ -783,18 +871,22 @@ impl Looker {
             }
         }
         if let Some(doc) = page.doc.clone() {
-            match page::read(&self.uia, &doc, &w.bounds) {
+            match page::read(&self.uia, &doc, &w.bounds, &mut page.sizes) {
                 Ok(Some(read)) => {
                     calls += read.calls;
-                    // A browser's own controls from its last look, where the window is now.
-                    let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
-                    let own: Vec<Part> = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
-                    let parts = join_page(&own, &controls::parts(&read.els), 0);
-                    // The same ids as the window's own spots (a browser's address bar keeps its
-                    // id, so a companion standing there stays when the page comes and goes).
-                    page.spots = Some(window_spots(&parts, &w.bounds, measure, (&seen.app.exe, &seen.app.name), find));
+                    self.stats.page_longest = self.stats.page_longest.max(read.longest);
+                    if read.pointed {
+                        page.cover.interrupted();
+                    }
+                    page.changed |= page.cut.again(read.late);
+                    let was = std::mem::replace(&mut page.parts, controls::parts(&read.els, unit_of(&w.bounds) / DEFAULT_SIZE));
+                    let same = |(a, b): (&Part, &Part)| a.id == b.id && a.rect == b.rect;
+                    let changed = was.len() != page.parts.len() || !was.iter().zip(&page.parts).all(same);
+                    page.cover.read(&page.parts, changed);
+                    page.cover.mark(&mut page.parts);
                     page.at = w.bounds;
                     (page.elements, page.capped) = (read.els.len(), read.capped);
+                    page_places(seen, w, self.size, self.parts, &self.control.bodies());
                 }
                 // Not showing (another tab in front, the page being replaced) or gone: look for
                 // it again in a second.
@@ -806,7 +898,9 @@ impl Looker {
                 }
             }
         }
-        page.calls = page.calls.saturating_add(calls);
+        if let Some(page) = seen.page.as_mut() {
+            page.calls = page.calls.saturating_add(calls);
+        }
         seen.calls = seen.calls.saturating_add(1);
         if failed {
             strike(seen);
@@ -832,7 +926,7 @@ impl Looker {
             }
         } else {
             let web = controls::web_class(&w.class).max(controls::web_inside(hwnd(w.id)));
-            let web = web.or_else(|| controls::runs_webview(w.pid).then_some(Web::Chromium));
+            let web = web.or_else(|| controls::runs_webview(app_pid(w)).then_some(Web::Chromium));
             if let Some(web) = web {
                 self.web_found(w.id, web);
                 return;
@@ -893,7 +987,7 @@ impl Looker {
         // Fields, and every other free edge, but not in a browser: its page isn't read here, so
         // what lies under its toolbar is unknown (with its page read, `read_page` finds them).
         let find = Find { fields: parts.controls, edges: parts.edges && !browser, by_hand: true };
-        let own = controls::parts(&els);
+        let own = controls::parts(&els, measure.unit);
         seen.controls = if find.fields || find.edges { window_spots(&own, &w.bounds, measure, (&seen.app.exe, &seen.app.name), find) } else { Vec::new() };
         if browser {
             seen.browser = true;
@@ -1054,6 +1148,7 @@ impl Looker {
             "slowest_ms": ms(self.stats.slowest), "desktop": self.desktop.len(), "taskbars": self.taskbars.len(),
             "out_of_reach": self.out_of_reach, "skipped": self.stats.skipped,
             "page_reads": self.stats.page_reads, "page_calls": self.stats.page_calls, "page_ms": ms(self.stats.page_uia),
+            "page_longest_ms": ms(self.stats.page_longest),
             "windows": windows,
         });
         *STATS.lock().unwrap_or_else(|e| e.into_inner()) = Some(entry);
@@ -1123,7 +1218,7 @@ fn unit_at(x: i32, y: i32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::system::SpotKind;
+    use crate::system::{Hold, SpotKind};
 
     fn spot(id: &str, y: i32, app: &str) -> Spot {
         Spot {
@@ -1138,6 +1233,7 @@ mod tests {
             line: None,
             stand_only: false,
             by_hand: false,
+            hold: Hold::No,
             weight: 1.0,
             app: app.into(),
             app_name: "A".into(),
@@ -1154,7 +1250,7 @@ mod tests {
     }
 
     #[test]
-    fn a_page_shows_only_while_switched_on_and_its_window_is_in_front() {
+    fn a_page_shows_only_while_it_is_on_and_its_window_is_in_front() {
         let win = |id: u64, z: u32, left: i32| AppWindow { id, pid: id as u32, owner: "x.exe".into(), class: String::new(), bounds: Rect::new(left, 0, left + 800, 600), z };
         // Chrome (window 1): its address bar alone, or with its page read the address bar and a
         // picture on the page. Discord (window 2): only its page.
@@ -1169,9 +1265,9 @@ mod tests {
         // Discord moved since it was read: its spots move with it.
         let snapshot = Snapshot { windows: vec![win(2, 2, 100), win(1, 1, 0)], ..Snapshot::default() };
         let ids = |front: Option<u64>, rules: &SpotRules| placed(&found, &snapshot, front, rules).into_iter().map(|s| (s.id, s.x1)).collect::<Vec<_>>();
-        let on = SpotRules::default().with_pages(["discord.exe", "chrome.exe"]);
+        let (on, off) = (SpotRules::default(), SpotRules::default().with_pages_off(["discord.exe", "chrome.exe"]));
         // Pages off: Chrome's address bar only, whatever is in front.
-        assert_eq!(ids(Some(2), &SpotRules::default()), [("field1".to_string(), 10)]);
+        assert_eq!(ids(Some(2), &off), [("field1".to_string(), 10)]);
         // Discord in front, its page on: its page's spots (moved with it), Chrome's own.
         assert_eq!(ids(Some(2), &on), [("fieldc".to_string(), 110), ("field1".to_string(), 10)]);
         // Chrome in front: its spots with its page, in place of its own (its address bar's the
