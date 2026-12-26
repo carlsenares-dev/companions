@@ -23,10 +23,14 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
   const control = key => (key ? [...container.querySelectorAll(`[data-focus="${CSS.escape(key)}"]`)].find(node => !leaveOut(node) && isSeen(node)) ?? null : null);
   // Nothing on the page has it.
   const isFree = () => [null, document.body, container.getRootNode().host].includes(document.activeElement);
-  const keyOf = node => node?.closest?.('[data-focus]')?.dataset.focus;
+  const inside = (node, selector) => {
+    const found = node?.closest?.(selector);
+    return container.contains(found) ? found : null;
+  };
+  const keyOf = node => inside(node, '[data-focus]')?.dataset.focus;
 
   function before() {
-    const now = focused(), at = leaveOut(now) ? null : now, key = keyOf(at), opener = at?.closest?.('.pop')?.dataset.opener ?? at?.closest?.('[data-else]')?.dataset.else;
+    const now = focused(), at = leaveOut(now) ? null : now, key = keyOf(at), opener = inside(at, '.pop')?.dataset.opener ?? inside(at, '[data-else]')?.dataset.else;
     const caret = at?.matches?.('input[type="text"]') ? [at.selectionStart, at.selectionEnd] : null;
     const had = container.contains(at) || (gone && isFree());
     return () => {

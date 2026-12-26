@@ -6,7 +6,7 @@
 import { language } from '../../engine/i18n.js';
 import { createAround } from '../around.js';
 import { companionName } from '../content.js';
-import { drawIcons, nextIn } from '../dom.js';
+import { drawIcons } from '../dom.js';
 import { createFocus, scrolls } from '../focus.js';
 import { whenLost } from '../lost.js';
 import { addStyles } from '../styles.js';
@@ -15,18 +15,20 @@ import { applyTheme, readLook } from '../theme.js';
 import { createUndo } from '../undo.js';
 import { createChanges } from './changes.js';
 import { css } from './css/index.js';
+import { wear } from './css/look.js';
+import { calm } from './everybody.js';
 import { hasOf } from './has.js';
 import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
 import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
+import { along, edges as fade, reveal } from './lists.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
 import { createPicture } from './picture.js';
-import { stop as stopMoving } from './pics.js';
 import { createPlace } from './place.js';
 import { side } from './side.js';
-import { attempt, draw, h, kept } from './tree.js';
+import { attempt, draw, h, kept, remove } from './tree.js';
 import { add } from './pages/add.js';
 import { clicks } from './pages/clicks.js';
 import { everyone as everyonePage } from './pages/everyone.js';
@@ -179,7 +181,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     get lives() { return picture.lives; },   // whether a move can be shown in it now
     snow(on) { picture.snow(on); },
 
-    along,
+    along: event => along(event, isNarrow),
   };
   Object.assign(does, createChanges({ runtime, around, everyone, history, say, redraw: queue }));
 
@@ -200,7 +202,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   // Another page comes: what belonged to the last one is over.
   function leaving() {
     around.maker?.leave();
-    stopPlaying(); stopMoving(); clearTimeout(tryAt);
+    stopPlaying(); calm(container); clearTimeout(tryAt);
     undo.clear();
     around.wentOn();
   }
@@ -280,7 +282,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   // ---------- an editor ----------
   // It stands over the side bar and the page, which stay as they are, with their scrolling, and are drawn again when it goes.
   function opened(node) {
-    stopPlaying(); stopMoving(); clearTimeout(tryAt);
+    stopPlaying(); calm(container); clearTimeout(tryAt);
     Object.assign(place, { pop: null, trying: null });
     editor = node;
     applyTheme(editor, { ...look, colors: 'neutral' });      // (it brings today's colors, in the same light)
@@ -365,7 +367,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const next = readLook(runtime);
     if (isSame(look, next)) return;
     look = next;
-    for (const node of [container, themeRoot]) if (node) { node.classList.add('companions-look'); Object.assign(node.dataset, { theme: look.theme, color: look.color, density: look.density }); }
+    for (const node of [container, themeRoot]) if (node) wear(node, look);
     if (editor) applyTheme(editor, { ...look, colors: 'neutral' });
     picture?.dress();
   }
@@ -389,20 +391,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     node.style.left = `${Math.max(EDGE, Math.min(left, base.width - node.offsetWidth - EDGE))}px`;
     node.style.top = `${below + node.offsetHeight > base.height - EDGE && above > 4 ? above : Math.max(EDGE, Math.min(below, base.height - node.offsetHeight - EDGE))}px`;
   }
-  // What goes on beyond the edge of a list fades out there (css/frame.js).
-  function edges() {
-    for (const part of tree.querySelectorAll('.scroll, .them')) {
-      part.toggleAttribute('data-above', part.scrollTop > 2);
-      part.toggleAttribute('data-below', part.scrollHeight - part.clientHeight - part.scrollTop > 2);
-    }
-  }
-  // Brings something into view in the list it's in, and moves nothing else: the menu can be part of a page that scrolls, too.
-  function reveal(node) {
-    const box = node.closest('.scroll, .them');
-    if (!box) return;
-    const at = node.getBoundingClientRect(), its = box.getBoundingClientRect();
-    if (at.top < its.top + EDGE) box.scrollTop += at.top - its.top - EDGE; else if (at.bottom > its.bottom - EDGE) box.scrollTop += Math.min(at.bottom - its.bottom + EDGE, at.top - its.top - EDGE);
-  }
+  const edges = () => fade(tree.querySelectorAll('.scroll, .them'));
 
   // ---------- a few words ----------
   let told = null, toldAt = 0;
@@ -455,22 +444,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const items = [...list.querySelectorAll('button')], at = items.indexOf(event.target), to = { ArrowDown: at + 1, ArrowUp: at - 1 + items.length, Home: 0, End: items.length - 1 }[event.key];
     if (to !== undefined) { event.preventDefault(); items[to % items.length].focus(); }
   });
-  // The arrow keys along the side bar, along tabs and along choices beside each other (parts.js: beside), with Home and End. In the side
-  // bar and at the tabs what is reached opens; in a narrow window the side bar is a page, and there only Enter opens.
-  function along(event) {
-    const list = event.currentTarget, isSide = list.matches('nav'), isTabs = list.matches('[role="tablist"]'), from = event.target.closest('button');
-    const items = [...list.querySelectorAll(isSide ? '[data-item]' : isTabs ? '[role="tab"]' : 'button')].filter(node => node.getClientRects().length);
-    if (!items.includes(from) || event.metaKey || event.ctrlKey || event.altKey) return;
-    let { key } = event;
-    if (!(isSide ? ['ArrowUp', 'ArrowDown', 'Home', 'End'] : isTabs ? ['ArrowLeft', 'ArrowRight', 'Home', 'End'] : ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']).includes(key)) return;
-    if (getComputedStyle(list).direction === 'rtl') key = { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[key] ?? key;
-    event.preventDefault();
-    const next = nextIn(items, from, key, { grid: !isSide && !isTabs });
-    if (!next) return;
-    next.focus({ preventScroll: true });
-    reveal(next);
-    if (isTabs || (isSide && !isNarrow)) next.click();
-  }
   // A key that is meant for the page: while the menu is what somebody works in, but not in a text field or in an editor.
   function isForPage(event) {
     const at = event.composedPath()[0];
@@ -511,7 +484,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     around.destroy();
     isGone = true;
     clearTimeout(tryAt); clearTimeout(toldAt);
-    stopMoving();
+    calm(container);
     for (const end of off) end();
     offDrops?.();
     ends.abort();
@@ -520,7 +493,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     sizes.disconnect();
     removeStyles();
     drawIcons(null);
-    container.remove();
+    remove(container);
   }
 
   const removeStyles = addStyles(root, css, { nonce });

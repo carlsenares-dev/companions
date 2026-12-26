@@ -6,7 +6,7 @@ import { cast } from '../engine/companion.js';
 import { clamp } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { SHOWER_AGO, WEATHER_KINDS, WEATHER_OFTEN, WEATHER_PILES, helpingsOf, oneMore } from '../engine/weather-options.js';
-import { SNOW_TIMES } from '../engine/weather/snow-times.js';
+import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowsUntil, snowToStop } from '../engine/weather/showers.js';
 import { report } from './clock.js';
 
@@ -16,7 +16,7 @@ const HINTED = 'weather.hinted';             // whether a person has thrown a sn
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');
 const isWeather = kind => kind !== 'off' && WEATHER_KINDS.includes(kind);
-const { heaps: clearsIn } = SNOW_TIMES.clearing;
+const { heaps: clearsIn } = SNOW_WEATHER.clearing;
 function timesOf(value) {
   const [, start, end] = /^(\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?$/.exec(String(value ?? '')) ?? [];
   const started = Number(start ?? 0), ended = Number(end ?? 0);

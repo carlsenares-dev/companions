@@ -6,9 +6,9 @@
 //
 // Now and then one is a big snowfall (`heavy`): more comes down, faster, with gusts of wind. What lies there gets as high as after any other, only sooner.
 import { clamp, hash } from '../core.js';
-import { SNOW_TIMES } from './snow-times.js';
+import { SNOW_WEATHER } from './snow.js';
 
-const { id: kind, showers: { slot: SLOT, latest, shortest, longest, share, asked, wind: gust, heavy, builds, gusts } } = SNOW_TIMES;
+const { id: kind, showers: { slot: SLOT, latest, shortest, longest, share, asked, wind: gust, heavy, builds, gusts } } = SNOW_WEATHER;
 
 const number = (of, which) => hash(of, 77, which);
 const slotAt = t => Math.floor(t / SLOT);
@@ -88,8 +88,8 @@ export function snowedBetween(from, to, often, started, ended = 0) {
 
 // Whether there is snow to stop, and when that answer can change. A menu can know what may lie even without a field to look at.
 export function snowToStop({ kind, often, started, ended }, now) {
-  if (kind !== SNOW_TIMES.id) return { canStop: false, changesAt: null };
-  const { lies, melts } = SNOW_TIMES.melting, lasts = lies + melts;
+  if (kind !== SNOW_WEATHER.id) return { canStop: false, changesAt: null };
+  const { lies, melts } = SNOW_WEATHER.melting, lasts = lies + melts;
   const until = snowsUntil(now, often, started, ended);
   if (until > now) return { canStop: true, changesAt: until + lasts };
   const { last } = snowedBetween(now - lasts, now, often, started, ended);

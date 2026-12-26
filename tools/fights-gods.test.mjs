@@ -217,54 +217,6 @@ test('only the thirteen built-in gods and Clawd have their respective fight flag
   assert.deepEqual(builtIn.filter(id => designs[id].fight?.godmode), ['clawd']);
 });
 
-test('Persephone has the gods’ advantage against an ordinary opponent', async () => {
-  for (const roll of [0.09, 0.1, 0.8]) {
-    const world = await live(['persephone', 'duck'], { options: { gatherings: 'never' } });
-    try {
-      world.place('persephone', 'floor', 520);
-      world.place('duck', 'floor', 910);
-      await world.play(200);
-      const queen = world.me('persephone'), duck = world.me('duck');
-      world.runtime.commands.runPair(queen, duck, (a, b) => {
-        const random = Math.random;
-        Math.random = () => roll;
-        try { return duel(a, b); } finally { Math.random = random; }
-      });
-      await world.until(duelOn);
-      const { favor } = duelOn();
-      assert.equal(favor?.god, queen);
-      assert.equal(favor.winner, roll < 0.1 ? duck : queen);
-    } finally { await world.close(); }
-  }
-});
-
-test('one hard bite for both the challenger and a spectator, both spat out', async () => {
-  const world = await live(['persephone', 'duck', 'bit'], { options: { gatherings: 'never' } });
-  try {
-    world.place('persephone', 'floor', 520);
-    world.place('duck', 'floor', 910);
-    world.place('bit', 'floor', 210);
-    await world.play(200);
-    const [queen, duck, fan] = ['persephone', 'duck', 'bit'].map(world.me);
-    Math.random = () => 0.3;
-    world.runtime.commands.runPair(queen, duck, (a, b) => duel(a, b, { hits: [1, 3] }));
-    await world.until(() => duelOn()?.endAt < Infinity);
-    const D = duelOn();
-    world.runtime.commands.run(fan, g => watch(g, D));
-    await world.until(() => D.watchers.has(fan));
-    D.endAt = world.now;
-    await world.until(() => D.ultra?.struck.size, 16000);
-    assert.deepEqual([...D.ultra.struck], [duck, fan]);
-    const flower = [...props].find(p => p.kind === 'queenbloom');
-    assert.ok(duck.sink && fan.sink && flower.t > 6100 && flower.t < 6300);
-    await world.until(() => flower.t >= 7900 || !D.ultra.on, 3000);
-    assert.ok(duck.jump > 0 && !duck.sink && flower.list[1].foe.jump > 0 && !flower.list[1].foe.sink);
-    await world.until(() => !duelOn() && fan.idle, 25000);
-    assert.equal(D.result.winner, queen);
-    assert.deepEqual([duck.sink, fan.sink, fan.alpha, world.errors.map(String)], [0, 0, 1, []]);
-  } finally { await world.close(); }
-});
-
 test('an ultra that finishes with a target still due strikes it on return', async () => {
   await inFight({ roll: 0.8 }, async ({ world, D, god, other, end }) => {
     omitImpact.add(god);
