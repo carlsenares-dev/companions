@@ -1,5 +1,5 @@
 // Runs inside menu.html (tools/check-menu.mjs): choosing which parts of a companion take the picked color, on its page
-// (ui/recolor.js), with the mouse, by touch and with the keyboard. In the new menu, and with --menu old in the one before.
+// (ui/recolor.js), with the mouse, by touch and with the keyboard. In today's menu, and with --menu new in the new one.
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
 const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');

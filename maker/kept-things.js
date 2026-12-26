@@ -74,9 +74,8 @@
 //   isFree(id)                  nothing has this id and nothing had it
 //   isThere(id)                 something is kept with this id, also when this version can't read it
 //   add, change                 promises for the thing as it's kept then (nothing: just as it was given)
-//   remove, restore             promises; the first is for the number of the deletion, for the second one. removeForGood(companion, id, thing):
-//                               when a place can be without room for what it deletes. Only that very thing goes: with another one
-//                               there by then, it rejects with "changed". All of these reject as a host does (the codes:
+//   remove, restore             promises; the first is for the number of the deletion, for the second one. removeForGood: when a
+//                               place can be without room for what it deletes. All of these reject as a host does (the codes:
 //                               runtime/README.md); with `refused` the error has words of its own
 //   revOf(companion, id)        the number of its last change or deletion
 //   on(fn)                      fn(companion) hears whose things have changed
@@ -269,14 +268,9 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       if (!now) return refuse('gone');
       // (It goes because another one takes its place. It can have changed since that was asked for, so that this one can't any more.)
       if (its && (taker.no = kind.refuses(id, its.thing, now.thing))) return taker.no;
-      if (forGood.has(key) && !same(now.thing, forGood.get(key))) return refuse('changed');
       let rev;
       if (forGood.has(key) && place.removeForGood) {
-        try { await place.removeForGood(id, one, now.thing); } catch (error) {
-          if (codeOf(error) === 'changed') return refuse('changed');
-          console.error(error);
-          if (place.get(id, one)) return refuse('not-deleted');
-        }
+        try { await place.removeForGood(id, one); } catch (error) { console.error(error); if (place.get(id, one)) return refuse('not-deleted'); }
         removed.delete(key);
         return { id: draft };
       }
@@ -305,7 +299,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       if (isUnread()) return say('not-shown', 'made.bin.no.not-shown');
       if (!now()) return refuse('gone');                       // (deleted again already)
       removed.delete(key);
-      return { id: draft, ...await kind.afterRestore?.(id, now().thing, one) };
+      return { id: draft };
     }),
     learn(draft, { for: id, id: one }) {
       const had = targets.get(draft);
@@ -478,15 +472,12 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     if (gone.id) swaps.delete(keyOf(id, one));
     return gone;
   });
-  // (The same way, but for the last step. What was unfinished of it is among the deleted ones all the same.) was: what there was of it when somebody
-  // was asked (asItIs), without it what there is now. With anything else there by now, or by the time it's written, nothing is deleted: "changed".
-  const forGood = new Map();                                   // a thing that is being deleted for good -> what it is
-  const removeForGood = answering(async (id, one, was) => {
+  // (The same way, but for the last step. What was unfinished of it is among the deleted ones all the same.)
+  const forGood = new Set();
+  const removeForGood = answering(async (id, one) => {
     await ready;
-    const key = keyOf(id, one), now = asItIs(id, one);
-    if (!now?.thing) return refuse('gone');
-    if (was && !same(now, was)) return refuse('changed');
-    forGood.set(key, now.thing);
+    const key = keyOf(id, one);
+    forGood.add(key);
     try { return await takeAway(id, one); } finally { forGood.delete(key); swaps.delete(key); }
   });
   const restore = answering(async (id, one, rev) => {
@@ -602,13 +593,6 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     return its;
   }
 
-  // What there is of one now, the thing and what is unfinished of it, with their names, or null when it isn't here: for whoever has to know later
-  // whether it's still just that.
-  function asItIs(id, one) {
-    const thing = get(id, one)?.thing ?? null, its = unfinishedOf(id).get(one);
-    return thing || its ? { thing, unfinished: its ? { name: its.name, source: its.source } : null } : null;
-  }
-
   // The companions that have something in their list (list: a kind's, whose parts are lists, or one thing or null): what is kept, what is only
   // begun, and what is chosen and isn't here. isChosen(companion): whether something is chosen that somebody made. In no order.
   const whose = (list, isChosen) => [...new Set([...places.flatMap(place => place.whose()), ...work.all().map(({ id }) => targets.get(id)?.for), ...Object.keys(all).filter(isChosen)])]
@@ -646,7 +630,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
 
   return {
     ready, placeOf, get, answering, refuse, notChosen, choices,
-    open, keep, use, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished: () => drafts.unfinished(), unsent, nameOf, unfinishedOf, asItIs,
+    open, keep, use, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished: () => drafts.unfinished(), unsent, nameOf, unfinishedOf,
     whose, canSave, saveFile,
     // Sends all that isn't kept yet now, as in maker/drafts.js (whose own flush does it too).
     flush: async options => { await work.flush(options); return unsent(); },

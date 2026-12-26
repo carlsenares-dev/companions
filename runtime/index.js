@@ -23,7 +23,6 @@ import { applySettings, goBy, isOwnSkin, settingsOf, wornOf } from '../engine/se
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
-import { playsFor } from '../engine/plays-here.js';
 import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
 
 import { clockNow } from '../engine/clock.js';
@@ -1289,7 +1288,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // It goes by other settings than before.
     function goesBy(me, wasStill) {
       ownFiles.chosen(me.design.id);
-      playsFor(me.design)?.settingsChanged?.(me);
       // Still (activity.js) applies at once: it stops where it is (an evil spell ends with it); back
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
       if (keepsStill(me) !== wasStill && cast.includes(me) && !showMe.of(me)) {
@@ -1327,10 +1325,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
       if (typeof next.events === 'object' && next.events) {
-        const pointer = forAll.events.pointer;
         forAll.events = cleanEvents(next.events);
         store.set('events', JSON.stringify(forAll.events));
-        if (pointer !== forAll.events.pointer) for (const me of cast) playsFor(me.design)?.settingsChanged?.(me);
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;

@@ -41,7 +41,7 @@ import { isSwitched } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import { wornOf } from '../engine/settings.js';
 import { lookFor } from '../engine/skins.js';
-import { guardNamedPlays, guardPlays } from './own-guard.js';
+import { guardIdles, guardPlays } from './own-guard.js';
 import { effective } from './own.js';
 
 const KINDS = { skins: one => one?.id, animations: one => one?.play?.id };         // what a set has, and where each has its id
@@ -59,7 +59,7 @@ export function followOwn({ all, change, report }) {
   function layInto(id, base, settings) {
     const { skins, animations } = sets.get(id) ?? NOTHING, bad = new Set(animations.filter(one => wrong.get(id)?.has(JSON.stringify(one)))), { plays, does } = settings;
     const { rests, ...laid } = effective(base, { skins, animations: animations.filter(one => !bad.has(one)), plays: plays ?? {}, does: does ?? {} }, report), whys = new Map(rests.map(({ id: its, why }) => [its, why]));
-    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardNamedPlays(laid.design); }
+    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardIdles(laid.design); }
     return { base, ...laid, wants: wantsOf(id, base, settings), rests: animations.flatMap(one => { const { id: its } = one.play, why = bad.has(one) ? 'wrong' : whys.get(its); return why ? [{ id: its, why }] : []; }) };
   }
   const tell = id => {

@@ -57,9 +57,9 @@ Known limits of a duel:
 
 - Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
   seconds it's a draw.
-- Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
-  without a shot, and it's a draw.
-- A line that gets another ID and now begins past a fighter's feet: there is nothing under it any more, it falls, and the duel is over.
+- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
+- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
+  below, and the duel is over.
 - A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
   for a moment. On a website where companions ride along with the page the duel can end there.
 - Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
@@ -284,10 +284,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
-  `panel.theme` (`system`, `light`, `dark`) and `panel.density` (`comfortable`, `compact`); of the new menu
-  `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
-  `ui/menu/README.md` says when they are written); of the one before `panel.colors` (`blue`, `neutral`), `panel.list`
-  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen) and `panel.columns` (`2`, `1`).
+  `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
+  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen), `panel.density`
+  (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
 
 ### Companions that come and go
 
@@ -361,19 +360,17 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
-- `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
+- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
   `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
-- `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
-  `events: { pointer: false }` switches off spontaneous pointer play for everyone.
+  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
-  the order idle, dance and travel, followed by those that are off.
+- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
+  dances that are on, then what is switched off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -399,9 +396,9 @@ empty for one nobody has made anything for (on the website always). It throws fo
 - Settings aren't saved by it.
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
-hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
-files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
+enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
+say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
@@ -1035,8 +1032,8 @@ they still decide themselves.
   (`'party.host'`, `'party.join'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
-  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, whoever is
-  made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
+  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, Zeus, whoever
+  is made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
   other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
   duel's foe, the one a last resort strikes, one that catches what it throws, one that throws to it, a host for the party it joins.
@@ -1355,13 +1352,7 @@ much comes down and where, and the other `tools/weather-*.test.mjs` one part eac
 
 ## The settings menu
 
-There are two, and a host names the one it shows in the line that imports it: `ui/menu-new.js` is the new one, `ui/menu-old.js` the one
-before. Each gives its `mountSettings(options)`, and brings nothing of the other. The new one is described in
-[`ui/menu/README.md`](../ui/menu/README.md), with what a host can give it. `root`, `runtime`, `nonce`, `themeRoot`, `notices`, `showMe`, `putOnScreen`,
-`rows`, `openSource`, `made`, `drawing`, `apps`, `appIcons` and `dropOn` are the same for both, so a host can hand over what either of them
-wants. This is the one before:
-
-`mountSettings(options)` (`ui/panel.js`) is the whole menu: the top bar (everyone's
+`mountSettings(options)` (`ui/panel.js`) is the one menu every host shows: the top bar (everyone's
 size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
 and description, On screen, size and behavior, looks, and every action as a switch with its Show me
 buttons, in six groups, with buttons for its sections that stay at the top) or the host's App
@@ -1471,21 +1462,19 @@ object, which a strict policy allows.
 
 ```sh
 node tools/gallery.mjs --check            # once node tools/gallery.mjs has drawn gallery/
-node tools/livecheck.mjs 20000 contract   # and contract old: with the settings menu before the new one
+node tools/livecheck.mjs 20000 contract
 node tools/livecheck.mjs 180000 natural
 node tools/livecheck.mjs 240000 exercise
 ```
 
 The live checks need Chrome (`CHROME` can select its path), use disposable browser profiles,
 and fail for page errors or missing companions. The contract check uses a minimal host and a
-controlled clock, and presses the settings menu in a ShadowRoot: what is pressed there has to be saved, whoever only looks around
-saves nothing, and nothing of the menu gets out into the host's page. The exercise check starts uncommon games and interrupts actions. In a
+controlled clock; the exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
-`colors`, `made`, `drawing`, `skins` and `apps` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
+websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
 stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't

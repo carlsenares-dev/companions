@@ -168,35 +168,6 @@ test('two that shoot don\'t stay where they are: now and then one is off to anot
   assert.ok(moved >= 4 && far >= moved * 0.7, `${moved} times, ${far} of them farther than a hop`);
 });
 
-test('two that shoot, on a window too short for the distance they shoot from, fight all the same: one goes elsewhere, or they shoot from where they are', async () => {
-  const slow = [], left = { true: 0, false: 0 };
-  let fights = 0;
-  // (near: the floor is one leap away, now and then somebody takes a longer way there. Else it is out of reach.)
-  for (const near of [true, false]) for (const [a, b] of [['snowman', 'jack-o-lantern'], ['frog', 'android'], ['mail', 'clock']]) for (const wide of [90, 120, 160]) {
-    const world = await live([a, b], { surfaces: [{ id: 'short', kind: 'edge', x1: 600, x2: 600 + wide, y: 450 }], width: 1600, height: near ? 900 : 1500, size: 5, seed: `short ${a} ${wide} ${near}`, options: { gatherings: 'never' } });
-    try {
-      world.place(a, 'short', 640); world.place(b, 'short', 560 + wide);
-      await world.play(200);
-      const [A, B] = [a, b].map(world.me), t0 = world.now;
-      let D = null, first = null, went = false;
-      world.runtime.commands.startDuel(A, B);
-      await world.until(() => {
-        D ??= duelOn();
-        if (duelOn() && first === null) {
-          if (D.fighters.some(me => D.f.get(me).doing === 'goes elsewhere')) went = true;
-          if (D.fighters.some(me => D.f.get(me).attack)) first = world.now - D.start;
-        }
-        return world.now - t0 > 1500 && A.idle && B.idle;
-      }, 90000);
-      assert.deepEqual(world.errors.map(String), []);
-      if (first === null || first > 8000) slow.push(`${a} and ${b} on ${wide} pixels${near ? '' : ', nothing near'}: ${first === null ? 'no attack at all' : `the first after ${first} ms`}`);
-      fights++; left[near] += went;
-    } finally { await world.close(); }
-  }
-  assert.deepEqual(slow, []);
-  assert.ok(fights === 18 && left.true >= 6 && left.false === 0, `of 9 each, one went elsewhere first in ${left.true} with the floor near, in ${left.false} without`);
-});
-
 test('two friends bow first, nobody disappears, and they stand side by side in the end; an evil one goes down and is gone for a while', async () => {
   for (const evil of [false, true]) {
     let gone = 0, bowed = 0, near = Infinity, decided = 0;

@@ -121,13 +121,6 @@ export function createAnimations({ runtime, made, drafts, host }) {
   const kept = keepThings({ runtime, made, drafts, host, places: [place], kind: {
     ...ANIMATION, canHave, whenUsed: turnsOn,
     asUsed: today,
-    async afterRestore(id, { play }, one) {
-      if (play.as !== 'pointer') return;
-      await place.prepare(id);
-      if (!all[id]) return;
-      const how = await choices.choose(id, null, () => choices.valueOf(id, 'pointer') === one && choices.valueOf(id, 'does:pointer') !== true ? [['pointer', one]] : []);
-      if (how?.['does:pointer'] === 'refused') return refuse('not-saved');
-    },
     refuses(id, by, old) {
       if (by.play.as !== old.play.as) return say('moment', 'made.play.no.otherMoment', { name: nameOf(old) });
       const now = stateOf(id), { why } = besideThem(id, by, { ...now, them: isOn(id, old) ? now.them.filter(({ play }) => play.id !== old.play.id) : [] });
@@ -206,11 +199,10 @@ export function createAnimations({ runtime, made, drafts, host }) {
     const draft = kept.unfinishedOf(id).get(one);
     return draft ? say('unfinished', 'made.play.no.unfinished', { name: draft.name ?? t('made.myAnimation') }) : refuse('gone');
   };
-  // moment: a picked moment. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
+  // moment: one of the four that have one each. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
   // on: false when something else was chosen while this was being saved. evenGone: it was picked before, and is picked again as it was, also when it
   // was deleted meanwhile (missing, below), or only its unfinished changes came back.
-  // pointerSwitch: the saved pointer switch (true, false or null) when restoring a choice for Undo or Redo.
-  const pick = answering(async (id, moment, animation, { evenGone = false, pointerSwitch } = {}) => {
+  const pick = answering(async (id, moment, animation, { evenGone = false } = {}) => {
     if (canHave(id) === false || (animation === null && !PICKED.includes(moment))) return refuse('gone');
     const number = choices.press(id);
     await ready;
@@ -218,9 +210,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
     if (!all[id]) return refuse('gone');
     const no = animation === null ? null : cannot(id, animation, ({ play }) => play.as === moment && PICKED.includes(moment));
     if (no && !(evenGone && ['gone', 'unfinished'].includes(no.refused.code))) return no;
-    const entries = [[moment, animation]];
-    if (moment === 'pointer' && (pointerSwitch === null || typeof pointerSwitch === 'boolean')) entries.push(['does:pointer', pointerSwitch]);
-    const was = stateOf(id), how = await choices.choose(id, number, entries);
+    const was = stateOf(id), how = await choices.choose(id, number, [[moment, animation]]);
     if (how?.[moment] === 'refused') return refuse('not-saved');
     return { id: animation, ...(animation === null ? { on: choices.valueOf(id, moment) === null, why: null, pushed: [] } : nowOn(id, animation, was)) };
   });
@@ -310,13 +300,13 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return { design, why: rests[0]?.why ?? null };
   }
 
-  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
+  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
   const animations = {
     ready, canHave,
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
     whose: () => kept.whose(list, id => PICKED.some(as => choices.valueOf(id, as))),
     noMore: id => (canHave(id) === false ? null : place.noMore(id)),
-    list, unreadable, byItself, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
+    list, unreadable, byItself, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
   };
   known.set(runtime, { host, animations });
   return animations;
