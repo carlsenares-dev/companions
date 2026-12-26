@@ -23,6 +23,14 @@ test('the settings window alone may hide everyone, and ask whether there is a ne
   }
 });
 
+test('the settings window alone may say what it looks like, and by the command for that only', () => {
+  assert.ok(permissions('settings.json').includes('allow-settings-look') && !permissions('overlay.json').includes('allow-settings-look'));
+  assert.ok(read('build.rs').includes('"settings_look",') && read('src/lib.rs').includes('panel::settings_look,'));
+  assert.match(read('src/panel.rs'), /pub async fn settings_look\(window: WebviewWindow, .*\) -> Result<\(\), String> \{\n    check\(&window\)\?;/);
+  // (Kept under a key that no page may write.)
+  assert.match(read('src/settings.rs'), /^const NATIVE_ONLY: .*\bcrate::look::KEY\b.*;$/m);
+});
+
 test("no page has the updater's own permissions: what is downloaded and installed is the app's to decide", () => {
   const files = fs.readdirSync(new URL('../src-tauri/capabilities/', import.meta.url)).filter(file => file.endsWith('.json'));
   assert.deepEqual(files.sort(), ['overlay.json', 'settings.json']);

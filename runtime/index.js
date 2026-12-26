@@ -45,6 +45,7 @@ import { createOverTop } from './over-top.js';
 import { createGesture } from './gesture.js';
 import { createThings } from './things.js';
 import { createStrikes } from './strike.js';
+import { createShake } from './shake.js';
 import { createWork } from './work.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
@@ -309,7 +310,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return down;
     }
 
-    // `settling`: settles it another way (strike.js).
+    // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
     function run(me, action, { snap = true, settling = null } = {}) {
       if (destroyed) return;
       const g = startRun(me), before = stopped(me);
@@ -320,7 +321,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (destroyed || !cast.includes(me)) return;
         try {
           strikes.putBack(me, g.n);
-          if (settling) settling(); else if (comesDown(me, snap)) await fallDown(g);
+          if ((!settling || settling() === false) && comesDown(me, snap)) await fallDown(g);
           await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
@@ -451,6 +452,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const free = me => reachable(me) && me.idle && !unseen(me);
     const strikes = createStrikes({ run, settle, mounted, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
       engaged: me => inGroup(me) || showMe.of(me) || visitors.has(me) || busy.has(me) });
+    // Whoever is on a window that is dragged too quickly (shake.js).
+    const shake = createShake({ run, settle, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
+      mates: me => (inGroup(me) ? groups.get(me).map(g => g.me) : []), stood: me => stood.get(me) });
     // Who takes part in what others or the screen start (parties, games, fights, evil spells,
     // helping against pests, what abilities start with others): not one at Still (activity.js), nor
     // one only visiting for a Show me. The companions of a Show me (showme.js) take part in it and
@@ -681,14 +685,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       keepsLine(me, was);
       if (me.idle && me.anchor && !me.moving && !me.sleeping && me.atIt !== me.gen) toNewName(me);   // (in the middle of nothing)
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
-      const pt = resting ? spotPoint(me, newName(me.anchor)) : null;
+      const pt = resting ? spotPoint(me, newName(me.anchor)) : null, slips = hang && pt ? Math.hypot(pt.x - me.x, pt.y - me.y) : 0;
       // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
       // is gone: its move ends there, resting or not, and never goes on to read where a closed window is. And so it
       // does, awake or asleep, once that is too high up: from as high as all of it shows (over-top.js). Hanging
-      // under something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
+      // under something, it lets go as soon as that moves, but goes along with a window that is dragged (shake.js). When the floor jumps, whoever is on it falls to it
       // or is lifted onto it from where it is (fallDown does both), if companions move at all just now.
       const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
-      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || groundGone(me) || offFloor || tooHigh(me)) {
+      if ((resting && (!pt || (slips > 1 && !shake.carries(baseOf(me.anchor).ownerId, slips)))) || groundGone(me) || offFloor || tooHigh(me)) {
         const previous = me.anchor || me.dest, up = hang ? null : overTop.placeOn(me);
         if (hang) letGo(me); else me.anchor = null;
         me.y -= me.jump;                                       // (in the middle of a hop)
@@ -701,8 +705,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       overTop.remember(me);
       if (!resting) return;
       const base = baseOf(me.anchor);
-      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way.)
-      const slides = me.anchor.slides || comesAndGoes(base), left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
+      // (With a bar that hides itself, and what is on that, it goes up and down bit by bit: a host sees that only now and then on its way. Where the
+      // host knows it for every picture, `inStep`, it is right on it.)
+      const slides = (me.anchor.slides || comesAndGoes(base)) && !base.geom()?.inStep, left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
       me.x = pt.x; me.y = overTop.level(me, Math.abs(left) < 0.5 ? pt.y : pt.y - left);
       if (slides && me.y === pt.y) me.anchor.slides = false;
       if (now > (me.nextVis || 0)) {
@@ -761,7 +766,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       loopFrame = frame(loop);                                 // first, so there's a next one whatever happens in this one
       refreshWorld();
       resizeCanvas();
-      watchFloor(); overTop.watch();
+      watchFloor(); overTop.watch(); shake.step();
       if (now > looked + 10000) { looked = now; look(); }
       weather.step(now);
       for (const me of [...cast]) {
@@ -773,10 +778,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
       lookBehind();
+      const letUp = shake.braces();                            // (for as long as all of this is drawn)
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
       for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
+      letUp();
       emit('drawn', now);
       emit('hitRegions', hitRegions());
       emit('frame', now);
@@ -1107,7 +1114,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const puff = !quiet && !unseen(me);
         endGroup(me);
         me.gen++;                                              // stops whatever it was doing
-        gesture.take(me);
+        gesture.take(me); shake.clear(me);
         strikes.putBack(me);
         try {
           clearProps(me); me.babies.length = 0;
@@ -1463,7 +1470,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (started) return;
       started = true; scheduler.resume();
       stopInput = input?.subscribe(inputEvent);
-      stopWorld = world.subscribe?.(() => { refreshWorld(); resizeCanvas(); });
+      stopWorld = world.subscribe?.(() => { refreshWorld(); resizeCanvas(); shake.see(); });
       loopFrame = frame(loop);
       for (const me of cast) if (!me.running) {
         const placed = me.openingPlaced; delete me.openingPlaced;
@@ -1477,6 +1484,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       started = false;
       if (things.any()) emit('hitRegions', hitRegions());       // (without them: they come back with the next frame)
       gesture.take();                                          // (while the input still listens: it lets go of the pointer)
+      shake.clear();
       scheduler.pause();
       scheduler.cancel(loopFrame); loopFrame = null;
       // (Each by itself: a host's end that fails keeps neither the other nor what comes after it, so a new runtime can start.)

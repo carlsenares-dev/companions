@@ -5,12 +5,17 @@ use super::super::display::Icons;
 use super::*;
 use crate::system::covered::{browser::Browser, said, Answer};
 use crate::system::spots::{line_of, AppsPace};
-use crate::system::{Desktop, Edge, Hold, Monitor, SpotKind, Taskbar};
+use crate::system::{Desktop, Edge, Hold, InParts, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
 
 fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
-    AppWindow { id, pid: id as u32, owner: "App".into(), class: String::new(), bounds, z }
+    AppWindow { id, pid: id as u32, owner: "App".into(), class: String::new(), bounds, z, in_parts: None }
+}
+
+/// A window there of which nothing is known yet.
+fn seen_at(pid: u32, at: Rect, depth: Depth) -> Seen {
+    Seen::new(&AppWindow { pid, ..win(1, 1, at) }, depth)
 }
 
 fn spot(id: &str, on: On, x1: i32, y: i32, app: &str) -> Spot {
@@ -47,7 +52,7 @@ fn monitor() -> Monitor {
 
 fn dock(auto_hide: bool) -> Taskbar {
     let bounds = if auto_hide { Rect::new(0, 982, 1512, 1042) } else { Rect::new(0, 910, 1512, 982) };
-    Taskbar { id: DOCK_ID, monitor: "display:1".into(), bounds, edge: Edge::Bottom, auto_hide, z: 9 }
+    Taskbar { id: DOCK_ID, monitor: "display:1".into(), bounds, edge: Edge::Bottom, auto_hide, z: 9, slide: None }
 }
 
 #[test]
@@ -65,9 +70,9 @@ fn only_windows_on_screen_are_matched_stage_manager_lists_the_others_too() {
 fn spots_move_with_their_window_and_go_when_it_changes_size() {
     let mut found = Found::default();
     let at = Rect::new(100, 100, 700, 600);
-    found.windows.insert(1, Placed { at, spots: vec![spot("f", On::Window(1), 200, 150, "com.apple.Safari")] });
-    found.windows.insert(2, Placed { at, spots: vec![spot("g", On::Window(2), 200, 150, "com.apple.TextEdit")] });
-    found.windows.insert(3, Placed { at, spots: vec![spot("h", On::Window(3), 200, 150, "com.apple.Notes")] });
+    found.windows.insert(1, Placed { at, shape: shape(&win(1, 1, at)), spots: vec![spot("f", On::Window(1), 200, 150, "com.apple.Safari")] });
+    found.windows.insert(2, Placed { at, shape: shape(&win(1, 1, at)), spots: vec![spot("g", On::Window(2), 200, 150, "com.apple.TextEdit")] });
+    found.windows.insert(3, Placed { at, shape: shape(&win(1, 1, at)), spots: vec![spot("h", On::Window(3), 200, 150, "com.apple.Notes")] });
     // 1 moved by (50, 20); 2 changed size; 3 isn't on screen any more.
     let mut snap = Snapshot {
         monitors: vec![monitor()],
@@ -99,6 +104,12 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     assert!(world.occluders.iter().any(|o| o.id == dock_key && o.t == 915.0));
     assert_eq!(world.surfaces.iter().filter(|s| s.owner_id == dock_key && s.y == 925.0).count(), 2);
     assert!(world.surfaces.iter().any(|s| s.kind == "bar" && s.owner_id == dock_key && (s.x1, s.x2, s.y) == (200.0, 1300.0, 915.0)));
+    // On its way, the page hears when it was looked at.
+    let slide = Some(Slide { seen: Instant::now(), look: 3, out: 915 });
+    let going = Found { slide, dock: found.dock.clone(), ..Found::default() };
+    let mut on_its_way = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
+    place(&going, &mut on_its_way, &SpotRules::default());
+    assert_eq!((on_its_way.taskbars[0].slide, snap.taskbars[0].slide), (slide, None));
     // A Dock that stays up keeps its strip (the floor lies on it).
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
     place(&found, &mut up, &SpotRules::default());
@@ -144,7 +155,7 @@ fn the_switches_forget_what_they_switch_off() {
     for (id, pid, bundle) in [(1u64, 11u32, "com.apple.TextEdit"), (2, 12, "com.apple.Safari")] {
         let program = Program { bundle: bundle.into(), name: bundle.into(), ..Program::default() };
         looker.apps.insert(pid, App::new(pid, program));
-        let seen = Seen { controls: vec![spot("f", On::Window(id), 0, 5, bundle)], looks: 1, ..Seen::new(pid, Rect::new(0, 0, 10, 10), Depth::Fields) };
+        let seen = Seen { controls: vec![spot("f", On::Window(id), 0, 5, bundle)], looks: 1, ..seen_at(pid, Rect::new(0, 0, 10, 10), Depth::Fields) };
         looker.seen.insert(id, seen);
     }
     // TextEdit switched off on its own, and the Dock's icons: those go, the rest stays.
@@ -166,19 +177,23 @@ fn the_switches_forget_what_they_switch_off() {
 fn a_look_that_stops_early_takes_nothing_away_at_first() {
     let window = Rect::new(100, 100, 1100, 800);
     let els: Vec<_> = (0..20).map(|k| controls::El::new("AXButton", "", Rect::new(200, 120 + 30 * k, 400, 140 + 30 * k), None)).collect();
-    let mut seen = Seen { parts: controls::parts(&els, &window), looks: 7, ..Seen::new(11, window, Depth::All) };
+    let mut seen = Seen { parts: controls::parts(&els, &window), looks: 7, ..seen_at(11, window, Depth::All) };
     let t = Instant::now();
     seen.looked = Some(t);
     assert!(!seen.settling(t + SETTLE), "a window known for a while");
     // The app was busy: what was read stays, and the window is looked at again soon.
-    assert!(seen.keeps(6, true));
+    assert!(seen.keeps(6, true, false));
     assert!(!seen.settling(t + SETTLE / 2) && seen.settling(t + SETTLE));
     // Again the same: then that is what there is. A look that got to the end always counts, and one that found more.
-    assert!(!seen.keeps(6, true));
+    assert!(!seen.keeps(6, true, false));
     seen.cut_short = false;
-    assert!(!seen.keeps(6, false) && !seen.keeps(20, true));
+    assert!(!seen.keeps(6, false, false) && !seen.keeps(20, true, false));
+    // Nothing is where it was once the window has another size: only what was read counts, and it is looked at again as soon.
+    seen.looks = 7;
+    assert!(!seen.keeps(6, true, true));
+    assert!(seen.settling(t + SETTLE));
     // A new window whose first looks stop early: three times soon, then like any.
-    let mut new = Seen { looked: Some(t), cut_short: true, ..Seen::new(11, window, Depth::All) };
+    let mut new = Seen { looked: Some(t), cut_short: true, ..seen_at(11, window, Depth::All) };
     let soon: Vec<bool> = (1..=4).map(|n| { new.looks = n; new.settling(t + SETTLE) }).collect();
     assert_eq!(soon, [true, true, true, false]);
 }
@@ -218,7 +233,7 @@ fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
     let gone = ax::some_element(i32::MAX as u32);
     let own = [El::new("AXWindow", "", bounds, None), El { read: controls::Read::Not, ..El::new("AXWebArea", "", bounds, Some(0)) }];
     let page = [El::new("AXWebArea", "", bounds, None), El::new("AXImage", "", Rect::new(300, 400, 700, 600), Some(0))];
-    let mut seen = Seen { parts: controls::parts(&own, &bounds), looked: Some(Instant::now()), looks: 9, ..Seen::new(11, bounds, Depth::All) };
+    let mut seen = Seen { parts: controls::parts(&own, &bounds), looked: Some(Instant::now()), looks: 9, ..seen_at(11, bounds, Depth::All) };
     seen.area = Some(Area { element: gone.clone(), id: 7, index: 1, view: bounds });
     seen.page = Some(Page { parts: controls::parts(&page, &bounds), read: Some(Instant::now()), ..Page::default() });
     seen.places(Measure { unit: 1.0, size: 3.0 }, &program, Find { fields: true, edges: true, by_hand: true }, &[]);
@@ -286,7 +301,7 @@ fn a_window_that_chromium_draws_is_walked_for_its_own_fields_alone_while_its_pag
         looker.seen.clear();
         looker.window(&window, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
         // (Its first look waits until it holds still.)
-        looker.seen.get_mut(&5).unwrap().last = window.bounds;
+        looker.seen.get_mut(&5).unwrap().last = (window.bounds, window.bounds);
         looker.window(&window, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
         assert!(looker.seen[&5].looked.is_some());
         looker.seen[&5].depth
@@ -465,6 +480,220 @@ fn a_window_that_moves_is_not_read_before_it_holds_still_and_one_with_another_si
     assert_eq!(looker.stats.looks, 1);
 }
 
+/// What a walk meets in a window like that: a picture 200 below its top at the left, and at the right a group with another one so far `down`.
+fn two_pictures(window: &Rect, down: i32) -> Vec<controls::El> {
+    use controls::El;
+    let at = |x1: i32, y1: i32, x2: i32, y2: i32| Rect::new(window.left + x1, window.top + y1, window.left + x2, window.top + y2);
+    let mut els = vec![
+        El::new("AXWindow", "", *window, None),
+        El::new("AXImage", "", at(100, 200, 400, 350), Some(0)),
+        El::new("AXGroup", "", at(550, down - 100, 980, down + 250), Some(0)),
+        El::new("AXImage", "", at(600, down, 900, down + 200), Some(2)),
+    ];
+    els.iter_mut().enumerate().for_each(|(k, e)| e.id = k as u64);
+    els
+}
+
+/// A pass that reads the window and meets these elements. (`unread`: `Walk::over`.)
+fn read_as(looker: &mut Looker, w: &AppWindow, els: Vec<controls::El>, unread: Option<usize>) {
+    let looks = looker.stats.looks;
+    looker.seen.get_mut(&w.id).unwrap().walk = Some(Walk::over(els, w.bounds, Depth::All, unread));
+    looker.window(w, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
+    assert_eq!(looker.stats.looks, looks + 1);
+}
+
+/// A pass that finds the window with another frame: nothing is read.
+fn goes_to(looker: &mut Looker, w: &AppWindow) {
+    let looks = looker.stats.looks;
+    looker.window(w, true, Depth::All, false, &Cadence::at(AppsPace::Mains).unwrap());
+    assert_eq!(looker.stats.looks, looks);
+}
+
+/// The places told so far down in the window, and of each whether anybody comes down on it by themselves; none is told as `None`.
+fn told_at<const N: usize>(looker: &Looker, w: &AppWindow, down: [i32; N]) -> [Option<bool>; N] {
+    let mut snap = Snapshot { monitors: vec![monitor()], windows: vec![w.clone()], foreground: Some(w.id), ..Snapshot::default() };
+    place(&looker.found(&snap), &mut snap, &SpotRules::default());
+    let world = crate::system::to_world(&snap, "display:1", 0.0).unwrap();
+    down.map(|d| {
+        let y = w.bounds.top + d;
+        let spot = snap.spots.iter().find(|s| !s.by_hand && s.y == y)?;
+        // (The page goes by `byHand`: whoever is there stays, and a person may put somebody there.)
+        assert!(world.surfaces.iter().any(|s| s.y == y as f64 && s.by_hand != spot.free()));
+        Some(spot.free())
+    })
+}
+
+/// Whether the window is read again half of `REFIT` after the last read, and after all of it.
+fn again(looker: &Looker, w: &AppWindow) -> (bool, bool) {
+    let seen = &looker.seen[&w.id];
+    let looked = seen.looked.unwrap();
+    (seen.settling(looked + REFIT / 2), seen.settling(looked + REFIT))
+}
+
+#[test]
+fn after_a_change_of_size_nobody_comes_down_on_a_place_before_two_reads_have_found_it() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let zoomed = AppWindow { bounds: Rect::new(0, 33, 1400, 933), ..window.clone() };
+    // It didn't change its size: what a read finds counts, and it isn't read again for that.
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    assert_eq!((told_at(&looker, &window, [200, 500]), again(&looker, &window)), ([Some(true); 2], (false, false)));
+    // Zoomed. It is read as soon as it holds still, and its app is still at it: one of the pictures isn't where it will be.
+    goes_to(&mut looker, &zoomed);
+    assert_eq!(told_at(&looker, &zoomed, [200, 500]), [None; 2]);
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500, 640]), again(&looker, &zoomed)), ([Some(false), Some(false), None], (false, true)));
+    // The next read finds one of them again; for the other one there is one more.
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 640), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500, 640]), again(&looker, &zoomed)), ([Some(true), None, Some(false)], (false, true)));
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 640), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500, 640]), again(&looker, &zoomed)), ([Some(true), None, Some(true)], (false, false)));
+}
+
+#[test]
+fn a_read_that_stops_early_after_a_change_of_size_leaves_no_place_from_before() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let zoomed = AppWindow { bounds: Rect::new(0, 33, 1400, 933), ..window.clone() };
+    let early = |w: &AppWindow| {
+        let mut els = two_pictures(&w.bounds, 500);
+        els.truncate(3);
+        els
+    };
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    goes_to(&mut looker, &zoomed);
+    // Its app is busy, so time is up before the group was asked what it holds. The place that was there before the zoom is gone.
+    read_as(&mut looker, &zoomed, early(&zoomed), Some(2));
+    assert_eq!((told_at(&looker, &zoomed, [200, 500]), again(&looker, &zoomed)), ([Some(false), None], (false, true)));
+    // Then it finds all of them.
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500]), again(&looker, &zoomed)), ([Some(true), Some(false)], (false, true)));
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    assert_eq!((told_at(&looker, &zoomed, [200, 500]), again(&looker, &zoomed)), ([Some(true); 2], (false, false)));
+    // Back to its first size, and it is the second read that stops early: what the first one found stays, but that is no second time.
+    goes_to(&mut looker, &window);
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    read_as(&mut looker, &window, early(&window), Some(2));
+    assert_eq!((told_at(&looker, &window, [200, 500]), again(&looker, &window)), ([Some(false); 2], (false, true)));
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 500), None);
+    assert_eq!((told_at(&looker, &window, [200, 500]), again(&looker, &window)), ([Some(true); 2], (false, false)));
+}
+
+#[test]
+fn a_window_that_changed_its_size_is_read_twice_or_three_times_soon_and_no_more() {
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let zoomed = AppWindow { bounds: Rect::new(0, 33, 1400, 933), ..window.clone() };
+    let moved = AppWindow { bounds: shift(&zoomed.bounds, 60, 20), ..window.clone() };
+    // Twice the same, also when it was moved in between.
+    goes_to(&mut looker, &zoomed);
+    read_as(&mut looker, &zoomed, two_pictures(&zoomed.bounds, 500), None);
+    goes_to(&mut looker, &moved);
+    assert_eq!(told_at(&looker, &moved, [200, 500]), [Some(false); 2]);
+    read_as(&mut looker, &moved, two_pictures(&moved.bounds, 500), None);
+    assert_eq!((told_at(&looker, &moved, [200, 500]), again(&looker, &moved)), ([Some(true); 2], (false, false)));
+    // Something in it goes on moving: only what stays where it is counts until its next regular read, and then all as ever.
+    goes_to(&mut looker, &window);
+    for (down, more) in [(400, true), (450, true), (500, false)] {
+        read_as(&mut looker, &window, two_pictures(&window.bounds, down), None);
+        assert_eq!((told_at(&looker, &window, [down]), again(&looker, &window)), ([Some(false)], (false, more)), "{down}");
+    }
+    assert_eq!(told_at(&looker, &window, [200]), [Some(true)]);
+    read_as(&mut looker, &window, two_pictures(&window.bounds, 430), None);
+    assert_eq!((told_at(&looker, &window, [200, 430]), again(&looker, &window)), ([Some(true); 2], (false, false)));
+}
+
+#[test]
+fn the_page_of_a_window_that_changed_its_size_is_read_again_with_it() {
+    use controls::El;
+    let (mut looker, window, _) = with_page(Web::WebKit);
+    let bounds = window.bounds;
+    let look = |looker: &mut Looker| {
+        let web = El { read: controls::Read::Not, element: Some(ax::some_element(i32::MAX as u32)), id: 7, ..El::new("AXWebArea", "", bounds, Some(0)) };
+        looker.seen.get_mut(&5).unwrap().walk = Some(Walk::over(vec![El::new("AXWindow", "", bounds, None), web], bounds, Depth::All, None));
+        looker.look(&window, Depth::All);
+        looker.seen[&5].page.as_ref().expect("the same page").read.is_some()
+    };
+    assert!(look(&mut looker), "it has the size it had");
+    let seen = looker.seen.get_mut(&5).unwrap();
+    seen.was_read(true);
+    seen.agree();
+    assert!(!look(&mut looker));
+    // As long as it wasn't, or didn't answer, nothing is known of its places.
+    let seen = looker.seen.get_mut(&5).unwrap();
+    let mut waits = |read: Option<Instant>, strikes: u32| {
+        let page = seen.page.as_mut().unwrap();
+        (page.read, page.strikes) = (read, strikes);
+        seen.agree();
+        seen.refit.is_some()
+    };
+    assert_eq!([waits(None, 0), waits(Some(Instant::now()), 1), waits(Some(Instant::now()), 0)], [true, true, false]);
+}
+
+/// The window of `with_page` in full screen in parts: its page from `top` on, tabs and a toolbar above that.
+fn in_parts(window: &AppWindow, top: i32) -> AppWindow {
+    AppWindow { in_parts: Some(InParts { page: Rect { top, ..window.bounds }, others: vec![7, 8] }), ..window.clone() }
+}
+
+#[test]
+fn a_window_whose_page_gets_larger_has_no_places_until_it_was_read_again() {
+    let (mut looker, window, mut snap) = with_page(Web::WebKit);
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    // (Its app isn't there: that its parts are no windows was asked before, and nothing is asked of its page.)
+    looker.apps.get_mut(&11).unwrap().parts = vec![7, 8];
+    let seen = looker.seen.get_mut(&5).unwrap();
+    (seen.area, seen.page) = (None, None);
+    let mut look = |looker: &mut Looker, w: &AppWindow| {
+        snap.windows = vec![w.clone()];
+        looker.window(w, true, Depth::All, false, &cadence);
+        let found = looker.found(&snap);
+        place(&found, &mut snap, &SpotRules::default());
+        (looker.stats.looks, snap.spots.is_empty())
+    };
+    assert_eq!(look(&mut looker, &window), (0, false));
+    // Its toolbar slides down over it, which leaves the page as it is; then the page makes room for that.
+    assert_eq!(look(&mut looker, &in_parts(&window, 100)), (0, false));
+    assert_eq!(look(&mut looker, &in_parts(&window, 150)), (0, true));
+    // Read as soon as it holds still.
+    assert_eq!(look(&mut looker, &in_parts(&window, 150)).0, 1);
+}
+
+#[test]
+fn the_page_of_a_window_in_parts_is_cut_to_the_pages_own_frame_and_its_toolbar_counts() {
+    use controls::El;
+    let (all, own) = (Rect::new(0, 33, 1512, 982), Rect::new(0, 123, 1512, 982));
+    // As Accessibility tells of it: the window is the page's, and the bars above that are among what it holds. The page is scrolled.
+    let tells = || {
+        [
+            El::new("AXWindow", "AXStandardWindow", own, None),
+            El::new("AXToolbar", "", Rect::new(0, 73, 1512, 123), Some(0)),
+            El::new("AXTextField", "", Rect::new(200, 84, 1200, 112), Some(1)),
+            El { read: controls::Read::Not, element: Some(ax::some_element(11)), ..El::new("AXWebArea", "", Rect::new(0, -500, 1512, 3000), Some(0)) },
+        ]
+    };
+    // What a walk makes of that, and which of them it finds on the screen.
+    let walked = |bounds: Rect| {
+        let mut walk = Walk::new(&ax::some_element(11), bounds, own, Depth::All);
+        let mut shown = Vec::new();
+        for el in tells() {
+            let (rect, shows) = walk.placed(el.rect, el.parent).expect("the frame that its app knows");
+            walk.els.push(El { rect, ..el });
+            shown.push(shows);
+        }
+        (walk, shown)
+    };
+    let (walk, shown) = walked(all);
+    assert_eq!(shown, [true; 4]);
+    assert_eq!(walked(own).1, [true, false, false, true], "a window that isn't in parts has nothing above itself");
+    // One that Accessibility has with the frame of all of them, or elsewhere, isn't this one.
+    let none = |told: Rect| Walk::new(&ax::some_element(11), all, own, Depth::All).placed(Some(told), None).unwrap_err();
+    assert_eq!((none(all), none(shift(&own, 0, 40))), (Turn::Elsewhere { size: true }, Turn::Elsewhere { size: false }));
+    let els = walk.els;
+    assert_eq!(page::area(&els, &own).map(|a| a.view), Some(own));
+    let fields = |window: &Rect| {
+        let found = window_spots(&controls::parts(&els, window), window, Measure { unit: 1.0, size: 3.0 }, ("com.example.browser", "Browser"), Find { fields: true, edges: false, by_hand: false });
+        found.iter().map(|s| s.y).collect::<Vec<_>>()
+    };
+    assert_eq!((fields(&all), fields(&own)), (vec![84], vec![]));
+}
+
 #[test]
 fn the_apps_with_pages_and_the_switch_by_hand_are_told() {
     // Chromium's is in the list before it is switched on, WebKit's once it shows a page, Gecko's never.
@@ -507,7 +736,7 @@ fn a_page_gives_places_while_it_is_read_and_moves_with_its_window() {
     let program = Program { bundle: "com.example.mail".into(), name: "Mail".into(), ..Program::default() };
     let find = Find { fields: true, edges: true, by_hand: false };
     let measure = Measure { unit: 1.0, size: 3.0 };
-    let mut seen = Seen { parts: controls::parts(&own, &window), ..Seen::new(11, window, Depth::All) };
+    let mut seen = Seen { parts: controls::parts(&own, &window), ..seen_at(11, window, Depth::All) };
     seen.area = Some(Area { element: ax::some_element(11), id: 7, index: 3, view });
     let picture = |s: &Seen| s.controls.iter().filter(|c| c.x1 >= 200).map(|c| (c.x1 / 100, c.y)).collect::<Vec<_>>();
     seen.places(measure, &program, find, &[]);
@@ -766,7 +995,7 @@ fn one_window() -> Option<(Looker, Snapshot, AppWindow)> {
         unsafe { window.pid(std::ptr::NonNull::from(&mut pid)) };
         let v = ax::attrs(&window, &[ax::Name::Position, ax::Name::Size]).unwrap();
         let bounds = ax::frame(v[0].as_deref(), v[1].as_deref()).unwrap();
-        snap.windows = vec![AppWindow { id: 1, pid: pid as u32, owner: String::new(), class: String::new(), bounds, z: 0 }];
+        snap.windows = vec![AppWindow { id: 1, pid: pid as u32, owner: String::new(), class: String::new(), bounds, z: 0, in_parts: None }];
         snap.foreground = Some(1);
         let mut app = App::new(pid as u32, looker.program(pid as u32).clone());
         app.windows.insert(1, window);
@@ -1086,7 +1315,7 @@ fn places_of(page: &TestPage) -> Vec<Spot> {
         .collect();
     let own = [("AXWindow", window, None), ("AXToolbar", Rect { bottom: view.top, ..window }, Some(0)), ("AXWebArea", view, Some(0))];
     let own: Vec<controls::El> = own.map(|(role, r, parent)| controls::El::new(role, "", r, parent)).into();
-    let mut seen = Seen::new(1, window, Depth::All);
+    let mut seen = seen_at(1, window, Depth::All);
     seen.parts = controls::parts(&own, &window);
     seen.area = Some(Area { element: ax::some_element(1), id: 0, index: 2, view });
     // (Read: what nobody is sure of is marked as in the app.)

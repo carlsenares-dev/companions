@@ -10,6 +10,9 @@
 // engine/companion.js). One that is suddenly somewhere else, or as large as the screen, isn't on its way anywhere: it is where it is told to be, and
 // has no `ahead`, and its next move counts from there.
 //
+// The window that a person drags has `look`, too (`look` in what the app tells says which one that is): where it really is, also beside the screen, and when the
+// app saw it there. From that the runtime knows how it goes (World provider in runtime/README.md), and not from where we put it.
+//
 // A window that stands still again isn't told about any more, so whoever calls this calls it once more after `again` ms (null: no need to), with
 // the same world: without a move for SETTLES it is taken to stand where it is, and after STOPS nothing has `ahead`.
 
@@ -62,7 +65,7 @@ export function createAhead(dpr = () => 1) {
     return SIDES.some(side => goes[side]) ? goes : null;
   }
   return function ahead(world, now) {
-    const next = new Map(), moves = new Map(), windows = world.occluders ?? [], surfaces = world.surfaces ?? [];
+    const next = new Map(), moves = new Map(), windows = world.occluders ?? [], surfaces = world.surfaces ?? [], { look } = world;
     const bars = new Set(surfaces.filter(s => s.kind === 'bar').map(s => s.ownerId));      // (a Dock that slides in stops where it stops, and is told only now and then)
     const { width } = world.viewport, tops = new Map();                                    // window id -> its top edge, or the pieces of that
     for (const s of surfaces) if (s.kind === 'edge' && (s.edge ?? s.id) === `${s.ownerId}:top`) tops.set(s.ownerId, [...tops.get(s.ownerId) ?? [], s]);
@@ -72,6 +75,7 @@ export function createAhead(dpr = () => 1) {
     const occluders = windows.map(w => {
       const { l, t, r, b } = w, was = seen.get(w.id), before = was?.looks.at(-1);
       const here = { ...whole(w, tops.get(w.id), inset, width), at: now };
+      if (look?.id === w.id) w = { ...w, look };
       let is = was;
       if (!before) is = { looks: [here], goes: null };
       else if (SIDES.some(side => before[side] !== here[side])) {
@@ -90,7 +94,7 @@ export function createAhead(dpr = () => 1) {
       return { ...w, ...there, ahead: all };
     });
     seen = next;
-    if (again === null) return { world, again };
+    if (again === null) return { world: look ? { ...world, occluders } : world, again };
     return { world: { ...world, occluders, surfaces: moves.size ? along(surfaces, moves, width) : surfaces }, again };
   };
 }

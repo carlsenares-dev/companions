@@ -2,6 +2,7 @@
 // of them, each thing that goes wrong is noticed by the checks it concerns and no others, and what the
 // app can't help is "not tested", never a pass and never its fault.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { liveTest, PICK } from './live/checks.mjs';
@@ -121,6 +122,113 @@ test('a settings window that is closed gives the memory of its page back: only a
   only(shared.failed); only(shared.open, ENDS);
   // (All pages of the app are in one there, which stays.)
   assert.equal((await windows(['closed windows stay'], 'Windows')).one(ENDS), undefined);
+});
+
+// ---------- what the app is to macOS ----------
+const inDock = wrong => run([].concat(wrong), { only: ['dock'] });
+const [IN_FRONT, MINIMIZED, HIDDEN, GOES, AGAIN, STAGE, FROM_DOCK] = ['opens, and it is an app like any other', 'minimized it stays in the Dock', 'hidden like any app', 'the keyboard goes back first',
+  'closed and opened again at once', 'with Stage Manager', "Quit in the Dock's menu"];
+test('on macOS only, the app is looked at in the Dock, in the menu bar and with Stage Manager', async () => {
+  const r = await inDock([]);
+  only(r.failed); only(r.open);
+  for (const name of [IN_FRONT, MINIMIZED, HIDDEN, GOES, AGAIN, STAGE, FROM_DOCK]) assert.equal(r.one(name)?.status, 'pass', name);
+  assert.deepEqual((await run([], { only: ['dock'], system: 'Windows' })).results, []);
+});
+
+test('an app that never comes into the Dock, or comes without its menu bar, fails, and nothing later is blamed', async () => {
+  const never = await inDock('it never comes into the Dock');
+  only(never.failed, IN_FRONT);
+  assert.match(never.failed[0].detail, /as accessory, not as a regular app/);
+  const foreign = await inDock("the menu bar stays another app's");
+  only(foreign.failed, IN_FRONT);
+  assert.match(foreign.failed[0].detail, /the menu bar is another one's/);
+});
+
+test('a settings window that is in front but gets no keyboard fails, when it opens and each time it comes back from the tray', async () => {
+  const opens = await inDock('its window opens without the keyboard');
+  only(opens.failed, IN_FRONT);
+  assert.match(opens.failed[0].detail, /it is not the active app/);
+  const back = await inDock('its window comes without the keyboard');
+  only(back.failed, HIDDEN, GOES, STAGE);
+  for (const f of back.failed) assert.match(f.detail, /it is not the active app/);
+});
+
+test('an app that stays in the Dock when its window closed, or leaves it too early, fails', async () => {
+  const stays = await inDock('it stays in the Dock');
+  only(stays.failed, GOES);
+  assert.match(stays.failed[0].detail, /as regular, not as a menu bar app/);
+  const early = await inDock('it leaves the Dock with the keyboard');
+  only(early.failed, GOES);
+  assert.match(early.failed[0].detail, /it left the Dock with the keyboard/);
+});
+
+test('companions that go with the settings window fail, hidden and with Stage Manager', async () => {
+  const hidden = await inDock('Hide hides the companions');
+  only(hidden.failed, HIDDEN);
+  assert.match(hidden.failed[0].detail, /the companions are not on the screen any more/);
+  // (Another window of the app at their level is still there: it is none of theirs.)
+  const along = await inDock('Stage Manager takes the companions along');
+  only(along.failed, STAGE);
+  assert.match(along.failed[0].detail, /the companions are not on the screen any more/);
+  const aside = await inDock('Stage Manager sets the companions aside');
+  only(aside.failed, STAGE);
+  assert.match(aside.failed[0].detail, /the companions' window is 160 x 100 at 10, 300/);
+});
+
+test('one window and one icon: any more fail, and so does an icon that does nothing', async () => {
+  const icons = await inDock('a second icon stays in the Dock');
+  only(icons.failed, AGAIN);
+  assert.equal(icons.failed[0].detail, 'it has 2 icons in the Dock');
+  only((await inDock('the old settings window stays there')).failed, AGAIN);
+  only((await inDock('a click on its icon does nothing')).failed, MINIMIZED);
+});
+
+test('a settings window that stays on the stage fails, and where Stage Manager does nothing the report says so', async () => {
+  only((await inDock('Stage Manager leaves the settings window')).failed, STAGE);
+  for (const wrong of ['Stage Manager does nothing here', 'Stage Manager can not be switched on']) {
+    const r = await inDock(wrong);
+    only(r.failed); only(r.open);
+    assert.equal(r.one(STAGE), undefined);
+    assert.ok(r.notes.some(n => n.startsWith('dock: nothing is known of Stage Manager: ')), r.notes.join(' | '));
+  }
+  const { windows, ...there } = desktop(), asked = [];
+  const { notes } = await liveTest({ ...there, windows: { ...windows, stageManager: async on => { asked.push(on); return null; } }, lent: false, only: ['dock'] });
+  assert.deepEqual(asked, [], 'a computer of somebody keeps its settings');
+  assert.ok(notes.some(n => n.endsWith('it is a setting of the whole computer')));
+});
+
+test("Quit in the Dock has to be the tray's, and one that does nothing fails", async () => {
+  const past = await inDock('Quit in the Dock asks nobody');
+  only(past.failed, FROM_DOCK);
+  assert.equal(past.failed[0].detail, 'it ended without asking its settings window');
+  const nothing = await inDock('Quit in the Dock does nothing');
+  only(nothing.failed, FROM_DOCK);
+  assert.match(nothing.failed[0].detail, /it still ran 15 s after that/);
+});
+
+test('a name that is still being typed when Quit is chosen in the Dock has to be kept, whatever the log says', async () => {
+  for (const wrong of ['Quit in the Dock only says that it asks', 'a name typed at Quit is lost']) {
+    const lost = await inDock(wrong);
+    only(lost.failed, FROM_DOCK);
+    assert.match(lost.failed[0].detail, /the typed name is lost/);
+  }
+});
+
+test('an icon or a Quit that is missing in the Dock fails', async () => {
+  only((await inDock('it has no icon in the Dock')).failed, MINIMIZED, FROM_DOCK);
+  const quit = await inDock('there is no Quit in its menu in the Dock');
+  only(quit.failed, FROM_DOCK);
+  only(quit.open);
+  // What the helper says can't be tested is only what this computer doesn't let it do or read.
+  const at = file => readFileSync(new URL(file, import.meta.url), 'utf8'), dock = at('live/windows.swift').match(/\nenum Dock \{.*?\n\}/s)[0];
+  assert.deepEqual([...dock.matchAll(/\["why": ([^\]]+)\]/g)].map(why => why[1]), ['Savers.notAllowed', '"the Dock\'s menus are not in English"']);
+  assert.doesNotMatch(at('live/windows.mjs').match(/\n {4}async dock\(.*/)[0], /catch|e =>/, 'and an error stays one');
+});
+
+test("where the Dock can't be looked at, what needs it is not tested", async () => {
+  const r = await inDock('other programs can not be looked at');
+  only(r.failed);
+  only(r.open, MINIMIZED, AGAIN, FROM_DOCK);
 });
 
 // ---------- what isn't saved when the window closes or the app quits ----------
