@@ -53,13 +53,23 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
+When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
+settles this once at the start and plays out normally until the last exchange. A god that needs
+to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
+ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
+an equal opponent for this rule, as is another god. The rule applies to built-in `fight.god`
+designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
+skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
+demonstrations.
+
 Known limits of a duel:
 
-- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
-  seconds it's a draw.
-- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
-- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
-  below, and the duel is over.
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
+  without a favored fighter can end in a draw after about 22 seconds there.
+- Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
+  without a shot. Without a favored fighter it's a draw.
+- A line that gets another ID and now begins past a fighter's feet: there is nothing under it any more, it falls, and the duel is over.
 - A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
   for a moment. On a website where companions ride along with the page the duel can end there.
 - Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
@@ -284,9 +294,10 @@ different origins. The preview listens on its scene, so empty areas still reach 
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
-  `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
-  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen), `panel.density`
-  (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
+  `panel.theme` (`system`, `light`, `dark`) and `panel.density` (`comfortable`, `compact`); of the new menu
+  `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
+  `ui/menu/README.md` says when they are written); of the one before `panel.colors` (`blue`, `neutral`), `panel.list`
+  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen) and `panel.columns` (`2`, `1`).
 
 ### Companions that come and go
 
@@ -1282,7 +1293,7 @@ puts some there. Both give how much that really was, which is nothing on a surfa
 much of what lies there in front of the companion with that run token, instead of only the lowest row, until that run ends or
 it says 0. What an ability needs for a scene in the snow is in `engine/abilities/insnow.js`. Whoever stands or walks in it leaves
 prints without being asked (`engine/weather/prints.js`): small dents that fill up again by themselves in a minute or so. However much is
-trodden on, some of it always stays. The lying snow is one smooth line with a soft edge at every size (`engine/weather/heaps.js` says how high it is where, `snowpaint.js` paints it), white where the light falls and bluer the deeper down; the companions, the snowmen and the balls in it stay pixel drawings, and what the snow covers of them is cut off along such a line, too. `drawnAt` and whatever else says how high it is drawn give fractions of a unit. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`). Whoever is in the snow is drawn only down to the edge it is on, so no feet show on the title bar (`downTo`, asked by `drawCompanion`): but for arms, tails and what it holds, or when it hangs there on purpose, by its feet or lowered over the edge. One that sits there shows its legs over the edge until about a unit of drift is in front of it.
+trodden on, some of it always stays. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`). Whoever is in the snow is drawn only down to the edge it is on, so no feet show on the title bar (`downTo`, asked by `drawCompanion`): but for arms, tails and what it holds, or when it hangs there on purpose, by its feet or lowered over the edge. One that sits there shows its legs over the edge until about a unit of drift is in front of it.
 
 How much snow comes down says the clock alone (`advance` in `engine/weather/field.js`): so many lots a second, each with a moment of its own, so that every page
 comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100.) Where a lot lies say the flakes: each tells the field where it came down.
@@ -1352,7 +1363,13 @@ much comes down and where, and the other `tools/weather-*.test.mjs` one part eac
 
 ## The settings menu
 
-`mountSettings(options)` (`ui/panel.js`) is the one menu every host shows: the top bar (everyone's
+There are two, and a host names the one it shows in the line that imports it: `ui/menu-new.js` is the new one, `ui/menu-old.js` the one
+before. Each gives its `mountSettings(options)`, and brings nothing of the other. The new one is described in
+[`ui/menu/README.md`](../ui/menu/README.md), with what a host can give it. `root`, `runtime`, `nonce`, `themeRoot`, `notices`, `showMe`, `putOnScreen`,
+`rows`, `openSource`, `made`, `drawing`, `apps`, `appIcons` and `dropOn` are the same for both, so a host can hand over what either of them
+wants. This is the one before:
+
+`mountSettings(options)` (`ui/panel.js`) is the whole menu: the top bar (everyone's
 size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
 and description, On screen, size and behavior, looks, and every action as a switch with its Show me
 buttons, in six groups, with buttons for its sections that stay at the top) or the host's App
@@ -1462,19 +1479,21 @@ object, which a strict policy allows.
 
 ```sh
 node tools/gallery.mjs --check            # once node tools/gallery.mjs has drawn gallery/
-node tools/livecheck.mjs 20000 contract
+node tools/livecheck.mjs 20000 contract   # and contract old: with the settings menu before the new one
 node tools/livecheck.mjs 180000 natural
 node tools/livecheck.mjs 240000 exercise
 ```
 
 The live checks need Chrome (`CHROME` can select its path), use disposable browser profiles,
 and fail for page errors or missing companions. The contract check uses a minimal host and a
-controlled clock; the exercise check starts uncommon games and interrupts actions. In a
+controlled clock, and presses the settings menu in a ShadowRoot: what is pressed there has to be saved, whoever only looks around
+saves nothing, and nothing of the menu gets out into the host's page. The exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
+websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
+`colors`, `made`, `drawing`, `skins` and `apps` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
 stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't

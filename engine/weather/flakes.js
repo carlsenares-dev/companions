@@ -12,7 +12,7 @@ import { box } from './heaps.js';
 
 const OUT = 0, SEEN = 1, BEHIND = 2, DOWN = 3;             // not falling at all; in the air; behind a window; come down (or not to be seen this time), and falling on unseen
 
-// How wide each look is, in units, and over how many halves of a unit it lies once it has come down, flat. All are dots, the largest a round one; only a few have a form, a small star.
+// How wide each look is, in units, and over how many of the snow's fine pixels it lies once it has come down, flat. All are dots, the largest a round one; only a few have a form, a small star.
 // `plain`: too small for a shadow to be seen beside it, it is bluish itself. (What a frame of snow costs goes by how many boxes are drawn.)
 const LOOKS = { dust: { wide: 0.33 }, grain: { wide: 0.6, lies: 1, plain: true }, dot: { wide: 1, lies: 2 }, round: { wide: 1.6, lies: 3 }, star: { wide: 1.5, lies: 3 } };
 
@@ -144,13 +144,13 @@ export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) 
   if (!on && !falling) endFlakes(flakes);
 }
 
-// It has come down on that heap. Where as good as nothing lies yet it can be seen there for a moment, as a far one can't.
+// It has come down on that heap. Where nothing lies yet it can be seen there for a moment, as a far one can't.
 function comesDown(flakes, field, heap, i, x, now) {
   flakes.state[i] = DOWN;
   if (i < flakes.near) return;
   ends(flakes, field, i, heap, x);
   const { rests: [least, most] } = flakes.kind.flakes, c = Math.floor((x - heap.x0) / field.S);
-  if (heap.show[c] && tallAt(heap, c) < 0.25) { flakes.lain[i] = heap; flakes.spot[i] = c + heap.first; flakes.until[i] = now + least + number(flakes, i, 8) * (most - least); }
+  if (heap.show[c] && !tallAt(heap, c)) { flakes.lain[i] = heap; flakes.spot[i] = c + heap.first; flakes.until[i] = now + least + number(flakes, i, 8) * (most - least); }
 }
 // It has ended its way at x on that heap, or nowhere (null): it tells of as many lots as it is large, side by side. Once each time it falls.
 function ends(flakes, field, i, heap, x) {
