@@ -1,0 +1,902 @@
+diff --git a/engine/acts.js b/engine/acts.js
+index 017f3a23..5b27f0cc 100644
+--- a/engine/acts.js
++++ b/engine/acts.js
+@@ -170 +170 @@ export async function goNear(g) {
+-  if (spot) await travelTo(spot, g); else await shuffle(g);
++  if (spot) await travelTo(spot, g, undefined, true); else await shuffle(g);
+@@ -177 +177 @@ export async function shuffle(g) {
+-  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g));
++  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g, undefined, true));
+@@ -818 +818 @@ export async function moveOn(g, covered = false) {
+-  if (spot) await travelTo(spot, g);
++  if (spot) await travelTo(spot, g, undefined, true);
+@@ -863 +863 @@ function nextThings(me) {
+-    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g), 2],
++    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g, undefined, true), 2],
+diff --git a/engine/beginnings.js b/engine/beginnings.js
+index be4ae667..5f4becd0 100644
+--- a/engine/beginnings.js
++++ b/engine/beginnings.js
+@@ -52 +52 @@ import { asDrawing } from './block.js';
+-import { walks } from './catalog.js';
++import { possible, walks, walkStyle } from './catalog.js';
+@@ -65,3 +65,3 @@ const WAYS = {                                                 // (as: the first
+-  hop: { as: ['idle', 'dance'], make: hop },
+-  breathe: { as: ['idle', 'dance', 'sleep', 'fly'], make: breathe },
+-  wave: { as: ['idle', 'dance'], make: wave },
++  hop: { as: ['idle', 'dance', 'pointer', 'win'], make: hop },
++  breathe: { as: ['idle', 'dance', 'sleep', 'fly', 'travel'], make: breathe },
++  wave: { as: ['idle', 'dance', 'pointer', 'win'], make: wave },
+@@ -69 +69 @@ const WAYS = {                                                 // (as: the first
+-  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], make: still },
++  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose'], make: still },
+@@ -71 +71,9 @@ const WAYS = {                                                 // (as: the first
+-export const hasMoment = (as, design, floats) => (as === 'walk' ? !floats && walks(design) : as !== 'fly' || floats);
++export function hasMoment(as, design, floats) {
++  if (as === 'walk') return !floats && walks(design);
++  if (as === 'fly') return floats;
++  if (as === 'hop') return !floats && walks(design) && walkStyle(design) !== 'fly';
++  if (as === 'travel') return !floats;
++  if (as === 'pointer') return possible(design, 'pointer');
++  if (as === 'win' || as === 'lose') return possible(design, 'fight.duel');
++  return true;
++}
+@@ -196 +204 @@ function* hop(it) {
+-const BREATH = { idle: 500, dance: 500, sleep: 1200, fly: 400 };   // ms a picture
++const BREATH = { idle: 500, dance: 500, sleep: 1200, fly: 400, travel: 400 };   // ms a picture
+diff --git a/engine/catalog.js b/engine/catalog.js
+index e45469a3..75c32212 100644
+--- a/engine/catalog.js
++++ b/engine/catalog.js
+@@ -39,0 +40 @@ import { armsSeen } from './arms.js';
++import { isPlayName } from './plays-here.js';
+@@ -42,0 +44 @@ export const ownTravel = design => design.moves?.travel || [];
++export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
+@@ -124 +126 @@ export const hasSwitch = id => !NO_SWITCH.has(id);
+-export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'] };
++export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], pointer: ['pointer'] };
+@@ -173 +175 @@ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(des
+-const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
++const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
+diff --git a/engine/design-check.js b/engine/design-check.js
+index 10f80cf0..9158ba68 100644
+--- a/engine/design-check.js
++++ b/engine/design-check.js
+@@ -594 +594 @@ export function takePictures(figure) {
+-export function cleanPlays(input, pictures, body, c) {
++export function cleanPlays(input, pictures, body, c, moves) {
+@@ -601 +601,3 @@ export function cleanPlays(input, pictures, body, c) {
+-    if (play === WRONG || had.has(play.id) || (play.as === 'walk' && floats) || (play.as === 'fly' && !floats)) return WRONG;
++    if (play === WRONG || had.has(play.id) || (play.as === 'fly' ? !floats : floats && ['walk', 'hop', 'travel'].includes(play.as))) return WRONG;
++    if ((play.as === 'hop' && ['fly', 'none'].includes(moves?.walk)) || (play.as === 'pointer' && moves?.no?.includes('pointer'))
++      || (['win', 'lose'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
+@@ -942 +944 @@ export function cleanDesign(input, { made = true } = {}) {
+-    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
++    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c, out.moves);
+diff --git a/engine/fights.js b/engine/fights.js
+index ae8ba5bf..b60e1b4d 100644
+--- a/engine/fights.js
++++ b/engine/fights.js
+@@ -1164 +1164,10 @@ async function downed(D, g) {
+-  await dazed(D, g, () => D.rest);
++  const player = playsFor(me.design), loss = player?.playNow(me, 'lose');
++  const picture = loss && player.dazedIn(loss, me, -away);
++  if (picture) f.ownLoss = { picture, stars: 0, next: clockNow() };
++  try { await dazed(D, g, () => D.rest); }
++  catch (error) { endLoss(f); throw error; }
++}
++
++function endLoss(f) {
++  f.ownLoss?.picture.end();
++  f.ownLoss = null;
+@@ -1169,0 +1179,12 @@ async function dazed(D, g, until) {
++  const f = fighterOf(D, me), own = f.ownLoss;
++  if (own) {
++    while (own.picture()) {
++      if (until() || clockNow() - t0 >= 10000) return;
++      if (clockNow() >= own.next) {
++        circling(me, own.stars++, me.y - (me.shape.bh + me.shape.leg + 1) * s, clamp(bodyHalf(me), 4 * s, 8 * s));
++        own.next = clockNow() + 80;
++      }
++      await tick(g);
++    }
++    endLoss(f);
++  }
+@@ -1519,0 +1541 @@ async function ending(g, D) {
++  if (fighterOf(D, me).ownLoss) endLoss(fighterOf(D, me));
+@@ -1531 +1553,9 @@ async function ending(g, D) {
+-  else { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }
++  else {
++    const loss = lossIn(g, foeOf(D, me));
++    if (!loss || !await loss) { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }
++  }
++}
++
++function lossIn(g, from) {
++  const me = g.me, player = playsFor(me.design), loss = player?.playNow(me, 'lose');
++  return loss && player.loseIn(loss, g, from ? Math.sign(from.x - me.x) || me.face : me.face);
+@@ -1555 +1585,4 @@ export async function defeat(g, D, from) {
+-    if (fall) await fall(g, from); else await goDown(g);
++    const loss = lossIn(g, from);
++    if (loss && await loss) popped(me);
++    else if (fall) await fall(g, from);
++    else await goDown(g);
+@@ -1635,6 +1668,12 @@ async function victory(g, D) {
+-  Object.assign(p, { eyes: 'closed', armL: 'up', armR: 'up' });
+-  const top = me.y - height(me);
+-  fx.burst(me.x, top - 2 * s, s, GOLD, 16, 11, 30, 750);
+-  for (let k = 0; k < 3; k++) fx.star(me.x + rand(-7, 7) * s, top - rand(1, 6) * s, 500 + k * 140);
+-  await happyHop(g, down ? 1 : 2);
+-  Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side' });
++  const player = playsFor(me.design), win = player?.playNow(me, 'win');
++  try {
++    if (!win || !await player.winIn(win, g, loser ? Math.sign(loser.x - me.x) || me.face : me.face)) {
++      Object.assign(p, { eyes: 'closed', armL: 'up', armR: 'up' });
++      const top = me.y - height(me);
++      fx.burst(me.x, top - 2 * s, s, GOLD, 16, 11, 30, 750);
++      for (let k = 0; k < 3; k++) fx.star(me.x + rand(-7, 7) * s, top - rand(1, 6) * s, 500 + k * 140);
++      await happyHop(g, down ? 1 : 2);
++      Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side' });
++    }
++    if (down) { await helpsUp(g, D, loser); return; }
++  } finally { if (down) D.met ??= false; }
+@@ -1642 +1680,0 @@ async function victory(g, D) {
+-  if (down) { await helpsUp(g, D, loser); return; }
+@@ -1672 +1710,2 @@ async function helpedUp(g, D) {
+-  await dazed(D, g, () => D.met !== undefined || !isCurrent(D.raw.get(winner)));
++  try { await dazed(D, g, () => D.met !== undefined || !isCurrent(D.raw.get(winner))); }
++  finally { if (fighterOf(D, me).ownLoss) endLoss(fighterOf(D, me)); }
+diff --git a/engine/lay-plays.js b/engine/lay-plays.js
+index 8f151718..e921ebcf 100644
+--- a/engine/lay-plays.js
++++ b/engine/lay-plays.js
+@@ -53 +53 @@ import { asBlock, asDrawing } from './block.js';
+-import { airborne, walks } from './catalog.js';
++import { airborne, possible, walks, walkStyle } from './catalog.js';
+@@ -236,0 +237,3 @@ function layIn(now, { name, pictures, ...rest }, own) {
++  if ((as === 'travel' && own.floats) || (as === 'hop' && (own.floats || !own.walks || walkStyle(own.base) === 'fly'))) return { why: 'kind' };
++  if ((as === 'win' || as === 'lose') && !possible(own.base, 'fight.duel')) return { why: 'kind' };
++  if (as === 'pointer' && !possible(own.base, 'pointer')) return { why: 'kind' };
+diff --git a/engine/made-file.js b/engine/made-file.js
+index 49c1ef0c..94308b6f 100644
+--- a/engine/made-file.js
++++ b/engine/made-file.js
+@@ -237,2 +237,2 @@ function checkEyes(eyes) {
+-//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle", "dance": [ids] }, which of
+-//             them it uses. A pick can be of one that isn't there (yet).
++//   plays     own animations (own-file.js), and picks: { picked moment: id, switched moment: [ids] } (play-moments.js).
++//             A pick can be of one that isn't there (yet).
+diff --git a/engine/made-source.js b/engine/made-source.js
+index e0df5630..9a18849a 100644
+--- a/engine/made-source.js
++++ b/engine/made-source.js
+@@ -15,0 +16 @@
++//     "pointerOn": true, or missing: choosing a pointer animation turned Pointer play on,
+@@ -18 +19,2 @@
+-//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "fly": id, "travel", "idle", "no": [names], "dance": [ids] } }
++//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name or id, "fly", "win", "lose": id,
++//                "travel", "idle": [names and ids], "no": [names], "dance": [ids] } }
+@@ -107 +109,2 @@ function sourceOf(json) {
+-    ...(json.firm === true && { firm: true }), ...(json.icon === true && { icon: true }), ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
++    ...(json.firm === true && { firm: true }), ...(json.icon === true && { icon: true }), ...(json.pointerOn === true && { pointerOn: true }),
++    ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
+@@ -209,2 +212 @@ function addedOf(part, json, art, colors) {
+-// (PICKED) or several (SWITCHED): "fly" and "dance" have nothing else and are no places in "moves", since how one that floats goes
+-// by itself has no name, and which of the ready dances it does is no pick.
++// (PICKED) or several (SWITCHED). "fly", "win", "lose" and "dance" have only animations in "picks", so they're not in ONE or SOME.
+diff --git a/engine/own-file.js b/engine/own-file.js
+index de5657a9..ed6dbe5b 100644
+--- a/engine/own-file.js
++++ b/engine/own-file.js
+@@ -253,2 +253 @@ function numberOf({ as, stride, times, hit }, pictures, round) {
+-  if (as === 'dance') return round <= LONGEST.dance ? {} : null;
+-  return {};
++  return round <= (LONGEST[as] ?? Infinity) ? {} : null;
+diff --git a/engine/play-moments.js b/engine/play-moments.js
+index 3024d5c1..2461d256 100644
+--- a/engine/play-moments.js
++++ b/engine/play-moments.js
+@@ -4,2 +4,2 @@
+-//   PICKED     walking, flying, sleeping and a bug: one animation each, the one that is picked, by its id
+-//   SWITCHED   now and then ("idle"), and dancing ("dance"): any number of them, each on or off by itself. In the settings of one
++//   PICKED     one animation per moment, the one that is picked, by its id
++//   SWITCHED   now and then, dancing and going far: any number of them, each on or off by itself. In the settings of one
+@@ -9,2 +9,2 @@
+-//   LONGEST    the most ms that all of its rounds take together, for a moment that has an end. (A file with more is refused,
+-//              so these can go up, and never down.)
++//   LONGEST    a round's maximum ms, including the return through a back-and-forth sequence. For idle, the cap is on all
++//              configured rounds together. (A file with more is refused, so these can go up, and never down.)
+@@ -13 +13,2 @@
+-export const PICKED = ['walk', 'fly', 'sleep', 'attack'], SWITCHED = ['idle', 'dance'], MOMENTS = [...PICKED, ...SWITCHED];
++export const PICKED = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'];
++export const SWITCHED = ['idle', 'dance', 'travel'], MOMENTS = [...PICKED, ...SWITCHED];
+@@ -15 +16 @@ export const isSwitched = as => SWITCHED.includes(as);
+-export const LONGEST = { idle: 20000, attack: 10000, dance: 8000 };
++export const LONGEST = { idle: 20000, attack: 10000, dance: 8000, hop: 4000, travel: 8000, pointer: 8000, win: 5000, lose: 5000 };
+diff --git a/engine/play-pictures.js b/engine/play-pictures.js
+index aecc0a5f..92accb47 100644
+--- a/engine/play-pictures.js
++++ b/engine/play-pictures.js
+@@ -40 +40 @@ export const playNow = (me, as) => me.design.plays?.find(play => play.as === as
+-// The name of one for now and then, or of a dance, among its "idle" or "dance" moves and for its switch (isPlayName in plays-here.js).
++// The name of a switched animation among its moves and for its switch (isPlayName in plays-here.js).
+diff --git a/engine/plays.js b/engine/plays.js
+index 7cc4de84..90cb7fc0 100644
+--- a/engine/plays.js
++++ b/engine/plays.js
+@@ -23,2 +23,4 @@ import { clockNow } from './clock.js';
+-import { animate, tick } from './core.js';
+-import { seenBox, setShape, snapShape, standHere } from './companion.js';
++import { animate, clamp, easeInOut, env, lerp, tick } from './core.js';
++import { baseOf, edgesIn, heightOf, reachOf, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
++import { can } from './catalog.js';
++import { unseen } from './cover.js';
+@@ -26,0 +29 @@ import { killMite, miteTo, pestLeaves } from './pests.js';
++import { calm, chase, clearOf, eyesOn, halfWidth, pointerAt, spotBeside, target } from './pointer.js';
+@@ -221,0 +225,153 @@ export function danceIn(play) {
++// Pictures on a move whose own clock can keep going if they come off.
++const playingMoments = new WeakMap();
++const settingsChanged = me => playingMoments.get(me)?.();
++function movingPictures(me, play, fault = () => false, active = () => true) {
++  const skin = me.look.key, from = beginsAt(me, play);
++  let on = false, ended = false;
++  const end = () => {
++    ended = true;
++    if (!on) return;
++    on = false;
++    if (playingMoments.get(me) === current) playingMoments.delete(me);
++    takeOff(me);
++    setShape(me, 'normal', 'front');
++    snapShape(me);
++  };
++  const failed = error => {
++    end();
++    if (!fault(me, play, error)) throw error;
++    return false;
++  };
++  const current = () => {
++    if (ended) return false;
++    try {
++      if (me.look.key === skin && active() && plays(me, play)) return true;
++      end();
++      return false;
++    } catch (error) { return failed(error); }
++  };
++  return Object.assign((ms, face, hold = false) => {
++    if (!current()) return false;
++    try {
++      if (!on) {
++        setShape(me, play.view === 'side' ? 'side' : 'normal', play.view, face);
++        snapShape(me);
++        on = true;
++        playingMoments.set(me, current);
++      }
++      show(me, play, pictureAt(play, from + ms), hold ? Infinity : clockNow() + untilNext(play, from + ms));
++      return true;
++    } catch (error) { return failed(error); }
++  }, { end });
++}
++
++function timedPictures(me, play, fault, active) {
++  try { return { round: roundMs(play), frame: movingPictures(me, play, fault, active) }; }
++  catch (error) { if (!fault?.(me, play, error)) throw error; return null; }
++}
++
++// Whole rounds, with a minimum total time where the moment asks for it.
++async function wholeIn(play, g, minimum, face, active, fault) {
++  const pictures = timedPictures(g.me, play, fault, active);
++  if (!pictures) return false;
++  const { frame, round } = pictures;
++  const duration = Math.max(1, Math.ceil(minimum / round)) * round, start = clockNow();
++  try {
++    for (let ms = 0; ms < duration; ms = clockNow() - start) {
++      if (!frame(ms, face)) return false;
++      await tick(g);
++    }
++    return true;
++  } finally { frame.end(); }
++}
++const winIn = (play, g, face, fault) => wholeIn(play, g, 1500, face, undefined, fault);
++const loseIn = (play, g, face, fault) => wholeIn(play, g, 0, face, undefined, fault);
++
++// A stationary Show me pointer stays where it first appeared while the companion approaches it.
++async function pointerIn(play, g, { shown }, fault) {
++  const me = g.me, pretend = shown ? target(me, true) : null, at = () => pointerAt()?.hover ? target(me, shown) : pretend;
++  const allowed = () => shown || (calm() && can(me, 'pointer'));
++  const find = () => {
++    const p = at();
++    return p && allowed() && spotBeside(me, p, { reach: reachOf(me) * me.s });
++  };
++  if (!allowed() || !await chase(g, { shown, find, close: 0.5, until: clockNow() + 6000 })) return true;
++  const p = at();
++  if (!p) return true;
++  standHere(me);
++  const clear = () => {
++    const q = at(), room = me.anchor && baseOf(me.anchor).geom();
++    if (!allowed() || !q || !room || unseen(me)) return false;
++    const wide = Math.max(halfWidth(me), reachOf(me) * me.s);
++    return me.x - wide >= room.x1 && me.x + wide <= room.x2 && heightOf(me) <= (room.room ?? Infinity)
++      && Math.abs(q.x - me.x) + 1 >= wide + clearOf(me);
++  };
++  if (!clear()) return true;
++  eyesOn(me, p);
++  const finished = await wholeIn(play, g, 4000, Math.sign(p.x - me.x) || me.face, clear, fault);
++  return finished || !clear();
++}
++
++// A dazed companion keeps the last picture of its round until it is helped up.
++function dazedIn(play, me, face, fault) {
++  const pictures = timedPictures(me, play, fault);
++  if (!pictures) return null;
++  const { frame, round } = pictures, start = clockNow(), last = round - 0.001;
++  return Object.assign(() => {
++    const ms = clockNow() - start;
++    return frame(Math.min(ms, last), face, ms >= last);
++  }, { end: frame.end });
++}
++
++// A hop has its own clock and arc. The pictures divide that arc in the proportions of their round.
++async function hopIn(play, g, arc, fault = () => false) {
++  const pictures = timedPictures(g.me, play, fault);
++  if (!pictures) return arc();
++  const { frame, round } = pictures;
++  try { return await arc(Object.assign((t, face) => frame(Math.min(t * round, round - 0.001), face), { end: frame.end })); }
++  finally { frame.end(); }
++}
++
++// The start and landing must have room for the widest picture, in the skin worn.
++function travelFits(me, name, spot, start) {
++  const play = playOf(me, name), end = spotPoint(me, spot);
++  if (!play || !end) return false;
++  const reach = roomOf(play, me.look.design || me.design, edgesIn(me, play));
++  const fits = ({ x, y }, s, room) => x - reach.left * s >= 0 && x + reach.right * s <= env.W
++    && reach.up * s <= Math.min(y, room ?? Infinity);
++  return fits(me, me.s, start?.geom()?.room) && fits(end, spotScale(me, spot), spot.ledge.geom()?.room);
++}
++
++// A soft arc at Spark's pace. If the pictures come off, keep the same trip and land.
++async function travelIn(spot, g, name, fault = () => false) {
++  const me = g.me, { x, y, s } = me;
++  let end = spotPoint(me, spot);
++  if (!end) return;
++  const ledge = spot.ledge.geom();
++  if (spot.rest !== 'stand' && ledge) {
++    const standing = { ...spot, dx: end.x - ledge.x1, rest: 'stand' };
++    if (me.dest === spot) me.dest = standing;
++    spot = standing;
++  }
++  const switchedOn = can(me, name), scale = spotScale(me, spot), dist = Math.hypot(end.x - x, end.y - y);
++  const ms = clamp(dist / (16 * s), 0.5, 8) * (me.hurry ? 500 : 1000), lift = Math.min(7 * s, dist * 0.1);
++  const play = me.design.plays?.find(one => one.as === 'travel' && playName(me.design, one) === name);
++  let frame;
++  try {
++    if (play && travelFits(me, name, spot)) frame = movingPictures(me, play, fault, () => !switchedOn || can(me, name));
++  } catch (error) { if (!play || !fault(me, play, error)) throw error; }
++  const face = Math.sign(end.x - x) || me.face;
++  try {
++    frame && frame(0, face);
++    await animate(ms, g, t => {
++      end = spotPoint(me, spot) || end;
++      const k = easeInOut(t);
++      me.x = lerp(x, end.x, k);
++      me.y = lerp(y, end.y, k) - Math.sin(Math.PI * t) * lift;
++      me.s = Math.round(lerp(s, scale, clamp((t - 0.35) / 0.3, 0, 1)));
++      if (frame) frame(t * ms, face);
++    });
++  } finally { if (frame) frame.end(); }
++  return spot;
++}
++
+@@ -259 +415,8 @@ export function withPlays(design) {
+-  registerAbilities(Object.fromEntries(own.map(play => { const name = playName(design, play); return [name, { label: play.label, idle: g => idle(g, name) }]; })));
++  registerAbilities(Object.fromEntries(own.map(play => {
++    const name = playName(design, play);
++    const move = play.as === 'travel' ? {
++      travel: (spot, g, from, fault) => travelIn(spot, g, name, fault),
++      goes: (me, spot, from) => travelFits(me, name, spot, from),
++    } : { idle: g => idle(g, name) };
++    return [name, { label: play.label, ...move }];
++  })));
+@@ -264 +427 @@ export function withPlays(design) {
+-bringPlayer({ attackIn, attackTime, danceIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });
++bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });
+diff --git a/engine/pointer.js b/engine/pointer.js
+index aca316e0..12ce8208 100644
+--- a/engine/pointer.js
++++ b/engine/pointer.js
+@@ -29,0 +30 @@ import { activityOf } from './activity.js';
++import { playsFor } from './plays-here.js';
+@@ -162 +163 @@ export function calls(me, now = clockNow()) {
+-  if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
++  if (playsFor(me.design)?.playNow(me, 'pointer') || ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
+@@ -171 +172,2 @@ export async function play(g, { shown = false } = {}) {
+-  const me = g.me, own = ownPlay(me);
++  const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, 'pointer'), own = ownPlay(me);
++  let again = AGAIN;
+@@ -172,0 +175,2 @@ export async function play(g, { shown = false } = {}) {
++    if (picked && await player.pointerIn(picked, g, { shown })) return;
++    again = own?.again || AGAIN;
+@@ -175 +179 @@ export async function play(g, { shown = false } = {}) {
+-    const [lo, hi] = own?.again || AGAIN;
++    const [lo, hi] = again;
+@@ -198 +202 @@ export const halfWidth = me => (Math.max(me.shapes.normal.bw, me.shapes.side.bw)
+-export function spotBeside(me, p, { from = me.x, under = false } = {}) {
++export function spotBeside(me, p, { from = me.x, under = false, reach = 0 } = {}) {
+@@ -200 +204 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
+-  const half = 9 * s, clear = clearOf(me), low = !under && p.y > g.y - heightOf(me) - clear;
++  const half = Math.max(9 * s, reach), clear = clearOf(me), low = reach || (!under && p.y > g.y - heightOf(me) - clear);
+@@ -202 +206 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
+-  const side = Math.sign(from - p.x) || 1, beside = halfWidth(me) + clear, step = 2 * halfWidth(me);
++  const side = Math.sign(from - p.x) || 1, wide = Math.max(halfWidth(me), reach), beside = wide + clear, step = 2 * wide;
+@@ -204,0 +209 @@ export function spotBeside(me, p, { from = me.x, under = false } = {}) {
++    if (reach && off * side < 0) continue;
+@@ -250 +255,5 @@ export async function stopHere(g, ledges) {
+-export async function chase(g, { far = false, shown = false, until = Infinity } = {}) {
++function pointerSpot(me, shown) {
++  const p = target(me, shown);
++  return p && spotBeside(me, p);
++}
++export async function chase(g, { far = false, shown = false, until = Infinity, find = pointerSpot, close = 3 } = {}) {
+@@ -253 +262 @@ export async function chase(g, { far = false, shown = false, until = Infinity }
+-    const p = target(me, shown), spot = p && spotBeside(me, p);
++    const spot = find(me, shown);
+@@ -256 +265 @@ export async function chase(g, { far = false, shown = false, until = Infinity }
+-    if (from?.id === spot.ledge.id && Math.abs(goal.x - me.x) < 3 * me.s) return true;
++    if (from?.id === spot.ledge.id && Math.abs(goal.x - me.x) < close * me.s) return true;
+@@ -268 +277 @@ export async function chase(g, { far = false, shown = false, until = Infinity }
+-        const q = target(me, shown), next = q && spotBeside(me, q);
++        const next = find(me, shown);
+diff --git a/engine/rig.js b/engine/rig.js
+index 4aef103b..25d8bace 100644
+--- a/engine/rig.js
++++ b/engine/rig.js
+@@ -93 +93 @@ export function buildCompanion(design, p, now) {
+-  if (p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
++  if (typeof __COMPANIONS_EMBED__ === 'undefined' && p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
+diff --git a/engine/settings.js b/engine/settings.js
+index 5ab2447e..ac1cc9ce 100644
+--- a/engine/settings.js
++++ b/engine/settings.js
+@@ -27 +27 @@
+-// plays is which animation somebody made it has for walking, flying, sleeping and a bug, by its id. A moment that isn't in it:
++// plays is which animation somebody made it has at each picked moment, by its id. A moment that isn't in it:
+@@ -44 +44 @@ import { OWN_LEVELS } from './activity.js';
+-const MOMENTS = ['walk', 'fly', 'sleep', 'attack'], MOST_OFF = 100;
++const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'], MOST_OFF = 100;
+diff --git a/engine/travel.js b/engine/travel.js
+index a81ad04a..b8159fc0 100644
+--- a/engine/travel.js
++++ b/engine/travel.js
+@@ -15 +15 @@ import { hooks } from './hooks.js';
+-import { can, walkStyle, ownTravel, airborne } from './catalog.js';
++import { can, walkStyle, ownTravel, readyTravel, airborne } from './catalog.js';
+@@ -17 +17 @@ import { ability } from './abilities.js';
+-import { playsFor } from './plays-here.js';
++import { isPlayName, playsFor } from './plays-here.js';
+@@ -39 +39 @@ function allowed(me, spot) {
+-export async function travelTo(spot, g, how) {
++export async function travelTo(spot, g, how, ownHop = false) {
+@@ -62 +62 @@ export async function travelTo(spot, g, how) {
+-      way = route && route.length <= 4 ? { route } : longWay(me, goal);
++      way = route && route.length <= 4 ? { route } : longWay(me, goal, spot, start);
+@@ -67 +67 @@ export async function travelTo(spot, g, how) {
+-  const style = walkStyle(me.design), own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
++  const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+@@ -71 +71 @@ export async function travelTo(spot, g, how) {
+-  else if (way.route) ok = await followRoute(way.route, spot, g);
++  else if (way.route) ok = await followRoute(way.route, spot, g, ownHop);
+@@ -75,0 +76 @@ export async function travelTo(spot, g, how) {
++  else if (way === 'hop') await hopToSpot(spot, g, ownHop);
+@@ -77,2 +78,5 @@ export async function travelTo(spot, g, how) {
+-  else if (ability(way)?.travel) await ownTrip(way, spot, g, start);
+-  else await WAYS.hop(spot, g, start);
++  else if (ability(way)?.travel) {
++    const landing = await ownTrip(way, spot, g, start);
++    if (landing && isPlayName(way)) spot = landing;
++  }
++  else await hopToSpot(spot, g, ownHop);
+@@ -82 +86 @@ export async function travelTo(spot, g, how) {
+-  if (pt && Math.abs(pt.y - me.y) > 2) await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
++  if (pt && Math.abs(pt.y - me.y) > 2) await hopToSpot(spot, g, ownHop);
+@@ -119 +123 @@ export const generalWay = (me, dir, ok = way => can(me, way)) => GENERAL_WAYS[di
+-function longWay(me, goal) {
++function longWay(me, goal, spot, start) {
+@@ -127 +131,2 @@ function longWay(me, goal) {
+-    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)) opts.push([way, own.often ?? 6]);
++    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)
++      && (!isPlayName(way) || (can(me, way) && own.goes?.(me, spot, start)))) opts.push([way, own.often ?? 6]);
+@@ -235 +240 @@ async function blinkTo(ledge, goal, g) {
+-  const me = g.me, own = ownTravel(me.design).find(w => ability(w)?.travel);
++  const me = g.me, own = readyTravel(me.design).find(w => ability(w)?.travel);
+@@ -244 +249,4 @@ async function blinkTo(ledge, goal, g) {
+-export async function hopTo(target, g, toScale = g.me.s) {
++function hopToSpot(spot, g, ownHop = false) {
++  return hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot), ownHop);
++}
++export async function hopTo(target, g, toScale = g.me.s, ownHop = false) {
+@@ -245,0 +254,2 @@ export async function hopTo(target, g, toScale = g.me.s) {
++  const player = ownHop ? playsFor(me.design) : null, play = player?.playNow(me, 'hop');
++  if (play) return player.hopIn(play, g, frame => hopArc(target, g, toScale, frame));
+@@ -251,2 +261,6 @@ export async function hopTo(target, g, toScale = g.me.s) {
+-  const p = me.pose;
+-  pulse(me, 'squash'); await wait(100, g);
++  return hopArc(target, g, toScale);
++}
++async function hopArc(target, g, toScale, frame) {
++  const me = g.me, p = me.pose;
++  if (!frame) pulse(me, 'squash');
++  await wait(100, g);
+@@ -261 +275 @@ export async function hopTo(target, g, toScale = g.me.s) {
+-  setShape(me, 'stretch');
++  if (!frame) setShape(me, 'stretch');
+@@ -266 +280,2 @@ export async function hopTo(target, g, toScale = g.me.s) {
+-    if (t > 0.45) setShape(me, 'normal');
++    if (frame) frame(t, Math.sign(end.x - x0) || me.face);
++    else if (t > 0.45) setShape(me, 'normal');
+@@ -271 +286,2 @@ export async function hopTo(target, g, toScale = g.me.s) {
+-  pulse(me, 'squash'); await wait(90, g);
++  if (frame) frame.end(); else pulse(me, 'squash');
++  await wait(90, g);
+@@ -276 +292 @@ export async function hopTo(target, g, toScale = g.me.s) {
+-async function followRoute(route, spot, g) {
++async function followRoute(route, spot, g, ownHop) {
+@@ -286 +302 @@ async function followRoute(route, spot, g) {
+-    const ok = await movingOn(me, st.to, () => hopTo(() => { const gb = st.to.geom(); return gb ? { x: gb.x1 + st.ldx, y: gb.y } : null; }, g, Math.min(env.S, to.s ?? env.S)));
++    const ok = await movingOn(me, st.to, () => hopTo(() => { const gb = st.to.geom(); return gb ? { x: gb.x1 + st.ldx, y: gb.y } : null; }, g, Math.min(env.S, to.s ?? env.S), ownHop));
+@@ -325,2 +341,2 @@ export async function fallDown(g, { dropped = false, byHand = false } = {}) {
+-  const own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+-  const down = ownTravel(me.design).find(w => can(me, w) && ability(w)?.down);
++  const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
++  const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
+@@ -499,2 +515,2 @@ export async function jetpackTo(spot, g) {
+-// The first jetpack, unchanged, for comparing.
+-export async function jetpackOldTo(spot, g) {
++// The first jetpack is available for comparison outside the website embed.
++export const jetpackOldTo = typeof __COMPANIONS_EMBED__ === 'undefined' ? async function (spot, g) {
+@@ -532 +548 @@ export async function jetpackOldTo(spot, g) {
+-}
++} : jetpackTo;
+@@ -789 +805 @@ export const WAYS = {
+-  hop: (spot, g) => hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot)),
++  hop: (spot, g) => hopToSpot(spot, g),
+diff --git a/maker/choices.js b/maker/choices.js
+index 620027a8..4b04df35 100644
+--- a/maker/choices.js
++++ b/maker/choices.js
+@@ -13,2 +13,3 @@
+-//   walk, fly, sleep, attack      the id of an animation, or null: what it does by itself
+-//   does:bit.my-…                 whether this one for now and then, or this dance, is switched on (switchOf)
++//   a picked moment              the id of an animation, or null: what it does by itself
++//   does:bit.my-…                 whether one of its switched animations is on (switchOf)
++//   does:pointer                  the pointer switch, or null to leave it to the defaults
+@@ -37 +38 @@ import { playName } from '../engine/play-pictures.js';
+-const SKIN = 'skin', CHUTE = 'chute', SWITCH = 'does:';
++const SKIN = 'skin', CHUTE = 'chute', SWITCH = 'does:', POINTER = 'does:pointer';
+@@ -55,0 +57 @@ function valueIn({ skin, parachute, plays, does }, slot) {
++  if (slot === POINTER) return does.pointer ?? null;
+@@ -65 +67 @@ function withSlots({ plays, does }, entries) {
+-      next.does = value ? others : { ...others, [nameIn(slot)]: false };   // (at the end: only so many are kept, the last ones)
++      next.does = (slot === POINTER ? value === null : value) ? others : { ...others, [nameIn(slot)]: slot === POINTER ? value : false };
+@@ -98 +100 @@ function createChoices(runtime) {
+-    for (const slot of new Set([SKIN, ...PICKED, ...slots.keys(), ...off])) {
++    for (const slot of new Set([SKIN, POINTER, ...PICKED, ...slots.keys(), ...off])) {
+@@ -123 +125 @@ function createChoices(runtime) {
+-    const asked = typeof what === 'function' ? what() : what, became = {}, mine = [];
++    const asked = [...(typeof what === 'function' ? what() : what)], became = {}, mine = [];
+@@ -124,0 +127,4 @@ function createChoices(runtime) {
++    if (asked.some(([slot, value]) => slot === 'pointer' && value) && !asked.some(([slot]) => slot === POINTER)) {
++      const pick = slotOf(id, 'pointer');
++      if ((number ?? pick.done) >= pick.done) asked.push([POINTER, true]);
++    }
+diff --git a/maker/kept-things.js b/maker/kept-things.js
+index c542a147..446e7888 100644
+--- a/maker/kept-things.js
++++ b/maker/kept-things.js
+@@ -308 +308 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
+-      return { id: draft };
++      return { id: draft, ...await kind.afterRestore?.(id, now().thing, one) };
+diff --git a/maker/own-animations.js b/maker/own-animations.js
+index a3f8c50d..c083aa90 100644
+--- a/maker/own-animations.js
++++ b/maker/own-animations.js
+@@ -123,0 +124,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
++    async afterRestore(id, { play }, one) {
++      if (play.as !== 'pointer') return;
++      await place.prepare(id);
++      if (!all[id]) return;
++      const how = await choices.choose(id, null, () => choices.valueOf(id, 'pointer') === one && choices.valueOf(id, 'does:pointer') !== true ? [['pointer', one]] : []);
++      if (how?.['does:pointer'] === 'refused') return refuse('not-saved');
++    },
+@@ -202 +209 @@ export function createAnimations({ runtime, made, drafts, host }) {
+-  // moment: one of the four that have one each. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
++  // moment: a picked moment. animation: its id, or null for what the companion does by itself. Refused, nothing has changed.
+@@ -205 +212,2 @@ export function createAnimations({ runtime, made, drafts, host }) {
+-  const pick = answering(async (id, moment, animation, { evenGone = false } = {}) => {
++  // pointerSwitch: the saved pointer switch (true, false or null) when restoring a choice for Undo or Redo.
++  const pick = answering(async (id, moment, animation, { evenGone = false, pointerSwitch } = {}) => {
+@@ -213 +221,3 @@ export function createAnimations({ runtime, made, drafts, host }) {
+-    const was = stateOf(id), how = await choices.choose(id, number, [[moment, animation]]);
++    const entries = [[moment, animation]];
++    if (moment === 'pointer' && (pointerSwitch === null || typeof pointerSwitch === 'boolean')) entries.push(['does:pointer', pointerSwitch]);
++    const was = stateOf(id), how = await choices.choose(id, number, entries);
+diff --git a/maker/plans/free.js b/maker/plans/free.js
+index b887821e..86042ef8 100644
+--- a/maker/plans/free.js
++++ b/maker/plans/free.js
+@@ -164 +164,3 @@ function made(source, name) {
+-  const own = source.skins && skinsOn(body, source.skins, source), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
++  const own = source.skins && skinsOn(body, source.skins, source);
++  const whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(source.pointerOn && { does: { pointer: true } }), ...(own && { skins: own.skins }) };
++  const played = source.plays && playsOn(whole, source);
+diff --git a/maker/scene-check.js b/maker/scene-check.js
+index eb03c753..7b3f9573 100644
+--- a/maker/scene-check.js
++++ b/maker/scene-check.js
+@@ -6 +6 @@
+-// there a design with animations of its own has those for now and then, and its dances, among its moves under names of their own
++// there a design with animations of its own has its switched animations among its moves under names of their own
+diff --git a/maker/source.js b/maker/source.js
+index c2e90343..c8c90290 100644
+--- a/maker/source.js
++++ b/maker/source.js
+@@ -460,2 +460,2 @@ export function setFacing(source, right) {
+-// for what it does by itself. An animation of its own has its id for a name, only in the place it was made for ("fly" and "dance" have
+-// nothing else, and "dance" a list of them). For "idle" and "dance" its id alone, without a list, joins what is picked there, or what it
++// for what it does by itself. An animation of its own has its id for a name, only in the place it was made for.
++// At a switched moment its id alone, without a list, joins what is picked there, or what it
+@@ -469 +469,3 @@ export function pickMove(source, as, value) {
+-  return got === undefined || same(got, was) ? source : { ...source, picks: { ...rest, [as]: got } };
++  if (got === undefined) return source;
++  const pointerOn = as === 'pointer' && isIts(got) && isMadeId(got);
++  return same(got, was) && (!pointerOn || source.pointerOn) ? source : { ...source, picks: { ...rest, [as]: got }, ...(pointerOn && { pointerOn }) };
+@@ -637 +639,3 @@ export function keepPlay(source, answer, { pick } = {}) {
+-  return { source: changed(source, next), picked: isPicked(next.picks, kept), problem: null };
++  if (wanted && as === 'pointer') next.pointerOn = true;
++  const picked = isPicked(next.picks, kept);
++  return { source: changed(source, next), picked, problem: null, ...(as === 'travel' && wanted && !picked && { says: 'twelve' }) };
+diff --git a/maker/stage-show.js b/maker/stage-show.js
+index 2f6bc89b..a682b0bc 100644
+--- a/maker/stage-show.js
++++ b/maker/stage-show.js
+@@ -398 +398 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
+-    await hopTo(() => spotPoint(c, to), g, spotScale(c, to));
++    await hopTo(() => spotPoint(c, to), g, spotScale(c, to), true);
+diff --git a/runtime/README.md b/runtime/README.md
+index d73c74a4..d01c1713 100644
+--- a/runtime/README.md
++++ b/runtime/README.md
+@@ -59,0 +60,3 @@ Known limits of a duel:
++- Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
++  without a shot, and it's a draw.
++- A line that gets another ID and now begins past a fighter's feet: there is nothing under it any more, it falls, and the duel is over.
+@@ -361 +364 @@ empty for one nobody has made anything for (on the website always). It throws fo
+-- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
++- `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
+@@ -363 +366 @@ empty for one nobody has made anything for (on the website always). It throws fo
+-- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
++- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+@@ -365 +368,3 @@ empty for one nobody has made anything for (on the website always). It throws fo
+-  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
++  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
++- `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
++  `events: { pointer: false }` switches off spontaneous pointer play for everyone.
+@@ -370,2 +375,2 @@ empty for one nobody has made anything for (on the website always). It throws fo
+-- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
+-  dances that are on, then what is switched off.
++- When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
++  the order idle, dance and travel, followed by those that are off.
+@@ -397,3 +402,3 @@ empty for one nobody has made anything for (on the website always). It throws fo
+-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
+-enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
+-say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
++the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
++hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
++files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+diff --git a/runtime/edges.js b/runtime/edges.js
+index 386c5531..e921f23c 100644
+--- a/runtime/edges.js
++++ b/runtime/edges.js
+@@ -9 +9 @@ import { travelTo, walkOn, fallDown, hopTo, arrive, ownTrip, WAYS, generalWay }
+-import { can, walkStyle, ownTravel } from '../engine/catalog.js';
++import { can, walkStyle, readyTravel } from '../engine/catalog.js';
+@@ -21 +21 @@ const past = (x, y) => ({ ledge: { id: 'edge:past', kind: 'edge', ownerId: null,
+-const ownWay = (me, ok = () => true) => ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel && ok(ability(w)));
++const ownWay = (me, ok = () => true) => readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel && ok(ability(w)));
+diff --git a/runtime/follow-own.js b/runtime/follow-own.js
+index 37613999..f8803167 100644
+--- a/runtime/follow-own.js
++++ b/runtime/follow-own.js
+@@ -40,0 +41 @@ import { isSwitched } from '../engine/play-moments.js';
++import { playsFor } from '../engine/plays-here.js';
+@@ -44 +45 @@ import { lookFor } from '../engine/skins.js';
+-import { guardIdles, guardPlays } from './own-guard.js';
++import { guardNamedPlays, guardPlays } from './own-guard.js';
+@@ -62 +63 @@ export function followOwn({ all, change, report }) {
+-    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardIdles(laid.design); }
++    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardNamedPlays(laid.design); }
+@@ -116,0 +118 @@ export function followOwn({ all, change, report }) {
++      playsFor(all[id].design)?.settingsChanged(all[id]);
+@@ -150,0 +153 @@ function changeDesign(me, design) {
++  playsFor(design)?.settingsChanged(me);
+diff --git a/runtime/own-guard.js b/runtime/own-guard.js
+index 7e0f0f40..14b0c514 100644
+--- a/runtime/own-guard.js
++++ b/runtime/own-guard.js
+@@ -7 +7 @@
+-//   guardIdles(design)    the same for those that are moves of their own names (withPlays in plays.js). Asked again after each
++//   guardNamedPlays(design)    the same for those that are moves of their own names (withPlays in plays.js). Asked again after each
+@@ -53,0 +54,5 @@ bringPlayer({
++  hopIn: (play, g, arc) => player.hopIn(play, g, arc, fault),
++  pointerIn: (play, g, options) => player.pointerIn(play, g, options, fault),
++  winIn: (play, g, face) => player.winIn(play, g, face, fault),
++  loseIn: (play, g, face) => player.loseIn(play, g, face, fault),
++  dazedIn: (play, me, face) => player.dazedIn(play, me, face, fault),
+@@ -111 +116 @@ const guarded = new WeakSet();
+-export function guardIdles(design) {
++export function guardNamedPlays(design) {
+@@ -115 +120,4 @@ export function guardIdles(design) {
+-    const safe = { ...its, idle: async g => {
++    const safe = its.travel ? {
++      ...its, travel: (spot, g, from) => its.travel(spot, g, from, fault),
++      goes: (me, spot, from) => safely(me, first(me, play => play.id === id), () => its.goes(me, spot, from), false),
++    } : { ...its, idle: async g => {
+diff --git a/runtime/showme-play.js b/runtime/showme-play.js
+index 68b74be9..1ae0b146 100644
+--- a/runtime/showme-play.js
++++ b/runtime/showme-play.js
+@@ -7 +7 @@ import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
+-import { attackMoves, possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
++import { attackMoves, possible, ownDance, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+@@ -10 +10 @@ import { isPlayName, playsFor } from '../engine/plays-here.js';
+-import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
++import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
+@@ -97,2 +97,2 @@ export function createPlayer(rt) {
+-  async function to(g, spot, how) {
+-    if (spot) await travelTo(spot, g, how);
++  async function to(g, spot, how, ownHop = false) {
++    if (spot) await travelTo(spot, g, how, ownHop);
+@@ -116 +116 @@ export function createPlayer(rt) {
+-    await to(g, spot, how);
++    await to(g, spot, how, how === undefined);
+@@ -130 +130 @@ export function createPlayer(rt) {
+-  const upWay = me => ownTravel(me.design).find(w => !ability(w)?.down) || generalWay(me, 'up', w => possible(me.design, w)) || 'hop';
++  const upWay = me => readyTravel(me.design).find(w => !ability(w)?.down) || generalWay(me, 'up', w => possible(me.design, w)) || 'hop';
+@@ -132 +132 @@ export function createPlayer(rt) {
+-  const airWay = me => (['fly', 'none'].includes(walkStyle(me.design)) && ownTravel(me.design).find(w => !ability(w)?.down))
++  const airWay = me => (['fly', 'none'].includes(walkStyle(me.design)) && readyTravel(me.design).find(w => !ability(w)?.down))
+@@ -167,0 +168,6 @@ export function createPlayer(rt) {
++  const soloMoment = (as, method) => async g => {
++    const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, as);
++    if (!picked) { couldnt(me, 'skin'); return; }
++    standHere(me);
++    await player[method](picked, g, me.face);
++  };
+@@ -170,0 +177,3 @@ export function createPlayer(rt) {
++    hop: g => to(g, g.me.anchor && { ...g.me.anchor, rest: 'stand' }, 'hop', true),
++    win: soloMoment('win', 'winIn'),
++    lose: soloMoment('lose', 'loseIn'),
+@@ -220 +228,0 @@ export function createPlayer(rt) {
+-    if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
+@@ -221,0 +230 @@ export function createPlayer(rt) {
++    if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
+diff --git a/runtime/showme.js b/runtime/showme.js
+index 6117e16f..137fab25 100644
+--- a/runtime/showme.js
++++ b/runtime/showme.js
+@@ -72,0 +73 @@ export function createShowMe(rt, source) {
++    for (const as of ['hop', 'win', 'lose']) if (me.design.plays?.some(play => play.as === as)) add(as, null);
+diff --git a/tools/lib/animation-windows.mjs b/tools/lib/animation-windows.mjs
+index 1913d256..08912dc8 100644
+--- a/tools/lib/animation-windows.mjs
++++ b/tools/lib/animation-windows.mjs
+@@ -73,2 +73,2 @@ export const BIT = process.env.ANIMATION_OF || process.argv[4] || 'bit', JELLY =
+-export const PICKED = ['walk', 'fly', 'sleep', 'attack'];      // the moments with one animation each
+-const SWITCHED = ['idle', 'dance'];                            // those with any number of them, each with a switch
++export const PICKED = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'];
++const SWITCHED = ['idle', 'dance', 'travel'];
+diff --git a/tools/lib/hostile-designs.mjs b/tools/lib/hostile-designs.mjs
+index b759768d..9e0d7710 100644
+--- a/tools/lib/hostile-designs.mjs
++++ b/tools/lib/hostile-designs.mjs
+@@ -83,0 +84,7 @@ export const PLAYED = change(change(change(FULL, 'plays', PLAYS), 'body.variants
++// Three steps with a return through the middle step, so the round lasts four picture times.
++export function withRound(as, ms) {
++  const id = 'my-000000000001', looks = [0, 1, 2].map(n => `${id}-${n}`);
++  const variants = { ...FULL.body.variants, ...Object.fromEntries(looks.map(look => [look, picture(10, 11)])) };
++  return { ...FULL, body: { ...FULL.body, variants }, plays: [{ id, label: 'Round', as, view: 'front', back: true, steps: looks.map(look => [look, ms]) }] };
++}
++
+diff --git a/tools/lib/last-chosen.mjs b/tools/lib/last-chosen.mjs
+index ebd2f955..ff2ca8ac 100644
+--- a/tools/lib/last-chosen.mjs
++++ b/tools/lib/last-chosen.mjs
+@@ -22 +22 @@
+-const isSwitched = as => as === 'idle' || as === 'dance';      // (their choice is a switch, not a pick)
++const isSwitched = as => as === 'idle' || as === 'dance' || as === 'travel';
+diff --git a/tools/lib/made-plays.mjs b/tools/lib/made-plays.mjs
+index 6e9f05b8..61794630 100644
+--- a/tools/lib/made-plays.mjs
++++ b/tools/lib/made-plays.mjs
+@@ -12,0 +13 @@ import { LIMBS, cleanPlay } from '../../engine/own-file.js';
++import { isSwitched } from '../../engine/play-moments.js';
+@@ -53 +54,2 @@ export function given(source, ...answers) {
+-    picks[play.as] = play.as === 'idle' ? [...picks.idle ?? ['peekaboo'], play.id] : play.as === 'dance' ? [...picks.dance ?? [], play.id] : play.id;
++    const as = play.as;
++    picks[as] = isSwitched(as) ? [...picks[as] ?? (as === 'idle' ? ['peekaboo'] : []), play.id] : play.id;
+@@ -59 +61,2 @@ export function given(source, ...answers) {
+-export const everyMoment = source => [source.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance'].reduce((now, as, i) => { const one = animated(now, as, i + 1); return one ? given(now, one) : now; }, source);
++export const everyMoment = (source, { more = [] } = {}) => [source.kind === 'floats' ? 'fly' : 'walk', 'sleep', 'attack', 'idle', 'idle', 'dance', 'dance', ...more]
++  .reduce((now, as, i) => { const one = animated(now, as, i + 1); return one ? given(now, one) : now; }, source);
+diff --git a/tools/lib/marked-plays.mjs b/tools/lib/marked-plays.mjs
+index 7e4cb5b1..6480831d 100644
+--- a/tools/lib/marked-plays.mjs
++++ b/tools/lib/marked-plays.mjs
+@@ -29 +29 @@ export const WIDE = 1200, HIGH = 800;
+-const NUMBER = { walk: 1, fly: 2, sleep: 3, attack: 4, idle: 5, dance: 6 }, marks = new Map();                 // color -> what it stands for
++const NUMBER = { walk: 1, fly: 2, sleep: 3, attack: 4, idle: 5, dance: 6, hop: 7, travel: 8, pointer: 9, win: 10, lose: 11 }, marks = new Map();
+@@ -46 +46 @@ export function marked(file, version = 1) {
+-export const markedMoments = (design, version = 1) => Object.fromEntries(Object.entries(momentsOf(design)).map(([as, file]) => [as, marked(file, version)]));
++export const markedMoments = (design, version = 1, options) => Object.fromEntries(Object.entries(momentsOf(design, options)).map(([as, file]) => [as, marked(file, version)]));
+@@ -84 +84,2 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
+-      return watched(showMe.play(id, key ?? { fly: 'far', sleep: 'nap', attack: 'pests:bug' }[as] ?? playName(me.design, { id: name })));
++      const byMoment = { fly: 'far', sleep: 'nap', attack: 'pests:bug', hop: 'hop', pointer: 'pointer', win: 'win', lose: 'lose' };
++      return watched(showMe.play(id, key ?? byMoment[as] ?? playName(me.design, { id: name })));
+diff --git a/tools/lib/our-plays.mjs b/tools/lib/our-plays.mjs
+index 1cc30554..cee0ec10 100644
+--- a/tools/lib/our-plays.mjs
++++ b/tools/lib/our-plays.mjs
+@@ -42 +42 @@ export function leaningOf(design, as, { view = 'front', n = 1 } = {}) {
+-export function momentsOf(design) {
++export function momentsOf(design, { more = [] } = {}) {
+@@ -46 +46,2 @@ export function momentsOf(design) {
+-  return Object.fromEntries(all.filter(Boolean).map(file => [file.play.as, file]));
++  const extra = ['hop', 'travel', 'pointer', 'win', 'lose'].flatMap((as, i) => more.includes(as) ? [leaningOf(design, as, { n: 7 + i })] : []);
++  return Object.fromEntries([...all, ...extra].filter(Boolean).map(file => [file.play.as, file]));
+diff --git a/tools/lib/play-windows.mjs b/tools/lib/play-windows.mjs
+index 13664059..e91fffe2 100644
+--- a/tools/lib/play-windows.mjs
++++ b/tools/lib/play-windows.mjs
+@@ -11,0 +12 @@ import { cleanAnimation } from '../../engine/own-file.js';
++export { isSwitched } from '../../engine/play-moments.js';
+@@ -14 +15 @@ import { madeId, momentsOf, sixOf } from './our-plays.mjs';
+-export const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance'];
++export const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance', 'hop', 'travel', 'pointer', 'win', 'lose'];
+@@ -16 +17 @@ const lettersOf = ({ colors }) => Object.keys(colors)[0];
+-const BIT = design('bit'), files = momentsOf(BIT), { times, ...hops } = files.idle.play, whole = files.idle.on.art.map(row => row.replace(/[^.]/g, lettersOf(files.idle)));
++const BIT = design('bit'), files = momentsOf(BIT, { more: MOMENTS }), { times, ...hops } = files.idle.play, whole = files.idle.on.art.map(row => row.replace(/[^.]/g, lettersOf(files.idle)));
+diff --git a/web/build.mjs b/web/build.mjs
+index 09b5b241..4d8214fe 100644
+--- a/web/build.mjs
++++ b/web/build.mjs
+@@ -29,0 +30 @@ const WEB = path.dirname(fileURLToPath(import.meta.url));
++const EMBED_DEFINES = { 'import.meta.url': JSON.stringify('about:invalid'), __COMPANIONS_EMBED__: 'true' };
+@@ -155 +156 @@ const scriptAlone = await build({
+-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
++  define: EMBED_DEFINES,
+@@ -355 +356 @@ const script = await build({
+-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
++  define: EMBED_DEFINES,
+diff --git a/web/directed.js b/web/directed.js
+index 7c75de58..a1053fa6 100644
+--- a/web/directed.js
++++ b/web/directed.js
+@@ -6,0 +7,2 @@ import { can, ownTravel } from '../engine/catalog.js';
++import { ability } from '../engine/abilities.js';
++import { isPlayName } from '../engine/plays-here.js';
+@@ -73 +75 @@ export async function goTo(page, id, way, { place, ...options }) {
+-    const spot = spotAt(page, me, there);
++    const spot = spotAt(page, me, isPlayName(way) ? { ...there, rest: 'stand' } : there);
+@@ -75 +77,2 @@ export async function goTo(page, id, way, { place, ...options }) {
+-    await travelTo(spot, g, way);
++    if (isPlayName(way) && !ability(way)?.goes?.(me, spot)) return;
++    await travelTo(spot, g, way, way === 'hop');
+diff --git a/web/parts.mjs b/web/parts.mjs
+index 1949b21b..046b952b 100644
+--- a/web/parts.mjs
++++ b/web/parts.mjs
+@@ -41 +41,3 @@ export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
+-export const WITHOUT_OWN = `export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {}, chosen() {}, fault() {}, setIn: () => false,
++export const WITHOUT_OWN = `import { playsFor } from '../engine/plays-here.js';
++export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
++  chosen(id) { const me = all[id]; playsFor(me.design)?.settingsChanged(me); }, fault() {}, setIn: () => false,

@@ -26,7 +26,7 @@ import { momentsOf } from './our-plays.mjs';
 
 export { isSwitched, read };
 export const WIDE = 1200, HIGH = 800;
-const NUMBER = { walk: 1, fly: 2, sleep: 3, attack: 4, idle: 5, dance: 6 }, marks = new Map();                 // color -> what it stands for
+const NUMBER = { walk: 1, fly: 2, sleep: 3, attack: 4, idle: 5, dance: 6, hop: 7, travel: 8, pointer: 9, win: 10, lose: 11 }, marks = new Map();
 const MOST_COLORS = 32;                                      // (in one file: engine/own-file.js)
 const hex = (n, digits) => n.toString(16).padStart(digits, '0');
 
@@ -43,7 +43,7 @@ export function marked(file, version = 1) {
   if (!got || got.left) throw new Error(`${play.name}: not a clean file`);
   return { colors: got.colors, follows: got.follows, on: got.on, play: got.play };
 }
-export const markedMoments = (design, version = 1) => Object.fromEntries(Object.entries(momentsOf(design)).map(([as, file]) => [as, marked(file, version)]));
+export const markedMoments = (design, version = 1, options) => Object.fromEntries(Object.entries(momentsOf(design, options)).map(([as, file]) => [as, marked(file, version)]));
 export const picksOf = files => Object.fromEntries(Object.values(files).filter(({ play }) => !isSwitched(play.as)).map(({ play }) => [play.as, play.id]));
 export const renamed = (file, name = `${file.play.name} again`) => ({ ...file, play: { ...file.play, name } });
 
@@ -81,7 +81,8 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
         const it = watched(new Promise((done, failed) => { commands.run(me, async g => { try { done(await travelTo({ ledge: FLOOR, dx: goal, rest: 'stand' }, g, 'walk')); } catch (e) { failed(e); throw e; } }); }));
         return Object.assign(it, { x: goal, from });
       }
-      return watched(showMe.play(id, key ?? { fly: 'far', sleep: 'nap', attack: 'pests:bug' }[as] ?? playName(me.design, { id: name })));
+      const byMoment = { fly: 'far', sleep: 'nap', attack: 'pests:bug', hop: 'hop', pointer: 'pointer', win: 'win', lose: 'lose' };
+      return watched(showMe.play(id, key ?? byMoment[as] ?? playName(me.design, { id: name })));
     },
     broken(id, animation, how = 'asked') {
       const { design } = all[id], play = design.plays.find(({ id: which }) => which === animation);
