@@ -13,10 +13,11 @@ import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, tick, hash, easeOut, easeInOut } from '../core.js';
 import { floorY } from '../world.js';
 import { props } from '../stage.js';
-import { sprite } from '../pixels.js';
+import { sprite, square } from '../pixels.js';
+import { inkAt } from '../ink.js';
 import { hexToRgb } from '../color.js';
 import * as fx from '../particles.js';
-import { itemPx, drawTurned } from './weapons.js';
+import { designOf, itemPx, drawTurned } from './weapons.js';
 
 // ---------- the point between them ----------
 // Everything an attack reads of a target, for one that isn't anybody. (No other field: tools/gods-clash.test.mjs.)
@@ -152,15 +153,18 @@ function sparksOff(at, A, B, looks) {
 // `k`: how far down it is (0 to 1), which the weapon comes down with.
 const LEANS = 0.2;                          // how far it leans, down there (radians)
 function kneeOf(me, toward, weapon) {
-  const s = me.s, { legs } = me.design.body, art = legs?.art && !Array.isArray(legs.art[0]) ? legs.art : null, wide = art ? art[0].length : 1;
-  const leg = [0, 1].flatMap(r => Array.from({ length: wide }, (_, c) => [toward < 0 ? wide - 1 - c : c, r, art ? `@${art[Math.min(r, art.length - 1)][c]}` : '@body'])).filter(([, , tag]) => tag !== '@.');
-  const side = me.view === 'side', half = me.shapes[side ? 'side' : 'normal'].bw / 2, lift = side ? 0 : half * Math.sin(LEANS);
+  const s = me.s, side = me.view === 'side', { body } = designOf(me), { legs } = body, own = side && legs?.sideArt, drawn = own || legs?.art, art = drawn && !Array.isArray(drawn[0]) ? drawn : null, wide = art ? art[0].length : 1;
+  const leg = legs?.style === 'none' ? [] : [0, 1].flatMap(r => Array.from({ length: wide }, (_, c) => {
+    const row = Math.min(r, (art?.length ?? 1) - 1);
+    return square(toward < 0 ? wide - 1 - c : c, r, art ? `@${art[row][c]}` : '@body', art ? inkAt(body, own ? 'legSide' : 'leg', c, row) : undefined);
+  })).filter(([, , tag]) => tag !== '@.');
+  const half = me.shapes[side ? 'side' : 'normal'].bw / 2, lift = side ? 0 : half * Math.sin(LEANS);
   const item = weapon ? itemPx(me, weapon) : [], low = Math.max(0, ...item.map(([, r]) => r));
   const knee = { kind: 'knee', owner: me, alpha: 1, k: 0, weapon: item.length > 0, leans: LEANS, lift,
     get hand() { return { x: me.x + toward * (half + 3) * s, y: me.y - (low - 1) * s }; },
     draw(now) {
       if (knee.k > 0 && item.length) drawTurned(item, knee.hand.x, knee.hand.y - 5 * s * (1 - knee.k), s, 0, me.look, now);
-      if (knee.k > 0 && !side) for (const at of [1.5, 3.5]) drawTurned([[0, 0, '@body'], [0, 1, '@body'], [0, 2, '@body']], me.x - toward * (half - at) * s, me.y - 2.5 * s, s, 0, me.look, now);
+      if (knee.k > 0 && !side && leg.length) for (const at of [1.5, 3.5]) drawTurned([[0, 0, '@body'], [0, 1, '@body'], [0, 2, '@body']], me.x - toward * (half - at) * s, me.y - 2.5 * s, s, 0, me.look, now);
     },
     drawFront(now) { if (knee.k > 0.5 && side) drawTurned(leg, me.x + toward * (half - 1) * s - (wide / 2 - 0.5) * s, me.y - 1.5 * s, s, 0, me.look, now); },
   };
