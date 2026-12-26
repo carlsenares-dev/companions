@@ -28,7 +28,7 @@ const onSomebody = me => me.anchor?.ledge.kind === 'top';
 
 // `host`: whom it can hit and how (runtime/README.md, Hitting a companion); without one that knows, nobody. back(g): how one hit by the person's throw throws
 // one back, as the last part of what it does about it (throwback.js). snowed(me): snow came down on it or hit it, struck(me): the ball did, whatever it does about that. calm(): there is to be less motion.
-export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false }, back = null, snowed = () => {}, struck = () => {}, calm = () => false }) {
+export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false }, back = null, snowed = () => {}, struck = () => {}, interrupt = () => false, calm = () => false }) {
   const { hits: { middle, large, again, many, within, wakes, aslant }, inside: { most, sticks } } = kind;
   const marks = new WeakMap();       // a companion -> { at: when it was last hit, times: of its hits lately, ducks, over: when one last flew over it, snow, rides: in which ball's seat it is, sits: the rider it is in a ball, until it is out of that and stands there again, caught: the last middle one caught it }
   const markOf = me => { let mark = marks.get(me); if (!mark) marks.set(me, mark = { at: -Infinity, times: [], ducks: false, over: -Infinity, snow: null, rides: null, sits: null, caught: false }); return mark; };
@@ -37,12 +37,17 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
 
   // Whether something can hit it now, at that place ({ x, y }) if it is said (`from`: a ball of that companion's; nobody throws at one who is in a ball, until it stands there again): 'no', 'busy' (it goes on with what it does with others) or 'yes'.
   const open = (me, { from = null, at } = {}) => { const mark = marks.get(me), now = clockNow(); return (mark && (mark.ducks || mark.rides || now - mark.at < again)) || (from && (mark?.sits || now - lately.get(me) < again)) ? 'no' : hittable(me, at); };
+  // A visit ends at contact, before the reaction is chosen.
+  function contact(me, ball) {
+    const how = open(me, { from: ball.from, at: ball });
+    return how !== 'no' && interrupt(me) ? hittable(me, ball) : how;
+  }
   // To which side it goes: away from the ball, 1 right, -1 left.
   const away = (me, { x, vx = 0, vy = 0 }) => Math.sign(Math.abs(vx) > aslant * Math.hypot(vx, vy) ? vx : me.x - x) || Math.sign(vx) || 1;
 
   function hit(me, ball) {
     if (ball.from) return hitByOne(me, ball);
-    const how = open(me, { at: ball }), now = clockNow(), mark = markOf(me);
+    const how = contact(me, ball), now = clockNow(), mark = markOf(me);
     if (how === 'no') { if (mark.ducks) mark.over = now; return 'through'; }
     // (One with somebody in it goes on over everybody else, however large it is.)
     const size = ball.r * env.S / me.s, full = !!ball.seat && !ball.seat.free(), big = ball.thrown && (size >= large || full);
@@ -57,7 +62,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   }
   // Another companion's. `ball.back(g)`: what it does about that at last, in place of throwing one at the pointer.
   function hitByOne(me, ball) {
-    if (open(me, { from: ball.from, at: ball }) !== 'yes') return 'through';
+    if (contact(me, ball) !== 'yes') return 'through';
     const size = ball.r * env.S / me.s;
     lately.set(me, clockNow());
     stick(me, ball.x, ball.y, size);
