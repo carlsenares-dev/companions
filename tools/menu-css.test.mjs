@@ -38,6 +38,15 @@ test('a color, a size of letters, a corner or a time stands in look.js and nowhe
   for (const good of ['a { color: var(--ink); }', 'a { transition: opacity var(--quick); }', 'a { border-radius: 0; }', 'a { mask-image: linear-gradient(#000, transparent); }']) assert.equal(own(good).length, 0, good);
 });
 
+// (Before the menu is there, the desktop app's window has only these: another one would flash.)
+test('the app’s window begins in the color the menu stands on when nobody has chosen one, light and dark', () => {
+  const read = path => readFileSync(new URL(`../desktop/${path}`, import.meta.url), 'utf8'), grounds = ['light', 'dark'].map(mode => COLORS[LOOK.color[0]][mode].ground.toLowerCase());
+  const rust = [...read('src-tauri/src/panel.rs').matchAll(/^const BACKGROUND_(?:LIGHT|DARK): .*?Color\(0x(\w\w), 0x(\w\w), 0x(\w\w), 0xff\);$/gm)].map(([, ...parts]) => `#${parts.join('')}`);
+  const page = [...bare(read('app/settings.css')).matchAll(/html \{\s*background: (#\w{6});/g)].map(([, color]) => color.toLowerCase());
+  assert.notEqual(grounds[0], grounds[1]);
+  assert.deepEqual([rust, page], [grounds, grounds]);
+});
+
 test('every value that is asked for is one the look has, or one the page sets itself', () => {
   const has = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
   // (Set from code, for one element: parts.js, the pages.)
@@ -145,12 +154,35 @@ test('the place under the living picture has the same ground as its frame: the s
   assert.equal(place, 'linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage)');
 });
 
+test('a long name on the big picture breaks between its buttons: they keep their width, so none is pushed out of the window', () => {
+  const rule = selector => { const line = PARTS.frame.split('\n').find(one => one.startsWith(`${selector} {`)); assert.ok(line, selector); return line.slice(selector.length); };
+  for (const selector of ['& .back', '& .head .right', '& .stage .head small']) assert.match(rule(selector), /[{ ]flex: none;/, selector);
+  assert.match(rule('& .stage h1'), /min-width: 0;.*overflow-wrap: anywhere;/);
+  assert.doesNotMatch(rule('& .stage h1'), /nowrap/);
+});
+
 test('on a touch screen no field somebody writes in has letters so small that an iPhone zooms in, whatever kind of field it is', () => {
   const files = readdirSync(new URL('../ui/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js'));
   const kinds = new Set(files.flatMap(file => [...readFileSync(new URL(`../ui/${file}`, import.meta.url), 'utf8').matchAll(/type: '(text|search|email|number|url|tel|password)'/g)].map(([, kind]) => kind)));
   const [, large] = /@media \(pointer: coarse\).*[{}]\s*([^{}]+?) \{ font-size: 16px; \}/.exec(PARTS.frame);
   assert.ok(kinds.size > 1);
   assert.deepEqual([...kinds].filter(kind => !large.includes(`[type="${kind}"]`)), []);
+});
+
+// (A file for each page, joined one after the other: of two rules that weigh the same the later one wins, and nothing says so.)
+test('what holds in a small window, or for whoever asked for it, isn’t taken back by a later rule that always holds', () => {
+  const rules = [], lost = [];
+  let when = null;
+  for (const [all, question, selectors, body] of bare(Object.values(PARTS).join('\n')).matchAll(/@(?:container|media) ([^{]*)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
+    if (all === '}') when = null; else if (question) when = question.trim();
+    else for (const selector of selectors.split(/,(?![^(]*\))/)) rules.push({ when, selector: selector.trim(), names: declarations(`{${body}}`).map(([name]) => name) });
+  }
+  const covers = (whole, part) => part === whole || part.startsWith(`${whole}-`);
+  rules.forEach(({ when, selector, names }, at) => {
+    if (when) for (const later of rules.slice(at + 1)) if (!later.when && later.selector === selector) for (const name of names) if (later.names.some(one => covers(one, name))) lost.push(`${selector}: ${name} (${when})`);
+  });
+  assert.ok(rules.filter(one => one.when).length > 40);
+  assert.deepEqual(lost, []);
 });
 
 test('left and right are the beginning and the end of a line, so that it can be read from right to left', () => {

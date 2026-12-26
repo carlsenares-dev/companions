@@ -7,7 +7,7 @@
 //   dock           it's a Mac: a Dock and not a taskbar, a login and not Windows
 //   start          { on(), set(on) } starting with the computer; set resolves once the computer has answered
 //   overFullScreen whether there is a choice about full-screen apps
-//   places         whether there are places to walk on (none on some systems)
+//   places         whether there are places to walk on (none on Linux)
 //   isFine()       whether a screen has the pixels for "Extra sharp" now
 //   access         { given(), element } the row for the Accessibility permission (access.js), null where none is needed
 //   pictures       the element of the one for the desktop's pictures (pictures.js), or null
@@ -38,9 +38,11 @@ export function menuRows({ text, language, store, dock, start, overFullScreen, p
     return { ...row, says: !out.length ? text('all') : out.length <= NAMES ? text('chooseAppsNot', { names: names() }) : text('countOn', { n: all.length - out.length, m: all.length }) };
   }
 
+  // A login is what every computer has, so it's what a system without places says too (Linux). Only Windows is named.
+  const windows = !dock && places;
   return {
     computer: () => [
-      { key: 'start', label: text(dock ? 'startMac' : 'startWindows'), on: start.on(), set: start.set },
+      { key: 'start', label: text(windows ? 'startWindows' : 'startMac'), on: start.on(), set: start.set },
       overFullScreen && { key: 'fullscreen', label: text('overFullScreen'), on: store.overFullScreen(), set: store.setOverFullScreen },
     ].filter(Boolean),
     // A Mac finds nothing but the desktop's widgets without the Accessibility permission, so until it is given there is only their

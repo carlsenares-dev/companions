@@ -120,11 +120,10 @@ test('put away and back again, on the same place or another, and pulled half off
   const page = snowed(ALONE, { ms: 10 * MINUTE });
   drags(page, part => ({ a: shift(A, -700 * part, 30 * part) }));
   const shook = line(page);
-  assert.ok(all(shook) > 5);
   rests(page, MINUTE); nothingGrew(line(page), shook, 'half off the page');
   drags(page, part => ({ a: shift(A, -700 + 700 * part, 30) }));
   const left = line(page);
-  assert.ok(all(left) < all(shook) + 1e-6);              // (shaken a second time there may be nothing left on it)
+  assert.ok(all(left) > 5 && all(left) < all(shook) + 1e-6);
   rests(page, 5 * MINUTE); nothingGrew(line(page), left, 'and back');
 });
 
@@ -138,8 +137,7 @@ test('dragged over a side of the screen, where its edge is cut off, and back: no
       drags(page, part => ({ a: shift(A, there(part)) }), steps);
       const now = line(page);
       assert.ok(way === 'off' ? now.size < had : now.size === had, `${what}, ${way}: ${now.size} columns of ${had}`);
-      // (Back again it was shaken twice; and off to the right only the low end of its snow shows, all of which comes off.)
-      if (way === 'off' && x < 0) assert.ok(all(now) > 5, `${what}, ${way}: with snow on it`);
+      assert.ok(all(now) > 5, `${what}, ${way}: with snow on it`);
       assert.equal(columnAt(page, at + there(1)), one, `${what}, ${way}: the same snow in the same place on it`);
       for (const [c, high] of now) assert.ok(high <= (before.get(c) ?? 0) + NEAR, `${what}, ${way}: ${high} on column ${c}, not ${before.get(c) ?? 0}`);
       rests(page, 5 * MINUTE); nothingGrew(line(page), now, `${what}, ${way}, and left there`);
@@ -239,8 +237,7 @@ test('a window that is moved lets most of its snow fall, and what stays on it go
   const kept = line(page), bare = [...kept.values()].filter(high => !high).length;
   assert.ok(all(kept) > 0.1 * had && all(kept) < 0.4 * had && bare > 100, `${all(kept)} of ${had}, ${bare} columns bare`);
   rests(page, 5 * MINUTE);
-  // (Only the sides of what is left run out softly.)
-  nothingGrew(line(page), kept, 'five minutes later'); assert.ok(Math.abs(all(line(page)) - all(kept)) < 1e-6);
+  alike(line(page), kept, 'five minutes later');
 });
 
 test('a window under a higher one, taken out from under it, and one pushed under it: only a steep side slides', () => {

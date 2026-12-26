@@ -284,6 +284,20 @@ test('in another language it finds that one’s words and the English ones', t =
   assert.ok(menu.find('ペンギン').includes('tux'), 'without spaces between words, anywhere');
 });
 
+test('the search finds one by a skin that only it has, in the menu’s language and in English', t => {
+  t.after(() => setLanguage('en'));
+  const menu = computer().open();
+  menu.go('add');
+  assert.ok(menu.find('husky').includes('dog') && menu.find('neptune').includes('poseidon'));
+  setLanguage('de', { 'skin.poseidon.neptune': 'Neptun der Römer' });
+  for (const query of ['römer', 'neptune']) assert.ok(menu.find(query).includes('poseidon'), query);
+});
+
+// The page shows them as pictures with their names: a list of them in words would only be another place that can go out of date.
+test('no description lists the skins', () => {
+  for (const id of IDS) assert.doesNotMatch(DESIGNS[id].about, /\b(?:own (?:outfits|skins|looks|coats|colors|typefaces)|(?:outfits|skins) of (?:his|her|its|their) own)\b/i, id);
+});
+
 test('nobody found: it says so, and one press shows everybody again', () => {
   const menu = computer().open();
   menu.go('add', { kind: 'group:Apps' });

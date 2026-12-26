@@ -13,8 +13,8 @@ import { glints } from './gilded.js';
 import * as fx from '../particles.js';
 
 const LOOK = 'shrine';
-export const EAR = [10, 1];     // the tip of his ear in that drawing (also templeguard.js)
-const LID = 11;                 // the shrine's lid row
+export const EAR = [12, 1];     // the tip of his ear in that drawing (also templeguard.js)
+const LID = 9;                  // the shrine's lid row
 
 // Where [col, row] of his shrine drawing is on screen while he's lying on it.
 export function shrineAt(me, [c, r]) {
@@ -52,7 +52,7 @@ const last = new WeakMap();       // when the gold last glinted, per sleeper
 export default {
   label: 'Shrine nap',
   sleep: {
-    zeds: me => (me.pose.variant === LOOK ? shrineAt(me, [13, 1]) : { x: me.x + me.face * 4 * me.s, y: me.y - 16 * me.s }),
+    zeds: me => (me.pose.variant === LOOK ? shrineAt(me, [14, 0]) : { x: me.x + me.face * 4 * me.s, y: me.y - 14 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, face = me.view === 'side' ? me.face : chance(0.5) ? 1 : -1;
       // A last look round...

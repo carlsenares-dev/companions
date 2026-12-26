@@ -104,7 +104,7 @@ await part('playing on the screen', async () => {
 await part('one that keeps still', async () => {
   const before = !!me.one('.page .note');
   me.runtime.setCompanion('bit', { activity: 'still' }); await pause(60);
-  check('says that it does none of this by itself', me.one('.page .note')?.textContent, !before && me.one('.page .note')?.textContent === STRINGS.stillActions);
+  check('says that it does none of this by itself', me.one('.page .note')?.textContent, !before && me.one('.page .note')?.textContent === STRINGS['one.still']);
   me.runtime.setCompanion('bit', { activity: null }); await pause(60);
 });
 
