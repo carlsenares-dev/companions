@@ -372,7 +372,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   // For that long they take part in things.
   async function among(key, mine) {
     const them = cast().filter(me => !me.held), able = habit => them.filter(me => possible(me.design, habit)), next = list => list[round++ % list.length];
-    const habit = { parties: 'party.host', fights: 'fight.duel', bugs: 'pests', evil: 'fight.evil', pointer: 'pointer' }[key];
+    const habit = { parties: 'party.host', fights: 'fight.duel', bugs: 'pests', evil: 'fight.evil' }[key];
     if (!habit) return no('unknown');
     const willing = able(habit).filter(me => can(me, habit)), who = next(willing.length ? willing : able(habit));
     if (!who) return no('nothing');
@@ -386,7 +386,6 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
       runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
       if (me !== who) lives(me);
     }
-    if (key === 'pointer') lead(true);
     return showMe(idOf(who), key === 'bugs' ? 'pests:bug' : habit, mine, key === 'fights' ? { with: foe } : {});
   }
   function halt() {

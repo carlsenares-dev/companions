@@ -25,27 +25,15 @@ export function withOwn({ does, me }, groups) {
   return { lines: its.unreadable, groups: groups.map(group => (group.moments.length ? joined(group, its) : group)).filter(({ rows, make, lines }) => rows.length || make || lines?.length) };
 }
 function joined(group, its) {
-  const usual = group.rows.find(({ id }) => USUAL.includes(id));
-  const own = its.of(group.moments, usual?.label ?? group.title), { lines, make, full, available } = own;
-  const usualMoment = usual?.id === 'walk' && available.includes('fly') ? 'fly' : usual?.id;
-  const theirs = own.rows.map(row => {
-    if (row.gone) return row;
-    const one = row.as === usualMoment;
-    return { ...row, focus: `own:${row.id}`, own: row, one, isSwitch: !!row.does.turn,
-      toggle: row.does.turn ?? (on => own.pick(row.as, on ? row : null)) };
-  });
-  const attacks = theirs.filter(row => row.as === 'attack');
+  const usual = group.rows.find(({ id }) => USUAL.includes(id)) ?? null, own = its.of(group.moments, usual?.label ?? group.title), { lines, make, full, isPicked } = own;
+  const theirs = own.rows.map(row => (row.gone ? row : { ...row, focus: `own:${row.id}`, own: row, one: !!usual, isSwitch: !!row.does.turn, toggle: row.does.turn ?? (on => own.pick(on ? row : null)) }));
+  // (An attack of one's own is for bugs. In a fight the others go on, where there are several.)
   const rows = group.rows.map(row => {
-    if (own.tripsFull && row.isSwitch && !row.on && !row.locked) return { ...row, locked: t('editor.twelve') };
-    if (row === usual && own.isChoice(usualMoment)) {
-      const picked = own.isPicked(usualMoment);
-      return { ...row, on: !picked, one: true, toggle: () => own.pick(usualMoment, null), ...(picked && { how: { own: null }, show: own.show, isDone: false }) };
-    }
-    return !usual && row.isSwitch && attacks.some(one => one.isDone) && row.id !== 'fight.duel' ? { ...row, words: row.words ?? t('moves.own.onlyFights') } : row;
+    if (row === usual && own.isChoice) return { ...row, on: !isPicked, one: true, toggle: () => own.pick(null), ...(isPicked && { how: { own: null }, show: own.show, isDone: false }) };
+    return !usual && row.isSwitch && theirs.some(one => one.isDone) && group.moments.includes('attack') && row.id !== 'fight.duel' ? { ...row, words: row.words ?? t('moves.own.onlyFights') } : row;
   });
-  const extra = !usual && attacks.length
-    ? [{ id: 'yours', heading: t('moves.own.yours') }, ...attacks, ...theirs.filter(row => row.as !== 'attack')] : theirs;
-  return { ...group, rows: [...rows, ...extra], lines, make, available, full };
+  const heading = !usual && theirs.length && group.moments.includes('attack') ? [{ id: 'yours', heading: t('moves.own.yours') }] : [];
+  return { ...group, rows: [...rows, ...heading, ...theirs], lines, make, full };
 }
 
 // ---------- what stands on one of theirs ----------
@@ -69,14 +57,10 @@ export function goesOn(row) {
 // What stands in the place of one that was deleted. isShort: there is no room for the word.
 export const undoOf = ({ gone: { undo } }, isShort = false) => (undo ? btn([icon('undo'), isShort ? null : t('undo')], undo.does, { focus: undo.focus, kind: 'undo', ...(isShort && { 'aria-label': t('undo'), title: t('undo') }) }) : null);
 // The way to a new one. kind: 'tile' or 'row'.
-export function newOne({ key, title, make, available, full }, kind, does) {
+export function newOne({ key, title, make, full }, kind) {
   if (!make) return null;
   const focus = `moves:new:${key}`, label = t('moves.own.newIn', { group: title }), words = [icon('plus'), h('span', {}, t('frame.newOnes'))];
-  function button(props) {
-    if (kind === 'row') return btn(words, props.onclick, { focus, kind: 'small new', locked: full, 'aria-label': label, ...(!full && { title: label }), ...props });
-    return h('button', { type: 'button', key: focus, 'data-focus': focus, class: full ? 'movetile add locked' : 'movetile add', 'aria-label': label, title: full ?? label, 'aria-disabled': full ? 'true' : null, ...props }, words);
-  }
-  if (full || available.length === 1) return button({ onclick: full ? null : () => make(focus, available[0]) });
-  return more(does, { focus, label, button, items: available.map(as => [t(`editor.when.${as}`), () => make(focus, as)]) });
+  if (kind === 'row') return btn(words, () => make(focus), { focus, kind: 'small new', locked: full, 'aria-label': label, ...(!full && { title: label }) });
+  return h('button', { type: 'button', key: focus, 'data-focus': focus, class: full ? 'movetile add locked' : 'movetile add', 'aria-label': label, title: full ?? label, 'aria-disabled': full ? 'true' : null, onclick: () => { if (!full) make(focus); } }, words);
 }
 export const linesOver = (lines = []) => lines.map(line => note(line));

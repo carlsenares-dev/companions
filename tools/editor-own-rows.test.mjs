@@ -23,29 +23,9 @@ function rows(list = [], more = {}) {
 
 test('without any there are the two ways to one: over all rows, and in the one that is open for its moment', () => {
   const { find, all, asked, owns } = rows();
-  assert.deepEqual([all('button').map(el => el.textContent), owns.gone.hidden], [['Make your own animation', 'New'], true]);
+  assert.deepEqual([all('button').map(el => el.textContent), owns.gone.hidden], [['Make your own animation', 'Make your own'], true]);
   click(find(at('own:make'))); click(find(at('own:make:sleep')));
   assert.deepEqual(asked, [['make', null, 'own:make'], ['make', 'sleep', 'own:make:sleep']]);
-});
-
-for (const as of ['hop', 'travel', 'pointer', 'win', 'lose']) test(`${as} has a named New button and keyboard choices`, () => {
-  const page = rows([one(1, { as }), one(2, { as })], { as });
-  const button = page.find(at('own:make:' + as));
-  assert.equal(button.getAttribute('aria-label'), 'New animation: ' + t('when.' + as));
-  const first = page.find(at('own:' + id(1)));
-  first.focus();
-  press(first, 'ArrowDown');
-  assert.equal(page.find(at('own:' + id(2))).tabIndex, 0);
-});
-
-test('a flier can see and edit a saved trip but cannot start another', () => {
-  const trip = one(1, { as: 'travel', why: 'kind', on: true });
-  const { owns, find } = rows([trip], { as: 'travel' });
-  assert.ok(find(at('own:make:travel')));
-  owns.show({ own: { rows: { fly: [], travel: [trip] }, gone: [] }, colors: COLORS, open: 'travel' });
-  assert.ok(!find(at('own:make:travel')));
-  assert.equal(find(at('own:' + id(1))).querySelector('small').textContent, 'Can’t play');
-  assert.ok(find(at('own:change:' + id(1))));
 });
 
 test('each has its picture, its name, and two buttons that are named after it', () => {

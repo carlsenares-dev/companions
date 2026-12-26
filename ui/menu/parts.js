@@ -42,10 +42,9 @@ export function value(does, { focus, label, options, now, pick }) {
 }
 // Three dots with what else can be done with one thing. items: [its name, what it does (byKey), why it can't be done now, if so, and a few
 // words there are to know before it's clicked, if any], null for a line.
-export function more(does, { focus, label, items, button }) {
+export function more(does, { focus, label, items }) {
   const { open, props } = opener(does, focus);
   if (open) pop(does, focus, label, false, items.map((item, i) => (item === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: item[0], role: 'menuitem', tabindex: '-1', ...lock(item[2]), onclick: event => { does.pop(null); if (!item[2]) item[1](event.detail === 0); } }, h('i'), h('b', {}, item[0]), item[3] ? h('small', {}, item[3]) : null))));
-  if (button) return button(props);
   return h('button', { ...props, class: 'dots', 'aria-label': label }, icon('more'));
 }
 
