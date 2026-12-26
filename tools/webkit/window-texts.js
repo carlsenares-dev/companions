@@ -344,7 +344,7 @@ const PARTS = {
     await visit('Bit, Moves');
     await small('level', 'the choice of an activity');
     runtime.setCompanion('bit', { activity: 'still' });
-    await until(says1('one.still'), 'that it keeps still');
+    await until(says1('stillActions'), 'that it keeps still');
     await visit('Bit keeps still');
     runtime.setCompanion('bit', { activity: null });
     runtime.setPreference('panel.moves', 'groups'); await drawn();
@@ -374,7 +374,7 @@ const PARTS = {
     app.reason = 'room';
     await instead(runtime, { isReady: () => false, ready: () => new Promise(() => {}) }, async () => {
       await open('bit');
-      await until(says1('loading'), 'that they are loaded');
+      await until(says1('loadingMoves'), 'that they are loaded');
       await visit('the moves, on their way', page);
     });
     await instead(runtime, { isReady: () => false, ready: async () => { throw new Error('refused because the script asked for it'); } }, async () => {
@@ -399,10 +399,19 @@ const PARTS = {
     }
     for (const way of ['tiles', 'groups']) {
       runtime.setPreference('panel.moves', way);
-      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true })],
+      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true }),
+        ...['hop', 'travel', 'pointer', 'win', 'lose'].map((as, i) => own(10 + i, as, { on: true }))],
         drafts: [own(6, 'idle'), own(7, 'sleep', { locked: true })], missing: [{ id: id(8), name, moment: 'walk', why: 'gone' }, { id: id(9), name, moment: 'sleep', why: 'moment' }] };
       await tour(`somebody’s own animations as ${way}`, each, { more: { unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
-        if (way === 'groups') { await fold('moves:free'); await visit('somebody’s own animations, a group is open', page); }
+        for (const group of ['walk', 'attacks', 'travel', 'free']) {
+          if (way === 'groups') { await fold(`moves:${group}`); await visit(`somebody’s own animations in ${group}`, page); }
+          if (group !== 'travel') await small(`moves:new:${group}`, `a new animation in ${group}`);
+        }
+        runtime.setOptions({ events: { pointer: false } });
+        await drawn();
+        await visit('pointer play off for everyone', page);
+        runtime.setOptions({ events: {} });
+        await drawn();
         for (const n of [2, 6]) await small(`own:more:${id(n)}`, 'what can be done with one of somebody’s own');
         if (way === 'tiles') {
           await go(`own:more:${id(2)}`, pop);
@@ -419,6 +428,7 @@ const PARTS = {
     }
     runtime.setPreference('panel.moves', 'tiles');
     for (const [as, ...reasons] of [['idle', 'redrawn', 'size', 'empty', 'room', 'wrong'], ['walk', 'kind'], ['fly', 'kind']]) for (const rests of reasons) await tour(`one that can’t play: ${rests}`, { animations: [own(1, as, { on: true, rests })] });
+    await tour('a trip for one that floats', { animations: [own(1, 'travel', { on: true, rests: 'kind' })] }, { who: 'jellyfish' });
     // No more than there are, one deleted, and one that takes the room of others.
     await tour('no room for another animation', {}, { more: { noMore: () => ({ code: 'too-many', text: t('made.take.no.too-many-animations') }) } });
     let isGone = false;
@@ -631,7 +641,7 @@ const PARTS = {
     await until(() => !companions[luma], 'all of them going');
     // Nothing is left there, and that is said, too.
     await yours();
-    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('editor.shape.empty'), 'nothing there'); await visit('nothing that somebody made', page); });
+    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('make.nothing'), 'nothing there'); await visit('nothing that somebody made', page); });
   },
   // Somebody's own skins on a companion's page: every kind of line.
   async skins() {
@@ -683,7 +693,9 @@ const PARTS = {
   async animation() {
     await openPage('bit');
     await go('tab:moves', () => focusOn('moves:new:free'));
-    await go('moves:new:free', () => one('.ed-begin'));
+    await go('moves:new:free', pop);
+    pop().querySelector('button').click();
+    await until(() => one('.ed-begin'), 'how to begin');
     await visit('an animation, how to begin');
     one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');

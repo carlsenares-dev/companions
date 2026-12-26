@@ -15,7 +15,7 @@ export function moves(place, does) {
   const { id } = place, { runtime } = does, me = runtime.inspect.all[id];
   if (!runtime.isReady(id)) return loading(place, does);
   const at = { place, does, me }, { groups, lines } = withOwn(at, movesOf(runtime, me, does.host.rows(me)));
-  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('one.still') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
+  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('stillActions') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
 }
 
 // A host can bring what a companion does only when it's asked for: that is now.
@@ -25,7 +25,7 @@ function loading(place, does) {
     Object.assign(now, { isAsked: true, hasFailed: false });
     does.runtime.ready([id]).catch(error => { console.error(error); now.hasFailed = true; does.redraw(); });     // (that it's here the runtime says itself)
   }
-  if (!now.hasFailed) return h('p', { key: 'loading', class: 'loading', role: 'status' }, t('loading'));
+  if (!now.hasFailed) return h('p', { key: 'loading', class: 'loading', role: 'status' }, t('loadingMoves'));
   return note({ key: 'failed', text: t('moves.failed'), buttons: [{ focus: 'moves:again', text: t('tryAgain'), does: () => { now.isAsked = false; does.redraw(); } }] });
 }
 
@@ -82,7 +82,7 @@ function asTiles(at, groups) {
       isTyped ? nameField(at, row) : null, checkOf(at, row), row.own ? menuOf(at, row) : null);
   }
   const wide = rows => rows.reduce((n, row) => n + (row.special ? 2 : row.heading ? 0 : 1), 0);
-  const tiles = group => h('div', { class: 'movetiles', key: 'tiles' }, group.rows.map(tile), newOne(group, 'tile'));
+  const tiles = group => h('div', { class: 'movetiles', key: 'tiles' }, group.rows.map(tile), newOne(group, 'tile', does));
   return h('div', { key: 'tiles', class: cls('moves-tiles', !stills && 'plain') }, groups.map(group => (group.key === 'basics'
     ? h('section', { key: group.key, class: 'moves-of all', 'data-part': group.title }, head(at, group, { kind: 'fold' }), place.isOpen(keyOf(group)) ? tiles(group) : null)
     : h('section', { key: group.key, class: cls('moves-of', group.lines?.length && 'says'), 'data-part': group.title, style: { '--n': wide(group.rows), '--more': group.make ? 1 : 0 } }, h('h2', { key: 'title' }, group.title), linesOver(group.lines), tiles(group)))));
@@ -108,7 +108,7 @@ function asGroups(at, groups) {
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {
     const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = group.rows.filter(({ isSwitch }) => isSwitch), isOpen = place.isOpen(keyOf(group));
     if (switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
-    return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? h('div', { class: 'inside', key: 'inside' }, group.rows.map(inside), newOne(group, 'row')) : null);
+    return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? h('div', { class: 'inside', key: 'inside' }, group.rows.map(inside), newOne(group, 'row', at.does)) : null);
   }));
 }
 

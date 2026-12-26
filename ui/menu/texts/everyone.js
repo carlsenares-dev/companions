@@ -14,6 +14,7 @@ export const everyone = {
   'everyone.fightsIs': 'Two fight for fun',
   'everyone.bugsIs': 'They squash little beetles',
   'everyone.evilIs': 'One chases the others',
+  'everyone.pointerIs': 'They play when the pointer rests',
   // under an event that not all of them take part in: whose it is. {names}: one or two of them
   'everyone.thrownBy': 'Thrown by {names}',             // parties
   'everyone.thrownBySome': 'Thrown by {n} of them',

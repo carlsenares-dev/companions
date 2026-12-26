@@ -83,7 +83,7 @@ export function oldParts({ runtime, redraw, store, dock, places: hasPlaces, over
       onToggle: v => { store.setOverFullScreen(v); redraw(); } }));
   }
   const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHint')),
-    h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => licenses() }, t('settings.open')));
+    h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => licenses() }, t('licensesShow')));
 
   // ---------- the sections ----------
   const parts = () => [

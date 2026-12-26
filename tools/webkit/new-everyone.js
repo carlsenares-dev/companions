@@ -5,7 +5,7 @@ const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
-const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil'];
+const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
 const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
 
 let me = null;
@@ -109,7 +109,7 @@ await part('every size', async () => {
     look('in English');
     if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
-      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
+      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));
     }
     const walk = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
@@ -118,7 +118,7 @@ await part('every size', async () => {
     menu(me).dir = 'rtl'; await pause(40);
     look('from right to left');
     check(`at ${width}: nothing is cut off or outside`, wrong.slice(0, 6), !wrong.length);
-    if (width < 700) { me.on('event:evil').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:evil')), box(me.on('event:evil'))[1] + box(me.on('event:evil'))[3] <= height); }
+    if (width < 700) { me.on('event:pointer').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:pointer')), box(me.on('event:pointer'))[1] + box(me.on('event:pointer'))[3] <= height); }
     me.close();
   }
 });

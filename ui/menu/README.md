@@ -65,8 +65,8 @@ The older parts take what they need from around them in one object, `ctx`. Most 
 more: `() => null`. What they remember while the page is open (`{ open, at }`) is an object from `place.still('recolor', () => ({ … }))`.
 
 `parts.js` has the parts: `icon`, `sw` (switch), `check`, `btn`, `link`, `value` (a button with its menu), `more` (three dots), `group`,
-`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `nobody` (when it finds
-nobody), `note`, `sign`, `done`. `pics.js` has `pic(me, {…})`, a small picture of it as it was chosen, not as it looks for a moment; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
+`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `note`, `sign`, `done`. `pics.js` has
+`pic(me, {…})`, a small picture; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
 `moves(canvas, me)` lets one hop about while the pointer is on it, `stop(canvas)` ends that.
 
 Groups that stand one under the other in the page have their space between them. Two columns are
@@ -235,32 +235,6 @@ opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that ro
 and the same whenever the same is set, or Undo takes it for a newer choice. That is also what was chosen for a companion that is deleted for
 the moment. `all` and `restore` are done as a whole or not at all: they may give a promise of `false`, once the host has put back what was.
 
-## The grid by itself (`picker.js`)
-
-`mountPicker` is the small pictures of Add companions and nothing else of the menu, for a host with little room, a sheet on a phone for example:
-
-```js
-import { mountPicker } from '../ui/menu/picker.js';
-const picker = mountPicker({ root, runtime, look: { theme: 'light', color: 'mint' }, chosen: () => here, pick(id, on) { here = on ? [...here, id].slice(-5) : here.filter(one => one !== id); } });
-picker.refresh();      // chosen() says something else now
-picker.destroy();
-```
-- **The host knows who is there.** A press only asks: `pick(id, on)`, which may be a promise. What is seen is what `chosen()` says afterwards, so one
-  can send another one home, and a press that changes nothing leaves all of it as it was. Who was sent home the grid doesn't say in words.
-- **`root`** (an element or a ShadowRoot) needs a height of its own; the grid fills it and scrolls in it. The title, the way to close it and the place it
-  stands in are the host's. `themeRoot` gets the same look, so what is around it can have the same ground: `var(--sheet)`.
-- **`look`** is read at every drawing. What it doesn't say is as it was chosen in the menu. `nonce` as for the menu.
-- To choose from are those whose designs the runtime has. A host that brings them only when they're needed brings them first.
-- Four stand beside each other from 320 to 430 wide, more in a wider root, each at least 72 x 72 to press. Everybody is drawn at one scale
-  (`EVEN.pick` in `pics.js`). A name keeps its words whole; a word of ten letters or more has a place in its middle to part
-  with a hyphen, for narrow tiles and wide letters.
-- One's own stand first, under "Yours". New, Never used and Used before aren't there, and nothing is saved.
-- Escape ends its search and goes no further. While no search is open it's the host's, for closing what the grid stands in.
-
-What it has in common with the page is there once: `everybody.js` (the kinds, who is shown, a tile's picture) and `lists.js` (the arrow keys, what
-scrolls). Its own rules are `css/picker.js`, which aren't in the menu's. No page of the menu may come with it (`tools/menu-picker.test.mjs`). To look
-at: `preview/picker.html`, with `?theme=dark`, `color=mint`, `lang=de`, `dir=rtl` or `own`. Its check in a browser is `new-picker.js`.
-
 ## Styles, texts, checks
 
 - **Styles:** in `css/<page>.js`, each selector begins with `&` (the menu's own part). No color, type size, corner or time: they are values
@@ -281,7 +255,7 @@ at: `preview/picker.html`, with `?theme=dark`, `color=mint`, `lang=de`, `dir=rtl
 - **The clouds** (`--clouds`, in `--cloud`) are only behind the big picture: the place draws them until the picture lives, then the
   picture does, in the same places (`maker/scene.css`), and not under a move that brings a sky. The picture's frame is a page of its own: it gets
   the colors named in `TOKENS` in `picture.js`, again whenever they are other ones. The name on it is as large as fits: `page.js` gives the number of
-  its letters (`--long`), and `--halo` keeps it readable over whatever plays; `--halo-plate` does the same for the signs on a move’s small picture.
+  its letters (`--long`), and `--halo` keeps it readable over whatever plays.
 - **Texts:** in `texts/<page>.js`, each key begins with the page's name (`'looks.none'`), and `t('looks.none')` gives it. A sentence that
   `ui/strings.js` or another page has already is used from there. `tools/menu-css.test.mjs` holds all of that and the styles.
 - **Checks:** what can be tried without a browser gets a test in `tools/` (`menu-side.test.mjs` reads trees as plain objects,

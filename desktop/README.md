@@ -790,7 +790,7 @@ Besides window tops and the taskbar, companions find places inside apps:
   companion covers what is behind it. Nobody goes there on their own; whoever is put there, or falls onto it after
   being let go, stays until it moves on by itself. At most 40 in a window, none closer than 6 points to another
   place. When what covers a part of a line grows or shrinks (another song's title in a player's bar), whoever stands
-  on that line, free or by hand, stays where they are. The switch **Wherever you put them** takes them away. Known limit: one put on a place that is
+  on that line, free or by hand, stays where they are. The switch **Also where they cover something** takes them away. Known limit: one put on a place that is
   free at that moment leaves once something comes to be right above it.
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
@@ -922,7 +922,7 @@ answer for something in the way isn't safe as it stands: on a Mac the frame of a
 scrolls, and Safari names a label's control, which is elsewhere.) In Safari a panel's own SVG picture can
 pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
 in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
-box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Wherever you put them** off,
+box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Also where they cover something** off,
 whoever sits on a line that an open panel leaves free falls when what is in the panel scrolls: what the panel hides is out of the way only while
 the panel itself answers at some point, and a row of it may be there next. A chat's message box often tells only of its line of words (one up to 31 points high counts as
 that; that it is 31 and not 27 rests on the boxes for code of one site) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
@@ -1007,8 +1007,8 @@ and out over the side of the screen, until its place isn't on the screen any mor
 `runtime/README.md`, World provider).
 
 **Where companions go** (in the settings window, all on until switched off): **Desktop icons** (on a Mac **Desktop
-icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Wherever
-you put them** (the lines by hand, above), and under them a
+icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Also where
+they cover something** (the lines by hand, above), and under them a
 switch for every app companions have been in, by its name and with its icon, most recently seen
 first. The list remembers apps after they close, so an app can be switched off before it opens
 again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off

@@ -29,6 +29,7 @@ import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, reopenSkin } from './skin/index.js';
+import { choicesOf } from './choices.js';
 import { begun } from './source.js';
 
 const GROUP = 'Yours';
@@ -283,18 +284,26 @@ export function createMade({ runtime, host }) {
   // that moment (maker/skins-in-drawing.js), and only when it says so its own besides (own: a list of them). `source` in the answer is
   // what was kept. One that has a skin or an animation that its source hasn't is never built anew, since that would be lost: refused
   // with "only-there", in words that name them. When nothing else is new in it, it gets the name and stays as it is.
-  async function changeDrawn(id, { design, source, name = null, own = null }, fits) {
-    let next = null;
+  async function changeDrawn(id, { design, source, name = null, own = null, enablePointer }, fits) {
+    let next = null, picked = false;
+    const choices = (enablePointer || isMadeId(source.picks?.pointer)) && choicesOf(runtime);
+    const number = choices && choices.press(id);
     const done = await again(id, async now => {
       if (!isDrawn(now.design) || !now.source) return refuse('changed');
       next = await withSkinsOf(now.source, { design, source }, own);
       if (!next || !fits(now.source, next.source)) return refuse('changed');
+      const pointer = next.source.picks.pointer;
+      picked = enablePointer ?? (isMadeId(pointer) && pointer !== now.source.picks.pointer);
       const called = cleanName(name ?? '') || now.design.name, only = onlyIn(now);
       if (!only) return { ...next, name: called, sure: true };
       if (!same(now.source, next.source)) return { refused: { code: 'only-there', text: only } };
       next = now;
       return { name: called, design: now.design, source: now.source };
     }, OFTEN);
+    if (done.id && picked) {
+      const how = await choices.choose(id, number, [['does:pointer', true]]);
+      if (how?.['does:pointer'] === 'refused') return { ...done, source: next.source, ...refuse('not-picked', 'failed', 'made.play.no.') };
+    }
     return done.id ? { ...done, source: next.source } : done;
   }
   // What a design has that its source hasn't, in words. Null: nothing.
