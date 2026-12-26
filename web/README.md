@@ -770,13 +770,11 @@ What only the parts use (`engine/plans.js` for player skins, the menu's pictures
 which modules the script holds without them.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 121 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
-the limit after reviewing the size and documenting new headroom here. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
-same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
-left out: `LEFT_OUT` in `build.mjs`.) The designs already weigh
+the limit after reviewing the size and documenting new headroom here. The designs already weigh
 more than the main script; loading them by group is the next step if menu loading becomes slow.
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.

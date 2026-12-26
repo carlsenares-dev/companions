@@ -47,7 +47,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::windows_apps::Apps;
-use super::{AppWindow, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
+use super::{AppWindow, Edge, Monitor, Power, Rect, Snapshot, Taskbar, WatchOptions};
 
 /// A frame smaller than this (physical pixels) is a helper or a leftover, not a window.
 const MIN_WIDTH: i32 = 40;
@@ -74,7 +74,6 @@ pub fn snapshot() -> Snapshot {
         let mut captioned: Vec<bool> = Vec::new();
         let mut taskbars: Vec<Taskbar> = Vec::new();
         let mut order: Vec<Slot> = Vec::new();
-        let seen = Seen::now();
         for hwnd in top_level_windows() {
             match scan.classify(hwnd) {
                 Verdict::Window(w, title_bar) => {
@@ -120,7 +119,6 @@ pub fn snapshot() -> Snapshot {
             foreground,
             active,
             fullscreen,
-            seen,
             // (The watcher adds the spots. Windows over the others lie above our overlays here, and no widgets lie on the desktop.)
             ..Snapshot::default()
         }
@@ -234,7 +232,7 @@ impl<'a> Scan<'a> {
             return Verdict::Skip("overlay");
         }
         let owner = self.exe(hwnd, pid);
-        Verdict::Window(AppWindow { id: key(hwnd), pid, owner, class, bounds, z: 0, in_parts: None }, captioned)
+        Verdict::Window(AppWindow { id: key(hwnd), pid, owner, class, bounds, z: 0 }, captioned)
     }
 
     unsafe fn taskbar(&mut self, hwnd: HWND) -> Verdict {
@@ -251,7 +249,7 @@ impl<'a> Scan<'a> {
         // and is a round trip to Explorer (about 0.2 ms).
         let edge = edge_of(&bounds, &m.bounds);
         let auto_hide = *self.auto_hide.get_or_insert_with(|| auto_hide());
-        Verdict::Taskbar(Taskbar { id: key(hwnd), monitor: m.id.clone(), bounds, edge, auto_hide, z: 0, slide: None })
+        Verdict::Taskbar(Taskbar { id: key(hwnd), monitor: m.id.clone(), bounds, edge, auto_hide, z: 0 })
     }
 
     fn exe(&mut self, hwnd: HWND, pid: u32) -> String {
@@ -931,9 +929,9 @@ mod tests {
     fn full_screen_behind_the_focus_needs_the_taskbar_behind_it() {
         let work = Rect::new(0, 0, 1920, 1032);
         let m = Monitor { id: "M".into(), primary: true, bounds: SCREEN, work, scale: 1.0, dpr: 1.0, cutouts: Vec::new() };
-        let win = |id, z, bounds| AppWindow { id, pid: 1, owner: String::new(), class: String::new(), bounds, z, in_parts: None };
+        let win = |id, z, bounds| AppWindow { id, pid: 1, owner: String::new(), class: String::new(), bounds, z };
         let bounds = Rect::new(0, 1032, 1920, 1080);
-        let bar = |z| vec![Taskbar { id: 9, monitor: "M".into(), bounds, edge: Edge::Bottom, auto_hide: false, z, slide: None }];
+        let bar = |z| vec![Taskbar { id: 9, monitor: "M".into(), bounds, edge: Edge::Bottom, auto_hide: false, z }];
         let video = win(1, 5, SCREEN);
         let small = win(2, 6, Rect::new(100, 100, 400, 300));
         let maximized = win(3, 7, Rect::new(0, 0, 1920, 1032));
