@@ -142,6 +142,9 @@ public static class LiveWindows {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool EndMenu();
+    [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int Size; public IntPtr Window; public uint Message, Edge; public RECT At; public IntPtr More; }
+    [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint what, ref APPBARDATA data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string name, string title);
     [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int Size, Flags; public IntPtr Shape; public int X, Y; }
     [DllImport("user32.dll", SetLastError = true)] static extern bool GetCursorInfo(ref CURSORINFO info);
     [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr module, IntPtr which);
@@ -644,6 +647,15 @@ public static class LiveWindows {
             case "scale": {
                 const uint SPI_SETLOGICALDPIOVERRIDE = 0x009F;
                 return SystemParametersInfo(SPI_SETLOGICALDPIOVERRIDE, unchecked((uint)Int(c, "steps")), IntPtr.Zero, 1) ? new Dictionary<string, object>() : Why("Windows refused it (error " + Marshal.GetLastWin32Error() + ")");
+            }
+            // Whether the taskbar hides itself, as the switch in Windows' settings has it: for all of the computer, too.
+            case "hideTaskbar": {
+                const uint ABM_GETSTATE = 0x4, ABM_SETSTATE = 0xA, ABS_AUTOHIDE = 0x1;
+                bool on = (bool)c["on"];
+                var bar = new APPBARDATA { Size = Marshal.SizeOf(typeof(APPBARDATA)), Window = FindWindow("Shell_TrayWnd", null), More = new IntPtr(on ? ABS_AUTOHIDE : 0) };
+                SHAppBarMessage(ABM_SETSTATE, ref bar);
+                bool hides = (SHAppBarMessage(ABM_GETSTATE, ref bar).ToUInt32() & ABS_AUTOHIDE) != 0;
+                return hides == on ? new Dictionary<string, object>() : Why("Windows did not take the setting for its taskbar");
             }
             case "over":
                 if (f == null) break;

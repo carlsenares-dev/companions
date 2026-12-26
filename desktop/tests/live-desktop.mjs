@@ -6,6 +6,7 @@
 // snows when that is switched on, for as long as in the app, and `begins` is the wall clock's time at the start.
 // `versions`: { its name: what is different in that version of the app }, for a run with two (`work`: it takes so many times
 // the usual; `older`: its page doesn't note everything yet; `wrong`: more that only it does).
+import { shaken } from '../../engine/shake.js';
 import { showerAt } from '../../engine/weather/showers.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
@@ -91,6 +92,21 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   };
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
+  // Windows' scale; whether its taskbar hides itself, and is out then; the window somebody has by its title bar: { w, x, y: where, is: how it goes }.
+  let scaled = 1, hides = false, isOut = false, grabbed = null;
+  function dragged() {
+    const out = hides && pointer.y >= (isOut ? 780 : H - 1);
+    if (out !== isOut) { isOut = out; changed(); }
+    if (!grabbed) return;
+    const { w, x, y } = grabbed, far = Math.abs(pointer.x - pointer.from);
+    w.frame = { ...w.frame, x: pointer.x - x, y: pointer.y - y };
+    open.set(w.key, w.frame);
+    grabbed.is = shaken(grabbed.is, { at: time, x: w.frame.x, y: w.frame.y, w: w.frame.width, h: w.frame.height });
+    changed();
+    if ((grabbed.is.thrown && !is('nobody is shaken off')) || (is('any drag throws them off') && far > 100)) at(30, () => app.throwsOff(w.key));
+  }
+  // How far above its edge the picture shows a companion.
+  const underFeet = ({ edge }) => (is('the picture can not tell') ? { why: 'made up' } : { rows: is('a gap at a larger scale') && scaled > 1 ? 2 : is('a gap above the taskbar') && edge >= 780 ? 3 : 0 });
   const windows = {
     pid: 9,
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); openedAt.set(w.key, time); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
@@ -117,13 +133,29 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return null;
     },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
-    async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); app.pointed(); } },
+    async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); dragged(); app.pointed(); } },
     async pointer() { return { ...pointer, ...((is('the pointer can not be moved') || is('its button can not be pressed')) && { why: 'made up' }) }; },
     async button(down) {
       if (is('its button can not be pressed')) return;
-      pointer.down = down;
+      Object.assign(pointer, { down, from: pointer.x });
       const mine = [...held].findLast(w => stack.includes(w.key) && inside(open.get(w.key), pointer)), over = app.pressed(down);
       if (mine && over !== true && !covered(pointer)) got(mine)[down ? 'down' : 'up']++;
+      const f = mine && open.get(mine.key);
+      grabbed = down && f && pointer.y < f.y + 30 && !is('a title bar can not be taken') ? { w: mine, x: pointer.x - f.x, y: pointer.y - f.y, is: null } : null;
+    },
+    async frame(w) { return { ...w.frame, dpi: 96 * scaled }; },
+    async screen() { return { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: (hides ? H : 780) - 25 } }; },
+    async scale(steps) {
+      if (is('the scale can not be changed')) return 'made up';
+      scaled = 1 + Math.min(steps, is('only two larger scales') ? 2 : 3) / 4;
+      if (!is('the app misses another scale')) at(500, () => app?.scaled());
+      return null;
+    },
+    async hideTaskbar(on) {
+      if (is('the taskbar can not be hidden')) return 'made up';
+      hides = on;
+      changed();
+      return null;
     },
     async clicks(w) { return { ...got(w) }; },
     async got(w) { return { down: got(w).down }; },
@@ -289,7 +321,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const crashed = is('its page crashes') && hour > 1;
       return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
         of('page', 130 + saw + more + (measures ? cast.length : 0) + inMemory(), crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : measures ? slow * (rests ? 0.004 : 0.02) * cast.length : 0.1) + forSnow() + 2, crashed ? 'page again' : 'page'),
-        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < (hours || measures ? HOUR / 2 : 1500))).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
+        ...pages.filter(p => p.closed === null || is('closed windows stay') || (is('closed windows go late') && time - p.closed < 60000) || (system === 'macOS' && time - p.closed < (hours || measures ? HOUR / 2 : 1500))).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
     }
     const the = { log, exit: null, pid: 1, processes, async end() { savers.length = 0; }, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
@@ -380,6 +412,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       all.splice(0, all.length, ...all.filter(({ key }) => onScreen(key)));
       world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height, z: stack.indexOf(key) + 1 })),
         surfaces: all.filter(({ f }) => f.y >= (is('no room above') ? 27 : 45)).map(({ key, f }) => ({ id: `${key}:top`, ownerId: key, kind: 'edge', x1: f.x + 4, x2: f.x + f.width - 4, y: f.y })) };
+      // Windows' taskbar: the floor is on top of it, or at the bottom of the screen when it hides itself. While it is out it is a place then, for whoever was on the floor.
+      const BAR = { id: 'taskbar:9:top', ownerId: 'taskbar:9', kind: 'bar', x1: 0, x2: W, y: 780 };
+      FLOOR.y = hides && !is('the floor stays where the taskbar was') ? H : 780;
+      if (isOut && !is('a taskbar that comes out is no place')) {
+        world.surfaces.push(BAR);
+        for (const c of cast) if (c.on === 'floor') c.on = BAR.id;
+      }
       say({ kind: 'world', world: { ...world, surfaces: [...world.surfaces, ...linesIn(world.occluders)] } });
       heard('worlds', [++sent]);
       for (const c of cast) {
@@ -948,7 +987,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       at(2000, tells);
     }
 
-    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H }, native: { number: 1, window: { left: 0, top: 0, right: W, bottom: H } } });
+    const says = () => say({ kind: 'overlay', primary: true, scale: scaled, bounds: { left: 0, top: 0, right: W, bottom: H }, native: { number: 1, window: { left: 0, top: 0, right: W, bottom: H } } });
+    the.scaled = () => { says(); the.changed(); };
+    the.throwsOff = key => { for (const c of cast) if (c.on === `${key}:top`) trip(c, FLOOR, { up: 60 }); };
+    says();
     say({ kind: 'page', config: { unit: 1, debug: { fps: Number.isFinite(CAP) ? CAP : null } } });
     say({ kind: 'attach' });
     app = the;
@@ -1005,5 +1047,5 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
   return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
-    picture: () => {}, tryPicture: () => 'made up' };
+    picture: () => {}, tryPicture: () => 'made up', underFeet };
 }

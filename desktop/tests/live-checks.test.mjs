@@ -120,8 +120,58 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
   const shared = await windows(['its page has no process of its own']);
   only(shared.failed); only(shared.open, ENDS);
-  // (All pages of the app are in one there, which stays.)
-  assert.equal((await windows(['closed windows stay'], 'Windows')).one(ENDS), undefined);
+  // (All pages of the app are in one there, which stays: what counts is that it doesn't add up.)
+  const ADDS = 'takes no more memory each time', added = await windows(['closed windows stay'], 'Windows');
+  assert.equal(added.one(ENDS), undefined);
+  only(added.failed, ADDS);
+  assert.match(added.failed[0].detail, /^90 MB for the open window; closed the first, second and third time there were 9\d, 18\d, 27\d MB more than before, and 12\d s later 2[678]\d$/);
+  const late = await windows(['closed windows go late'], 'Windows');
+  only(late.failed);
+  assert.match(late.one(ADDS).detail, / 27\d MB more than before, and [1-9]\d s later \d+$/);
+  only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
+});
+
+// ---------- in somebody's hand, and Windows' taskbar ----------
+test('on Windows a window is dragged by its title bar: an ordinary drag keeps everyone on it, a jerked one nobody', async () => {
+  const DRAG = 'an ordinary drag by the title bar', JERK = 'jerked to and fro by its title bar', dragged = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['windows'], system });
+  assert.match((await dragged([])).one(JERK).detail, /^it landed on floor$/);
+  const holds = await dragged('nobody is shaken off');
+  only(holds.failed, JERK);
+  assert.match(holds.failed[0].detail, /it stands on it all the same/);
+  only((await dragged('any drag throws them off')).failed, DRAG);
+  for (const why of ['a title bar can not be taken', 'the pointer can not be moved']) {
+    const r = await dragged(why);
+    only(r.failed);
+    only(r.open, DRAG, JERK);
+  }
+  assert.equal((await dragged([], 'macOS')).one(DRAG), undefined);
+});
+test("how close they stand to a window and to Windows' taskbar is measured at each scale, and a gap fails", async () => {
+  const CLOSE = 'no more than a pixel below its feet', HIDES = 'a taskbar that hides itself', bar = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['taskbar'], system });
+  const good = await bar([]);
+  only(good.failed); only(good.open);
+  assert.match(good.one(CLOSE).detail, /^100 %: 0 px above the window, 0 px above the taskbar; 125 %: .*; 150 %: .*; 175 %: 0 px above the window, 0 px above the taskbar$/);
+  assert.match((await bar('only two larger scales')).one(CLOSE).detail, /150 %: 0 px above the window, 0 px above the taskbar$/);
+  const wide = await bar('a gap at a larger scale');
+  only(wide.failed, CLOSE);
+  assert.match(wide.failed[0].detail, /^100 %: 0 px .*; 125 %: 2 px above the window, 2 px above the taskbar;/);
+  only((await bar('a gap above the taskbar')).failed, CLOSE, HIDES);
+  const old = await bar('the app misses another scale');
+  only(old.failed, CLOSE);
+  assert.match(old.failed[0].detail, /the app draws for 125 %: after 15 s its overlay is for 100 %/);
+  only((await bar('the scale can not be changed')).open, CLOSE);
+  only((await bar('the picture can not tell')).open, CLOSE, HIDES);
+  assert.deepEqual((await bar([], 'macOS')).results, []);
+});
+test('a taskbar that hides itself: the floor has to go down with it, and it is a place while it is out', async () => {
+  const HIDES = 'a taskbar that hides itself', bar = wrong => run([wrong], { only: ['taskbar'], system: 'Windows' });
+  const stays = await bar('the floor stays where the taskbar was');
+  only(stays.failed, HIDES);
+  assert.match(stays.failed[0].detail, /it is on floor, at y 780$/);
+  const none = await bar('a taskbar that comes out is no place');
+  only(none.failed, HIDES);
+  assert.match(none.failed[0].detail, /the world has none/);
+  only((await bar('the taskbar can not be hidden')).open, HIDES);
 });
 
 // ---------- what the app is to macOS ----------

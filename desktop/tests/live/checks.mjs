@@ -13,7 +13,7 @@ import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, 
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'dock', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -24,6 +24,10 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
 const PAGE_ENDS = 30000;   // the longest the page process of a settings window that is closed may stay (ms)
+const GIVEN_BACK = 120000;   // the longest a page that is shared may keep what closed settings windows took (ms)
+// A window that somebody has by its title bar goes there and back so many times: so far (desktop units), in so many ms each time.
+const DRAGGED = { far: 360, ms: 900, ways: 3 }, JERKED = { far: 360, ms: 120, ways: 7 };
+const SCALES = [0, 1, 2, 3];   // the steps from the scale Windows recommends: 100, 125, 150 and 175 %, as far as the screen has room for them
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -35,6 +39,8 @@ const PAGE_ENDS = 30000;   // the longest the page process of a settings window 
 //   places        places.mjs placesIn()
 //   startApp      (part, { settings, made, env, start }) → app.mjs startApp()
 //   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
+//   underFeet     ({ id, body, edge, as }) → { rows } of pixels between a companion's feet and the edge it is on, by a picture that is
+//                 kept `as`, or { why } none can tell (picture.mjs rowsUnder(); `body` and `edge` in the screen's pixels)
 //   clock         { now(), sleep(ms) }
 //   cpuLimit      percent of one processor core at rest
 //   lent          whether a setting of the whole computer may be changed for a moment (unattended.mjs lentOut())
@@ -42,7 +48,7 @@ const PAGE_ENDS = 30000;   // the longest the page process of a settings window 
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
@@ -243,6 +249,37 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     if (before) await windows.point(before).catch(() => {});
     before = null;
   }
+
+  // Somebody takes the window by its title bar, a little away from whoever stands on it, and it goes there and back. (By the clock and not
+  // by steps: on a slow computer there are fewer of them, and the hand is as quick.) Answers from which line of the log on.
+  async function swing(w, { far, ms, ways }) {
+    const { x, y, width } = w.frame, { bounds, unit } = page(), feet = bounds.left + here(ONE).x * unit;
+    const at = [0.15, 0.5].map(share => ({ x: u(x + width * share), y: y + 16 })).find(p => Math.abs(p.x - feet) > width / 6);
+    before ??= await windows.pointer();
+    await point(at);
+    const over = await windows.over(w, at, app.pid);
+    if (over) throw new NotTested(`at ${say(at)} the test's window is not in front: ${over}`);
+    await sleep(300);
+    mark = app.log.read();
+    const from = mark;
+    await button(true);
+    try {
+      await windows.pointer();               // (Windows waits a moment for whether it becomes a drag, and the window's program with it.)
+      for (let way = 0; way < ways; way++) for (const began = now(); ;) {
+        const part = Math.min(1, (now() - began) / ms);
+        await windows.point({ x: at.x + u(far * (way % 2 ? 1 - part : part)), y: at.y });
+        if (part === 1) break;
+        await sleep(5);
+      }
+    } finally { await button(false); }
+    const went = (await windows.frame(w)).x - x, wanted = ways % 2 ? far : 0;
+    if (Math.abs(went - wanted) > 20) throw new NotTested(`the pointer took the window ${u(went)} px along, not ${wanted}`);
+    await sleep(1000);
+    app.log.read();
+    return from;
+  }
+  // The first time since then that ONE wasn't on that window, or nothing.
+  const offIt = (from, key) => app.log.since(from).filter(e => e.kind === 'where' && e.overlay === label()).map(e => companionIn(e, ONE)).find(c => c && c.owner !== key);
 
   // ---------- the first start ----------
   await run('start', ['bit'], {}, async () => {
@@ -1039,6 +1076,23 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         || (Math.abs(here(ONE).x - before.x - dx) > 3 ? `it is at x ${here(ONE).x}, not ${before.x + dx}` : null)
         || (Math.abs(here(ONE).y - before.y - dy) > 3 ? `it is at y ${here(ONE).y}, not ${before.y + dy}` : null), 5000);
     });
+    if (system === 'Windows') {
+      await check('an ordinary drag by the title bar throws nobody off', async () => {
+        if (!stood) throw new NotTested('nobody got onto the window');
+        if (notOn(here(ONE), w.key)) await go(ONE, w.key);
+        const from = await swing(w, DRAGGED), off = offIt(from, w.key);
+        if (off) throw new Error(`${ONE} went off it, to ${off.on ?? 'the air'}`);
+      });
+      await check('a window that is jerked to and fro by its title bar throws off whoever stands on it', async () => {
+        if (!stood) throw new NotTested('nobody got onto the window');
+        if (notOn(here(ONE), w.key)) await go(ONE, w.key);
+        const from = await swing(w, JERKED);
+        await until(`${ONE} was thrown off`, () => (offIt(from, w.key) ? null : 'it stands on it all the same'), 3000);
+        await until(`${ONE} lands`, () => notResting(here(ONE), where()), 15000);
+        return `it landed on ${here(ONE).on}`;
+      });
+      await leavePointer();
+    }
     // (Asked again when it chose another place there is: it picks among them by chance.)
     await check("from the floor, a companion finds the test's window by itself", async () => {
       const chosen = [];
@@ -1092,7 +1146,27 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       return on.join(', ');
     });
     // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
-    // (On Windows all pages of the app share one.)
+    // On Windows all pages of the app may share one, which stays and gives memory back late: there it must not add up.
+    if (system === 'Windows') await check('a settings window that is opened and closed again and again takes no more memory each time', async () => {
+      if (isOpen()) throw new NotTested('the one before is still open');
+      const used = () => app.processes({ closely: true }).reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6, at = used(), left = [];
+      let its = 0;
+      for (let times = 0; times < 3; times++) {
+        await openSettings();
+        await sleep(3000);                   // (its page has drawn everything)
+        if (!times) its = used() - at;
+        await closeSettings();
+        await sleep(3000);
+        left.push(u(used() - at));
+      }
+      if (its < 5) throw new NotTested(`the open window can't be told by the app's memory (${u(its)} MB more)`);
+      const from = now();
+      let more = left.at(-1);
+      while (more > its && now() - from < GIVEN_BACK) { await sleep(5000); more = u(used() - at); }
+      const said = `${u(its)} MB for the open window; closed the first, second and third time there were ${left.join(', ')} MB more than before, and ${u((now() - from) / 1000)} s later ${more}`;
+      if (more > its) throw new Error(said);
+      return said;
+    });
     if (system === 'macOS') await check('when the settings window is closed, the process of its page ends, and gives its memory back', async () => {
       if (isOpen()) throw new NotTested('the one before is still open');
       const pages = options => app.processes(options).filter(p => p.kind === 'page'), mb = list => `${u(list.reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6)} MB`;
@@ -1251,6 +1325,75 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (name() !== renamed.name) throw new Error(`the typed name is lost: it is still called ${name()}, not ${renamed.name}`);
     });
     return ['bit'];
+  });
+
+  // ---------- Windows' taskbar, and a screen shown larger ----------
+  // How close a companion stands to a window and to the taskbar, by a picture of the screen and for each scale it can have, and the taskbar that
+  // hides itself. Both are settings of the whole computer, so other scales and hiding it are tried only on one that is lent out.
+  if (system === 'Windows') await run('taskbar', [ONE], { ...both, env: { ...both.env, COMPANIONS_DEBUG_COMPANIONS: ONE } }, async () => {
+    const percent = scale => `${u(scale * 100)} %`;
+    // How many rows are between ONE's feet and the edge of `what` at y `edge`. (It may just be hopping, so up to three pictures.)
+    async function under(what, edge, as) {
+      for (let times = 1; ; times++) {
+        const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
+        const { rows, why } = underFeet({ id: ONE, edge, as, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } });
+        const close = rows <= 1 && rows >= -2;
+        if (times === 3 && why) throw new NotTested(`${what}: ${why}`);
+        if (close || times === 3) return { close, text: `${rows} px above ${what}` };
+        await sleep(1500);
+      }
+    }
+    const bottom = async () => { const { work } = await windows.screen(); return work.y + work.height; };
+    await check('at every scale of the screen it stands on a window and on the taskbar with no more than a pixel below its feet', async () => {
+      const said = [];
+      let scale = null, off = false;
+      for (const steps of lent ? SCALES : [0]) {
+        const why = steps ? await windows.scale(steps) : null;
+        if (why) throw new NotTested([...said, why].join('; '));
+        if (steps) await sleep(3000);
+        const w = await windows.open(MIDDLE);
+        try {
+          const is = (await windows.frame(w)).dpi / 96;
+          if (is === scale) break;           // (the screen has no room for a larger one)
+          scale = is;
+          await until(`the app draws for ${percent(is)}`, () => (overlay()?.scale === is ? null : `its overlay is for ${percent(overlay()?.scale ?? 0)}`), 15000);
+          await until("the app's world has the test's window", () => seesNot(w), 10000);
+          await go(ONE, w.key);
+          const found = [await under('the window', w.frame.y, `${u(is * 100)}-window`)];
+          await go(ONE, 'floor');
+          found.push(await under('the taskbar', await bottom(), `${u(is * 100)}-taskbar`));
+          said.push(`${percent(is)}: ${found.map(f => f.text).join(', ')}`);
+          off ||= !found.every(f => f.close);
+        } finally { await windows.close(w); }
+      }
+      if (off) throw new Error(said.join('; '));
+      return said.join('; ');
+    });
+    if (!lent) { note('taskbar: other scales, and one that hides itself, are only tried on a computer that is lent out'); return; }
+    await windows.scale(0);
+    await sleep(3000);
+    await check('a taskbar that hides itself takes the floor down to the bottom of the screen, and carries whoever is there while it shows', async () => {
+      const mid = u(screen.width / 2), its = () => world()?.surfaces.find(s => s.id.startsWith('taskbar:') && s.kind === 'bar');
+      const rests = on => () => notResting(here(ONE), where()) ?? (on(here(ONE)) ? null : `it is on ${here(ONE).on}, at y ${here(ONE).y}`), low = c => c.on === 'floor' && c.y >= screen.height - 2;
+      before ??= await windows.pointer();
+      await point({ x: mid, y: u(screen.height / 2) });
+      await home(ONE);
+      const why = await windows.hideTaskbar(true);
+      if (why) throw new NotTested(why);
+      try {
+        await until(`${ONE} is at the bottom of the screen`, rests(low), 15000);
+        const down = await under('the bottom of the screen', screen.height, 'hidden');
+        await point({ x: mid, y: screen.height - 1 });
+        await until('the taskbar that comes out is a place', () => (its() ? null : 'the world has none'), 10000);
+        await until(`${ONE} goes up with it`, rests(c => c.on?.startsWith('taskbar:')), 10000);
+        const up = await under('the taskbar', u(page().bounds.top + its().y * page().unit), 'shown');
+        await point({ x: mid, y: u(screen.height / 2) });
+        await until(`${ONE} goes down with it`, rests(low), 15000);
+        const said = `${down.text}, ${up.text}`;
+        if (!down.close || !up.close) throw new Error(said);
+        return said;
+      } finally { await windows.hideTaskbar(false); await leavePointer(); }
+    });
   });
 
   // ---------- the screen's edges ----------

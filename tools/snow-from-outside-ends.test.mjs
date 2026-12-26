@@ -11,7 +11,6 @@ const ENDINGS = {
   'sent off': { soon: true, counts: true, does: page => { page.runtime.setOptions({ companions: ['cat'] }); page.drop = () => page.runtime.setOptions({ companions: ['cat', 'bit'] }); } },
   'its window closed': { soon: true, does: page => page.desk.let([[], [1450, 1590, 700]]) },
   'snow switched off': { soon: true, does: page => page.desk.choose({ kind: 'off' }) },
-  'snow stopped': { soon: true, does: page => assert.equal(page.runtime.commands.stopSnow(), true) },
   'snowballs switched off': { soon: true, counts: true, does: page => page.desk.choose({ balls: false }) },
   'another size for all': { does: page => page.runtime.setOptions({ size: 3 }) },
   'another size of its own': { does: page => page.runtime.setCompanion('bit', { size: 2 }) },

@@ -1,0 +1,183 @@
+//! Windows: which windows are the shell's own (the desktop, the taskbar, Alt+Tab, Start …) and when a monitor is in full
+//! screen. `windows.rs` reads the windows and asks here; nothing here asks Windows, so its tests run on every system.
+
+use super::{AppWindow, Monitor, Rect, Taskbar};
+
+/// Whose a top-level window is, by its class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    /// The wallpaper and the desktop's icons.
+    Desktop,
+    Taskbar,
+    /// What the shell opens on top of everything and closes again: Start, search, notifications, quick settings, Alt+Tab,
+    /// Task View, the choice of windows beside a snapped one, the taskbar's thumbnails, menus. Nothing to stand on, it
+    /// hides nobody for longer than it is open, and one over the whole monitor (Alt+Tab, Task View) is no full screen.
+    PopUp,
+    App,
+}
+
+const DESKTOP: [&str; 2] = ["Progman", "WorkerW"];
+const TASKBARS: [&str; 2] = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
+/// (`Windows.UI.Core.CoreWindow` as a top-level window is only the shell's: a store app's lies inside an
+/// `ApplicationFrameWindow`.)
+const POP_UPS: [&str; 9] = [
+    "Windows.UI.Core.CoreWindow",
+    "XamlExplorerHostIslandWindow",
+    "MultitaskingViewFrame",
+    "ControlCenterWindow",
+    "TaskListThumbnailWnd",
+    "NotifyIconOverflowWindow",
+    "TopLevelWindowForOverflowXamlIsland",
+    "ForegroundStaging",
+    "#32768",
+];
+
+pub fn whose(class: &str) -> Whose {
+    if DESKTOP.contains(&class) {
+        Whose::Desktop
+    } else if TASKBARS.contains(&class) {
+        Whose::Taskbar
+    } else if POP_UPS.contains(&class) {
+        Whose::PopUp
+    } else {
+        Whose::App
+    }
+}
+
+/// The window in front (`Snapshot::foreground`), whose page has its places: the one with the focus, or else the one that owns it
+/// (a browser's bubble, a menu with a frame of its own). While the shell has the focus, as somebody clicked the taskbar or opened
+/// Start or Alt+Tab, it is the frontmost one that isn't kept on top of the others: nothing has changed there. `windows` are front
+/// to back, and `on_top` says which are kept on top.
+pub fn in_front(windows: &[AppWindow], on_top: &[bool], focus: u64, owner: u64, whose: Whose) -> Option<u64> {
+    let there = |id: u64| windows.iter().any(|w| w.id == id).then_some(id);
+    let below = || windows.iter().zip(on_top).find(|(_, &on_top)| !on_top).map(|(w, _)| w.id);
+    there(focus).or_else(|| there(owner)).or_else(|| if matches!(whose, Whose::Taskbar | Whose::PopUp) { below() } else { None })
+}
+
+/// A window covering the whole monitor is full screen when it has no title bar (a maximized
+/// window with an auto-hidden taskbar also covers it), or when the shell says so (busy,
+/// presentation mode, exclusive Direct3D).
+pub fn looks_full_screen(window: &Rect, monitor: &Rect, captioned: bool, shell_says_so: impl FnOnce() -> bool) -> bool {
+    window.contains(monitor) && (!captioned || shell_says_so())
+}
+
+/// Full screen on a monitor whose windows don't have the focus (a video on the second screen while working on
+/// the first, or behind Alt+Tab). When a window goes full screen the shell puts that monitor's taskbar behind it,
+/// and it stays there after the focus moves on. So: the front-most window covering the whole
+/// monitor is borderless and in front of the monitor's taskbar, if it has one (a second monitor often has none), and
+/// nothing in front of it takes half the monitor or more (a small window on top, like picture-in-picture, is fine).
+/// `windows` are front to back; `captioned` says which have a title bar.
+pub fn full_screen_behind_focus(monitor: &Monitor, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
+    let bar = taskbars.iter().find(|t| t.monitor == monitor.id);
+    let screen = area(&monitor.bounds);
+    for (w, &title_bar) in windows.iter().zip(captioned) {
+        if w.bounds.contains(&monitor.bounds) {
+            return !title_bar && bar.is_none_or(|bar| w.z > bar.z);
+        }
+        if w.bounds.intersect(&monitor.bounds).map_or(0, |r| area(&r)) * 2 >= screen {
+            return false;
+        }
+    }
+    false
+}
+
+fn area(r: &Rect) -> i64 {
+    r.width().max(0) as i64 * r.height().max(0) as i64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Edge;
+    use super::*;
+
+    const SCREEN: Rect = Rect::new(0, 0, 1920, 1080);
+
+    #[test]
+    fn the_shells_pop_ups_are_no_apps() {
+        // Alt+Tab and Task View (Windows 11, 10), Start and search, quick settings, a thumbnail, a menu.
+        for class in ["XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "Windows.UI.Core.CoreWindow", "ControlCenterWindow", "TaskListThumbnailWnd", "#32768"] {
+            assert_eq!(whose(class), Whose::PopUp, "{class}");
+        }
+        assert_eq!(whose("Shell_SecondaryTrayWnd"), Whose::Taskbar);
+        assert_eq!(whose("WorkerW"), Whose::Desktop);
+        // The file explorer belongs to the same program as the taskbar; a store app has a frame of its own.
+        for class in ["CabinetWClass", "ApplicationFrameWindow", "Chrome_WidgetWin_1", "Notepad"] {
+            assert_eq!(whose(class), Whose::App, "{class}");
+        }
+    }
+
+    #[test]
+    fn full_screen_needs_the_whole_monitor_and_no_title_bar() {
+        let never = || -> bool { panic!("the shell is asked only when it matters") };
+        assert!(looks_full_screen(&SCREEN, &SCREEN, false, never));
+        assert!(looks_full_screen(&Rect::new(-1, -1, 1921, 1081), &SCREEN, false, never));
+        // Maximized with a title bar and the taskbar showing: the work area only.
+        assert!(!looks_full_screen(&Rect::new(0, 0, 1920, 1032), &SCREEN, true, never));
+        // Maximized with an auto-hidden taskbar covers everything but has a title bar; the shell decides.
+        assert!(!looks_full_screen(&SCREEN, &SCREEN, true, || false));
+        assert!(looks_full_screen(&SCREEN, &SCREEN, true, || true));
+        // One pixel short (apps leave room to reveal an auto-hidden taskbar).
+        assert!(!looks_full_screen(&Rect::new(0, 0, 1920, 1079), &SCREEN, false, never));
+    }
+
+    fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
+        AppWindow { id, pid: 1, owner: String::new(), class: String::new(), bounds, z, in_parts: None }
+    }
+
+    fn monitor(work: Rect) -> Monitor {
+        Monitor { id: "M".into(), primary: true, bounds: SCREEN, work, scale: 1.0, dpr: 1.0, cutouts: Vec::new() }
+    }
+
+    #[test]
+    fn full_screen_behind_the_focus_has_the_taskbar_behind_it() {
+        let m = monitor(Rect::new(0, 0, 1920, 1032));
+        let bounds = Rect::new(0, 1032, 1920, 1080);
+        let bar = |z| vec![Taskbar { id: 9, monitor: "M".into(), bounds, edge: Edge::Bottom, auto_hide: false, z, slide: None }];
+        let video = win(1, 5, SCREEN);
+        let small = win(2, 6, Rect::new(100, 100, 400, 300));
+        let maximized = win(3, 7, Rect::new(0, 0, 1920, 1032));
+        // The shell put the taskbar (z 2) behind the video (z 5); a small window on top doesn't matter.
+        assert!(full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bar(2)));
+        // A maximized window in front of it: that is what people see.
+        assert!(!full_screen_behind_focus(&m, &[maximized, video.clone()], &[true, false], &bar(2)));
+        // The taskbar is back in front.
+        assert!(!full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bar(7)));
+        // A window with a title bar covering the monitor (maximized, auto-hide taskbar).
+        assert!(!full_screen_behind_focus(&m, &[video], &[true], &bar(2)));
+        assert!(!full_screen_behind_focus(&m, &[small], &[false], &bar(2)));
+    }
+
+    #[test]
+    fn the_window_in_front_stays_that_while_its_bubble_or_the_shell_has_the_focus() {
+        let at = Rect::new(100, 100, 900, 700);
+        // A small player that is kept on top, a browser and a mail program, front to back.
+        let (windows, on_top) = ([win(1, 3, at), win(2, 2, at), win(3, 1, at)], [true, false, false]);
+        let front = |focus, owner, whose| in_front(&windows, &on_top, focus, owner, whose);
+        assert_eq!(front(2, 2, Whose::App), Some(2));
+        assert_eq!(front(1, 1, Whose::App), Some(1));
+        // A bubble of the browser's, which is no window of its own here.
+        assert_eq!(front(20, 2, Whose::App), Some(2));
+        // The taskbar was clicked; Alt+Tab is open.
+        assert_eq!(front(90, 90, Whose::Taskbar), Some(2));
+        assert_eq!(front(91, 91, Whose::PopUp), Some(2));
+        // The desktop was clicked, nothing has the focus, or something that is left out.
+        for (focus, whose) in [(92, Whose::Desktop), (0, Whose::App), (93, Whose::App)] {
+            assert_eq!(front(focus, focus, whose), None);
+        }
+        assert_eq!(in_front(&windows[..1], &on_top, 90, 90, Whose::Taskbar), None);
+    }
+
+    /// Windows can show the taskbar on the main monitor only.
+    #[test]
+    fn full_screen_behind_the_focus_on_a_monitor_without_a_taskbar() {
+        let m = monitor(SCREEN);
+        let elsewhere = Taskbar { id: 9, monitor: "main".into(), bounds: Rect::new(-1920, 1032, 0, 1080), edge: Edge::Bottom, auto_hide: false, z: 9, slide: None };
+        let (video, small) = (win(1, 5, SCREEN), win(2, 6, Rect::new(100, 100, 400, 300)));
+        for bars in [vec![], vec![elsewhere]] {
+            assert!(full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bars));
+            // A maximized window covers such a monitor too.
+            assert!(!full_screen_behind_focus(&m, &[video.clone()], &[true], &bars));
+            assert!(!full_screen_behind_focus(&m, &[small.clone()], &[false], &bars));
+        }
+    }
+}

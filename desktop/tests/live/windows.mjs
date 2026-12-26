@@ -173,6 +173,8 @@ export async function openHelper(tmp, { args = [] } = {}) {
     // Has Windows show everything so many steps larger than it recommends for this screen (100, 125, 150 %), for all of the
     // computer. Answers null, or why not.
     async scale(steps) { return (await ask({ do: 'scale', steps })).why ?? null; },
+    // Whether Windows' taskbar hides itself, for all of the computer. Answers null, or why not.
+    async hideTaskbar(on) { return (await ask({ do: 'hideTaskbar', on })).why ?? null; },
 
     // The system's windows for saving a file that belong to the process `app`: { open, saw }. Each of `open` has the `name`
     // it proposes, the folder it is `at` as it says it itself, whether it is `above` the window `own` (its key) and `how` that

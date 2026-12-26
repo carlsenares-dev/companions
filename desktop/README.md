@@ -480,6 +480,8 @@ Known limits of what is kept:
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
+  On Windows what the shell opens over the screen (Alt+Tab, Task View, Start: `system/shell.rs`) is
+  neither full screen nor a window: companions stay where they are, below it.
   Hiding everyone wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
@@ -793,7 +795,8 @@ Besides window tops and the taskbar, companions find places inside apps:
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
   in a browser's pages, the lines a person sees in the page (What is a place in a page, below), read only while that
-  app's window is the one in front. Its spots go when its window goes behind another, and while it scrolls; they
+  app's window is the one in front. (On Windows it stays that while a bubble of its own, the taskbar, Start or Alt+Tab has the
+  focus: `system/shell.rs`.) Its spots go when its window goes behind another, and while it scrolls; they
   come back once it holds still (a chat showing a new message at its bottom only jumps: its
   spots stay and follow a moment later). A list reports its whole length (only what shows is read), and nobody reaches
   above the page's top (what an app shows above its page, its own menu bar, isn't read). Gaps between a chat's
@@ -1665,7 +1668,10 @@ near its top, under a window that covers it and in full screen, that Show me mak
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
 long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
 window has a process of its own, that process has to end within 30 seconds after the window is closed,
-and the check says how much memory it had. It judges positions, never pixels.
+and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed three
+times, and within two minutes the app must hold no more than one open window takes above what it held before. There somebody also has a window by its
+title bar, with the real pointer: an ordinary drag throws nobody off, one jerked to and fro does. It judges positions, never pixels, but
+for the part `taskbar`.
 
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
@@ -1742,6 +1748,12 @@ The part `dock`, on macOS only, is about what the app is to macOS (A menu bar ap
 In every one of these looks the companions' own window has to be on the screen, where the app put it (the log says which it is: `native`
 of the overlay). The Dock is read and pressed through accessibility, which needs the same permission as the pointer below; without it, or
 where the Dock isn't in English, those checks are not tested. An icon or a Quit that is missing there is a failure.
+
+The part `taskbar`, on Windows only, measures in a picture of the screen how many rows of pixels are between a companion's feet and what it
+stands on, a window and the taskbar: one at most, at 100 % and at every larger scale the screen has room for (`live/picture.mjs`,
+`rowsUnder`; the pictures are kept). Then the taskbar hides itself: the floor has to be the bottom of the screen, and the taskbar a place that
+carries whoever is there while the pointer at the screen's edge keeps it out. Both are settings of the whole computer, so they are changed
+only on one that GitHub lends out, and back again.
 
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
 somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
@@ -2151,6 +2163,10 @@ is still and in one that keeps changing, which may cost twice as much at most.
 On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
 panel opens and closes by itself, and once more with the panel over it from the start (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
 window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
+Two more are in that file. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
+widgets and the snap layouts over a browser's window and prints each window that comes, with its class: none may count as a window or as full screen
+(`src-tauri/src/system/shell.rs`), and the browser stays the one in front. `live_a_browser_in_full_screen_and_out_of_it` maximizes Chrome and Edge, takes
+them to full screen and back, and prints how many places are on their bars and in the page each time.
 
 ## Layout
 

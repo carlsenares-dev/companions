@@ -1,9 +1,11 @@
-//! Live checks: made-up pages in a browser of their own. On a computer nobody works on: a window opens in front.
+//! Live checks: made-up pages in a browser of their own, and what Windows itself opens over the screen. On a computer nobody
+//! works on: a window opens in front, and keys are pressed.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::{Child, Command};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -13,12 +15,17 @@ use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use ::windows::Win32::UI::Accessibility::{
     UIA_ButtonControlTypeId, UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_GroupControlTypeId, UIA_ImageControlTypeId, UIA_PaneControlTypeId, UIA_WindowControlTypeId,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible};
+use ::windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_A, VK_ESCAPE, VK_F11, VK_LWIN, VK_MENU, VK_N, VK_S, VK_TAB, VK_W, VK_Z,
+};
+use ::windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowExW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_MAXIMIZE, SW_RESTORE,
+};
 
 use super::super::follow::{self, Place, Told};
-use super::super::spots::{AppsControl, Cadence};
-use super::super::windows::{snapshot, DpiScope};
-use super::super::{AppParts, Rect, SpotKind};
+use super::super::spots::{AppsControl, Cadence, SpotRules};
+use super::super::windows::{snapshot, survey, watch, DpiScope};
+use super::super::{AppParts, On, Rect, Snapshot, SpotKind, WatchOptions};
 use super::uia::Uia;
 use super::{Looker, MIN_PASS};
 
@@ -27,15 +34,27 @@ thread_local! {
     pub(super) static ANSWERS: RefCell<Vec<(i32, i32, i32, Rect, Result<Option<usize>>)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// A browser that shows one page, in a window without a toolbar. It ends with it.
+const CHROME: &str = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const EDGE: &str = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+
+fn installed(browser: &&str) -> bool {
+    std::path::Path::new(browser).exists()
+}
+
+/// A browser that shows one page. It ends with it.
 pub(super) struct Shown {
     child: Child,
     folder: PathBuf,
 }
 
 impl Shown {
+    /// In a window without a toolbar.
     pub(super) fn page(name: &str, html: &str) -> Shown {
-        let browser = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].into_iter().find(|p| std::path::Path::new(p).exists()).expect("a browser");
+        Shown::open([CHROME, EDGE].into_iter().find(installed).expect("a browser"), name, html, "--app=")
+    }
+
+    /// `before`: what the page's address begins with.
+    fn open(browser: &str, name: &str, html: &str, before: &str) -> Shown {
         let folder = std::env::temp_dir().join(format!("companions-live-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = folder.join("page.html");
@@ -43,7 +62,7 @@ impl Shown {
         let child = Command::new(browser)
             .args(["--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-audio-output", "--force-device-scale-factor=1", "--window-position=20,20", "--window-size=900,700"])
             .arg(format!("--user-data-dir={}", folder.join("profile").display()))
-            .arg(format!("--app=file:///{}", file.display().to_string().replace('\\', "/")))
+            .arg(format!("{before}file:///{}", file.display().to_string().replace('\\', "/")))
             .spawn()
             .unwrap();
         Shown { child, folder }
@@ -177,5 +196,196 @@ fn watched(from_start: bool) -> Vec<String> {
         println!("{line}");
     }
     assert!(asked > 0, "nothing was asked");
+    wrong
+}
+
+// ---------- the browser's own window, and the shell's ----------
+
+/// Presses these keys together, the first one first, and lets them go again.
+fn press(keys: &[VIRTUAL_KEY]) {
+    for &key in keys {
+        send(key, true);
+    }
+    for &key in keys.iter().rev() {
+        send(key, false);
+    }
+}
+
+fn send(key: VIRTUAL_KEY, down: bool) {
+    let flags = if down { Default::default() } else { KEYEVENTF_KEYUP };
+    let input = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() } } };
+    // SAFETY: one live local, with its size.
+    let sent = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
+    assert_eq!(sent, 1, "Windows takes no keys from here");
+}
+
+/// The page's window once it is open and in front, where the keys go.
+fn comes_forward(shown: &Shown) -> HWND {
+    let started = Instant::now();
+    loop {
+        thread::sleep(Duration::from_millis(500));
+        let window = shown.window();
+        // SAFETY: a query, and a request that Windows may refuse.
+        if window.is_some_and(|w| w == unsafe { GetForegroundWindow() }) {
+            return window.unwrap();
+        }
+        assert!(started.elapsed() < Duration::from_secs(60), "the browser's window {}", if window.is_some() { "does not come to the front" } else { "never opened" });
+        if let Some(w) = window {
+            // (Windows lets a program do that right after a key.)
+            send(VK_MENU, true);
+            // SAFETY: as above.
+            let _ = unsafe { SetForegroundWindow(w) };
+            send(VK_MENU, false);
+        }
+    }
+}
+
+/// What Windows opens over the screen, one after the other, above an ordinary window: none of it may count as a window or as full
+/// screen, that window stays the one in front all the while, and afterwards the windows are the ones from before. It prints each
+/// window that comes and what was made of it, so a class that is missing in `shell.rs` can be read there.
+#[test]
+#[ignore = "opens a browser and presses keys"]
+fn live_what_windows_opens_over_the_screen() {
+    let _dpi = DpiScope::per_monitor_v2();
+    let shown = Shown::page("shell", "<!doctype html><meta charset=utf-8><title>Below it</title><p>A page");
+    let browser = Some(comes_forward(&shown).0 as usize as u64);
+    thread::sleep(Duration::from_secs(2));
+    let windows = || snapshot().windows.iter().map(|w| w.id).collect::<HashSet<u64>>();
+    let (before, there) = (windows(), survey().iter().map(|line| line.0).collect::<HashSet<u64>>());
+    let (mut came, mut wrong) = (0, Vec::new());
+    // (While Alt is held the choice stays open. The others stay until Escape.)
+    let opens: [(&str, &[VIRTUAL_KEY]); 8] = [
+        ("Alt+Tab", &[VK_TAB]),
+        ("Task View", &[VK_LWIN, VK_TAB]),
+        ("Start", &[VK_LWIN]),
+        ("search", &[VK_LWIN, VK_S]),
+        ("quick settings", &[VK_LWIN, VK_A]),
+        ("notifications", &[VK_LWIN, VK_N]),
+        ("the widgets", &[VK_LWIN, VK_W]),
+        ("the snap layouts", &[VK_LWIN, VK_Z]),
+    ];
+    for (name, keys) in opens {
+        println!("{name}");
+        let held = name == "Alt+Tab";
+        if held {
+            send(VK_MENU, true);
+        }
+        press(keys);
+        let (started, mut seen, mut full, mut behind) = (Instant::now(), HashSet::new(), false, false);
+        while started.elapsed() < Duration::from_secs(3) {
+            for (id, class, program, at, verdict) in survey() {
+                if there.contains(&id) || !seen.insert((id, verdict)) {
+                    continue;
+                }
+                println!("  after {} ms: {class} of {program}, {} by {} at {}, {}: {verdict}", started.elapsed().as_millis(), at.width(), at.height(), at.left, at.top);
+                if verdict == "window" {
+                    wrong.push(format!("{name}: {class} of {program} counts as a window"));
+                }
+            }
+            let snap = snapshot();
+            if !full && !snap.fullscreen.is_empty() {
+                full = true;
+                wrong.push(format!("{name}: after {} ms it counts as full screen", started.elapsed().as_millis()));
+            }
+            if !behind && snap.foreground != browser {
+                behind = true;
+                wrong.push(format!("{name}: after {} ms the window below is not in front any more, but {:?}", started.elapsed().as_millis(), snap.foreground));
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        came += usize::from(!seen.is_empty());
+        press(&[VK_ESCAPE]);
+        if held {
+            send(VK_MENU, false);
+        }
+        // (Search needs a second one when something is in it.)
+        thread::sleep(Duration::from_millis(700));
+        if survey().iter().any(|line| !there.contains(&line.0)) {
+            press(&[VK_ESCAPE]);
+            thread::sleep(Duration::from_millis(1500));
+        }
+        let after = windows();
+        if after != before {
+            wrong.push(format!("{name}: {} windows afterwards that were not there, {} gone", after.difference(&before).count(), before.difference(&after).count()));
+        }
+    }
+    assert!(came > 0, "nothing opened: the keys do not arrive");
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A browser's window as it opens, maximized, in full screen (F11) and out of it again, looked at as the app does: its page has
+/// places each time it is an ordinary window, full screen is noticed, and so is its end. It prints how many places there are on the
+/// browser's own bars and in the page, in full screen too, and after how long.
+#[test]
+#[ignore = "opens a browser and presses keys"]
+fn live_a_browser_in_full_screen_and_out_of_it() {
+    let _dpi = DpiScope::per_monitor_v2();
+    // (The title says how high the page is, so where it begins in the window.)
+    let html = "<!doctype html><meta charset=utf-8><title>Places</title><style>body{margin:60px;font:18px sans-serif}p{margin:0 0 60px;width:300px}</style>\
+        <h1>Lines</h1><p>One line<p>Another line<p>A third line<p>A fourth line<p><button>A button</button><p><input placeholder=\"A field\">\
+        <script>const say = () => { document.title = `h${innerHeight} Places`; }; onresize = say; say();</script>";
+    let wrong: Vec<String> = [CHROME, EDGE].into_iter().filter(installed).flat_map(|browser| through_full_screen(browser, html)).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// That for one browser. What is wrong.
+fn through_full_screen(browser: &str, html: &str) -> Vec<String> {
+    let program = browser.rsplit('/').next().unwrap_or_default();
+    let shown = Shown::open(browser, &format!("full-screen-{program}"), html, "");
+    let window = comes_forward(&shown);
+    let id = window.0 as usize as u64;
+    let control = AppsControl::default();
+    control.set_rules(SpotRules::default().with_pages([program]));
+    let now: Arc<Mutex<Snapshot>> = Default::default();
+    let latest = Arc::clone(&now);
+    let watcher = watch(WatchOptions { apps: Some(AppParts::ALL), control }, move |snap| *latest.lock().unwrap() = snap.clone());
+    // Whether it counts as full screen, and its places: on its bars, and in the page.
+    let look = || {
+        let snap = now.lock().unwrap().clone();
+        let its = snap.windows.iter().find(|w| w.id == id).map(|w| w.bounds).unwrap_or_default();
+        let high: i32 = title(window).strip_prefix('h').and_then(|t| t.split(' ').next()?.parse().ok()).unwrap_or(0);
+        let places: Vec<i32> = snap.spots.iter().filter(|s| s.on == On::Window(id) && s.free()).map(|s| s.y).collect();
+        let page = places.iter().filter(|&&y| y > its.bottom - high).count();
+        (!snap.fullscreen.is_empty(), places.len() - page, page, its)
+    };
+    let mut wrong = Vec::new();
+    let steps: [(&str, bool, &dyn Fn()); 6] = [
+        ("as it opens", false, &|| {}),
+        // SAFETY: requests to a window; one that is gone does nothing.
+        ("maximized", false, &|| unsafe { let _ = ShowWindow(window, SW_MAXIMIZE); }),
+        ("in full screen", true, &|| press(&[VK_F11])),
+        ("out of it", false, &|| press(&[VK_F11])),
+        ("in full screen from a smaller window", true, &|| {
+            // SAFETY: as above.
+            let _ = unsafe { ShowWindow(window, SW_RESTORE) };
+            thread::sleep(Duration::from_secs(1));
+            press(&[VK_F11]);
+        }),
+        ("out of that", false, &|| press(&[VK_F11])),
+    ];
+    for (name, full, act) in steps {
+        act();
+        thread::sleep(Duration::from_millis(300));
+        let (started, mut last) = (Instant::now(), None);
+        let is_there = |(is_full, _, page, _): &(bool, usize, usize, Rect)| *is_full == full && (full || *page > 0);
+        loop {
+            let seen = look();
+            if last.as_ref() != Some(&seen) {
+                let (is_full, bars, page, at) = seen;
+                println!("{program} {name}, after {} ms: {} by {} at {}, {}, {}full screen, {bars} places on its bars, {page} in the page", started.elapsed().as_millis(), at.width(), at.height(), at.left, at.top, if is_full { "" } else { "not " });
+                last = Some(seen);
+            }
+            // (A few seconds more for what comes later.)
+            if is_there(&seen) && started.elapsed() > Duration::from_secs(5) {
+                break;
+            }
+            if started.elapsed() > Duration::from_secs(20) {
+                wrong.push(format!("{program} {name}: {seen:?}"));
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+    drop(watcher);
     wrong
 }
