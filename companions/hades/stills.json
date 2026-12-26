@@ -17,6 +17,7 @@
   "attack.lordofthedead.soulswarm": {"at":15,"of":"0ef85d0a"},
   "attack.lordofthedead.underworld": {"at":16,"of":"fe425d51"},
   "fight.duel": {"at":17,"of":"1c601982"},
+  "fight.ultra": {"at":null,"of":"f8be0964"},
   "lounge": {"at":18,"of":"9c08d196"},
   "lean": {"at":19,"of":"1c601982"},
   "text": {"at":20,"of":"85d02d4a"},
