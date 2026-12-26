@@ -323,3 +323,16 @@ test('a bar that gets wider and narrower under the pointer: who stands on it sta
 test('every way down of its own that is tried here is one', () => {
   for (const [id, [way]] of Object.entries(FALLS)) if (!['fall', 'parachute'].includes(way)) assert.ok(ownTravel(design(id)).includes(way) && (ability(way)?.down || ability(way)?.travel), way);
 });
+
+// Whose own way down begins at the end of what it stands on, when that is gone all at once.
+for (const [id, way] of [['bit', 'drip'], ['byte', 'bitcascade'], ['robot', 'propeller'], ['gingerbread', 'flipdown']]) {
+  test(`${id}, ${way}: its window goes, and from there on it only comes down and never goes up in the air again`, () => above(id, way, [LOW], async ({ put, frames, rests, high, on }) => {
+    const from = high();
+    put(HIGH, true);
+    let low = from;
+    await frames(2);                                       // (until it is looked at, it rests there)
+    await frames(700, () => { assert.ok(high() > low - 2, `it was at ${low} and is at ${high()}`); low = Math.max(low, high()); }, rests);
+    assert.ok(low > from + 400);
+    assert.equal(on(), 'low');
+  }));
+}

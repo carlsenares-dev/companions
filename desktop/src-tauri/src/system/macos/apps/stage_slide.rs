@@ -552,10 +552,16 @@ fn live_stage_manager_slides() -> Result<(), Box<dyn std::error::Error>> {
     let from = desk.in_strip(1).expect("B is in the strip");
     let hold = Duration::from_millis(1200);
     let (began, told, looks) = desk.during(Duration::from_secs(5), move || drag(from, (560.0, 380.0), hold));
+    let (still, let_go) = (told[3].1 + Duration::from_millis(300), told[4].1);
     let told: Vec<_> = told.into_iter().map(|(what, at)| format!("{what} {:+.0}", since(at, began))).collect();
     println!("B dragged out of the strip, ms: {}", told.join(", "));
     report(&looks, began, 1, desk.pids, &originals);
+    let held: Vec<_> = looks.iter().filter(|l| l.at > still && l.at < let_go).collect();
+    let z = |look: &Look, pid: u32| look.snap.windows.iter().filter(|w| w.pid == pid).map(|w| w.z).max();
+    let behind = held.iter().filter(|l| z(l, desk.pids[1]).is_none_or(|b| z(l, desk.pids[0]).is_some_and(|a| a > b))).count();
+    println!("held: {} looks, B missing or behind A in {behind}", held.len());
 
+    assert!(held.len() > 5 && behind == 0, "the window in somebody's hand is in front of the other one");
     assert!(staged, "Stage Manager did not take either test app off the stage");
     assert!(changed, "no test window changed during the switches");
     Ok(())

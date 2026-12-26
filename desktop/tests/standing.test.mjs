@@ -846,6 +846,8 @@ test('an edge too short to land on doesn\'t catch them', async t => {
   const d = await desktop(t, ['bit', 'snowman'], sliver(10));
   await d.run(500);
   for (const me of d.cast) {
+    // (There is room for one on it: the other one is out of the way.)
+    for (const other of d.cast) if (other !== me) await drop(d, other, 300, BOTTOM - 2);
     for (const [width, lands] of [[10, 'floor'], [NEEDS - 1, 'floor'], [NEEDS, 'win:0:top']]) for (const below of [-40, 0, 5]) {
       d.show(sliver(width));
       await letGo(d, me, 700, TOP + below);

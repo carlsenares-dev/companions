@@ -438,6 +438,41 @@ fn the_desktop_with_stage_manager() {
     assert_eq!(s.taskbars[0].z, 3);
 }
 
+/// As GitHub's Mac lists it while the pointer holds it (`live_stage_manager_slides`): its frame and it go to the front as it sets
+/// out, grow, follow the pointer, and the frame is gone when it is let go.
+#[test]
+fn a_window_dragged_out_of_the_strip_is_in_front_of_the_others() {
+    let right = Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 33, 1920, 1047), scale: 1.0, notch: None };
+    let main = built_in(BELOW_MENU_BAR);
+    let both = [main.clone(), right.clone()];
+    let seen = |display: &Display, held: Rect, frame: bool| {
+        let at = display.bounds;
+        let notes = entry(401, NOTES, 0, 1.0, xywh(at.left + 250, 80, 520, 500), "Notes", "Notes");
+        let calendar = entry(420, CALENDAR, 0, 1.0, held, "Calendar", "Calendar");
+        let of_stage = entry(411, 530, 0, 1.0, held, "WindowManager", "WindowManager");
+        let list = if frame { vec![of_stage, calendar, notes] } else { vec![calendar, notes] };
+        let s = build(&both, &list, &auto_hide(), Some(NOTES), &mut Held::default());
+        s.windows.iter().map(|w| (w.id, w.bounds, w.z)).collect::<Vec<_>>()
+    };
+    let on = |display: &Display, strip: [Rect; 3], out: [Rect; 3]| {
+        for small in strip {
+            assert_eq!(seen(display, small, true).iter().map(|w| w.0).collect::<Vec<_>>(), [401], "still in the strip: {small:?}");
+        }
+        for held in out {
+            let windows = seen(display, held, true);
+            assert_eq!(windows[0], (420, held, 2), "in front, where it is");
+            assert_eq!((windows[1].0, windows[1].2), (401, 1));
+            assert_eq!(windows, seen(display, held, false), "the same when it is let go there");
+        }
+    };
+    // The strip on the left: under the pointer it comes out a little, and may lie in front of a window.
+    on(&main, [xywh(40, 200, 130, 110), xywh(34, 194, 142, 122), xywh(-60, 200, 130, 110)], [xywh(70, 190, 420, 330), xywh(120, 180, 800, 600), xywh(700, 420, 800, 600)]);
+    // On the right, with the Dock on the left.
+    on(&main, [xywh(1342, 200, 130, 110), xywh(1336, 194, 142, 122), xywh(1440, 200, 130, 110)], [xywh(1000, 190, 420, 330), xywh(600, 180, 800, 600), xywh(20, 420, 800, 600)]);
+    // On a second display; one of its strip that reaches over to the first by a hair is no window there.
+    on(&right, [xywh(1552, 200, 160, 120), xywh(1510, 200, 160, 120), xywh(3260, 200, 160, 120)], [xywh(1600, 190, 500, 330), xywh(1500, 180, 800, 600), xywh(2500, 420, 800, 600)]);
+}
+
 #[test]
 fn windows_people_would_not_call_windows() {
     let monitors: Vec<Monitor> = [built_in(BELOW_MENU_BAR)].iter().map(monitor).collect();

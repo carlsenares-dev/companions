@@ -24,6 +24,9 @@
 //!   invisible title bar strip). These are left out by executable name (owner names are
 //!   localized: "Centre de contrôle" is ControlCenter), by the matching Stage Manager frame, by
 //!   alpha and by size.
+//! - A window that somebody drags out of the strip keeps such a frame until they let go. Meanwhile it grows to its own size and
+//!   is listed in front of all others, with its place right all the time: a window like them. See `in_strip`.
+//!   (One that is clicked there is listed at its last place the moment it sets out, without a frame.)
 //! - A native full-screen window lives in a Space of its own. On a notched display it stops
 //!   below the menu bar, exactly like a zoomed window when
 //!   the Dock hides itself, but its app then also owns an invisible window above the menu bar
@@ -255,6 +258,13 @@ fn stage_frames(listed: &[Listed]) -> Vec<Rect> {
     listed.iter().filter(|w| w.layer == NORMAL_LAYER && w.exe == STAGE_MANAGER).map(|w| w.bounds).collect()
 }
 
+/// Whether something of Stage Manager's lies in its strip, along the left or the right side of a monitor. The strip takes an
+/// eighth of the width at most; what reaches further in than a quarter was dragged out of it and is in somebody's hand.
+fn in_strip(r: &Rect, monitors: &[Monitor]) -> bool {
+    let out = |m: &Monitor| (r.right - m.bounds.left).min(m.bounds.right - r.left) > m.bounds.width() / 4;
+    !monitors.iter().any(|m| m.bounds.intersect(r).is_some() && out(m))
+}
+
 /// Why a listed window is not one a person would call a window, or `None` when it is.
 /// `stage` are Stage Manager's frames (`stage_frames`). Our own settings window is a window like
 /// any other; the overlays are left out by their level (`overlay/macos.rs`).
@@ -271,7 +281,7 @@ fn skip_reason(w: &Listed, stage: &[Rect], monitors: &[Monitor]) -> Option<&'sta
     if SYSTEM_UI.contains(&w.exe.as_str()) {
         return Some("system UI");
     }
-    if stage.contains(&w.bounds) {
+    if stage.contains(&w.bounds) && in_strip(&w.bounds, monitors) {
         return Some("stage manager thumbnail");
     }
     if !monitors.iter().any(|m| m.bounds.intersect(&w.bounds).is_some()) {
