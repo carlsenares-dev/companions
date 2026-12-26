@@ -94,7 +94,7 @@ function stageFor(me, foes) {
     const side = i < left ? -1 : 1, many = side < 0 ? left : n - left, k = side < 0 ? left - 1 - i : i - left;           // (k: from the middle outward)
     const off = n > 1 ? (many > 1 ? lerp(0.62, 3.15, k / (many - 1)) : 1.5) * G : clamp(Math.abs(foe.x - middle), 0.9 * G, 3.1 * G);
     const high = heightOf(foe), wide = foe.shape.bw * foe.s / 2, to = shoulder(side), sky = { x: middle + side * off, y: to.y + G + high / 2 + (many > 2 ? (k % 2 ? 0.45 : 0) * G : 0) };
-    return { foe, side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
+    return { foe, gen: foe.gen, side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
   });
   return { W, H, s, base, ink, big, G, top, middle, shoulder, list };
 }
@@ -344,9 +344,9 @@ const shining = since => { const white = lit(0.5); return color => (clockNow() -
 // Whether it is still theirs to throw about: not once it does something else, is in somebody's hand, or has gone.
 const there = foe => !foe.held && foe.alpha >= 0.5 && cast.includes(foe);
 const mine = one => !one.gone && one.gen === one.foe.gen && there(one.foe);
-function takeOffItsFeet(one, me) {
+function takeOffItsFeet(one) {
   const { foe } = one;
-  Object.assign(one, { from: { x: foe.x, y: foe.y - (foe.jump || 0) }, gen: foe.gen, gone: !there(foe), on: foe.anchor && baseOf(foe.anchor) });
+  Object.assign(one, { from: { x: foe.x, y: foe.y - (foe.jump || 0) }, gone: !there(foe), on: foe.anchor && baseOf(foe.anchor) });
 }
 // Where it comes down: on what it stood on, if that is under it, else on whatever is far enough below it.
 function groundFor(one) {
@@ -362,7 +362,7 @@ function juggle(S, me, now, strike) {
     if (one.landed) continue;
     if (!one.from) {
       if (now < one.hits[0].at) { one.at = { x: foe.x, y: foe.y - (foe.jump || 0) }; continue; }
-      takeOffItsFeet(one, me);
+      takeOffItsFeet(one);
     }
     if (now >= one.downAt) one.ground ??= groundFor(one);
     one.at = S.whereIs(one, now);
@@ -383,7 +383,7 @@ function juggle(S, me, now, strike) {
     const p = Math.max(0.5, S.hold.length ** -0.4) * 0.62;
     if (own) slam(me, one.at.x, one.at.y, p);
     if (own) for (let k = 0; k < Math.round(46 * p); k++) fx.emit({ kind: 'square', x: one.at.x + rand(-4, 4) * S.stage.s, y: one.at.y, vx: rand(-40, 40) * S.stage.s, vy: -rand(20, 80) * S.stage.s, g: 80 * S.stage.s, life: rand(700, 1300), size: rand(0.7, 1.3), color: RAINBOW[k % RAINBOW.length], fade: 1 });
-    strike(foe);
+    one.struck = strike(foe);
   }
 }
 // Down on the ground, as somebody who stands there.
@@ -505,7 +505,7 @@ async function ultracode(g, targets, strike, hold = null) {
     // One blow.
     S.front = true;
     p.armL = p.armR = 'down'; p[arm] = 'hold';
-    await until(S.struckAt, now => { all(now); S.turn = S.armAt(part(now, S.swingAt, SWING)); S.shake = S.hold.some(one => one.landed) ? Math.round(rand(-1, 1) * s) : 0; });
+    await until(S.struckAt, now => { all(now); S.turn = S.armAt(part(now, S.swingAt, SWING)); S.shake = S.hold.some(one => one.struck) ? Math.round(rand(-1, 1) * s) : 0; });
     const t0 = clockNow(), low = S.turn;
     await until(t0 + 280, now => { S.shake = Math.round(rand(-1, 1) * s * (1 - part(now, t0, 260))); });
     S.shake = 0;

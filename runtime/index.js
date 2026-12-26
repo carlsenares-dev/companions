@@ -514,23 +514,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     // Fights (fights.js): two that fight have a duel. One turned evil goes after the others one by one:
     // those that fight have a duel with it, the rest run away. Both only begin once the fights are here (runtime/fights.js).
-    // All gods share one count. Another screen may have finished a fight since this one began.
-    function godWins() {
-      const value = store.get('gods.wins');
-      return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
-    }
-    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB, {
-      wins: godWins(),
-      canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me),
-      runHelper: (me, action) => run(me, async g => {
-        try { await action(g); }
-        finally { if (me.gen === g.n && !destroyed && cast.includes(me)) goOn(me); }
-      }),
-      onGodResult(won) {
-        const before = godWins();
-        store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
-      },
-    }));
+    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB));
     const turnEvil = me => run(me, async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
     // A host's command may come before the code for it (the fights, or what they play together): then it begins once that is
     // here, if all it's for are still there for it: on screen, not in the hand or asleep since, nor doing something else that
