@@ -21,11 +21,11 @@ const fileWith = play => ({ format: 'companion-animation', version: 1, for: 'bit
 const readPlay = play => cleanPlay(again(play), COLORS);
 const bad = (list, says) => assert.equal(list.length, 0, `${says} (${list.length}): ${list.slice(0, 8).join(' | ')}`);
 
-test('There are eleven moments, eight that are picked and three that are switched, and nothing else is one.', () => {
-  assert.deepEqual([[...PICKED], [...SWITCHED], [...MOMENTS]], [['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'], ['idle', 'dance', 'travel'], ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose', 'idle', 'dance', 'travel']]);
-  assert.deepEqual(MOMENTS.map(as => isSwitched(as)), [...Array(8).fill(false), true, true, true]);
+test('There are six moments, four that are picked and two that are switched, and nothing else is one.', () => {
+  assert.deepEqual([[...PICKED], [...SWITCHED], [...MOMENTS]], [['walk', 'fly', 'sleep', 'attack'], ['idle', 'dance'], ['walk', 'fly', 'sleep', 'attack', 'idle', 'dance']]);
+  assert.deepEqual(MOMENTS.map(as => isSwitched(as)), [false, false, false, false, true, true]);
   for (const as of ['Dance', 'dances', 'dance ', '', 'constructor', '__proto__', 'length', '0', 0, 1, null, undefined, ['dance'], {}]) assert.equal(isSwitched(as), false, inspect(as));
-  assert.deepEqual({ ...LONGEST }, { idle: 20000, attack: 10000, dance: 8000, hop: 4000, travel: 8000, pointer: 8000, win: 5000, lose: 5000 });
+  assert.deepEqual({ ...LONGEST }, { idle: 20000, attack: 10000, dance: 8000 });
 });
 
 test('Any whole dance comes back as it was, also out of a file, and a round of 8000 ms is one while 8001 isn\'t.', () => {

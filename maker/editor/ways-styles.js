@@ -1,7 +1,5 @@
 // The styles of the two other ways to begin (from-companion.js, from-picture.js) and of their tiles under the first question.
 // As in styles.js every rule is inside the editor, and it lays itself out by the editor's own size.
-import { checks } from './styles.js';
-
 const rules = String.raw`
 /* the tiles under the first question */
 & .ed-froms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -64,7 +62,7 @@ const rules = String.raw`
 & .ed-view { container-type: size; min-height: 0; position: relative; display: grid; place-items: center; margin: 0 6px; }
 /* (as large as fits, in its own shape) */
 & .ed-crop, & .ed-view > .spr { width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); max-width: none; max-height: none; }
-& .ed-view > .spr, & .ed-crop { border-radius: 2px; background: ${checks('color-mix(in srgb, var(--ink-2) 9%, var(--card))', 'var(--card)')} 0 0 / 16px 16px; }
+& .ed-view > .spr, & .ed-crop { border-radius: 2px; background: repeating-conic-gradient(color-mix(in srgb, var(--ink-2) 9%, var(--card)) 0 25%, var(--card) 0 50%) 0 0 / 16px 16px; }
 & .ed-view > .spr { box-shadow: 0 0 0 1px var(--line-2); transition: opacity .15s; }
 & .ed-view > .spr.ed-old { opacity: .5; }
 & .ed-view > [hidden] { display: none; }

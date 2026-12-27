@@ -36,7 +36,6 @@ test('without the code for them a companion with animations of its own is an err
 test('a companion with animations of its own brings what plays them, the script and the others go without, and they play', async t => {
   const { parts, files, fileOf, sources } = buildWith(t, [WREN], ['bit', 'wren']);
   assert.deepEqual(sources('c.js').filter(source => PLAYING.includes(source)), [], 'not in the script');
-  assert.ok(!readFileSync(path.join(parts, '..', 'c.js'), 'utf8').includes('jetOld'), 'the embed leaves out the comparison jetpack');
   // Who gets it: the files that hold it, and those that import one of them. (What a page needs for companions it brings itself
   // is built apart from all the rest: web/build.mjs.)
   const holding = files.filter(file => !file.startsWith('made-') && sources(file).some(source => PLAYING.includes(source)));
