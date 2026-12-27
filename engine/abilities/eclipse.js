@@ -1,0 +1,292 @@
+// The last sliver of day. Two arrows catch the rim from opposite sides and turn
+// point for point. The ring tips with them and strikes edge on.
+import { animate, clamp, easeInOut, easeOut, env, hash, lerp, still } from '../core.js';
+import { cast, handPoint, setShape } from '../companion.js';
+import { hexToRgb, rgbToHex, blendHex } from '../color.js';
+import { keeps } from '../lost.js';
+import { props } from '../stage.js';
+import { floorY } from '../world.js';
+import { aimAt, arrowTip } from './archery.js';
+import { moonOf } from './moonlight.js';
+import { sunOf } from './sunlight.js';
+
+const LOOSE = 2920, JOIN = 3470, HIT = 4140, END = 5840;
+const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const smooth = (t, a, b) => easeInOut(part(t, a, b));
+const arch = t => Math.sin(Math.PI * t);
+const shade = (col, k) => rgbToHex(hexToRgb(col).map(v => v * k));
+const middle = me => ({ x: me.x, y: me.y - me.jump + me.bob - (me.shape.bh / 2 + me.shape.leg) * me.s });
+const round = Math.round;
+
+function box(c, color, x, y, w, h = w) {
+  c.fillStyle = color;
+  c.fillRect(round(x), round(y), round(w), round(h));
+}
+function star(c, light, x, y, r) {
+  const u = Math.max(1, round(r / 4));
+  box(c, light[2], x - r, y - u / 2, 2 * r, u);
+  box(c, light[1], x - u / 2, y - 1.4 * r, u, 2.8 * r);
+  box(c, light[0], x - u, y - u, 2 * u);
+}
+
+// Tiny stamps. Craters have a bright lip opposite the sun. The ring is open
+// in the middle so the descending arrows and the companion under it stay visible.
+function pictures(day, night, dark) {
+  const craters = [[-11, -9, 7], [-4, -15, 4], [10, 9, 6], [14, -8, 3], [-9, 15, 3], [-17, 7, 2]];
+  const paint = {
+    sun(x, y, d) {
+      const row = y + 3 * Math.sin(x / 8 + y / 6) + hash(x, y, 0) * 2;
+      if (d > 28) return day[4];
+      if (d > 26 || row > 17) return day[2];
+      if (row > 9) return day[1];
+      return d < 19 && row < 2 ? day[0] : day[1];
+    },
+    moon(x, y, d) {
+      if (d > 28) return night[3];
+      if (Math.hypot(x + 5, y + 6) > 30) return night[2];
+      for (const [a, b, r] of craters) {
+        if ((x - a) ** 2 + (y - b) ** 2 <= r * r) return y < b - r / 2 ? night[3] : night[2];
+        if ((x - a) ** 2 + (y - b - 1) ** 2 <= r * r) return night[0];
+      }
+      return d < 25 ? night[1] : night[0];
+    },
+    shadow: (x, y, d) => d > 29 ? night[3] : dark,
+    rim: (x, y, d) => d < 25 ? null : d < 26 ? night[1] : d < 28 ? day[0] : d < 29 ? day[2] : day[4],
+  };
+  const stamps = new Map(), release = keeps(() => stamps.clear());
+  function make(name) {
+    if (stamps.has(name)) return stamps.get(name);
+    const pic = document.createElement('canvas');
+    pic.width = pic.height = 61;
+    const c = pic.getContext('2d');
+    for (let y = -30; y <= 30; y++) {
+      let last, start;
+      for (let x = -30; x <= 31; x++) {
+        const d = Math.sqrt(x * x + y * y), col = d <= 30.4 ? paint[name](x, y, d) : null;
+        if (last !== col) {
+          if (last) box(c, last, start + 30, y + 30, x - start, 1);
+          last = col; start = x;
+        }
+      }
+    }
+    stamps.set(name, pic);
+    return pic;
+  }
+  function show(c, name, x, y, r, h = r) {
+    c.drawImage(make(name), round(x - r), round(y - h), round(2 * r), round(2 * h));
+  }
+  return { make, show, release };
+}
+
+function sky(c, { t, dark, day, night }) {
+  const dim = smooth(t, 350, 2750) * (1 - smooth(t, HIT, HIT + 1120));
+  if (!dim) return;
+  const { W, H } = env, u = Math.max(1, round(H / 204));
+  for (let i = 0; i < 16; i++) {
+    c.globalAlpha = dim * (.94 - .36 * (i / 16) ** 3);
+    box(c, dark, 0, H * i / 16, W, round(H * (i + 1) / 16) - round(H * i / 16));
+  }
+  for (let i = 0; i < 95; i++) {
+    const x = W * hash(i, 2, 8), y = H * hash(i, 1, 4), light = i % 3 ? night : day;
+    const k = .6 + .4 * Math.sin(i + t / 210);
+    c.globalAlpha = dim * k;
+    if (i % 7) box(c, light[1], x, y, u);
+    else star(c, light, x, y, (1.4 + k) * u);
+  }
+  c.globalAlpha = 1;
+}
+
+// A turning crown of long, split tongues of fire. Each bends back into the
+// next, with a much longer diamond at every fourth point.
+function corona(c, day, r, t, flare) {
+  c.save();
+  c.rotate(t / 2300);
+  for (let i = 0; i < 32; i++) {
+    c.rotate(Math.PI / 16);
+    const l = r * ((i % 4 === 0 ? .55 : i % 2 ? .14 : .34) + flare * .48 + .09 * Math.sin(i * 5 + t / 120));
+    for (let j = 0; j < 5; j++) {
+      const w = r * (5 - j) / 40;
+      box(c, day[j < 2 ? 2 : 4], r * .97 + l * j / 5, -w / 2 + j * j * r / 220, l / 5 + 1, Math.max(w, 1));
+    }
+    if (!(i % 4)) {
+      box(c, day[0], r, 0, l * .7, Math.max(1, r / 30));
+      box(c, day[1], r + l * 1.12, r * .06, r * .055);
+    }
+  }
+  c.restore();
+}
+
+// Tip at the origin. A forked head and three flights, lit along the spine.
+function arrow(c, light, x, y, angle, length) {
+  const u = length / 36;
+  c.save(); c.translate(x, y); c.rotate(angle); c.scale(u, u);
+  box(c, light[3], -35, -1.5, 28, 3);
+  box(c, light[0], -35, -.5, 31, 1);
+  for (const sign of [-1, 1]) {
+    c.scale(1, sign);
+    for (let j = 0; j < 6; j++) {
+      box(c, light[2], -2 * j - 2, j, 2, 1);
+      box(c, light[0], -2 * j - 3, 0, 2, Math.max(1, j));
+    }
+    for (let i = 0; i < 3; i++) for (let j = 1; j <= 4; j++)
+      box(c, light[j === 4 ? 1 : 2], -24 - i * 4 - j, j, 3, 1);
+  }
+  c.restore();
+}
+
+function heavens(c, scene) {
+  const { t, day, night, art, archers, center, impact, r, sign } = scene;
+  const rise = easeOut(part(t, 380, 1660)), cross = smooth(t, 1430, 2810);
+  if (!rise || t > HIT + 300) return;
+  const fold = smooth(t, JOIN, HIT), fall = part(t, JOIN, HIT) ** 2;
+  const x = center.x, y = lerp(center.y, impact.y, fall);
+  const flash = arch(part(t, 2580, 3340)) + arch(fold);
+  const fade = 1 - part(t, HIT, HIT + 300);
+  const size = r * (.22 + .78 * rise) * (1 + .13 * flash + (1 - fade) * .75);
+  const tall = size * (1 - .86 * fold);
+  for (const [i, a] of archers.entries()) {
+    const light = i ? night : day;
+    const away = clamp(x - a.dir * 1.68 * r, r, env.W - r);
+    const X = lerp(lerp(a.me.x, away, rise), x, cross);
+    const Y = lerp(a.me.y - a.me.s * 9, y, rise);
+    c.save(); c.translate(X, Y); c.scale(1, tall / size);
+    for (const j of [3, 2, 1]) {
+      c.globalAlpha = rise * fade * .08;
+      const rad = size * (1 + j * .13);
+      art.show(c, i ? 'moon' : 'sun', 0, 0, rad);
+    }
+    c.globalAlpha = rise * fade;
+    if (!i) {
+      corona(c, day, size, t, flash);
+      if (t < JOIN) art.show(c, 'sun', 0, 0, size);
+    } else if (t < JOIN) {
+      const m = size * (1 - .14 * cross);
+      art.show(c, 'moon', 0, 0, m);
+      c.globalAlpha *= smooth(t, 1830, 2650);
+      art.show(c, 'shadow', 0, 0, m);
+    }
+    c.restore();
+  }
+  if (cross === 1) {
+    c.globalAlpha = fade;
+    art.show(c, 'rim', x, y, size, tall);
+    star(c, day, x - .8 * size, y - .59 * tall, size * (.08 + .32 * flash));
+    c.globalAlpha = 1;
+  }
+  if (t < LOOSE) return;
+  const flight = part(t, LOOSE, JOIN);
+  for (const a of archers) {
+    const { dir, tip, light } = a;
+    const A = Math.atan2(center.y - tip.y, x - tip.x);
+    const turn = Math.atan2(Math.sin(sign * Math.PI / 2 - A), Math.cos(sign * Math.PI / 2 - A));
+    const X = lerp(tip.x, x, flight) - dir * r * .065 * fold;
+    const Y = lerp(tip.y, y, flight);
+    c.globalAlpha = fade;
+    arrow(c, light, X, Y, A + turn * fold, r * (.4 + .68 * flight + .52 * fold));
+  }
+  c.globalAlpha = 1;
+}
+
+function afterglow(c, { t, impact, archers, r, art, marks, sign }) {
+  const k = part(t, HIT, HIT + 940);
+  if (t < HIT || !marks[0].hit) return;
+  const { x, y } = impact;
+  if (k < 1) {
+    for (let i = 0; i < 46; i++) {
+      const a = i * Math.PI * 2 / 46, light = archers[i % 2].light;
+      const far = easeOut(k) * (1 + 2.8 * hash(i, 4, 5)) * r;
+      c.save(); c.translate(x, y); c.rotate(a);
+      c.globalAlpha = 1 - k;
+      box(c, light[2], far * (.35 + k * .65), 0, far * .65 * (1 - k), Math.max(1, r * .047));
+      star(c, light, far, 0, r * .084 * (1 - k));
+      c.restore();
+    }
+  }
+  for (const [i, a] of archers.entries()) {
+    const q = part(t, HIT + 80, HIT + 1240 + i * 120);
+    if (!q) continue;
+    const hand = handPoint(a.me, a.dir > 0 ? 'R' : 'L');
+    const X = lerp(x, hand.x, q), Y = lerp(y, hand.y, q) - sign * arch(q) * r * 1.45;
+    const u = a.me.s * (1 - smooth(t, END - 320, END));
+    if (u > 0) {
+      art.show(c, i ? 'sun' : 'moon', X, Y - sign * 3 * u, 3 * u);
+      star(c, archers[1 - i].light, X, Y - sign * 5 * u, u * 1.7);
+    }
+  }
+}
+
+function pose(a, t, center, i) {
+  const { me, dir } = a, p = me.pose, look = dir > 0 ? 'right' : 'left';
+  const nod = arch(part(t, i * 210, 390 + i * 210)), bow = t > 1160 && t < HIT + 240;
+  const lift = arch(part(t, i ? 2080 : 1390, i ? 3650 : 4010));
+  const kick = arch(part(t, LOOSE, LOOSE + 320));
+  me.jump = Math.min(Math.max(0, me.y - 19 * me.s), env.H * (i ? .14 : .1)) * lift;
+  me.rot = dir * (.21 * nod - .16 * lift - .19 * kick + .14 * arch(part(t, 5150 + i * 180, END)));
+  setShape(me, bow ? 'side' : 'normal', bow ? 'side' : 'front', dir);
+  p.eyes = nod > .75 ? 'closed' : t > 570 && t < JOIN ? 'up' : look;
+  p.legs = lift > .12 ? 'spread' : 'stand';
+  p.variant = bow ? 'nobow' : null;
+  p.grip = bow ? (t > 2220 && t < LOOSE ? 'bowDrawn' : 'bowUp') : null;
+  p.armR = p.armL = 'side';
+  if (bow) {
+    const aim = aimAt(me, center);
+    p.armR = lerp(.36, aim, smooth(t, 1310, 2570) * (1 - smooth(t, JOIN, HIT + 210))) + .15 * kick;
+    if (!a.tip && t >= LOOSE) a.tip = arrowTip(me);
+  } else if (t > 330 + i * 110 && t < 1150 || t > HIT + 510 && t < END - 120) {
+    p[dir > 0 ? 'armR' : 'armL'] = 'up';
+  }
+}
+
+async function play(g, gF, targets, strike) {
+  if (!targets.length) return;
+  const day = sunOf(g.me), night = moonOf(gF.me), dark = shade(night[4], .23);
+  const archers = [g, gF].map(({ me }, i) => ({
+    me, light: i ? night : day, dir: Math.sign(targets[0].x - me.x) || 1,
+    gen: me.gen, pose: { ...me.pose }, jump: me.jump, rot: me.rot, target: me.target,
+  }));
+  const marks = targets.map(me => ({ me, gen: me.gen }));
+  const art = pictures(day, night, dark);
+  const scene = { owner: g.me, kind: 'eclipse', aboveFloor: true, day, night, dark, art, archers, marks,
+    draw() {
+      if (!scene.center) return;
+      const c = env.ctx;
+      c.save(); c.imageSmoothingEnabled = false;
+      sky(c, scene);
+      heavens(c, scene);
+      afterglow(c, scene);
+      c.restore();
+    } };
+  props.add(scene);
+  try {
+    let next = 0;
+    const names = ['sun', 'moon', 'shadow', 'rim'];
+    await animate(END, g, k => {
+      still(gF);
+      if (next < names.length) art.make(names[next++]);
+      const t = scene.t = k * END, foe = targets[0];
+      if (!marks[0].done) {
+        const at = scene.impact = middle(foe), bottom = floorY();
+        const sign = scene.sign = at.y < bottom * .39 ? -1 : 1;
+        const room = sign > 0 ? at.y : bottom - at.y;
+        scene.r = Math.min(room * .286, env.W * .165);
+        scene.center = { x: at.x, y: at.y - sign * room * .59 };
+      }
+      archers.forEach((a, i) => pose(a, t, scene.center, i));
+      for (const m of marks) {
+        if (!m.done && t >= HIT) {
+          m.done = true;
+          m.hit = strike(m.me);
+        }
+      }
+    });
+  } finally {
+    props.delete(scene);
+    art.release();
+    for (const a of archers) if (a.me.gen === a.gen) {
+      Object.assign(a.me.pose, a.pose);
+      Object.assign(a.me, { jump: a.jump, rot: a.rot, target: a.target });
+    }
+  }
+}
+
+export default { together: { stand: 'across', play } };
