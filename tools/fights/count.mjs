@@ -99,7 +99,7 @@ async function compareTogether(tools, kind, from, count) {
   const { hopWithFriend, name, withAttack } = await import('../lib/together-attack.mjs');
   const { wait } = await import('../../engine/core.js');
   const original = [designs.bit, designs.byte];
-  const ultra = 'plain-ultra';
+  const ultra = 'plainultra';
   const asGod = design => ({ ...design, fight: { ...design.fight, ultra, god: true } });
   const cast = kind === 'B' ? original.map(asGod) : original;
   const [bit, byte] = cast, friend = 'byte';

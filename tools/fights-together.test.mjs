@@ -10,7 +10,7 @@ import { cleanDesign } from '../engine/design-check.js';
 import { helpRoll, togetherOf } from '../engine/fight-help.js';
 import { isCurrent, wait } from '../engine/core.js';
 
-const wins = 'gods.wins', fixtureUltra = 'plain-ultra';
+const wins = 'gods.wins', fixtureUltra = 'plainultra';
 const own = { ...designs }, lowRoll = .5, godRoll = .5002;
 const asGod = design => ({ ...design, fight: { ...design.fight, god: true, ultra: fixtureUltra } });
 const narrow = { id: 'window', kind: 'edge', x1: 420, x2: 1180, y: 680 };

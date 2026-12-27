@@ -1,6 +1,6 @@
 import { animate } from '../../engine/core.js';
 
-export const name = 'hop-with-friend';
+export const name = 'hopwithfriend';
 export const withAttack = (design, friend) => ({
   ...design, fight: { ...design.fight, with: { [friend]: name } },
 });

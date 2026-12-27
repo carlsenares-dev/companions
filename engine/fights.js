@@ -1044,7 +1044,7 @@ async function unleash(D, g, pair) {
     pending.forEach(strike);
   } finally {
     U.on = false;
-    if (!D.live() && !pair) for (const fighter of D.fighters) keepUltraFeet(D, fighter);
+    if (!D.live() && !pair) D.support?.keepUltraFeet(D);
     const recoveries = [];
     for (const [o, before] of spectators) {
       if (!U.struck.has(o) && cast.includes(o)) recoveries.push(D.support?.recoverSpectator(o, before, !D.live() || stopped()));
@@ -1052,17 +1052,6 @@ async function unleash(D, g, pair) {
     spectators.clear();
     await both(pair?.recover(!D.live() || stopped()), ...recoveries).catch(e => { if (!(e instanceof Cancelled)) throw e; });
     U.release = null;
-  }
-}
-
-// An ability can zero its jump in its finally. Keep its drawn feet free of the old anchor so
-// ending, or the runtime run that interrupted the duel, can take it down from there.
-function keepUltraFeet(D, me) {
-  if (me.held || me.atHome || !cast.includes(me) || me.alpha < 0.5 || me.fall) return;
-  const { x, feet, jump } = fighterOf(D, me);
-  // Someone juggled at its actual height is already where the fall should start.
-  if ((me.anchor || jump > 2) && feet < me.y - 2) {
-    Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, moving: true });
   }
 }
 
@@ -1651,7 +1640,7 @@ export async function clashOnce(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, { hits: [2, 1], ...opts });
   Object.assign(D, { gods: godsIn(D), stop: true });
   duelBegins(D);
-  try { await finish(D); } finally { duelEnds(D); }
+  try { D.support = await fightSupport(); await finish(D); } finally { duelEnds(D); }
   return D;
 }
 
@@ -1672,7 +1661,7 @@ async function clashOfGods(D) {
   try {
     return await clashMoves(clash).play(D, lands, me => ability(fighterOf(D, me).ultra));
   } finally {
-    if (!D.live()) for (const me of D.fighters) keepUltraFeet(D, me);
+    if (!D.live()) D.support?.keepUltraFeet(D);
   }
 }
 
