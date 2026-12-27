@@ -6,12 +6,13 @@
 //     plays: { walk: 'my-…', sleep: 'my-…' },
 //     does: { jetpack: false, 'party.host': true, 'attack.hoplite.thrust': false } }       (only what differs from the defaults)
 // paint is which of its colors take the skin's and which stay (paint.js), or {}: as its design says. It's always
-// there, also when the choice is empty.
+// there, so that going back to that reaches the other pages a host tells.
 // size is a step bigger or smaller than the others (see SIZES in companion.js). activity is its own
 // behavior level (OWN_LEVELS in activity.js: the screen's levels, then Still), or null: like
 // everyone (the screen's level). Settings saved before it existed have none, so they stay like
 // everyone. block is what it builds with, only for one whose design lists some ("blocks", from its
-// plan: plans.js), or null: the first of them.
+// plan: plans.js), or null: the first of them. (Null rather than left out, so that going back to it
+// reaches the other pages a host tells: setCompanion there merges.)
 // applySettings checks everything against what exists, so old or broken settings fall back to
 // the defaults instead of breaking the companion.
 //
@@ -24,7 +25,7 @@
 // something of its own over them for a while (goBy; forNow in the runtime). That is never among its settings.
 //
 // plays is which animation somebody made it has for walking, flying, sleeping and a bug, by its id. A moment that isn't in it:
-// what it does by itself. It's always there, {} too, and replaced as a whole.
+// what it does by itself. It's always there, {} too, and replaced as a whole, so taking one out reaches the other pages.
 // Those for now and then are switches in `does`, under the name of the move (playName in play-pictures.js), on at the start.
 // Like a skin, an animation can be chosen or switched off and not be there: what it is, is kept and written back, and counts
 // once its file is here (runtime/follow-own.js). (Of the switches the newest MOST_OFF: files that are gone for good.)
@@ -36,11 +37,9 @@
 import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
-import { ability } from './abilities.js';
-import { actionsFor, attackMoves, attackStyle, canByDefault, cleanEvents, eventOf, hasSwitch, possible } from './catalog.js';
+import { actionsFor, canByDefault, eventOf, hasSwitch, possible } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
-import { choice, sizeStep } from './setting-values.js';
 
 const MOMENTS = ['walk', 'fly', 'sleep', 'attack'], MOST_OFF = 100;
 const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
@@ -57,13 +56,6 @@ const firstBlock = design => Object.keys(design.blocks)[0];
 // The key of a skin somebody made, whether it's there or not. (Shaped like the id of a companion or an animation somebody
 // made: made-file.js, which the website's script does without.)
 export const isOwnSkin = key => typeof key === 'string' && /^my-[a-z0-9]{12}$/.test(key);
-const ownSwitch = (design, id) => id.startsWith(design.id + '.') && isOwnSkin(id.slice(design.id.length + 1));
-
-// These switches are ours even when they aren't written back (the default, or past MOST_OFF).
-const waiting = (design, id) => id.startsWith('attack.') && !ability(attackStyle(design));
-const knownSwitch = (design, id, on) => typeof on === 'boolean' && (!hasSwitch(id) || ownSwitch(design, id) || (!waiting(design, id) && possible(design, id)));
-const keptAttack = (design, id, on) => knownSwitch(design, id, on) && on !== canByDefault(design, id);
-const knownPlay = (moment, id) => MOMENTS.includes(moment) && isOwnSkin(id);
 
 // What it wears of what was chosen: { skin, chute }.
 export function wornOf({ design, chosen }) {
@@ -77,37 +69,6 @@ export function settingsOf(me) {
     ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...me.chosen.does } };
 }
 
-// Keep unfamiliar choices only on the way back to storage. Outfit and parachute change one
-// field at a time. Switches and picks replace all the ones we know, even when taken out.
-function beside(chosen, saved, change, known) {
-  const keep = ([key, value]) => !Object.hasOwn(change ?? {}, key) && !known?.(key, value);
-  return { ...chosen, ...Object.fromEntries(Object.entries(saved).filter(keep)) };
-}
-
-export function settingsToSave(design, chosen, saved, change) {
-  // An old size in words becomes a number, the first block becomes null.
-  const normalized = (key, value) => (key === 'size' && sizeStep(value, SIZES, null) !== null)
-    || (key === 'block' && design.blocks && value === firstBlock(design));
-  const both = beside(chosen, saved, change, normalized);
-  const maps = { outfit: null, parachute: null, plays: knownPlay, does: (id, on) => knownSwitch(design, id, on) };
-  for (const [key, known] of Object.entries(maps)) {
-    const was = saved[key];
-    if (was && typeof was === 'object' && !Array.isArray(was)) both[key] = beside(chosen[key], was, change?.[key], known);
-  }
-  // A switch set before its moves arrive waits in storage too.
-  for (const [id, on] of Object.entries(change?.does ?? {})) {
-    if (typeof on !== 'boolean' || !waiting(design, id) || !possible(design, id)) continue;
-    if (both.does === chosen.does) both.does = { ...chosen.does };
-    both.does[id] = on;
-  }
-  return both;
-}
-
-export function eventsToSave(chosen, saved, change) {
-  const known = cleanEvents(saved);
-  return beside(chosen, saved, change, key => Object.hasOwn(known, key));
-}
-
 // What counts of the switches that were chosen: not those of what has none any more.
 const counting = does => Object.fromEntries(Object.entries(does ?? {}).filter(([id]) => hasSwitch(id)));
 
@@ -119,15 +80,6 @@ export const asChosen = ({ design, chosen }) => ({ design, activity: chosen?.act
 export function goBy(me, now = {}) {
   me.activity = now.activity === undefined ? me.chosen.activity : now.activity;
   me.does = { ...counting(me.chosen.does), ...now.does };
-}
-
-// Switches we couldn't check the last time the settings were read.
-export function newAttacks(me, saved) {
-  const found = {};
-  for (const { id } of attackMoves(me.design)) {
-    if (!Object.hasOwn(me.chosen.does, id) && keptAttack(me.design, id, saved?.[id])) found[id] = saved[id];
-  }
-  return found;
 }
 
 // It and its little ones in this look from now on.
@@ -148,22 +100,22 @@ export function applySettings(me, s = {}) {
   if ('restoreHead' in me) { me.restoreHead = outfit.head; outfit.head = me.outfit.head; }   // asleep: the nightcap stays on
   if (outfit.body !== me.outfit.body) me.over = null;                // other clothes chosen: what it had put on itself comes off
   me.outfit = outfit;
-  me.size = sizeStep(s.size, SIZES);
+  me.size = String(s.size) in SIZES ? Number(s.size) : 0;
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
-  me.chosen.activity = choice(OWN_LEVELS, s.activity, null);
-  me.parachute = { color: worn.chute, pattern: choice(CHUTE_PATTERNS, pattern, 'plain') };
+  me.chosen.activity = Object.hasOwn(OWN_LEVELS, s.activity) ? s.activity : null;
+  me.parachute = { color: worn.chute, pattern: CHUTE_PATTERNS[pattern] ? pattern : 'plain' };
   if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
   // Only choices that differ from the defaults are kept, so a later change of a default still reaches it. (And what is off of
   // the animations that aren't here, the last ones first: a choice goes to the end.)
-  const actions = new Set(actionsFor(design).map(a => a.id));
+  const actions = new Set(actionsFor(design).map(a => a.id)), own = `${design.id}.`;
   let room = MOST_OFF;
   const isKept = ([id, on]) => {
     if (typeof on !== 'boolean') return false;
     if (!hasSwitch(id)) return true;
     if (actions.has(id)) return on !== canByDefault(design, id) || (!on && !!eventOf(id));
-    if (id.startsWith('attack.')) return keptAttack(design, id, on);
-    return !on && ownSwitch(design, id) && room-- > 0;
+    if (id.startsWith('attack.')) return possible(design, id) && on !== canByDefault(design, id);
+    return !on && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0;
   };
   me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(isKept).reverse());
   goBy(me);

@@ -26,8 +26,7 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
   }
   function write(id, value) {
     const now = runtime.getCompanion(id), next = { ...value };
-    // Keep null until the writer knows which switches and picks were reset.
-    for (const key of WHOLE) if (value[key]) next[key] = { ...now[key], ...value[key] };
+    for (const key of WHOLE) if (value[key]) next[key] = Object.fromEntries(Object.entries({ ...now[key], ...value[key] }).filter(([, one]) => one !== null));
     runtime.setCompanion(id, next);
   }
   // (A skin of somebody's own can have been deleted since.)
