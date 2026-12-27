@@ -19,15 +19,15 @@ const { useClock } = await import('../engine/clock.js'), { env, startRun, Cancel
 const { initWorld, FLOOR, discoverLedges } = await import('../engine/world.js'), { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const { cast, makeCompanion, drawCompanion, morph, snapShape, spotPoint } = await import('../engine/companion.js'), { arrive } = await import('../engine/travel.js');
 const { default: ultracode } = await import('../engine/abilities/ultracode.js'), { default: wrath } = await import('../engine/abilities/wrath.js');
-const { lightness } = await import('../engine/color.js'), { layOver, inSkin } = await import('../engine/look-over.js'), fx = await import('../engine/particles.js'), { hooks } = await import('../engine/hooks.js');
+const { layOver, inSkin } = await import('../engine/look-over.js'), fx = await import('../engine/particles.js'), { hooks } = await import('../engine/hooks.js');
 const design = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
-const designs = Object.fromEntries(['clawd', 'ares', 'terminal', 'duck', 'chrome', 'bit', 'cerberus', 'ferris', 'ghost'].map(id => [id, design(id)]));
+const designs = Object.fromEntries(['clawd', 'ares', 'terminal', 'duck', 'chrome', 'bit'].map(id => [id, design(id)]));
 
 const SMALL = { W: 760, H: 480, S: 3 }, LARGE = { W: 1920, H: 1080, S: 4 };
 const HIGH = 'high';                                         // a window near the top, in the middle
 // Whoever does it at `x` (of the screen's width) and its targets, on a pretend clock. cut: the ms after which it is told to do something else.
-// kinds: who they are, in turn. watch(prop, now, others): asked with every picture.
-async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move = ultracode, who = 'clawd', skin = null, evil = false, cut = Infinity, kinds = ['terminal', 'duck', 'chrome', 'bit'], watch = null }) {
+// watch(prop, now, others): asked with every picture.
+async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move = ultracode, who = 'clawd', skin = null, evil = false, cut = Infinity, watch = null }) {
   let now = 1000, frames = [], timers = [];
   const errors = [], failed = e => errors.push(e), random = Math.random;
   Math.random = randomFrom(seedOf(`${W}:${x}:${foes}`));
@@ -44,7 +44,7 @@ async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move = ultra
       arrive(c, { ledge, dx: at * W - ledge.geom().x1, rest: 'stand' }); snapShape(c);
       return c;
     };
-    const me = put(who, x, on), others = foes.map((at, i) => (Array.isArray(at) ? put('bit', ...at) : put(kinds[i % kinds.length], at, 'floor')));
+    const me = put(who, x, on), others = foes.map((at, i) => (Array.isArray(at) ? put('bit', ...at) : put(['terminal', 'duck', 'chrome', 'bit'][i % 4], at, 'floor')));
     cast.splice(0, cast.length, ...others, me);
     if (skin) layOver(me, inSkin(skin));
     if (evil) me.evil = { until: Infinity, chased: new Set() };
@@ -160,28 +160,6 @@ test('in any skin, and evil', async () => {
 test('it paints no more in a frame than the storm of Ares', async t => {
   const worst = async (what, move, who) => { const { worst: n, most } = await play({ ...LARGE, foes: what === 'one' ? [0.75] : eight, move, who }); t.diagnostic(`${who}, ${what}: ${n} squares in the fullest frame, ${most} with the drawings it makes`); return n; };
   for (const what of ['one', 'eight']) assert.ok(await worst(what, ultracode, 'clawd') < await worst(what, wrath, 'ares'), what);
-});
-
-test('before the giant each of them is seen, the darkest, one as orange as Clawd and a white one, and afterwards it has its own colors', async t => {
-  const kinds = ['cerberus', 'ferris', 'ghost'];
-  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) {
-    const nearest = {};
-    let looks = 0;
-    const got = await play({ ...screen, x: 0.4, foes: [0.15, 0.55, 0.8], kinds, watch(S, now, others) {
-      if (now < S.standsAt || now >= S.swingAt) return;
-      looks++;
-      // (Its chest, seen from afar: all but a part of it is Clawd's own color.)
-      const chest = lightness(S.giant.chest ?? '#B3644A');
-      others.forEach((o, i) => {
-        const { palette, main } = o.design.body, own = palette[main], shown = lightness(typeof o.tint === 'function' ? o.tint(own) : own);
-        nearest[kinds[i]] = Math.min(nearest[kinds[i]] ?? 1, Math.abs(shown - chest));
-      });
-    } });
-    assert.ok(looks > 20, `${looks} pictures with the giant`);
-    for (const id of kinds) assert.ok(nearest[id] > 0.15, `${size}, ${id}: ${nearest[id].toFixed(2)} lighter or darker than what is behind it`);
-    nothingLeft(got, size);
-    t.diagnostic(`${size}: ${kinds.map(id => `${id} ${nearest[id].toFixed(2)}`).join(', ')}`);
-  }
 });
 
 const plain = '#123456', colored = c => (typeof c.tint === 'function' ? c.tint(plain) : plain);

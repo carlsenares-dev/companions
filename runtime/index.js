@@ -15,7 +15,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, duelApart, releaseDuelFeet } from '../engine/duel.js';
+import { duelOn, duelApart } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -336,7 +336,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const stopping = new WeakMap();                            // companion -> the run it stops in
     function goOn(me) {
       if (!me.idle && stopping.get(me) === me.gen) return;
-      releaseDuelFeet(me);
       const pt = me.anchor && spotPoint(me, me.anchor);
       const feet = me.y - me.jump, below = under(me, { feet });
       const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
@@ -515,24 +514,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     // Fights (fights.js): two that fight have a duel. One turned evil goes after the others one by one:
     // those that fight have a duel with it, the rest run away. Both only begin once the fights are here (runtime/fights.js).
-    // All gods share one count. Another screen may have finished a fight since this one began.
-    function godWins() {
-      const value = store.get('gods.wins');
-      return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
-    }
-    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB, {
-      shown: !!(showMe.of(A) || showMe.of(B)),   // also when a Show me started an evil spell
-      wins: godWins(),
-      canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me),
-      runHelper: (me, action) => run(me, async g => {
-        try { await action(g); }
-        finally { if (me.gen === g.n && !destroyed && cast.includes(me)) goOn(me); }
-      }),
-      onGodResult(won) {
-        const before = godWins();
-        store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
-      },
-    }));
+    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB));
     const turnEvil = me => run(me, async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
     // A host's command may come before the code for it (the fights, or what they play together): then it begins once that is
     // here, if all it's for are still there for it: on screen, not in the hand or asleep since, nor doing something else that
