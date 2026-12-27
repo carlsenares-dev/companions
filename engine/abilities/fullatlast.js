@@ -19,7 +19,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
 import { confetti } from './confetti.js';
-import { filled, asDrawn, strain, COLS } from './percent.js';
+import { filled, strain, COLS } from './percent.js';
 
 const HOUR = 3600000, AGAIN = 1.5 * HOUR;             // at most this often, and then only now and then
 const NEAR = 150, MOST = 4;                           // who cheers: how far off (its pixels), and how many
@@ -45,12 +45,11 @@ export async function push(g, q, ms) {
 export function letGo(me) {
   me.moving = false;
   Object.assign(me.pose, { eyes: 'center', variant: null, legs: 'stand' });
-  asDrawn(me);
 }
 
 async function notYet(g) {
   const me = g.me, p = me.pose, q = { pct: 99, glint: 0 }, x = me.x;
-  filled(g, () => q);
+  const endDrawing = filled(g, () => q);
   try {
     await wait(300, g);
     await push(g, q, 2300);
@@ -63,7 +62,7 @@ async function notYet(g) {
     await wait(900, g);
     p.eyes = 'closed';
     await wait(420, g);
-  } finally { if (isCurrent(g)) { me.x = x; letGo(me); } }
+  } finally { endDrawing(); if (isCurrent(g)) { me.x = x; letGo(me); } }
 }
 
 export async function atLast([g, ...others]) {
@@ -73,7 +72,7 @@ export async function atLast([g, ...others]) {
   for (const o of others) standHere(o.me);
   if (!me.anchor) return;
   const x = me.x, s = me.s;
-  filled(g, () => q);
+  const endDrawing = filled(g, () => q);
   try {
     for (const o of here()) o.me.pose.eyes = o.me.x < me.x ? 'right' : 'left';
     await wait(400, g);
@@ -113,6 +112,7 @@ export async function atLast([g, ...others]) {
     await animate(1900, g, t => { q.pct = 99 * clamp(1 - (1 - t) ** 2.2, 0, 1); });
     await wait(500, g);
   } finally {
+    endDrawing();
     if (isCurrent(g)) { me.x = x; me.bob = 0; letGo(me); setShape(me, 'normal', 'front'); }
     for (const o of others) if (isCurrent(o)) o.me.pose.eyes = 'center';
   }

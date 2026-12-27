@@ -123,6 +123,16 @@ for (const [together, first] of [[true, ['size', 'level', 'together', 'weather']
   assert.deepEqual(every(tree(), props => props['data-focus']).slice(0, first.length).map(({ props }) => props['data-focus']), first);
 });
 
+test('with less motion asked everybody keeps still, and Normal can be chosen though it is what the line says', async t => {
+  const { choose, runtime, saved, does, at, on } = await begin(t, { ids: ['bit', 'tux'], options: { reducedMotion: true } }), levels = () => ['bit', 'tux'].map(id => runtime.inspect.all[id].activity);
+  runtime.setCompanion('tux', { activity: 'calm' });
+  assert.deepEqual([levels(), on('level')['aria-label'], saved.has('activity')], [['still', 'calm'], 'Activity: Normal', false]);
+  choose('level', 'Normal');
+  assert.deepEqual([levels(), saved.get('activity')], [[null, 'calm'], 'normal']);
+  await does.undo();
+  assert.equal(at.said.at(-1), STRINGS['frame.nothingToUndo'], 'on the page nothing has changed');
+});
+
 test('of many it says how many', async t => {
   const { line, runtime } = await begin(t, { ids: ['bit', 'clawd', 'tux', 'duck'] });
   runtime.setCompanion('duck', { does: { 'fight.duel': false } });

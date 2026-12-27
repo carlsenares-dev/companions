@@ -2,6 +2,7 @@
 // a green "//" by its head with the z's rising from it like the comment's text. Waking, it lights
 // back up. On an edge it sits down to sleep; on the floor it stays on its feet.
 
+import { napTint, endDrawing } from './temporary.js';
 import { wait, animate } from '../core.js';
 import { sitsToSleep } from '../companion.js';
 import { mixHex } from '../color.js';
@@ -36,9 +37,11 @@ export function dim(color, level) {
 const zeds = me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + me.s });
 const naps = new WeakMap();
 
+
 export default {
   label: 'Sleep mode',
   sleep: {
+    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me;
       sitsToSleep(me);
@@ -52,7 +55,7 @@ export default {
       } };
       naps.set(me, nap);
       props.add(nap);
-      me.tint = c => (props.has(nap) ? dim(c, nap.level) : c);
+      napTint(me, c => (props.has(nap) ? dim(c, nap.level) : c));
       await animate(700, g, t => { nap.level = t; });
       nap.comment = true;
       await wait(300, g);
@@ -66,7 +69,7 @@ export default {
       nap.comment = false;
       await animate(350, g, t => { nap.level = 1 - t; });
       props.delete(nap);
-      me.tint = null;
+      endDrawing(me);
       fx.star(me.x + 3 * me.s, (me.bbox ? me.bbox.t : me.y - 12 * me.s) + 2 * me.s, 400);
       await wait(150, g);
     },

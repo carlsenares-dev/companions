@@ -56,14 +56,30 @@ for (const set of SETS) {
     const on = await play(dress, { set });
     assert.deepEqual(on.on, set.pieces.map(p => p.id));
     assert.ok(on.ms < 18000 && on.over.until > 0);
+    wornNow(on.me, on.me.look.wear, on.over.until + 360001);
+    assert.equal(on.me.over, null);
     const off = await play(undress, { set, worn: true });
     assert.equal(off.over, null);
+  });
+  test(set.id + ' expires after an interrupted pose', async () => {
+    const stage = makeStage({ s: 3, seed: set.id });
+    try {
+      const me = stage.add(skins[0], 'floor', 150);
+      stage.run(me, g => dress(g, set));
+      assert.ok(await stage.play(20000, () => me.over && !me.over.on));
+      stop(stage, me);
+      await stage.play(500, () => !me.busy);
+      assert.ok(me.over?.until > stage.now());
+      wornNow(me, me.look.wear, me.over.until + 360001);
+      assert.equal(me.over, null);
+    } finally { stage.done(); }
   });
   test(`${set.id}: cut short, it's all on or all off`, async () => {
     const cuts = [drop, stop, gone];
     for (let at = 300, k = 0; at < 13000; at += 1150, k++) {
       const { on, over } = await play(dress, { set, at, cut: cuts[k % 3] });
       assert.ok(over ? on.length === set.pieces.length : !on.length, `at ${at}: ${on}`);
+      if (over) assert.ok(over.until > 0, `no expiry at ${at}`);
     }
     for (const at of [500, 1500, 2100]) await play(undress, { set, worn: true, at, cut: cuts[Math.round(at / 500) % 3] });
   });
@@ -232,4 +248,38 @@ test('saved clothes that are no name of any are none', () => {
   }
   applySettings(me, { outfit: { body: 'moonarmor' } });
   assert.equal(me.outfit.body, 'moonarmor');
+});
+
+const { duelBegins, duelEnds } = await import('../engine/duel.js');
+for (const set of SETS) test(set.id + ' celebrates only a win', () => {
+  const stage = makeStage({ s: 3 }), a = stage.add(skins[0], 'floor', 100), b = stage.add(skins[1], 'floor', 160);
+  const life = LIVES[set.id], won = life.won, cheers = [];
+  life.won = me => cheers.push(me);
+  try {
+    for (const result of [{ off: true }, { draw: true }, { peace: true }, { winner: b, loser: a }]) {
+      const match = { live: () => true, f: new Map([a, b].map(o => [o, { hp: 3, max: 3 }])) };
+      duelBegins(match);
+      try {
+        for (const me of [a, b]) { me.over = { key: set.id }; wears(me); }
+        match.result = result;
+      } finally { duelEnds(match); }
+      for (const me of [a, b]) wornNow(me, me.look.wear, 2000);
+      assert.equal(cheers.length, result.winner ? 1 : 0);
+    }
+    assert.equal(cheers[0], b);
+  } finally { life.won = won; stage.done(); }
+});
+
+test('blooming stops when the wearer leaves', async () => {
+  const stage = makeStage({ s: 3, seed: 'bloom' });
+  try {
+    const me = stage.add(skins[0], 'floor', 150);
+    me.over = { key: 'thornarmor' };
+    stage.run(me, g => LIVES.thornarmor.pose(g));
+    const flowers = () => [...props].filter(p => p.kind === 'thornflower');
+    assert.ok(await stage.play(2000, () => flowers().length > 0));
+    stage.leave(me);
+    const first = new Set(flowers());
+    assert.ok(!await stage.play(1000, () => flowers().some(p => !first.has(p))));
+  } finally { stage.done(); }
 });

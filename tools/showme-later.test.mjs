@@ -262,6 +262,7 @@ test('a runtime destroyed while it comes leaves nothing behind, and the next one
   await live.stop();
   other.fail();
   assert.deepEqual(await gone, not('paused'));
+  await setImmediate();                                      // (nobody waited for it any more: the warning that it can't be had comes after the answer)
   warnings = [];
   const next = await start(['duck'], host.from), again = next.play('duck', 'think');
   assert.equal(host.asked.length, 2);
