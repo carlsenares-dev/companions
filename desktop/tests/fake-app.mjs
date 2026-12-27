@@ -93,7 +93,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
-    pages: 0,                                // how many overlays were loaded: each has its number
+    settingsWrite: { rev: 0, failed: false },
+    pages: 0, settingsPages: 0,              // each loading of a page has its number
     hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below)
     starts: false,                           // with the computer
     newer: 'newest',                         // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
@@ -147,6 +148,9 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     });
     await page.send('Runtime.addBinding', { name: 'toApp' });
     await page.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: dots, mobile: false });
+    if (app.reducedMotion) {
+      await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    }
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: BRIDGE });
     await page.send('Page.navigate', { url: `${server.base}/app/${file}` });
     return win;
@@ -249,6 +253,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       kept.store[key] = value;
       for (const to of Object.keys(app.windows)) if (to !== from) tell(to, { type: 'stored', key, value });
     },
+    settings_flush: () => app.settingsWrite,
     async settings_sent({ ticket, stay }) {
       if (app.closing === null && !stay && ticket === app.tickets) app.stayed = false;
       if (app.closing !== ticket) return null;
@@ -283,8 +288,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
       if (command === 'settings_attach') {
         self.ready = true;
-        return { version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
-          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: app.hidden, startWithWindows: app.starts,
+        return { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
+          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
           clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;
@@ -312,9 +317,23 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
-          made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
+        self.number = ++app.pages;
+        return { label, page: self.number, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
+          made: listing(shown), clickOpensByDefault: ['bit'],
+          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
+      }
+      if (command === 'first_start') {
+        if (i !== 0 || !self.ready || args.page !== self.number) return false;
+        if (args.kind === 'hint' && hint && !kept.store['desktop.hinted']) {
+          if (args.shown) kept.store['desktop.hinted'] = '1';
+          return true;
+        }
+        if (args.kind === 'accessibility' && app.offer && !app.offerShown) {
+          if (args.shown) app.offerShown = true;
+          return true;
+        }
+        return false;
       }
       if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });
       const m = member(args.id);

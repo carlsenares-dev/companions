@@ -46,12 +46,13 @@ const commands = {
   draft_deleted: () => gone(discarded, drafts),
   accessibility_state: () => app.given,
   ask_accessibility: ({ open }) => (open || app.given ? null : app.dialog),
+  settings_flush: () => ({ rev: 0, failed: false }),
   settings_sent: ({ stay }) => (stay ? app.held : null),
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
   installed_apps: () => app.apps,
   installed_app_icon: ({ id, size }) => { if (!hasIcon(id)) throw { code: 'gone', message: ASKED }; return iconOf(id, size); },
   show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),
-  debug_log: ({ entry }) => { if (entry.kind === 'error' && !entry.message.includes(ASKED)) app.errors.push(entry.message); },
+  debug_log: ({ entry }) => { if (entry.kind === 'error') app.errors.push(entry.message ?? entry.source); },
 };
 window.__TAURI__ = { core: { Channel: class {}, async invoke(command, args = {}) {
   await app.wait[command];

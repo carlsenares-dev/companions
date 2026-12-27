@@ -12,7 +12,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { appConfig, command, options } from './release-files.mjs';
+import { appConfig, checkedPackages, checkPackage, command, options } from './release-files.mjs';
 import { verifyUpdate } from './verify-update.mjs';
 import { currentVersion } from './version.mjs';
 
@@ -33,7 +33,7 @@ export const asText = (manifest) => `${JSON.stringify(manifest, null, 2)}\n`;
  * version, signed with the key whose public half is `pubkey`, over these bytes, for this version:
  * installed copies refuse anything else, so a mistake here would stop every update.
  */
-export function latestJson({ version, url, files, pubkey, date = new Date() }) {
+export function latestJson({ version, url, files, pubkey, checked = checkedPackages(), date = new Date() }) {
   const platforms = {};
   for (const system of SYSTEMS) {
     const names = Object.keys(files).filter((name) => name.endsWith(system.file));
@@ -52,6 +52,7 @@ export function latestJson({ version, url, files, pubkey, date = new Date() }) {
       platforms[target] = { signature, url: `${url.replace(/\/+$/, '')}/${encodeURIComponent(name)}` };
     }
   }
+  for (const [name, { data }] of Object.entries(files)) checkPackage(name, data, checked);
   return { version, pub_date: date.toISOString(), platforms };
 }
 
@@ -68,8 +69,8 @@ export function signedFiles(folder) {
 }
 
 /** Writes `<folder>/latest.json` for the updates in it, and returns its text. */
-export function writeLatestJson(folder, { version, url, pubkey, date }) {
-  const text = asText(latestJson({ version, url, files: signedFiles(folder), pubkey, date }));
+export function writeLatestJson(folder, options) {
+  const text = asText(latestJson({ ...options, files: signedFiles(folder) }));
   // (An old one here would belong to other files.)
   writeFileSync(join(folder, 'latest.json'), text, { flag: 'wx' });
   return text;

@@ -9,14 +9,14 @@
 //! app goes on looking, and before it installs it is still what the feed offers (`updates.rs`).
 //! On Windows Tauri's
 //! installer then runs in passive mode (a progress bar, no questions) and starts the app again
-//! (not after Quit). On macOS the plugin puts the new app bundle in place of this one (from
-//! memory: nothing is downloaded to a file) and this copy starts the new one (not after Quit).
-//! Settings live outside the app's folder and are saved first. Nothing is ever shown when
-//! something fails (offline, no release yet, a 404, a bad signature): it
-//! goes to the log and the next look comes later.
+//! (not after Quit). On macOS the plugin verifies the bytes and `macos/updating.rs` checks
+//! the running bundle again after unpacking, then exchanges it and restarts unless quitting.
+//! Settings live outside the app's folder and are saved first. Background failures go to
+//! the log and the next look comes later. On macOS an install chosen in the menu also shows
+//! an alert if it fails.
 //!
 //! Only a release copy that can replace itself updates itself (`identity.rs`: on Windows its exe
-//! sits next to the installer's `uninstall.exe`; on macOS a release bundle that isn't on a
+//! sits next to the installer's `uninstall.exe` in the registered folder; on macOS a release bundle that isn't on a
 //! read-only volume or translocated), so a development build never replaces itself with a
 //! release. The pages have no updater permissions: everything happens here.
 //!
@@ -135,8 +135,8 @@ pub fn is_quiet(moment: &overlay::Moment, settings_open: bool, quiet: Duration) 
 pub struct Real {
     app: AppHandle,
     started: Instant,
-    /// The updates come from the test address (COMPANIONS_DEBUG_UPDATER).
-    redirected: bool,
+    #[cfg(target_os = "macos")]
+    running: Option<crate::macos::updating::Running>,
 }
 
 impl Real {
@@ -208,9 +208,11 @@ impl Outside for Real {
     }
 
     fn may_replace(&self, offer: &Offer) -> bool {
-        // Only the test switch lets another copy get this far: the installer would replace the installed
-        // app, on macOS the plugin the folder that the program lies in.
-        let may = self.app.state::<Identity>().updates_itself() && (!self.redirected || identity::is_registered());
+        // The installer can have registered another folder since this copy started.
+        let copy = self.app.state::<Identity>();
+        let may = copy.updates_itself() && identity::is_registered(copy.name());
+        #[cfg(target_os = "macos")]
+        let may = may && self.running.as_ref().is_some_and(|running| running.in_place());
         if !may {
             log(&self.app, json!({ "kind": "update", "event": "not installed", "version": offer.version, "why": "this copy isn't an installed one" }));
         }
@@ -225,15 +227,41 @@ impl Outside for Real {
         false
     }
 
+    fn saved(&self, when: When) -> bool {
+        // Never block the main thread at Quit or start a second save while the first
+        // is stuck. The writer retries failures and the quiet check comes round again.
+        let app = &self.app;
+        (when != When::Quiet || app.get_webview_window(panel::LABEL).is_none())
+            && !app.state::<crate::Made>().busy()
+            && !app.state::<crate::Drafts>().busy()
+            && !app.state::<crate::SaveAs>().busy()
+            && app.state::<crate::Settings>().saved()
+    }
+
+    fn finish_panel(&self) -> bool {
+        panel::finish_for_update(&self.app)
+    }
+
     /// On Windows a successful start of the installer ends the app here (the plugin saves the settings
-    /// first and exits). On macOS the new bundle is in place when the plugin returns; unless quitting,
+    /// first and exits). On macOS the new bundle is in place before the restart request. Unless quitting,
     /// the app then asks to restart, which ends it through `RunEvent::Exit` (the settings are saved) and
     /// starts the new bundle.
     fn install(&self, update: &Update, bytes: &[u8], when: When) -> bool {
         let restart = when.starts_again();
         log(&self.app, json!({ "kind": "update", "event": "install", "version": update.version, "when": when, "restart": restart }));
-        if let Err(e) = update.clone().restart_after_install(restart).install(bytes) {
+        #[cfg(not(target_os = "macos"))]
+        let result = update.clone().restart_after_install(restart).install(bytes);
+        #[cfg(target_os = "macos")]
+        let result = update.verify(bytes).and_then(|()| {
+            let running = self.running.as_ref().ok_or_else(|| std::io::Error::other("No running bundle"))?;
+            running.install(bytes, &update.version, when == When::Tray).map_err(Error::Io)
+        });
+        if let Err(e) = result {
             self.failed("install", &e);
+            #[cfg(target_os = "macos")]
+            if when == When::Tray {
+                crate::macos::moving::tell_update_failed(&self.app, &update.version);
+            }
             return false;
         }
         // The Windows installer starts the app again itself (and never gets here).
@@ -258,7 +286,14 @@ fn updates(app: &AppHandle) -> Option<tauri::State<'_, Updates<Real>>> {
 /// weren't good looks for an update and installs it. True when the app is about to start again as the new
 /// version; nothing else may start then.
 pub fn repair(app: &AppHandle, switches: &Switches, dir: &Path) -> bool {
-    let updates = Updates::new(Real { app: app.clone(), started: Instant::now(), redirected: switches.redirected });
+    let updates = Updates::new(Real {
+        app: app.clone(),
+        started: Instant::now(),
+        #[cfg(target_os = "macos")]
+        running: crate::macos::app_bundle().and_then(|path| {
+            crate::macos::updating::Running::capture(path, &app.config().identifier, &app.package_info().version.to_string())
+        }),
+    });
     // A copy that can't replace itself has nothing to count for, and a development copy never does any of
     // this, also not with the test switch.
     let mut repaired = false;
@@ -645,6 +680,7 @@ mod tests {
         assert!(updater.get("dangerousInsecureTransportProtocol").is_none());
         assert_eq!(updater["requireSignedVersion"], json!(true));
         assert_eq!(updater["windows"]["installMode"], json!("passive"));
+        assert_eq!(conf["bundle"]["windows"]["allowDowngrades"], json!(false));
         assert_eq!(conf["bundle"]["createUpdaterArtifacts"], json!(true));
     }
 }

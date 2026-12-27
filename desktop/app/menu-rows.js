@@ -5,7 +5,7 @@
 //   text, language the menu's texts (t in ui/strings.js), and which language they are in now
 //   store          the app's settings (store.js)
 //   dock           it's a Mac: a Dock and not a taskbar, a login and not Windows
-//   start          { on(), set(on) } starting with the computer; set resolves once the computer has answered
+//   start          { on(), blocked(), set(on) } starting with the computer; set resolves once the computer has answered
 //   overFullScreen whether there is a choice about full-screen apps
 //   places         whether there are places to walk on (none on some systems)
 //   isFine()       whether a screen has the pixels for "Extra sharp" now
@@ -40,7 +40,8 @@ export function menuRows({ text, language, store, dock, start, overFullScreen, p
 
   return {
     computer: () => [
-      { key: 'start', label: text(dock ? 'startMac' : 'startWindows'), on: start.on(), set: start.set },
+      { key: 'start', label: text(dock ? 'startMac' : 'startWindows'), on: start.on(), set: start.set,
+        ...(start.blocked?.() && { hint: text('startUnavailable'), off: text('startUnavailable') }) },
       overFullScreen && { key: 'fullscreen', label: text('overFullScreen'), on: store.overFullScreen(), set: store.setOverFullScreen },
     ].filter(Boolean),
     // A Mac finds nothing but the desktop's widgets without the Accessibility permission, so until it is given there is only their

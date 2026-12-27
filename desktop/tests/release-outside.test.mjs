@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 import { currentVersion, setVersion } from '../scripts/version.mjs';
+import { installer, macArchive } from './release-fixtures.mjs';
 
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 // (The repository the app looks for updates in, or the check stops for that.)
@@ -37,7 +38,12 @@ const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 const unb64 = (text) => Buffer.from(text, 'base64');
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const prehash = (bytes) => createHash('blake2b512').update(bytes).digest();
-const contents = (name) => Buffer.concat([Buffer.from('Fixture for ' + name), Buffer.from([0, 255, 13, 10])]);
+function contents(name) {
+  const version = /^Companions_(.+?)_/.exec(name)?.[1];
+  if (name.endsWith('.exe')) return installer(version);
+  if (name.endsWith('.app.tar.gz')) return macArchive(version);
+  return Buffer.concat([Buffer.from('Fixture for ' + name), Buffer.from([0, 255, 13, 10])]);
+}
 
 function minisignKey(id = randomBytes(8)) {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
@@ -113,7 +119,11 @@ function workspace(t, { version = currentVersion(), copy = false, key = minisign
   writeJson(config, { plugins: { updater: { pubkey: key.pubkey } } });
   const tag = 'v' + version;
   const url = 'https://github.com/' + repository + '/releases/download/' + tag;
+  const win = 'Companions_' + version + '_x64-setup.exe';
+  const mac = 'Companions_' + version + '_universal.app.tar.gz';
   const env = {
+    WINDOWS_SHA256: JSON.stringify({ [win]: hash(contents(win)) }),
+    MAC_SHA256: JSON.stringify({ [mac]: hash(contents(mac)) }),
     PATH: bin, HOME: home, TMPDIR: root, CI: 'true', GH_PROMPT_DISABLED: '1',
     GITHUB_REPOSITORY: repository, GH_REPO: repository, GH_TOKEN: fakeToken,
     GITHUB_SHA: commit, GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: tag, TRIAL: 'false',
@@ -123,8 +133,7 @@ function workspace(t, { version = currentVersion(), copy = false, key = minisign
   };
   return {
     root, cwd, folder, config, key, version, tag, url, env, github, log,
-    win: 'Companions_' + version + '_x64-setup.exe',
-    mac: 'Companions_' + version + '_universal.app.tar.gz',
+    win, mac,
     dmg: 'Companions_' + version + '_universal.dmg',
   };
 }

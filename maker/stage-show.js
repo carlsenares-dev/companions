@@ -295,9 +295,11 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       letGo(); hold(); shelves(false);
     } else {
       tellCaller('replaced');
-      if (isNew) { loop.picture = picture; if (loop.c) goOn(); }
+      // Restart after drawing the current frame. Cancelling between frames can take
+      // off the old picture before the new run has put its first one on.
+      if (isNew) { loop.picture = picture; loop.seen = false; }
     }
-    if (loop.told) answer(); else loop.call = call;            // (it goes on)
+    if (loop.told && loop.seen) answer(); else loop.call = call;
   }
   const playOf = ({ design }, id) => design.plays?.find(play => play.id === id);
   // That picture, if the animation has one with that number.
@@ -313,7 +315,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   function look() {
     const c = me();
     if (!c) return;
-    if (loop.c !== c || !loop.run) { goOn(); return; }
+    if (loop.c !== c || !loop.run || loop.picture !== undefined) { goOn(); return; }
     const on = lookOn(c, loop);
     if (on && !loop.seen) {
       loop.seen = true;

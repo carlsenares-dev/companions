@@ -24,7 +24,7 @@ export default {
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
     const x = me.x;
-    filled(g, () => q);
+    const endDrawing = filled(g, () => q);
     let tag = null;
     try {
       await wait(250, g);
@@ -64,6 +64,7 @@ export default {
       p.eyes = 'closed';
       await wait(300, g);
     } finally {
+      endDrawing();
       if (tag) props.delete(tag);
       if (isCurrent(g)) { me.x = x; letGo(me); }
     }

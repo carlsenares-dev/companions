@@ -160,22 +160,30 @@ me.close(); me = await openWindow();
 if (!me.skins.list('bit').skins.length) await me.drafts.restoreDeleted((await me.drafts.deleted()).rows.find(row => row.id === id && row.rev !== null));
 me.panel.choose('bit'); await until(() => tiles(me).length, 'Sunset on its page');
 
+const removed = [];
 await part('in two windows', async () => {
   const other = window.__companion;
   await until(() => other.skins.list('bit').skins.some(one => one.id === id), 'it in the other window');
   await me.click(`skin:change:bit:${id}`); await grid(me);
   await color(me, ORANGE); await me.stroke(spot(me, 'bit', JACKET)); await me.kept();
-  await other.skins.remove('bit', id);
+  removed.push(await other.skins.remove('bit', id));
   await until(() => !me.skins.list('bit').skins.length, 'that it’s gone here'); await pause(100);
   check('deleted in another window while it’s colored: nothing moves and nothing is said', me.notices(), !!me.editor() && !me.notices().length);
   await use(me);
   const now = idOf(me);
-  check('“Use it” makes one of its own of it, and says so', { words: me.notices(), tiles: tiles(me) }, now !== id && worn(me) === now && tiles(me).join() === 'Sunset (on)' && me.notices().join() === STRINGS['made.skin.usedAsNew']);
+  check('“Use it” makes one of its own of it, and says so', { id, focus: me.focus(), worn: worn(me), words: me.notices(), tiles: tiles(me) }, now !== id && worn(me) === now && tiles(me).join() === 'Sunset (on)' && me.notices().join() === STRINGS['made.skin.usedAsNew']);
   await until(() => other.skins.list('bit').skins.some(one => one.id === now), 'the new one in the other window');
-  await other.skins.remove('bit', now);
+  removed.push(await other.skins.remove('bit', now));
   await until(() => !tiles(me).length, 'it to go from the page');
   check('one that goes in another window goes from the page', { tiles: tiles(me), lines: lines(me) }, !lines(me).length && its.worn(me) !== 'Sunset');
   await me.click(me.one('.notices button'));
+}, () => {
+  const ids = list => list.map(one => one.id);
+  const state = win => {
+    const { skins, drafts } = win.skins.list('bit');
+    return { skins: ids(skins), changed: ids(skins.filter(one => one.draft)), drafts: ids(drafts), worn: worn(win) };
+  };
+  return { id, removed, here: state(me), other: state(window.__companion), editor: !!me.editor(), bar: me.bar(), focus: me.focus(), notices: me.notices(), tiles: tiles(me) };
 });
 
 await part('with the keyboard alone', async () => {

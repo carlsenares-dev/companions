@@ -49,6 +49,7 @@
 // asked for with --moves pointer. A form (pose.form) a companion keeps on purpose is reported as "form"
 // only when the uninterrupted move doesn't change it.
 import { readFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { setImmediate as breathe } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -113,11 +114,11 @@ export async function open() {
   const ids = await read('companions/index.json'), designs = {};
   const bring = async id => { designs[id] ??= await read(`companions/${id}/design.json`); };
   await Promise.all(ids.map(bring));
-  return { createRuntime, loadAbilities, ability, abilityNames, companion, catalog, props, fx, travel, world, seasons, seedOf, randomFrom, designs, bring, ids };
+  return { goo: await at('engine/abilities/goo.js'), core: await at('engine/core.js'), createRuntime, loadAbilities, ability, abilityNames, companion, catalog, props, fx, travel, world, seasons, seedOf, randomFrom, designs, bring, ids };
 }
 
 // A runtime with these companions standing on the middle window, the first one in its middle.
-export async function stage(E, list, seed, first, lost = () => {}, options = {}) {
+export async function stage(E, list, seed, first, lost = () => {}, options = {}, floorRest) {
   Math.random = E.randomFrom(E.seedOf(seed));
   pretend.frames = []; pretend.timers = [];
   let windows = [
@@ -128,7 +129,7 @@ export async function stage(E, list, seed, first, lost = () => {}, options = {})
   const own = [];                        // a window of a companion's own, put under it when only it shall lose its place
   let off = 0;                           // how much further right its edge begins than the window
   const surfaceOf = w => ({ id: `${w.id}:top${off ? `+${off}` : ''}`, kind: 'edge', ownerId: w.id, x1: w.l + off, x2: w.r, y: w.t });
-  const world = { snapshot: () => ({ viewport: VIEW, floor: { x1: 0, x2: VIEW.width, y: FLOOR_Y },
+  const world = { snapshot: () => ({ viewport: VIEW, floor: { x1: 0, x2: VIEW.width, y: FLOOR_Y, rest: floorRest },
     surfaces: [...windows, ...own].map(surfaceOf), occluders: windows.map(w => ({ ...w })) }) };
   const at = i => 0.5 + [0, 0.13, -0.13, 0.27, -0.27, 0.38, -0.38][i % 7];
   let feed = null;
@@ -156,26 +157,40 @@ const KEPT = {
   hedgehog: /^pose\.form: \w+ -> (0|leaf|apple)$/,        // what sticks to its spines
   // (Letters it wears for good, all of them at once: one or two others are what a move left.)
   unread: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,           // its number, on the 35 cells of its belly
-  slime: /^pose\.swap: \S+ -> \{(.,){27}.\}$/,            // what's in its tummy, 28 cells
   robot: /^pose\.swap: \S+ -> \{([1-4Vv](,[1-4Vv])*)?\}$/,  // its battery (none while it's full) and its wheel
   'hermit-crab': /^pose\.swap: \S+ -> \{[1-7](,[1-7])*\}$/,  // the number its dice shows, when it lives in one
   clock: /^alarmDue: 0 -> true$/,                         // an alarm it was woken before: its next nap forgets it
 };
 // Changes all the time, or is the runtime's own bookkeeping.
 const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'bbox', 'rig', 'lastX', 'lastDir', 'babyCache', 'running', 'anchor', 'dest', 'gaze', 'idle', 'lost', 'bob',
-  'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view']);
-// (pose.swap and pose.patch as a function: letters it swaps or lays over it only while something is on; what counts is what it does now.)
+  'depart', 'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view']);
+// Drawing functions are compared separately, even when they return nothing.
 const plain = v => (v === undefined || v === null || v === false || v === 0 ? 0 : typeof v === 'object' ? (Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v)}}`) : typeof v === 'function' ? 'a function' : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 const isTime = v => typeof v === 'number' && v >= START;       // (when it last did something, to wait with the next one)
-const BLINKS = new Set(['eyes', 'blink', 'breath', 'stride']);
+const BLINKS = new Set(['blink', 'breath', 'stride']);
 const UNKNOWN = "can't be shown: unknown";
 const OLD = 'a prop that is gone';           // a field that still points to one: a note, it matters only if a later move reads it
+function drawing(me) {
+  return { swap: me.pose.swap, patch: me.pose.patch, tint: me.tint };
+}
+function checkDrawing(found, me, was) {
+  for (const [field, value] of Object.entries(drawing(me))) {
+    if (typeof value === 'function' && value !== was.raw[field]) found.add(`${me.design.id} still has a ${field} function`);
+  }
+}
+// All finds use the same 28 keys. Compare their letters with the find it remembers.
+function missingFind(E, me) {
+  const expected = { pose: {} }, name = E.goo.findOf(me), swap = me.pose.swap;
+  E.goo.show(expected, name);
+  return (!swap && name === 'duck') || isDeepStrictEqual(swap, expected.pose.swap) ? 0 : JSON.stringify(swap) || 'missing';
+}
 function lookAt(E, me) {
   const s = {}, put = (k, v) => { s[k] = plain(v); };
   for (const [k, v] of Object.entries(me)) if (!LIVELY.has(k)) put(k, v?.kind && v.owner && !E.props.has(v) ? OLD : v);
   if (typeof me.tint === 'function' && me.tint('#808080') === '#808080') put('tint', null);   // (a flash that's over)
   for (const [k, v] of Object.entries(me.pose)) if (!BLINKS.has(k)) put('pose.' + k, (k === 'swap' || k === 'patch') && typeof v === 'function' ? v() : v);
-  Object.defineProperty(s, 'swapOf', { value: typeof me.pose.swap === 'function' ? me.pose.swap : null });      // (not compared itself)
+  Object.defineProperty(s, 'raw', { value: drawing(me) });
+  if (me.design.id === 'slime') s['pose.swap'] = missingFind(E, me);
   const turned = !!me.design.winter && me.look?.season === 'winter' && me.look === E.seasons.lookIn(me, 'winter');   // (the same skin in another season)
   put('season', turned ? me.look.season : null); s.look = turned ? me.look.spring : me.look; s.design = me.design;
   for (const [k, v] of Object.entries(me.outfit)) put('outfit.' + k, v);
@@ -196,9 +211,24 @@ function place(E, me) {
 // and is looked at once that's over; everything else right away.
 async function leftBehind(E, S, before) {
   const { cast } = S.rt.inspect;
-  await run(REST);
+  const due = new Map(), found = new Set();
+  // Give cancelled work time to unwind, but catch a stalled coat before it fades.
+  const wet = new Map();
+  for (const me of before.who.keys()) {
+    const coat = me.look?.coat;
+    if (coat?.progress < 1) wet.set(coat, coat.progress);
+  }
+  await run(350);
+  for (const [me, was] of before.who) {
+    const id = me.design.id, coat = me.look?.coat;
+    if (coat && wet.has(coat) && wet.get(coat) === coat.progress) found.add(`${id} has an unfinished coat`);
+    const gone = !cast.includes(me);
+    if (gone && id === 'slime' && missingFind(E, me)) found.add('slime.pose.swap lost its find off screen');
+    if (gone && (me.moving || me.sleeping || me.held || me.carrier || me.s !== E.companion.scaleOf(me))) found.add(`${id} is still active off screen`);
+    if (gone || me.idle) checkDrawing(found, me, was);
+  }
+  await run(REST - 350);
   await run(60000, () => cast.every(o => o.idle));
-  const due = new Map(), found = new Set();      // thing -> when it has to be gone
   const stays = thing => {
     const end = Number.isFinite(thing?.until) ? thing.until + AFTER : 0;
     if (end > pretend.t) due.set(thing, end);
@@ -242,10 +272,11 @@ async function differences(E, S, before, stays) {
       if (!was) continue;
       // (Resting another way than before is fine: what a rest sets is compared only when it's the same rest.)
       const same = me.anchor?.rest === before.rest.get(me);
+      checkDrawing(now, me, was);
       for (const k2 of new Set([...Object.keys(was), ...Object.keys(is)])) {
         if ((was[k2] ?? 0) === (is[k2] ?? 0) || isTime(was[k2]) || isTime(is[k2])) continue;
         // (One that wore a swap of letters before wears it on purpose, like the colors of the last edge it hit.)
-        if (k2 === 'pose.swap' && was.swapOf && was.swapOf === is.swapOf) continue;
+        if (k2 === 'pose.swap' && typeof was.raw.swap === 'function' && was.raw.swap === is.raw.swap) continue;
         if (k2 === 'look' && stays(me.look?.coat)) continue;
         if (!same && /^(pose\.(sit|legs|arm|glasses)|shape|view|rot)/.test(k2)) continue;
         const what = `${k2}: ${was[k2] ?? 0} -> ${is[k2] ?? 0}`;
@@ -270,7 +301,7 @@ function stillFree(E, me, spot) {
 // who took part, whether it tested anything (see above), and what to say about it, mostly why it didn't.
 const spotId = me => (me.dest || me.anchor) && (me.dest || me.anchor).ledge?.id;
 // `at`: where on its window it starts, 0 to 1.
-export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5 }) {
+export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5, floorRest }) {
   const errors = [], say = console.error, warn = console.warn;
   console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n').slice(0, 3).join(' | ') || String(x)).join(' '));
   const rejected = e => errors.push('unhandled: ' + (e?.stack?.split('\n').slice(0, 3).join(' | ') || e));
@@ -280,7 +311,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
   const walks = [];                      // from when to when it was under way, ms into the move
   const leaps = {};                      // how far each went sideways in one frame, at most, while it showed
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); }, {}, floorRest);
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };
@@ -313,13 +344,15 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
       else if (!over.played) { tested = false; note = unplayed(); }
     } else {
       await run(Math.max(FRAME, when * length), () => { busy(); return over; });
-      const friend = () => [...helpers].filter(o => cast.includes(o)).sort((a, b) => a.idle - b.idle)[0];
+      const friend = () => [...helpers].filter(o => cast.includes(o)).sort((a, b) => a.idle - b.idle)[0]
+        ?? cast.find(o => o !== me && (plain(o.pose.eyes) !== before.who.get(o)?.['pose.eyes'] || o.look?.coat || o.bob));
       const alone = () => { tested = false; note = 'nobody else in it then'; };
       const grab = async o => {
         const b = o?.bbox, x = b ? (b.l + b.r) / 2 : 0, y = b ? (b.t + b.b) / 2 : 0;
         let held = false;
         if (b && S.input({ type: 'down', x, y, pointerId: 1 })) {
           for (let k = 1; k <= 24; k++) { S.input({ type: 'move', x: x + 5 * k, y: y - 4 * k, pointerId: 1, pressed: true }); held ||= !!o.held; await step(); }
+          if (o.held && !o.anchor && o.s !== E.companion.scaleOf(o)) left.push(`${o.design.id} is size ${o.s} in the hand instead of ${E.companion.scaleOf(o)}`);
           S.input({ type: 'up', x: x + 120, y: y - 96, pointerId: 1 });
         }
         if (!held) { tested = false; note = "couldn't be picked up then"; return; }      // (not in sight, or behind someone else)
@@ -342,7 +375,26 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
         case 'friendwin': { const o = friend(); if (o) lose(o); else alone(); break; }
         case 'renamed': S.rename(when * 1000 % 2 < 1 ? 90 : -90); await run(LONGEST, () => { busy(); return over; }); break;
         case 'clicked': rt.commands.run(me, async () => {}); break;
-        case 'friendclicked': { const o = friend(); if (o) rt.commands.run(o, async () => {}); else alone(); break; }
+        case 'friendclicked': {
+          const o = friend();
+          if (!o) { alone(); break; }
+          // A replacement may choose the very same gaze. Watch it while the old move winds down.
+          rt.commands.run(o, async g => {
+            const eyes = o.pose.eyes === 'up' ? 'up' : 'wide';
+            o.pose.eyes = eyes;
+            o.rot = 0.4; o.bob = 20;
+            try {
+              for (const end = pretend.t + 4000; pretend.t < end;) {
+                await E.core.tick(g);
+                if (o.pose.eyes !== eyes) { left.push(`${o.design.id} lost its new gaze`); break; }
+                if (o.rot !== 0.4 || o.bob !== 20) { left.push(`${o.design.id} lost its new pose`); break; }
+              }
+            } finally {
+              if (E.core.isCurrent(g)) { o.pose.eyes = 'center'; o.rot = o.bob = 0; }
+            }
+          });
+          break;
+        }
         default: throw new Error('Unknown kind: ' + kind);
       }
     }

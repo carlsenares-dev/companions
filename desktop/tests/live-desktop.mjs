@@ -115,7 +115,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     async who() {
       const ids = stack.filter(key => open.has(key) && onScreen(key)).map(key => ({ key, id: parseInt(key.slice(4), 16), pid: windows.pid, layer: 0 })), its = app.onScreen();
       const order = [...ids, ...its.filter(w => w.layer === 0)].sort((a, b) => stack.indexOf(b.key) - stack.indexOf(a.key));
-      return { front: keyboard === OWN.key ? app.pid : windows.pid, name: '', order: [...its.filter(w => w.layer), ...order] };
+      return { front: keyboard === OWN.key ? app.pid : keyboard === 'finder' ? 100 : windows.pid, name: keyboard === 'finder' ? 'Finder' : '', order: [...its.filter(w => w.layer), ...order] };
     },
     async hide() { app.hidden(); },
     async reopen() { app.command({ do: 'openSettings' }); },
@@ -199,7 +199,16 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return { from: watched.from, to: ticks(), late };
     },
     async minimize(w) { open.delete(w.key); changed(); },
-    async restore(w) { open.set(w.key, w.frame); front(w.key); changed(); return w; },
+    async restore(w) {
+      open.set(w.key, w.frame);
+      front(w.key);
+      if (system === 'macOS' && !is("the test's window never gets the keyboard")) {
+        if (is('Finder comes forward on Hide')) at(100, () => { keyboard = w.key; });
+        else keyboard = w.key;
+      }
+      changed();
+      return w;
+    },
     async savers(pid, own) {
       if (is('other programs can not be looked at')) return { open: [], saw: '', why: 'made up' };
       const behind = own !== OWN.key || is('the window for saving opens behind'), shown = system === 'macOS' ? savers.slice(0, 1) : savers;   // (there the second waits for the first)
@@ -273,6 +282,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const awake = flags.split(',').includes('awake'), rests = measures && !awake;   // (then all of them nap)
     const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'))
       .filter(id => !id.startsWith('my-') || disk.made.has(id) || made.some(m => m.id === id));
+    if (is('a different companion comes')) ids[ids.indexOf('robot')] = 'byte';
     const spot = id => SHAPES[id]?.x ?? (part === 'snow' ? IN_SNOW[id] : undefined);
     const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : spot(id) ?? 200 + i * 60);
     const placed = (id, i) => ({ id, on: 'floor', dx: startsAt(id, i), x: startsAt(id, i), y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
@@ -348,8 +358,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       ...(own && !minimized && !hidden && onScreen(own) ? [{ key: own, id: parseInt(own.slice(4), 16), layer: 0 }] : []),
       ...(left && own && is('the old settings window stays there') ? [{ key: 'old', id: 2, layer: 0 }] : []),
     ].map(w => ({ ...w, pid: the.pid }));
-    const givesBack = () => { if (keyboard === OWN.key) keyboard = [...held].at(-1)?.key ?? null; };
-    the.hidden = () => { hidden = true; givesBack(); the.changed(); };
+    let previous;
+    const givesBack = () => { if (keyboard === OWN.key) keyboard = previous ?? [...held].at(-1)?.key ?? null; };
+    the.hidden = () => { hidden = true; givesBack(); if (is('Finder comes forward on Hide')) keyboard = 'finder'; the.changed(); };
     the.icon = what => {
       if (what === 'click' && !is('a click on its icon does nothing')) comeForward();
       if (what === 'quit' && is('Quit in the Dock asks nobody')) end();
@@ -362,6 +373,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     function leavesDock() {
       const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; };
       if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, () => { if (!own) givesBack(); }); } else { givesBack(); at(100, leaves); }
+      if (is('it gives the keyboard to Finder on close')) keyboard = 'finder';
     }
     the.refuseCompanions = on => { refuses = on; };
     the.refuseDrafts = on => { refusesDrafts = on; };
@@ -374,7 +386,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
           rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
-          ...(c.looks && { name: c.name, looks: c.looks }) };
+          ...(c.looks && { looks: c.looks }) };
       }) });
     }
     // It sets off, is in the air half-way, and lands (a newer trip or a fall ends it).
@@ -647,6 +659,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const drawn = () => (inView() && !dark) || is('the system goes on drawing it');
     // Asked for from the tray, with the keyboard.
     function comeForward() {
+      if (keyboard !== own) previous = keyboard;
       minimized = hidden = false;
       getsIntoDock();
       front(own);
@@ -710,12 +723,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     // "Save as a file": the system's window comes, one at most, and whatever is chosen there is written, or can't be.
     let asking = 0, stuck = false;           // how many wait for an answer; the answer never comes
     function saveAs(id) {
-      const tell = came => say({ kind: 'save_as', done: null, code: null, error: null, ...came });
+      const tell = came => say({ kind: 'save_as', done: null, code: null, ...came });
       if (stuck) { tell({ done: 'closed' }); return; }
       if (asking && !is('a second press opens a second window')) return;
       asking++;
       const name = `${is('it proposes another name') ? 'companion' : disk.made.get(id).name}.companion.json`;
-      say({ kind: 'save_as', proposed: name, asks: true });
+      say({ kind: 'save_as', asks: true });
       if (is('the window for saving never comes')) return;
       const one = { name, place: null, asks: null, chosen(place) {
         asking--;
@@ -734,7 +747,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         shown.said = STRINGS[no ? 'made.save.no.no-rights' : 'made.fileSaved'];
         if (!no && is('the page does not say that it is saved')) shown.said = '';
         if (no && !is('the page does not say why it is not saved')) shown.notes = [shown.said];
-        tell(no ? { code: 'no-rights', error: 'made up' } : { done: 'saved' });
+        tell(no ? { code: 'no-rights' } : { done: 'saved' });
       } };
       at(300, () => savers.push(one));
     }
@@ -914,6 +927,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
+        previous = keyboard;
         own = OWN.key;
         if (!is('its window opens without the keyboard')) keyboard = own;
         getsIntoDock();
@@ -922,8 +936,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
         the.changed();
-        at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
-        if (hours || measures) at(600, () => say({ kind: 'started', companions: ids, overlay: 'settings' }));
+        at(500, () => say({ kind: 'panel', cast: is('the panel logs its list') ? ids : cast.length, overlay: 'settings' }));
+        if (hours || measures) at(600, () => say({ kind: 'started', companions: cast.length, overlay: 'settings' }));
       }
       if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit' && savers.length && is('Quit waits for the window for saving') && !what.late) at(6000, () => the.command({ do: 'quit', late: true }));
@@ -999,7 +1013,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     say({ kind: 'attach' });
     app = the;
     the.changed();
-    say({ kind: 'started', companions: ids });
+    say({ kind: 'started', companions: ids.length + (is('wrong starting count') ? 1 : 0) });
+    if (is('an error without a message')) say({ kind: 'error', source: 'overlay' });
     const beat = () => { if (!the.exit) { where(); decide(); at(1000, beat); } };
     at(1000, beat);
     if (is('the window flickers')) (function swing() { if (the.exit) return; flickers = Boolean(under(RIBBONS.id)) && !flickers; decide(); at(600, swing); })();
@@ -1011,7 +1026,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (ids.length === (env.COMPANIONS_DEBUG_COMPANIONS?.split(',').length ?? 0)) at(1000 + 10 * ids.length, () => say({ kind: 'everyone' }));
       if (ids.length > 3) at(100000, () => {
         if (is('it is gone with many')) the.exit = { code: null, why: 'signal SIGSEGV' };
-        if (is('its page starts again with many')) say({ kind: 'started', companions: ids });
+        if (is('its page starts again with many')) say({ kind: 'started', companions: ids.length });
         if (is('one fails with many')) say({ kind: 'failed', id: ids[1], text: 'TypeError: oops' });
       });
     }
@@ -1034,7 +1049,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('it is paused for a moment')) at(27.5 * 60000, () => { paused = true; where(); at(2500, () => { paused = false; where(); }); });
       at(HOUR, () => {
         if (is('an error after an hour')) say({ kind: 'error', message: 'Error: oops\n  at somewhere' });
-        if (is('its page crashes')) say({ kind: 'started', companions: ids });
+        if (is('its page crashes')) say({ kind: 'started', companions: ids.length });
         if (is('one is lost')) { cast.splice(2, 1); where(); }
         if (is('it falls silent')) silent = true;
         if (is('it is gone')) the.exit = { code: null, why: 'signal SIGSEGV' };

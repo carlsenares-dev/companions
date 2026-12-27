@@ -14,6 +14,19 @@ export const SHA = 'c0'.repeat(20);
 export const OTHER_SHA = 'd1'.repeat(20);
 export const VERSION = '0.2.0';
 
+// The fake 7-Zip reads a named member, and the fake version reader reads ProductVersion.
+export const address = 'https://example.com/latest.json';
+export const program = (version = VERSION, key = 'THE KEY', url = address) =>
+  `code\0Companions/version/${version}\0${key}\0${url}\0__TAURI_BUNDLE_TYPE_VAR_UNK`;
+export const installer = (version = VERSION, exe = program(version)) =>
+  Buffer.from(JSON.stringify({ ProductVersion: version, 'companions.exe': exe.replace('VAR_UNK', 'VAR_NSS') }));
+export const macArchive = (version = VERSION) => Buffer.from(JSON.stringify({ arm64: program(version), x86_64: program(version) }));
+export function checkedFixture(version = VERSION, product) {
+  const names = releaseFiles(version, product);
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  return { [names.installer]: digest(installer(version)), [names.macUpdate]: digest(macArchive(version)) };
+}
+
 const base64 = (...parts) => Buffer.concat(parts.map((part) => Buffer.from(part))).toString('base64');
 
 /**
@@ -51,13 +64,13 @@ export async function inFolder(use) {
 /** Writes a whole release's files into `folder`, signed with `key`; returns their names. */
 export function writeRelease(folder, key, { version = VERSION, repo = REPO, product } = {}) {
   const names = releaseFiles(version, product);
-  writeFileSync(join(folder, names.installer), 'the installer');
+  writeFileSync(join(folder, names.installer), installer(version));
   writeFileSync(join(folder, names.diskImage), 'the disk image');
-  writeFileSync(join(folder, names.macUpdate), 'the Mac app');
+  writeFileSync(join(folder, names.macUpdate), macArchive(version));
   for (const [file, signature] of [[names.installer, names.installerSignature], [names.macUpdate, names.macUpdateSignature]]) {
     writeFileSync(join(folder, signature), key.sign(readFileSync(join(folder, file)), { version, file }));
   }
-  writeLatestJson(folder, { version, pubkey: key.pubkey, url: downloadUrl(repo, version) });
+  writeLatestJson(folder, { version, pubkey: key.pubkey, url: downloadUrl(repo, version), checked: checkedFixture(version, product) });
   return names;
 }
 

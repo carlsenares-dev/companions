@@ -16,7 +16,7 @@ use super::uia::wide;
 
 /// The icon of the program in `file`, or None (not a local program, no icon in it).
 pub fn app_icon(file: &str, size: u32) -> Option<Vec<u8>> {
-    if !is_local_program(file) {
+    if !is_local_program(file) || !super::start_menu::local_path(std::path::Path::new(file)) {
         return None;
     }
     let size = size.clamp(16, 256);

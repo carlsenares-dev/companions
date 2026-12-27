@@ -198,7 +198,9 @@ fn the_answers_name_the_deletion_as_the_rows_do() {
     let at = 20_000 * DAY.as_millis() as u64;
     assert_eq!(json!(made.deleted().unwrap()), json!({ "all": [{ "id": A, "rev": 2, "text": text("1"), "at": at, "which": which }], "more": false }));
     let rev = draft::save(&drafts, &panel, A, &drawing("1"), 0).unwrap().rev;
-    assert_eq!(json!(draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap()), json!({ "id": A, "rev": 2, "text": null }), "nothing is kept, so nothing is named");
+    let gone = draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap();
+    let which = draft::deleted(&drafts).unwrap().all.remove(0).which;
+    assert_eq!(json!(gone), json!({ "id": A, "rev": 2, "text": null, "which": which }));
 }
 
 #[test]
@@ -633,7 +635,22 @@ fn the_twenty_first_of_an_id_waits_for_no_note() {
 // ---------- a draft that was used ----------
 
 #[test]
-fn a_used_draft_goes_for_good_only_on_its_newest_number_and_when_it_can_be_read() {
+fn a_used_draft_can_be_restored_after_only_the_companion_changed() {
+    let (folder, panel) = (Folder::new(), Panel::default());
+    let (made, drafts) = (folder.made(), folder.drafts());
+    let companion = |color| json!({ "format": "companion", "version": 1, "design": {}, "source": { "color": color } }).to_string();
+    let original = json!({ "format": "companion-draft", "version": 1, "source": { "color": "blue" } }).to_string();
+    let rev = draft::save(&drafts, &panel, A, &original, 0).unwrap().rev;
+    save(&made, A, &companion("blue"));
+    save(&made, A, &companion("green"));
+    let gone = draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap();
+    let back = draft::restore_that(&drafts, &panel, A, Some(gone.rev), &gone.which.unwrap()).unwrap();
+    assert_eq!(back.text, Some(original));
+    assert_eq!(folder.read(&format!("{A}.json")), Some(companion("green")));
+}
+
+#[test]
+fn a_used_draft_is_kept_with_the_same_checks_as_a_discard() {
     let (folder, panel) = (Folder::new(), Panel::default());
     let live = format!("drafts/{A}.json");
     let kept = |folder: &Folder| folder.names("drafts/deleted").len();
@@ -645,22 +662,23 @@ fn a_used_draft_goes_for_good_only_on_its_newest_number_and_when_it_can_be_read(
         });
         rev.unwrap().rev
     };
-    // One discarded before stays, and nothing comes beside it.
+    // Both the discard and the used draft stay.
     let before = draft::delete(&drafts, &panel, A, saved("discarded")).unwrap();
     let rev = saved("used");
     let heard = panel.listen();
     let gone = draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap();
-    assert_eq!((gone.which, kept(&folder), folder.read(&live)), (None, 1, None));
+    assert_eq!((kept(&folder), folder.read(&live)), (2, None));
     assert_eq!(*heard.lock().unwrap(), [json!({ "type": "draftRemoved", "id": A, "rev": gone.rev })]);
     let list = draft::deleted(&drafts).unwrap().all;
-    assert_eq!((texts(&list), &list[0].which), (vec![drawing("discarded").as_str()], before.which.as_ref().unwrap()));
+    assert_eq!(texts(&list), [drawing("used"), drawing("discarded")]);
+    assert_eq!((&list[0].which, &list[1].which), (gone.which.as_ref().unwrap(), before.which.as_ref().unwrap()));
 
     // An old number is refused, and without one it is kept.
     let rev = saved("1");
     refuse(draft::delete_used(&drafts, &panel, A, Some(rev - 1)), "changed");
     assert_eq!(folder.read(&live), Some(drawing("1")));
     assert!(draft::delete_used(&drafts, &panel, A, None).unwrap().which.is_some());
-    assert_eq!(kept(&folder), 2);
+    assert_eq!(kept(&folder), 3);
     // Somebody else changed it: told and refused.
     let rev = saved("2");
     folder.write(&live, &drawing("theirs"));
@@ -826,21 +844,16 @@ fn series(seed: u64, steps: &Mutex<Vec<String>>) -> BTreeMap<&'static str, usize
                 let gone = store.delete(id, *rev, used).unwrap();
                 *rev = gone.rev;
                 let text = live.take().unwrap();
-                if used {
-                    assert_eq!(gone.which, None);
-                    did("used");
-                } else {
-                    let which = gone.which.unwrap();
-                    assert!(lost.iter().all(|one| one.which < which), "{which} after {lost:?}");
-                    lost.push(Lost { text, rev: gone.rev, which });
-                    did("delete");
-                    if last_deleted_at.replace(at) == Some(at) {
-                        did("same ms");
-                    }
-                    if lost.len() > MOST {
-                        lost.remove(0);
-                        did("the 21st");
-                    }
+                let which = gone.which.unwrap();
+                assert!(lost.iter().all(|one| one.which < which), "{which} after {lost:?}");
+                lost.push(Lost { text, rev: gone.rev, which });
+                did(if used { "used" } else { "delete" });
+                if last_deleted_at.replace(at) == Some(at) {
+                    did("same ms");
+                }
+                if lost.len() > MOST {
+                    lost.remove(0);
+                    did("the 21st");
                 }
             }
             13..=15 if !lost.is_empty() => {

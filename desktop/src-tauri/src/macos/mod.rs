@@ -15,6 +15,7 @@ pub mod dock_quit;
 pub mod front;
 pub mod menu;
 pub mod moving;
+pub mod updating;
 
 pub use place::{app_bundle, bundle_identifier, is_build_output, replacing_needs_password, Place};
 

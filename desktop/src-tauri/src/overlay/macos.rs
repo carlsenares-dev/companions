@@ -29,19 +29,21 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, ClassType, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor, NSPanel, NSResponder, NSScreen,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSColor, NSPanel, NSResponder, NSScreen,
     NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
+use objc2_core_foundation::{kCFRunLoopCommonModes, CFRunLoop, CFType};
 use objc2_core_graphics::{kCGDockWindowLevel, CGEventSource, CGEventSourceStateID, CGMouseButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
 use serde_json::{json, Value};
 use tauri::{Theme, WebviewWindow};
 
-use super::{buttons, Pointer, Rect};
+use super::{buttons, watch::Input, Pointer, Rect};
 
 /// Above the Dock, below everything the system shows over apps (see the top of this file).
 const LEVEL: isize = kCGDockWindowLevel as isize + 1;
@@ -78,7 +80,7 @@ define_class!(
 #[derive(Clone)]
 pub struct Native {
     window: WebviewWindow,
-    ignore: Arc<AtomicBool>,
+    input: Arc<Input>,
     shown: Arc<AtomicBool>,
     /// In full-screen Spaces too ("Show over full-screen apps").
     over_full_screen: Arc<AtomicBool>,
@@ -172,12 +174,6 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     // Nor do they go with "Hide Companions" (the settings window's app menu, Cmd+H).
     ns.setCanHide(false);
     ns.setLevel(LEVEL);
-    let native = Native {
-        window: window.clone(),
-        ignore: Arc::new(AtomicBool::new(true)),
-        shown: Arc::new(AtomicBool::new(true)),
-        over_full_screen: Arc::new(AtomicBool::new(false)),
-    };
     ns.setCollectionBehavior(spaces(false));
     ns.setExcludedFromWindowsMenu(true);
     ns.setAnimationBehavior(NSWindowAnimationBehavior::None);
@@ -187,7 +183,12 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     ns.setIgnoresMouseEvents(true);
     place(&ns, bounds, mtm);
     ns.orderFrontRegardless();
-    Ok(native)
+    Ok(Native {
+        window: window.clone(),
+        input: Input::new(ns.windowNumber()),
+        shown: Arc::new(AtomicBool::new(true)),
+        over_full_screen: Arc::new(AtomicBool::new(false)),
+    })
 }
 
 /// Which Spaces an overlay is in: every one, hidden while Mission Control shows (transient),
@@ -277,18 +278,70 @@ pub fn memory_low(_window: &WebviewWindow, _low: bool) {}
 
 /// Records whether the overlay should ignore the mouse (cheap; call under the state lock).
 pub fn want_click_through(native: &Native, ignore: bool) {
-    native.ignore.store(ignore, Ordering::SeqCst);
+    native.input.ignore.store(ignore, Ordering::SeqCst);
 }
 
 /// Makes the window match the latest wish, on the main thread (queued from other threads; a late
 /// sync still applies the latest decision).
 pub fn sync_click_through(native: &Native) {
     on_main(native, |n, window| {
-        let ignore = n.ignore.load(Ordering::SeqCst);
+        let ignore = n.input.ignore.load(Ordering::SeqCst);
+        if !ignore {
+            n.input.taking(true);
+        }
         if window.ignoresMouseEvents() != ignore {
             window.setIgnoresMouseEvents(ignore);
         }
+        if window.ignoresMouseEvents() {
+            n.input.taking(false);
+        }
     });
+}
+
+/// AppKit also runs the common modes while it tracks a menu, moves a window or runs a
+/// modal panel. Such a loop can keep answering even when Tauri hasn't had another turn.
+fn common_modes(f: impl Fn() + Send + 'static) {
+    // SAFETY: the common modes constant is valid for the main run loop. It copies the block.
+    let (Some(main), Some(modes)) = (CFRunLoop::main(), unsafe { kCFRunLoopCommonModes }) else { return };
+    let modes: &CFType = modes;
+    let block = RcBlock::new(move || f());
+    unsafe { main.perform_block(Some(modes), Some(&block)) };
+    main.wake_up();
+}
+
+pub(super) fn ask_main(_id: isize, answer: Arc<AtomicBool>) {
+    common_modes(move || answer.store(true, Ordering::SeqCst));
+}
+
+pub(super) fn debugging() -> bool {
+    const PROC_FLAG_TRACED: u32 = 2; // sys/proc_info.h
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
+    // SAFETY: the buffer has exactly the size requested. Read only on a full result.
+    unsafe {
+        libc::proc_pidinfo(libc::getpid(), libc::PROC_PIDTBSDINFO, 0, info.as_mut_ptr().cast(), size) == size
+            && info.assume_init().pbi_flags & PROC_FLAG_TRACED != 0
+    }
+}
+
+/// AppKit can only change the flag on the main thread. Try the common modes directly,
+/// independently of the tracker's queued Tauri callback.
+pub(super) fn release_mouse(id: isize, ignore: Arc<AtomicBool>) {
+    common_modes(move || {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        let Some(window) = NSApplication::sharedApplication(mtm).windowWithWindowNumber(id) else { return };
+        if window.isKindOfClass(OverlayPanel::class()) && super::watch::needs_release(&ignore) {
+            window.setIgnoresMouseEvents(true);
+            if window.ignoresMouseEvents() {
+                super::watch::released(id, &ignore);
+            }
+        }
+    });
+}
+
+pub(super) fn end_process() -> ! {
+    // No shutdown hooks or flushing: either may wait on the main thread.
+    unsafe { libc::_exit(70) }
 }
 
 /// Records whether the window should be shown; true when that changed (then call `show`).
@@ -298,7 +351,7 @@ pub fn want_shown(native: &Native, shown: bool) -> bool {
 
 /// Hides or shows the window without activating the app or waiting for the main thread. The
 /// latest wish wins when several are queued.
-pub fn show(native: &Native, _shown: bool) {
+pub fn show(native: &Native) {
     on_main(native, |n, window| {
         if n.shown.load(Ordering::SeqCst) {
             window.orderFrontRegardless();
