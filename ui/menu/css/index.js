@@ -4,7 +4,7 @@ import add from './add.js';
 import clicks from './clicks.js';
 import everyone from './everyone.js';
 import frame from './frame.js';
-import look, { LOOK_CSS } from './look.js';
+import look, { LOOK_CSS, scoped } from './look.js';
 import looks from './looks.js';
 import make from './make.js';
 import moves from './moves.js';
@@ -14,5 +14,4 @@ import picture from './picture.js';
 import settings from './settings.js';
 
 export const PARTS = { frame, parts, everyone, one, looks, moves, add, make, settings, clicks, look };
-const scoped = Object.values(PARTS).join('\n').replaceAll('&', '.companions-drawn');
-export const css = `${LOOK_CSS}\n${picture}\n${scoped}`;
+export const css = `${LOOK_CSS}\n${picture}\n${scoped(Object.values(PARTS))}`;

@@ -618,15 +618,35 @@ for (const seed of SEEDS) onBoth(FILE, `nothing is lost, whatever somebody does 
   // (What couldn't come back together with the rest has a button that tries it again.)
   const tries = async () => { for (const id of ids) if (page.find(`own:again:${id}`)) await page.click(`own:again:${id}`); await its.tick(); };
   await tries();
-  const all = async go => { let n = 0; while (n < 100) { const did = await go(); await its.tick(); await tries(); if (did === null) return n; assert.notEqual(did, false, log.join(', ')); n++; } return n; };
+  const all = async (go, after = () => {}) => {
+    for (let n = 0; n < 100; n++) {
+      const did = await go();
+      await its.tick(); await tries();
+      if (did === null) return;
+      assert.notEqual(did, false, log.join(', '));
+      after(did);
+    }
+  };
   await all(page.again);                                       // (what was undone last can still be done again)
   const end = now(), which = ({ kept, begun }) => [kept, begun].map(lines => lines.map(line => line.split(' ').at(-1)).sort());   // (each has its number, whatever it's called)
-  await all(page.back);
+  const draftNames = () => new Map([...its.w.drafts()].map(([id, text]) => [id, JSON.parse(text).name]));
+  const unchanged = draftNames(), renamed = new Map();
+  await all(page.back, did => {
+    const drafts = draftNames();
+    for (const [id, name] of unchanged) {
+      if (drafts.has(id) && drafts.get(id) === name) continue;
+      unchanged.delete(id);
+      // The first Undo that changes this draft undoes the last step on it.
+      if (did === 'Rename' && drafts.has(id)) renamed.set(id, name);
+    }
+  });
   assert.deepEqual(now(), start, log.join(', '));
   await all(page.again);
   const last = now();
   assert.deepEqual([which(last), last.plays, last.does], [which(start), end.plays, end.does], log.join(', '));
   assert.deepEqual(end.kept.filter(one => !last.kept.includes(one)), [], log.join(', '));
+  const drafts = draftNames();
+  for (const [id, name] of renamed) assert.equal(drafts.get(id), name, `unfinished name after Redo: ${log.join(', ')}`);
   await all(page.back);
   assert.deepEqual(now(), start, log.join(', '));
 });
