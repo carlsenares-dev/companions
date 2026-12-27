@@ -279,7 +279,6 @@ async function trial(id, cut, ms, span) {
     });
     if (ms) await world.play(ms);
     assert.ok(world.now === at + ms && D.ultra.on, 'replayed the cut inside the ultra');
-    const beforeCut = new Set(runtime.inspect.props);
     for (const me of cast) states.get(me).gen = me.gen;
     if (await cuts[cut](s) === false) return { skipped: true };
     const resumedAt = world.now;
@@ -312,11 +311,8 @@ async function trial(id, cut, ms, span) {
         }
       }
       if (ultraEnd !== undefined && elapsed >= end + 3000) {
-        // A moonbeam that began after the cut can be her normal way down.
-        // It must still be gone once she lands, and we always check anything already in the scene at the cut.
-        const descending = prop => A.fall?.own && prop.kind === 'moonshaft' && !beforeCut.has(prop);
         const props = [...runtime.inspect.props].filter(prop => prop.owner === A &&
-          (marks.has(prop.kind) || elapsed >= end + 6000) && !descending(prop));
+          (marks.has(prop.kind) || elapsed >= end + 6000));
         const kinds = [...new Set(props.map(prop => prop.kind))].join(', ');
         if (props.length) record(id, 'props', 'attack left ' + kinds, elapsed);
       }
