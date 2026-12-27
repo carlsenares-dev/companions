@@ -6,7 +6,7 @@
 import { env, clamp, rand } from '../engine/core.js';
 import { FLOOR, floorY } from '../engine/world.js';
 import { travelTo, walkOn, fallDown, hopTo, arrive, ownTrip, WAYS, generalWay } from '../engine/travel.js';
-import { can, walkStyle, readyTravel } from '../engine/catalog.js';
+import { can, walkStyle, ownTravel } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 
 export const SIDES = new Set(['left', 'right', 'top', 'bottom']);
@@ -18,7 +18,7 @@ const outside = me => (Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 + 2)
 // A spot just past an edge, for the ways of travel that go to a spot.
 const past = (x, y) => ({ ledge: { id: 'edge:past', kind: 'edge', ownerId: null, weight: 0, geom: () => ({ x1: x - 1, x2: x + 1, y }) }, dx: 1, rest: 'stand' });
 // Its own way of travelling, if it has one it may use (a flier's flight).
-const ownWay = (me, ok = () => true) => readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel && ok(ability(w)));
+const ownWay = (me, ok = () => true) => ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel && ok(ability(w)));
 
 function floorSpot(me, x) {
   const f = FLOOR.geom(), s = me.s;

@@ -11,24 +11,21 @@ import { h } from '../tree.js';
 
 const STEPS = [-2, -1, 0, 1, 2], CROSSES = 90;         // ms: a pointer that only crosses the slider shows nobody
 
-const at = place => place.here('size', () => ({
-  isShown: false, isOn: false, pull: null, isTyped: false, soon: 0,
-  end() { clearTimeout(this.soon); this.pull?.abort(); },
-}));
+const at = place => place.still('size', () => ({ isShown: false, isOn: false, isPulled: false, isTyped: false, soon: 0 }));
 export const isAtSize = place => at(place).isShown;
 // Somebody has gone on to something else. Gives whether the others were to be seen until now.
 export function leaveSize(place) {
   const now = at(place), { isShown } = now;
-  now.end();
-  Object.assign(now, { isShown: false, isOn: false, pull: null, isTyped: false });
+  clearTimeout(now.soon);
+  Object.assign(now, { isShown: false, isOn: false, isPulled: false, isTyped: false });
   return isShown;
 }
 function settle(now, does) {
-  const isThere = !!now.pull || now.isOn || now.isTyped;
+  const isThere = now.isPulled || now.isOn || now.isTyped;
   clearTimeout(now.soon);
   if (isThere === now.isShown) return;
   const show = () => { now.isShown = isThere; does.redraw(); };
-  if (isThere && now.isOn && !now.pull && !now.isTyped) now.soon = setTimeout(show, CROSSES); else show();
+  if (isThere && now.isOn && !now.isPulled && !now.isTyped) now.soon = setTimeout(show, CROSSES); else show();
 }
 
 // Who stands beside it: those on the screen, two on each side, and where nobody is there, two that everybody knows.
@@ -45,15 +42,10 @@ export function size(place, does, me) {
   function pulls(event) {
     if (!event.target.matches('input')) return;
     const slide = event.currentTarget, page = slide.ownerDocument.defaultView, over = new AbortController(), on = (type, does) => page.addEventListener(type, does, { capture: true, signal: over.signal });
-    function end(event) {
-      over.abort();
-      const isOn = event.type === 'pointerup' && slide.isConnected && slide.contains(slide.getRootNode().elementFromPoint(event.clientX, event.clientY));
-      change({ pull: null, isOn });
-    }
-    for (const type of ['pointerup', 'pointercancel']) on(type, end);
-    on('blur', event => { if (event.target === page) end(event); });
-    now.pull?.abort();
-    change({ pull: over, isTyped: false });
+    const end = isOn => { over.abort(); change({ isPulled: false, isOn }); };
+    for (const type of ['pointerup', 'pointercancel']) on(type, ({ clientX, clientY }) => end(slide.contains(slide.getRootNode().elementFromPoint(clientX, clientY))));
+    on('blur', ({ target }) => { if (target === page) end(false); });
+    change({ isPulled: true, isTyped: false });
   }
   return h('section', { class: 'part', key: 'size', 'data-part': 'size' }, h('div', { class: 'box' }, line(t('size'), { ...all, props: { ...all.props,
     onpointerenter: () => change({ isOn: true }), onpointerleave: () => change({ isOn: false }), onpointerdown: pulls,

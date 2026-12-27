@@ -211,19 +211,21 @@ const LEFT = 1 / 8;                                            // how much of it
 // { kind, color: [red, green, blue], gone: 1 for each pixel that goes, box: around what stays, or null when nothing does }
 // kind: "clear"  there is nothing behind it already      "gone"  one color, joined to the edge: it goes
 //       "mixed"  more than one color at the edge         "kept"  one color, but too little would be left
-// grid: each pixel is one of its squares. Only the very color goes unless a JPEG left noise in it.
-// wanted: true when a person says it has to go.
+// sprite: true when each pixel is one of its squares, then only the very color goes. wanted: true when a person says it has to go.
 // known: what knownIn says, or null.
-function groundOf(picture, { grid, wanted = false, known = null } = {}) {
+function groundOf(picture, { sprite = false, wanted = false, known = null } = {}) {
   const { width: w, height: h, data } = picture, gone = new Uint8Array(w * h), edge = [];
   const all = kind => ({ kind, color: null, gone, box: boxOf(picture, gone) });
   for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
   for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
   if (edge.filter(i => data[i * 4 + 3] < CLEAR).length > edge.length / 100) return all('clear');
   // Its color is the one it has most of. With noise that can be any: then the one half of the edge is below in each channel.
-  let color = commonColor(data, edge), near = grid && !grid.noisy ? 0 : PAPER[0];
+  let color = commonColor(data, edge), near = 0;
   const share = () => edge.filter(likeColor(data, color, near)).length / edge.length;
-  if (!grid && share() < EDGE) { near = PAPER[1]; color = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]); }
+  if (!sprite) {
+    near = PAPER[0];
+    if (share() < EDGE) { near = PAPER[1]; color = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]); }
+  }
   if (share() < EDGE) {
     if (!known && !wanted) return all('mixed');
     color = known ? closest(data, edge, known) ?? known.color : commonColor(data, edge);
@@ -485,7 +487,7 @@ export function readPicture(picture) {
   const ground = groundOf(picture);
   if (!ground.box) return no('empty');
   if (ground.nothing) return no('one-color');
-  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid), { grid, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
+  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid), { sprite: true, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
   const count = Math.max(c - a, d - b) + 1;
   if (count > LARGEST) return { problem: null, grid: null, background: ground.kind, ground };
   const part = ({ pitch, from }, n) => ({ pitch: pitch / n, from }), finer = n => ({ ...grid, across: part(grid.across, n), down: part(grid.down, n), others: [] });
@@ -521,7 +523,7 @@ function knownIn({ width, height }, { across, down, noisy }, ground) {
 export function drawingOf(picture, read, { size, colors, background } = {}) {
   if (!read || read.problem) return null;
   const sprite = read.grid ? spriteOf(picture, read.grid) : null, from = sprite ?? picture, wanted = background === true;
-  let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { grid: read.grid, wanted, known: sprite && knownIn(picture, read.grid, read.ground) }) : read.ground;
+  let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { sprite: sprite !== null, wanted, known: sprite && knownIn(picture, read.grid, read.ground) }) : read.ground;
   const figure = ground.box;                                   // (before the background is given back)
   if (!figure) return null;
   if (background === false && ground.kind === 'gone') { const gone = new Uint8Array(ground.gone.length); ground = { kind: 'back', color: null, gone, box: boxOf(from, gone) }; }
