@@ -2419,7 +2419,7 @@ mod tests {
             floor: crate::system::Floor { x1: 0.0, x2: 1000.0, y: 800.0, z: 1, weight: 0.4 },
             surfaces: vec![crate::system::Surface {
                 id: "win:1:spot".into(), owner_id: "win:1".into(), kind: "edge", x1: 100.0, x2: 500.0, y: 300.0,
-                weight: 2.0, from: None, to: None, edge: None, scale: None, room: None, sit: None, inside: None,
+                weight: 2.0, from: None, to: None, edge: None, scale: None, room: None, clearance: None, sit: None, inside: None,
                 at: None, pill: None, wall_side: None, by_hand: false, near: None, app: Some(app.into()), slide: None,
             }],
             occluders: Vec::new(), over: Vec::new(), by_hand: false,

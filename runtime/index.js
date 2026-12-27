@@ -273,7 +273,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const here = under(me);
         arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
       }
-      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
+      me.moving = me.steady = false; me.dest = me.along = me.landing = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       acts.restoreHead(me);
       if (hanging && spotPoint(me, me.anchor)) { Object.assign(me, { bob: 0, think: false, typing: false }); return; }
@@ -570,6 +570,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!canDuel(A, B)) return false;
       runPair(A, B, script);
       duelPair = groups.get(A);
+      // The fighters clean up together, then finish independently. A new
+      // action on one needn't wait for the other to get back on its feet.
+      for (const g of duelPair) {
+        const finished = new Promise(resolve => { g.finishedFighting = resolve; });
+        g.me.running = Promise.race([g.me.running, finished]);
+      }
     }
     const startDuel = (A, B) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB));
     const turnEvil = me => run(me, async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
@@ -717,6 +723,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function follow(me, now) {
       const was = stood.get(me);
       stood.delete(me);
+      if (me.landing && (me.jump || (was && Math.abs(me.y - was.y) > 2))) {
+        me.along = me.landing;
+        me.landing = null;
+      }
       if (options.ride) {
         let spot = me.dest || me.anchor;
         const geom = spot && baseOf(spot).geom();
@@ -1654,17 +1664,22 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn }),
+      getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: {
         run: (me, action, options) => command([me], () => run(me, action, options)),
-        runPair: (A, B, script) => command([A, B], () => runPair(A, B, script)),
         runGroup: (members, script) => command(members, () => runGroup(members, script)),
-        startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil),
-        bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow, stopSnow },
+        bringTogether, enter, remove,
+        ...(!import.meta.companionsEmbed && {
+          runPair: (A, B, script) => command([A, B], () => runPair(A, B, script)),
+          startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil),
+          setBusy: (id, on) => setBusy(companion(id), on), leave, hold, drop, startShower, moreSnow, stopSnow,
+        }),
+      },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.

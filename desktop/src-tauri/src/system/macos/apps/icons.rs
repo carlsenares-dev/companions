@@ -29,6 +29,8 @@ const THINNEST: f64 = 10.0;
 #[derive(Default)]
 pub(super) struct InSight {
     pub shown: bool,
+    /// At the last check, only the windows kept the desktop out of sight.
+    pub covered: bool,
     checked: Option<Instant>,
     /// As the window list had them at the last check.
     desktops: Vec<Desktop>,
@@ -52,8 +54,9 @@ impl InSight {
             self.stage_seen |= self.desktops.iter().any(|d| d.icons_hidden);
         }
         let was = self.shown;
-        self.shown = self.desktops.iter().any(|d| !d.icons_hidden)
-            && desktop_shows(snapshot)
+        let visible = self.desktops.iter().any(|d| !d.icons_hidden);
+        self.covered = visible && !desktop_shows(snapshot);
+        self.shown = visible && !self.covered
             && match settings() {
                 Icons::Show => true,
                 Icons::HiddenInStage => self.stage_seen,
@@ -64,7 +67,7 @@ impl InSight {
 
     /// Nothing is known of them any more: the next check is due at once.
     pub fn forget(&mut self) {
-        (self.shown, self.checked) = (false, None);
+        (self.shown, self.covered, self.checked) = (false, false, None);
     }
 }
 

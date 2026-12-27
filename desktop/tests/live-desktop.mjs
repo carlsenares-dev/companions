@@ -282,6 +282,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const awake = flags.split(',').includes('awake'), rests = measures && !awake;   // (then all of them nap)
     const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'))
       .filter(id => !id.startsWith('my-') || disk.made.has(id) || made.some(m => m.id === id));
+    if (is('a different companion comes')) ids[ids.indexOf('robot')] = 'byte';
     const spot = id => SHAPES[id]?.x ?? (part === 'snow' ? IN_SNOW[id] : undefined);
     const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : spot(id) ?? 200 + i * 60);
     const placed = (id, i) => ({ id, on: 'floor', dx: startsAt(id, i), x: startsAt(id, i), y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
@@ -385,7 +386,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
           rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
-          ...(c.looks && { name: c.name, looks: c.looks }) };
+          ...(c.looks && { looks: c.looks }) };
       }) });
     }
     // It sets off, is in the air half-way, and lands (a newer trip or a fall ends it).
@@ -722,7 +723,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     // "Save as a file": the system's window comes, one at most, and whatever is chosen there is written, or can't be.
     let asking = 0, stuck = false;           // how many wait for an answer; the answer never comes
     function saveAs(id) {
-      const tell = came => say({ kind: 'save_as', done: null, code: null, error: null, ...came });
+      const tell = came => say({ kind: 'save_as', done: null, code: null, ...came });
       if (stuck) { tell({ done: 'closed' }); return; }
       if (asking && !is('a second press opens a second window')) return;
       asking++;
@@ -746,7 +747,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         shown.said = STRINGS[no ? 'made.save.no.no-rights' : 'made.fileSaved'];
         if (!no && is('the page does not say that it is saved')) shown.said = '';
         if (no && !is('the page does not say why it is not saved')) shown.notes = [shown.said];
-        tell(no ? { code: 'no-rights', error: 'made up' } : { done: 'saved' });
+        tell(no ? { code: 'no-rights' } : { done: 'saved' });
       } };
       at(300, () => savers.push(one));
     }
@@ -935,8 +936,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
         the.changed();
-        at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
-        if (hours || measures) at(600, () => say({ kind: 'started', companions: ids, overlay: 'settings' }));
+        at(500, () => say({ kind: 'panel', cast: is('the panel logs its list') ? ids : cast.length, overlay: 'settings' }));
+        if (hours || measures) at(600, () => say({ kind: 'started', companions: cast.length, overlay: 'settings' }));
       }
       if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit' && savers.length && is('Quit waits for the window for saving') && !what.late) at(6000, () => the.command({ do: 'quit', late: true }));
@@ -1012,7 +1013,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     say({ kind: 'attach' });
     app = the;
     the.changed();
-    say({ kind: 'started', companions: ids });
+    say({ kind: 'started', companions: ids.length + (is('wrong starting count') ? 1 : 0) });
+    if (is('an error without a message')) say({ kind: 'error', source: 'overlay' });
     const beat = () => { if (!the.exit) { where(); decide(); at(1000, beat); } };
     at(1000, beat);
     if (is('the window flickers')) (function swing() { if (the.exit) return; flickers = Boolean(under(RIBBONS.id)) && !flickers; decide(); at(600, swing); })();
@@ -1024,7 +1026,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (ids.length === (env.COMPANIONS_DEBUG_COMPANIONS?.split(',').length ?? 0)) at(1000 + 10 * ids.length, () => say({ kind: 'everyone' }));
       if (ids.length > 3) at(100000, () => {
         if (is('it is gone with many')) the.exit = { code: null, why: 'signal SIGSEGV' };
-        if (is('its page starts again with many')) say({ kind: 'started', companions: ids });
+        if (is('its page starts again with many')) say({ kind: 'started', companions: ids.length });
         if (is('one fails with many')) say({ kind: 'failed', id: ids[1], text: 'TypeError: oops' });
       });
     }
@@ -1047,7 +1049,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('it is paused for a moment')) at(27.5 * 60000, () => { paused = true; where(); at(2500, () => { paused = false; where(); }); });
       at(HOUR, () => {
         if (is('an error after an hour')) say({ kind: 'error', message: 'Error: oops\n  at somewhere' });
-        if (is('its page crashes')) say({ kind: 'started', companions: ids });
+        if (is('its page crashes')) say({ kind: 'started', companions: ids.length });
         if (is('one is lost')) { cast.splice(2, 1); where(); }
         if (is('it falls silent')) silent = true;
         if (is('it is gone')) the.exit = { code: null, why: 'signal SIGSEGV' };

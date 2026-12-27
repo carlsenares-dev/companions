@@ -54,7 +54,7 @@ use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFR
 
 use super::super::covered::Cover;
 use super::super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, Cadence,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, Cadence,
     Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::super::{AppParts, AppWindow, Engine, Hold, On, Rect, Slide, Snapshot, Spot, SpotKind, WebWindow, DEFAULT_SIZE};
@@ -247,7 +247,7 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
     }
     if let Some((frame, spots)) = &found.dock {
         if let Some(bar) = snapshot.taskbars.iter_mut().find(|t| t.id == DOCK_ID) {
-            if bar.auto_hide {
+            if bar.auto_hide || (bar.edge == super::super::Edge::Bottom && bar.bounds.intersect(frame).is_some()) {
                 (bar.bounds, bar.slide) = (*frame, found.slide);
             }
             out.extend(spots.iter().map(|s| Spot { on: On::Taskbar(bar.id), ..s.clone() }));
@@ -533,11 +533,10 @@ impl Seen {
             a.view = shift(&a.view, dx, dy);
         }
         if let Some(p) = &mut self.page {
-            go(&mut p.parts);
             for w in &mut p.watched {
                 w.at = shift(&w.at, dx, dy);
             }
-            p.cover.shift(dx, dy);
+            p.cover.shift(&mut p.parts, dx, dy);
         }
     }
 
@@ -776,6 +775,7 @@ struct Looker {
     finder_sought: Option<Instant>,
     desktop: Vec<Spot>,
     desktop_looked: Option<Instant>,
+    background: super::super::spots::Background,
     in_sight: InSight,
     /// The desktop's icons at the last look (id, square); what is known of the pictures among them, and what was known
     /// of the permission for that.
@@ -815,6 +815,7 @@ impl Looker {
             finder_sought: None,
             desktop: Vec::new(),
             desktop_looked: None,
+            background: Default::default(),
             in_sight: InSight::default(),
             icons: Vec::new(),
             pictures: Pictures::default(),
@@ -953,6 +954,7 @@ impl Looker {
         self.on_screen = snapshot.windows.iter().map(|w| w.id).collect();
         let alive = &self.on_screen;
         self.seen.retain(|id, _| alive.contains(id));
+        self.background.retain(alive);
         let pids: HashSet<u32> = snapshot.windows.iter().map(|w| w.pid).collect();
         self.apps.retain(|pid, _| pids.contains(pid));
         self.programs.retain(|pid, _| pids.contains(pid));
@@ -979,13 +981,21 @@ impl Looker {
                     }
                 }
             }
-            for w in order(snapshot, BACK_WINDOWS, |w| !off.contains(&w.pid)) {
+            let windows = self.background.select(snapshot, BACK_WINDOWS, |w| !off.contains(&w.pid),
+                |id| self.seen.get(&id).and_then(|s| s.looked), started, cadence.back_controls);
+            for (w, area) in windows {
                 if started.elapsed() >= BUDGET {
                     break;
                 }
                 let front = Some(w.id) == snapshot.foreground;
-                let all = self.parts.edges && (front || shows_a_third(w, &snapshot.windows));
+                let all = self.parts.edges && (front || shows_a_third(w, area));
                 self.window(w, front, if all { Depth::All } else { Depth::Fields }, changed.contains(&w.pid), cadence);
+            }
+        }
+        for (id, s) in &mut self.seen {
+            if Some(*id) != snapshot.foreground {
+                super::super::spots::expire(&mut s.lines, s.read, started, cadence.back_text, &self.control);
+                super::super::spots::expire(&mut s.controls, s.looked, started, cadence.back_controls, &self.control);
             }
         }
         self.observe_text();
@@ -1029,7 +1039,7 @@ impl Looker {
         if !resized {
             seen.go_to(&w.bounds);
         }
-        let settling = seen.settling(now);
+        let settling = !self.background.rotating(w.id) && seen.settling(now);
         let deeper = depth == Depth::All && seen.depth == Depth::Fields;
         let look = still && !self.dock_first && (seen.walk.is_some() || resized || deeper || settling || due(seen.looked, controls_every, now));
         let read = !resized
@@ -1039,6 +1049,9 @@ impl Looker {
             self.look(w, depth);
         } else if read {
             self.read(w, changed, false);
+        }
+        if self.apps.get(&w.pid).and_then(|a| a.rest_until).is_some_and(|t| Instant::now() < t) {
+            return;
         }
         if front && still && !resized {
             self.ask(w);
@@ -1138,7 +1151,7 @@ impl Looker {
                         page.cost.add(before);
                         page.strikes = 0;
                         page.misses = if els.len() > 1 { 0 } else { page.misses.saturating_add(1) };
-                        page.watched = page::to_watch(&els);
+                        page.watched = page::to_watch(&els, &self.control.bodies());
                         let was = std::mem::replace(&mut page.parts, if els.len() > 1 { controls::parts(&els, &area.view) } else { Vec::new() });
                         let same = |(a, b): (&Part, &Part)| a.id == b.id && a.rect == b.rect;
                         let changed = was.len() != page.parts.len() || !was.iter().zip(&page.parts).all(same);
@@ -1340,21 +1353,19 @@ impl Looker {
             if doc.full_rows {
                 continue;
             }
-            match text::glance(&doc.element, &w.bounds) {
-                Ok(g) if !changed && doc.glance == Some(g) => {
+            let deadline = t0 + BUDGET;
+            let glance = text::glance(&doc.element, &w.bounds, deadline);
+            let rects = match text::refresh(&mut doc.glance, changed, glance, |vis| text::lines(&doc.element, &doc.area, vis, deadline)) {
+                Ok(None) => {
                     spots.extend(doc.seats.iter().cloned());
                     continue;
                 }
-                Ok(g) => doc.glance = Some(g),
+                Ok(Some(r)) => r,
                 Err(e) => {
                     failed = Some(e);
-                    continue;
-                }
-            }
-            let rects = match text::lines(&doc.element, &doc.area) {
-                Ok(r) => r,
-                Err(e) => {
-                    failed = Some(e);
+                    if ax::timed_out(e) {
+                        break;
+                    }
                     continue;
                 }
             };
@@ -1395,7 +1406,7 @@ impl Looker {
         for (pid, app) in self.apps.iter_mut() {
             if !wanted.contains(pid) {
                 (app.observer, app.observed) = (None, false);
-            } else if !app.observed {
+            } else if !app.observed && app.rest_until.is_none_or(|t| Instant::now() >= t) {
                 app.observer = Observer::new(*pid, &app.element, &[Heard::Changed]);
                 app.observed = true;
             }
@@ -1409,7 +1420,9 @@ impl Looker {
             self.desktop_looked = None;
         }
         if !self.in_sight.shown && !icons_always() {
-            self.leave_desktop();
+            if !self.in_sight.covered {
+                self.leave_desktop();
+            }
             return;
         }
         // Allowed, refused or taken back: seen at once.
@@ -1502,7 +1515,7 @@ impl Looker {
         self.stats.dock_looks += 1;
         if let Err(e) = dock.look(bar, &snapshot.monitors) {
             self.stats.failures += 1;
-            dock.state = Shows::Hidden;
+            dock.missing();
             if !ax::timed_out(e) && ax::pid_of(dock::BUNDLE) != Some(dock.pid) {
                 self.dock = None; // the Dock restarted: found again
                 return;

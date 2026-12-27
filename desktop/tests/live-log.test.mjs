@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
+import { Log, absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
 import { programOf, startApp } from './live/app.mjs';
 import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
@@ -174,6 +174,10 @@ test('who got a press: whoever was taken hold of or clicked, or nobody of those 
 test('one somebody made: its name and its looks', () => {
   const nova = { name: 'Nova', looks: 'a1' };
   assert.equal(notAsMade({ id: 'my-1', ...nova, on: 'floor' }, nova), null);
+  const position = { id: 'my-1', looks: 'a1' };
+  assert.match(notAsMade(position, nova), /its name is undefined/);
+  assert.equal(notAsDrawn(position, nova), null);
+  assert.match(notAsDrawn({ ...position, name: 'Nova' }, nova), /name was logged/);
   assert.match(notAsMade(null, nova), /not there/);
   assert.match(notAsMade({ id: 'my-1', name: 'Ada', looks: 'a1' }, nova), /its name is Ada, not Nova/);
   assert.match(notAsMade({ id: 'my-1', name: 'Nova', looks: 'b2' }, nova), /looks different \(b2, not a1\)/);
@@ -318,7 +322,7 @@ test('of one a person made it says when the drawing fingerprint changes', () => 
   about.looks = 'b2';
   reporter.frame(10);
   reporter.frame(20);
-  assert.deepEqual(sent.map(line => notAsMade(line.companions[0], { looks: 'b2' })), ['it looks different (a1, not b2)', null]);
+  assert.deepEqual(sent.map(line => notAsDrawn(line.companions[0], { looks: 'b2' })), ['it looks different (a1, not b2)', null]);
 });
 
 // ---------- who takes part ----------
@@ -379,8 +383,8 @@ test('an overlay whose page says nothing any more, and one that started again', 
 test('the settings window has a new page each time it opens; one that starts again while it is open is found', () => {
   // (Lines of a run on GitHub's Mac: the window open from the first minute to the second and again
   // after ten.)
-  const page = (t, overlay) => ({ companions: ['bit', 'teams'], kind: 'started', overlay, t }), closed = t => ({ closed: true, kind: 'panel', t });
-  const opened = (t, window) => [{ kind: 'panel', t, window }, { accessibility: true, cast: ['bit', 'teams'], kind: 'panel', reveal: null, settings: 3, show: null, t: t + 846 }, page(t + 2029, 'settings')];
+  const page = (t, overlay) => ({ companions: 2, kind: 'started', overlay, t }), closed = t => ({ closed: true, kind: 'panel', t });
+  const opened = (t, window) => [{ kind: 'panel', t, window }, { accessibility: true, cast: 2, kind: 'panel', reveal: null, settings: 3, t: t + 846 }, page(t + 2029, 'settings')];
   const run = [{ kind: 'overlay', monitor: 'display:1', overlay: 'overlay-0', t: 2793 }, page(6088, 'overlay-0'), ...opened(31381, 'win:20'), closed(66018), ...opened(600173, 'win:25'), closed(634640)];
   assert.deepEqual(restarts(run), []);
   assert.deepEqual(restarts(run.filter(e => !e.closed)), [{ overlay: 'settings', t: 602202 }], 'never closed');

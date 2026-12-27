@@ -455,7 +455,10 @@ test('asked for after its design has begun, it begins at that picture then, once
   await shown(put(having(1)));
   await step(4);
   assert.equal(seen.at(-1).look, 0);
+  const before = seen.length;
   assert.equal(await loop(MY, 2, CHANGED), 'played');
+  assert.equal(seen.at(-1).look, CHANGED, 'the requested picture is on when the editor hears played');
+  assert.ok(seen.slice(before).every(f => f.look !== null), 'no bare drawing during the change');
   seen.length = 0;
   await step(12);
   assert.deepEqual(inTurn(seen).map(([one]) => one).filter(one => one), [CHANGED, CHANGED + 1]);

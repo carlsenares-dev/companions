@@ -283,13 +283,18 @@ export function notPlayed(r, key, least) {
 }
 
 // ---------- one somebody made ----------
-// Whether it has this name and these looks: a line's companion, or what its file says. Null when it has, else
-// what is wrong.
+// A file has a name and a drawing. Only the drawing fingerprint goes into a position report.
+const different = (c, looks) => c.looks === looks ? null : `it looks different (${c.looks}, not ${looks})`;
 export function notAsMade(c, { name, looks }) {
   if (!c) return 'it is not there';
   if (c.problem) return `its file can't be read (${c.problem})`;
-  if ('name' in c && c.name !== name) return `its name is ${c.name}, not ${name}`;
-  return c.looks === looks ? null : `it looks different (${c.looks}, not ${looks})`;
+  if (c.name !== name) return `its name is ${c.name}, not ${name}`;
+  return different(c, looks);
+}
+export function notAsDrawn(c, { looks }) {
+  if (!c) return 'it is not there';
+  if ('name' in c) return 'its name was logged';
+  return different(c, looks);
 }
 // Whether nobody moved while an overlay was paused, from its lines (`ids`: who has to be there). Null when nobody
 // did, else what is wrong.

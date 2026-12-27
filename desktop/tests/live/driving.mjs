@@ -39,7 +39,7 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
     const { log } = running();
     const { from, entry } = await ask('the settings window opens', { do: 'openSettings' }, at => log.find(e => e.kind === 'panel' && e.window, at), 20000);
     opened(entry.window);
-    await until('its page comes up', () => (log.find(e => e.kind === 'panel' && e.cast, from) ? null : 'it has not'), 30000);
+    await until('its page comes up', () => (log.find(e => e.kind === 'panel' && 'cast' in e, from) ? null : 'it has not'), 30000);
     return entry.window;
   }
   const closeSettings = () => ask('the settings window closes', { do: 'closeSettings' }, from => running().log.find(e => e.kind === 'panel' && e.closed, from), 15000);

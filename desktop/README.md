@@ -1724,10 +1724,11 @@ Environment variables, all off by default:
   the oldest was thrown away that the browser hasn't cleaned up yet. 0 says that all of them are cleaned up, not that nothing
   else waits for it, nor that memory was given back.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
+  Each page reports how many companions it started with in `{"kind":"started","companions":2}`.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`); for one a person made also its name and
-  its looks (a checksum of its drawing and colors). At once on a change, five a second while
+  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`). For one a person made, the line
+  includes a checksum of its drawing and colors and leaves out its name. At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
   What becomes of the snowball comes as `{"kind":"ball"}` (`app/ball-log.js`): its state, its place and its size, and on

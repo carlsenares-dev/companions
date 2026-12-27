@@ -154,6 +154,9 @@ addPart('directed', "export * from './web/directed.js';");
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
 // engine/paint.js and skywindows.js, for what is LEFT_OUT and for the table of reaches.
+// Both passes see the same runtime. The website has no editor or monitor
+// transfers, and only needs the jetpack the companions actually use.
+const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
@@ -172,7 +175,7 @@ const loaders = sources => ({
 // it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: scriptDefines,
   plugins: [loaders({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
@@ -201,6 +204,7 @@ const shared = new Map();                        // the engine's modules the par
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
+  'engine/travel.js': 'jetpackOldTo',
   'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine viewport wallOf windowOf zOfLedge',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
@@ -390,7 +394,7 @@ const script = await build({
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: scriptDefines,
 });
 await noWarnings(script);
 

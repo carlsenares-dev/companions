@@ -277,6 +277,7 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
             Part {
                 role,
                 rect: shown.unwrap_or_default(),
+                clipped: shown.zip(e.rect).map_or([false; 2], |(v, r)| [v.top != r.top, v.bottom != r.bottom]),
                 parent: e.parent,
                 hidden: shown.is_none() || between || within(els, i, |p| p.read == Read::Not),
                 password: e.subrole == "AXSecureTextField",
@@ -482,6 +483,17 @@ mod tests {
         ];
         let spots = field_spots(&form, &WINDOW);
         assert_eq!((spots[0].x1, spots[0].x2, spots[0].y), (204, 596, 400));
+    }
+
+    #[test]
+    fn a_scroll_area_cannot_make_a_new_field_top() {
+        let els = vec![
+            El::new("AXWindow", "", WINDOW, None),
+            El::new("AXScrollArea", "", Rect::new(200, 200, 900, 700), Some(0)),
+            El::new("AXTextField", "", Rect::new(300, 180, 700, 220), Some(1)),
+        ];
+        assert_eq!(parts(&els, &WINDOW)[2].clipped, [true, false]);
+        assert!(field_spots(&els, &WINDOW).is_empty());
     }
 
     #[test]

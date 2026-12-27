@@ -61,7 +61,7 @@ use ::windows::Win32::UI::Accessibility::{
 use super::covered::Cover;
 use super::long::Cut;
 use super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
     Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::windows::DpiScope;
@@ -139,6 +139,7 @@ struct Found {
     pages: HashMap<u64, PagePlaced>,
     desktop: Vec<Spot>,
     taskbars: Vec<Spot>,
+    taskbar_at: Vec<(u64, Rect)>,
     /// Windows that show web content, as told apart.
     web: Vec<WebWindow>,
 }
@@ -232,7 +233,17 @@ fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRu
         let (dx, dy) = (w.bounds.left - p.at.left, w.bounds.top - p.at.top);
         out.extend(p.spots.iter().map(|s| moved(s, dx, dy)));
     }
-    out.extend(found.taskbars.iter().filter(|s| snapshot.taskbars.iter().any(|t| On::Taskbar(t.id) == s.on)).cloned());
+    for s in &found.taskbars {
+        let Some(t) = snapshot.taskbars.iter().find(|t| On::Taskbar(t.id) == s.on) else { continue };
+        let Some((_, at)) = found.taskbar_at.iter().find(|(id, _)| *id == t.id) else { continue };
+        if at.width() != t.bounds.width() || at.height() != t.bounds.height() {
+            continue;
+        }
+        let here = moved(s, t.bounds.left - at.left, t.bounds.top - at.top);
+        if here.bar.is_some_and(|r| snapshot.monitors.iter().any(|m| m.id == t.monitor && m.bounds.contains(&r))) {
+            out.push(here);
+        }
+    }
     out.extend(found.desktop.iter().cloned());
     choose(out, rules)
 }
@@ -405,6 +416,20 @@ struct Page {
     calls: u32,
 }
 
+impl Page {
+    fn go_to(&mut self, bounds: Rect) {
+        if self.at == bounds || self.at.width() != bounds.width() || self.at.height() != bounds.height() {
+            return;
+        }
+        let (dx, dy) = (bounds.left - self.at.left, bounds.top - self.at.top);
+        self.cover.shift(&mut self.parts, dx, dy);
+        if let Some(spots) = &mut self.spots {
+            for s in spots { *s = moved(s, dx, dy); }
+        }
+        self.at = bounds;
+    }
+}
+
 /// The places of a window's page as it was read, with the browser's own controls if it is one. `bodies`: where companions
 /// are; the place one of them is on doesn't go at once (`Cover::keep`).
 fn page_places(seen: &mut Seen, w: &AppWindow, size: f64, parts: AppParts, bodies: &[Rect]) {
@@ -488,6 +513,7 @@ struct Looker {
     seen: HashMap<u64, Seen>,
     desktop: Vec<Spot>,
     desktop_looked: Option<Instant>,
+    background: super::spots::Background,
     taskbars: Vec<Spot>,
     taskbars_looked: Option<Instant>,
     /// The taskbars when they were looked at (moved or resized: look again).
@@ -523,6 +549,7 @@ impl Looker {
             seen: HashMap::new(),
             desktop: Vec::new(),
             desktop_looked: None,
+            background: Default::default(),
             taskbars: Vec::new(),
             taskbars_looked: None,
             taskbar_at: Vec::new(),
@@ -652,6 +679,7 @@ impl Looker {
         let started = Instant::now();
         let alive: HashSet<u64> = snapshot.windows.iter().map(|w| w.id).collect();
         self.seen.retain(|id, _| alive.contains(id));
+        self.background.retain(&alive);
         let pids: Vec<u32> = snapshot.windows.iter().map(|w| w.pid).collect();
         self.programs.keep_only(&pids);
         let in_budget = || started.elapsed() < BUDGET;
@@ -670,7 +698,8 @@ impl Looker {
                 }
                 self.stats.skipped += off.len() as u32;
             }
-            let windows = order(snapshot, BACK_WINDOWS, |w| !off.contains(&w.id));
+            let windows = self.background.select(snapshot, BACK_WINDOWS, |w| !off.contains(&w.id),
+                |id| self.seen.get(&id).and_then(|s| s.looked), started, cadence.back_controls);
             // A page is read only while its window is in front: any other window's page is
             // forgotten now (no call into it).
             for (id, s) in self.seen.iter_mut() {
@@ -678,7 +707,7 @@ impl Looker {
                     s.page = None;
                 }
             }
-            for w in windows {
+            for (w, _) in windows {
                 if !in_budget() {
                     break;
                 }
@@ -687,16 +716,20 @@ impl Looker {
                 self.window(w, front, nudge, now, cadence);
             }
         }
-        let shows = desktop_shows(snapshot) || icons_always();
-        if !shows || !rules.icons {
-            self.desktop.clear();
-        } else if self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
-            self.desktop_looked = Some(now);
+        for (id, s) in &mut self.seen {
+            if Some(*id) != snapshot.foreground {
+                super::spots::expire(&mut s.lines, s.read, started, cadence.back_text, &self.control);
+                super::spots::expire(&mut s.controls, s.looked, started, cadence.back_controls, &self.control);
+            }
+        }
+        if rules.icons && self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
             let t0 = Instant::now();
-            let spots = icons::icon_spots(&self.uia, &mut self.programs, &snapshot.windows, icons_always());
-            self.count(t0.elapsed(), spots.is_none());
-            self.stats.desktop_calls += 1;
-            self.desktop = spots.unwrap_or_default();
+            let result = refresh_desktop(&mut self.desktop, snapshot, || icons::icon_spots(&self.uia, &mut self.programs, &snapshot.monitors));
+            if let Some(success) = result {
+                self.desktop_looked = Some(now);
+                self.count(t0.elapsed(), !success);
+                self.stats.desktop_calls += 1;
+            }
         }
         let bars: Vec<(u64, Rect)> = snapshot.taskbars.iter().map(|t| (t.id, t.bounds)).collect();
         if self.parts.taskbar && rules.taskbar && in_budget() && (due(self.taskbars_looked, cadence.taskbar, now) || bars != self.taskbar_at) {
@@ -765,7 +798,7 @@ impl Looker {
         if seen.web.is_none() || controls::chromium(&w.class) {
             let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
             let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
-            let settling = seen.looks == 1 && due(seen.looked, SETTLE, now);
+            let settling = !self.background.rotating(w.id) && seen.looks == 1 && due(seen.looked, SETTLE, now);
             let look = resized || settling || due(seen.looked, controls_every, now);
             let read = seen.docs.iter().any(|d| !d.full_rows)
                 && (due(seen.read, text_every, now) || (nudge.changed && due(seen.read, cadence.nudge_text, now)));
@@ -788,6 +821,7 @@ impl Looker {
             return;
         }
         let page = seen.page.get_or_insert_with(Page::default);
+        page.go_to(w.bounds);
         // A window that changed size has none of its spots shown (`placed`): read it again soon.
         if page.spots.is_some() && (page.at.width() != w.bounds.width() || page.at.height() != w.bounds.height()) {
             (page.changed, page.jumped) = (true, true);
@@ -1042,9 +1076,10 @@ impl Looker {
             if doc.full_rows {
                 continue;
             }
-            let Some(rects) = visible_lines(&doc.text) else {
+            let deadline = t0 + BUDGET;
+            let Some(rects) = (Instant::now() < deadline).then(|| visible_lines(&doc.text, deadline)).flatten() else {
                 failed = true;
-                continue;
+                break;
             };
             let lines = merge_lines(&rects, &doc.bounds);
             if scrolled(&doc.lines, &lines) {
@@ -1100,7 +1135,7 @@ impl Looker {
             let spots = seen.controls.iter().chain(&seen.lines).map(on).collect();
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
-        Found { windows, pages, desktop: self.desktop.clone(), taskbars: self.taskbars.clone(), web }
+        Found { windows, pages, desktop: self.desktop.clone(), taskbars: self.taskbars.clone(), taskbar_at: self.taskbar_at.clone(), web }
     }
 
     fn count(&mut self, took: Duration, failed: bool) {
@@ -1180,9 +1215,16 @@ fn mostly_inside(r: &Rect, outer: &Rect) -> bool {
     outer.intersect(r).is_some_and(|i| area(&i) * 2 > area(r))
 }
 
-/// Whether any of the desktop shows (not every monitor covered by a window).
-fn desktop_shows(snapshot: &Snapshot) -> bool {
-    snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)))
+/// None while covered. Keep the last supports and leave the scan due.
+fn refresh_desktop(desktop: &mut Vec<Spot>, snapshot: &Snapshot, read: impl FnOnce() -> Option<Vec<Spot>>) -> Option<bool> {
+    let shows = snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)));
+    if !shows && !icons_always() {
+        return None;
+    }
+    let spots = read();
+    let success = spots.is_some();
+    *desktop = spots.unwrap_or_default();
+    Some(success)
 }
 
 /// Test switch `COMPANIONS_DEBUG_APPS_ICONS=always`: read the desktop's icons even where windows
@@ -1220,6 +1262,16 @@ mod tests {
     use super::*;
     use crate::system::{Hold, SpotKind};
 
+    #[test]
+    fn covering_checks_can_continue_before_the_next_page_poll() {
+        let mut page = Page { at: Rect::new(0, 0, 800, 600), spots: Some(vec![spot("a", 200, "a")]), ..Page::default() };
+        let moved = Rect::new(300, 20, 1100, 620);
+        page.go_to(moved);
+        assert_eq!(page.at, moved);
+        let s = &page.spots.as_ref().unwrap()[0];
+        assert_eq!((s.x1, s.y), (310, 220));
+    }
+
     fn spot(id: &str, y: i32, app: &str) -> Spot {
         Spot {
             id: id.into(),
@@ -1248,6 +1300,43 @@ mod tests {
         assert_eq!((m.x1, m.x2, m.y, m.bar), (110, 150, 30, Some(Rect::new(100, 10, 160, 30))));
         assert!(mostly_inside(&Rect::new(10, 10, 90, 90), &Rect::new(0, 0, 100, 100)));
         assert!(!mostly_inside(&Rect::new(60, 60, 200, 200), &Rect::new(0, 0, 100, 100)));
+    }
+
+    #[test]
+    fn a_covered_desktop_keeps_its_icons_until_a_scan_sees_the_deletion() {
+        use crate::system::Monitor;
+        let bounds = Rect::new(0, 0, 1000, 800);
+        let monitor = Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] };
+        let window = AppWindow { id: 1, pid: 0, owner: "app.exe".into(), class: String::new(), bounds, z: 1, in_parts: None };
+        let mut snap = Snapshot { monitors: vec![monitor], windows: vec![window], ..Snapshot::default() };
+        let icon = Spot { on: On::Desktop, ..spot("icon1", 300, "explorer.exe") };
+        let mut desktop = vec![icon.clone()];
+        assert_eq!(refresh_desktop(&mut desktop, &snap, || unreachable!()), None);
+        assert_eq!(desktop, [icon.clone()]);
+        snap.windows.clear();
+        assert_eq!(refresh_desktop(&mut desktop, &snap, || Some(vec![icon.clone()])), Some(true));
+        assert_eq!(desktop, [icon]);
+        assert_eq!(refresh_desktop(&mut desktop, &snap, || Some(Vec::new())), Some(true));
+        assert!(desktop.is_empty());
+    }
+
+    #[test]
+    fn cached_search_moves_with_the_bar_and_goes_when_resized_or_hidden() {
+        use crate::system::{Edge, Monitor, Taskbar};
+        let bounds = Rect::new(0, 0, 1000, 800);
+        let screen = Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] };
+        let at = Rect::new(0, 750, 1000, 800);
+        let search = Spot { on: On::Taskbar(9), kind: SpotKind::Bar, bar: Some(Rect::new(10, 760, 250, 790)), ..spot("search", 790, "shell") };
+        let found = Found { taskbars: vec![search], taskbar_at: vec![(9, at)], ..Found::default() };
+        let now = |bounds| {
+            let t = Taskbar { id: 9, monitor: screen.id.clone(), bounds, edge: Edge::Bottom, auto_hide: true, z: 1, slide: None };
+            let snap = Snapshot { monitors: vec![screen.clone()], taskbars: vec![t], ..Snapshot::default() };
+            placed(&found, &snap, None, &SpotRules::default())
+        };
+        let here = now(Rect::new(20, 740, 1020, 790));
+        assert_eq!((here[0].x1, here[0].y, here[0].bar), (30, 780, Some(Rect::new(30, 750, 270, 780))));
+        assert!(now(Rect::new(0, 798, 1000, 848)).is_empty());
+        assert!(now(Rect::new(0, 750, 900, 800)).is_empty());
     }
 
     #[test]

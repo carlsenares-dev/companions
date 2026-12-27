@@ -89,6 +89,8 @@ fn native_full_screen_on_the_notched_display() {
     assert_eq!((s.monitors[0].scale, s.monitors[0].dpr), (1.0, 2.0));
     // The invisible strip (alpha 0) is no window; the full-screen window is.
     assert_eq!(ids(&s), [303]);
+    let world = crate::system::to_world(&s, "display:1", 0.0).unwrap();
+    assert!(world.occluders.iter().any(|o| o.fullscreen && o.t == 33.0 && o.id == crate::system::window_key(303)));
     assert_eq!(s.windows[0].owner, "Reader");
     assert_eq!(s.windows[0].class, "");
     assert_eq!(s.fullscreen, ["display:1"]);

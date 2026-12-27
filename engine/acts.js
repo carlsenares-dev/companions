@@ -9,7 +9,7 @@ import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spo
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
-import { travelTo, hopTo, fallDown } from './travel.js';
+import { travelTo, hopTo, fallDown, hopStop } from './travel.js';
 import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
   floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
@@ -87,7 +87,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
 const unitOn = geo => Math.min(env.S, geo.s ?? env.S);
 function inReach(me, cands) {
   if (!me.anchor) return cands;
-  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3);
+  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3, hopStop(me));
   return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
@@ -792,7 +792,7 @@ export async function aliveLoop(g, state) {
     if (me.aside && !me.lost && !restless(me)) { await stepAside(g); continue; }
     left = null;
     // (Not on a part of the floor with something under it: it moves on first.)
-    if (state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
+    if (!me.lost && state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
       if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // up in the air (wander.js): down onto something first
       await nap(g, state); after = 1; continue;
     }
@@ -814,7 +814,7 @@ export async function aliveLoop(g, state) {
 async function nap(g, state) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => me.lost || state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
