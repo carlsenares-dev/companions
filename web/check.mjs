@@ -833,6 +833,10 @@ try {
       localStorage.setItem('looks-check.ares.color', 'red'); await Companions.start(${JSON.stringify(startOptions)});
       return Companions.getCompanion('ares');`);
     check(legacy.skin === 'red' && legacy.outfit.head === 'crown' && legacy.size === 1, 'looks: old individual choices win without hiding the other page looks');
+    const screen = await page.eval(`await Companions.destroy();
+      localStorage.setItem('looks-check.size', '0x6'); localStorage.setItem('looks-check.activity', 'constructor');
+      await Companions.start({ ...${JSON.stringify(startOptions)}, size: 3.5, activity: 'lively' }); return Companions.getOptions();`);
+    check(screen.size === 3.5 && screen.activity === 'lively', 'looks: unreadable screen choices leave the page defaults in effect');
     await page.eval('await Companions.reset();');
     reportLogs(page, 'looks');
     await page.close();

@@ -147,7 +147,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   saved. Otherwise it's saved, as `together`.
   `events` is what is switched for everyone at once: `{ parties, fights, bugs, evil }` (`EVENTS` in `engine/catalog.js` has the
   actions each one is), each `true` or `false`, and only those somebody switched. It's saved like `activity`, as JSON, and
-  is replaced as a whole: `{}` is nobody switched any. Anything else in it is dropped. For one companion this counts (`can`):
+  is replaced as a whole: `{}` is nobody switched any. Anything else in it is ignored. For one companion this counts (`can`):
 
   | | its own switch off | nobody touched its own switch | its own switch on |
   |---|---|---|---|
@@ -161,7 +161,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   then, and without either of them anybody does from then on, also when one of the two comes back; the same goes for turning evil. Where
   everybody on the screen has it switched off for itself, `true` changes nothing: such a menu locks its switch.
   A duel, a party or an evil spell that is under way when its event is switched off goes on to its end, as with a companion's own switch.
-  `size` is the shared pixel scale (2–8); per-companion size remains a relative step (−2–2). A size between
+  `size` is the shared pixel scale (2–8). A companion's own size is a whole step from −2 to 2.
+  Both also take strings as the numbers are written by the app. Anything else gives the default
+  (5 in the runtime, 3 for the desktop's saved size, 0 for a companion). A size between
   the whole ones (the menu has 2.5 and 3.5 on a screen with two pixels to a point) is drawn in whole pixels of
   the screen: on one with a single pixel to a point that is the next whole size.
   `language` is `'auto'` or a language's code (Languages, below), saved like `activity`; so is `weather` (Weather, below).
@@ -237,7 +239,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
   `engine/activity.js`), never the screen's (`setOptions` and a saved `activity` refuse it like any
-  unknown level): it stays where it is and takes part in nothing. It keeps its drawing's own life
+  unknown level, giving `normal`): it stays where it is and takes part in nothing. It keeps its drawing's own life
   (it blinks, looks about, breathes), can be picked up and clicked (its usual hearts and hop), and
   when its spot goes away it finds another as everyone does while Alive is off; but none of its own
   behavior runs (no trips, naps, own things, babies or pests), and it is never free for anything
@@ -636,8 +638,15 @@ Settings load before `start()` whether a panel is mounted or not. Existing keys 
 `companion.<id>` (its `activity` is new: settings saved without it are like everyone), `onScreen`,
 `activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
 key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
-individual skin, outfit and parachute keys are migrated when read. The preview also retains its
-old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+individual skin, outfit and parachute keys are read when there is no usable record. Nothing is written then.
+An edit keeps unfamiliar fields and values from the stored record until that choice is made again.
+This includes individual outfit slots, parachute fields, switches, animation picks and events.
+These stay in storage alone, up to 16 KiB per record including the choices this version writes.
+`companionText(id)` gives the text the runtime would save now, for a host checking for unsaved changes.
+A host that updates its store from another window calls `readCompanion(id, text)` for a loaded design or
+`readEvents(text)` with the whole record. These apply it without saving it again. A design that comes later
+reads the updated store when it arrives.
+The preview also retains its old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.

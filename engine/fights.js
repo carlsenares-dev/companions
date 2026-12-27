@@ -60,11 +60,11 @@
 import { clockNow } from './clock.js';
 import { duelBegins, duelEnds } from './duel.js';
 import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, isCurrent, theirs, Cancelled } from './core.js';
-import { cast, setShape, pulse, spotPoint, snapShape, resetPose, onScreen, spanOf, landsOn, groundLift, scaleOf, spotScale, ledgesFor } from './companion.js';
+import { cast, setShape, pulse, spotPoint, snapShape, resetPose, onScreen, spanOf, landsOn, groundLift } from './companion.js';
 import { keeper, outline, airBeside } from './bodies.js';
 import { BLOWS, SHOTS, blowsOf, settled, push } from './blows.js';
 import { TIMES } from './fight-times.js';
-import { travelTo, arrive, fallDown, baseOf, spotUnder } from './travel.js';
+import { travelTo, arrive, fallDown, baseOf } from './travel.js';
 import { discoverLedges, visibleOn, surfaceBelow, surfaceAcross, windowList, newName, FLOOR, castleLeft } from './world.js';
 import { clearProps, props } from './stage.js';
 import { BANG, HEART } from './props.js';
@@ -385,20 +385,9 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null }, favorGod =
   const D = { fighters: [gA.me, gB.me], hits: 0, area, ledges: ledges || discoverLedges, raw: new Map([[gA.me, gA], [gB.me, gB]]),
     over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
   D.live = () => !D.over && isCurrent(gA) && isCurrent(gB);
-  const apart = keeper(gA.me, gB.me, { free: () => D.ultra?.on || !isCurrent(gA) || !isCurrent(gB) || [...D.f.values()].some(f => f.heldBy), weigh: weightOf, room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) });
-  // (In every frame, right before they're drawn. Keep where the fighters were last seen if an attack is interrupted.)
-  D.apart = now => {
-    apart(now);
-    if (!D.live() && !D.ultra?.on) return;
-    for (const f of D.f.values()) {
-      f.x = f.me.x;
-      f.feet = f.me.alpha >= 0.5 ? f.me.y - f.me.jump + f.me.bob : Infinity;
-      f.jump = f.me.jump;
-    }
-    if (D.ultra?.on) for (const [me, before] of D.ultra.spectators) {
-      if (me.gen === before.gen) { before.lastTint = me.tint; before.lastSize = me.s; }
-    }
-  };
+  const apart = keeper(gA.me, gB.me, { free: () => !isCurrent(gA) || !isCurrent(gB) || [...D.f.values()].some(f => f.heldBy), weigh: weightOf, room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) });
+  // (In every frame, right before they're drawn. Where their feet are then stays known, for the one that's left when the other goes: ending.)
+  D.apart = now => { apart(now); if (D.live()) for (const f of D.f.values()) f.feet = f.me.alpha >= 0.5 ? f.me.y - f.me.jump : Infinity; };
   const answersAsGod = me => me.design.fight?.god || me.design.fight?.godmode;
   D.f = new Map(D.fighters.map(theirs((me, i) => {
     const stats = me.design.fight || {}, quick = clamp(1.25 - 0.4 * (weightOf(me) - 0.6), 0.65, 1.3) * (floats(me) ? 1.1 : 1);
@@ -975,86 +964,27 @@ function losing(D, me) {
 
 // Its ultra (an ability with ultra(g, targets, strike)): the other stands in awe, nothing else
 // lands, and it's aimed at the other, or now and then (1 in 3) at everyone watching too. The
-// ability calls strike(target) as its blast hits each one. True means the target took the blow
-// and goes down. An ultra that runs to its end delivers any strikes still due.
+// ability calls strike(target) as its blast hits each one: a flash, and it goes down (and comes back
+// a little later: beaten). An ultra that runs to its end delivers any strikes still due.
 async function unleash(D, g) {
   const me = g.me, foe = foeOf(D, me), all = !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
-  const spectators = new Map(all.map(o => [o, ultraAppearance(o)]));
-  const U = D.ultra = { by: me, targets: [foe, ...all], struck: new Set(), spectators, on: true };
+  const U = D.ultra = { by: me, targets: [foe, ...all], struck: new Set(), on: true };
   const pending = new Set(U.targets);
   cut(D, foe);
   const strike = target => {
-    if (!D.live() || !isCurrent(g) || !pending.delete(target) || !cast.includes(target) || target.held) return false;
-    if (target !== foe && (!D.watchers.has(target) || target.gen !== spectators.get(target).gen)) return false;
+    if (!D.live() || !isCurrent(g) || !pending.delete(target)) return;
+    if (target !== foe && !D.watchers.has(target)) return;
     U.struck.add(target);
     target.tint = litUp(target, 400);
     bang(target.x, target.y - height(target) / 2, target.s);
     fx.burst(target.x, target.y - height(target) / 2, target.s, SPARK, 16, 14, 0, 420);
     if (target === foe) { Object.assign(fighterOf(D, foe), { hp: 0, struck: true }); cut(D, foe); }
-    return true;
   };
   setShape(me, 'normal', 'front');
   try {
     await ability(fighterOf(D, me).ultra).ultra(g, U.targets, strike);
     pending.forEach(strike);
-  } finally {
-    U.on = false;
-    if (!D.live()) for (const fighter of D.fighters) keepUltraFeet(D, fighter);
-    const recoveries = [];
-    for (const [o, before] of spectators) {
-      if (!U.struck.has(o) && cast.includes(o)) recoveries.push(recoverSpectator(o, before));
-    }
-    spectators.clear();
-    await both(...recoveries).catch(e => { if (!(e instanceof Cancelled)) throw e; });
-  }
-}
-
-function ultraAppearance(me) {
-  const { gen, alpha, sink, tint, rot, rotAround, s, shape, target, view, face, moving, anchor } = me;
-  return { gen, alpha, sink, tint, rot, rotAround, s, shape: { ...shape }, target: { ...target }, view, face, moving,
-    anchor, form: me.pose.form, baseScale: scaleOf(me), lastTint: tint, lastSize: s };
-}
-
-function recoverSpectator(me, before) {
-  const sameRun = me.gen === before.gen && !me.held;
-  // run() settles movement, alpha, sink and shape, and resetPose clears rotation. Tint and an off-anchor size can carry into the next run.
-  if (me.tint !== before.tint && (sameRun || me.tint === before.lastTint)) me.tint = before.tint;
-  const baseScale = scaleOf(me), ownSize = me.anchor ? spotScale(me, me.anchor) : baseScale;
-  const savedSize = baseScale === before.baseScale && (!me.anchor || me.anchor === before.anchor) ? before.s : ownSize;
-  if (me.s !== savedSize && (sameRun || (me.s === before.lastSize && me.s !== ownSize))) me.s = savedSize;
-  if (!sameRun || me.atHome || me.riding) return;
-  for (const field of ['alpha', 'sink', 'rot', 'rotAround']) if (me[field] !== before[field]) me[field] = before[field];
-  if (me.pose.form !== before.form) me.pose.form = before.form;
-  const different = (a, b) => ['bw', 'bh', 'leg', 'view', 'face'].some(field => a[field] !== b[field]);
-  if (different(me.target, before.target)) me.target = before.target;
-  if (different(me.shape, before.shape) && ['bw', 'bh', 'leg'].some(field => me.shape[field] !== me.target[field])) {
-    me.shape = before.shape;
-  }
-  if (me.view !== before.view && me.view !== me.target.view) me.view = before.view;
-  if (me.face !== before.face && me.face !== me.target.face) me.face = before.face;
-  if (me.fall?.g.n === me.gen || (me.moving && ((me.dest && spotPoint(me, me.dest)) || me.along?.geom()))) return;
-
-  const at = me.anchor && spotPoint(me, me.anchor);
-  const floor = FLOOR.geom(), y = me.y - me.jump;
-  if (y <= floor.y + 2 && at && Math.hypot(me.x - at.x, me.y - at.y) <= 2) {
-    if (me.moving !== before.moving) me.moving = before.moving;
-    return;
-  }
-  Object.assign(me, { anchor: null, y, jump: 0, bob: 0 });
-  const below = surfaceBelow(me.x, y - 1, ledgesFor(me), undefined, l => landsOn(me, l));
-  if (y >= below.g.y - 2) arrive(me, spotUnder(me, below));
-  else return fallDown({ me, n: before.gen }, { dropped: true });
-}
-
-// An ability can zero its jump in its finally. Keep its drawn feet free of the old anchor so
-// ending, or the runtime run that interrupted the duel, can take it down from there.
-function keepUltraFeet(D, me) {
-  if (me.held || me.atHome || !cast.includes(me) || me.alpha < 0.5 || me.fall) return;
-  const { x, feet, jump } = fighterOf(D, me);
-  // Someone juggled at its actual height is already where the fall should start.
-  if ((me.anchor || jump > 2) && feet < me.y - 2) {
-    Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, moving: true });
-  }
+  } finally { U.on = false; }
 }
 
 // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
@@ -1677,7 +1607,8 @@ async function clashOfGods(D) {
   } finally {
     M.clear();
     if (lit && loser.tint === lit) loser.tint = null;
-    if (!D.live()) for (const me of D.fighters) keepUltraFeet(D, me);
+    // (Called off because the other one left the screen: its own run is over, too, before `ending`, and it comes down from where it was seen last.)
+    for (const me of D.fighters) if (!isCurrent(D.raw.get(me)) && !me.held && me.alpha >= 0.5 && me.anchor && fighterOf(D, me).feet < me.y - 2) Object.assign(me, { anchor: null, y: fighterOf(D, me).feet, jump: 0 });
   }
   return D.live();
 }
@@ -1908,8 +1839,7 @@ async function ending(g, D) {
   if (me === R.loser && fighterOf(D, me).down) { await helpedUp(g, D); return; }
   clearProps(me);
   Object.assign(me, { tint: null, rot: 0, rotAround: 'feet', jump: 0, bob: 0, sink: 0, chute: 0, moving: false });
-  // Ultras and clashes release their fighters from the last visible height as they unwind.
-  if (R.off && !D.ultra && !D.settled?.clash && me.alpha >= 0.5 && fighterOf(D, me).feet < me.y) me.y = fighterOf(D, me).feet;
+  if (R.off && me.alpha >= 0.5 && fighterOf(D, me).feet < me.y) me.y = fighterOf(D, me).feet;      // (the other one went while it was up in the air: it comes down from there)
   if (me === R.loser && R.ko) { await beaten(g, D, R.winner); return; }
   if (me.alpha < 0.5) popBack(me, null, D);
   else if (!standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
