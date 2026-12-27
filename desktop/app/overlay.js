@@ -22,7 +22,6 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
-import { MENU } from './which-menu.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
@@ -46,21 +45,15 @@ for (const type of ['contextmenu', 'selectstart', 'dragstart']) document.addEven
 let onHostEvent = null;
 const early = [];
 const hostEvents = new Channel();
-// (On a Mac the app calls `fromApp` with each of them, elsewhere they come through the channel: `as_data` in overlay/mod.rs.)
-globalThis.fromApp = hostEvents.onmessage = event => { if (onHostEvent) onHostEvent(event); else early.push(event); };
+hostEvents.onmessage = event => (onHostEvent ? onHostEvent(event) : early.push(event));
 const config = await invoke('attach', { events: hostEvents });
 const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-// (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
-// refused, which is no error: `overlay_index` in overlay/mod.rs.)
-const gone = `${config.label} is not an overlay`;
-const report = error => { if (error !== gone) { if (debug) debug({ kind: 'error', message: String(error?.stack || error) }); else console.error(error); } };
+const report = error => (debug ? debug({ kind: 'error', message: String(error?.stack || error) }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 // For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
 const timing = debug && config.debug.measure ? createTiming() : null;
 if (config.world) timing?.startsWithWorld();
-// The debug log says once a minute how much there is of what the page keeps to draw with (kept.js, only loaded for that).
-const { countCanvases, oldestMarker } = debug ? await import('./kept.js') : {}, canvases = countCanvases?.(), marker = oldestMarker?.();
 debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { ...config, world: undefined } });
 
 // The host makes this page's CSS pixels the monitor's device pixels (its webview draws at scale
@@ -71,7 +64,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, hasPause: MENU === 'old', clickOpensByDefault: config.clickOpensByDefault });
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -503,14 +496,6 @@ if (debug) {
     seen = { ...now };
     if (Object.values(frames).some(n => n > 0)) debug({ kind: 'frames', mode: pacer.mode, ms: 10000, ...frames, why: motion.reasons() });
   }, 10000);
-}
-if (debug) {
-  const tell = () => {
-    const { made, there, bytes, by } = canvases();
-    debug({ kind: 'kept', counts: { canvases: there, 'canvas bytes': bytes, 'canvases made': made, things: runtime.inspect.props.size }, canvases: by, marker: Math.round(marker()) });
-  };
-  tell();
-  setInterval(tell, 60000);
 }
 if (timing) {
   setInterval(() => debug({ kind: 'timing', ...timing.take(), snow: runtime.inspect.weatherCounts() }), 2000);

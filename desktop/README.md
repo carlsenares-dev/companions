@@ -53,11 +53,10 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
-those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` are the menu's before it, and an old
-`gatherings` or `panel.tab` is no longer read) and the desktop's
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+`panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (`false`: paused in the menu there was before, which alone reads and writes it), `desktop.hinted`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive`, `desktop.hinted`,
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
@@ -189,35 +188,34 @@ Known limits of what is kept:
 - **Whose click opens the settings** (`app/store.js`): what was chosen for that companion (`desktop.clickOpens.<id>`), else what was
   chosen for all (`desktop.clickOpens`), else the companions of the first start. Choosing for all empties the keys there are of
   single ones, since a page can't take a key away; it needs one key for everybody, and holds for companions that come later. One
-  that is switched to what holds for all has no choice of its own any more. `store.opens` gives this to the menu, with a way to
-  have all of it at once and put it back (`saved`, `restore`), also what was chosen for one that is deleted and can still be brought back.
-  Those are many keys and one change: the app gets them one after the other, the one for all first, and when it refuses one of them all go
-  back to what they were, in the page and in the app, and the menu says that it didn't work.
-- **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/menu/`,
-  its `README.md`) for a runtime of its own that knows every companion and never runs, in the
-  menu's colors (its look is on the page too, so the window around it matches). In its big picture companions live in a frame, a
-  page of its own (`maker/scene.html`, `maker/SCENE.md`): it rests while the window is hidden or something lies over it, loads only what
-  comes with the app and can ask the app for nothing (`tests/allowed.test.mjs`, `tests/big-picture.test.mjs`). What only the app can
-  set the menu gets as plain data and draws itself (`app/menu-rows.js`;
-  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings, above) and
-  `settings`, the rows of This computer ("Start with Windows" or "Open
-  at login", and on macOS "Show over full-screen apps"), of Where they walk (What companions stand on, below; on macOS with the
-  row for the Accessibility permission), under Size "Extra sharp" (only while a screen has two or more pixels to a point
-  and only on macOS: Points, below) and of About, the app's version with
-  "Check for updates" and Licenses (which shows `LICENSES.txt` in the window). Each row says what is so when it's asked for, and one
-  that has no use then isn't there. A Show me plays on the overlay that has the companion (`show_me`). Made when opened
+  that is switched to what holds for all has no choice of its own any more. `store.opensFor` gives this to a menu, with a way to
+  have all of it at once and put it back (`saved`, `restore`).
+- **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
+  `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
+  menu's colors (its theme is on the page too, so the window around it matches). The desktop's
+  own parts: on each companion's page the switch "Clicking it opens the settings" (below), and an
+  App settings page with Sharpness (the switch "Extra sharp", only while a screen has two or more pixels to a point
+  and only on macOS: Points, below; all of it is `app/sharp-row.js`), Where companions go (What companions stand on, below; on macOS with the
+  row for the Accessibility permission), Starting and full screen ("Start with Windows" or "Open
+  at login", and on macOS "Show over full-screen apps") and Licenses (a row whose button shows
+  `LICENSES.txt` in the window), then the menu's own Appearance and
+  Language ("Like the system" or one of ten languages, saved as `language`, the same on every
+  monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), gone when closed: on macOS it is
   hidden and emptied at once and taken down two seconds later, like the overlay of a monitor that is gone (`take_down.rs`).
   Asked for in those two seconds (the tray, its icon in the Dock), the next one opens when they are over.
+  What only the app can set is there as plain data, too, for a menu that draws it itself (`app/menu-rows.js`;
+  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings) and
+  `settings`, the rows of this computer, where companions walk, how sharp they are drawn, and about the app, with its version and
+  "Check for updates". Each row says what is so when it's asked for, and one that has no use then isn't there.
   One that is only out of sight, minimized or set aside by Stage Manager (the system's list of windows has it as off the
   screen then), is still open and keeps its memory.
 - **The window around the menu** looks as the menu says (`src-tauri/src/look.rs`): `settings_look` with
   `{ theme, light, dark }`, `theme` being `"light"`, `"dark"` or `null` for the same as the computer, and the other two the
   grounds of the two themes as `#rrggbb`. All three have to be there. Anything else is refused and changes nothing. The title
   bar takes the theme and the window that theme's ground at once, and it is kept (`desktop.look`), so the next window opens in
-  it. The page says it when it opens and whenever somebody chooses another look (`app/window-look.js`). With `null` the window
-  takes the other ground by itself when the computer changes between light and dark. Until there is one, or when it can't
-  be read, it is `null` with the menu's first color (`BACKGROUND_LIGHT` and `BACKGROUND_DARK` in `panel.rs`).
+  it. With `null` the window takes the other ground by itself when the computer changes between light and dark. Until there
+  is one, or when it can't be read, it is `null` with the menu's Blue (`BACKGROUND_LIGHT` and `BACKGROUND_DARK` in `panel.rs`).
   Only the settings window has it, not the companions' windows or the tray's menu. Its page is in that theme too: with
   `"dark"` its `prefers-color-scheme` is dark, whatever the computer is.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
@@ -482,8 +480,6 @@ Known limits of what is kept:
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
-  On Windows what the shell opens over the screen (Alt+Tab, Task View, Start: `system/shell.rs`) is
-  neither full screen nor a window: companions stay where they are, below it.
   Hiding everyone wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
@@ -543,7 +539,7 @@ Known limits of what is kept:
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
   without it and never asks at start; saying no changes nothing. Until it is given, Where
-  they walk (Settings in the settings window) is only the desktop's widgets and a row "Icons and text": "macOS asks you to allow
+  companions go (App settings in the settings window) is only a row "Icons and text": "macOS asks you to allow
   this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they
   ask you first." Its
   Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
@@ -600,7 +596,7 @@ Known limits of what is kept:
   point, a quarter as many as the screen, and is enlarged without smoothing (`app/overlay.css`). Places and sizes are whole
   points, so whatever stands straight looks the same, square for square (a few small things that are drawn half a square off have soft edges, as on
   an ordinary screen). What is turned has edges in steps twice as large, and
-  snowflakes go by whole points, not by half ones. "Extra sharp" (under Size, off at first) gives the canvas all of the
+  snowflakes go by whole points, not by half ones. "Extra sharp" (App settings, off at first) gives the canvas all of the
   screen's pixels: every overlay changes in one of its next frames, and nobody's move or the snow starts anew. A size between two
   whole ones (2.5, 3.5) has them anyway, since its squares end between two points. Each screen goes by itself: one with one pixel
   to a point has all of its own either way. Boxes for clicks and the cursor are in points and stay the same.
@@ -670,15 +666,6 @@ view's program together, in MB, the average and the range:
 
 WebKit enlarges the canvas into a picture of the page in the screen's own pixels, about 50 MB either way; only one that is
 smoothed goes to the screen without that.
-
-**Over hours** the overlay's page on macOS grows for about two hours and then stays (a run of four hours at GitHub, before its events
-came as data: 85 MB after ten minutes, 153 after 130, 151 to 156 from then on); on Windows the same day showed no growth. Little of it
-is what the page keeps. The same day played quickly in a hidden WebKit view on macOS 26, one run each, with the memory of the page's
-process after WebKit had cleaned up: 117 to 120 MB after ten minutes, 160 after 240, and its canvases together, without the one that
-everything is drawn on, below 1 MB all that time.
-When everything of ours was let go after 80 minutes, 134 of 143 MB stayed: WebKit's own, which grew in step with the scripts it
-had compiled. In Chrome the page's JavaScript memory went from 8.4 to 11.4 MB in those hours, most of it compiled scripts too.
-What the app says to the page added 10 to 20 MB as long as each event was a script (`as_data` in `overlay/mod.rs`).
 
 Measured on a 13th-generation Core i5 laptop (one Full HD screen,
 release build): CPU in % of one core for the app and all its WebView2 processes together, the
@@ -806,8 +793,7 @@ Besides window tops and the taskbar, companions find places inside apps:
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
   in a browser's pages, the lines a person sees in the page (What is a place in a page, below), read only while that
-  app's window is the one in front. (On Windows it stays that while a bubble of its own, the taskbar, Start or Alt+Tab has the
-  focus: `system/shell.rs`.) Its spots go when its window goes behind another, and while it scrolls; they
+  app's window is the one in front. Its spots go when its window goes behind another, and while it scrolls; they
   come back once it holds still (a chat showing a new message at its bottom only jumps: its
   spots stay and follow a moment later). A list reports its whole length (only what shows is read), and nobody reaches
   above the page's top (what an app shows above its page, its own menu bar, isn't read). Gaps between a chat's
@@ -1591,17 +1577,10 @@ Environment variables, all off by default:
   `{"kind":"everyone"}` comes once all of the start have been drawn. What is said as often as a frame comes is then
   left out (hit regions, where someone on their way is, single moves of the pointer), as with everyone on the screen
   that would cost more than what is measured. Without the switch nothing is timed.
-  With `log` each page also says once a minute what it keeps to draw with (`app/kept.js`), as `{"kind":"kept"}`: how many
-  canvases there are, their bytes (four a pixel), how many it has made since it began and how many things are on the
-  screen (`counts`), and which files made the canvases that are there (`canvases`; `page` is the one everything is drawn on).
-  Three of the engine's own aren't in it, made before the counting begins; each is as large as the last thing drawn with it.
-  `marker` is the age of a marker, in ms: each of these lines throws one small object away, and this is how long ago
-  the oldest was thrown away that the browser hasn't cleaned up yet. 0 says that all of them are cleaned up, not that nothing
-  else waits for it, nor that memory was given back.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`); for one a person made also its name and
+  stands on with that edge, and whether it is on its way; for one a person made also its name and
   its looks (a checksum of its drawing and colors). At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
@@ -1619,11 +1598,11 @@ Environment variables, all off by default:
   is asked for meanwhile about companions, skins, animations and drawings somebody made is done and answered after it, as with
   a disk that takes its time. It holds once the command is logged, and `{"kind":"stall","over":true}` is its end.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
-  `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`; `"weather/3"` is the third choice in the small menu that `weather` has opened),
+  `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
   (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
   `{"do":"look"}` tells its title, its notices, what the cards on the open page say (`notes`), what a screen
-  reader was told last (`said`), what stands over the companions in the side bar (`lists`: "Hidden" while all are) and whether the system tells the page that nobody can see
+  reader was told last (`said`) and whether the system tells the page that nobody can see
   it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
   window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
@@ -1686,11 +1665,7 @@ near its top, under a window that covers it and in full screen, that Show me mak
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
 long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
 window has a process of its own, that process has to end within 30 seconds after the window is closed,
-and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed once, and
-after a minute five times more: each of these may leave 5 MB at most, two minutes later. There somebody also has a window by its
-title bar, with the real pointer: an ordinary drag takes whoever stands on it along and throws nobody off, one jerked to and fro throws them off (by
-the log: one that only falls, as its place went, wasn't thrown). It judges positions, never pixels, but
-for the part `taskbar`.
+and the check says how much memory it had. It judges positions, never pixels.
 
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
@@ -1767,12 +1742,6 @@ The part `dock`, on macOS only, is about what the app is to macOS (A menu bar ap
 In every one of these looks the companions' own window has to be on the screen, where the app put it (the log says which it is: `native`
 of the overlay). The Dock is read and pressed through accessibility, which needs the same permission as the pointer below; without it, or
 where the Dock isn't in English, those checks are not tested. An icon or a Quit that is missing there is a failure.
-
-The part `taskbar`, on Windows only, measures in a picture of the screen how many rows of pixels are between a companion's feet and what it
-stands on, a window and the taskbar: one at most, at 100, 125, 150 and 175 % (`live/picture.mjs`,
-`rowsUnder`; the pictures are kept). A scale that Windows doesn't show makes it "not tested", with its name. Then the taskbar hides itself: the floor has to be the bottom of the screen, and the taskbar a place that
-carries whoever is there while the pointer at the screen's edge keeps it out, right on its edge as Windows itself has it. Both are settings of the whole computer, so they are changed
-only on one that GitHub lends out, and back again.
 
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
 somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
@@ -1864,9 +1833,7 @@ hundred; in the settings two companions are switched off for two others and back
 Show mes) and is quiet for the rest. The window that is there all day has a text of 60 lines, which the test's helper
 scrolls every ten seconds, in the quiet part too, without the pointer or the keyboard. A seed makes the day, so the same one can be played
 again. Once a minute it reads the memory and the processor time of the app with all its web views' processes, and in
-each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. On
-macOS it also says what the memory of the overlay's page is used for (the page's scripts, their compiled code, graphics),
-in the system's own names, and on both systems what that page says it keeps (`app/kept.js`). At
+each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. At
 GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
 time):
 
@@ -2184,12 +2151,6 @@ is still and in one that keeps changing, which may cost twice as much at most.
 On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
 panel opens and closes by itself, and once more with the panel over it from the start (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
 window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
-Two more are in that file. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
-widgets and the snap layouts over a browser's window and prints each window that comes, with its class: none may count as a window or as full screen
-(`src-tauri/src/system/shell.rs`), and the browser stays the one in front. `live_a_browser_in_full_screen_and_out_of_it` maximizes Chrome and Edge, takes
-them to full screen and back, and prints how many places are on their bars and in the page each time. Each of the two that is installed has to
-have places on both, in full screen only in the page, and just its own monitor in full screen (`src-tauri/src/system/f11.rs`); a step that isn't
-over after a minute and a half ends the test with its name.
 
 ## Layout
 
@@ -2200,8 +2161,7 @@ over after a minute and a half ends the test with its name.
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it. `app/ball-log.js`: the same for the
   snowball (tested in `tests/ball-log.test.mjs`). `app/timing.js`: what each frame costs, for measurements (tested in
-  `tests/timing.test.mjs`). `app/kept.js`: how many canvases the page has, who made them, and how long what it threw away stays (tested in
-  `tests/kept.test.mjs`).
+  `tests/timing.test.mjs`).
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/regions.js`: the parts that take clicks as the app gets them (tested in `tests/regions.test.mjs`; the page with a thing
@@ -2222,16 +2182,12 @@ over after a minute and a half ends the test with its name.
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
-- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page. `app/which-menu.js`: the one word that says which
-  settings menu it shows, `new` or `old`, the one there was before; `scripts/stage.mjs` leaves the other one's files out of the app.
-  `app/old-menu.js`, `old-menu.css`, `sharp-row.js`: what only the old one has from the app. `app/window-look.js`: the window around it
-  in the menu's look.
+- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
   `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
 - `app/menu-rows.js`: what only the app can set, as plain data for a menu that draws it (tested in `tests/menu-rows.test.mjs`, and
-  on the real page, pressed where it's drawn, in `tests/menu-host.test.mjs` and `tests/settings-rows.test.mjs`; the mouse and the keyboard for that are
-  `tests/window-hands.mjs`). What somebody saved in either of the two menus counts in the other, too: `tests/both-menus.test.mjs`.
+  on the real page in `tests/menu-host.test.mjs`).
 - `app/store.js`: every page's view of the settings store (tested in `tests/store.test.mjs`; whose click opens the settings in
   `tests/clicks.test.mjs`).
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
@@ -2301,7 +2257,7 @@ over after a minute and a half ends the test with its name.
   itself, or a development copy with an identity of its own), decided once at start.
 - `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, its language for
   the uninstaller, Start with Windows on uninstall).
-- `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), of the two settings menus the one it shows, and `LICENSES.txt`
+- `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), `LICENSES.txt`
   among it; `scripts/crate-licenses.mjs`: the Rust crates in the app and their license texts, for a
   build of the app (`--crates`); `src-tauri/licenses/` has the texts of the crates published without
   one (both tested in `tests/stage.test.mjs`).
