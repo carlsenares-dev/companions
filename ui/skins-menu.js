@@ -47,7 +47,7 @@ export function createSkinsMenu(ctx) {
   // ---------- which ones there are ----------
   const itsName = id => { if (all[id]) names.set(id, companionName(all[id].design)); return names.get(id) ?? t('made.myDrawing'); };
   function find(one) {
-    const { skins: kept, drafts, missing } = skins.list(one.for), is = kept.find(({ id }) => id === one.id) ?? drafts.find(({ id }) => id === one.id) ?? (!hasPage(one.for) && skins.draftsOf?.(one.for).find(({ id }) => id === one.id));
+    const { skins: kept, drafts, missing } = skins.list(one.for), is = kept.find(({ id }) => id === one.id) ?? drafts.find(({ id }) => id === one.id);
     return is ? { ...is, name: nameIn(is, missing) } : null;
   }
   // (One that was deleted elsewhere while somebody colored it has no name in its draft.)
@@ -117,14 +117,11 @@ export function createSkinsMenu(ctx) {
     const was = wearing.get(one.for)?.was ?? chosenFor(one.for);
     wearing.set(one.for, { id: one.id, was });
     left();
-    const saving = during(skins.wear(one.for, one.id));
-    ctx.did?.(saving.then(({ refused, worn }) => !refused && worn && was !== one.id && {
-      name: t('frame.of', { name: itsName(one.for), what: nameOf(one) }), back: () => putOn(one.for, was), again: () => putOn(one.for, one.id),
-      keys: [`${one.for} skin`], matches: isBack => chosenFor(one.for) === (isBack ? was : one.id),
-      untouched: isBack => hasPage(one.for) && isThere(one.for, isBack ? one.id : was) }));
-    const { refused } = await saving;
+    const { refused, worn } = await during(skins.wear(one.for, one.id));
     if (isIn(one)) wearing.delete(one.for);
     if (refused) tell(`${nameOf(one)}: ${refused.text}`);
+    else if (worn && was !== one.id) ctx.did?.({ name: t('frame.of', { name: itsName(one.for), what: nameOf(one) }), back: () => putOn(one.for, was), again: () => putOn(one.for, one.id),
+      untouched: isBack => hasPage(one.for) && chosenFor(one.for) === (isBack ? was : one.id) && isThere(one.for, isBack ? one.id : was) });
   }
   // Any skin, theirs or one of its design's.
   const isThere = (id, skin) => !isOwnSkin(skin) || !!find({ for: id, id: skin });
@@ -235,17 +232,10 @@ export function createSkinsMenu(ctx) {
   //            does: { open(key), rename(text), save(say), discard(byKey), remove(byKey) }: those that aren't there it doesn't have
   //            and in the place of one that is gone { kind, id, for, name, gone: { text, undo } }, undo: { focus, does } or null
   function theirs() {
-    const unfinished = (skins.unfinished?.() ?? []).filter(one => one.kind === 'companion-skin' && one.for).map(one => one.for);
-    return [...new Set([...skins.whose(), ...away.whose(), ...unfinished])].map(whose => {
-      const here = hasPage(whose), isOff = isLocked(whose), design = all[whose]?.design;
-      const { skins: kept, drafts, missing } = here ? skins.list(whose) : { skins: [], drafts: skins.draftsOf?.(whose) ?? [] };
+    return [...new Set([...skins.whose(), ...away.whose()])].filter(hasPage).map(whose => {
+      const { skins: kept, drafts, missing } = skins.list(whose), isOff = isLocked(whose), { design } = all[whose];
       function row(is, isNew) {
         const one = { ...is, for: whose, name: nameIn(is, missing) }, isFixed = isOff || is.locked;
-        if (!here) {
-          const why = t(is.locked ? 'made.draft.no.locked' : 'made.no.companion');
-          return { ...one, kind: 'skin', isNew, isUnfinished: true, noPage: true, locked: why, says: why, focus: `skin:missing:${keyOf(one)}`,
-            does: is.locked ? {} : { discard: byKey => discard(one, true, byKey) } };
-        }
         return { kind: 'skin', id: is.id, for: whose, name: one.name, isNew, isUnfinished: isNew || !!is.draft, locked: isOff ? t('made.no.newer') : is.locked ? t('made.draft.no.locked') : null,
           focus: `skin:${isNew ? 'continue' : 'change'}:${keyOf(one)}`, look: isNew ? null : is.id, picture: isNew ? size => drawn(design, is.skin, size) : null,
           does: { open: key => open(one, key, { skin: is.id }), ...(!isFixed && { rename: text => rename(one, text) }), ...((isNew || is.draft) && !isFixed && { discard: byKey => discard(one, isNew, byKey) }),
@@ -253,7 +243,7 @@ export function createSkinsMenu(ctx) {
       }
       return { for: whose, lines: away.lines(whose), rows: [...kept.map(one => row(one, false)), ...drafts.map(one => row(one, true)),
         ...away.away(whose).filter(({ isThere }) => !isThere).map(({ one, undo: back }) => ({ kind: 'skin', id: one.id, for: whose, name: one.name, gone: { text: one.text, undo: back } }))] };
-    }).filter(one => one.rows.length || one.lines.length);
+    });
   }
   // A new one for a companion, from elsewhere: { full, make(key) } as in `about`, or null for one that can have none.
   const begins = id => (hasPage(id) ? { full: isLocked(id) ? t('made.no.newer') : skins.noMore(id)?.text ?? null, make: key => make(all[id], key) } : null);
@@ -298,7 +288,7 @@ export function createSkinsMenu(ctx) {
 
   const off = skins.on((whose, answer) => {
     if (wearing.has(whose) && runtime.getCompanion(whose)?.skin !== wearing.get(whose).id) wearing.delete(whose);
-    if (!answer && visits.isOpen) return;                      // (nothing behind an editor needs drawing)
+    if (!answer && (visits.isOpen || !all[whose])) return;     // (nothing behind an editor needs drawing, and not every id is a companion's)
     if (!mine.heard({ ...answer, for: whose })) redraw();
   });
   // Another page is open now, or another skin was clicked: what was said is over. (Unfinished changes that aren't back still aren't.)

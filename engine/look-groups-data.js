@@ -441,7 +441,7 @@ export const LOOK_GROUPS = {
 //   hades c7bfee83a799a489
 //   cerberus a1093c4b5d2d3b55
 //   athena aac5b9b16ed3c4c8
-//   artemis e7639c5d242ff441
+//   artemis e410f0562b5025df
 //   hermes 6e3faea910f46f08
 //   apollo d15dedfbd2d80891
 //   aphrodite bee6dc1dd0bd8629
