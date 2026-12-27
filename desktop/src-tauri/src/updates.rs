@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn an_automatic_install_waits_for_the_retry_to_reach_disk() {
         use crate::settings::{Settings, Timing};
-        use std::{fs, sync::Arc};
+        use std::sync::Arc;
 
         let dir = Folder::new("update-saving");
         let later = Duration::from_secs(3600);
@@ -574,15 +574,14 @@ mod tests {
         updates.install_quietly();
         assert!(updates.outside.all().is_empty(), "the edit is still pending");
 
-        let blocked = dir.0.join("settings.json.tmp");
-        fs::create_dir(&blocked).unwrap();
+        crate::settings::block_writes(&dir.0, true);
         assert!(settings.flush().is_err());
         updates.install_quietly();
         updates.install_at_quit();
         assert!(updates.outside.all().is_empty(), "the failed save is due for another try");
         assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
 
-        fs::remove_dir(blocked).unwrap();
+        crate::settings::block_writes(&dir.0, false);
         settings.flush().unwrap();
         updates.outside.edit_on_withdraw = true;
         updates.install_quietly();
@@ -600,7 +599,7 @@ mod tests {
         let dir = Folder::new("tray-saving");
         let mut updates = waiting_for(10);
         let settings = crate::Settings::open(&dir.0, crate::settings::Timing::default(), std::sync::Arc::new(|_| {})).settings;
-        std::fs::create_dir(dir.0.join("settings.json.tmp")).unwrap();
+        crate::settings::block_writes(&dir.0, true);
         settings.set("activity", "calm").unwrap();
         assert!(settings.flush().is_err());
         updates.outside.settings = Some(settings);

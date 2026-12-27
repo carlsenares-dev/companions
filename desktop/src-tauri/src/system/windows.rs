@@ -47,7 +47,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     SW_SHOWNORMAL, WM_USER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
-use super::shell::{full_screen_behind_focus, in_front, looks_full_screen, whose, Whose};
+use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
 use super::windows_apps::Apps;
 use super::{AppWindow, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
 
@@ -104,14 +104,16 @@ pub fn snapshot() -> Snapshot {
         if let Some(id) = foreground {
             IN_FRONT.store(id, Relaxed);
         }
-        // Where the focus is, the focused window decides; elsewhere what covers the monitor.
+        // Presentation mode applies to the whole desktop, even when the shell has the focus.
+        let notification = match SHQueryUserNotificationState().unwrap_or(QUERY_USER_NOTIFICATION_STATE(0)) {
+            QUNS_PRESENTATION_MODE => Notification::Presenting,
+            QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN => Notification::Busy,
+            _ => Notification::Other,
+        };
         let focus = focused_monitor(fg, own_pid, &monitors);
         let fullscreen = monitors
             .iter()
-            .filter(|(_, m)| match &focus {
-                Some((id, full)) if *id == m.id => *full,
-                _ => full_screen_behind_focus(m, &windows, &captioned, &taskbars),
-            })
+            .filter(|(_, m)| full_screen(m, notification, focus.as_ref(), &windows, &captioned, &taskbars))
             .map(|(_, m)| m.id.clone())
             .collect();
         let active = (!fg.0.is_null()).then(|| key(fg));
@@ -295,11 +297,9 @@ fn not_a_window(ex: u32) -> Option<&'static str> {
     (has(ex, WS_EX_TOOLWINDOW.0) && !has(ex, WS_EX_APPWINDOW.0)).then_some("tool window")
 }
 
-/// The monitor the focus is on, and whether the focused window fills it: a borderless window
-/// covering the whole monitor (a video, a game, a slide show). The shell's notification state
-/// adds exclusive Direct3D and windows with a title bar it calls busy. `None` when the focus is
+/// The focused window and its monitor. `None` when the focus is
 /// on the desktop, a taskbar, a pop-up of the shell (Alt+Tab covers the monitor too), our own windows or nothing.
-unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor)]) -> Option<(String, bool)> {
+unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor)]) -> Option<Focus<'_>> {
     if fg.0.is_null() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() || is_cloaked(fg) {
         return None;
     }
@@ -312,12 +312,7 @@ unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor
     let captioned = GetWindowLongPtrW(fg, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
     let handle = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
     let (_, m) = monitors.iter().find(|(h, _)| *h == handle)?;
-    // The shell is asked only when it matters (it takes about 0.1 ms).
-    let shell_says_so = || {
-        let state = SHQueryUserNotificationState().unwrap_or(QUERY_USER_NOTIFICATION_STATE(0));
-        state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE || state == QUNS_RUNNING_D3D_FULL_SCREEN
-    };
-    Some((m.id.clone(), looks_full_screen(&frame_bounds(fg), &m.bounds, captioned, shell_says_so)))
+    Some(Focus { monitor: &m.id, bounds: frame_bounds(fg), captioned })
 }
 
 /// Which side of its monitor a taskbar is on, from where it is.

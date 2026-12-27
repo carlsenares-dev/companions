@@ -21,7 +21,6 @@ use serde::{Deserialize, Serialize};
 use crate::settings::{read_bounded, write_atomic};
 
 pub const FILE: &str = "moving.json";
-const TEMPORARY: &str = "moving.json.tmp";
 const MAX_FILE: u64 = 64 * 1024;
 
 /// A move that is under way.
@@ -60,7 +59,7 @@ impl Handover {
 
     pub fn write(&self, dir: &Path) -> Result<(), String> {
         let text = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        write_atomic(dir, TEMPORARY, FILE, &text).map_err(|e| e.to_string())
+        write_atomic(dir, FILE, &text).map_err(|e| e.to_string())
     }
 
     /// Takes the note away; whether it is gone.

@@ -27,7 +27,7 @@ import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
 import { createOffer, SAY_FOR } from './offer.js';
-import { toRegions } from './regions.js';
+import { motionMargins, toRegions } from './regions.js';
 import { createLease } from './lease.js';
 import { createHand } from './hand.js';
 import { languages } from './languages.js';
@@ -156,6 +156,9 @@ const input = () => hand.input(createBrowserInput({ target: canvas }), {
 
 // Where clicks are ours: the parts of everyone that take them (regions.js), for as long as this page lives (lease.js).
 const lease = createLease({ page: config.page, send: list => invoke('set_hit_regions', list).catch(report) });
+let lost = false;
+canvas.addEventListener('contextlost', () => { lost = true; lease.give([]); });
+canvas.addEventListener('contextrestored', () => { lost = false; });
 
 // Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
@@ -172,7 +175,7 @@ const motion = createMotion({
   nextStep,
 });
 const level = timing ? timing.timed('pacing', motion) : motion;
-const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: () => motion.due(),
+const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: motion.ceiling,
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
@@ -231,6 +234,11 @@ const made = bindMade(runtime, {
 const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
 await made.ready;
 for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
+function reportMade(files) {
+  if (!config.reportMade || !files.length) return;
+  invoke('made_ready', { page: config.page, files: files.map(({ id, rev }) => ({ id, rev, ready: runtime.isReady(id) })) }).catch(report);
+}
+reportMade(config.made?.files ?? []);
 runtime.setOptions({ companions: config.companions });         // everyone of this monitor, now that all of them are known
 // One that belongs here and whose design isn't here (its file is still on the way, or couldn't be shown) comes on
 // screen with its next design.
@@ -462,7 +470,12 @@ async function hostEvent(event) {
     case 'power': pacer.setMode(event.mode); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
-    case 'madeSaved': tellMade({ id: event.id, rev: event.rev, text: event.text }); break;
+    case 'madeSaved':
+      tellMade({ id: event.id, rev: event.rev, text: event.text });
+      if (config.reportMade) made.settled(event.id).then(() => {
+        if (made.rev(event.id) === event.rev) reportMade([event]);
+      }).catch(report);
+      break;
     case 'madeRemoved': tellMade({ id: event.id, rev: event.rev, text: null }); break;
     case 'go': goTo(event.id, event.to); break;
     default: break;
@@ -474,7 +487,13 @@ async function hostEvent(event) {
 }
 
 if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
-runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list)); });
+const marginsFor = motionMargins(config.pixelScale);
+let margins;
+runtime.on('drawn', () => {
+  if (!lost) lease.drawn();
+  margins = marginsFor(runtime.inspect.cast);
+});
+runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list, margins)); });
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the

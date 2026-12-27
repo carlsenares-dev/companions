@@ -185,6 +185,7 @@ pub fn run() {
             overlay::attach,
             #[cfg(target_os = "macos")]
             overlay::first_frame,
+            overlay::made_ready,
             overlay::set_hit_regions,
             overlay::set_capture,
             overlay::wandered,
@@ -202,6 +203,7 @@ pub fn run() {
             drafts::draft_deleted,
             save_as::save_as_file,
             panel::settings_attach,
+            panel::settings_flush,
             panel::settings_sent,
             panel::settings_look,
             panel::set_on_screen,
@@ -251,7 +253,7 @@ pub fn run() {
                 }
                 log(entry);
             });
-            let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
+            let opened = Settings::open_with_panel(&dir, settings::Timing::default(), Arc::clone(&report), handle.state::<panel::Panel>().inner().clone());
             // What a person made is known before who is on screen is restored.
             let made = Made::open(&dir, Arc::clone(&report));
             let drafts = Drafts::open(&dir, report);
@@ -298,6 +300,7 @@ pub fn run() {
             // macOS: the copy it was moved from goes only now that this one runs.
             #[cfg(target_os = "macos")]
             macos::moving::arrived(handle, &dir);
+            overlay::watch_input_windows()?;
             Ok(())
         })
         .build(context)

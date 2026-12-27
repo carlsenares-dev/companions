@@ -125,14 +125,8 @@ impl Folder {
 
     fn clear_injected_file(&self, injected: &[u8]) {
         let path = self.path(CRASH_FILE);
-        match fs::read(&path) {
-            Ok(bytes) => {
-                assert_eq!(bytes, injected);
-                fs::remove_file(path).unwrap();
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => panic!("read interrupted write: {error}"),
-        }
+        assert_eq!(fs::read(&path).unwrap(), injected);
+        fs::remove_file(path).unwrap();
     }
 }
 
@@ -260,7 +254,7 @@ fn each_interrupted_prefix_keeps_the_last_complete_store_and_export() {
 }
 
 #[test]
-fn what_is_left_of_an_interrupted_write_goes_in_each_folder_and_all_else_stays() {
+fn only_the_writer_cleans_up_its_own_temporary_file() {
     let folder = Folder::new();
     folder.write(&active(A), FIRST);
     folder.write(&draft_path(A, false), DRAFT);
@@ -277,6 +271,10 @@ fn what_is_left_of_an_interrupted_write_goes_in_each_folder_and_all_else_stays()
         &draft_path(A, false),
         "config/saving.tmp",
         "config/made/saving.tmp.json",
+        CRASH_FILE,
+        "config/made/deleted/saving.tmp",
+        "config/made/drafts/saving.tmp",
+        "config/made/drafts/deleted/saving.tmp",
     ]);
 }
 
@@ -292,8 +290,14 @@ fn a_temporary_file_that_may_be_somebodys_work_stays() {
     ] {
         let folder = Folder::new();
         folder.write(name, text);
-        folder.made();
+        let made = folder.made();
         folder.files(&[name]);
+        let rev = save(&made, A, FIRST);
+        assert_eq!(folder.bytes(name), text.as_bytes());
+        crate::settings::block_writes(&folder.path("config/made"), true);
+        refuse(made.save(A, SECOND, rev, |_| panic!("nothing saved")), "write-failed");
+        crate::settings::block_writes(&folder.path("config/made"), false);
+        folder.files(&[name, &active(A)]);
         assert_eq!(folder.bytes(name), text.as_bytes());
     }
     // A folder of that name.
@@ -329,10 +333,10 @@ fn a_temporary_file_that_cannot_be_removed_stops_nothing() {
     assert_eq!(made.now(A).text.as_deref(), Some(FIRST));
     one(made.deleted().unwrap(), B, 0, SECOND);
     save(&made, A, SECOND);
-    folder.files(&[&active(A), &deleted(B)]);
+    folder.files(&[&active(A), &deleted(B), CRASH_FILE]);
 }
 
-fn interrupted_prefixes(allow_crash_file: bool) {
+fn interrupted_prefixes(leave_crash_file: bool) {
     for prefix in 1..=8 {
         let folder = Folder::new();
         let app = App::open(&folder);
@@ -398,7 +402,9 @@ fn interrupted_prefixes(allow_crash_file: bool) {
         if let Some(text) = exported {
             assert_eq!(folder.bytes("copy.json"), text.as_bytes());
         }
-        if allow_crash_file {
+        if leave_crash_file {
+            files.push(CRASH_FILE);
+        } else {
             folder.clear_injected_file(partial);
         }
         folder.files(&files);
@@ -873,7 +879,7 @@ fn an_unsaved_screen_list_reports_the_companion_already_restored() {
     let rev = made::save(&parts, A, FIRST, 0).unwrap().rev;
     panel::switch(&parts, A, true).unwrap();
     let gone = made::delete(&parts, A, rev).unwrap();
-    fs::create_dir(folder.path("config/settings.json.tmp")).unwrap();
+    crate::settings::block_writes(&folder.path("config"), true);
     let error = refuse(made::restore(&parts, A, gone.rev), "list-not-saved");
     let back = app.made.now(A);
     assert!(back.rev > gone.rev);
@@ -882,7 +888,7 @@ fn an_unsaved_screen_list_reports_the_companion_already_restored() {
         json!({ "id": A, "rev": back.rev, "text": FIRST })
     );
     assert_eq!(app.overlays.cast(), [A]);
-    fs::remove_dir(folder.path("config/settings.json.tmp")).unwrap();
+    crate::settings::block_writes(&folder.path("config"), false);
     drop(app);
     assert_eq!(folder.made().now(A).text.as_deref(), Some(FIRST));
     assert!(folder.all_gone(A).is_empty());
@@ -1370,13 +1376,14 @@ fn restarted_stores_keep_every_complete_file() {
     seeded_orders(true);
 }
 
-fn seeded_orders(allow_crash_file: bool) {
+fn seeded_orders(leave_crash_file: bool) {
     #[derive(Default)]
     struct ModelFile {
         live: Option<String>,
         deleted: Option<String>,
     }
     const SEED: u64 = 20_000_100;
+    let mut interrupted = false;
     let mut state = SEED;
     eprintln!("kept order seed {SEED}");
     let folder = Folder::new();
@@ -1426,7 +1433,9 @@ fn seeded_orders(allow_crash_file: bool) {
                 folder.write(CRASH_FILE, partial);
                 drop(app);
                 app = App::open(&folder);
-                if allow_crash_file {
+                if leave_crash_file {
+                    interrupted = true;
+                } else {
                     folder.clear_injected_file(partial);
                 }
             }
@@ -1463,6 +1472,10 @@ fn seeded_orders(allow_crash_file: bool) {
         if let Some(text) = &exported {
             assert_eq!(folder.bytes("copy.json"), text.as_bytes());
             files.push("copy.json".to_owned());
+        }
+        if interrupted {
+            assert_eq!(folder.bytes(CRASH_FILE), b"partial");
+            files.push(CRASH_FILE.to_owned());
         }
         folder.files(&files.iter().map(String::as_str).collect::<Vec<_>>());
     }

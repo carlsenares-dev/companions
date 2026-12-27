@@ -15,6 +15,18 @@ test('no window is destroyed but by take_down', () => {
   assert.deepEqual(direct, ['take_down.rs']);
 });
 
+test('the mouse watch starts after setup and follows native changes even if the tracker blocks', () => {
+  const rust = name => readFileSync(join(source, name + '.rs'), 'utf8');
+  assert.match(rust('lib'), /tray::create\(handle\)[\s\S]*overlay::watch_input_windows\(\)\?/);
+  const mac = rust('overlay/macos'), win = rust('overlay/windows');
+  assert.match(mac, /input\.taking\(true\)[\s\S]*window\.setIgnoresMouseEvents\(ignore\)[\s\S]*if window\.ignoresMouseEvents\(\) \{\s*n\.input\.taking\(false\)/);
+  assert.match(win, /WM_STYLECHANGING if[\s\S]*input\.taking\(true\)[\s\S]*WM_STYLECHANGED if[\s\S]*input\.taking\(change\.styleNew/);
+  for (const code of [mac, win]) {
+    const wish = code.match(/pub fn want_click_through\(.*?\n\}/s)[0];
+    assert.doesNotMatch(wish, /\.taking\(/, 'a request alone cannot disarm the watch');
+  }
+});
+
 test('no window goes sooner than take_down lets it, also when it is asked for again on its way out', () => {
   const teardown = readFileSync(join(source, 'take_down.rs'), 'utf8');
   const ways = [...teardown.matchAll(/\bpub(?:\([^)]*\))? fn (\w+)/g)].map(way => way[1]);

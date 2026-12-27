@@ -175,6 +175,49 @@ test('a skin dropped before the menu is there waits for it', { timeout: 60000 },
   await clean(app);
 });
 
+test('a late disk failure stays visible after successful requests and holds closing and Quit until a save works', { timeout: 60000 }, async () => {
+  const app = await start(), { settings } = app;
+  const change = value => settings.evaluate(`__companions.store.set('panel.tab', '${value}'); __companions.store.allSent()`);
+  const warning = STRINGS['closing.setting'];
+  const notice = words => settings.until(`document.querySelector('.notices')?.textContent.includes(${JSON.stringify(words)})`, words);
+  const write = failed => {
+    app.settingsWrite = { rev: app.settingsWrite.rev + 1, failed };
+    settings.send({ type: 'settingsWrite', ...app.settingsWrite });
+  };
+  assert.deepEqual(await change('first'), []);
+  write(true);
+  await notice(warning);
+  assert.deepEqual(await change('next'), []);
+  assert.equal(await words(settings, '.notice p'), warning);
+  assert.equal(await settings.evaluate("!!document.querySelector('.notice button')"), false);
+  assert.equal(await app.closeSettings(), false);
+  await notice(`${warning} ${STRINGS['closing.again']}`);
+  write(false);
+  await settings.until("!document.querySelector('.notice')", 'the retry takes the warning away');
+  for (const end = Date.now() + 5000; app.stayed; await sleep(20)) if (Date.now() > end) assert.fail('still held after recovery');
+
+  // Quit reaches the disk before the delayed writer has told the page anything.
+  assert.deepEqual(await change('last'), []);
+  app.settingsWrite = { rev: 3, failed: true };
+  assert.equal(await app.closeSettings({ quits: true }), false);
+  await notice(`${warning} ${STRINGS['closing.quitAgain']}`);
+  write(false);
+  await notice(STRINGS['closing.saved']);
+  settings.send({ type: 'settingsWrite', rev: 3, failed: true });
+  assert.equal(await app.closeSettings({ quits: true }), true);
+  await clean(app);
+});
+
+test('opening Settings shows a write failure that happened while it was closed', { timeout: 60000 }, async () => {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  app.settingsWrite = { rev: 1, failed: true };
+  const settings = await app.openSettings();
+  assert.equal(await words(settings, '.notice p'), STRINGS['closing.setting']);
+  app.settingsWrite = { rev: 2, failed: false };
+  assert.equal(await app.closeSettings(), true, 'the final write worked');
+  await clean(app);
+});
+
 test('a run that saves no settings says so once, and everyone can be switched all the same', { timeout: 60000 }, async () => {
   const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit'] }, { saves: false }), { settings } = app;
   const notices = () => words(settings, '.notice p');

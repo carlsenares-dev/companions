@@ -16,7 +16,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   t.after(() => browser.close());
 
   // `lost`: their design files can't be had, until the test clears bridge.lost. `debug`: more of its debug switches.
-  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3) {
+  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3, files = []) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -53,7 +53,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
           if (command === 'attach') {
             bridge.send = event => args.events.onmessage(event);
             for (const message of ${JSON.stringify(early)}) (Array.isArray(message) ? fromApp : bridge.send)(message);
-            return { label: 'overlay-3', page: ${number}, reportFirstFrame: true, stretch: 0, companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
+            return { label: 'overlay-3', page: ${number}, reportFirstFrame: true, stretch: 0, companions: ${JSON.stringify(companions)},
+              made: ${JSON.stringify({ rev: Math.max(0, ...files.map(file => file.rev)), files })}, reportMade: true, width: 1200, height: 800,
               debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
@@ -105,6 +106,25 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.clean();
   });
 
+  await t.test('the overlay reports an unusable design and its usable replacement', async () => {
+    const id = 'my-corners00001';
+    const p = await overlay([id], [], [], {}, 3, [{ id, rev: 1, text: '{"format":"companion","version":1}' }]);
+    const reports = `bridge.calls.filter(c => c.command === 'made_ready').map(c => c.args)`;
+    assert.deepEqual(await p.evaluate(reports), [{ page: 3, files: [{ id, rev: 1, ready: false }] }]);
+    await p.send({ type: 'vanish', id });
+    await p.send({ type: 'appear', id: 'bit' });
+    await p.until(`rt.inspect.cast.some(c => c.design.id === 'bit' && c.bbox)`);
+
+    const text = fs.readFileSync(path.join(ROOT, 'desktop/tests/live/corners.json'), 'utf8');
+    await p.send({ type: 'madeSaved', id, rev: 2, text });
+    await p.until(`${reports}.length === 2`);
+    assert.deepEqual((await p.evaluate(reports))[1], { page: 3, files: [{ id, rev: 2, ready: true }] });
+    assert.deepEqual(await p.evaluate('rt.inspect.cast.map(c => c.design.id)'), ['bit']);
+    await p.send({ type: 'appear', id });
+    await p.until(`rt.inspect.cast.some(c => c.design.id === '${id}' && c.bbox)`);
+    await p.clean(id);
+  });
+
   await t.test('abilities load the other designs they draw without bringing those companions on screen', async () => {
     const p = await overlay(['hades']);
     assert.ok((await p.evaluate('bridge.requests')).includes('cerberus'));
@@ -118,11 +138,11 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.evaluate(`rt.on('hitRegions', list => { if (JSON.stringify(list) !== JSON.stringify(window.now)) window.since = performance.now(); window.now = list; }); rt.setOptions({ alive: false })`);
     // Nobody walks off before the click, and the little hop of a newcomer is over (their parts have been the same for a while).
     await p.until(`rt.inspect.cast.length === 2 && rt.inspect.cast.every(c => c.bbox && c.alpha === 1 && !c.moving && c.anchor) && window.now?.length === 2 && performance.now() - since > 500`);
-    // One flat list of whole pixels, each with whose it is, around the runtime's parts.
+    // At rest every edge is exactly where the runtime puts it.
     const { regions, now } = await p.evaluate(`({ regions: ${sent}.at(-1).regions, now })`);
     assert.equal(regions.length, now.reduce((sum, r) => sum + r.parts.length, 0));
     assert.deepEqual([...new Set(regions.map(r => r.id))].sort(), ['bit', 'lisp-alien']);
-    for (const r of regions) assert.ok(Object.keys(r).join() === 'id,x,y,width,height' && [r.x, r.y, r.width, r.height].every(Number.isInteger), JSON.stringify(r));
+    assert.deepEqual(regions, now.flatMap(({ id, parts }) => parts.map(({ x, y, width, height }) => ({ id, x, y, width, height }))));
     // Each says which page and which stretch it is from, and counts up.
     const all = await p.evaluate(sent);
     assert.ok(all.every(({ page, stretch, seq }, i) => page === 3 && stretch === 0 && seq === i + 1));
@@ -147,6 +167,18 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.mouse('mouseReleased', on);
     await p.until(`${captures}.length === 2`);
     assert.deepEqual(await p.evaluate(captures), [{ active: true, companion: 'lisp-alien' }, { active: false, companion: 'lisp-alien' }]);
+    await p.clean();
+  });
+
+  await t.test('losing the stage clears clicks immediately and only a new drawing restores them', async () => {
+    const p = await overlay(), boxes = "bridge.calls.findLast(c => c.command === 'set_hit_regions')?.args.regions";
+    await p.until(`${boxes}?.length > 0`);
+    await p.evaluate(`window.stageCanvas = document.getElementById('stage'); stageCanvas.dispatchEvent(new Event('contextlost'))`);
+    assert.deepEqual(await p.evaluate(boxes), []);
+    await p.evaluate(`new Promise(resolve => { const off = rt.on('frame', () => { off(); resolve(true); }); })`);
+    assert.deepEqual(await p.evaluate(boxes), []);
+    assert.deepEqual(await p.evaluate(`stageCanvas.dispatchEvent(new Event('contextrestored')); ${boxes}`), []);
+    await p.until(`${boxes}?.length > 0`);
     await p.clean();
   });
 

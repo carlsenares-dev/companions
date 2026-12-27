@@ -20,7 +20,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetClientRect, GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
     SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_NOTOPMOST,
     HWND_TOP, HWND_TOPMOST, MA_NOACTIVATE, STYLESTRUCT, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_EX_APPWINDOW,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGED, WM_STYLECHANGING, WS_EX_APPWINDOW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 use serde_json::{json, Value};
@@ -33,7 +33,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 use webview2_com::ProcessFailedEventHandler;
 use ::windows::core::Interface;
 
-use super::{buttons, Pointer, Rect};
+use super::{buttons, watch::Input, Pointer, Rect};
 use crate::system::shell::{whose, Whose};
 
 const CLICK_THROUGH: u32 = WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
@@ -44,7 +44,7 @@ const SUBCLASS_ID: usize = 0xC0_4E;
 #[derive(Clone)]
 pub struct Native {
     hwnd: isize,
-    ignore: Arc<AtomicBool>,
+    input: Arc<Input>,
     shown: Arc<AtomicBool>,
 }
 
@@ -65,17 +65,27 @@ fn overlay_ex_style(current: u32, ignore: bool) -> u32 {
 }
 
 unsafe extern "system" fn guard(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, data: usize) -> LRESULT {
-    let ignore = data as *const AtomicBool;
+    // SAFETY: attach keeps one strong reference for the subclass up to WM_NCDESTROY.
+    let input = unsafe { &*(data as *const Input) };
     match msg {
         WM_STYLECHANGING if wparam.0 as i32 == GWL_EXSTYLE.0 => {
             let change = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
-            change.styleNew = overlay_ex_style(change.styleNew, unsafe { (*ignore).load(Ordering::SeqCst) });
+            let ignore = input.ignore.load(Ordering::SeqCst);
+            change.styleNew = overlay_ex_style(change.styleNew, ignore);
+            if !ignore {
+                input.taking(true);
+            }
+        }
+        WM_STYLECHANGED if wparam.0 as i32 == GWL_EXSTYLE.0 => {
+            let change = unsafe { &*(lparam.0 as *const STYLESTRUCT) };
+            input.taking(change.styleNew & CLICK_THROUGH != CLICK_THROUGH);
         }
         // Clicks on a companion never activate the overlay.
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_NCDESTROY => unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(guard), SUBCLASS_ID);
-            drop(Arc::from_raw(ignore));
+            input.taking(false);
+            drop(Arc::from_raw(data as *const Input));
         },
         _ => {}
     }
@@ -126,11 +136,11 @@ pub fn raise_quietly(window: &WebviewWindow, behind: Option<u64>) {
 /// Must run on the window's thread (the main thread), before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     let hwnd = HWND(window.hwnd()?.0);
-    let native = Native { hwnd: hwnd.0 as isize, ignore: Arc::new(AtomicBool::new(true)), shown: Arc::new(AtomicBool::new(true)) };
+    let native = Native { hwnd: hwnd.0 as isize, input: Input::new(hwnd.0 as isize), shown: Arc::new(AtomicBool::new(true)) };
     unsafe {
-        let data = Arc::into_raw(Arc::clone(&native.ignore)) as usize;
+        let data = Arc::into_raw(Arc::clone(&native.input)) as usize;
         if !SetWindowSubclass(hwnd, Some(guard), SUBCLASS_ID, data).as_bool() {
-            drop(Arc::from_raw(data as *const AtomicBool));
+            drop(Arc::from_raw(data as *const Input));
             return Err(io_error("could not subclass the overlay window"));
         }
     }
@@ -242,14 +252,16 @@ fn place(hwnd: HWND, bounds: Rect) {
 
 /// Records whether the overlay should ignore the mouse (cheap; call under the state lock).
 pub fn want_click_through(native: &Native, ignore: bool) {
-    native.ignore.store(ignore, Ordering::SeqCst);
+    native.input.ignore.store(ignore, Ordering::SeqCst);
 }
 
 /// Makes the window's style match the latest wish. Waits for the UI thread, which handles the
 /// style change messages.
 pub fn sync_click_through(native: &Native) {
-    let ignore = native.ignore.load(Ordering::SeqCst);
-    let hwnd = native.hwnd();
+    set_style(native.hwnd(), native.input.ignore.load(Ordering::SeqCst));
+}
+
+fn set_style(hwnd: HWND, ignore: bool) {
     unsafe {
         let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let wanted = overlay_ex_style(current, ignore);
@@ -261,6 +273,41 @@ pub fn sync_click_through(native: &Native) {
             let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
     }
+}
+
+/// Sent window messages are dispatched even in a dialog, menu or move/size loop. The
+/// asking thread owns no window and shares no input queue, so the timeout bounds this call.
+pub(super) fn ask_main(id: isize, answer: Arc<AtomicBool>) {
+    use ::windows::Win32::UI::WindowsAndMessaging::{SendMessageTimeoutW, SMTO_BLOCK, WM_NULL};
+    // SAFETY: WM_NULL has no payload, and the window may disappear during the call.
+    let ok = unsafe { SendMessageTimeoutW(HWND(id as *mut _), WM_NULL, WPARAM(0), LPARAM(0), SMTO_BLOCK, 100, None).0 != 0 };
+    if ok {
+        answer.store(true, Ordering::SeqCst);
+    }
+}
+
+pub(super) fn debugging() -> bool {
+    unsafe { ::windows::Win32::System::Diagnostics::Debug::IsDebuggerPresent().as_bool() }
+}
+
+pub(super) fn release_mouse(id: isize, ignore: Arc<AtomicBool>) {
+    use ::windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let hwnd = HWND(id as *mut _);
+    let mut pid = 0;
+    // SAFETY: check the owner again in case this monitor was unplugged in the meantime.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    if pid == std::process::id() && super::watch::needs_release(&ignore) {
+        set_style(hwnd, true);
+    }
+}
+
+pub(super) fn end_process() -> ! {
+    use ::windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+    // No shutdown hooks: one of their locks may be the reason the UI thread stopped.
+    unsafe {
+        let _ = TerminateProcess(GetCurrentProcess(), 70);
+    }
+    std::process::abort()
 }
 
 /// Records whether the window should be shown; true when that changed (then call `show`).

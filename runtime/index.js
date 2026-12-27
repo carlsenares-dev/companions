@@ -782,10 +782,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
-      for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
+      let drawn = draw(now);
+      for (let left = cast.length + props.size + 2; !drawn && left > 0; left--) {
+        canvas.width = 0; resizeCanvas(); drawn = draw(now);
+      }
       letUp();
-      emit('drawn', now);
-      emit('hitRegions', hitRegions());
+      // A lost context can accept all the drawing calls without painting a single pixel.
+      const picture = drawn && !env.ctx.isContextLost?.();
+      if (picture) emit('drawn', now);
+      emit('hitRegions', picture ? hitRegions() : []);
       emit('frame', now);
       frameAt = now;
     }
@@ -948,12 +953,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Who takes a press, asked in the reverse of the order they're drawn in: the things in front, the companions, the
     // other things. Answers with the companion's id or { thing: id }: only a companion can go to another screen. With `over`
     // the press is used up and nothing is in the hand (things.js).
-    function press(pointerId, pt, button) {
+    function press(pointerId, pt, button = 0) {
       if (gesture.busy()) return false;                        // one at a time: nobody is asked
       const inFront = things.press(pointerId, pt, true, button);
       if (inFront) return inFront;
       const me = hit(pt);
-      if (me) { pickUp(me, pointerId, pt); return me.design.id; }
+      if (me) {
+        if (button !== 0) return false;
+        pickUp(me, pointerId, pt);
+        return me.design.id;
+      }
       return things.press(pointerId, pt, false, button) ?? false;
     }
     function inputEvent(e) {

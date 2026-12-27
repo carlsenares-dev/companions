@@ -226,11 +226,12 @@ impl AppsControl {
         }
     }
 
-    /// Sets the pace; true when it changed.
+    /// Wake on a change, including when the finder is waiting out a pause.
     pub fn set_pace(&self, pace: AppsPace) -> bool {
-        let mut c = self.state();
-        let changed = c.pace != pace;
-        c.pace = pace;
+        let changed = std::mem::replace(&mut self.state().pace, pace) != pace;
+        if changed {
+            self.wake();
+        }
         changed
     }
 

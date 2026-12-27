@@ -173,6 +173,19 @@ const putOnScreen = (id, on) => closing.track(nameOf(id), (async () => {
 // ---------- what the window has to say ----------
 const notices = new Map();                 // what it's about -> { text(), stays: until it's over, not until it's closed }
 if (config.savesSettings === false) notices.set('saving', { text: () => t('notSaving') });
+let write = config.settingsWrite ?? { rev: 0, failed: false };
+function written(status) {
+  if (status.rev <= write.rev) return;
+  write = status;
+  if (!write.failed) notices.delete('list');
+  panel.refresh();
+}
+function menuNotices() {
+  const rows = [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) }));
+  const warning = t('closing.setting');
+  if (write.failed && !notices.get('closing')?.text().includes(warning)) rows.push({ text: warning, close: null });
+  return rows;
+}
 const pausedNotice = on => (on ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
 if (config.paused) notices.set('paused', pausedNotice(true));
 function say(about, notice) {
@@ -343,7 +356,7 @@ const settings = menuRows({ text: t, language, store, dock: config.dock, places:
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections, everyone, opens, settings,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
-  notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
+  notices: menuNotices });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, panel, everyone, opens, settings, made, drafts, skins: skins.calls, animations: animations.calls };
 
@@ -356,14 +369,28 @@ function isSettingUnderWay() {
   for (const id of choices.saving()) { const at = keys.indexOf(`companion.${id}`); if (at >= 0) keys.splice(at, 1); }
   return keys.length > 0 || startBusy;
 }
-// The window is about to close, or the app to quit (closing.js): everything changed here reaches the app first. Drawings are sent right
-// away, also what the app has refused before.
+// Check the disk after the last request. While the window stays open the writer
+// retries on its own schedule, even if the page checks much more often.
+let checking = 0, unanswered = false;
+async function settled({ closing }) {
+  await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), ...queues.values()]);
+  if (config.savesSettings === false || (!closing && !unanswered)) return;
+  checking++;
+  try {
+    written(await invoke('settings_flush'));
+    unanswered = false;
+  } catch (error) {
+    unanswered = true;
+    report(error);
+  } finally { checking--; }
+}
+// Drawings are sent right away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
-  settled: () => Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), ...queues.values()]),
-  notSaved: () => [...(store.refused().length ? [{ why: t('closing.setting') }] : []),
+  settled,
+  notSaved: () => [...(store.refused().length || write.failed || unanswered ? [{ why: t('closing.setting') }] : []),
     ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(),
-    ...(isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
+    ...(checking || isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
 
@@ -396,7 +423,8 @@ onEvent = event => {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
+    } else if (event.type === 'settingsWrite') written(event);
+    else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); }
     else if (event.type === 'fineScreen') screensChanged(event.on);

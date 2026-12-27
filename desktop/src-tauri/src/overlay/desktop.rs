@@ -86,8 +86,9 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
             crate::macos::accessibility::notice(&on_change);
             crate::macos::desktop_pictures::notice(&on_change);
         }
-        on_change.state::<crate::places::Places>().saw(&on_change, snapshot);
-        on_change.state::<Overlays>().snapshot(&on_change, snapshot.clone());
+        let overlays = on_change.state::<Overlays>();
+        overlays.snapshot(&on_change, snapshot.clone());
+        on_change.state::<crate::places::Places>().saw(&on_change, snapshot, overlays.shared.apps.pace());
     });
     let on_event = app.clone();
     let session = system::watch_session(move |event| on_event.state::<Overlays>().session(&on_event, event));
@@ -153,6 +154,7 @@ fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
 /// gone or moved or changed scale are closed, new ones open, and companions whose monitor is gone
 /// appear on the primary. Runs on the main thread (window creation and the Win32 subclass need it).
 fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
+    let mut retiring = Vec::new();
     let (close, open, shows, fine) = {
         let mut st = shared.lock();
         st.rebuild = false;
@@ -176,6 +178,8 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
                     // (What another thread still wants to show doesn't bring it back while it goes.)
                     if let Some(native) = &o.native {
                         platform::want_shown(native, false);
+                        platform::want_click_through(native, true);
+                        retiring.push(native.clone());
                     }
                     // (It is one of `closing`.)
                 }
@@ -214,6 +218,8 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
         (closing, open, shows, any_fine(HALVES_CANVAS, &st.monitors))
     };
+    // Keep the watch on the old windows until they let go, even when taking one down stalls.
+    apply(retiring);
     for (label, held) in close {
         let Some(window) = app.get_webview_window(&label) else { continue };
         if held {
@@ -794,8 +800,7 @@ mod tests {
         // Points both ways: the cursor in page pixels, hit regions back to the desktop.
         assert_eq!(o.to_page(810, 310), (810.0, 310.0));
         let r = o.to_physical(&Region { id: "c".into(), x: 100.0, y: 200.0, width: 30.0, height: 40.0, exact: false }).unwrap();
-        // The 2 logical pixels of margin are 2.5 device pixels, rounded outwards.
-        assert_eq!(r, Rect::new(97, 197, 133, 243));
+        assert_eq!(r, Rect::new(100, 200, 130, 240));
         // Without device pixels, all of it stays logical.
         o.device_pixels = false;
         assert_eq!((o.unit(), o.pixel_scale()), (1.25, 1.0));
@@ -816,16 +821,37 @@ mod tests {
             let boxes = regions.iter().filter_map(|r| o.to_physical(r)).collect();
             o.lease.begin(1);
             assert!(o.lease.renew((1, 0, 1), boxes, Instant::now()) && o.lease.boxes().len() == 4);
-            let (unit, room) = (o.unit(), super::super::MARGIN * o.pixel_scale());
+            let unit = o.unit();
             let over = |x: f64, y: f64| o.over(Pointer { x: (x * unit).round() as i32, y: (y * unit).round() as i32, buttons: 0 });
             for r in &regions {
                 assert!(over(r.x + 1.0, r.y + 1.0) && over(r.x + r.width - 1.0, r.y + r.height - 1.0), "{} at {}", r.id, r.x);
             }
             assert!(over(115.0, 240.0), "where two parts meet");
             assert!(!over(145.0, 220.0) && !over(145.0, 260.0) && !over(175.0, 260.0) && !over(300.0, 220.0), "in the holes");
-            // Around each part there is the margin, rounded to whole pixels, and no more.
-            assert!(over(130.0 + room - 1.0, 220.0) && over(160.0 - room + 1.0, 220.0));
-            assert!(!over(130.0 + room + 2.0, 220.0) && !over(160.0 - room - 2.0, 220.0));
+            assert!(!over(98.0, 220.0) && !over(131.0, 220.0) && !over(159.0, 220.0));
+        }
+    }
+
+    #[test]
+    fn resting_parts_meet_without_a_gap_or_an_extra_strip_at_fractional_scale() {
+        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
+        for device_pixels in [true, false] {
+            o.device_pixels = device_pixels;
+            let mut parts = Vec::new();
+            for x in [101.0, 111.0] {
+                for y in [201.0, 211.0] {
+                    let r = Region { id: "bit".into(), x, y, width: 10.0, height: 10.0, exact: false };
+                    parts.push(o.to_physical(&r).unwrap());
+                }
+            }
+            // All four sides and both joins, including 111 * 1.25 = 138.75.
+            for x in 96..156 {
+                for y in 196..282 {
+                    let (px, py) = o.to_page(x, y);
+                    let inside = (101.0..121.0).contains(&px) && (201.0..221.0).contains(&py);
+                    assert_eq!(parts.iter().filter(|r| r.contains_point(x, y)).count(), usize::from(inside), "{px}, {py}");
+                }
+            }
         }
     }
 
@@ -868,12 +894,13 @@ mod tests {
         let part = |x: f64, width: f64, exact: bool| Region { id: "ball".into(), x, y: 100.0, width, height: 20.0, exact };
         o.device_pixels = true;
         assert_eq!(o.to_physical(&part(100.0, 30.0, true)), Some(Rect::new(100, 100, 130, 120)));
-        assert_eq!(o.to_physical(&part(100.0, 30.0, false)), Some(Rect::new(97, 97, 133, 123)));
+        assert_eq!(o.to_physical(&part(100.0, 30.0, false)), Some(Rect::new(100, 100, 130, 120)));
         assert_eq!(o.to_physical(&part(1910.0, 30.0, true)), Some(Rect::new(1910, 100, 1920, 120)), "cut off where the overlay ends");
         assert_eq!(o.to_physical(&part(100.2, 0.6, true)), None);
         // In logical pixels at 125 %: 101 to 131 are 126.25 to 163.75.
         o.device_pixels = false;
         assert_eq!(o.to_physical(&part(101.0, 30.0, true)), Some(Rect::new(127, 125, 163, 150)));
+        assert_eq!(o.to_physical(&part(101.0, 30.0, false)), Some(Rect::new(127, 125, 164, 150)));
     }
 
     #[test]
@@ -898,8 +925,8 @@ mod tests {
         assert_eq!(laptop.to_page(-1820, 170), (100.0, 50.0));
         // A region a page reports comes back to the desktop where that page drew it.
         let region = Region { id: "c".into(), x: 100.0, y: 50.0, width: 60.0, height: 40.0, exact: false };
-        assert_eq!(main.to_physical(&region), Some(Rect::new(98, 48, 162, 92)));
-        assert_eq!(laptop.to_physical(&region), Some(Rect::new(-1823, 167, -1757, 213)));
+        assert_eq!(main.to_physical(&region), Some(Rect::new(100, 50, 160, 90)));
+        assert_eq!(laptop.to_physical(&region), Some(Rect::new(-1820, 170, -1760, 210)));
         // The cursor dragging a companion across the shared edge: just right of it on the main
         // monitor, just left of it on the laptop, each in its own page's pixels.
         assert_eq!(main.to_page(2, 600), (2.0, 600.0));

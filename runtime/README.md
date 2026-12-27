@@ -298,7 +298,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   thing's (Things that can be grabbed, below): its parts are what it takes clicks on, to the pixel's fraction, and
   a host that rounds them rounds inwards. So it does with a part that has `exact: true` itself, beside a window that covers the rest
   of a companion (World provider, below). The list comes with each frame, and at once when a thing's boxes go
-  between two, also while paused. `draw` comes in each frame
+  between two, also while paused. Only a successful drawing emits `drawn` just before the list.
+  If all attempts fail or the stage reports a lost context, the frame gives an empty list. `draw` comes in each frame
   when everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
@@ -938,7 +939,7 @@ pointer left this page or screen: none here until it moves again). A host that k
 input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). One to where the pointer is already
 (less than a pixel away, and no button changed) may come at any time: the pointer rests on, and that is no input. A `down` can say which `button` it is, as the browser counts them (0: the
-left one, or a touch); only a thing that gives way (below) treats another one differently. A
+left one, or a touch, also assumed when omitted). Companions ignore other buttons. A thing that gives way (below) steps aside for them. A
 `down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below; with `over: true` the press is
 used up and nothing is in the hand), else false; a
 browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a

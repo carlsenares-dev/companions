@@ -42,8 +42,9 @@ use crate::panel::Panel;
 /// The file format this app writes and reads.
 pub const VERSION: u64 = 1;
 pub const FILE: &str = "settings.json";
+#[cfg(test)]
 const TEMPORARY: &str = "settings.json.tmp";
-const CORRUPT: &str = "settings.corrupt.json";
+const MAX_CORRUPT: usize = 5;
 
 /// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's settings are a few
 /// hundred bytes and have two keys, and there is room for every companion there is, all that somebody may make, and five
@@ -201,22 +202,41 @@ fn serialize(values: &BTreeMap<String, String>, extra: &Map<String, Value>) -> S
     text
 }
 
-/// Writes the file `name` in `dir` whole into the file `temporary` next to it, then replaces it with
-/// that (one rename, which Windows and macOS do atomically on one volume). `temporary` is always a new
-/// file: one a crash left there goes first, and what a link in its place points to is never written to.
-pub(crate) fn write_atomic(dir: &Path, temporary: &str, name: &str, text: &str) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
-    let temporary = dir.join(temporary);
-    {
-        match fs::remove_file(&temporary) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-        let mut file = fs::File::options().write(true).create_new(true).open(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
+/// Each writer claims a new sibling. Even two writers in the same process
+/// cannot claim the same name, and a leftover from a crash keeps its name.
+fn temporary_files(dir: &Path) -> impl Iterator<Item = PathBuf> + '_ {
+    (1..=100).map(move |n| dir.join(format!(".companions-{}-{n}.tmp", std::process::id())))
+}
+
+pub(crate) fn replace_with(dir: &Path, place: &Path, text: &str, sync: impl FnOnce(&fs::File) -> io::Result<()>) -> io::Result<()> {
+    for path in temporary_files(dir) {
+        let mut file = match fs::File::options().write(true).create_new(true).open(&path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            opened => opened?,
+        };
+        let written = file.write_all(text.as_bytes()).and_then(|()| sync(&file));
+        drop(file);
+        return written.and_then(|()| fs::rename(&path, place)).inspect_err(|_| {
+            let _ = fs::remove_file(&path);
+        });
     }
-    fs::rename(&temporary, dir.join(name))
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+pub(crate) fn write_atomic(dir: &Path, name: &str, text: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    replace_with(dir, &dir.join(name), text, fs::File::sync_all)
+}
+
+#[cfg(test)]
+pub(crate) fn block_writes(dir: &Path, block: bool) {
+    for path in temporary_files(dir) {
+        if block {
+            fs::File::create_new(path).unwrap();
+        } else {
+            fs::remove_file(path).unwrap();
+        }
+    }
 }
 
 /// What loading found.
@@ -252,7 +272,7 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
         }
         Err(e) => {
             // One that may be readable again stays where the next start looks for it.
-            let aside = if e.kind() == io::ErrorKind::InvalidData { keep_aside(dir, CORRUPT) } else { None };
+            let aside = if e.kind() == io::ErrorKind::InvalidData { keep_aside(dir) } else { None };
             loaded.left_alone = aside.is_none();
             loaded.notes.push(json!({ "kind": "settings", "problem": "unreadable", "error": e.to_string(), "kept_as": aside, "saving": !loaded.left_alone }));
             return loaded;
@@ -267,7 +287,7 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
             loaded.extra = extra;
         }
         Parsed::Corrupt(why) => {
-            let aside = keep_aside(dir, CORRUPT);
+            let aside = keep_aside(dir);
             loaded.left_alone = aside.is_none();
             loaded.notes.push(json!({ "kind": "settings", "problem": "corrupt", "error": why, "kept_as": aside, "saving": !loaded.left_alone }));
         }
@@ -313,12 +333,8 @@ pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<String> {
     Ok(text)
 }
 
-/// Moves settings.json out of the way under `name` (replacing an older copy); returns that name,
-/// or None when it couldn't (then it is left alone).
-fn keep_aside(dir: &Path, name: &str) -> Option<String> {
-    let (from, to) = (dir.join(FILE), dir.join(name));
-    let moved = fs::rename(&from, &to).or_else(|_| fs::copy(&from, &to).map(|_| ()));
-    moved.ok().map(|_| name.to_string())
+fn keep_aside(dir: &Path) -> Option<String> {
+    crate::kept::keep_damaged(dir, FILE, MAX_CORRUPT, |n| crate::kept::numbered("settings.corrupt", n))
 }
 
 // ---------- the store ----------
@@ -347,10 +363,18 @@ impl Pending {
 
 pub(crate) type Log = Arc<dyn Fn(Value) + Send + Sync>;
 
+/// A flush answer and a writer event can reach the page in either order.
+#[derive(Clone, Copy, Default, serde::Serialize)]
+pub struct WriteStatus {
+    rev: u64,
+    pub failed: bool,
+}
+
 struct State {
     values: BTreeMap<String, String>,
     extra: Map<String, Value>,
     pending: Pending,
+    status: WriteStatus,
     stop: bool,
 }
 
@@ -363,6 +387,7 @@ struct Inner {
     wake: Condvar,
     /// One save at a time (the writer thread and `flush`), so an older copy never lands last.
     saving: Mutex<()>,
+    panel: Panel,
     log: Log,
 }
 
@@ -387,12 +412,27 @@ impl Inner {
             st.pending = Pending::default();
             serialize(&st.values, &st.extra)
         };
-        let written = write_atomic(&self.dir, TEMPORARY, FILE, &text);
-        if let Err(e) = &written {
-            let now = Instant::now();
+        let written = write_atomic(&self.dir, FILE, &text);
+        let changed = {
             let mut st = self.lock();
-            st.pending.touch(now);
-            st.pending.retry_at = Some(now + self.timing.retry);
+            if written.is_err() {
+                let now = Instant::now();
+                st.pending.touch(now);
+                st.pending.retry_at = Some(now + self.timing.retry);
+                // A flush may have taken the pending work just as the writer went to sleep.
+                self.wake.notify_all();
+            }
+            if st.status.failed != written.is_err() {
+                st.status = WriteStatus { rev: st.status.rev + 1, failed: written.is_err() };
+                Some(st.status)
+            } else {
+                None
+            }
+        };
+        if let Some(status) = changed {
+            self.panel.settings_write(status);
+        }
+        if let Err(e) = &written {
             (self.log)(json!({ "kind": "settings", "problem": "save failed", "error": e.to_string() }));
         }
         written
@@ -412,13 +452,18 @@ pub struct Opened {
 }
 
 impl Settings {
-    /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
+    #[cfg(test)]
     pub fn open(dir: &Path, timing: Timing, log: Log) -> Opened {
+        Self::open_with_panel(dir, timing, log, Panel::default())
+    }
+
+    /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
+    pub fn open_with_panel(dir: &Path, timing: Timing, log: Log, panel: Panel) -> Opened {
         let loaded = load(dir);
         for note in loaded.notes {
             log(note);
         }
-        let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), stop: false };
+        let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), status: WriteStatus::default(), stop: false };
         let inner = Arc::new(Inner {
             dir: dir.to_path_buf(),
             timing,
@@ -426,6 +471,7 @@ impl Settings {
             state: Mutex::new(state),
             wake: Condvar::new(),
             saving: Mutex::new(()),
+            panel,
             log,
         });
         let writing = Arc::clone(&inner);
@@ -439,6 +485,10 @@ impl Settings {
     /// Whether what changes is saved in this run (`Loaded::left_alone`).
     pub fn saves(&self) -> bool {
         !self.inner.left_alone
+    }
+
+    pub fn write_status(&self) -> WriteStatus {
+        self.inner.lock().status
     }
 
     /// An automatic update can wait for another quiet moment. During the write the pending
@@ -756,6 +806,20 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_write_cleans_only_its_own_file_while_another_save_is_under_way() {
+        let dir = Folder::new("two-writers");
+        dir.write(FILE, "previous");
+        let result = replace_with(&dir.0, &dir.file(FILE), "first", |_| {
+            write_atomic(&dir.0, "other.json", "second")?;
+            Err(io::ErrorKind::StorageFull.into())
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
+        assert_eq!(dir.read(FILE).as_deref(), Some("previous"));
+        assert_eq!(dir.read("other.json").as_deref(), Some("second"));
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
+    }
+
+    #[test]
     fn the_file_is_replaced_whole() {
         let dir = Folder::new("atomic");
         let s = open(&dir).settings;
@@ -764,22 +828,22 @@ mod tests {
         assert_eq!(dir.read(TEMPORARY), None, "no temporary file is left behind");
 
         // A crash between writing the temporary file and replacing: the old file is intact and the
-        // leftover is ignored, then overwritten by the next save.
+        // leftover is ignored, even by the next save.
         dir.write(TEMPORARY, "{ half a fi");
         let s = open(&dir).settings;
         assert_eq!(s.get("activity").as_deref(), Some("calm"));
         s.set("activity", "lively").unwrap();
         s.flush().unwrap();
         assert_eq!(saved_values(&dir)["activity"], json!("lively"));
-        assert_eq!(dir.read(TEMPORARY), None);
+        assert_eq!(dir.read(TEMPORARY).as_deref(), Some("{ half a fi"));
 
-        // The temporary file can't be written (a folder is in its way): the save fails, the old
+        // All temporary names are taken: the save fails, the old
         // file stays as it was, and the change is saved once that is fixed.
-        fs::create_dir(dir.file(TEMPORARY)).unwrap();
+        block_writes(&dir.0, true);
         s.set("activity", "sleepy").unwrap();
         assert!(s.flush().is_err());
         assert_eq!(saved_values(&dir)["activity"], json!("lively"));
-        fs::remove_dir(dir.file(TEMPORARY)).unwrap();
+        block_writes(&dir.0, false);
         s.flush().unwrap();
         assert_eq!(saved_values(&dir)["activity"], json!("sleepy"));
     }
@@ -789,13 +853,50 @@ mod tests {
         let dir = Folder::new("retry");
         let (log, lines) = recording();
         let timing = Timing { quiet: Duration::from_millis(20), at_most: Duration::from_millis(100), retry: Duration::from_millis(150) };
-        let s = Settings::open(&dir.0, timing, log).settings;
-        fs::create_dir(dir.file(TEMPORARY)).unwrap();
-        s.set("activity", "calm").unwrap();
+        let panel = Panel::default();
+        let heard = panel.listen();
+        let s = Settings::open_with_panel(&dir.0, timing, log, panel).settings;
+        fs::create_dir(dir.file(FILE)).unwrap();
+        assert!(s.set_from_page("activity", "calm").unwrap());
         assert!(wait_for(|| !lines.lock().unwrap().is_empty(), Duration::from_secs(2)));
         assert_eq!(lines.lock().unwrap()[0]["problem"], json!("save failed"));
-        fs::remove_dir(dir.file(TEMPORARY)).unwrap();
-        assert!(wait_for(|| dir.read(FILE).is_some(), Duration::from_secs(2)), "saved on the retry");
+        let failure = json!({ "type": "settingsWrite", "rev": 1, "failed": true });
+        assert_eq!(*heard.lock().unwrap(), [failure.clone()]);
+        assert!(s.set_from_page("activity", "still").unwrap());
+        assert!(s.flush().is_err());
+        assert!(s.write_status().failed, "the failed close still leaves a warning for the next window");
+        fs::remove_dir(dir.file(FILE)).unwrap();
+        assert!(wait_for(|| heard.lock().unwrap().len() >= 2, Duration::from_secs(2)));
+        assert_eq!(*heard.lock().unwrap(), [failure, json!({ "type": "settingsWrite", "rev": 2, "failed": false })]);
+        assert!(!s.write_status().failed);
+        s.close();
+        let again = open(&dir).settings;
+        assert_eq!(again.get("activity").as_deref(), Some("still"));
+        again.close();
+    }
+
+    const CORRUPT: &str = "settings.corrupt.json";
+
+    #[test]
+    fn successive_damaged_files_keep_their_own_bytes_even_when_all_names_are_taken() {
+        let dir = Folder::new("successive");
+        let names = [CORRUPT, "settings.corrupt-2.json", "settings.corrupt-3.json", "settings.corrupt-4.json", "settings.corrupt-5.json"];
+        let damaged = |n: usize| if n < 2 { format!("{{\"version\":{n},").into_bytes() } else { vec![0xff, n as u8] };
+        for n in 0..=names.len() {
+            fs::write(dir.file(FILE), damaged(n)).unwrap();
+            let s = open(&dir).settings;
+            s.set("activity", "calm").unwrap();
+            assert_eq!(s.flush().is_ok(), n < names.len());
+            s.close();
+            for (i, name) in names.iter().enumerate().take(n + 1) {
+                assert_eq!(fs::read(dir.file(name)).unwrap(), damaged(i));
+            }
+        }
+        assert_eq!(fs::read(dir.file(FILE)).unwrap(), damaged(5));
+        fs::remove_file(dir.file(names[2])).unwrap();
+        let s = open(&dir).settings;
+        assert!(s.saves());
+        assert_eq!(fs::read(dir.file(names[2])).unwrap(), damaged(5));
         s.close();
     }
 
@@ -914,8 +1015,9 @@ mod tests {
         let dir = Folder::new("damaged-stays");
         let text = "{ half a fi";
         dir.write(FILE, text);
-        fs::create_dir(dir.file(CORRUPT)).unwrap();
-        fs::write(dir.file(CORRUPT).join("in the way"), "").unwrap();
+        for n in 1..=MAX_CORRUPT {
+            fs::create_dir(dir.file(&crate::kept::numbered("settings.corrupt", n))).unwrap();
+        }
         let s = open(&dir).settings;
         s.set("activity", "calm").unwrap();
         assert!(s.flush().is_err());

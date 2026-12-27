@@ -324,7 +324,7 @@ impl Made {
 
     /// Moves the file of `id` to `made/deleted/` (`Store::delete`).
     pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
-        self.store.delete(id, Some(on), false, as_told(tell))
+        self.store.delete(id, Some(on), as_told(tell))
     }
 
     /// Brings a deleted file back, the one that `which` names, or without it the one that was deleted last
@@ -362,7 +362,7 @@ impl Made {
 fn announce(parts: &Parts<'_>, change: Change<'_>) {
     match change {
         Change::Saved { id, rev, text, shown } => {
-            if !parts.is_companion(id) && parts.overlays.cast().iter().any(|on_screen| on_screen == id) {
+            if !parts.is_companion(id) && parts.overlays.is_chosen(id) {
                 let _ = panel::put_on_screen(parts, id, false, None);
             }
             if let Some(shown) = shown {
@@ -476,7 +476,8 @@ pub async fn made_deleted(window: WebviewWindow) -> Result<Deleted, Refused> {
 mod tests {
     use super::*;
     use crate::cast::SAVED_KEY;
-    use crate::kept::{is_free, Id, TEMPORARY};
+    use crate::kept::{is_free, Id};
+    use crate::settings::block_writes;
     use crate::overlay::Overlays;
     use crate::panel::Panel;
     use crate::settings::testing::Locked;
@@ -523,6 +524,9 @@ mod tests {
         fn settings(&self) -> Settings {
             let never = Duration::from_secs(3600);
             Settings::open(&self.0, Timing { quiet: never, at_most: never, retry: never }, Arc::new(|_| {})).settings
+        }
+        fn has_temporary(&self, dir: &str) -> bool {
+            fs::read_dir(self.at(dir)).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|ext| ext == "tmp"))
         }
         /// A path in `made/`.
         fn at(&self, name: &str) -> PathBuf {
@@ -646,7 +650,7 @@ mod tests {
         let whole = text(r#"{ "name": "Ü", "z": 1.10, "a": [1e2] }"#, "me");
         assert_eq!(save(&made, A, &whole), Ok(()));
         assert_eq!(config.read(&file(A)).as_deref(), Some(whole.as_str()), "in place when the answer comes");
-        assert!(!config.at(TEMPORARY).exists());
+        assert!(!config.has_temporary(""));
         for made in [made, config.open()] {
             assert!(made.has(A) && !made.has(B));
             assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &whole)] });
@@ -1132,7 +1136,7 @@ mod tests {
                 None => fs::remove_file(config.at(&file(A))).unwrap(),
             }
             assert_eq!(delete(&made, A), Ok(()));
-            assert!(!made.has(A) && is_free(&config.at(&file(A))) && is_free(&config.at(&format!("{DELETED}/{TEMPORARY}"))));
+            assert!(!made.has(A) && is_free(&config.at(&file(A))) && !config.has_temporary(DELETED));
             let written = gone(&config, A);
             assert_eq!(config.read(&written), Some(whole.clone()));
             assert!(fs::metadata(config.at(&written)).unwrap().modified().unwrap() > SystemTime::now() - DAY, "its days count from now");
@@ -1226,9 +1230,7 @@ mod tests {
         super::delete(&parts, A, made.now(A).rev).unwrap();
         assert_eq!(settings.get(SAVED_KEY).as_deref(), Some(r#"["bit"]"#));
 
-        // The settings can't be written: something is where their temporary file goes.
-        let in_the_way = config.0.join("settings.json.tmp");
-        fs::create_dir(&in_the_way).unwrap();
+        block_writes(&config.0, true);
         let refused = super::restore(&parts, A, made.now(A).rev).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
         assert!(refused.message.contains("is back and on screen, but who is on screen could not be saved"), "{}", refused.message);
@@ -1246,7 +1248,7 @@ mod tests {
         super::restore(&parts, B, made.now(B).rev).unwrap();
 
         // And the list is right as soon as it can be saved.
-        fs::remove_dir(&in_the_way).unwrap();
+        block_writes(&config.0, false);
         settings.flush().unwrap();
         assert_eq!(config.settings().get(SAVED_KEY), Some(format!(r#"["{A}","bit"]"#)));
     }
@@ -1289,12 +1291,12 @@ mod tests {
         let config = Config::new("no-temporary");
         let made = config.open();
         save(&made, A, &text("{}", "1")).unwrap();
-        fs::create_dir(config.at(TEMPORARY)).unwrap();
+        block_writes(&config.at(""), true);
         let refused = made.save(A, &text("{}", "2"), 1, |_| panic!("nothing was saved")).unwrap_err();
         assert_eq!((refused.code, refused.now), (Code::WriteFailed, Some(Now::Companion(kept(A, 1, Some(&text("{}", "1")))))));
         assert_eq!(config.read(&file(A)), Some(text("{}", "1")));
         assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &text("{}", "1"))] });
-        fs::remove_dir(config.at(TEMPORARY)).unwrap();
+        block_writes(&config.at(""), false);
         assert_eq!(save(&made, A, &text("{}", "2")), Ok(()), "and works once it can");
 
         // No place for deleted ones: it isn't deleted.
@@ -1473,7 +1475,7 @@ mod tests {
                 }
                 let answered = format!("{} > {}", answer(&made, command), lies(&config));
                 assert_eq!(answered, *wanted, "{at_start}, then {since}: {command}");
-                assert!(!config.at(TEMPORARY).exists() && !config.at(&format!("{DELETED}/{TEMPORARY}")).exists());
+                assert!(!config.has_temporary("") && !config.has_temporary(DELETED));
                 // And the next start finds all of it, and changes nothing either.
                 drop(made);
                 let before = everything(&config);

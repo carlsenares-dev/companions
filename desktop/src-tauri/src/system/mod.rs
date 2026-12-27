@@ -167,6 +167,8 @@ mod covered;
 #[cfg(test)]
 mod f11;
 #[cfg(test)]
+mod windows_outside;
+#[cfg(test)]
 mod follow;
 pub mod installed;
 #[cfg(any(windows, test))]
@@ -290,9 +292,8 @@ pub struct Snapshot {
     /// The foreground window's id whatever it is (also a tool window, a menu or the taskbar),
     /// so every change of focus gives a new snapshot. The app keeps its overlays on top with it.
     pub active: Option<u64>,
-    /// Ids of monitors where something fills the whole screen (a video, a game, a slide show):
-    /// the focused window there, or on a monitor without the focus a full-screen window that is
-    /// still in front. A heuristic; the app pauses the companions on these monitors.
+    /// Monitors with a full-screen window (even behind small windows), or every monitor in
+    /// Windows presentation mode. The overlays follow the user's full-screen setting.
     pub fullscreen: Vec<String>,
     /// Places inside apps, on desktop icons and on taskbars (`WatchOptions::apps`), as
     /// `spots::choose` keeps them. Only spots on windows and taskbars of this snapshot.

@@ -26,7 +26,7 @@ pub(crate) async fn save_with_picker<Asked: Future<Output = Option<PathBuf>>>(
 use std::collections::BTreeMap;
 use std::fs;
 use std::future::Future;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -146,6 +146,10 @@ fn without_dots(path: &Path) -> PathBuf {
 /// Writes `text` to `place`: whole into a new file beside it, which then takes its place. Refused, what was there is still
 /// there, whole, and nothing of ours is left beside it.
 fn write_to(place: &Path, text: &str) -> Result<(), Refused> {
+    write_with(place, text, to_the_disk)
+}
+
+fn write_with(place: &Path, text: &str, sync: impl FnOnce(&fs::File) -> io::Result<()>) -> Result<(), Refused> {
     let (Some(folder), Some(name)) = (place.parent(), place.file_name()) else {
         return Err(refused(Code::BadPlace, "this is no place for a file"));
     };
@@ -157,39 +161,29 @@ fn write_to(place: &Path, text: &str) -> Result<(), Refused> {
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(not_written(folder, &e)),
         _ => {}
     }
-    let (beside, mut file) = new_file_in(folder).map_err(|e| not_written(folder, &e))?;
-    let written = file.write_all(text.as_bytes()).and_then(|()| to_the_disk(&file));
-    drop(file);
-    written.and_then(|()| fs::rename(&beside, place)).map_err(|e| {
-        let why = not_written(folder, &e);
-        let _ = fs::remove_file(&beside);
-        why
-    })
+    crate::settings::replace_with(folder, place, text, sync).map_err(|e| not_written(folder, &e))
 }
 
-/// A new file in `folder`, under a name nothing there has.
-fn new_file_in(folder: &Path) -> io::Result<(PathBuf, fs::File)> {
-    let mut n = 1;
-    loop {
-        let path = folder.join(format!(".companions-{}-{n}.tmp", std::process::id()));
-        match fs::File::options().write(true).create_new(true).open(&path) {
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 100 => n += 1,
-            opened => return opened.map(|file| (path, file)),
-        }
-    }
-}
-
-/// Waits until it is on the disk.
+#[cfg(not(target_os = "macos"))]
 fn to_the_disk(file: &fs::File) -> io::Result<()> {
-    let synced = file.sync_all();
-    // macOS: Rust asks for more than a network drive may know (F_FULLFSYNC). What every drive knows is enough there.
-    #[cfg(target_os = "macos")]
-    let synced = synced.or_else(|e| {
-        use std::os::fd::AsRawFd;
-        // SAFETY: the descriptor belongs to `file`, which is open.
-        if unsafe { libc::fsync(file.as_raw_fd()) } == 0 { Ok(()) } else { Err(e) }
-    });
-    synced
+    file.sync_all()
+}
+
+#[cfg(target_os = "macos")]
+fn to_the_disk(file: &fs::File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    let fd = file.as_raw_fd();
+    let result = |rc| if rc == -1 { Err(io::Error::last_os_error()) } else { Ok(()) };
+    // SAFETY: file owns the open descriptor throughout both calls. F_FULLFSYNC takes no argument.
+    unsafe { full_sync(result(libc::fcntl(fd, libc::F_FULLFSYNC)), || result(libc::fsync(fd))) }
+}
+
+#[cfg(target_os = "macos")]
+fn full_sync(full: io::Result<()>, ordinary: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+    match full {
+        Err(e) if matches!(e.raw_os_error(), Some(libc::ENOTSUP | libc::EOPNOTSUPP | libc::ENOSYS)) => ordinary(),
+        other => other,
+    }
 }
 
 /// Why nothing could be written in `folder`, in a code that a page has words for.
@@ -496,6 +490,26 @@ mod tests {
     }
 
     // ---------- the file ----------
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_an_unsupported_full_sync_allows_a_weaker_one() {
+        let folder = Folder::new("sync");
+        let place = folder.at("there.json");
+        fs::write(&place, "previous").unwrap();
+        for (error, expected) in [(libc::EIO, Code::WriteFailed), (libc::ENOSPC, Code::NoSpace)] {
+            let written = write_with(&place, PEBBLE, |_| full_sync(Err(io::Error::from_raw_os_error(error)), || Ok(())));
+            assert_eq!(code(written), Err(expected));
+            assert_eq!(folder.read("there.json").as_deref(), Some("previous"));
+            assert_eq!(folder.names(), ["there.json"]);
+        }
+        let unsupported = || Err(io::Error::from_raw_os_error(libc::ENOTSUP));
+        let written = write_with(&place, PEBBLE, |_| full_sync(unsupported(), || Err(io::ErrorKind::StorageFull.into())));
+        assert_eq!(code(written), Err(Code::NoSpace));
+        assert_eq!(folder.read("there.json").as_deref(), Some("previous"));
+        write_with(&place, PEBBLE, |_| full_sync(unsupported(), || Ok(()))).unwrap();
+        assert_eq!(folder.read("there.json").as_deref(), Some(PEBBLE));
+    }
 
     #[test]
     fn a_file_is_written_whole_and_nothing_is_left_beside_it() {

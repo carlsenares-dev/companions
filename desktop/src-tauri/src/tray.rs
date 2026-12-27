@@ -228,6 +228,9 @@ pub fn quit_now(app: &AppHandle) {
     let quitting = app.clone();
     let waiting = std::thread::Builder::new().name("companions-quitting".into()).spawn(move || {
         crate::save_all(&quitting);
+        if panel::warn_before_quit(&quitting) {
+            return;
+        }
         updater::ask_for_quit(&quitting);
         end(&quitting);
     });

@@ -26,7 +26,7 @@ use crate::look::Look;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
-use crate::settings::Settings;
+use crate::settings::{Settings, WriteStatus};
 use crate::system::Engine;
 use crate::updater::Real;
 use crate::updates::{Found, Updates};
@@ -59,6 +59,8 @@ const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x0a, 0x14, 0
 pub enum PanelEvent {
     /// Another page changed a setting.
     Stored { key: String, value: String },
+    /// The disk refused a write, or the next save worked.
+    SettingsWrite(WriteStatus),
     /// Who is on screen now.
     Cast(OnScreen),
     /// A made companion was saved, new or changed (`made::made_save`), or came back: its whole file.
@@ -144,6 +146,7 @@ pub struct PanelConfig {
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
     saves_settings: bool,
+    settings_write: WriteStatus,
     /// Everyone is hidden.
     paused: bool,
     start_with_windows: bool,
@@ -177,9 +180,9 @@ pub struct PanelConfig {
 }
 
 /// The settings page's channel while the window is open, and the companion to show once it is.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Panel {
-    state: Mutex<PanelState>,
+    state: std::sync::Arc<Mutex<PanelState>>,
 }
 
 #[derive(Default)]
@@ -209,6 +212,8 @@ struct PanelState {
 struct Quit {
     asked: Instant,
     by: Instant,
+    /// There was no page to check the settings write before Quit.
+    without_page: bool,
 }
 
 /// When the page had something to say, what was held for it, and whether everything was saved since (`all_saved`).
@@ -296,6 +301,10 @@ impl Panel {
         self.send(PanelEvent::Stored { key: key.to_string(), value: value.to_string() });
     }
 
+    pub fn settings_write(&self, status: WriteStatus) {
+        self.send(PanelEvent::SettingsWrite(status));
+    }
+
     pub fn autostart(&self, status: crate::autostart::Status) {
         self.send(PanelEvent::StartWithWindows { on: status.on, blocked: status.blocked });
     }
@@ -303,6 +312,10 @@ impl Panel {
     /// A companion stopped with an error on its overlay.
     pub fn failed(&self, who: Failed) {
         self.send(PanelEvent::Failed(who));
+    }
+
+    pub fn cast_changed(&self, now: OnScreen) {
+        self.send(PanelEvent::Cast(now));
     }
 
     /// Everyone was hidden, or shown again.
@@ -377,6 +390,7 @@ impl Panel {
                 return Close::Waiting;
             }
             quit.by = now;
+            quit.without_page = false;
             st.goes();
             return Close::Now;
         }
@@ -391,8 +405,23 @@ impl Panel {
             }
         }
         st.update = None;
-        st.quits = Some(Quit { asked: now, by: now + QUIT_WAIT });
+        st.quits = Some(Quit { asked: now, by: now + QUIT_WAIT, without_page: st.events.is_none() && !st.going });
         st.ask_page()
+    }
+
+    /// A tray Quit with no settings window discovered a write failure. Ask the
+    /// page as soon as it attaches, just once. A repeated Quit still gets through.
+    fn ask_after_failed_write(&self) -> Option<u64> {
+        let mut st = self.lock();
+        let quit = st.quits.as_mut()?;
+        if !quit.without_page {
+            return None;
+        }
+        quit.without_page = false;
+        st.going = false;
+        st.tickets += 1;
+        st.closing = Some(st.tickets);
+        Some(st.tickets)
     }
 
     /// How long whatever is still being written may take when the app ends (`save_all`): the rest of QUIT_WAIT,
@@ -734,6 +763,15 @@ pub fn quit_waits(app: &AppHandle) -> bool {
     waits(app, app.state::<Panel>().ask_to_quit(Instant::now()))
 }
 
+pub fn warn_before_quit(app: &AppHandle) -> bool {
+    if !app.state::<Settings>().write_status().failed {
+        return false;
+    }
+    let Some(ticket) = app.state::<Panel>().ask_after_failed_write() else { return false };
+    open(app);
+    waits(app, Close::Asked(ticket))
+}
+
 pub fn finish_for_update(app: &AppHandle) -> bool {
     app.state::<Panel>().finish_for_update(|ticket| go(app, ticket))
 }
@@ -882,6 +920,7 @@ pub async fn settings_attach(
             draft_problems: Vec::new(),
             failed: overlays.failures(),
             saves_settings: settings.saves(),
+            settings_write: settings.write_status(),
             paused: overlays.is_paused(),
             start_with_windows: start.on,
             start_blocked: start.blocked,
@@ -942,16 +981,16 @@ pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option
     let Parts { settings, overlays, panel, made, .. } = parts;
     let mut stored = Ok(false);
     let mut now = OnScreen::default();
-    overlays.set_on_screen(id, on, |companions| {
+    overlays.set_on_screen(id, on, |companions, unavailable| {
         let mut before = settings.get(crate::cast::SAVED_KEY);
         if let Some(place) = place {
             before = Some(crate::cast::saved_with(before.as_deref(), id, place));
         }
         let removed = (!on).then_some(id);
-        let list = crate::cast::saved_after(before.as_deref(), companions, removed, |x| parts.is_companion(x));
+        let list = crate::cast::saved_after(before.as_deref(), companions, removed, |x| parts.is_companion(x) && !unavailable.contains(x));
         stored = settings.set(crate::cast::SAVED_KEY, &list);
         now = OnScreen { rev: made.next_rev(), companions: companions.to_vec() };
-        panel.send(PanelEvent::Cast(now.clone()));
+        panel.cast_changed(now.clone());
     });
     let saved = stored.map_err(|e| e.to_string()).and_then(|_| settings.flush().map_err(|e| e.to_string()));
     match saved {
@@ -963,6 +1002,18 @@ pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option
 /// Where `id` is in the saved list of who is on screen, if it is in there.
 pub(crate) fn place_on_screen(parts: &Parts<'_>, id: &str) -> Option<usize> {
     crate::cast::place(parts.settings.get(crate::cast::SAVED_KEY).as_deref(), id)
+}
+
+/// Once the page has sent its last changes, wait for their write before it answers Closing.
+#[tauri::command]
+pub async fn settings_flush(window: WebviewWindow) -> Result<WriteStatus, String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = app.state::<Settings>();
+        let _ = settings.flush();
+        settings.write_status()
+    }).await.map_err(|e| e.to_string())
 }
 
 /// The page's answer to `Closing`: everything it had to send is in the app, and the window goes, or the app quits.
@@ -1286,6 +1337,27 @@ mod tests {
         assert_eq!(panel.lock().quits.unwrap().by, at(5000) + QUIT_WAIT);
         assert_eq!(panel.keeps(2, at(5100)), None);
         assert!(ends(&panel, 2));
+    }
+
+    #[test]
+    fn a_failed_write_on_quit_without_a_window_asks_the_new_page_once() {
+        let (panel, at) = (Panel::default(), clock());
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Now);
+        assert_eq!(panel.ask_after_failed_write(), Some(1));
+        let (send, receive) = mpsc::channel();
+        let events = Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(text) = body {
+                send.send(serde_json::from_str::<Value>(&text).unwrap()).unwrap();
+            }
+            Ok(())
+        });
+        assert!(panel.attached(events).is_some());
+        assert_eq!(receive.try_recv().unwrap(), json!({ "type": "closing", "ticket": 1, "wait": 1500 }));
+        assert_eq!(panel.keeps(1, at(500)), Some(Held::Quit));
+        assert_eq!(panel.ask_to_quit(at(2000)), Close::Asked(2));
+        assert_eq!(panel.keeps(2, at(2100)), None);
+        assert!(ends(&panel, 2));
+        assert_eq!(panel.ask_after_failed_write(), None);
     }
 
     #[test]

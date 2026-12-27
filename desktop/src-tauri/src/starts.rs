@@ -31,7 +31,6 @@ use serde::{Deserialize, Serialize};
 use crate::settings::{may_pass, patiently, read_bounded, write_atomic};
 
 pub const FILE: &str = "starts.json";
-const TEMPORARY: &str = "starts.json.tmp";
 /// The file is a few bytes; a bigger one isn't ours.
 const MAX_FILE: u64 = 4096;
 
@@ -110,7 +109,7 @@ fn read(dir: &Path) -> Option<Note> {
 
 fn write(dir: &Path, unfinished: u32, repairing: bool) -> io::Result<()> {
     let text = serde_json::to_string(&Note { unfinished, repairing }).map_err(io::Error::other)?;
-    write_atomic(dir, TEMPORARY, FILE, &text)
+    write_atomic(dir, FILE, &text)
 }
 
 #[cfg(test)]
@@ -209,12 +208,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_count_that_cant_be_written_is_a_normal_start_every_time() {
-        // A folder in the place of the temporary file: nothing can be written, whoever runs the test.
+        // All temporary names are taken: nothing can be written, whoever runs the test.
         let f = Folder::new("unwritable");
         f.crash();
         f.crash();
         assert_eq!(f.count(), Some(2));
-        std::fs::create_dir(f.0.join(TEMPORARY)).unwrap();
+        crate::settings::block_writes(&f.0, true);
         for _ in 0..3 {
             assert!(!Starts::begin(&f.0).needs_repair());
         }

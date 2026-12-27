@@ -69,7 +69,8 @@ apps switched off, a JSON list of program names in lower case), `desktop.apps.pa
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
 companions have been in, and apps that show web content once their window was in front, `{ "app",
 "name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
-What companions stand on). A damaged file is kept as `settings.corrupt.json` and the app starts
+What companions stand on). A damaged file is kept as `settings.corrupt.json` (then `settings.corrupt-2.json` through
+`settings.corrupt-5.json`, using the first free name) and the app starts
 from the defaults. A file with a higher `version` or too large to read stays in place, even when
 opening an older copy that starts the one in Applications. The older app uses defaults and loses
 any settings changed in it on exit. The settings window warns that changes can't be saved.
@@ -127,12 +128,9 @@ Known limits of what is kept:
 - An older version of the app that is started again sees only the deleted ones without a number, and treats them by its own
   rules: one place for each id, and gone at the first start after 30 days.
 - A clock that is wrong twice, the second time at least 7 days further than the first, removes what was deleted before its time.
-- What is left of a save that was cut off goes at the next start when it is only half of it. A whole one stays until the next
-  save in that folder: it doesn't say whose it is, and nobody was told that it was saved.
+- An interrupted save can leave a temporary file. Only the writer that created it removes it.
 - Links somebody makes inside the app's folder are followed.
 - A file that another program changes in the very instant in which the app moves or replaces it can be lost.
-- A drawing deleted as used (`draft_delete` with `used`) isn't kept, also when another window has changed the saved companion
-  in that very moment.
 - What was deleted is listed up to the 50 newest and 4 MiB of text of each of the two folders. What is older isn't
   shown until something newer is brought back. One can be listed for longer than 30 days while the app goes on running:
   it can be brought back until the next start removes it.
@@ -168,8 +166,7 @@ Known limits of what is kept:
   is changed after that.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
-- Two copies of the app that use the same folder and save in the same instant share one temporary file:
-  one of the two changes can be lost, or be refused.
+- Two copies of the app saving to the same destination can replace each other’s changes.
 - Two companions deleted one after the other and brought back in the same order may have swapped places
   in the list of who is on screen: each gets the place it had when it was deleted.
 - A damaged companion is named (`madeProblems`) only in the run that finds it. Its file stays.
@@ -181,8 +178,10 @@ Known limits of what is kept:
 - **Settings.** `settings.rs` is the one store: every page gets all values when it starts and
   reads them from memory (`app/store.js`); a change is sent to native code, saved (about half a
   second later, written whole into a temporary file that then replaces `settings.json`; at once
-  on Quit and when Windows ends the session) and passed to every other page, which applies it to
-  its runtime. So a change in the settings window shows at once on every monitor. One that the app refuses (too long,
+  on close, Quit and when Windows ends the session) and passed to every other page, which applies it to
+  its runtime. A failed write is retried. The menu shows a warning until a write succeeds, even if the
+  settings window opens after the failure (`settingsWrite` in the opening data and on its channel).
+  So a change in the settings window shows at once on every monitor. One that the app refuses (too long,
   or too many of them) stays in the page it was made in, and no other page hears of it. The store knows it as not saved
   (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more. Taken back to what
   the app has, it's nothing unsaved any more, whether the app takes that or not. (Of settings that aren't a companion's the page only
@@ -225,7 +224,8 @@ Known limits of what is kept:
   2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
      still held), sends every drawing that isn't kept yet, takes no more changes, and waits for every request on
      its way: settings, companions, drawings, files still opening. With "Use it" under way it sends what was colored
-     since once more after that. It gives all this 0.7 seconds, and 1.5 when the app is to quit (`wait`).
+     since once more after that. It asks for the settings to be written now (`settings_flush`) and checks the
+     disk result. It gives all this 0.7 seconds, and 1.5 when the app is to quit (`wait`).
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
@@ -254,7 +254,8 @@ Known limits of what is kept:
     came, also when everything is saved by then. While the page still hasn't answered, it ends the app at once.
   - Closed after a held Quit, only the window goes, without being held again. Quit after a window that stayed open when it was
     closed isn't held for the same again either, from a second until a minute after its words.
-  - Without a settings window, or when its page doesn't answer in time, nothing holds Quit.
+  - Without a settings window, a failed settings write at Quit opens one for the same question.
+    If the page doesn't answer in time, Quit goes ahead.
 
   A Quit that ends the app waits after that for a made companion and a drawing that are still being saved, deleted or
   brought back, and for the settings. All of this together takes 4 seconds at most, counted from when that Quit was asked for
@@ -306,9 +307,8 @@ Known limits of what is kept:
   `draft_save { id, text, on }`, `draft_delete { id, on, used }` (without `on`: any that was told) and
   `draft_restore { id, on, which }` (as `made_restore`, but `on` can be left out), `draft_deleted` (as `made_deleted`), the events
   `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
-  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. `used: true` says that the
-  drawing has just been saved in its companion: with the newest number, and if its file is there as the page knows it, the
-  draft goes for good, and the answer has no `which`. In every other case it is kept or refused like any other.
+  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. Even with `used: true` the
+  drawing goes among the deleted, since its companion may already have changed. The menu hides a duplicate.
 - **Save as a file** (`src-tauri/src/save_as.rs`): `save_as_file { id }` puts what is saved under this id into a file of
   its own, to the letter, where the person says in the system's own window. The page names nothing but the id and never
   hears of the place. The answer is `"saved"`, or `"closed"` when they chose none, or when such a window is open already:
@@ -320,9 +320,12 @@ Known limits of what is kept:
   was there before is whole then. The proposed name comes from the thing's own name, without what Windows or macOS don't
   take (`tools/file-names.json`). While the window is open everything else goes on. Neither closing the settings window nor Quit waits for it, only for a file that is being
   written just then. With `COMPANIONS_DEBUG=behind` no window opens, and the answer is `"closed"`.
+- **A resting companion** takes clicks in the boxes the page reports. Both ends round up in screen pixels so adjacent
+  boxes meet even at 125% scale. Only one that moved since the previous drawing gets two logical pixels of extra room
+  to catch it in motion (`app/regions.js`).
 - **A thing a person can grab** (`runtime/README.md`, Things that can be grabbed) goes to the app with the companions' parts,
   marked `exact`. The page rounds its box inwards to whole pixels (`app/regions.js`), and the app turns that into the
-  screen's pixels inwards too, without the margin companions get. So what the app takes for a thing the page takes
+  screen's pixels inwards too, without the margin moving companions get. So what the app takes for a thing the page takes
   as well, and a click beside it goes to what is underneath. `set_capture` for one names no companion, so
   it stays on its monitor. Taken out of the hand while the button is down, it is let go at once, but the overlay keeps the
   mouse until the release: the app underneath would else get a release without a press. Only a pause (the tray, a locked
@@ -332,11 +335,21 @@ Known limits of what is kept:
   (`app/overlay.js`), so that its part goes along with a window that moved by itself. Without one a changed world costs no frame more, and neither does a
   line of text that changed in a window.
 - **Where clicks are taken holds for three seconds** (`app/lease.js`, `overlay/lease.rs`). The page sends the whole list
-  (`set_hit_regions { page, stretch, seq, regions }`) at once when it changes, also the last, empty one, and again every
-  0.7 s while there is any, from a timer that draws nothing; without any it sends nothing. Three seconds after the last
+  (`set_hit_regions { page, stretch, seq, regions }`) at once when it changes, also the last, empty one, and again on the
+  first successful frame after 0.7 s while there is any. Losing the stage's drawing context clears the list at once.
+  Only a fresh drawing brings it back. Three seconds after the last
   one the app takes no more clicks there: such a page counts as hanging. Each says which loading of the page it is from and which stretch between two
   pauses (both come with the page's configuration, the stretch also with `resume`), and counts up; the app ignores what was
   overtaken or is from before a pause or a new page. A pause, a page that begins to load anew and one whose process ended clear them at once.
+- **If the main thread hangs** (`overlay/watch.rs`), a separate thread watches while any native overlay takes input.
+  Asking to let clicks through leaves the watch running until the window confirms the change. The watch starts at
+  the end of setup. It sleeps between uses and checks once a second across all monitors. A helper handles native
+  calls so a blocked call can't stop the count. Windows answers a sent `WM_NULL` and macOS runs a block in the main
+  run loop's common modes. Both work inside system dialogs, menus and window drags. A debugger, a gap of two
+  seconds or more (including sleep), or a clock going backwards resets the count.
+  After five missed answers the helper tries the Windows click-through style directly or asks AppKit through the
+  common modes. If the window still takes input and the main thread stays silent for three more checks, the watch
+  ends the process immediately. Unsaved changes can be lost.
 - **A press belongs to whoever it began on** (`overlay/press.rs`), until every button is up: an overlay, or the app
   underneath. One that began elsewhere and is dragged over a companion stays elsewhere, for all overlays; more buttons change nothing.
 - **What is in the hand has one number** (`app/hand.js`, `overlay/press.rs`), wherever it is carried. The page says `set_capture
@@ -349,6 +362,7 @@ Known limits of what is kept:
 - **Known limits** of all this:
   - The app looks at the mouse every 8 ms. A press that begins and crosses a companion's edge between two looks is judged where the second one finds it.
   - The wheel over a companion or a snowball is ours: the app underneath doesn't scroll there.
+  - Only the primary button picks up or clicks a companion. The overlay can't pass other buttons on to the app underneath.
   - The first notch of the wheel and the first right click over a thing that gives way are lost: they make it give way.
   - On a Mac a press up to 36 ms after the pointer left a thing can still be ours.
   - For up to about a third of a second after a window moved by itself, a thing that lay on it still takes presses at its old place.
@@ -492,9 +506,13 @@ Known limits of what is kept:
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
+  Windows presentation mode clears every monitor, even for windowed slides. A small window
+  taking focus over a full-screen video leaves that monitor clear. On macOS, a game above
+  ordinary windows counts when the foreground app has an opaque window matching the display.
   On Windows what the shell opens over the screen (Alt+Tab, Task View, Start: `system/shell.rs`) is
   neither full screen nor a window: companions stay where they are, below it.
-  Hiding everyone wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
+  Hiding everyone wins. When no visible overlay has a companion, the finder keeps its places
+  as during Pause and leaves the recent apps list alone. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
   `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
@@ -722,15 +740,15 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   the first step of a drag, and carries whoever is on the window too far for about 40 ms.) Where windows leave nothing to see of it, it snows without flakes and
   asks for no frames (`open` in `engine/weather/snow.js`).
 - A companion that windows cover, all of it, asks for none while it rests, whatever it does there, and 30 on its way.
-- With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
-  so many one is nearly always moving fast, and would have all of them drawn twice as often.
+- With more than 12 companions on one screen, at most 30 frames a second even while windows
+  move. Only while somebody holds a companion can the rate rise to 60.
 - What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
   `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
   them. All but the last wait for the next beat, 30 a second, so that several share their frames. An animation
   that somebody drew says when its next picture comes (`engine/plays.js`), so each comes at its time.
-- On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
-  saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
-  companions are decides most of the cost (the activity level in the settings).
+- On battery the rates drop to at most 30, 10 for what drifts and 2 to 4 while resting.
+  Battery saver or energy saver lowers these to 20, 5 and 2 to 3. These limits apply to steps
+  and blinks too. How lively the companions are decides most of the cost (the activity level in the settings).
 - Hiding everyone, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and

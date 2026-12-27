@@ -93,6 +93,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
+    settingsWrite: { rev: 0, failed: false },
     pages: 0,                                // how many overlays were loaded: each has its number
     hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below)
     starts: false,                           // with the computer
@@ -249,6 +250,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       kept.store[key] = value;
       for (const to of Object.keys(app.windows)) if (to !== from) tell(to, { type: 'stored', key, value });
     },
+    settings_flush: () => app.settingsWrite,
     async settings_sent({ ticket, stay }) {
       if (app.closing === null && !stay && ticket === app.tickets) app.stayed = false;
       if (app.closing !== ticket) return null;
@@ -284,7 +286,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'settings_attach') {
         self.ready = true;
         return { version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
-          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: app.hidden, startWithWindows: app.starts,
+          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
           clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;

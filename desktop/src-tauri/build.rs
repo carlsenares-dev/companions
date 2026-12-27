@@ -42,6 +42,7 @@ fn main() {
     let commands = tauri_build::AppManifest::new().commands(&[
         // the overlays
         "attach",
+        "made_ready",
         "set_hit_regions",
         "set_capture",
         "wandered",
@@ -51,6 +52,7 @@ fn main() {
         "offer_accessibility", // macOS only (the Accessibility permission)
         // the settings window
         "settings_attach",
+        "settings_flush",
         "settings_sent",
         "settings_look",
         "made_save",
