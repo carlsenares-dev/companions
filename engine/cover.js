@@ -205,7 +205,8 @@ export const drawnIn = me => () => grown(me.bbox ?? bodyHere(me), 24 * me.s);
 
 // An effect that begins at a point is the companion's it begins at, the nearest one's: it goes on behind the same windows. Null: it can't
 // be seen at all, as nothing of that companion can.
-function effectBehind(x, y) {
+function effectBehind(x, y, owner) {
+  if (owner) return unseen(owner) ? null : owner.behind ?? NONE;
   let best = null, least = Infinity;
   if (layered()) for (const me of cast) {
     if (me.alpha <= 0 || !meet(grown(bodyNow(me), 6 * me.s), { l: x, t: y, r: x + 1, b: y + 1 })) continue;
