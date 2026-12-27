@@ -10,7 +10,7 @@ export const icon = (which, more = '') => h('span', { class: cls('ic', more), 'a
 
 // Locked: it can't be changed here, and why (a click says that, too: menu.js).
 const lock = (locked, title = null) => ({ title: locked ?? title, 'aria-disabled': locked ? 'true' : null });
-// on: true, false, or 'some' (some of them do). A click on some switches all of them on.
+// on: true, false, or 'some' (some of them do). A click on some switches all of them on. label: what it switches, the same on and off; what a click does is the title.
 export const sw = ({ focus, key = focus, on, label, toggle, locked = null, title = null, tabindex = null }) => h('button', { key, 'data-focus': focus, type: 'button', role: 'switch', 'aria-checked': on === 'some' ? 'mixed' : String(!!on), 'aria-label': label,
   ...lock(locked, title), tabindex, class: cls('sw', on === 'some' ? 'some' : on && 'on', locked && 'locked'), onclick: event => { event.stopPropagation(); if (!locked) toggle(on !== true); } }, h('span'));
 // One of several that can be on at the same time (a check mark), or the one of a few that counts (`one`: a round one). For lists of the
@@ -51,7 +51,32 @@ export function more(does, { focus, label, items }) {
 // ---------- a quiet group ----------
 // A small heading, and under it a box with a row for each thing: its name at the left, what is set at the right.
 export const group = (title, ...rows) => h('section', { key: title, class: 'part', 'data-part': title }, h('h2', {}, title), h('div', { class: 'box' }, rows));
-export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '' } = {}) => h('div', { class: cls('line', kind), key, 'data-line': key }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
+// The few words in a row belong to its buttons too. Focus keys are unique on the page, even when two rows say the same thing.
+export const hinted = (props, ...children) => described(h('div', props, children));
+export function described(row) {
+  const buttons = [], hints = [];
+  function collect(node) {
+    if (node.tag === 'button' && node.props['data-focus']) buttons.push(node.props);
+    if (node.tag === 'small' && node.children.length) hints.push(node);
+    for (const child of node.children ?? []) collect(child);
+  }
+  collect(row);
+  if (!buttons.length) return row;
+  const focus = encodeURIComponent(buttons[0]['data-focus']);
+  hints.forEach((hint, i) => { hint.props.id = `menu-hint-${i}-${focus}`; });
+  for (const button of buttons) {
+    const ids = hints.filter(hint => !button['aria-label']?.includes(hint.children.join(''))).map(hint => hint.props.id);
+    const why = button['aria-disabled'] === 'true' && button.title;
+    if (why && !hints.some(hint => hint.children.join('') === why)) {
+      const id = `menu-lock-${encodeURIComponent(button['data-focus'])}`;
+      row.children.push(h('span', { key: id, id, hidden: true }, why));
+      ids.push(id);
+    }
+    if (ids.length) button['aria-describedby'] = ids.join(' ');
+  }
+  return row;
+}
+export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '' } = {}) => hinted({ class: cls('line', kind), key, 'data-line': key }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
 // A row that leads to a page of its own, and says in a few words how things stand there.
 export const way = (name, says, onclick, { focus }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: 'line way', onclick }, h('span', { class: 'name' }, name, h('small', {}, says)), icon('open'));
 // The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed.
@@ -64,19 +89,29 @@ export const fold = (does, { focus, title, says = null, kind = 'grouprow', oncli
 // How large: a slider between a small square and a large one, through these steps. pick(step) comes for every step it passes; say so to
 // does.set and does.change with `pull`, and one pull is one Undo. mark: { at, text, pick }, a step with a name: a click on it goes there.
 export const slider = ({ focus, label, steps, value: now, says = String, pick, mark = null }) => {
-  const at = step => steps.reduce((best, one, i) => (Math.abs(one - step) < Math.abs(steps[best] - step) ? i : best), 0), part = step => at(step) / (steps.length - 1);
+  const at = step => steps.reduce((best, one, i) => (Math.abs(one - step) <= Math.abs(steps[best] - step) ? i : best), 0), part = step => at(step) / (steps.length - 1);
   return h('div', { class: cls('slider', mark && 'marked'), key: focus, 'data-size': '' }, h('i', { class: 'little-one' }),
     h('span', { class: 'track', style: { '--at': part(now) } }, h('span', { class: 'ticks' }, steps.map((step, i) => h('i', { key: String(i), class: mark && at(mark.at) === i ? 'at-mark' : null }))),
-      h('input', { type: 'range', 'data-focus': focus, min: '0', max: String(steps.length - 1), step: '1', value: String(at(now)), 'aria-label': label, 'aria-valuetext': says(now), oninput: event => pick(steps[Number(event.currentTarget.value)]) }),
+      h('input', { type: 'range', 'data-focus': focus, min: '0', max: String(steps.length - 1), step: '1', value: String(at(now)), 'aria-label': label, 'aria-valuetext': says(steps[at(now)]), oninput: event => pick(steps[Number(event.currentTarget.value)]) }),
       mark ? h('button', { type: 'button', class: cls('at', at(now) === at(mark.at) && 'here'), style: { '--mark': part(mark.at) }, 'aria-pressed': String(at(now) === at(mark.at)), onclick: () => mark.pick() }, mark.text) : null), h('i', { class: 'large-one' }));
 };
 
 // A search: whatever is typed goes to find(text), and the cross or Escape empties it. On a page that has one in its head, letters go into
-// it wherever the keyboard's focus is (menu.js).
-export const search = (does, { value: text, find }) => h('label', { class: 'search', key: 'search' }, icon('search'),
+// it wherever the keyboard's focus is (menu.js). end(): for one that is only there for a while. The cross and Escape do that then, also
+// while it's empty. go(): what Enter does.
+export const search = (does, { value: text, find, end = null, go = null }) => h('label', { class: 'search', key: 'search' }, icon('search'),
   h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
-    onkeydown: event => { if (event.key !== 'Escape' || event.isComposing || !text) return; event.preventDefault(); event.stopPropagation(); find(''); } }),
-  text ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: () => { does.goTo('find'); find(''); } }, icon('away')) : null);
+    onkeydown: event => {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') go?.();
+      if (event.key !== 'Escape' || !(text || end)) return;
+      event.preventDefault(); event.stopPropagation();
+      if (end) end(); else find('');
+    } }),
+  text || end ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: end ?? (() => { does.goTo('find'); find(''); }) }, icon('away')) : null);
+
+// In the place of what is searched for when nobody is found: that, and all of them again. everybody: what the page turns to then (does.turn).
+export const nobody = (does, everybody = { query: '' }) => h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn(everybody); }, { focus: 'showAll' }));
 
 // Choices beside each other, one stop for the Tab key: the chosen one, else the first. The arrow keys, Home and End move along it
 // (does.along), Enter or Space picks. choices: trees of buttons; isOn: the place of the chosen one, or -1.

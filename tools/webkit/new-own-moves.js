@@ -1,4 +1,4 @@
-// new-own-moves: 29 checks, on the preview
+// new-own-moves: 30 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): a person's own animations on a companion's tab Moves, with the real
 // editor and what the browser keeps. What each button does, on both hosts and whatever is refused, is tools/menu-own-moves.test.mjs. Here is
 // what only an engine can say: a click where the button is, the keyboard, what plays in the big picture, and the layout. Returns a JSON
@@ -148,6 +148,16 @@ await part('left in the middle', async () => {
   await me.click(`own:undo:${draft.id}`);
   await until(() => other.on(`own:${draft.id}`), 'and comes back there');
   check('two windows show the same', other.ids(), other.ids().join() === me.ids().join() && !other.isOn(draft.id));
+  const extra = await me.has('idle', 'Stretch');
+  await until(() => other.on(`own:more:${extra}`), 'the extra move');
+  const dots = other.on(`own:more:${extra}`), section = dots.closest('section');
+  dots.scrollIntoView({ block: 'nearest' }); await pause(60);
+  await other.click(dots);
+  const opened = other.one('.pop')?.contains(other.d.activeElement);
+  await me.animations.remove('bit', extra);
+  await until(() => !other.on(`own:more:${extra}`), 'its row to go');
+  const tab = other.key('Tab');
+  check('when the row goes, focus stays in its group and the first Tab is free', other.focus(), opened && !other.one('.pop') && section.contains(other.d.activeElement) && !tab.defaultPrevented);
   other.close();
 });
 

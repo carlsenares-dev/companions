@@ -5,7 +5,7 @@ import './lib/skin-windows.mjs';                              // (first: it brin
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withoutPlays } from '../engine/lay-plays.js';
-import { reskinned } from '../maker/plans/with-skins.js';
+import { canRebuild, reskinned } from '../maker/plans/with-skins.js';
 import { addSkin, keepPlay, removeSkin, renameSkin, replaceSkin } from '../maker/source.js';
 import { designOf, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
@@ -28,10 +28,16 @@ test('its file has what its source gives: it is built anew', () => {
   assert.deepEqual(reskinned({ source: START, design: kept(built) }, [ONE, TWO].reduce(removeSkin, START)), designOf([ONE, TWO].reduce(removeSkin, START)));
 });
 test('an older version built its skins without their paint on the pictures: all of them have it now', () => {
+  assert.ok(canRebuild({ source: START, design: kept(older) }));
   assert.deepEqual(reskinned({ source: START, design: kept(older) }, NEXT), designOf(NEXT));
   // One that only the companion has stays as it is, too.
   const only = { ...older.skins[TWO], label: 'Only here' }, now = reskinned({ source: START, design: kept({ ...older, skins: { ...older.skins, [OTHER]: only } }) }, NEXT);
   assert.deepEqual(now, { ...designOf(NEXT), skins: { ...designOf(NEXT).skins, [OTHER]: only } });
+});
+test('a change to another skin leaves different paint under the same id alone', () => {
+  const other = designOf(replaceSkin(START, tinted(PLAIN, 33, TWO))), file = { source: START, design: kept(other) };
+  assert.deepEqual(reskinned(file, NEXT).skins[TWO], other.skins[TWO]);
+  assert.equal(canRebuild(file), false);
 });
 test('an older version built its body otherwise, or somebody changed that: all stays but the skin that is another one now', () => {
   const theirs = { ...built, body: { ...built.body, palette: { ...built.body.palette, [Object.keys(PLAIN.colors)[1]]: '#123456' } } }, only = { ...built.skins[TWO], label: 'Only here' };

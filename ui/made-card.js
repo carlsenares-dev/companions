@@ -10,16 +10,16 @@ import { eyesPicker, faceOf } from './eyes.js';
 //   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
 //   focus(key) }.
 export function madeCard(ctx, me) {
-  const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
+  const { state } = ctx, { id } = me.design, { source, notes, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
   const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
   return card({ icon: 'change', title: t('made.change') },
-    [locked ? t('made.no.newer') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
-    state.halfBack.has(id) ? note(t('made.draft.notBack'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
+    [locked ? t('made.no.newer') : unreadable ? t('made.no.no-picture') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
+    state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
-      isSkin && source ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
+      isSkin && source && !unreadable ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
-      isSkin && source ? eyes(ctx, me, source, notes) : null,
+      isSkin && source && !unreadable ? eyes(ctx, me, source, notes) : null,
       asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
         ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
@@ -35,8 +35,8 @@ export function madeCard(ctx, me) {
 // Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same
 // in them are the same card. The field with the name is brought up to date here, and is the same element in the next card.
 export function cardFacts(ctx, me) {
-  const { state, made } = ctx, { id } = me.design, { source, notes, locked } = made.get(id);
-  return [!!locked, state.notes.get(id), state.halfBack.has(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
+  const { state, made } = ctx, { id } = me.design, { source, notes, locked, unreadable } = made.get(id, { picture: true });
+  return [!!locked, !!unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
     state.asked?.id === id ? state.asked : null, !!made.canSave?.(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
 }
 
