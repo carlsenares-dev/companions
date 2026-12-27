@@ -54,14 +54,26 @@ earliest, or for the next Show me or command. `runtime/fights.js` is where the r
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
 When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
-10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
-settles this once at the start and plays out normally until the last exchange. A god that needs
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
+is the result picked at the start, unless someone can help in the last exchange. A god that needs
 to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
 ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
 an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
 designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
+
+At the first blow that would beat either fighter, or when time runs out, a friend may
+come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
+two, three or at least four consecutive god wins. The nearest available friend
+(`engine/friends.js`) with a way behind the god goes first. From three wins on,
+a spectator can step in if no friend can reach the fight. With help, each fighter has
+an even chance. The same roll at the start decides all three questions. The helper
+uses its own run. Interrupting it leaves the two fighters to finish with that result.
+They both stop if either fighter leaves before the result.
+
+Ares can also protect Aphrodite from a finishing blow, even against a god.
+When he can reach her, she wins. This rescue ignores the count and leaves it unchanged.
 
 Two gods whose ultras can meet (`meets`, `comes` and `through` in the ability; also a god and Clawd) fight as equals. Once a
 duel, when either is about to lose or to finish it, or when time is up, it is settled by their ultras, one after the other
@@ -637,7 +649,11 @@ Settings load before `start()` whether a panel is mounted or not. Existing keys 
 `activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
 key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
-old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
+against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
+Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
