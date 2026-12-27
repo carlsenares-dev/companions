@@ -54,6 +54,7 @@ const MEETINGS = {
   landahoy: ['docker', 'clawd', (m, g, o) => m.voyage([g, o])],
   littlehelpers: ['clawd', 'bit', (m, g, o) => m.sentOut([g, o])],
   ninthbit: ['byte', 'bit', (m, g, o) => m.ninthBit(g, o)],
+  owlfall: ['athena', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {})],
   paperslip: ['jiangshi', 'sticky-note', (m, g, o) => m.calm([g, o])],
   payload: ['packet', 'bit', (m, g, o) => m.carry(g, o)],
   pegasusride: ['pegasus', 'bit', (m, g, o) => m.ride(g, o)],

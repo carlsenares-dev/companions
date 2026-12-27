@@ -15,9 +15,7 @@
 // Whatever either of them puts on the screen has it as its owner.
 
 import { clockNow } from '../clock.js';
-import { env, clamp, lerp, tick, animate, easeOut, wait, rand } from '../core.js';
-import { setShape, snapShape, pulse } from '../companion.js';
-import * as fx from '../particles.js';
+import { env, clamp, lerp, tick, animate } from '../core.js';
 import { props } from '../stage.js';
 import { square } from '../pixels.js';
 import { inkAt } from '../ink.js';
@@ -140,103 +138,5 @@ function glowOf(me) {
   return glow;
 }
 
-// How the two stand while the attacks meet and afterwards. The duel supplies
-// the moves it uses for every fighter, here and when a helper turns the fight.
-function poses({ foeOf, face, step, drop, dust, sideways, bow, GOLD }) {
-  // It watches the other's big attack come: it stands its ground, its eyes on it, wider the nearer it is.
-  async function seesItCome(D, g, until) {
-    const me = g.me, foe = foeOf(D, me), t0 = clockNow();
-    while (clockNow() < until) {
-      await tick(g);
-      const t = clamp((clockNow() - t0) / (until - t0), 0, 1), toward = Math.sign(foe.x - me.x) || 1;
-      face(me, foe);
-      if (t > 0.6) me.pose.eyes = 'wide';
-      me.rotAround = 'feet'; me.rot = -toward * 0.05 * easeOut(t);
-    }
-    me.rot = 0;
-  }
-
-  // Struck by it: thrown back in a high arc, once round, the way the blow went, from wherever it was; down on its feet, a long slide, and it sways.
-  async function thrownBack(D, g, way) {
-    const me = g.me, s = me.s, S = env.S;
-    if (!me.anchor) await drop(D, g);
-    const far = 40 * S, high = 13 * s, j0 = me.jump;
-    let done = 0;
-    const goes = x => { step(D, me, x - done); done = x; };
-    setShape(me, 'normal', 'front'); snapShape(me);
-    Object.assign(me, { rotAround: 'center' });
-    Object.assign(me.pose, { eyes: 'closed', armL: 'up', armR: 'up' });
-    await animate(clamp(620 + j0 / S * 2, 620, 950), g, t => {
-      goes(way * far * easeOut(t));
-      me.pose.legs = 'spread';
-      me.jump = j0 * (1 - t * t) + 4 * high * t * (1 - t);
-      me.rot = way * 2 * Math.PI * t;
-    });
-    Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0, tint: null });
-    Object.assign(me.pose, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'closed' });
-    face(me, foeOf(D, me));
-    me.pose.eyes = 'closed';
-    pulse(me, me.view === 'side' ? 'sideSquash' : 'squash');
-    dust(me, 1); dust(me, -1);
-    let next = 0;
-    const slid = done;
-    await animate(420, g, t => {
-      goes(slid + way * 12 * S * easeOut(t));
-      me.pose.legs = 'stand'; me.jump = 0;
-      me.rot = way * -0.2 * Math.sin(Math.PI * Math.min(1, 0.3 + 0.7 * t));
-      if (t > next && t < 0.8) { next += 0.1; dust(me, -way); }
-    });
-    await animate(300, g, t => { me.rot = 0.1 * Math.sin(t * Math.PI * 2) * (1 - t); });
-    me.rot = 0;
-  }
-
-  // Beaten by an equal: down on one knee, its weapon (if it still has it) in the ground before it and its hand on that, its head low, until the other has
-  // bowed to it. One that is evil goes down as ever, afterwards (ending).
-  async function kneels(D, g, has) {
-    const me = g.me, foe = foeOf(D, me), p = me.pose, toward = Math.sign(foe.x - me.x) || 1, armed = has && sideways(me) && me.design.body.arms?.grip;
-    face(me, foe);
-    const knee = kneeOf(me, toward, armed);
-    try {
-      me.target = { ...me.shapes[me.view === 'side' ? 'sideSquash' : 'normal'], leg: 0, view: me.view, face: me.face };
-      p.eyes = 'closed'; me.rotAround = 'feet';
-      if (armed) p.grip = 'none';
-      const down = k => { knee.k = k; me.rot = toward * knee.leans * k; me.bob = -Math.round(knee.lift * k * me.s); if (armed) p.armR = 1.25 * k; };
-      await animate(380, g, t => down(t * t));
-      dust(me, toward); dust(me, -toward);
-      D.knelt = true;
-      for (const t0 = clockNow(); !D.bowed && clockNow() - t0 < 6000;) await tick(g);
-      await wait(300, g);
-      setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.face);
-      p.eyes = 'center';
-      await animate(380, g, t => down(1 - easeOut(t)));
-    } finally { props.delete(knee); }
-    Object.assign(p, { grip: null, armR: 'side' });
-    Object.assign(me, { rot: 0, bob: 0 });
-  }
-  // The one that has won waits until the other is down there. Then it stands upright, its arms up, in a small glow of gold, and lowers its head to it.
-  async function honored(D, g) {
-    const me = g.me, s = me.s, foe = foeOf(D, me);
-    face(me, foe);
-    for (const t0 = clockNow(); !D.knelt && clockNow() - t0 < 4000;) await tick(g);
-    const glow = glowOf(me);
-    try {
-      setShape(me, 'normal', 'front');
-      pulse(me, 'stretch');
-      Object.assign(me.pose, { armL: 'up', armR: 'up' });
-      let next = 0;
-      await animate(1300, g, t => {
-        glow.k = clamp(Math.min(t * 6, (1 - t) * 5), 0, 1);
-        if (t > next && t < 0.8) { next += 0.16; fx.star(me.x + rand(-9, 9) * s, me.y - rand(4, 20) * s, 480, { color: GOLD[1], core: '#FFFFFF', unit: Math.max(1, Math.round(s * 0.5)) }); }
-      });
-    } finally { props.delete(glow); }
-    Object.assign(me.pose, { armL: 'side', armR: 'side' });
-    face(me, foe);
-    await bow(g, foe);
-    D.bowed = true;
-  }
-
-  return { seesItCome, thrownBack, kneels, honored };
-}
-
 // For whoever has the two of them meet (fights.js), who gets it with the attack: a website loads it with those who have one.
-export const clash = { meeting, middle: middleOf, knee: kneeOf, glow: glowOf, poses };
+export const clash = { meeting, middle: middleOf, knee: kneeOf, glow: glowOf };
