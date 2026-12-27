@@ -7,9 +7,9 @@
 ; Tauri includes this file before its WebView2 and app sections. This check also runs in silent setup.
 Section "-Windows version"
   ${IfNot} ${AtLeastBuild} 16299
-    MessageBox MB_OK|MB_ICONSTOP "Companions needs Windows 10 version 1709 (build 16299) or later. Update Windows before installing Companions." /SD IDOK
-    SetErrorLevel 1
-    Abort
+    ; ERROR_OLD_WIN_VERSION
+    SetErrorLevel 1150
+    Quit
   ${EndIf}
 SectionEnd
 

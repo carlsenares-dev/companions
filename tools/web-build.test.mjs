@@ -57,8 +57,9 @@ test('the script knows every companion by name and group, in the order of the li
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   const text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
   assert.match(text, /"engine\/world.js":\{[^}]*discoverLedges:/);
-  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas):/);    // no host-only entries in the shared table
+  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|startShower):/, 'no comparison jetpack or desktop commands');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();

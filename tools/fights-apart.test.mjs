@@ -47,6 +47,26 @@ for (const [a, b] of [['ares', 'artemis'], ['bit', 'chrome'], ['clawd', 'cerberu
   });
 }
 
+test('a placement during the opening bounce stays put between frames too', async () => {
+  const world = await desk(['bit', 'duck'], 'placement');
+  try {
+    await world.frame();
+    world.place('bit', 'left', 400);
+    world.place('duck', 'left', 700);
+    let peak = 0;
+    for (let i = 0; i < 50; i++) {
+      await world.frame();
+      for (const [id, x] of [['bit', 400], ['duck', 700]]) {
+        const me = world.me(id);
+        assert.deepEqual([me.x, me.y], [x, 270], id);
+        if (id === 'duck') peak = Math.max(peak, me.jump / me.s);
+      }
+    }
+    assert.ok(peak > 2 && peak <= 3, `the duck hops in place: ${peak}`);
+    assert.deepEqual(world.errors, []);
+  } finally { await world.close(); }
+});
+
 // What keeps them apart, by itself: one stands there, the other is moved by whatever moves it.
 async function beside(script) {
   const world = await desk(['bit', 'chrome'], 'keeper');

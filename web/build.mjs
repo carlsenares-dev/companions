@@ -204,11 +204,17 @@ const shared = new Map();                        // the engine's modules the par
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
-  'engine/travel.js': 'jetpackOldTo',
-  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine viewport wallOf windowOf zOfLedge',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing goesByHand hatAbove ledgesFor seatX',
+  'engine/travel.js': 'jetpackOldTo jetpackTo parachuteTo hookTo wormholeTo fallOn placeGone tooHighUp catches PULL goesTo touchDown',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
+  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas pressBegan resetPointer sincePress travelled',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
+  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy takesPlace',
+  'engine/core.js': 'faultOf startRun',
+  'engine/rig.js': 'FARTHEST answersAsBefore buildToKeep isNear squareAt',
+  'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut soleArm',
+  'engine/outfits.js': 'clothesOf drawOutfit hatHeight hatRow',
+  'engine/skins.js': 'holdSkins skinEffects',
   'engine/abilities.js': 'BUILT_IN forgetDesign importMoves loadAbilities loadWanted',
 };
 async function exportsOf(file) {
