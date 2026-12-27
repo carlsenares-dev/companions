@@ -582,19 +582,15 @@ export async function parachuteTo(spot, g) {
     if (ts > (pace ? 0.25 : 0.6) || me.y >= end.y) break;      // (falling already, it opens sooner)
   }
   const opened = clockNow();
-  // A small rider can have hundreds of its own squares left to fall. Allow four
-  // seconds under the open canopy, keeping the usual glide for a planned trip.
-  const glide = () => me.fall && me.fall.from === undefined ? Math.max(19 * s, (end.y - me.y) / 4) : 19 * s;
-  let baseX = me.x, last = opened, speed = glide();
-  const hs = Math.max(12 * s, Math.abs(end.x - baseX) / Math.max(0.6, (end.y - me.y) / speed));
+  let baseX = me.x, last = opened;
+  const hs = Math.max(12 * s, Math.abs(end.x - baseX) / Math.max(0.6, (end.y - me.y) / (19 * s)));
   while (me.y < end.y - 0.5) {
     await tick(g);
     const now = clockNow(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     end = place() || end;
     me.chute = Math.min(1, (now - opened) / 240);
     if (me.chute >= 1 && p.legs === 'spread') Object.assign(p, { legs: 'stand', eyes: 'center' });
-    speed = Math.max(speed, glide());                         // a lower target after a window goes away
-    me.y = Math.min(end.y, me.y + Math.max(speed, me.chute < 1 ? 32 * s : 0) * dt);
+    me.y = Math.min(end.y, me.y + (me.chute < 1 ? 32 : 19) * s * dt);
     baseX += clamp(end.x - baseX, -hs * dt, hs * dt);
     const sway = Math.sin(now / 420) * 2.2 * s * me.chute * clamp((end.y - me.y) / 40, 0, 1);
     me.x = baseX + sway;

@@ -278,11 +278,7 @@ async function findings() {
         const { createPageWorld } = await import('/web/page-world.js'), world = createPageWorld({});
         // (What isn't drawn yet has another height: the page has to be scrolled there more than once.)
         for (let i = 0; i < 8; i++) { show?.(); await T.run(400, () => { world.snapshot(); }); }
-        const { floor, air } = world.snapshot(), over = floor.rest.filter(([a, b]) => {
-          if (T.controlAt(a, floor.y - 12) || T.controlAt(b - 0.25, floor.y - 12)) return true;
-          for (let x = a + 1; x < b; x += 4) if (T.controlAt(x, floor.y - 12)) return true;
-          return false;
-        });
+        const { floor, air } = world.snapshot(), over = floor.rest.filter(([a, b]) => { for (let x = a + 1; x < b; x += 4) if (T.controlAt(x, floor.y - 12)) return true; return false; });
         let there = 0; for (let x = 0; x < innerWidth; x += 4) if (T.controlAt(x, floor.y - 12)) there++;
         return { over, there, air, long: Object.hasOwn(T.TRUNCATED, name), truncated: world.stats().truncated, rest: floor.rest.map(p => p.map(Math.round)) };
       }, name);

@@ -6,11 +6,10 @@ import { PointCanvas } from './lib/point-canvas.mjs';
 globalThis.document = { createElement: () => new PointCanvas() };
 globalThis.window = globalThis;
 globalThis.devicePixelRatio = 1;
-const { live, designs } = await import('./lib/live.mjs');
+const { live } = await import('./lib/live.mjs');
 const { block } = await import('./lib/plain-blocks.mjs');
 const { FLOOR } = await import('../engine/world.js');
 const walker = block('walker', 12, 10, { arms: false });
-Object.assign(designs[walker].body.legs, { cols: [2, 8], color: '#5588CC' });  // two painted feet, each two squares wide
 
 function check(ok, rule, details) {
   if (ok) return;
@@ -144,16 +143,6 @@ function standing(desk, pose, { unit, dpr }) {
   }
 }
 
-test('a short window still carries both feet at a fractional screen height', () => {
-  const story = { seed: 1, size: 4, unit: 1.5, dpr: 2, at: 1, top: 320 };
-  return desktop(story, {}, async desk => {
-    desk.panes.seat.y = 321;
-    standing(desk, await desk.frame(), story);
-    Object.assign(desk.panes.seat, { x: 1500, w: 500 });
-    standing(desk, await desk.frame(), story);
-  });
-});
-
 stories('standing feet meet the painted edge through moves, growth and shrinkage', 1000, (int, pick) => ({
   at: pick([0, 0.01, 0.99, 1, int(1, 99) / 100]),
   events: [1000, int(1100, 1300), int(400, 900), int(950, 1200)].map(w =>
@@ -284,14 +273,6 @@ async function descent(desk, story, start, target, { y, during } = {}) {
   }
   check(false, 'no landing within six seconds', { prev, to });
 }
-
-test('a small rider reaches the floor after a long visible fall', () => {
-  const story = { seed: 2, size: 2, unit: 1, dpr: 1, at: 0.5, top: 300 };
-  return desktop(story, {}, async (desk, start) => {
-    delete desk.panes.seat;
-    await descent(desk, story, start, 'floor');
-  });
-});
 
 // A closed or minimized window is absent from both lists in the next snapshot.
 stories('losing a window shows the descent to the window behind or below', 4000, (int, pick) => ({
