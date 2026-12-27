@@ -118,7 +118,7 @@ async function compareTogether(tools, kind, from, count) {
       const [a, b] = kind === 'A' ? [GODS[i % 3], 'bit'] : ['bit', 'cat'];
       const seed = from + i, both = [];
       for (const [j, store] of storage.entries()) {
-        designs.bit = j ? bit : withAttack(bit, friend);
+        designs.bit = j ? { ...bit, fight: { ...bit.fight, with: {} } } : withAttack(bit, friend);
         both.push(await fight(...tools, a, b, seed, { on, brief: true, storage: store, friend, friendAt: kind === 'A' ? 630 : 1220 }));
       }
       const [onPair, offPair] = both;

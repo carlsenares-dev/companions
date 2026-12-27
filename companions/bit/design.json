@@ -139,6 +139,7 @@
   "outfits": [
     "head"
   ],
+  "fight": { "with": { "byte": "overflow" } },
   "moves": {
     "walk": "scoot",
     "hop": "bounce",
