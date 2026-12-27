@@ -72,7 +72,7 @@ const CARE = 'engine/careful.js';
 // What no website has, and the script something in its place that answers the runtime.
 const LEFT_OUT = {
   // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for.
-  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false }),
+  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, overFull: false }),
   set() {}, begins: () => 0, adds: () => null, stops: () => null, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
 export const WEATHER_GONE = {};`,
   'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, wheel() {}, any: () => false });',
@@ -214,7 +214,7 @@ const PRIVATE = {
   'engine/travel.js': 'jetpackOldTo jetpackTo parachuteTo hookTo wormholeTo fallOn placeGone tooHighUp catches PULL goesTo touchDown',
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
   'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale coversAll discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
   'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy',
   'engine/core.js': 'faultOf startRun',
@@ -350,15 +350,17 @@ const registry = [
   "import { takeFlight } from './wander-later.js';",
   `import { takeCare } from '../${CARE}';`,
   ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('../' + rel)};`),
-  // (??=: a second copy of the script on the page doesn't run, so the files go on taking the first one's.)
-  `globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map(sharedEntry).join(', ')} };`,
+  // (Made when the first file is asked for: this module is there before some of the engine's are done, travel.js for one, and what
+  // they have at that moment would be missing in the files. ??=: a second copy of the script on the page doesn't run, so the files go
+  // on taking the first one's.)
+  `const share = () => { globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map(sharedEntry).join(', ')} }; };`,
   `const GROUPS = ${JSON.stringify(groups)}, FILES = {}, file = (name, letters) => { FILES[name] = name + '-' + letters + '.js'; };`,
   `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
   `const SRC = document.currentScript?.src || [...document.scripts].map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
   // (What a file brings along for the script: `care`, engine/careful.js, and `reach`, lines for the table of reaches.)
-  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); Object.assign(IDLE_REACH, m.reach); return m; }`,
+  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
   'export async function load(ids, { moves = false } = {}) {',

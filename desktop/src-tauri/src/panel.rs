@@ -148,6 +148,10 @@ pub struct PanelConfig {
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
     saves_settings: bool,
+    /// They aren't, because a newer version of the app wrote the file: only an update helps.
+    newer_settings: bool,
+    /// The settings file was damaged, and this start kept it under this name.
+    settings_kept_aside: Option<String>,
     settings_write: WriteStatus,
     /// Everyone is hidden.
     paused: bool,
@@ -1032,6 +1036,8 @@ pub async fn settings_attach(
             draft_problems: Vec::new(),
             failed: overlays.failures(),
             saves_settings: settings.saves(),
+            newer_settings: settings.from_newer_app(),
+            settings_kept_aside: settings.kept_aside().map(str::to_owned),
             settings_write: settings.write_status(),
             paused: overlays.is_paused(),
             start_with_windows: start.on,

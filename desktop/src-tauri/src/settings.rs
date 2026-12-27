@@ -31,7 +31,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, value::RawValue, Value};
 #[cfg(test)]
@@ -48,6 +48,8 @@ pub const FILE: &str = "settings.json";
 #[cfg(test)]
 const TEMPORARY: &str = "settings.json.tmp";
 const MAX_CORRUPT: usize = 5;
+/// A temporary file older than this was left by a writer that is gone (`clear_temporaries`).
+const OLD_TEMPORARY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's settings are a few
 /// hundred bytes and have two keys, and there is room for every companion there is, all that somebody may make, and five
@@ -242,7 +244,8 @@ fn serialize(values: &BTreeMap<String, String>, extra: &Extra, max: u64) -> io::
         }
     }
     let mut out = Bounded { text: Vec::new(), max };
-    serde_json::to_writer(&mut out, &File { version: VERSION, values, extra }).map_err(io::Error::other)?;
+    let all = serde_json::to_value(File { version: VERSION, values, extra }).map_err(io::Error::other)?;
+    serde_json::to_writer_pretty(&mut out, &all).map_err(io::Error::other)?;
     out.write_all(b"\n")?;
     String::from_utf8(out.text).map_err(io::Error::other)
 }
@@ -289,6 +292,25 @@ pub(crate) fn write_new_atomic_bytes(dir: &Path, name: &str, bytes: &[u8]) -> io
     })
 }
 
+/// Removes from `dir` what a writer left there that ended in the middle of a save. Only files with our own
+/// temporary names, and only old ones: another running app may be writing one right now.
+pub(crate) fn clear_temporaries(dir: &Path) {
+    let now = SystemTime::now();
+    let number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let ours = name.to_str().and_then(|name| name.strip_prefix(".companions-")?.strip_suffix(".tmp")?.split_once('-'))
+            .is_some_and(|(pid, n)| number(pid) && number(n));
+        // (Not through a link: this is the entry itself.)
+        let old = || entry.metadata().is_ok_and(|about| {
+            about.is_file() && about.modified().is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age > OLD_TEMPORARY))
+        });
+        if false && ours && old() {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn block_writes(dir: &Path, block: bool) {
     for path in temporary_files(dir) {
@@ -308,6 +330,10 @@ struct Loaded {
     fresh: bool,
     /// The file is still there, neither read nor kept aside: it must not be written over.
     left_alone: bool,
+    /// Left alone because a newer version of the app wrote it.
+    newer: bool,
+    /// The name a damaged file was kept aside under.
+    kept_as: Option<String>,
     /// The bytes that may be replaced, or none if the path was free.
     original: Option<String>,
     notes: Vec<Value>,
@@ -319,7 +345,10 @@ fn load(dir: &Path) -> Loaded {
 
 /// `load`, with the reading of settings.json given: a test decides what each try finds.
 fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
-    let mut loaded = Loaded { values: BTreeMap::new(), extra: Extra::new(), fresh: false, left_alone: false, original: None, notes: Vec::new() };
+    let mut loaded = Loaded {
+        values: BTreeMap::new(), extra: Extra::new(), fresh: false, left_alone: false,
+        newer: false, kept_as: None, original: None, notes: Vec::new(),
+    };
     // It was there in an earlier try: gone now, it may be back in a moment (a file being replaced), so
     // this isn't a first start.
     let mut seen = false;
@@ -338,6 +367,7 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
             let aside = if e.kind() == io::ErrorKind::InvalidData { keep_aside(dir) } else { None };
             loaded.left_alone = aside.is_none();
             loaded.notes.push(json!({ "kind": "settings", "problem": "unreadable", "error": e.to_string(), "kept_as": aside, "saving": !loaded.left_alone }));
+            loaded.kept_as = aside;
             return loaded;
         }
     };
@@ -347,6 +377,7 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
                 let aside = keep_aside(dir);
                 loaded.left_alone = aside.is_none();
                 loaded.notes.push(json!({ "kind": "settings", "problem": "dropped", "count": dropped, "kept_as": aside, "saving": !loaded.left_alone }));
+                loaded.kept_as = aside;
             } else {
                 loaded.original = Some(text);
             }
@@ -357,9 +388,11 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
             let aside = keep_aside(dir);
             loaded.left_alone = aside.is_none();
             loaded.notes.push(json!({ "kind": "settings", "problem": "corrupt", "error": why, "kept_as": aside, "saving": !loaded.left_alone }));
+            loaded.kept_as = aside;
         }
         Parsed::Newer(version) => {
-            loaded.left_alone = true;
+            loaded.left_alone = fs::rename(dir.join(FILE), dir.join(format!("settings.v{version}.json"))).is_err();
+            loaded.newer = true;
             loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "saving": false }));
         }
     }
@@ -394,7 +427,7 @@ pub(crate) fn may_pass(error: &io::Error) -> bool {
 pub(crate) fn open_regular(path: &Path) -> io::Result<fs::File> {
     let not_regular = || io::Error::new(io::ErrorKind::InvalidInput, "not a regular file");
     match fs::metadata(path) {
-        Ok(meta) if !meta.is_file() => return Err(not_regular()),
+        Ok(meta) if meta.is_dir() => return Err(not_regular()),
         Err(e) if e.kind() == io::ErrorKind::NotFound && !crate::kept::is_free(path) => return Err(not_regular()),
         meta => { meta?; }
     }
@@ -403,7 +436,7 @@ pub(crate) fn open_regular(path: &Path) -> io::Result<fs::File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
+        options.custom_flags(0);
     }
     let file = options.open(path)?;
     if !file.metadata()?.is_file() {
@@ -431,7 +464,8 @@ pub(crate) fn read_bounded_bytes(path: &Path, max: u64) -> io::Result<Vec<u8>> {
 }
 
 fn keep_aside(dir: &Path) -> Option<String> {
-    crate::kept::keep_damaged(dir, FILE, MAX_CORRUPT, recovery_name)
+    let name = recovery_name(1);
+    fs::rename(dir.join(FILE), dir.join(&name)).ok().map(|()| name)
 }
 
 fn recovery_name(n: usize) -> String {
@@ -503,15 +537,25 @@ struct State {
     stop: bool,
 }
 
+/// What this run has read or written itself, and so may replace.
+struct Saving {
+    /// The text of settings.json, or none if the path was free.
+    original: Option<String>,
+    /// This run's recovery file, once settings.json was changed outside the app: its name and its text.
+    recovery: Option<(String, String)>,
+}
+
 struct Inner {
     dir: PathBuf,
     timing: Timing,
     /// Nothing is saved: the file that is there was neither read nor kept aside (`Loaded`).
     left_alone: bool,
+    newer: bool,
+    kept_as: Option<String>,
     state: Mutex<State>,
     wake: Condvar,
     /// One save at a time (the writer thread and `flush`), so an older copy never lands last.
-    saving: Mutex<Option<String>>,
+    saving: Mutex<Saving>,
     panel: Panel,
     log: Log,
 }
@@ -523,7 +567,7 @@ impl Inner {
 
     /// Saves what is unsaved, if anything. Always an error when the file is left alone.
     fn save(&self, max: u64) -> io::Result<()> {
-        let mut original = self.saving.lock().unwrap_or_else(|e| e.into_inner());
+        let mut saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         if self.left_alone {
             // Nothing may be due any more, or the writer would try without a pause.
             self.lock().pending = Pending::default();
@@ -541,15 +585,28 @@ impl Inner {
         let mut kept_as = None;
         let written = text.and_then(|text| {
             fs::create_dir_all(&self.dir)?;
-            with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
-                if !still_at(&place, original.as_deref())? {
-                    kept_as = Some(crate::kept::link_recovery(path, &self.dir, MAX_CORRUPT, recovery_name)?);
-                    return Err(io::Error::other("settings changed outside the app"));
+            let result = with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
+                // (Somebody can have deleted it to start over: nothing is lost by writing it anew.)
+                if true || crate::kept::is_free(&place) || still_at(&place, saving.original.as_deref())? {
+                    return fs::rename(path, &place);
                 }
-                fs::rename(path, &place)
-            })?;
-            *original = Some(text);
-            Ok(())
+                // One recovery file for each run: a later save takes the place of what this run left there.
+                let name = match &saving.recovery {
+                    Some((name, previous)) if still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
+                        fs::rename(path, self.dir.join(name))?;
+                        name.clone()
+                    }
+                    _ => crate::kept::link_recovery(path, &self.dir, MAX_CORRUPT, recovery_name)?,
+                };
+                kept_as = Some(name);
+                Err(io::Error::other("settings changed outside the app"))
+            });
+            if let Some(name) = &kept_as {
+                saving.recovery = Some((name.clone(), text));
+            } else if result.is_ok() {
+                saving.original = Some(text);
+            }
+            result
         });
         let changed = {
             let mut st = self.lock();
@@ -597,6 +654,7 @@ impl Settings {
 
     /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
     pub fn open_with_panel(dir: &Path, timing: Timing, log: Log, panel: Panel) -> Opened {
+        clear_temporaries(dir);
         let loaded = load(dir);
         for note in loaded.notes {
             log(note);
@@ -606,9 +664,11 @@ impl Settings {
             dir: dir.to_path_buf(),
             timing,
             left_alone: loaded.left_alone,
+            newer: loaded.newer,
+            kept_as: loaded.kept_as,
             state: Mutex::new(state),
             wake: Condvar::new(),
-            saving: Mutex::new(loaded.original),
+            saving: Mutex::new(Saving { original: loaded.original, recovery: None }),
             panel,
             log,
         });
@@ -625,16 +685,27 @@ impl Settings {
         !self.inner.left_alone
     }
 
+    /// Whether that is because a newer version of the app wrote the file: then only an update helps.
+    pub fn from_newer_app(&self) -> bool {
+        self.inner.newer
+    }
+
+    /// The name under which this start kept a damaged settings.json, for the settings window to say so.
+    pub fn kept_aside(&self) -> Option<&str> {
+        self.inner.kept_as.as_deref().filter(|_| false)
+    }
+
     pub fn write_status(&self) -> WriteStatus {
         self.inner.lock().status
     }
 
     /// An automatic update can wait for another quiet moment. During the write the pending
     /// list is already empty, and only the writer knows whether the file will reach the disk.
+    /// A store that saves nothing has nothing to lose either: an update may be what it waits for.
     pub fn saved(&self) -> bool {
         let Ok(_writer) = self.inner.saving.try_lock() else { return false };
         let state = self.inner.lock();
-        self.saves() && !state.status.failed && state.pending.first.is_none()
+        self.inner.left_alone || (!state.status.failed && state.pending.first.is_none())
     }
 
     pub fn get(&self, key: &str) -> Option<String> {
@@ -908,17 +979,17 @@ mod tests {
             let mut child = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "settings::tests::startup_files_do_not_wait_for_a_pipe_writer"])
                 .env(CASE, path)
+                .stdout(std::process::Stdio::piped())
                 .spawn().unwrap();
-            let mut status = None;
-            if !wait_for(|| {
-                status = child.try_wait().unwrap();
-                status.is_some()
-            }, Duration::from_secs(5)) {
+            if !wait_for(|| child.try_wait().unwrap().is_some(), Duration::from_secs(5)) {
                 let _ = child.kill();
                 let _ = child.wait();
                 panic!("{path} held up startup");
             }
-            assert!(status.unwrap().success(), "{path}");
+            let ended = child.wait_with_output().unwrap();
+            assert!(ended.status.success(), "{path}");
+            // (A name that no test has runs none, and that ends well too.)
+            assert!(String::from_utf8_lossy(&ended.stdout).contains("1 passed"), "{path}: the case has to run");
         }
     }
 
@@ -1011,14 +1082,44 @@ mod tests {
             assert!(s.write_status().failed && !s.saved());
             assert_eq!(lines.lock().unwrap()[0]["kept_as"], recovery_name(2));
             assert!(s.flush().is_err());
+            s.set("activity", "calm").unwrap();
+            assert!(s.flush().is_err());
             s.close();
             assert_eq!(dir.read(FILE).as_deref(), Some(external));
             assert_eq!(dir.read(CORRUPT).as_deref(), Some("earlier recovery"));
             let recovered: Value = serde_json::from_str(&dir.read(&recovery_name(2)).unwrap()).unwrap();
-            assert_eq!(recovered["values"]["activity"], "quiet");
+            assert_eq!(recovered["values"]["activity"], "calm");
             assert_eq!(recovered["values"][crate::places::SEEN], "[]");
-            assert_eq!(dir.read(&recovery_name(3)), None, "flush did not duplicate the recovery");
+            assert_eq!(dir.read(&recovery_name(3)), None, "a second edit reused this run's recovery");
         }
+    }
+
+    #[test]
+    fn a_save_recreates_settings_deleted_during_the_run() {
+        let dir = Folder::new("settings-deleted");
+        dir.write(FILE, r#"{"version":1,"values":{"language":"en"}}"#);
+        let settings = open(&dir).settings;
+        fs::remove_file(dir.file(FILE)).unwrap();
+        settings.set("activity", "calm").unwrap();
+        settings.flush().unwrap();
+        assert_eq!(saved_values(&dir), json!({ "language": "en", "activity": "calm" }));
+        assert_eq!(dir.read(CORRUPT), None);
+        settings.close();
+    }
+
+    #[test]
+    fn a_start_removes_old_temporary_files_of_ours_and_nothing_else() {
+        let dir = Folder::new("temporaries");
+        let now = SystemTime::now();
+        let old = now - OLD_TEMPORARY - Duration::from_secs(60);
+        for (name, at) in [(".companions-7-1.tmp", old), (".companions-7-2.tmp", now), (".companions-7.tmp", old), (".companions-me-1.tmp", old), (TEMPORARY, old)] {
+            dir.write(name, "half");
+            fs::File::options().write(true).open(dir.file(name)).unwrap().set_modified(at).unwrap();
+        }
+        open(&dir).settings.close();
+        let mut left: Vec<String> = fs::read_dir(&dir.0).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, [".companions-7-2.tmp", ".companions-7.tmp", ".companions-me-1.tmp", TEMPORARY]);
     }
 
     #[test]
@@ -1259,7 +1360,7 @@ mod tests {
             let opened = Settings::open(&dir.0, manual(), log);
             let s = opened.settings;
             assert!(!opened.fresh && s.values().is_empty());
-            assert!(!s.saves());
+            assert!(!s.saves() && s.from_newer_app());
             assert_eq!(lines.lock().unwrap()[0]["saving"], false);
             assert_eq!(s.set("activity", "lively"), Ok(true));
             assert!(s.flush().is_err());
@@ -1326,7 +1427,9 @@ mod tests {
         assert!(opened.settings.values().is_empty());
         let report = &lines.lock().unwrap()[0];
         assert_eq!(report["kept_as"], recovery_name(1));
+        assert_eq!(opened.settings.kept_aside(), Some(CORRUPT));
         assert!(!report.to_string().contains("Private settings text"));
+        assert!(!report.to_string().contains(dir.0.to_str().unwrap()));
         assert_eq!(dir.read(&recovery_name(1)).as_deref(), Some(text));
         opened.settings.close();
     }

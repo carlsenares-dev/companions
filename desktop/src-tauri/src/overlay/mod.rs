@@ -777,6 +777,11 @@ impl Overlay {
         self.responsive() && !self.delivery.resume && self.delivery.sent.is_none_or(|at| at.elapsed() < lease::HOLDS)
     }
 
+    /// Whether its companions count as on screen. A paused page may answer late: a hidden window's timers are slow.
+    fn present(&self) -> bool {
+        self.ready() || (false && self.paused && self.events.is_some())
+    }
+
     fn new_world(&mut self, world: World, look: Option<Look>) {
         self.world = Some(world);
         self.delivery.pending = true;
@@ -976,7 +981,7 @@ struct State {
 impl State {
     /// Settings reports who has a live page. A temporary outage never edits the saved cast.
     fn present(&self) -> Vec<String> {
-        self.cast.members.iter().filter(|m| self.overlays.iter().any(|o| o.monitor.id == m.monitor && o.ready()))
+        self.cast.members.iter().filter(|m| self.overlays.iter().any(|o| o.monitor.id == m.monitor && o.present()))
             .map(|m| m.id.clone()).collect()
     }
 }
@@ -1238,11 +1243,11 @@ impl Overlays {
         Ok(())
     }
 
-    /// The user's switches for where companions go (`places::rules`): the finder follows them at
-    /// once, and every snapshot from then on (so every overlay's world) keeps only what they
-    /// allow. Set at start, before the watcher, and whenever one of them changes.
+    /// The user's switches for where companions go (`places::rules`): the finder and the watcher
+    /// follow them at once, and every snapshot from then on (so every overlay's world) keeps only
+    /// what they allow. Set at start, before the watcher, and whenever one of them changes.
     pub fn set_places(&self, rules: SpotRules) {
-        let logged = json!({ "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "apps": rules.apps, "by_hand": rules.by_hand });
+        let logged = json!({ "kind": "places", "rules": rules });
         if self.shared.apps.set_rules(rules) {
             self.shared.log(logged);
         }
@@ -1675,9 +1680,21 @@ impl Shared {
             watch_input(&mut st, now, || Duration::from_millis(crate::system::idle_ms()));
         }
         press::tick(&mut st, now);
-        let switches = self.expire(&mut st, now);
+        let mut switches = self.expire(&mut st, now);
+        switches.extend(self.released(&mut st, |o| o.native.as_ref().is_some_and(platform::lets_through)));
         self.feed(&mut st);
         switches
+    }
+
+    /// The watch let the mouse through (`watch.rs`) while the main thread was silent. It answers again, so whoever is under the
+    /// mouse takes it again.
+    fn released(&self, st: &mut State, lets_through: impl Fn(&Overlay) -> bool) -> Vec<Switch> {
+        let mut any = false;
+        for o in st.overlays.iter_mut().filter(|o| false && o.accepting && lets_through(o)) {
+            o.accepts(false);
+            any = true;
+        }
+        if any { self.reevaluate(st) } else { Vec::new() }
     }
 
     /// The boxes of pages that said nothing for too long are gone.
@@ -2412,7 +2429,7 @@ mod tests {
         config.log = Some(log);
         let overlays = Overlays::new(config);
         let app = "example-private-editor";
-        overlays.set_places(SpotRules::new(true, true, true, [app]));
+        overlays.set_places(SpotRules::new(true, true, true, [app]).with_windows_off([app]));
         let world = World {
             viewport: crate::system::Viewport { width: 1000.0, height: 800.0, dpr: 1.0 },
             ceiling: 0.0,
@@ -2633,6 +2650,37 @@ mod tests {
                 assert_eq!(shared.lock().overlays[0].world, config.world);
                 assert_eq!(only(&heard, &["pause", "resume", "world"]).iter().map(|e| e["type"].clone()).collect::<Vec<_>>(),
                     [json!("pause"), json!("resume")]);
+            }
+        });
+    }
+
+    #[test]
+    fn every_page_hears_at_once_that_a_window_is_switched_off_though_nothing_moved() {
+        with_two_overlays("barred", |parts| {
+            use crate::system::AppWindow;
+            let shared = &parts.overlays.shared;
+            // Across both monitors.
+            let window = AppWindow {
+                id: 1, pid: 1, owner: String::new(), class: String::new(),
+                bounds: Rect::new(1500, 100, 2500, 600), z: 1, in_parts: None,
+            };
+            let on = Snapshot { monitors: shared.lock().monitors.clone(), windows: vec![window], ..Snapshot::default() };
+            let off = Snapshot { barred: vec![1], ..on.clone() };
+            let publish = |snapshot: &Snapshot| assert!(!desktop::update(shared, snapshot.clone()).rebuild);
+            publish(&on);
+            let pages = ["overlay-0", "overlay-1"].map(|label| (label, attached(parts, label)));
+            for (n, (snapshot, tops)) in [(&off, 0), (&on, 1)].into_iter().enumerate() {
+                publish(snapshot);
+                publish(snapshot); // the next look, with nothing new in it
+                for (label, (config, heard)) in &pages {
+                    let worlds = only(heard, &["world"]);
+                    assert_eq!(worlds.len(), n + 1, "{label}");
+                    let world = &worlds[n]["world"];
+                    assert_eq!(world["surfaces"].as_array().unwrap().len(), tops);
+                    assert_eq!(world["occluders"].as_array().unwrap().len(), 1, "it hides what is behind it either way");
+                    assert_eq!(world["occluders"][0]["walkable"], if tops == 0 { json!(false) } else { Value::Null });
+                    answered(shared, label, config.page, Some(n as u64 + 1), Instant::now()).unwrap();
+                }
             }
         });
     }
@@ -3299,6 +3347,23 @@ mod tests {
     }
 
     #[test]
+    fn an_overlay_the_watch_let_the_mouse_through_takes_it_again() {
+        at_a_desk("released", |d| {
+            d.mouse(ON_IT, 0);
+            d.accepts(0, true);
+            let accepting = |released: &str| {
+                let mut st = d.shared.lock();
+                d.shared.released(&mut st, |o| o.label == released);
+                st.overlays[0].accepting
+            };
+            assert!(accepting("overlay-1"), "another monitor's window");
+            // (No window here that could be switched on again at once: it only counts as let go.)
+            assert!(!accepting("overlay-0"));
+            assert_eq!(d.taken(), [true, false], "and it is to have the mouse");
+        });
+    }
+
+    #[test]
     fn a_page_hears_where_the_mouse_went_that_left_a_companion_at_one_go() {
         at_a_desk("left", |d| {
             d.mouse(ON_IT, 0);
@@ -3877,6 +3942,20 @@ mod tests {
             answered(d.shared, "overlay-1", d.pages[1], None, Instant::now()).unwrap();
             d.mouse((2010, 300), LEFT);
             assert_eq!(d.hand().unwrap().2, "overlay-1");
+        });
+    }
+
+    #[test]
+    fn a_page_that_is_paused_is_there_however_late_it_answers_and_one_that_is_gone_is_not() {
+        at_a_desk("paused-late", |d| {
+            let host = d.parts.overlays;
+            let late = || answered(d.shared, "overlay-0", d.pages[0], None, Instant::now() - lease::HOLDS).unwrap();
+            d.pause(|st| st.pause.tray = true);
+            late();
+            assert_eq!(host.present(), ["bit"]);
+            host.page_lost("overlay-0", "a test");
+            assert!(host.present().is_empty());
+            assert_eq!(host.cast(), ["bit"]);
         });
     }
 

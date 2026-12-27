@@ -36,6 +36,7 @@ unicode-segmentation = "1.13"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+  "Wdk_System_SystemServices",
   "Win32_Foundation",
   "Win32_Globalization",
   "Win32_Graphics_Dwm",

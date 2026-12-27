@@ -81,9 +81,10 @@ async function appEvent(app, event, version) {
       entry.version === version || (event === 'refused' && entries.some(e => e.event === 'found' && e.version === version))
     ));
     if (found) return found;
+    // (The app goes on after a refusal, up to "on".)
     const unexpected = entries.find(entry =>
-      (entry.problem && !(event === 'on' && entry.event === 'refused')) || entry.event === 'not installed'
-      || (['refused', 'newest'].includes(event) && entry.event === 'ready'));
+      (event !== 'on' && entry.event === 'not installed') || (entry.problem && !(event === 'on' && entry.event === 'refused'))
+      || (['refused', 'newest', 'not installed'].includes(event) && entry.event === 'ready'));
     if (unexpected || app.exit) throw new Error(JSON.stringify(unexpected ?? app.exit));
   });
 }
@@ -142,24 +143,28 @@ await command(import.meta.url, async ([bundle, release, out]) => {
   try {
     program = installBaseline(bundle, output);
     const before = sha256(program);
-    for (const { label, signature, bytes, offeredVersion, why } of [
+    // `why`: what the app says of the file it downloaded. Without it, it leaves the release alone and says `event`.
+    for (const { label, signature, bytes, offeredVersion, needs, event = 'refused', why } of [
       { label: 'wrong-key', signature: signatures.wrongKey, bytes: good, offeredVersion: version,
         why: /created with a different key/ },
       { label: 'damaged-file', signature: original.signature, bytes: damaged, offeredVersion: version,
         why: /signature verification failed/i },
-      { label: 'older-version', signature: signatures.older, bytes: good, offeredVersion: OLDER },
+      // The right key, and signed for an older version than the one it is offered as.
+      { label: 'older-signature', signature: signatures.older, bytes: good, offeredVersion: version,
+        why: new RegExp(`signed for version ${OLDER.replaceAll('.', '\\.')} but .* announced version ${version.replaceAll('.', '\\.')}`) },
+      { label: 'older-version', signature: signatures.older, bytes: good, offeredVersion: OLDER, event: 'newest' },
+      { label: 'newer-system', signature: original.signature, bytes: good, offeredVersion: version,
+        needs: { macos: '99.0', windows: '99.0' }, event: 'not installed' },
     ]) {
       offer = { ...manifest, version: offeredVersion, platforms: { ...manifest.platforms, [target]: { ...original, signature } } };
+      if (needs) offer.minimum_system = needs;
       payload = bytes;
       const current = requests.length;
       const app = start(label, true);
       try {
-        if (why) {
-          const refused = await appEvent(app, 'refused', offeredVersion);
-          assert.match(refused.problem, why);
-        } else {
-          await appEvent(app, 'newest', BASELINE);
-        }
+        const said = await appEvent(app, event, event === 'newest' ? BASELINE : offeredVersion);
+        if (why) assert.match(said.problem, why);
+        if (needs) assert.match(said.why, /newer system \(99\.0\)/);
         await appEvent(app, 'on', BASELINE);
         assert.deepEqual(requests.slice(current), why ? [trialFeed(BASELINE), asset.pathname] : [trialFeed(BASELINE)]);
         assert.ok(!updateEvents(app).some(entry => entry.event === 'install'));

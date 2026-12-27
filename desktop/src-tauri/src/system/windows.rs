@@ -49,7 +49,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 
 use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
 use super::windows_apps::Apps;
-use super::{AppWindow, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
+use super::{programs, AppWindow, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
 
 /// A frame smaller than this (physical pixels) is a helper or a leftover, not a window.
 const MIN_WIDTH: i32 = 40;
@@ -571,8 +571,8 @@ where
     }
 }
 
-/// The apps thread found new spots (posted to the watch thread).
-const WM_SPOTS: u32 = WM_USER + 1;
+/// The apps thread found new spots, or the switches for where companions go changed (posted to the watch thread): look again.
+const WM_LOOK: u32 = WM_USER + 1;
 
 /// Besides, while spots inside apps are looked for: a value changed (a scroll bar moved), the
 /// selection or the text changed, the content scrolled, scrolling started or ended (a web page
@@ -639,12 +639,15 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         let _ = ready.send(me);
         drop(ready);
 
+        let _follower = options.control.on_rules(move || {
+            let _ = PostThreadMessageW(me, WM_LOOK, WPARAM(0), LPARAM(0));
+        });
         // Spots inside apps come from a thread of their own, which wakes this one when it has
         // new ones; it stops (within a second, a call's timeout) when this thread ends.
         let apps = options.apps.map(|parts| {
             Apps::start(parts, options.control.clone(), move || {
                 // Posting to a thread id is harmless if the thread is gone.
-                let _ = PostThreadMessageW(me, WM_SPOTS, WPARAM(0), LPARAM(0));
+                let _ = PostThreadMessageW(me, WM_LOOK, WPARAM(0), LPARAM(0));
             })
         });
         APPS.with(|a| a.set(apps.is_some()));
@@ -672,6 +675,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 next_reconcile = now + RECONCILE;
                 let refresh = options.control.take_refresh();
                 let mut snap = snapshot();
+                programs::follow(&mut snap, &options.control.rules());
                 if let Some(apps) = &apps {
                     apps.see(&snap);
                     snap.spots = apps.place(&snap);
@@ -703,7 +707,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 if msg.message == WM_QUIT {
                     return;
                 }
-                if msg.message == WM_SPOTS {
+                if msg.message == WM_LOOK {
                     DIRTY.with(|d| d.set(true));
                 }
             }

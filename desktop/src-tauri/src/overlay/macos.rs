@@ -281,6 +281,11 @@ pub fn want_click_through(native: &Native, ignore: bool) {
     native.input.ignore.store(ignore, Ordering::SeqCst);
 }
 
+/// Whether the mouse goes through it now, also when it wasn't `want_click_through` that wished it (`watch.rs`).
+pub fn lets_through(native: &Native) -> bool {
+    native.input.lets_through()
+}
+
 /// Makes the window match the latest wish, on the main thread (queued from other threads; a late
 /// sync still applies the latest decision).
 pub fn sync_click_through(native: &Native) {

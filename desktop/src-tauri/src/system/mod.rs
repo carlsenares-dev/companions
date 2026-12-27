@@ -22,6 +22,7 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
+//! - `Processes`: how `programs.rs` asks which program a window is of (`programs::Ask`).
 //! - `installed_apps(own) -> Vec<InstalledApp>`: the apps installed on this computer, in no order and some
 //!   maybe twice (`installed::in_order` sorts that out), without our own (`own`: this copy's identifier). It reads
 //!   the disk: not on the main thread. What can't be read is missing; nothing on a network share is looked at.
@@ -72,6 +73,14 @@
 //! In a world, a window is `win:<id in hex>` (owner and occluder id), its top edge
 //! `win:<id in hex>:top`, a taskbar `taskbar:<id in hex>`, a widget `widget:<id in hex>`, its top
 //! `widget:<id in hex>:top`.
+//!
+//! # Windows switched off
+//!
+//! Companions use the windows of every program but those that the person switched off ("Windows": all, or one program's;
+//! `SpotRules::window_on`). The watcher names each window's program and marks those windows in every snapshot (`programs.rs`,
+//! `Snapshot::barred`), with or without `WatchOptions::apps`, and looks again at once when the rules change
+//! (`AppsControl::on_rules`). In a world such a window is an occluder as ever, with `walkable: false`, and has no surface: neither its
+//! top nor any spot on it.
 //!
 //! # Spots inside apps
 //!
@@ -128,6 +137,7 @@
 //! hidden by what is in front of it, and text is reached from inside it); desktop icons belong to
 //! `desktop`, behind every window; a taskbar's spots to that taskbar.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde::Serialize;
@@ -143,6 +153,8 @@ pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, 
 #[cfg(windows)]
 pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
+use self::windows_apps::Processes;
+#[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
 #[cfg(target_os = "macos")]
@@ -152,6 +164,8 @@ pub use self::macos::{
     app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
     watch, watch_session, SessionWatcher, Watcher,
 };
+#[cfg(target_os = "macos")]
+use self::macos::Processes;
 /// For the overlays' own pointer, which knows the buttons too.
 #[cfg(target_os = "macos")]
 pub use self::macos::pointer_at;
@@ -171,9 +185,11 @@ mod windows_outside;
 #[cfg(test)]
 mod follow;
 pub mod installed;
+mod lines;
 #[cfg(any(windows, test))]
 mod long;
 mod picture;
+mod programs;
 #[cfg(any(windows, test))]
 pub(crate) mod shell;
 pub mod spots;
@@ -182,7 +198,8 @@ mod tests;
 mod widgets;
 
 pub use crate::geometry::Rect;
-pub use self::spots::{app_key, AppsControl, AppsPace, Engine, SpotRules};
+pub use self::programs::{first_look, Program};
+pub use self::spots::{app_key, short_name, AppsControl, AppsPace, Engine, SpotRules};
 pub use self::widgets::Widget;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -298,6 +315,12 @@ pub struct Snapshot {
     /// Native full-screen windows, including those below a menu bar.
     #[serde(skip)]
     pub fullscreen_owners: Vec<(String, u64)>,
+    /// The program of each window, by the window's id, in their order: of those whose program is known, and never of our own (`programs.rs`).
+    #[serde(skip)]
+    pub programs: Vec<(u64, Arc<Program>)>,
+    /// The windows nobody may use (`programs.rs`): they hide what is behind them, and nothing else.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub barred: Vec<u64>,
     /// Places inside apps, on desktop icons and on taskbars (`WatchOptions::apps`), as
     /// `spots::choose` keeps them. Only spots on windows and taskbars of this snapshot.
     pub spots: Vec<Spot>,
@@ -363,8 +386,7 @@ impl Snapshot {
 
 /// A window that shows web content (a browser, an app made with Electron, CEF or WebView2), told
 /// apart before anything in it is read. Its program's page has a switch of its own
-/// (`SpotRules::page_on`), and the app is listed in the settings once such a window was in front,
-/// even before companions have been in it.
+/// (`SpotRules::page_on`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebWindow {
@@ -712,6 +734,10 @@ pub struct Occluder {
     pub id: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fullscreen: bool,
+    /// `false` on a window that nobody may use (`Snapshot::barred`): its sides and its bottom are no places either. Left out
+    /// everywhere else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub walkable: Option<bool>,
     pub z: u32,
     pub l: f64,
     pub t: f64,
@@ -761,7 +787,7 @@ pub fn widget_key(id: u64) -> String {
 /// included, in this monitor's coordinates; edges and rectangles are clipped to the monitor.
 /// Whether an edge is hidden behind another window is left to the engine, and so is whether a
 /// companion has room below the ceiling. No surface lets a companion reach into a monitor's
-/// cutout (`around_cutouts`).
+/// cutout (`around_cutouts`). A window nobody may use (`Snapshot::barred`) has its rectangle alone.
 #[cfg(test)]
 pub fn to_world(snapshot: &Snapshot, monitor_id: &str, inset: f64) -> Option<World> {
     let m = snapshot.monitors.iter().find(|m| m.id == monitor_id)?;
@@ -783,13 +809,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     let cutouts: Vec<_> = m.cutouts.iter().map(|c| [x(c.left), y(c.top), x(c.right), y(c.bottom)]).collect();
     let reach = CUTOUT_REACH * positive_or_one(m.scale) / scale;
 
-    // The floor: on top of a bottom taskbar that stays up, else the work area's bottom, which is the very edge of
-    // the monitor but for another bar that takes room there.
-    let bounded = |t: &Taskbar| t.bounds.left > m.bounds.left || t.bounds.right < m.bounds.right;
-    let fixed = snapshot.taskbars.iter().find(|t| {
+    // The floor: on top of a bottom taskbar that stays up, all along the monitor however wide that is, else the work area's
+    // bottom, which is the very edge of the monitor but for another bar that takes room there.
+    let floor_bar = snapshot.taskbars.iter().find(|t| {
         t.monitor == m.id && t.edge == Edge::Bottom && !t.auto_hide && m.bounds.intersect(&t.bounds).is_some()
     });
-    let floor_bar = fixed.filter(|t| !bounded(t));
     let front = snapshot.windows.iter().map(|w| w.z).chain(snapshot.taskbars.iter().map(|t| t.z)).max().unwrap_or(0);
     let shows = BAR_SHOWS * positive_or_one(m.scale) / scale;
     let floor = Floor {
@@ -797,7 +821,6 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         x2: x(m.work.right).clamp(0.0, width),
         y: match floor_bar {
             Some(t) => y(t.bounds.top).clamp(0.0, height),
-            None if fixed.is_some() => height,
             None if height - y(m.work.bottom) < shows => height,
             None => y(m.work.bottom).max(0.0),
         },
@@ -807,17 +830,18 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
 
     let mut surfaces = Vec::new();
     let mut occluders = Vec::new();
+    let barred = |id: u64| snapshot.barred.contains(&id);
     for w in &snapshot.windows {
         let Some(seen) = w.bounds.intersect(&m.bounds) else { continue };
         let key = window_key(w.id);
         // The top edge belongs to this monitor only if it lies on it.
-        if w.bounds.top >= m.bounds.top && w.bounds.top < m.bounds.bottom {
+        if !barred(w.id) && w.bounds.top >= m.bounds.top && w.bounds.top < m.bounds.bottom {
             let ends = [x(w.bounds.left) + inset, x(w.bounds.right) - inset];
             surfaces.extend(Surface::edge(format!("{key}:top"), key.clone(), ends, width, y(w.bounds.top), EDGE_WEIGHT));
         }
         let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
         let fullscreen = snapshot.fullscreen_owners.iter().any(|(screen, id)| screen == &m.id && *id == w.id);
-        occluders.push(Occluder { id: key, fullscreen, z: w.z, l, t, r, b });
+        occluders.push(Occluder { id: key, fullscreen, walkable: (false && barred(w.id)).then_some(false), z: w.z, l, t, r, b });
     }
     // Taskbars hide things. The top of a bottom one is the floor, or, on one that hides itself, a surface
     // over the floor while it shows ("bar": it takes up whoever is there; `newWorld` in engine/edges.js).
@@ -830,10 +854,10 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         let bottom = y(seen.bottom);
         if bottom > top {
             let (l, r) = (x(seen.left), x(seen.right));
-            occluders.push(Occluder { fullscreen: false, id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
+            occluders.push(Occluder { fullscreen: false, walkable: None, id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
             // (One on its way is no hidden one that keeps a strip: the page hears of it from the first look on that sees anything of it.)
             let least = if t.slide.is_some() { shows.min(1.0) } else { shows };
-            if (t.auto_hide || bounded(t)) && t.edge == Edge::Bottom && floor.y - top >= least {
+            if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= least {
                 let key = taskbar_key(t.id);
                 let ends = [x(t.bounds.left), x(t.bounds.right)];
                 let slide = t.slide.map(|s| Sliding { ago: s.seen.elapsed().as_secs_f64() * 1e3, look: s.look, out: y(s.out) });
@@ -851,7 +875,8 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             s.room = top.room.map(|r| (r as f64 / scale).floor());
             surfaces.push(s);
         }
-        occluders.push(Occluder { fullscreen: false, id: key, z: DESKTOP_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
+        let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
+        occluders.push(Occluder { fullscreen: false, walkable: None, id: key, z: DESKTOP_Z, l, t, r, b });
     }
 
     // Spots inside apps, on desktop icons and taskbars: where the point they stand on lies on
@@ -859,7 +884,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     let mut on_desktop = false;
     for spot in &snapshot.spots {
         let owner = match spot.on {
-            On::Window(id) if snapshot.windows.iter().any(|w| w.id == id) => window_key(id),
+            On::Window(id) if (true || !barred(id)) && snapshot.windows.iter().any(|w| w.id == id) => window_key(id),
             On::Taskbar(id) if snapshot.taskbars.iter().any(|t| t.id == id && !hides_into(t, &m.bounds)) => taskbar_key(id),
             On::Desktop => DESKTOP_KEY.to_string(),
             _ => continue,
@@ -918,7 +943,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         surfaces.push(s);
     }
     if on_desktop {
-        occluders.push(Occluder { fullscreen: false, id: DESKTOP_KEY.to_string(), z: DESKTOP_Z, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
+        occluders.push(Occluder { fullscreen: false, walkable: None, id: DESKTOP_KEY.to_string(), z: DESKTOP_Z, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 

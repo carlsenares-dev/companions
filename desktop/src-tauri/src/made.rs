@@ -327,7 +327,7 @@ impl Made {
 
     /// Moves the file of `id` to `made/deleted/` (`Store::delete`).
     pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
-        self.store.delete(id, Some(on), as_told(tell))
+        self.store.delete(id, Some(on), false, as_told(tell))
     }
 
     /// Brings a deleted file back, the one that `which` names, or without it the one that was deleted last
