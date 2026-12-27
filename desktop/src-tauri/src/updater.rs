@@ -15,8 +15,6 @@
 //! the log and the next look comes later. On macOS an install chosen in the menu also shows
 //! an alert if it fails.
 //!
-//! A release that needs a newer system than this computer has isn't one for it (`updater/needs.rs`).
-//!
 //! Only a release copy that can replace itself updates itself (`identity.rs`: on Windows its exe
 //! sits next to the installer's `uninstall.exe` in the registered folder; on macOS a release bundle that isn't on a
 //! read-only volume or translocated), so a development build never replaces itself with a
@@ -25,11 +23,9 @@
 //! Test switches (environment variables):
 //! - `COMPANIONS_DEBUG_UPDATER=<url>`: read this `latest.json` instead, from any copy. Plain http
 //!   only on this computer (127.0.0.1, ::1 or localhost). The signature is checked the same way.
-//!   A copy that isn't an installed one looks, but downloads and installs nothing (`may_replace`).
+//!   A copy that isn't an installed one looks and downloads, but doesn't install (`may_replace`).
 //!   An address that can't be used turns updates off for the run (never the real releases).
 //! - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle (default 5 minutes).
-
-pub mod needs;
 
 use std::net::IpAddr;
 use std::path::Path;
@@ -45,7 +41,7 @@ use crate::overlay::{self, Overlays};
 use crate::panel;
 use crate::starts::{self, Starts};
 use crate::tray;
-use crate::updates::{Feed, Installed, Look, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
+use crate::updates::{Feed, Look, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
 
 /// The first look: a minute after start, so the companions come first.
 const FIRST_LOOK: Duration = Duration::from_secs(60);
@@ -176,11 +172,6 @@ impl Outside for Real {
         match self.updater(limit).and_then(|updater| tauri::async_runtime::block_on(updater.check())) {
             Ok(Some(update)) => {
                 log(&self.app, json!({ "kind": "update", "event": "found", "version": update.version, "current": version }));
-                if let Some(system) = needs::newer_system(&update.raw_json) {
-                    let why = format!("it needs a newer system ({system})");
-                    log(&self.app, json!({ "kind": "update", "event": "not installed", "version": update.version, "why": why }));
-                    return Feed::Nothing;
-                }
                 Feed::Offers(Offer { version: update.version.clone(), signature: update.signature.clone() }, update)
             }
             Ok(None) => {
@@ -255,7 +246,7 @@ impl Outside for Real {
     /// first and exits). On macOS the new bundle is in place before the restart request. Unless quitting,
     /// the app then asks to restart, which ends it through `RunEvent::Exit` (the settings are saved) and
     /// starts the new bundle.
-    fn install(&self, update: &Update, bytes: &[u8], when: When) -> Installed {
+    fn install(&self, update: &Update, bytes: &[u8], when: When) -> bool {
         let restart = when.starts_again();
         log(&self.app, json!({ "kind": "update", "event": "install", "version": update.version, "when": when, "restart": restart }));
         #[cfg(not(target_os = "macos"))]
@@ -271,11 +262,7 @@ impl Outside for Real {
             if when == When::Tray {
                 crate::macos::moving::tell_update_failed(&self.app, &update.version);
             }
-            #[cfg(target_os = "macos")]
-            if matches!(&e, Error::Io(e) if crate::macos::updating::needs_another_system(e)) {
-                return Installed::Never;
-            }
-            return Installed::Failed;
+            return false;
         }
         // The Windows installer starts the app again itself (and never gets here).
         #[cfg(target_os = "macos")]
@@ -283,7 +270,7 @@ impl Outside for Real {
             log(&self.app, json!({ "kind": "update", "event": "restart", "version": update.version }));
             self.app.request_restart();
         }
-        Installed::Done
+        true
     }
 
     fn show(&self, shown: Shown) {
@@ -474,39 +461,28 @@ fn moment(app: &AppHandle, last: &mut Option<overlay::Moment>) -> overlay::Momen
     moment
 }
 
-/// Removes what earlier updates left in the temporary folder. On macOS only one that was cut off leaves something
-/// (`macos/updating.rs`; beside an app on another volume the next update removes it).
+/// On Windows the plugin leaves every installer it started in a folder of its own in the
+/// temporary folder (`Companions-<version>-updater-<random>`, about 2.4 MB): the installer must
+/// outlive the app. The app that runs afterwards removes them; one whose installer still runs is
+/// locked and stays until the next start. (On macOS there is nothing to sweep: the archive is
+/// unpacked from memory and the plugin removes its folders, the old bundle with them.)
 fn sweep(app: &AppHandle) {
-    let folder = std::env::temp_dir();
-    #[cfg(target_os = "macos")]
-    let removed = crate::macos::updating::sweep(&folder, SystemTime::now());
-    #[cfg(not(target_os = "macos"))]
-    let removed = sweep_installers(&folder, &app.package_info().name);
+    let name = &app.package_info().name;
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    let mut removed = Vec::new();
+    for entry in entries.flatten() {
+        let folder = entry.file_name();
+        let Some(folder) = folder.to_str().filter(|f| is_leftover(f, name)) else { continue };
+        if entry.file_type().is_ok_and(|t| t.is_dir()) && std::fs::remove_dir_all(entry.path()).is_ok() {
+            removed.push(folder.to_string());
+        }
+    }
     if !removed.is_empty() {
         log(app, json!({ "kind": "update", "event": "swept", "folders": removed }));
     }
 }
 
-/// On Windows the plugin leaves every installer it started in a folder of its own in the
-/// temporary folder (`Companions-<version>-updater-<random>`, about 2.4 MB): the installer must
-/// outlive the app. The app that runs afterwards removes them; one whose installer still runs is
-/// locked and stays until the next start.
-#[cfg(not(target_os = "macos"))]
-fn sweep_installers(folder: &Path, app: &str) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
-    let mut removed = Vec::new();
-    for entry in entries.flatten() {
-        let folder = entry.file_name();
-        let Some(folder) = folder.to_str().filter(|f| is_leftover(f, app)) else { continue };
-        if entry.file_type().is_ok_and(|t| t.is_dir()) && std::fs::remove_dir_all(entry.path()).is_ok() {
-            removed.push(folder.to_string());
-        }
-    }
-    removed
-}
-
 /// `<app>-<version>-updater-<random>`, the plugin's name for its installer folders.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 fn is_leftover(folder: &str, app: &str) -> bool {
     let Some((version, random)) = folder.strip_prefix(app).and_then(|f| f.strip_prefix('-')).and_then(|f| f.split_once("-updater-")) else {
         return false;

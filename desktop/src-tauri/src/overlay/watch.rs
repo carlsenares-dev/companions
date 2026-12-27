@@ -30,11 +30,6 @@ impl Input {
             WAKE.notify_one();
         }
     }
-
-    /// The window lets the mouse through: that is the wish, and the system has confirmed it.
-    pub fn lets_through(&self) -> bool {
-        self.ignore.load(Ordering::SeqCst) && !ACTIVE.lock().unwrap().includes(&self.ignore)
-    }
 }
 
 impl Drop for Input {
@@ -92,27 +87,20 @@ enum Job {
     Release(Vec<Window>),
 }
 
-impl Job {
-    /// `ask` and `release` are the system's: `platform::ask_main` and `platform::release_mouse`.
-    fn run(self, ask: impl Fn(isize, Arc<AtomicBool>), release: impl Fn(isize, Arc<AtomicBool>)) {
-        match self {
-            Job::Ask(id, answer) => ask(id, answer),
-            Job::Release(windows) => {
-                for (id, ignore) in windows {
-                    release(id, ignore);
-                }
-            }
-        }
-    }
-}
-
 /// Started once at the end of setup. Neither thread has a timed wakeup at rest. Even
 /// queuing a main-loop callback can need a lock, so the one keeping time never does it.
 pub(crate) fn start() -> std::io::Result<()> {
-    let (send, receive) = sync_channel::<Job>(2);
+    let (send, receive) = sync_channel(2);
     std::thread::Builder::new().name("companions-mouse-check".into()).spawn(move || {
         for job in receive {
-            job.run(platform::ask_main, platform::release_mouse);
+            match job {
+                Job::Ask(id, answer) => platform::ask_main(id, answer),
+                Job::Release(windows) => {
+                    for (id, ignore) in windows {
+                        platform::release_mouse(id, ignore);
+                    }
+                }
+            }
         }
     })?;
     std::thread::Builder::new().name("companions-mouse-watch".into()).spawn(move || watch(send))?;
@@ -214,7 +202,7 @@ mod tests {
     #[test]
     fn a_stalled_main_thread_gets_a_release_attempt_then_the_process_ends_even_if_that_call_sticks() {
         let (active, ignore) = taking();
-        let (send, receive) = sync_channel::<Job>(2);
+        let (send, receive) = sync_channel(2);
         let mut beats = 0;
         let mut ended = false;
         guard(&active, 1, &send, || {
@@ -241,42 +229,9 @@ mod tests {
     }
 
     #[test]
-    fn it_asks_once_a_second_lets_the_mouse_through_every_window_and_ends_the_app_last() {
-        let (active, _) = taking();
-        active.lock().unwrap().set(2, &Arc::new(AtomicBool::new(false)), true);
-        let (send, receive) = sync_channel::<Job>(2);
-        let did = std::cell::RefCell::new(Vec::new());
-        guard(&active, 1, &send, || {
-            assert!(did.borrow().len() < 20);
-            for job in receive.try_iter() {
-                job.run(|id, _| did.borrow_mut().push(format!("ask {id}")), |id, ignore| {
-                    assert!(ignore.load(Ordering::SeqCst));
-                    did.borrow_mut().push(format!("release {id}"));
-                });
-            }
-            Some(BEAT)
-        }, || false, || did.borrow_mut().push("end".into()));
-        assert_eq!(did.into_inner(), ["ask 1", "ask 1", "ask 1", "ask 1", "ask 1", "release 1", "release 2", "ask 1", "ask 1", "ask 1", "end"]);
-    }
-
-    #[test]
-    fn a_window_lets_the_mouse_through_only_once_the_system_has_done_it() {
-        let input = Input::new(3);
-        assert!(input.lets_through());
-        input.ignore.store(false, Ordering::SeqCst);
-        assert!(!input.lets_through());
-        input.taking(true);
-        // What the watch wishes after five seconds of silence, and then what the window says.
-        input.ignore.store(true, Ordering::SeqCst);
-        assert!(!input.lets_through());
-        input.taking(false);
-        assert!(input.lets_through());
-    }
-
-    #[test]
     fn a_native_release_disarms_the_watch_and_a_new_hover_has_its_own_deadline() {
         let (active, ignore) = taking();
-        let (send, receive) = sync_channel::<Job>(2);
+        let (send, receive) = sync_channel(2);
         let mut beats = 0;
         guard(&active, 1, &send, || {
             beats += 1;
@@ -297,7 +252,7 @@ mod tests {
     #[test]
     fn a_long_nested_event_loop_can_keep_answering_and_there_are_no_more_questions_after_release() {
         let (active, ignore) = taking();
-        let (send, receive) = sync_channel::<Job>(2);
+        let (send, receive) = sync_channel(2);
         let mut beats = 0;
         guard(&active, 1, &send, || {
             beats += 1;

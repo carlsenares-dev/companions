@@ -79,12 +79,7 @@ pub struct SpotRules {
     /// Clear lines inside apps where a companion covers something (`Spot::by_hand`): a person may
     /// put one there, nobody goes there on its own.
     pub by_hand: bool,
-    /// Apps' windows at all, from the outside as well: for every program but those in `off_windows`. Nobody goes inside one
-    /// whose outside is switched off. (`window_on`; what follows it is `Snapshot::barred`.)
-    pub windows: bool,
-    /// Programs (as `off_apps`) whose windows nobody may use, sorted.
-    off_windows: Vec<String>,
-    /// Programs (`Spot::app` as `app_key` gives it) whose windows are left alone inside, sorted.
+    /// Programs (`Spot::app` as `app_key` gives it) whose windows are left alone, sorted.
     off_apps: Vec<String>,
     /// Programs whose web pages the user switched on, and off (`page_on`), sorted. For any other
     /// its engine decides (`Engine::pages_on`).
@@ -94,25 +89,13 @@ pub struct SpotRules {
 
 impl Default for SpotRules {
     fn default() -> Self {
-        SpotRules {
-            icons: true, taskbar: true, apps: true, by_hand: true, windows: true,
-            off_windows: Vec::new(), off_apps: Vec::new(), pages: Vec::new(), pages_off: Vec::new(),
-        }
+        SpotRules { icons: true, taskbar: true, apps: true, by_hand: true, off_apps: Vec::new(), pages: Vec::new(), pages_off: Vec::new() }
     }
 }
 
 /// How programs are compared: `Spot::app` without case (and without stray spaces).
 pub fn app_key(app: &str) -> String {
     app.trim().to_lowercase()
-}
-
-/// The most letters of a program's name for people. It is the program that says it, and it goes with each of its places and into
-/// the saved list of apps, so it can't be of any length.
-const NAME_LETTERS: usize = 120;
-
-/// A program's name for people as it is kept: cut short when it is longer than any real one. For where a program is read.
-pub fn short_name(name: &str) -> String {
-    name.chars().take(NAME_LETTERS).collect()
 }
 
 /// Program keys, sorted and without doubles or empty ones.
@@ -134,18 +117,6 @@ impl SpotRules {
         self
     }
 
-    /// The same rules with apps' windows switched on or off, all of them.
-    pub fn with_windows(mut self, on: bool) -> SpotRules {
-        self.windows = on;
-        self
-    }
-
-    /// The same rules with these programs' windows switched off.
-    pub fn with_windows_off<S: AsRef<str>>(mut self, apps: impl IntoIterator<Item = S>) -> SpotRules {
-        self.off_windows = keys(apps);
-        self
-    }
-
     /// The same rules with these programs' pages switched on.
     pub fn with_pages<S: AsRef<str>>(mut self, pages: impl IntoIterator<Item = S>) -> SpotRules {
         self.pages = keys(pages);
@@ -158,28 +129,12 @@ impl SpotRules {
         self
     }
 
-    /// Whether companions may use this program's windows at all: stand on them, hang from them, climb them. A program that
-    /// isn't known (`None`, or without a name) may be one that is switched off, so while any is, it counts as one.
-    pub fn window_on(&self, app: Option<&str>) -> bool {
-        self.windows && (self.off_windows.is_empty() || app.is_some_and(|a| !a.trim().is_empty() && !self.is_window_off(a)))
-    }
-
-    /// Whether this program's windows are switched off on their own (whatever "Windows" says).
-    pub fn is_window_off(&self, app: &str) -> bool {
-        !self.off_windows.is_empty() && self.off_windows.binary_search(&app_key(app)).is_ok()
-    }
-
-    /// Whether companions may go inside any window.
-    pub fn inside(&self) -> bool {
-        self.windows && self.apps
-    }
-
     /// Whether companions may go inside this program's windows.
     pub fn app_on(&self, app: &str) -> bool {
-        self.apps && self.window_on(Some(app)) && !self.is_off(app)
+        self.apps && !self.is_off(app)
     }
 
-    /// Whether the inside of this program's windows is switched off on its own (whatever "inside apps" says).
+    /// Whether this program is switched off on its own (whatever "inside apps" says).
     pub fn is_off(&self, app: &str) -> bool {
         !self.off_apps.is_empty() && self.off_apps.binary_search(&app_key(app)).is_ok()
     }
@@ -205,10 +160,9 @@ impl SpotRules {
         }
     }
 
-    /// Whether any program is switched off on its own, its windows or only their inside (then the finder asks for each window's
-    /// program before it looks into it).
+    /// Whether any program is switched off on its own (then each window's program is asked).
     pub fn some_apps_off(&self) -> bool {
-        !self.off_apps.is_empty() || !self.off_windows.is_empty()
+        !self.off_apps.is_empty()
     }
 
     /// Whether a spot may be kept: desktop icons and the taskbar by their own switches (even
@@ -221,9 +175,9 @@ impl SpotRules {
         }
     }
 
-    /// Everything the finder looks for is switched off: nothing is looked at.
+    /// Everything is switched off: nothing is looked at.
     pub fn nowhere(&self) -> bool {
-        !self.icons && !self.taskbar && !self.inside()
+        !self.icons && !self.taskbar && !self.apps
     }
 }
 
@@ -238,17 +192,6 @@ struct Control {
     refresh: std::sync::atomic::AtomicBool,
     /// The finder's wake-up, while it runs.
     waker: Mutex<Option<Box<dyn Fn() + Send>>>,
-    /// The window watcher's, while it runs: for changed rules alone.
-    watcher: Mutex<Option<Box<dyn Fn() + Send>>>,
-}
-
-/// While it lives, changed rules wake whoever asked for that (`AppsControl::on_rules`).
-pub struct Follower(AppsControl);
-
-impl Drop for Follower {
-    fn drop(&mut self) {
-        *self.0 .0.watcher.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    }
 }
 
 #[derive(Debug)]
@@ -341,7 +284,7 @@ impl AppsControl {
         self.state().bodies.iter().any(|b| b.intersect(place).is_some())
     }
 
-    /// Sets the rules and wakes the finder and the window watcher, so both follow at once; true when they changed.
+    /// Sets the rules and wakes the finder, so it follows at once; true when they changed.
     pub fn set_rules(&self, rules: SpotRules) -> bool {
         let changed = {
             let mut c = self.state();
@@ -351,19 +294,8 @@ impl AppsControl {
         };
         if changed {
             self.wake();
-            if let Some(wake) = self.0.watcher.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-                wake();
-            }
         }
         changed
-    }
-
-    /// The window watcher's thread: how to wake it when the rules change, for what no finder has a part in (a window's own
-    /// edges), also where nothing on the desktop moves.
-    #[must_use]
-    pub fn on_rules(&self, wake: impl Fn() + Send + 'static) -> Follower {
-        *self.0.watcher.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(wake));
-        Follower(self.clone())
     }
 
     pub fn rules(&self) -> SpotRules {
@@ -561,10 +493,9 @@ impl Background {
 }
 
 /// An old read cannot invite new landings. Rotating away from a window
-/// alone does not dislodge someone still standing on its line. (`checked` None: it is to be looked at anew,
-/// and what it has stays until then.)
+/// alone does not dislodge someone still standing on its line.
 pub fn expire(places: &mut Vec<Spot>, checked: Option<Instant>, now: Instant, every: Duration, control: &AppsControl) {
-    if !places.is_empty() && checked.is_some_and(|t| now.duration_since(t) > every * 2) {
+    if !places.is_empty() && checked.is_none_or(|t| now.duration_since(t) > every * 2) {
         let state = control.state();
         places.retain_mut(|s| {
             s.hold = Hold::Leaving;
@@ -602,6 +533,28 @@ fn sample(bounds: Rect, w: &AppWindow, windows: &[AppWindow]) -> i64 {
         }
     }
     shown * area / 64
+}
+
+/// One deadline across all documents of a window. A native call already
+/// in progress has its own timeout. Never start another after failure.
+pub fn text_ranges<E>(
+    deadline: Instant,
+    ranges: impl Iterator<Item = i32>,
+    timeout: E,
+    mut read: impl FnMut(i32, &mut Vec<Rect>) -> Result<(), E>,
+) -> Result<Vec<Rect>, E> {
+    let mut out = Vec::new();
+    for k in ranges.take(2000) {
+        if Instant::now() >= deadline {
+            return Err(timeout);
+        }
+        read(k, &mut out)?;
+        if out.len() >= 2000 {
+            out.truncate(2000);
+            break;
+        }
+    }
+    Ok(out)
 }
 
 // ---------- how often ----------
@@ -2069,72 +2022,6 @@ mod tests {
     }
 
     #[test]
-    fn a_window_that_is_switched_off_has_no_inside_either() {
-        let on = SpotRules::default();
-        assert!(on.window_on(Some("notepad.exe")) && on.window_on(None) && on.window_on(Some("")) && on.inside());
-        // One program's: whoever nobody can name may be that one.
-        let one = SpotRules::default().with_windows_off(["Notepad.exe ", "", "notepad.exe"]);
-        assert_eq!(one, SpotRules::default().with_windows_off(["notepad.exe"]));
-        assert!(!one.window_on(Some("NOTEPAD.EXE")) && one.window_on(Some("chrome.exe")));
-        assert!(!one.window_on(None) && !one.window_on(Some(" ")));
-        assert!(!one.app_on("notepad.exe") && !one.page_on("notepad.exe", Engine::Chromium) && one.app_on("chrome.exe"));
-        assert!(one.is_window_off("notepad.exe") && !one.is_off("notepad.exe"), "its inside keeps a choice of its own");
-        assert!(one.some_apps_off() && one.inside() && !one.nowhere());
-        // Its inside alone, as before there was a switch for the windows.
-        let inside = SpotRules::new(true, true, true, ["notepad.exe"]);
-        assert!(inside.window_on(Some("notepad.exe")) && inside.window_on(None) && !inside.app_on("notepad.exe"));
-        let no_insides = SpotRules::new(true, true, false, ["notepad.exe"]);
-        assert!(no_insides.window_on(Some("notepad.exe")) && !no_insides.inside());
-        // All of them: whatever else is chosen, and the finder has only the desktop and the taskbar left.
-        let none = SpotRules::default().with_windows(false).with_pages(["chrome.exe"]);
-        assert!(!none.window_on(Some("chrome.exe")) && !none.window_on(None));
-        assert!(!none.app_on("chrome.exe") && !none.page_on("chrome.exe", Engine::WebKit));
-        assert!(!none.inside() && !none.nowhere());
-        assert!(SpotRules::new(false, false, true, Vec::<String>::new()).with_windows(false).nowhere());
-
-        // Places found before the switch changed go with it, those by hand and what is only held for somebody too.
-        let spots = vec![
-            spot("icon0", On::Desktop, SpotKind::Edge, 1.0, "explorer.exe"),
-            spot("search", On::Taskbar(3), SpotKind::Bar, 1.4, "explorer.exe"),
-            spot("address", On::Window(5), SpotKind::Edge, 3.0, "explorer.exe"),
-            Spot { by_hand: true, ..spot("line", On::Window(5), SpotKind::Edge, 0.0, "explorer.exe") },
-            Spot { hold: Hold::Leaving, ..spot("gone", On::Window(5), SpotKind::Edge, 1.0, "explorer.exe") },
-            spot("omnibox", On::Window(6), SpotKind::Edge, 3.0, "chrome.exe"),
-        ];
-        let kept = |rules: &SpotRules| choose(spots.clone(), rules).into_iter().map(|s| s.id).collect::<Vec<_>>();
-        assert_eq!(kept(&on).len(), spots.len());
-        let no_explorer = SpotRules::default().with_windows_off(["explorer.exe"]);
-        assert_eq!(kept(&no_explorer), ["icon0", "search", "omnibox"], "the desktop's icons and the taskbar have their own switches");
-        assert_eq!(kept(&none), ["icon0", "search"]);
-    }
-
-    #[test]
-    fn the_watcher_is_woken_by_changed_rules_and_by_nothing_else() {
-        let control = AppsControl::default();
-        let woken = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let count = Arc::clone(&woken);
-        let follower = control.on_rules(move || {
-            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        });
-        let times = || woken.load(std::sync::atomic::Ordering::SeqCst);
-        // There is no finder here, as without the permission for places inside apps or with all of them off.
-        let off = SpotRules::default().with_windows_off(["notepad.exe"]);
-        for _ in 0..3 {
-            control.set_rules(off.clone());
-        }
-        assert_eq!(times(), 1);
-        control.set_pace(AppsPace::Battery);
-        control.set_size(4.0);
-        control.set_bodies(vec![Rect::new(0, 0, 10, 10)]);
-        assert_eq!(times(), 1);
-        control.set_rules(off.with_windows(false));
-        assert_eq!(times(), 2);
-        drop(follower);
-        assert!(control.set_rules(SpotRules::default()));
-        assert_eq!(times(), 2, "it has stopped");
-    }
-
-    #[test]
     fn setting_the_rules_wakes_the_finder_only_when_they_change() {
         let control = AppsControl::default();
         assert_eq!(control.rules(), SpotRules::default());
@@ -2531,6 +2418,20 @@ mod tests {
         assert_eq!(choose(found, &SpotRules::default()).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
     }
 
+    #[test]
+    fn a_stalled_text_provider_costs_one_timeout_and_the_next_gets_its_turn() {
+        let mut calls = 0;
+        for stalls in [true, false] {
+            let result = text_ranges(Instant::now() + Duration::from_secs(1), 0..60, (), |_, _| {
+                calls += 1;
+                if stalls { Err(()) } else { Ok(()) }
+            });
+            assert_eq!(result.is_err(), stalls);
+            assert_eq!(calls, if stalls { 1 } else { 61 });
+        }
+        assert!(text_ranges(Instant::now(), 0..60, (), |_, _| unreachable!()).is_err());
+    }
+
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
         AppWindow { id, pid: id as u32, owner: "a.exe".into(), class: "A".into(), bounds, z, in_parts: None }
     }
@@ -2550,8 +2451,6 @@ mod tests {
         let control = AppsControl::default();
         let mut seats = line_seats(&[Rect::new(100, 300, 180, 318)], &bounds, super::super::DEFAULT_SIZE, 0, 0, ("a", "A"));
         assert!(!seats.is_empty());
-        expire(&mut seats, None, start + every, MAINS.back_text, &control);
-        assert!(!seats.is_empty(), "to be looked at anew");
         let mut occupied = seats.clone();
         let body = Rect::new(200, 260, 240, seats[0].y);
         for i in 0..=4 {

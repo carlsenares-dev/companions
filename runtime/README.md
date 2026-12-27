@@ -549,9 +549,8 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
   it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
   else deleted since.
-- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so it isn't one of the
-  deleted: `deleted()` doesn't have it, and it takes the place of none that is there. (The app keeps the last one of an id all the same,
-  should its companion have changed meanwhile; the preview doesn't.)
+- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so the host doesn't
+  keep it.
 - `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
@@ -676,8 +675,6 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: layered: true (its occluders really lie over each other, and cover the companions behind them, too: below)
   // Optional, in a layered world: attacksInFront: false (a big attack in a duel stays behind windows, as everything else)
   // Optional, on an occluder of a layered world: cuts: false (it hides what is under it, and no companion is cut off there)
-  // Optional, on an occluder: walkable: false (nobody may use that window: none of its surfaces are told, its sides and its
-  // underside are no places either, and it only hides what is behind it)
   // Optional: byHand: true (a person may put somebody where it covers something)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
@@ -958,7 +955,7 @@ used up and nothing is in the hand), else false; a
 browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a
 companion can be handed to another screen. An input with `release(pointerId)` is asked to let go of a pointer
 whose button is still down, when the thing it held is taken out of the hand; it may be asked twice. A `move` of a pointer that holds something,
-with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that, and until then a new press is refused, as whenever something is in the hand.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
+with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
 companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
@@ -1048,8 +1045,6 @@ Known limits:
   idle animation, passes and can't be seen then; it takes no clicks either.
 - Where a companion turned to its other side or changed its look in its place, the old one's edge goes on taking
   clicks for up to 12 seconds.
-- While a companion plays with the pointer, a click where the pointer is on it goes to what is behind it: after a flier has landed there, for up to
-  three seconds.
 - What isn't drawn with its body takes no clicks: a drink or a file in its hand (`pose.hold`), a parachute, a
   thinking bubble, a prop. What a block arm holds (a spear, a shield) is part of the arm and takes them where it can
   be seen.
@@ -1232,7 +1227,7 @@ Without `weather` there is none, and `runtime.hasWeather` is false. With it, the
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-`setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom, overFull } })` changes any of these, and `getOptions().weather` gives them:
+`setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom } })` changes any of these, and `getOptions().weather` gives them:
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
   are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
@@ -1263,14 +1258,8 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
 - `bottom`: whether snow comes to lie at the bottom of the screen, too, `true` or `false` (the default). Any other saved value
   stays saved and counts as `false`. Without it nothing holds snow down there: flakes fall on, and what falls off a window bursts on the
   floor, and nobody makes a snowball there. One that the person throws or puts down comes to lie there all the same, for as long as anywhere: it can be taken and thrown again, but takes no snow from the bare floor.
-- `overFull`: whether it also snows in front of a window that covers the whole page, `true` or `false` (the default). Any other saved value stays saved and counts as `false`.
-  Without it nothing falls there, no frames are asked for and the clock of the snowfall goes on; only one that somebody asks for shows for its first 15 seconds, a few flakes, as an answer.
-  With it the frontmost such window and all behind it are like the wallpaper: flakes fall past them, down to the windows in front of it and the bottom of the screen, as in any snowfall.
-  Any window counts that reaches from the menu bar to the floor and from side to side (`coversAll` in `engine/world.js`), full screen or zoomed; lines inside an app never catch snow. Snow comes to lie at the bottom only
-  with `bottom`, no higher than in front of any window that reaches down to it (3 units). Companions play in it there, but none throws a ball at the pointer, and no hill there takes a press.
-  Known limit: of two windows side by side neither covers the page, so nothing falls in front of those.
 
-They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull` and `weather`, in this order. A host with several pages passes on
+They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom` and `weather`, in this order. A host with several pages passes on
 what another page saved, with the `started` that is stored, and every page has the same shower. `more` can come before its `started` or after it.
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
@@ -1281,7 +1270,7 @@ saves power now), `wallNow()` (the computer's time), `report(error)` (puts an er
 hits a companion (Hitting a companion, below), `dances()` (`engine/together.js`, where everybody's dances are, or null while a host hasn't brought it), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started, ended, more, piles, balls, bottom, overFull }, { settles })`: right after it was made, and before the next step after each change. `settles`:
+- `set({ kind, often, started, ended, more, piles, balls, bottom }, { settles })`: right after it was made, and before the next step after each change. `settles`:
   what fell since `started` is to be seen settling (`startShower({ ago })`). With the kind
   `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
@@ -1399,7 +1388,7 @@ How much snow comes down says the clock alone (`advance` in `engine/weather/fiel
 comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100.) Where a lot lies say the flakes: each tells the field where it came down.
 Without any (paused, a battery, too many companions) lots fall by themselves.
 What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. What somebody leaves there (a ball that burst, a lump, a snowman that fell apart, what was dug up) slides instead of standing there like a wall: within about a second it goes over the end in small lumps, down past the window's side, of which half stay where they come down, until it slopes down there, too (`engine/weather/ends.js`; `level()` is `'active'` meanwhile). The same where an end is new and the snow was cut off at it, a quarter of a second after the window has come to a stand: it was made narrower, a window in front of its end or right beside it went, a camera notch is beside it now. Not where another window is in front or stands right beside it, where only the page ends (`from`, `to`), or at the bottom of the screen. Settling only moves snow:
-what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. When one window goes, its snow falls; when several go at once, or one goes as another comes that covers the whole page (`coversAll` in `engine/world.js`: a film, a talk, one that is zoomed), nothing falls and nobody below is buried. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
+what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
 While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.

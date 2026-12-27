@@ -451,21 +451,6 @@ function intoTheHand(event) {
   update();
 }
 
-// The desktop as the app sees it now, and how soon a picture of that is needed.
-function takeWorld(event) {
-  const previous = current;
-  const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
-  timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
-  // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
-  if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
-  // Typing changes lines on every key. Only an occupied line needs a quick frame.
-  const moved = carried(previous);
-  if (!moved && windows() === before) return;
-  // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
-  // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
-  if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
-}
-
 async function hostEvent(event) {
   // A person's own companion is as the app said last before anything happens to it.
   const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
@@ -499,16 +484,25 @@ async function hostEvent(event) {
         reportWhenSettled(Object.entries(event.revisions).map(([id, rev]) => ({ id, rev })));
       }
       break;
-    case 'world':
-      // Its receipt goes out once it was applied, also when that failed (the error is reported): the app sends neither the next
-      // world nor the end of a pause before it. Repeated on a heartbeat if that call went missing.
-      try { takeWorld(event); } finally {
-        if (event.serial != null) {
-          receivedWorld = event.serial;
-          invoke('page_alive', { page: config.page, world: receivedWorld }).catch(report);
-        }
+    case 'world': {
+      const previous = current;
+      const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
+      timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
+      // Only after applying it. Repeat the receipt on a heartbeat if that call went missing.
+      if (event.serial != null) {
+        receivedWorld = event.serial;
+        invoke('page_alive', { page: config.page, world: receivedWorld }).catch(report);
       }
+      // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
+      if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
+      // Typing changes lines on every key. Only an occupied line needs a quick frame.
+      const moved = carried(previous);
+      if (!moved && windows() === before) break;
+      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
+      // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
+      if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
+    }
     case 'idle':
       idleMs = event.ms;
       feed({ type: 'idle', ms: event.ms, worked: event.worked });

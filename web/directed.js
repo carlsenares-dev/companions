@@ -104,11 +104,9 @@ async function twoBuild(page, signal, id, place, { with: friend, size = null, he
   if (size !== null && !SIZES.includes(size)) throw new Error(`size is one of ${SIZES.join(', ')}.`);
   if (after !== null && !(Number.isFinite(after) && after >= 0)) throw new Error('after is a number of milliseconds, 0 or more.');
   const mark = foot && wanted(foot, 'foot'), { runtime, builds } = page, isHidden = () => page.motion === 'hidden';
-  // (They can be stopped, and others started, while something is waited for. And in Hidden no frame comes in which it could go on or sink: what isn't done, or goes already, is over at once.
-  // So it is in Still, where nobody goes anywhere, unless it began there: `moves`.)
-  let isDone = false, scene = null, moves = false;
-  const isOver = () => isHidden() || (moves && page.motion === 'still');
-  const offs = [runtime.on('destroy', () => { builds.stop(); scene?.ends(); }), page.on('change', () => { if (isOver() && (!isDone || scene.leaving)) scene?.ends(); })];
+  // (They can be stopped, and others started, while something is waited for. And in Hidden no frame comes in which it could go on or sink: what isn't done, or goes already, is over at once.)
+  let isDone = false, scene = null;
+  const offs = [runtime.on('destroy', () => { builds.stop(); scene?.ends(); }), page.on('change', () => { if (isHidden() && (!isDone || scene.leaving)) scene?.ends(); })];
   const over = () => { if (builds.scene === scene) builds.scene = null; for (const off of offs) off(); };
   try {
     const part = await loadScene(signal), old = builds.scene, goesOn = () => part && !signal.aborted && !isHidden();
@@ -117,7 +115,7 @@ async function twoBuild(page, signal, id, place, { with: friend, size = null, he
       if (heap?.lies && !old.now().men.length) old.ends();
       else await waitForFile(old.gone, signal, 0);            // sinking waits for resume
     }
-    if (goesOn()) { moves = page.motion === 'moving'; scene = begins(page, part, [id, friend], place, mark, { size, heap, after }); }
+    if (goesOn()) scene = begins(page, part, [id, friend], place, mark, { size, heap, after });
     if (scene && signal.aborted) scene.ends();
     else if (scene) builds.scene = scene;
   } finally { if (scene) scene.gone.then(over); else over(); }

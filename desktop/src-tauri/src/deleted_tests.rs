@@ -198,7 +198,7 @@ fn the_answers_name_the_deletion_as_the_rows_do() {
     let at = 20_000 * DAY.as_millis() as u64;
     assert_eq!(json!(made.deleted().unwrap()), json!({ "all": [{ "id": A, "rev": 2, "text": text("1"), "at": at, "which": which }], "more": false }));
     let rev = draft::save(&drafts, &panel, A, &drawing("1"), 0).unwrap().rev;
-    let gone = draft::delete(&drafts, &panel, A, rev).unwrap();
+    let gone = draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap();
     let which = draft::deleted(&drafts).unwrap().all.remove(0).which;
     assert_eq!(json!(gone), json!({ "id": A, "rev": 2, "text": null, "which": which }));
 }
@@ -650,26 +650,6 @@ fn a_used_draft_can_be_restored_after_only_the_companion_changed() {
 }
 
 #[test]
-fn repeated_uses_keep_only_the_latest_used_draft_and_leave_discards_listed() {
-    let (folder, panel) = (Folder::new(), Panel::default());
-    let drafts = folder.drafts();
-    let rev = draft::save(&drafts, &panel, A, &drawing("discarded"), 0).unwrap().rev;
-    let mut gone = draft::delete(&drafts, &panel, A, rev).unwrap();
-    for n in 1..=21 {
-        let rev = draft::save(&drafts, &panel, A, &drawing(n), gone.rev).unwrap().rev;
-        gone = draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap();
-    }
-    drop(drafts);
-    let drafts = folder.drafts();
-    let listed = draft::deleted(&drafts).unwrap();
-    assert!(!listed.more);
-    assert_eq!(texts(&listed.all), [drawing("discarded")]);
-    assert_eq!(folder.names("drafts/deleted").len(), 2);
-    let back = draft::restore_that(&drafts, &panel, A, Some(0), &gone.which.unwrap()).unwrap();
-    assert_eq!(back.text, Some(drawing(21)));
-}
-
-#[test]
 fn a_used_draft_is_kept_with_the_same_checks_as_a_discard() {
     let (folder, panel) = (Folder::new(), Panel::default());
     let live = format!("drafts/{A}.json");
@@ -690,15 +670,15 @@ fn a_used_draft_is_kept_with_the_same_checks_as_a_discard() {
     assert_eq!((kept(&folder), folder.read(&live)), (2, None));
     assert_eq!(*heard.lock().unwrap(), [json!({ "type": "draftRemoved", "id": A, "rev": gone.rev })]);
     let list = draft::deleted(&drafts).unwrap().all;
-    assert_eq!(texts(&list), [drawing("discarded")]);
-    assert_eq!(&list[0].which, before.which.as_ref().unwrap());
+    assert_eq!(texts(&list), [drawing("used"), drawing("discarded")]);
+    assert_eq!((&list[0].which, &list[1].which), (gone.which.as_ref().unwrap(), before.which.as_ref().unwrap()));
 
     // An old number is refused, and without one it is kept.
     let rev = saved("1");
     refuse(draft::delete_used(&drafts, &panel, A, Some(rev - 1)), "changed");
     assert_eq!(folder.read(&live), Some(drawing("1")));
     assert!(draft::delete_used(&drafts, &panel, A, None).unwrap().which.is_some());
-    assert_eq!(kept(&folder), 2);
+    assert_eq!(kept(&folder), 3);
     // Somebody else changed it: told and refused.
     let rev = saved("2");
     folder.write(&live, &drawing("theirs"));
@@ -712,7 +692,7 @@ fn a_used_draft_is_kept_with_the_same_checks_as_a_discard() {
             None => fs::remove_file(folder.at(&live)).unwrap(),
         }
         let gone = draft::delete_used(&drafts, &panel, A, Some(rev)).unwrap();
-        assert_eq!(kept(&folder), had);
+        assert_eq!(kept(&folder), had + 1);
         assert_eq!(folder.read(&format!("drafts/deleted/{A}.{}.json", gone.which.unwrap())), Some(drawing("3")));
     }
     // A newer version's stays.
@@ -866,18 +846,13 @@ fn series(seed: u64, steps: &Mutex<Vec<String>>) -> BTreeMap<&'static str, usize
                 let text = live.take().unwrap();
                 let which = gone.which.unwrap();
                 assert!(lost.iter().all(|one| one.which < which), "{which} after {lost:?}");
-                if used {
-                    lost.retain(|one| !one.which.ends_with("-used"));
-                }
                 lost.push(Lost { text, rev: gone.rev, which });
                 did(if used { "used" } else { "delete" });
                 if last_deleted_at.replace(at) == Some(at) {
                     did("same ms");
                 }
-                let mut discarded = lost.iter().enumerate().filter(|(_, one)| !one.which.ends_with("-used"));
-                if discarded.clone().count() > MOST {
-                    let oldest = discarded.next().unwrap().0;
-                    lost.remove(oldest);
+                if lost.len() > MOST {
+                    lost.remove(0);
                     did("the 21st");
                 }
             }
@@ -922,9 +897,7 @@ fn series(seed: u64, steps: &Mutex<Vec<String>>) -> BTreeMap<&'static str, usize
         let listed = store.deleted();
         for (id, (_, live, lost)) in &model {
             let rows: Vec<_> = listed.iter().filter(|row| row.id == *id).collect();
-            let expected: Vec<_> = if live.is_some() { Vec::new() } else {
-                lost.iter().rev().filter(|one| !one.which.ends_with("-used")).collect()
-            };
+            let expected: Vec<_> = if live.is_some() { Vec::new() } else { lost.iter().rev().collect() };
             let row = |row: &DeletedEntry| Lost { text: row.text.clone(), rev: row.rev, which: row.which.clone() };
             assert_eq!(rows.iter().map(|one| row(one)).collect::<Vec<_>>(), expected.into_iter().cloned().collect::<Vec<_>>());
             // And its file, also when the id is taken.

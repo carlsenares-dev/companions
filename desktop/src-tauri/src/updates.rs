@@ -58,7 +58,7 @@ pub struct Offer {
 pub enum Feed<U> {
     /// This version, newer than the app.
     Offers(Offer, U),
-    /// Nothing newer for this app on this computer.
+    /// Nothing newer for this app.
     Nothing,
     /// No answer, or none that can be read.
     Unknown,
@@ -83,18 +83,6 @@ impl When {
     pub fn starts_again(self) -> bool {
         self != When::Quit
     }
-}
-
-/// What came of an install.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Installed {
-    /// It is in place. (On Windows the app has ended by then.)
-    Done,
-    /// Not this time.
-    Failed,
-    /// This computer can't run it, now or later (`macos/updating.rs`).
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    Never,
 }
 
 /// What the tray shows of the update.
@@ -141,8 +129,9 @@ pub trait Outside {
     fn saved(&self, when: When) -> bool;
     /// Ask an open settings window to finish editing for the tray's "Install update".
     fn finish_panel(&self) -> bool;
-    /// Installs it, and lets the app start again if `when` says so.
-    fn install(&self, update: &Self::Update, bytes: &[u8], when: When) -> Installed;
+    /// Installs it, and lets the app start again if `when` says so. Whether it worked; on Windows the
+    /// app has ended by then.
+    fn install(&self, update: &Self::Update, bytes: &[u8], when: When) -> bool;
     fn show(&self, shown: Shown);
 }
 
@@ -158,7 +147,7 @@ struct Ready<U> {
 /// What a look came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
-    /// There is nothing newer that could take this copy's place.
+    /// There is nothing newer.
     Newest,
     /// A newer version is downloaded and waits.
     Ready,
@@ -170,7 +159,7 @@ pub enum Look {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Found {
-    /// There is none for this app, or none that this computer can run.
+    /// There is none for this app.
     Newest,
     /// There is one, and it comes by itself.
     Newer,
@@ -186,9 +175,6 @@ struct Offers<U> {
     answered: u64,
     current: Option<Offer>,
     ready: Option<Ready<U>>,
-    /// One that this computer can't run (`Installed::Never`). As long as it is offered there is nothing newer here, or it
-    /// would be downloaded and refused again and again.
-    never: Option<Offer>,
 }
 
 pub struct Updates<O: Outside> {
@@ -206,7 +192,7 @@ pub struct Updates<O: Outside> {
 
 impl<O: Outside> Updates<O> {
     pub fn new(outside: O) -> Updates<O> {
-        let offers = Offers { asked: 0, answered: 0, current: None, ready: None, never: None };
+        let offers = Offers { asked: 0, answered: 0, current: None, ready: None };
         Updates { outside, offers: Mutex::new(offers), tray: Mutex::new(()), work: Mutex::new(()), quitting: AtomicBool::new(false), told: Mutex::new(None) }
     }
 
@@ -232,10 +218,6 @@ impl<O: Outside> Updates<O> {
         if question < offers.answered {
             return (question, named, Feed::Unknown);
         }
-        let reply = match reply {
-            Feed::Offers(offer, _) if offers.never.as_ref() == Some(&offer) => Feed::Nothing,
-            reply => reply,
-        };
         offers.current = match &reply {
             Feed::Nothing => None,
             Feed::Offers(offer, _) => Some(offer.clone()),
@@ -303,12 +285,10 @@ impl<O: Outside> Updates<O> {
         if self.waiting().is_some() {
             return Look::Ready;
         }
-        // First, or a copy that can't be replaced fetches the whole update again at every look. Before an install it is
-        // asked once more.
+        let Some(bytes) = self.outside.download(&update, download) else { return Look::Failed };
         if !self.outside.may_replace(&offer) {
             return Look::Newest;
         }
-        let Some(bytes) = self.outside.download(&update, download) else { return Look::Failed };
         if !self.keep(Ready { offer, update, bytes, named }) {
             return Look::Failed;
         }
@@ -417,8 +397,7 @@ impl<O: Outside> Updates<O> {
     }
 
     /// For somebody who holds `work`. While changes are unsaved the download waits. A failed
-    /// installation drops it unless it needs a password that may be given next time. One that this computer can't run
-    /// isn't tried again.
+    /// installation drops it unless it needs a password that may be given next time.
     fn install(&self, when: When) -> bool {
         match when {
             When::Quiet | When::Quit if !self.outside.saved(when) => return false,
@@ -445,16 +424,10 @@ impl<O: Outside> Updates<O> {
             return false;
         }
         let installed = self.outside.install(&ready.update, &ready.bytes, when);
-        match installed {
-            Installed::Failed if !self.installs_alone() => {
-                self.keep(ready);
-            }
-            Installed::Never => {
-                self.offers().never = Some(ready.offer);
-            }
-            _ => {}
+        if !installed && !self.installs_alone() {
+            self.keep(ready);
         }
-        installed == Installed::Done
+        installed
     }
 }
 
@@ -471,7 +444,7 @@ mod tests {
         feed: Mutex<Feed<&'static str>>,
         /// Every download comes with these bytes; none fails.
         bytes: Mutex<Option<&'static str>>,
-        installs: Mutex<Installed>,
+        installs: Mutex<bool>,
         password: Mutex<bool>,
         installed_copy: Mutex<bool>,
         now: Mutex<Moment>,
@@ -544,7 +517,7 @@ mod tests {
         fn finish_panel(&self) -> bool {
             !self.panel_stays
         }
-        fn install(&self, update: &String, bytes: &[u8], when: When) -> Installed {
+        fn install(&self, update: &String, bytes: &[u8], when: When) -> bool {
             assert_eq!(bytes, format!("bytes {update}").as_bytes(), "the bytes are those of this update");
             self.did(format!("install {update} {when:?}"));
             *self.installs.lock().unwrap()
@@ -564,7 +537,7 @@ mod tests {
             edit_on_withdraw: false,
             feed: Mutex::new(Feed::Nothing),
             bytes: Mutex::new(Some("bytes")),
-            installs: Mutex::new(Installed::Done),
+            installs: Mutex::new(true),
             password: Mutex::new(false),
             installed_copy: Mutex::new(true),
             now: Mutex::new(Moment { steady: Duration::from_secs(1000), day: SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000) }),
@@ -585,38 +558,6 @@ mod tests {
     }
 
     const DAY: u64 = 24 * 60 * 60;
-
-    #[test]
-    fn automatic_installs_proceed_when_settings_are_from_a_newer_app() {
-        use crate::settings::{Settings, Timing};
-        use std::sync::Arc;
-
-        let dir = Folder::new("update-newer-settings");
-        let text = br#"{"version":2,"values":{"activity":"still"}}"#;
-        let path = dir.0.join("settings.json");
-        std::fs::write(&path, text).unwrap();
-        let later = Duration::from_secs(3600);
-        let timing = Timing { quiet: later, at_most: later, retry: later };
-        for edit in [false, true] {
-            for when in [When::Quiet, When::Quit] {
-                let mut updates = waiting_for(10);
-                let settings = Settings::open(&dir.0, timing, Arc::new(|_| {})).settings;
-                assert!(settings.from_newer_app());
-                if edit {
-                    settings.set("activity", "calm").unwrap();
-                }
-                updates.outside.settings = Some(settings);
-                match when {
-                    When::Quiet => updates.install_quietly(),
-                    When::Quit => updates.install_at_quit(),
-                    _ => unreachable!(),
-                }
-                assert_eq!(updates.outside.done(), [format!("install 0.2.0 {when:?}")]);
-                updates.outside.settings.as_ref().unwrap().close();
-                assert_eq!(std::fs::read(&path).unwrap().as_slice(), text);
-            }
-        }
-    }
 
     #[test]
     fn an_automatic_install_waits_for_the_retry_to_reach_disk() {
@@ -945,34 +886,12 @@ mod tests {
     #[test]
     fn a_failed_install_drops_the_update_and_the_next_look_finds_it() {
         let updates = waiting_for(0);
-        *updates.outside.installs.lock().unwrap() = Installed::Failed;
+        *updates.outside.installs.lock().unwrap() = false;
         updates.install_quietly();
         assert_eq!(updates.waiting(), None);
         updates.install_quietly();
         assert_eq!(updates.outside.done(), ["install 0.2.0 Quiet"], "not over and over");
         assert_eq!(updates.look(), Look::Ready);
-    }
-
-    #[test]
-    fn an_update_this_computer_cant_run_is_tried_once() {
-        for password in [false, true] {
-            let updates = waiting_for(0);
-            *updates.outside.password.lock().unwrap() = password;
-            *updates.outside.installs.lock().unwrap() = Installed::Never;
-            updates.install_from_tray();
-            assert_eq!(updates.outside.done(), ["install 0.2.0 Tray"]);
-            assert_eq!(updates.waiting(), None, "no password helps here");
-            assert_eq!((updates.look(), updates.check()), (Look::Newest, Found::Newest), "for this computer");
-            assert_eq!(updates.outside.all(), ["ask 60", "ask 20"], "and it isn't downloaded again");
-            // Replaced under the same version, or the next one: that may be for this computer.
-            *updates.outside.installs.lock().unwrap() = Installed::Done;
-            updates.outside.offers_signed("0.2.0", "signed again");
-            assert_eq!(updates.look(), Look::Ready);
-            updates.outside.offers("0.2.1");
-            assert_eq!(updates.look(), Look::Ready);
-            updates.install_from_tray();
-            assert_eq!(updates.outside.done(), ["ask 60", "download 0.2.0", "ask 60", "download 0.2.1", "install 0.2.1 Tray"]);
-        }
     }
 
     #[test]
@@ -987,10 +906,10 @@ mod tests {
         assert_eq!(updates.look(), Look::Ready);
         assert_eq!(updates.outside.done(), ["ask 60"], "it isn't downloaded again");
         // Chosen, and the password isn't given.
-        *updates.outside.installs.lock().unwrap() = Installed::Failed;
+        *updates.outside.installs.lock().unwrap() = false;
         updates.install_from_tray();
         assert_eq!(updates.outside.all(), ["tray Works(\"0.2.0\")", "tray Nothing", "install 0.2.0 Tray", "tray Waits(\"0.2.0\")"]);
-        *updates.outside.installs.lock().unwrap() = Installed::Done;
+        *updates.outside.installs.lock().unwrap() = true;
         updates.install_from_tray();
         assert_eq!(updates.outside.done(), ["install 0.2.0 Tray"]);
         assert_eq!(updates.waiting(), None);
@@ -1036,7 +955,7 @@ mod tests {
         updates.install_quietly();
         updates.install_from_tray();
         updates.install_at_quit();
-        assert_eq!(updates.outside.all(), ["ask 60"], "nor does the tray offer it");
+        assert_eq!(updates.outside.all(), ["ask 60", "download 0.2.0"], "nor does the tray offer it");
     }
 
     /// The count of starts in a folder of its own, after `bad` of them.
@@ -1076,7 +995,7 @@ mod tests {
             assert!(Starts::begin(&folder.0).needs_repair());
         }
         // The download failed, or the install did.
-        for (bytes, installs) in [(None, Installed::Done), (Some("bytes"), Installed::Failed)] {
+        for (bytes, installs) in [(None, true), (Some("bytes"), false)] {
             let (folder, starts) = starts_after("norepair", 2);
             let updates = made();
             updates.outside.offers("0.2.1");

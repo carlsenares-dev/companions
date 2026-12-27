@@ -216,8 +216,7 @@ pub(super) enum Glance {
 
 /// Those to look at: prefer an occupied edge, then one from each
 /// third of them (in the page's order), the closest to the middle of what shows. (A list at the side
-/// or a bar often stays while the rest of the page scrolls, however many elements it has.) One of them is a picture where
-/// there are any, no more: those down the side of a chat stay as well.
+/// or a bar often stays while the rest of the page scrolls, however many elements it has.)
 pub(super) fn to_watch(els: &[El], bodies: &[Rect]) -> Vec<Watched> {
     let Some(page) = els.first().and_then(|e| e.rect) else { return Vec::new() };
     let whole = |r: &Rect| !r.is_empty() && page.contains(r) && r.height() * 2 < page.height();
@@ -239,12 +238,7 @@ pub(super) fn to_watch(els: &[El], bodies: &[Rect]) -> Vec<Watched> {
     let slots = count.div_ceil(count.div_ceil(WATCHED).max(1));
     if slots == 0 { return Vec::new(); }
     let thirds = candidates.chunks(candidates.len().div_ceil(slots));
-    let mut pictured = false;
-    let chosen = thirds.filter_map(|third| {
-        let best = third.iter().min_by_key(|(e, r)| (!occupied(r), !pictured && e.role != "AXImage", from_middle(r)));
-        pictured |= best.is_some_and(|(e, _)| e.role == "AXImage");
-        best
-    });
+    let chosen = thirds.filter_map(|third| third.iter().min_by_key(|(e, r)| (!occupied(r), e.role != "AXImage", from_middle(r))));
     chosen.filter_map(|(e, at)| Some(Watched { element: e.element.clone()?, at: *at })).collect()
 }
 
@@ -510,18 +504,6 @@ mod tests {
             assert!(at.len() == WATCHED && at.iter().any(scrolls), "{links} links, {pictures} pictures, {buttons} buttons: {at:?}");
         }
         assert_eq!((watched(1, 0, 0).len(), watched(0, 0, 0).len()), (1, 0));
-    }
-
-    #[test]
-    fn a_chat_with_a_picture_beside_every_few_lines_is_watched_by_its_lines_too() {
-        let mut els = vec![el("AXWebArea", WINDOW, None)];
-        for k in 0..WATCHED as i32 {
-            els.push(el("AXImage", Rect::new(110, 120 + 200 * k, 150, 160 + 200 * k), Some(0)));
-            els.extend((0..5).map(|n| el("AXStaticText", Rect::new(320, 110 + 200 * k + 30 * n, 1000, 130 + 200 * k + 30 * n), Some(0))));
-        }
-        els.iter_mut().for_each(|e| e.element = Some(ax::some_element(1)));
-        let pictures: Vec<_> = to_watch(&els, &[]).iter().map(|w| w.at.left == 110).collect();
-        assert_eq!(pictures, [true, false, false]);
     }
 
     #[test]

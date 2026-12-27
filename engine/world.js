@@ -139,8 +139,6 @@ export function discoverLedges({ again = true, byHand = false } = {}) {
 // Whether a person may put one anywhere there is a line for it (the world's `byHand`), also where it covers what is above that.
 export const anywhereByHand = () => !!current.byHand;
 export const windowList = () => current.occluders || [];
-// Whether this window lies over the whole page, from below the menu bar to the floor, give or take a unit: a film, a talk, one that is zoomed.
-export const coversAll = ({ l, r, t, b }) => l <= env.S && r >= env.W - env.S && t <= (ceiling() ?? 0) + env.S && b >= floorY() - env.S;
 // An app's window is read anew whenever something in it changes, and a line in it can be told under another name then, or in other pieces (a text
 // covers another part of it now). The edge of the same window as this one that is where its feet are, or null; of two that meet there, the one with
 // more of it around them.

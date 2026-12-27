@@ -24,7 +24,7 @@
 //! With `WatchOptions::apps`, spots inside apps come from a thread of their own (`apps.rs`):
 //! every snapshot carries them, moved with their windows, and when that thread finds new ones it
 //! has the watcher look once at the next frame, without the faster pace a change of windows
-//! brings. So does a change of the person's switches (`AppsControl::on_rules`), also where nobody looks for spots.
+//! brings.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
@@ -40,7 +40,7 @@ use objc2_app_kit::{
 use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventType, CGMouseButton};
 use objc2_foundation::NSNotificationCenter;
 
-use super::super::{programs, AppsControl, Snapshot, WatchOptions};
+use super::super::{AppsControl, Snapshot, WatchOptions};
 use super::apps::Apps;
 use super::observers::Observers;
 use super::{display, snapshot};
@@ -62,8 +62,8 @@ const TICK: Duration = Duration::from_millis(50);
 enum Msg {
     /// Something changed that AppKit announced: look now.
     Look,
-    /// The spots inside apps changed, or the switches for where companions go: look once.
-    Once,
+    /// The spots inside apps changed: look once.
+    Spots,
     Stop,
 }
 
@@ -94,10 +94,10 @@ where
 {
     let (tx, rx) = mpsc::channel();
     let observers = observe(&tx);
-    let once = tx.clone();
+    let spots = tx.clone();
     let thread = thread::Builder::new()
         .name("companions-system-watch".into())
-        .spawn(move || watch_thread(options, Box::new(on_change), rx, once))
+        .spawn(move || watch_thread(options, Box::new(on_change), rx, spots))
         .ok(); // no thread, no notifications: the app still has `snapshot()`
     Watcher { tx, thread, observers: Some(observers) }
 }
@@ -136,15 +136,11 @@ fn observe(tx: &Sender<Msg>) -> Observers {
     observers
 }
 
-fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) + Send>, rx: Receiver<Msg>, once: Sender<Msg>) {
-    let ruled = once.clone();
-    let _follower = options.control.on_rules(move || {
-        let _ = ruled.send(Msg::Once);
-    });
+fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) + Send>, rx: Receiver<Msg>, spots: Sender<Msg>) {
     // Stops (joining its thread) when this thread ends.
     let apps = options.apps.map(|parts| {
         Apps::start(parts, options.control.clone(), move || {
-            let _ = once.send(Msg::Once);
+            let _ = spots.send(Msg::Spots);
         })
     });
     let mut last: Option<Snapshot> = None;
@@ -163,13 +159,11 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
             let refresh = options.control.take_refresh();
             let mut snap = snapshot();
             keep_widgets(&mut snap, &options.control);
-            programs::follow(&mut snap, &options.control.rules());
             if let Some(apps) = &apps {
                 apps.see(&snap);
                 apps.place(&mut snap);
             }
-            // Only windows, widgets, taskbars and the like speed the pace up, not spots, nor which windows are barred, nor what lies
-            // over them.
+            // Only windows, widgets, taskbars and the like speed the pace up, not spots, nor what lies over the windows.
             let moved = last.as_ref().is_none_or(|l| !same_windows(l, &snap));
             pace.looked(now, moved);
             if refresh || last.as_ref().is_none_or(|l| over.tells(l, &snap, now)) {
@@ -180,7 +174,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         }
         match rx.recv_timeout(pace.wait(now)) {
             Ok(Msg::Look) => pace.wake(Instant::now()),
-            Ok(Msg::Once) => pace.once(),
+            Ok(Msg::Spots) => pace.spots(),
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => return,
             Err(RecvTimeoutError::Timeout) => {}
         }
@@ -194,7 +188,7 @@ fn keep_widgets(snapshot: &mut Snapshot, control: &AppsControl) {
     }
 }
 
-/// Whether two snapshots differ at most in their spots, in what the windows are of and for, and in what lies over them.
+/// Whether two snapshots differ at most in their spots and in what lies over the windows.
 fn same_windows(a: &Snapshot, b: &Snapshot) -> bool {
     a.monitors == b.monitors
         && a.windows == b.windows
@@ -218,8 +212,7 @@ impl Over {
         if last.over == now_is.over {
             return last != now_is;
         }
-        let alone = same_windows(last, now_is)
-            && (&last.spots, &last.web, &last.programs, &last.barred) == (&now_is.spots, &now_is.web, &now_is.programs, &now_is.barred);
+        let alone = same_windows(last, now_is) && last.spots == now_is.spots && last.web == now_is.web;
         if alone && self.told.is_some_and(|t| now < t + OVER_EVERY) {
             return false;
         }
@@ -280,8 +273,8 @@ impl Pace {
         self.hot_until = Some(now + HOT_FOR);
     }
 
-    /// New spots or other switches: one look a frame after the last, at the pace as it was.
-    fn once(&mut self) {
+    /// New spots: one look a frame after the last, at the pace as it was.
+    fn spots(&mut self) {
         self.woken = true;
     }
 }
@@ -385,22 +378,6 @@ mod tests {
     }
 
     #[test]
-    fn a_window_that_is_switched_off_is_told_at_once_and_is_no_window_that_moves() {
-        let (t, window) = (Instant::now(), Rect::new(0, 100, 800, 700));
-        let palette = |x: i32| seen(window, &[Rect::new(x, 200, x + 100, 260)]);
-        let (mut over, barred) = (Over::default(), Snapshot { barred: vec![1], ..palette(300) });
-        assert!(over.tells(&seen(window, &[]), &palette(300), t));
-        // Nothing moves.
-        assert!(over.tells(&palette(300), &barred, t + FRAME));
-        assert!(!over.tells(&barred, &barred, t + FRAME));
-        // What lies over it does, and would have to wait for its turn by itself.
-        assert!(!over.tells(&palette(300), &palette(310), t + FRAME));
-        assert!(over.tells(&palette(310), &barred, t + FRAME));
-        assert!(over.tells(&barred, &palette(310), t + FRAME * 2), "and on again");
-        assert!(same_windows(&palette(300), &barred), "the pace stays as it is");
-    }
-
-    #[test]
     fn the_first_look_is_at_once_then_idle() {
         let t = Instant::now();
         let mut pace = Pace::default();
@@ -449,7 +426,7 @@ mod tests {
         let t = Instant::now();
         let mut pace = Pace::default();
         pace.looked(t, false);
-        pace.once();
+        pace.spots();
         assert!(!pace.due(t + Duration::from_millis(5)));
         assert!(pace.due(t + FRAME));
         pace.looked(t + FRAME, false);

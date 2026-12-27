@@ -371,7 +371,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
         catch (e) { runFailed(g, e); }
-      })().catch(report);                                      // (its next run waits for this one: that never fails)
+      })();
     }
 
     // After something done together, back to its own life. When that ended early (a friend was taken
@@ -419,9 +419,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         finally {
           if (duelPair === gs) duelPair = null;
           for (const { me } of gs) if (groups.get(me) === gs) groups.delete(me);
-          for (const g of gs) if (g.me.gen === g.n) try { goOn(g.me); } catch (e) { fail(g.me, e); }
+          for (const g of gs) if (g.me.gen === g.n) goOn(g.me);
         }
-      })().catch(report);                                      // (as in run)
+      })();
       for (const me of members) me.running = group;
     }
     // One that goes off the screen ends that for all of them at once: a script may be waiting on the
@@ -575,7 +575,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return !pair || pair.includes(A) || pair.includes(B);
     }
     function runDuel(A, B, script) {
-      if (destroyed || !canDuel(A, B)) return false;
+      if (!canDuel(A, B)) return false;
       runPair(A, B, script);
       duelPair = groups.get(A);
       // The fighters clean up together, then finish independently. A new
@@ -1244,8 +1244,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           me.s = scaleOf(me);
           me.evil = null;
           if (puff) fx.puff(me.x, me.y - 4 * me.s, me.s);
-        } catch (e) { if (!failed) report(e); }              // (the error it goes for has been reported)
-        me.running?.then(() => { if (!cast.includes(me)) { clearAction(me); me.s = scaleOf(me); } }).catch(() => {});   // what its last run still put out as it ended (it's gone: an error in that harms nobody, and what made it go has been reported)
+        } catch (e) { report(e); }
+        me.running?.then(() => { if (!cast.includes(me)) { clearAction(me); me.s = scaleOf(me); } });   // what its last run still put out as it ended
       } else if (quiet) {
         cast.push(me); me.atHome = false;                      // the host command places it
       } else {

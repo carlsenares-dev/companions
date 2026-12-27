@@ -8,19 +8,18 @@
 //! Terminal) give no line geometry or rows as wide as the window: never read.
 //!
 //! A cheap look comes first (`glance`, two calls): the visible range and where its first
-//! character is. While neither changed and the app said nothing, the lines are as they were. What
-//! a turn has no time for is read in the next one (`system/lines.rs`), after another glance.
+//! character is. While neither changed and the app said nothing, the lines are as they were.
 
 use std::time::Instant;
 
 use objc2_application_services::AXError;
 use objc2_core_foundation::CFRange;
 
-use super::super::super::{lines::Lines, Rect};
+use super::super::super::{spots::text_ranges, Rect};
 use super::ax::{self, Element, Name};
 
-/// Lines read of a view, from the top of what shows.
-const MAX_LINES: isize = 60;
+/// Lines read per look, from the top of what shows.
+pub(super) const MAX_LINES: isize = 60;
 /// A line whose bounds reach this close to both sides of the view may end in a newline.
 const NEAR_EDGE: i32 = 8;
 
@@ -69,23 +68,36 @@ pub(super) fn ink(full: Rect, len: isize, area: &Rect) -> Ink {
 /// The visible range and where its first character is drawn, relative to the window's
 /// top-left (so a window moving changes nothing).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Glance {
+pub(super) struct Glance {
     location: isize,
     length: isize,
     first: Option<Rect>,
 }
 
-impl Glance {
-    /// Whether the text shows from the same place on (typing in the first line makes its first character wider at most).
-    fn begins_as(&self, other: &Glance) -> bool {
-        let corner = |g: &Glance| (g.location, g.first.map(|r| (r.left, r.top)));
-        corner(self) == corner(other)
-    }
+/// A signature only certifies a complete read. Even an event with the
+/// same signature invalidates the old seats if refreshing them fails.
+pub(super) fn refresh<T>(
+    cached: &mut Option<Glance>,
+    changed: bool,
+    glance: Result<Glance, AXError>,
+    read: impl FnOnce(Glance) -> Result<T, AXError>,
+) -> Result<Option<T>, AXError> {
+    let old = cached.take();
+    let current = glance?;
+    let result = if !changed && old == Some(current) { None } else { Some(read(current)?) };
+    *cached = Some(current);
+    Ok(result)
 }
 
-fn glance(doc: &Element, window: &Rect) -> Result<Glance, AXError> {
+fn in_time(deadline: Instant) -> Result<(), AXError> {
+    (Instant::now() < deadline).then_some(()).ok_or(AXError::CannotComplete)
+}
+
+pub(super) fn glance(doc: &Element, window: &Rect, deadline: Instant) -> Result<Glance, AXError> {
+    in_time(deadline)?;
     let v = ax::attr(doc, Name::VisibleCharacterRange)?;
     let vis = ax::range(&v).ok_or(AXError::NoValue)?;
+    in_time(deadline)?;
     let first = match ax::range_value(vis.location, 1) {
         Some(r) if vis.length > 0 => match ax::param(doc, Name::BoundsForRange, &r) {
             Err(e) if ax::timed_out(e) => return Err(e),
@@ -97,89 +109,43 @@ fn glance(doc: &Element, window: &Rect) -> Result<Glance, AXError> {
     Ok(Glance { location: vis.location, length: vis.length, first })
 }
 
-/// What is known of a text view.
-#[derive(Default)]
-pub(super) struct Text {
-    /// The glance `lines` go by; None: they are to be read whatever it says.
-    glance: Option<Glance>,
-    /// The number of the first line that shows, in the whole text.
-    first: isize,
-    pub lines: Lines,
-}
-
-impl Text {
-    /// To be read anew, wherever its lines are now.
-    pub fn start_over(&mut self) {
-        self.glance = None;
-        self.lines.seats.clear();
-        self.lines.full_rows = false;
-    }
-
-    /// Moved with its window. (The glance is relative to that already.)
-    pub fn shift(&mut self, dx: i32, dy: i32) {
-        self.lines.shift(dx, dy);
-    }
-
-    /// One turn: a glance, then its lines from where the last turn ended, or a round from the top if something changed. `area` is the
-    /// view's whole frame. Whether anything was read. After an error nothing is certain, so the next turn begins from the top.
-    pub fn read(&mut self, doc: &Element, window: &Rect, area: &Rect, deadline: Instant) -> Result<bool, AXError> {
-        let old = self.glance.take();
-        let now = glance(doc, window)?;
-        if !old.is_some_and(|g| g.begins_as(&now)) {
-            self.lines.forget();
-        }
-        let changed = old != Some(now);
-        if self.lines.pending() {
-            self.lines.again |= changed;
-        } else if changed || self.lines.again {
-            let (first, count) = span(doc, now)?;
-            self.first = first;
-            self.lines.begin(count);
-        } else {
-            self.glance = Some(now);
-            return Ok(false);
-        }
-        let first = self.first;
-        self.lines.go_on(deadline, |k, _| line(doc, area, first + k as isize))?;
-        self.glance = Some(now);
-        Ok(true)
-    }
-}
-
-/// The number of the first line that shows, and how many do (`MAX_LINES` at most).
-fn span(doc: &Element, vis: Glance) -> Result<(isize, usize), AXError> {
+/// The rectangles of the visible lines' text, top to bottom (at most `MAX_LINES`). `area` is
+/// the text view's whole frame.
+pub(super) fn lines(doc: &Element, area: &Rect, vis: Glance, deadline: Instant) -> Result<Vec<Rect>, AXError> {
     if vis.length <= 0 {
-        return Ok((0, 0));
+        return Ok(Vec::new());
     }
     let line_of = |index: isize| -> Result<isize, AXError> {
+        in_time(deadline)?;
         let n = ax::param(doc, Name::LineForIndex, &ax::number(index))?;
         ax::integer(&n).ok_or(AXError::NoValue)
     };
     let first = line_of(vis.location)?;
-    let last = line_of(vis.location + vis.length - 1)?;
-    Ok((first, (last - first + 1).clamp(0, MAX_LINES) as usize))
+    let last = line_of(vis.location + vis.length - 1)?.min(first + MAX_LINES - 1);
+    text_ranges(deadline, 0..=(last - first) as i32, AXError::CannotComplete, |k, out| {
+        let r = match ax::param(doc, Name::RangeForLine, &ax::number(first + k as isize)) {
+            Ok(r) => r,
+            Err(e) if ax::timed_out(e) => return Err(e),
+            Err(_) => return Ok(()),
+        };
+        let Some(CFRange { location, length }) = ax::range(&r) else { return Ok(()) };
+        let Some(full) = bounds_of(doc, location, length, deadline)? else { return Ok(()) };
+        match ink(full, length, area) {
+            Ink::Line(r) => out.push(r),
+            Ink::Trim => {
+                if let Some(r) = bounds_of(doc, location, length - 1, deadline)? {
+                    out.push(r);
+                }
+            }
+            Ink::Blank => {}
+        }
+        Ok(())
+    })
 }
 
-/// Where the text of a line is, by its number in the whole text; nothing for a blank one, or one the app can't tell of. Only an app that
-/// doesn't answer is an error.
-fn line(doc: &Element, area: &Rect, number: isize) -> Result<Vec<Rect>, AXError> {
-    let range = match ax::param(doc, Name::RangeForLine, &ax::number(number)) {
-        Ok(r) => ax::range(&r),
-        Err(e) if ax::timed_out(e) => return Err(e),
-        Err(_) => None,
-    };
-    let Some(CFRange { location, length }) = range else { return Ok(Vec::new()) };
-    let Some(full) = bounds_of(doc, location, length)? else { return Ok(Vec::new()) };
-    let text = match ink(full, length, area) {
-        Ink::Line(r) => Some(r),
-        Ink::Trim => bounds_of(doc, location, length - 1)?,
-        Ink::Blank => None,
-    };
-    Ok(text.into_iter().collect())
-}
-
-/// Where a range is drawn; only an app that doesn't answer is an error.
-fn bounds_of(doc: &Element, location: isize, length: isize) -> Result<Option<Rect>, AXError> {
+/// Where a range is drawn; an app that stops answering ends the read.
+fn bounds_of(doc: &Element, location: isize, length: isize, deadline: Instant) -> Result<Option<Rect>, AXError> {
+    in_time(deadline)?;
     let Some(range) = ax::range_value(location, length) else { return Ok(None) };
     match ax::param(doc, Name::BoundsForRange, &range) {
         Ok(b) => Ok(ax::bounds(&b).filter(|r| r.width() > 0 && r.height() > 0)),
@@ -213,6 +179,17 @@ mod tests {
             assert_eq!(ink(line, 1, &area), Ink::Line(line));
         }
         assert_eq!(ink(Rect::new(100, 200, 800, 220), 1, &area), Ink::Blank);
+    }
+
+    #[test]
+    fn a_failed_scroll_read_cannot_certify_the_previous_seats() {
+        let a = Glance { location: 0, length: 100, first: None };
+        let b = Glance { location: 100, ..a };
+        let mut cached = None;
+        assert_eq!(refresh(&mut cached, false, Ok(a), |_| Ok(10)).unwrap(), Some(10));
+        assert!(refresh::<i32>(&mut cached, false, Ok(b), |_| Err(AXError::CannotComplete)).is_err());
+        assert_eq!(refresh(&mut cached, false, Ok(b), |_| Ok(20)).unwrap(), Some(20));
+        assert_eq!(refresh::<i32>(&mut cached, false, Ok(b), |_| unreachable!()).unwrap(), None);
     }
 
     #[test]

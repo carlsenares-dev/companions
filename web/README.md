@@ -30,7 +30,7 @@ Put the script and its folder `companions/` side by side on your site, and add o
 That's all. A round button opens the settings. It tries the bottom left first, then the
 other corners, and hides if it finds controls in all four. Give the page its own
 `data-companions-settings` link for a way in even then. While the menu or its language loads,
-Escape, a press elsewhere or going into a field or a dialog cancels the opening.
+pressing Escape, clicking elsewhere or moving focus cancels the opening.
 
 **The files.** Every version is published at
 `https://carlsenares-dev.github.io/companions/v<version>/`: `companions.min.js` (with its source map,
@@ -64,9 +64,7 @@ Then put `sha384-` in front of what it prints. The hash covers the script only: 
 files it loads from its folder aren't covered (a browser can't check a hash for a file a script
 imports itself), so serve them from your own site where that matters. A page with a
 Content-Security-Policy also needs `https://carlsenares-dev.github.io` in its `script-src` (the
-companions' files load as module scripts; GitHub Pages allows that from any site), and in its
-`connect-src` and `img-src` for the small pictures in the settings
-(see [Content-Security-Policy](#content-security-policy)).
+companions' files load as module scripts; GitHub Pages allows that from any site).
 
 ## Options
 
@@ -80,7 +78,7 @@ companions' files load as module scripts; GitHub Pages allows that from any site
 | `data-gatherings="normal"` | How often they play together or throw a party: `often`, `normal` (the default), `sometimes`, `rarely` or `never`. Parties and games happen on one clock for the page, about every 6 to 10 minutes at `normal` activity and rarer the calmer it is (every 12 to 20 at `calm`); this makes them that much more or less frequent, and the visits and games some companions start with others too. The page's choice only: the settings don't offer it, and it isn't saved. |
 | `data-language="de"` | The page's language: the settings' "Like this page" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
 | `data-scroll="ride"` | Keep companions with their page spots, even off screen. The default, `fall`, lets them fall onto what is below when a spot leaves the screen. Unknown values warn once and use `fall`. |
-| `data-settings-button="false"` | No round button. Use your own: any element with `data-companions-settings` opens the settings. The companions then have the whole bottom edge; with the button they keep off its last 56 pixels on both sides, whichever corner it is in. |
+| `data-settings-button="false"` | No round button. Use your own: any element with `data-companions-settings` opens the settings. |
 | `data-storage="mysite"` | Keep the visitor's choices under another name than `companions` (see [Privacy](#privacy)). |
 | `data-autostart="false"` | Don't start on their own: your script calls `Companions.start(options)`. |
 
@@ -153,8 +151,7 @@ someone, the tab applies just that edit to the latest saved choices, including a
 The script makes `window.Companions`. A deferred script after the tag can register listeners
 straight away. Before giving the companions anything to do, `await Companions.start()`.
 This waits for the automatic start too. With `data-autostart="false"`, pass your options to that call.
-If that name is already in use the script warns once and leaves the page alone. An element with that id or name
-doesn't count.
+If that name is already in use the script warns once and leaves the page alone.
 
 | Name | What it does |
 |---|---|
@@ -421,7 +418,6 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
   within two seconds, and the promise comes when it is gone. Then there can be another.
 - In Still, and so for visitors who asked for less motion, it is there at once, whole, and nobody goes anywhere. Only what is left of the hill lies round its foot, not half as wide: a page
   that draws hills draws none for it then. `Companions.snowman(false)` takes it away at once there.
-  When the visitor chooses Still while they build, the promise is `false` at once, nothing of it stays, and nobody goes on: each stops where it is.
 - In Hidden there is none: when the visitor chooses that while they build, the promise is `false` at once. One that stands already is there again when they are shown again, and
   `Companions.snowman(false)` takes it away at once.
 - A pause or a background tab holds building and sinking until the animation can resume.
@@ -505,8 +501,7 @@ shadow root, and positions are set as style properties; a policy allows both wit
 
 One thing in the settings is more than scripts: the small pictures of a companion's moves, on its tab Moves. They are a list
 (`stills.json`) and a picture (`stills.png`) from the same folder. Under a policy with a `default-src` that doesn't allow that
-(`'none'`), add `connect-src 'self'; img-src 'self'`, or the moves stand there with their names alone. With the script from
-GitHub Pages it is `https://carlsenares-dev.github.io` in both instead of `'self'`.
+(`'none'`), add `connect-src 'self'; img-src 'self'`, or the moves stand there with their names alone.
 
 Older browsers without constructable stylesheets (Safari before 16.4) get a `<style>` element
 instead. For those, give the tag a nonce and allow it for styles too:
@@ -636,8 +631,7 @@ The characters belong to their owners, whatever the license of the code: [NOTICE
   Moves take as long as they should. Once everyone and their effects are gone, frames and
   discovery of places stop until someone comes back. They also stop during `pause()`, in a
   hidden tab, in Hidden and while typing on a phone. Each pause lasts until its own reason
-  ends. With nobody on the page, in Hidden and while typing on a phone the settings button still
-  checks its corners when the page changes.
+  ends. In Hidden the settings button still checks its corners when the page changes.
 - **Large windows and frames** use a canvas of at most 8,192 pixels on either side and about
   16 million pixels in all. Above that the picture may look softer. Sizes, places and clicks
   still use the same CSS pixels.
@@ -647,13 +641,7 @@ The characters belong to their owners, whatever the license of the code: [NOTICE
   your `mount`. Its shadow root holds the canvas, settings button, sheet and safe-area probe.
   `destroy()` removes it. Use a dedicated mount if your styles depend on the last child.
   When the probe detects a shift or change of scale, or the browser reports an invisible
-  layer, the companions and button hide and give up their clicks. A `transform`, `filter` or `zoom`
-  on the body does that as soon as the page scrolls: after two seconds a warning in the console
-  says so. Then start them with a `mount` outside of it, like `document.documentElement`.
-- **Pages that swap their body** without a reload (Turbo, htmx and other routers): the element goes
-  to the new body, and open settings close. An empty copy of it in a body kept for Back or Forward
-  is removed. Only `destroy()` keeps it away. In a `mount` of yours it stays where you put that:
-  when your page takes the mount away, the companions are gone until it is back.
+  layer, the companions and button hide and give up their clicks.
 
 ### Pages they can't work with
 
@@ -661,8 +649,7 @@ When something on a page keeps them from being drawn, they get out of its way. A
 away all it had put there, and `start()`'s promise says why. After a frame that fails the page gets its
 clicks where they stand, until the next good one. After 30 that failed (about a second in Moving), without as many
 good ones in a row in between, they leave the page as with `destroy()`, with one line in the console that
-has the first error. They don't come back by themselves; `start()` tries again. While the browser has lost its
-pictures (its graphics start anew), nobody is there and the page gets its clicks. They wait for the pictures and don't leave.
+has the first error. They don't come back by themselves; `start()` tries again.
 
 Known limits:
 
@@ -683,7 +670,7 @@ Known limits:
   controls near their places at least 16 pixels.
 - On a page where one question to the browser takes long (20,000 rows in one list, say), it can take seconds
   until a companion notices a control. These checks get a quarter of a millisecond a frame.
-  The settings button checks its corners separately at intervals, and when the page changes while nobody is seen.
+  The settings button checks its corners separately at intervals and when the page moves in Hidden.
   A thin strip or a control that moves between checks can be missed. If the checks take too
   long the button hides until it can find a free corner.
 - What hears clicks only in the page's scripts, on an element without a link, a role, `onclick`, `tabindex` or a

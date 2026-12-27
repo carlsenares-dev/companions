@@ -7,7 +7,7 @@
 // null once there is nothing to stand on any more. within(): when that is something else than `ledge` by now, the ids of all it is in there, as world.windowList() has them; else null. `size`: 'big', 'small' or 'tiny', else the largest there is room for. `heap`: false for none at all, on a page that has drawn a hill there itself; else its
 // colors can be the page's own ({ top, edge, body, front }), and with `lies` it lies there whole from the first picture on, where the page has drawn the same hill until then. `after`: so many ms after it is done it goes by itself. `still`: nothing moves on this page, so it is there at once, whole. stays(me): this one is kept where it is, and nobody sends it on. run(who, script): they do this together (runtime/index.js); false: not now.
 //
-// built: a promise, whether it stands there, whole. takeAway(): it sinks into the ground with its snow, within a moment; a promise, for when it is gone (`gone` is the same, without its going). ends(): it is gone at once, and nobody goes a step further for it. leaving: whether it goes already.
+// built: a promise, whether it stands there, whole. takeAway(): it sinks into the ground with its snow, within a moment; a promise, for when it is gone (`gone` is the same, without its going). ends(): it is gone at once. leaving: whether it goes already.
 // now(): what there is of it, { heap, men, air } (only to be read, for the tests).
 //
 // All of it is one thing on the stage: it steps and is drawn with the frames there are. Once the snowman stands and its face has come to rest nothing is worked out any more: its pictures are put where its foot is.
@@ -257,9 +257,9 @@ export function build({ who, ledge, x, foot, within = () => null, size = null, h
   // They go a little further along, or somewhere else.
   function makesRoom() {
     const { S } = field, [from, to] = works();
-    for (const one of inWay(8 * S)) run([one], async tokens => {
+    for (const one of inWay(8 * S)) run([one], async ([g]) => {
       // (Along what it stands on, be that something else than they do.)
-      const [g] = asLongAs(tokens, () => !over || leaves !== null), { me } = g, own = me.anchor && baseOf(me.anchor), q = own?.geom(), margin = q && marginOn(me, q, me.s) + 2 * S;
+      const { me } = g, own = me.anchor && baseOf(me.anchor), q = own?.geom(), margin = q && marginOn(me, q, me.s) + 2 * S;
       const beside = q ? [from - margin, to + margin].filter(px => px >= q.x1 + margin && px <= q.x2 - margin).sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x)) : [];
       const spot = beside.length ? { ledge: own, dx: beside[0] - q.x1, rest: 'stand' } : chooseSpot(me, { filter: one => one.id !== ledge.id, near: me });
       await (spot ? travelTo(spot, g) : goNear(g));
@@ -299,7 +299,7 @@ function fieldAt(kind, ledge, x) {
   const reach = px => Math.min(REACH, Math.floor(px / S)) * S, x1 = x - reach(x - q.x1), x2 = x + reach(q.x2 - x);
   if (!(x > x1 && x < x2)) return null;
   const field = createField(kind, S, W, H, 0), edge = { id: ledge.id, ownerId: owner, kind: 'edge', x1, x2, y: q.y, room: q.room }, window = { id: owner, z: 0, l: x1, t: q.y, r: x2, b: q.y + S };
-  sync(field, { windowList: () => [window], coversAll: () => false, surfacesNow: () => ({ surfaces: [edge], floor: { x1: 0, x2: W, y: H } }), ceiling: () => 0, floorRest: () => null, FLOOR: world.FLOOR, showsAt: (_, px, py) => world.showsAt(ledge, px, py) }, 0, true);
+  sync(field, { windowList: () => [window], surfacesNow: () => ({ surfaces: [edge], floor: { x1: 0, x2: W, y: H } }), ceiling: () => 0, floorRest: () => null, FLOOR: world.FLOOR, showsAt: (_, px, py) => world.showsAt(ledge, px, py) }, 0, true);
   field.heaps.delete('floor');
   return field;
 }

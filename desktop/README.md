@@ -80,7 +80,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
 those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` are the menu's before it, and an old
 `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
@@ -92,30 +92,25 @@ once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy 
 On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
 `desktop.clickOpens` for all (`all` or `none`), else the companions of the first start (switches are `true` or `false`, set
 once the switch is used; an empty one is no choice), and where companions go: `desktop.places.icons`,
-`desktop.places.taskbar`, `desktop.places.windows`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off),
-`desktop.apps.off` (the apps whose inside is switched off, a JSON list of program names in lower case), `desktop.apps.windowsOff`
-(those whose windows are, a list like it), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
+`desktop.places.taskbar`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off), `desktop.apps.off` (the
+apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
-that had a window on screen, `{ "app", "name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those
-that show web content, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
+companions have been in, and apps that show web content once their window was in front, `{ "app",
+"name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
 What companions stand on). A damaged file is kept as `settings.corrupt.json` (then `settings.corrupt-2.json` through
 `settings.corrupt-5.json`, using the first free name) and the app starts
-from the defaults, or with those settings that can still be read. The settings window says so, with the file's name.
-A file with a higher `version` or too large to read stays in place, even when
+from the defaults. A file with a higher `version` or too large to read stays in place, even when
 opening an older copy that starts the one in Applications. The older app uses defaults and loses
-any settings changed in it on exit. The settings window warns that changes can't be saved, and for a higher `version`
-that the app needs an update. It installs one by itself like any other app: nothing it could lose waits to be saved.
+any settings changed in it on exit. The settings window warns that changes can't be saved.
 If a file is there but can't be read, for example because another program holds it, the app tries
 again for 0.6 seconds. Then it uses defaults and saves nothing until it starts again and reads the file.
 The same holds for a damaged file that can't be kept. (A file that can never be read, since its rights
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 If the file changes outside the app while it is running, the next save leaves that file in place
-and puts the app's pending version in a free `settings.corrupt*.json` recovery slot. A later save of the same run
-takes the place of that recovery file, unless somebody changed it. The settings
+and puts the app's pending version in a free `settings.corrupt*.json` recovery slot. The settings
 window reports a failed save and the log gives the recovery filename. To use the external settings,
 reopen the app.
-To start over, quit the app and delete the file (the first-start hint shows again). While the app runs, the next
-save writes it anew.
+Delete the file to start over (the first-start hint shows again).
 
 **What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
 `{ "format": "companion", "version": 1, "design": { ... } }` and whatever the editor keeps with it
@@ -165,7 +160,7 @@ Known limits of what is kept:
 - An older version of the app that is started again sees only the deleted ones without a number, and treats them by its own
   rules: one place for each id, and gone at the first start after 30 days.
 - A clock that is wrong twice, the second time at least 7 days further than the first, removes what was deleted before its time.
-- An interrupted save can leave a temporary file, `.companions-<number>-<n>.tmp`. The first start a day or more later removes it.
+- An interrupted save can leave a temporary file. Only the writer that created it removes it.
 - Links somebody makes inside the app's folder are followed.
 - A file that another program changes in the very instant in which the app moves or replaces it can be lost.
 - What was deleted is listed up to the 50 newest and 4 MiB of text of each of the two folders. What is older isn't
@@ -173,7 +168,7 @@ Known limits of what is kept:
   it can be brought back until the next start removes it.
 - "Save as a file" writes a new file beside the place that was chosen and then renames it. A file that was there loses its
   rights, tags and other names, and a folder that takes no new file refuses it (`no-rights`), also if the file in it
-  could be written. Cut off by a power cut, `.companions-<number>-<n>.tmp` can stay there: the app removes these only in its own folders.
+  could be written. Cut off by a power cut, `.companions-<number>-<n>.tmp` can stay there.
 - A write to a drive that hangs keeps "Save as a file" busy until the app is started again: a later one to another drive is
   confirmed in the system's window, but not written.
 - What goes out is what was saved when it was asked for. A change made while the system's window is open isn't in it.
@@ -345,10 +340,8 @@ Known limits of what is kept:
   `draft_save { id, text, on }`, `draft_delete { id, on, used }` (without `on`: any that was told) and
   `draft_restore { id, on, which }` (as `made_restore`, but `on` can be left out), `draft_deleted` (as `made_deleted`), the events
   `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
-  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. With `used: true` its companion
-  has the drawing, so it isn't one of the deleted: `draft_deleted` doesn't list it, and it pushes none of them out. In case the companion
-  changed meanwhile, the last one used of each id is kept beside them all the same (`<id>.<number>-used.json`), and
-  `draft_restore` with its `which` brings it back.
+  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. Even with `used: true` the
+  drawing goes among the deleted, since its companion may already have changed. The menu hides a duplicate.
 - **Save as a file** (`src-tauri/src/save_as.rs`): `save_as_file { id }` puts what is saved under this id into a file of
   its own, to the letter, where the person says in the system's own window. The page names nothing but the id and never
   hears of the place. The answer is `"saved"`, or `"closed"` when they chose none, or when such a window is open already:
@@ -389,8 +382,7 @@ Known limits of what is kept:
   seconds or more (including sleep), or a clock going backwards resets the count.
   After five missed answers the helper tries the Windows click-through style directly or asks AppKit through the
   common modes. If the window still takes input and the main thread stays silent for three more checks, the watch
-  ends the process immediately. Unsaved changes can be lost. When only the clicks had to be let through and the main thread
-  answers again, whoever is under the mouse takes it again.
+  ends the process immediately. Unsaved changes can be lost.
 - **A press belongs to whoever it began on** (`overlay/press.rs`), until every button is up: an overlay, or the app
   underneath. One that began elsewhere and is dragged over a companion stays elsewhere, for all overlays; more buttons change nothing.
 - **What is in the hand has one number** (`app/hand.js`, `overlay/press.rs`), wherever it is carried. The page says `set_capture
@@ -414,8 +406,6 @@ Known limits of what is kept:
     come back when the app starts again. When a renderer ends, its page gets five reload attempts with growing pauses.
     Five minutes of regular replies reset the count. After the fifth failed recovery the tray offers Try again
     (`overlay/reloads.rs`).
-  - A page that hangs without its process ending is never loaded again. It takes no clicks after three seconds, but its picture stays
-    until the app starts again; Hide everyone hides it.
   - Windows, while a permission prompt is there: the app can't see the mouse, so whoever is in the hand is let go.
   - Two buttons pressed between two looks: the grab ends when both are up.
   - A click on one of ours while its page is stuck for a moment, and a press in another app less than a tenth of a second before
@@ -534,9 +524,7 @@ Known limits of what is kept:
   one that runs, and the second process exits. On macOS opening the app again (Finder,
   Spotlight) does the same. Before counting a start or reading settings, the app takes an exclusive
   system lock on `settings.lock` in that folder. The file stays, and the system releases the lock
-  when the process ends, even after a crash. An app that ends lets go of it as soon as everything is saved, so the one an
-  update starts gets the folder at once. If the folder can't be locked (a full disk at the first start, no right to write there)
-  the app starts without the lock and logs it.
+  when the process ends, even after a crash. If the folder can't be locked the app exits.
   Two launches that both get past the single-instance plugin still have only one writer. The other
   retries for 0.6 seconds in case of a restart, then leaves a `show-settings` request for the
   running app's next tick. With `COMPANIONS_DEBUG_CONFIG` only the folder decides which app to ask.
@@ -546,7 +534,6 @@ Known limits of what is kept:
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
   the overlays are rebuilt. Each missing window gets three more tries after 1, 2 and 4 seconds.
-  After the last one that monitor stays empty until the monitors change or the app starts again: Try again in the tray is only for pages whose process ended.
   Companions on a removed monitor appear on the primary.
 - **Dragging across.** The overlay where the press started keeps the mouse until release; when
   the cursor crosses onto another monitor the companion is handed over held, and the cursor is fed
@@ -557,16 +544,15 @@ Known limits of what is kept:
   with the usual places and widget rules. Hide everyone also hides the native windows.
   Windows presentation mode clears every monitor, even for windowed slides. A small window
   taking focus over a full-screen video leaves that monitor clear. On macOS, a game above
-  ordinary windows counts when the foreground app has an opaque window matching the display. Known limit: so does a clear one that
-  large, for drawing on the screen or recording it, since macOS tells of it as opaque: everybody there is hidden while that app is in front.
+  ordinary windows counts when the foreground app has an opaque window matching the display.
   On Windows what the shell opens over the screen (Alt+Tab, Task View, Start: `system/shell.rs`) is
   neither full screen nor a window: companions stay where they are, below it.
   Hiding everyone wins. When no visible overlay has a companion, the finder keeps its places
   as during Pause and leaves the recent apps list alone. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
   asked to use little memory.
 - **Pages answering.** Even an empty overlay replies once a second. After three seconds of silence the page
-  drops out of transfers and Settings' live list. (Not out of that list while it is paused: a hidden page may answer late.) The saved list stays intact. The page acknowledges each
-  desktop picture after applying it, also one that failed there (the error is reported). While one is on its way, the app keeps only the newest replacement.
+  drops out of transfers and Settings' live list. The saved list stays intact. The page acknowledges each
+  desktop picture after applying it. While one is on its way, the app keeps only the newest replacement.
   Grabs, holds and cancellations still go in order.
 - **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
   `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
@@ -621,8 +607,6 @@ Known limits of what is kept:
   (along the bottom edge of the screen and at places inside the app; its top has no room for them:
   Always in sight, below). Off, full screen hides and pauses them, as on Windows. A change applies at once. On, full screen also doesn't hold back
   an update's quiet moment (the companions are on screen anyway). Windows has no such switch yet.
-  Snow falls in front of such an app, and of a zoomed window, only with the weather's own switch, "Snow over full-screen windows"
-  (`overFull` in `runtime/README.md`, Weather).
 - **Icons and text** (`macos/accessibility.rs`, `app/access.js`, `app/offer.js`). Desktop icons,
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
@@ -902,10 +886,7 @@ Besides window tops and the taskbar, companions find places inside apps:
 - **The ends of lines of text** in apps that report where their lines are, such as Notepad and
   Word, on a Mac TextEdit and other apps with Cocoa's text view: a companion sits, sized to the
   text, right after the last word of a line whose neighbours are shorter, and falls or hops off
-  when the text scrolls away. The text views of a window have 60 ms of a pass between them, at least one stretch of one is read,
-  and what is left goes on 100 ms later with the next view first. Until a round is over the places at the lines known so far stay. A line the app
-  can't tell of is passed over; only an app that lets a call run into the system's time limit is left alone for a while, or one whose
-  turn took over a quarter of a second all the same (`system/lines.rs`).
+  when the text scrolls away.
 
 Spots inside a window move with it at once and are hidden by what is in front of it; new ones
 show up within a fraction of a second after a window opens or its text scrolls. Edges come from
@@ -1050,7 +1031,7 @@ trusts room above an edge up to the nearest box, row of the layout or holder it 
 **The app's own settings window** is a window like any other: they stand on its top, and when it
 closes they fall. It opens with room for them above it, on a small screen a little less high for
 that (`ABOVE` in `panel.rs`). It is never looked into, so its top is its only place, and it isn't in
-the list of apps under Where companions go. It stays a place whatever is switched off there. The overlays themselves never count.
+the list of apps under Where companions go. The overlays themselves never count.
 
 **Dropped by hand.** A companion goes to what is nearest to its feet (`fallDown` in
 `engine/travel.js`). Let go above a window's top, it falls onto it. Let go with the edge across its
@@ -1090,11 +1071,6 @@ stands on it stays where they are. On a Mac this needs the Accessibility permiss
 Known limit on Windows: with another display right below or beside it (on the side the taskbar hides to), a hidden taskbar
 counts as that display's, since most of it lies there: companions there are hidden behind a strip as high as the taskbar that nobody sees.
 
-**A Dock or taskbar that stays up** is the floor, over the whole width of the screen: the strip it reserves (`floor` in `system/mod.rs`).
-The app's own looks at the Dock add its icons and nothing else, so the floor is the same before the first of them, after one that failed or came late, and without
-the Accessibility permission. Known limit: a Dock is narrower than its strip, and so is a taskbar that isn't as wide as the screen. Beside it companions stand as high up
-as on it, with nothing under them.
-
 **When the floor moves.** Full screen takes a Dock that is always shown away, and the floor with it.
 Whoever stood on it falls to the screen's bottom edge, and is lifted onto the Dock when that comes
 back, asleep or not (it wakes up). Known limits, all over within a moment: a bed or a deck chair that
@@ -1113,35 +1089,23 @@ and out over the side of the screen, until its place isn't on the screen any mor
 **Where companions go** (in the settings window, all on until switched off): **Desktop icons** (on a Mac **Desktop
 icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Also where
 they cover something** (the lines by hand, above), and under them a
-switch for every app that had a window on screen, by its name and with its icon, most recently seen
-first, also for one with no place inside. The list remembers apps after they close, so an app can be switched off before it opens
-again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off (its inside or its windows)
+switch for every app companions have been in, by its name and with its icon, most recently seen
+first. The list remembers apps after they close, so an app can be switched off before it opens
+again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off
 and every app whose page somebody switched on or off. An app is told by its program (`notepad.exe`, without case;
 on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
 go together; the ends of lines of text have no switch of their own (the apps that have them, Notepad
 and Word, are mostly text). What is switched off is not read at all: an app's windows are passed
 over before any accessibility call, the desktop's icons and the taskbar likewise, and with
-everything off nothing inside any app is read. A switch applies at once on every monitor: spots that were
+everything off the app reads nothing. A switch applies at once on every monitor: spots that were
 switched off are gone from the next look (about 10 to 80 ms; companions standing there fall or hop
 off), and what was switched on is looked at again within a fraction of a second (`places.rs`,
 `system/spots.rs` `SpotRules`). On a Mac every one of these places but the widgets needs the Accessibility
 permission, so until it is given the section is only the switch for icons and widgets and the row that asks for
-the permission (On macOS, Icons and text, above); the other switches and the apps show once it is given. The list itself is
-kept without it.
+the permission (On macOS, Icons and text, above); the other switches and the apps show once it is given.
 
-**Whole windows** have rules of their own beside those for their inside: `desktop.places.windows` for all of them (on unless it is
-exactly `false`) and `desktop.apps.windowsOff` for the apps in it. A window that is off by either still hides what is behind it, but
-nothing about it is a place: its top and every spot in it, those by hand too, are left out of the world, and its occluder says
-`walkable: false` (`runtime/README.md`, World provider). The desktop's icons and widgets, the taskbar and the Dock aren't windows here
-and follow their own switches, and what was chosen for an app's inside is kept and counts again once its windows are on.
-The watcher asks for the program of every window (`system/programs.rs`): on a Mac its bundle id, or the executable's name where it has
-none, on Windows the executable's name, for a store app that of the program inside its frame. That needs no permission, and a
-window's title plays no part in it. A process is asked once, for as long as it has a window on screen; one that can't be named is asked
-again after 5 seconds, then more and more rarely (every 2 minutes at most), and while any app's windows are off its own aren't used either, as it may
-be that app. A changed rule has the watcher look again at once, also when nothing on the screen moves.
-
-**Pages, app by app.** An app that shows web content has, from when its window was looked into, also
-a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
+**Pages, app by app.** An app that shows web content is listed once its window was in front, even
+before companions have been in it, with a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
 chose for an app stays, on or off), and the line "Reading its page makes it use more memory and processor time until you restart it: a little,
 or a lot if the page is huge." An app that is only its page (Discord, Teams) has that one switch; a browser keeps its own
 switch for its toolbar (its address bar works as before with its pages off) and gets a second one,
@@ -1294,24 +1258,6 @@ a thumbnail of Stage Manager's) has no places until both agree.
   only when the window in front has no page any more or it was started again; one that never tells of a page is asked
   after 5, 10 and 20 seconds more, then left until its window changes. Gecko's pages (Firefox) are never read, and have
   no switch.
-- **Another tab in front** (`tab.rs`). The browser may go on answering for the page of a tab that is behind, with the frames it had, so
-  the page itself isn't what is asked. The window in front says when its title changes, as it does with the tab (`Observer::of_window`,
-  registered on that window alone, while its page is read). It says only that, and nobody asks which title it is. Then the elements that
-  led to the page are asked from the window down whether each still holds the next one, a call for each. If one doesn't, the
-  places in the page's frame go at once, also those on what the browser itself lays over the page (a bubble with a link's
-  address, say), and the toolbar's stay. Whoever is on one that goes falls or goes on as when a window closes, and the page
-  behind is asked nothing more. The window is looked at for the page that is there now 1.5 s after the last title, or 4 s after it was
-  noticed when the title doesn't rest that long, so ten tabs in ten seconds take two looks. A title that changes all the time (a clock, a
-  count of messages) costs that question six times at once and then every 2 seconds, on battery every 4 and with the energy saver every
-  6, and no look as long as the page is the same. In a window that comes in front it is asked once, for what changed before. Known
-  limits: between two tabs with the same title nothing is said, so the places of the one behind stay until the window's regular look
-  (6 s, on battery 12, with the energy saver 18); and with the six questions used up a tab is noticed that much later.
-  `live_another_tab_in_front` switches between two tabs of our own in Chrome and in Safari with the keyboard, on the mains and on
-  battery. It prints which places are told before and every tenth of a second after, what the page behind answers meanwhile and what the
-  browser says by itself, and fails when places are told a second after the switch. Then it prints the finder's calls in 10 s with a page
-  that is still, ten switches in ten seconds, and a page whose title changes every second, and how long that one had no places at first. It presses
-  keys, so it runs on a Mac of GitHub's only:
-  `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_another_tab_in_front -f commit=<40 digits>`.
 - **What Chromium tells** (seen with a hidden Chrome for Testing 159, whose own page about accessibility says what is
   on, and a hidden Electron 45). Reading its window switches nothing on. Asked, it tells of its pages within a second
   (two with its `SonomaAccessibilityActivationRefinements` on), and a page is read like WebKit's: the made-up player,
@@ -1348,12 +1294,11 @@ a thumbnail of Stage Manager's) has no places until both agree.
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
 - **When.** As on Windows: the foreground window first, less often on battery, nothing at all
   while nobody is on screen or everything is paused, and an app that doesn't answer within a
-  quarter of a second is left alone for a while; there are no places in its page's frame as long, since nobody sees it scroll or go. Apps whose text is read say when it changes
+  quarter of a second is left alone for a while. Apps whose text is read say when it changes
   (typing, scrolling), and it is read again within 100 ms; otherwise the foreground window's text
   gets a glance (two calls) every quarter of a second. The frame of a Dock that hides itself is looked at every 50 ms while the
   pointer is near its side of a screen (as deep as the Dock, and 40 points more) and until it is away again, also on battery, and first
-  in each pass; else once a second, for what brings it out without the pointer (at once when it says it shows or hides), and so is any Dock
-  that hasn't stood still for three seconds. The pointer's place
+  in each pass; else once a second, for what brings it out without the pointer (at once when it says it shows or hides). The pointer's place
   is asked by the watcher, which looks at the input 20 times a second anyway, and only while there is such a Dock. In the 0.7 s after the pointer
   came closer or went away, and while the Dock slides, what takes long waits: pages, windows and the desktop's icons (`Pace` in `dock.rs`), and then not again for as long.
   Whether the desktop's icons show, the window list tells on each display with every look at the windows:
@@ -1491,23 +1436,15 @@ location, Apple events to other apps).
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
 - **Windows installation folder and version.** Only `companions.exe` in the folder registered by the
-  installer for the current user can update itself. The app checks at startup, before downloading
-  and immediately before installation. If the registration goes missing or points elsewhere, nothing is
-  downloaded, and a waiting update is discarded. Copying the whole folder, including `uninstall.exe`, doesn't give
+  installer for the current user can update itself. The app checks at startup, after downloading
+  and immediately before installation. If the registration goes missing or points elsewhere, the
+  waiting update is discarded. Copying the whole folder, including `uninstall.exe`, doesn't give
   the copy permission to update the original.
   With [`bundle.windows.allowDowngrades`](https://v2.tauri.app/reference/config/#allowdowngrades)
   set to `false`, the NSIS installer refuses to overwrite a newer registered version in update,
   passive or silent mode. Open an older installer built with this setting by hand and it offers
   to uninstall the newer version first. Only after removal can the older version be installed.
   The setting belongs to each installer and can't change an installer already distributed.
-- **A release that needs a newer system** than the computer has isn't one for it (`updater/needs.rs`): it is neither
-  downloaded nor offered, and the settings say that there is nothing newer. `latest.json` names the oldest macOS and
-  Windows (`minimum_system`), which `scripts/latest-json.mjs` reads from `minimumSystemVersion` in
-  `tauri.macos.conf.json` and from the installer's own check in `windows/hooks.nsh`. If it names none, or something that
-  isn't a version, the update goes on. On a Mac the unpacked bundle's `LSMinimumSystemVersion` is compared once more
-  before anything is moved: a newer one, or one that can't be read, is refused, the app stays as it is, and this
-  update isn't tried again until the app starts anew. On Windows the installer refuses by itself, but only after the app
-  has closed for it, and doesn't open it again.
 - **Asking for a newer version** (`check_for_updates`, the settings window's alone, `Updates::check`). It asks `latest.json` and
   answers with one word: `newest`, `newer` or `unknown` (no answer within 20 seconds, or a newer one that never comes to
   this copy, since it isn't an installed one). The check starts no download. If the feed withdraws
@@ -1538,14 +1475,11 @@ location, Apple events to other apps).
 - **Updates on macOS** come the same way, from the same `latest.json` (both Mac keys,
   `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). The updater keeps
   the running bundle's folder open from startup. After signature verification, the app unpacks
-  the archive into a private folder on the same volume and waits until all of it is on the disk, so that
-  a power cut right after the exchange can't leave an app with empty files. Immediately before exchanging the bundles
+  the archive into a private folder on the same volume. Immediately before exchanging the bundles
   it checks the original path's device, inode, bundle identifier and version again. If the running
   copy moved, another copy took its place or its version changed, nothing installs. An authorized
   exchange repeats the checks after the password prompt. The previous bundle is checked before
-  removal. The folder of an update that was cut off is removed once it is a day old: at the next start, or
-  with the next update when the app is on another volume than the temporary folder. At the quiet moment or from
-  the menu's "Install update" the app then starts
+  removal. At the quiet moment or from the menu's "Install update" the app then starts
   the new one, at Quit it stays closed (the menu's Quit Companions, Cmd+Q while the settings window
   is in front, logging out). An app the person can't replace (put into `/Applications` by another
   account) needs an administrator's password. Such an update never installs on its own and not at Quit:
@@ -1687,9 +1621,8 @@ updates only on its own computer. It asks for no environment, so nobody has to a
 `scripts/release-trial.mjs` checks that the release scripts reject an update signed with another
 key, changed after signing, signed for another version, or missing the Mac archive.
 The installed updater runs on both native runners (`tests/live/update.mjs`). The loopback server
-offers the earlier installed trial app the signed release with a wrong key, with a changed byte, with a
-signature for an older version, as an older version, and as one that needs a newer system. The app must
-leave its executable untouched in each case.
+offers the earlier installed trial app the signed release with a wrong key, with a changed byte,
+and with an older version. The app must leave its executable untouched in each case.
 Then the same app installs the good release through startup repair and restarts. The server sees
 the new version ask for the same release, and a logged check from the updated app reports that it
 is current. The signed files are in `trial-release-<attempt>` and the native logs are in
@@ -1843,8 +1776,8 @@ Environment variables, all off by default:
 - `COMPANIONS_DEBUG_UPDATER=<url>`: read updates from this `latest.json` instead of the latest
   release, also in a copy that isn't installed. Plain http only on this computer (`127.0.0.1`,
   `localhost`); the signature is checked the same way. A copy that isn't an installed one (Windows:
-  not in the folder the installer wrote down; macOS: no app bundle, or a development copy) looks, but
-  downloads and installs nothing, and the log says so (`"event":"not installed"`). An address that
+  not in the folder the installer wrote down; macOS: no app bundle, or a development copy) looks and
+  downloads but doesn't install, and the log says so (`"event":"not installed"`). An address that
   can't be used turns updates off for that run.
 - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle before an update installs
   (default 300).
@@ -2471,9 +2404,7 @@ over after a minute and a half ends the test with its name.
   `windows_session.rs`, the folder `macos/`). `spots.rs`: which spots inside apps are kept
   (`choose`), which windows are looked into (`order`), how often they are looked for, where a
   companion fits, and what in a window can be stood on (`window_spots`: boxes and every other free
-  edge, from a window's elements as `Part`s with a `Role`), shared by every system. `lines.rs`: the lines of a window's text
-  views, over as many passes as they take. `programs.rs`: which program each window is of, and
-  which windows nobody may use. `widgets.rs`: where to stand on
+  edge, from a window's elements as `Part`s with a `Role`), shared by every system. `widgets.rs`: where to stand on
   the desktop's widgets. `windows_apps/`:
   finding them through UI Automation on a thread of its own (`uia.rs`; `controls.rs` what each
   control is for the shared rules, a browser's own controls and web content; `page.rs` a web page's
@@ -2485,16 +2416,16 @@ over after a minute and a half ends the test with its name.
   `macos/desktop_folder.rs`: whether the app may open the files on the desktop.
 - `src-tauri/src/cast.rs`: who is on screen and on which monitor, saving it, neighbours and
   wandering (pure, tested).
-- `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the windows switched
-  off and the pages switched on among them), and the list of apps that had a window on screen
+- `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the pages switched
+  on among them), and the list of apps companions have been in and apps that show web content
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
 - `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
 - `src-tauri/src/texts.rs`: what the app writes itself, in the app's language (tested, also in
   `tests/texts.test.mjs`); `texts/keys.rs`: which texts those are.
 - `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
-  test switches; `updater/needs.rs`: whether the system is new enough for one. `updates.rs`: the update that waits, and
-  when it may be installed (tested without a network). `macos/updating.rs` checks and exchanges Mac bundles, with `macos/exchange.js`
+  test switches. `updates.rs`: the update that waits, and when it may be installed (tested without a
+  network). `macos/updating.rs` checks and exchanges Mac bundles, with `macos/exchange.js`
   for the exchange after authorization. `starts.rs` records whether the last starts went well.
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
   itself, or a development copy with an identity of its own), decided once at start.

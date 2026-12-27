@@ -1,16 +1,12 @@
-//! Where companions go: the user's switches for desktop icons, the taskbar's search box, apps'
-//! windows and the inside of apps (all of them, and each on its own), and the list of apps that had
-//! a window on screen, which the settings window shows. Kept in the one settings store:
+//! Where companions go: the user's switches for desktop icons, the taskbar's search box and the
+//! inside of apps (all of them, and each on its own), and the list of apps companions have been
+//! in, which the settings window shows. Kept in the one settings store:
 //!
-//! - `desktop.places.windows`: whether companions use apps' windows at all: stand on them, hang from
-//!   them, climb them, go inside (`SpotRules::window_on`). `"false"` switches it off; anything else, or nothing, is on.
-//! - `desktop.apps.windowsOff`: the apps whose windows they don't use, a JSON list like `OFF`. Our own
-//!   settings window is no app here: nothing switches it off.
 //! - `desktop.places.icons`, `desktop.places.taskbar`, `desktop.places.apps`: `"false"` switches
 //!   it off; anything else, or nothing, is on.
 //! - `desktop.places.byHand`: the same for where a companion covers something, on clear lines inside
 //!   apps and where there is too little room above (`SpotRules::by_hand`).
-//! - `desktop.apps.off`: the apps whose inside is switched off on its own, a JSON list of `Spot::app` in lower
+//! - `desktop.apps.off`: the apps switched off on their own, a JSON list of `Spot::app` in lower
 //!   case (`["notepad.exe"]`; the bundle id on macOS). Written by the settings page. It alone
 //!   decides which are off, so an app switched off while it is closed stays off when it opens.
 //! - `desktop.apps.pages`, `desktop.apps.pagesOff`: the apps whose web pages are switched on, and
@@ -18,16 +14,16 @@
 //!   a person chose stays when the app changes what holds for the rest (`Engine::pages_on`:
 //!   reading a page makes the app use a little more memory and processor time until it restarts).
 //!   Written by the settings page.
-//! - `desktop.apps.seen`: the apps that had a window on screen, most recently seen first, a JSON list
+//! - `desktop.apps.seen`: the apps companions have been in, most recently seen first, a JSON list
 //!   of `{ "app", "name", "file", "web", "engine" }` (`file` the program's file, for its icon; `web`,
 //!   only for apps that show web content, `"page"` when all it shows is its page, `"browser"` when it
 //!   also has controls of its own; `engine` what draws it, `"webkit"` or left out). Written only by the app (`Places::saw`): an app goes to the
-//!   front when it has a window again after a minute without, whether or not companions find a place in it
-//!   (`Snapshot::programs`; on macOS also without the Accessibility permission); at most
+//!   front when it has spots again after a minute without, and so does an app that shows web
+//!   content when its window is in front (its page may be off, so it has no spots); at most
 //!   `REMEMBER` apps without individual choices stay. The oldest of these go first when the list
 //!   reaches its count or byte limit. The switches stay in their own settings even if an entry drops off.
 //!
-//! The overlays turn the switches into `SpotRules` (`rules`), which the window watcher, the finder and
+//! The overlays turn the switches into `SpotRules` (`rules`), which the finder and
 //! `spots::choose` follow; a change from the settings window applies at once.
 
 use std::collections::HashMap;
@@ -41,14 +37,12 @@ use tauri::{AppHandle, Manager};
 use crate::overlay::Overlays;
 use crate::panel::Panel;
 use crate::settings::{Settings, MAX_VALUE};
-use crate::system::{self, app_key, AppsPace, AppWindow, Engine, Program, Snapshot, SpotRules};
+use crate::system::{self, app_key, AppsPace, AppWindow, Engine, On, Snapshot, SpotRules};
 
 pub const ICONS: &str = "desktop.places.icons";
 pub const TASKBAR: &str = "desktop.places.taskbar";
 pub const APPS: &str = "desktop.places.apps";
 pub const BY_HAND: &str = "desktop.places.byHand";
-pub const WINDOWS: &str = "desktop.places.windows";
-pub const WINDOWS_OFF: &str = "desktop.apps.windowsOff";
 pub const OFF: &str = "desktop.apps.off";
 pub const PAGES: &str = "desktop.apps.pages";
 pub const PAGES_OFF: &str = "desktop.apps.pagesOff";
@@ -58,24 +52,19 @@ pub const SEEN: &str = "desktop.apps.seen";
 pub const REMEMBER: usize = 24;
 /// The most entries a list can hold. The serialized list also has to fit in one setting.
 pub const MAX_SEEN: usize = 120;
-/// An app with a window again after this long without counts as seen again.
+/// An app with spots again after this long without counts as seen again.
 pub const GONE: Duration = Duration::from_secs(60);
 
 /// Whether a key is one of the switches (a change to it changes the rules).
 pub fn is_rule(key: &str) -> bool {
-    matches!(key, ICONS | TASKBAR | WINDOWS | WINDOWS_OFF | APPS | BY_HAND | OFF | PAGES | PAGES_OFF)
+    matches!(key, ICONS | TASKBAR | APPS | BY_HAND | OFF | PAGES | PAGES_OFF)
 }
 
 /// The switches as rules, from the store.
 pub fn rules(get: impl Fn(&str) -> Option<String>) -> SpotRules {
     let on = |key: &str| get(key).as_deref() != Some("false");
     let listed = |key: &str| app_list(get(key).as_deref());
-    SpotRules::new(on(ICONS), on(TASKBAR), on(APPS), listed(OFF))
-        .with_windows(on(WINDOWS))
-        .with_windows_off(listed(WINDOWS_OFF))
-        .with_by_hand(on(BY_HAND))
-        .with_pages(listed(PAGES))
-        .with_pages_off(listed(PAGES_OFF))
+    SpotRules::new(on(ICONS), on(TASKBAR), on(APPS), listed(OFF)).with_by_hand(on(BY_HAND)).with_pages(listed(PAGES)).with_pages_off(listed(PAGES_OFF))
 }
 
 /// The app keys of a JSON list of strings (anything else in it, or a value that isn't one,
@@ -130,8 +119,7 @@ pub fn seen_list(text: Option<&str>) -> Vec<SeenApp> {
 
 /// The list after the apps in `appeared` (front window first) were seen: they go to the front
 /// (one already in the list moves there, keeping its file when none is known now, and what it
-/// was known to show of the web). Both limits give priority to apps with individual choices. An entry
-/// that is over the byte limit by itself gives up its name or its file, and no other goes for it.
+/// was known to show of the web). Both limits give priority to apps with individual choices.
 pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Vec<SeenApp> {
     let mut out: Vec<SeenApp> = Vec::new();
     for a in appeared {
@@ -156,19 +144,7 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
             out.push(e.clone());
         }
     }
-    // Measure the same JSON the store gets, including escaped characters and separators.
-    // In a nonempty array the closing bracket takes the place of the last entry's comma.
-    let size = |e: &SeenApp| serde_json::to_string(e).expect("a seen app is serializable").len() + 1;
-    out.retain_mut(|e| {
-        let fits = |e: &SeenApp| 1 + size(e) <= MAX_VALUE;
-        while !fits(e) && !(e.name.is_empty() && e.file.is_empty()) {
-            let longer = if e.name.len() > e.file.len() { &mut e.name } else { &mut e.file };
-            longer.clear();
-        }
-        fits(e)
-    });
-
-    let configured = |e: &SeenApp| rules.is_window_off(&e.app) || rules.is_off(&e.app) || rules.page_chosen(&e.app).is_some();
+    let configured = |e: &SeenApp| rules.is_off(&e.app) || rules.page_chosen(&e.app).is_some();
     let mut ordinary = 0;
     out.retain(|e| {
         if configured(e) {
@@ -178,6 +154,9 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
         ordinary <= REMEMBER
     });
 
+    // Measure the same JSON the store gets, including escaped characters and separators.
+    // In a nonempty array the closing bracket takes the place of the last entry's comma.
+    let size = |e: &SeenApp| serde_json::to_string(e).expect("a seen app is serializable").len() + 1;
     let mut sizes: Vec<usize> = out.iter().map(size).collect();
     let mut bytes = 1 + sizes.iter().sum::<usize>();
     while out.len() > MAX_SEEN || bytes > MAX_VALUE {
@@ -218,15 +197,15 @@ pub fn mark_web(list: &[SeenApp], present: &[SeenApp]) -> Vec<SeenApp> {
         .collect()
 }
 
-/// Which apps had a window lately, so one counts as seen again only after a while without (windows
-/// come and go while somebody works with a few apps in turn; the list shouldn't shuffle then).
+/// Which apps had spots lately, so one counts as seen again only after a while without (spots
+/// come and go while a window is resized or its text scrolls; the list shouldn't shuffle then).
 #[derive(Default)]
 pub struct Presence {
     last: HashMap<String, Instant>,
 }
 
 impl Presence {
-    /// Of the apps (keys) with a window `now`, those not seen within `GONE` before `at`.
+    /// Of the apps (keys) with spots `now`, those not seen within `GONE` before `at`.
     pub fn appeared(&mut self, now: &[String], at: Instant) -> Vec<String> {
         let new: Vec<String> = now.iter().filter(|k| self.last.get(*k).is_none_or(|t| at.duration_since(*t) >= GONE)).cloned().collect();
         for k in now {
@@ -246,8 +225,9 @@ pub struct Places {
 }
 
 impl Places {
-    /// A snapshot from the watcher: apps with a window go to the front of the list when they
-    /// weren't seen lately; the list is saved and shown at once in an open settings window.
+    /// A snapshot from the watcher: apps whose windows have spots, and an app that shows web
+    /// content whose window is in front, go to the front of the list when they weren't seen
+    /// lately; the list is saved and shown at once in an open settings window.
     pub fn saw(&self, app: &AppHandle, snapshot: &Snapshot, pace: AppsPace) {
         let now = apps_in(snapshot, pace);
         if now.is_empty() {
@@ -287,8 +267,7 @@ impl Places {
             Ok(_) => app.state::<Panel>().changed(SEEN, &text),
             Err(e) => log(json!({ "kind": "settings", "problem": "apps seen not kept", "error": e.to_string() })),
         }
-        // (How many, not which: the log says nothing about what somebody uses.)
-        log(json!({ "kind": "places", "seen": fresh.len(), "apps": next.len() }));
+        log(json!({ "kind": "places", "seen": fresh.iter().map(|e| e.app.as_str()).collect::<Vec<_>>(), "apps": next.len() }));
     }
 }
 
@@ -297,35 +276,43 @@ impl Places {
 struct Present<'a> {
     key: String,
     window: &'a AppWindow,
-    program: &'a Program,
+    app: &'a str,
+    name: &'a str,
     web: Option<Web>,
     engine: Option<Engine>,
 }
 
 impl Present<'_> {
     fn entry(&self, file: Option<String>) -> SeenApp {
-        SeenApp { app: self.program.app.clone(), name: self.program.name.clone(), file: file.unwrap_or_default(), web: self.web, engine: self.engine }
+        SeenApp { app: self.app.to_string(), name: self.name.to_string(), file: file.unwrap_or_default(), web: self.web, engine: self.engine }
     }
 }
 
-/// The apps present, front window first: every program with a window, as far as it is known, also one that is switched off or
-/// that nobody can go into. Each with what its windows in the snapshot show of the web.
+/// The apps present, front window first: those whose windows have spots (one spot each, to name
+/// it), and the app of the window in front when it shows web content (its page may be switched
+/// off, so it has no spots). Each with what its windows in the snapshot show of the web.
 fn apps_in(snapshot: &Snapshot, pace: AppsPace) -> Vec<Present<'_>> {
-    // The windows are still followed during a pause. Leave the recent list alone.
+    // Cached spots still travel with their windows during a pause. Leave the recent list alone.
     if pace == AppsPace::Off {
         return Vec::new();
     }
     let mut out: Vec<Present> = Vec::new();
     for w in &snapshot.windows {
-        let Some((_, program)) = snapshot.programs.iter().find(|(id, _)| *id == w.id) else { continue };
-        let key = app_key(&program.app);
+        let spot = snapshot.spots.iter().find(|s| s.on == On::Window(w.id));
+        let web = snapshot.web.iter().find(|x| x.id == w.id);
+        let (app, name) = match (spot, web) {
+            (Some(s), _) => (s.app.as_str(), s.app_name.as_str()),
+            (None, Some(x)) if x.front => (x.app.as_str(), x.app_name.as_str()),
+            _ => continue,
+        };
+        let key = app_key(app);
         if key.is_empty() || out.iter().any(|p| p.key == key) {
             continue;
         }
         let shows = || snapshot.web.iter().filter(|x| app_key(&x.app) == key);
         let web = shows().map(|x| if x.browser { Web::Browser } else { Web::Page }).max();
         let engine = shows().map(|x| x.engine).find(|e| *e != Engine::default());
-        out.push(Present { key, window: w, program, web, engine });
+        out.push(Present { key, window: w, app, name, web, engine });
     }
     out
 }
@@ -334,7 +321,6 @@ fn apps_in(snapshot: &Snapshot, pace: AppsPace) -> Vec<Present<'_>> {
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
-    use std::sync::Arc;
 
     fn seen(app: &str) -> SeenApp {
         SeenApp { app: app.into(), name: app.trim_end_matches(".exe").into(), file: format!(r"C:\Apps\{app}"), web: None, engine: None }
@@ -363,20 +349,6 @@ mod tests {
         assert!(on("discord.exe") && !on("chrome.exe") && on("ms-teams.exe"));
         assert_eq!(from(&store(&[(PAGES, "discord.exe")])), SpotRules::default());
         assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(BY_HAND));
-        // Windows: on unless it says exactly "false", and each app's until it is on the list.
-        assert_eq!(from(&store(&[(WINDOWS, "true"), (WINDOWS_OFF, "[]")])), SpotRules::default());
-        for on in ["", "False", "0", "off"] {
-            assert!(from(&store(&[(WINDOWS, on)])).windows, "{on:?}");
-        }
-        assert_eq!(from(&store(&[(WINDOWS, "false")])), SpotRules::default().with_windows(false));
-        let windows = from(&store(&[(WINDOWS_OFF, r#"["Com.Example.Mail", 3, "", "chrome.exe"]"#)]));
-        assert_eq!(windows, SpotRules::default().with_windows_off(["com.example.mail", "chrome.exe"]));
-        assert!(!windows.window_on(Some("com.example.mail")) && windows.window_on(Some("notepad.exe")));
-        assert_eq!(from(&store(&[(WINDOWS_OFF, "chrome.exe")])), SpotRules::default(), "a list that can't be read");
-        assert!(is_rule(WINDOWS) && is_rule(WINDOWS_OFF));
-        // It says nothing about what was chosen for the inside, nor that about it.
-        let both = from(&store(&[(WINDOWS_OFF, r#"["a.exe"]"#), (OFF, r#"["b.exe"]"#)]));
-        assert!(both.is_window_off("a.exe") && !both.is_off("a.exe") && both.is_off("b.exe") && !both.is_window_off("b.exe"));
         // Switched off by name; and the places by hand.
         let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (BY_HAND, "false")]));
         assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_by_hand(false));
@@ -416,10 +388,6 @@ mod tests {
         assert_eq!(on.len(), REMEMBER);
         assert_eq!((on[0], on[REMEMBER - 1]), ("new.exe", "app22.exe"), "the oldest that are on dropped off");
         assert_eq!(apps(&next[next.len() - 2..]), ["app28.exe", "app29.exe"], "switched off: kept");
-        // The same for those whose windows are switched off, whatever holds for their inside.
-        let windows = SpotRules::default().with_windows_off(["app28.exe", "APP29.exe"]);
-        assert_eq!(remember(&list, &[seen("new.exe")], &windows), next);
-        assert_eq!(remember(&list, &[], &SpotRules::default().with_windows(false)).len(), REMEMBER);
         // "Inside apps" off doesn't count as switched off one by one: the cap still holds.
         let all_off = SpotRules::new(true, true, false, Vec::<String>::new());
         assert_eq!(remember(&list, &[], &all_off).len(), REMEMBER);
@@ -454,32 +422,9 @@ mod tests {
         mail.web = Some(Web::Page);
         mail.engine = Some(Engine::WebKit);
         let rules = SpotRules::default().with_pages_off(["com.example.mail"]);
-        let kept = SeenApp { file: String::new(), ..mail.clone() };
-        // Too long by itself.
         let next = remember(&[mail.clone()], &[seen("new.exe")], &rules);
-        assert_eq!(next, [seen("new.exe"), kept.clone()]);
-        // Two that are too long together: the older one's goes.
-        mail.file = format!("/{}/Mail", "folder/".repeat(1300));
-        let notes = SeenApp { app: "com.example.notes".into(), ..mail.clone() };
-        let rules = rules.with_pages_off(["com.example.mail", "com.example.notes"]);
-        let next = remember(&[notes.clone(), mail], &[], &rules);
         assert!(serde_json::to_string(&next).unwrap().len() <= MAX_VALUE);
-        assert_eq!(next, [notes, kept]);
-    }
-
-    #[test]
-    fn an_entry_too_long_by_itself_costs_the_others_nothing() {
-        let list: Vec<SeenApp> = (0..8).map(|i| seen(&format!("app{i}.exe"))).collect();
-        let long = "n".repeat(20000);
-        for (new, first) in [
-            (SeenApp { name: long.clone(), ..seen("new.exe") }, Some(SeenApp { name: String::new(), ..seen("new.exe") })),
-            (SeenApp { file: long.clone(), ..seen("new.exe") }, Some(SeenApp { file: String::new(), ..seen("new.exe") })),
-            // Nothing is left to give up: it isn't listed.
-            (seen(&long), None),
-        ] {
-            let next = remember(&list, &[new], &SpotRules::default());
-            assert_eq!(next, first.into_iter().chain(list.clone()).collect::<Vec<_>>());
-        }
+        assert_eq!(next, [SeenApp { file: String::new(), ..mail }]);
     }
 
     #[test]
@@ -497,56 +442,88 @@ mod tests {
         assert!(p.last.len() <= 2, "only what was seen lately is kept");
     }
 
-    /// A screen with a window of each of these programs, front to back, their ids from 1 on. One without a name can't be told (or
-    /// is our own).
-    fn on_screen(programs: &[&str]) -> Snapshot {
-        use crate::system::Rect;
-        let count = programs.len() as u32;
-        let win = |i: usize| AppWindow {
-            id: i as u64 + 1, pid: i as u32 + 100, owner: String::new(), class: String::new(),
-            bounds: Rect::new(0, 0, 100, 100), z: count - i as u32, in_parts: None,
+    #[test]
+    fn the_apps_of_a_snapshot_come_from_window_spots_only_front_first() {
+        use crate::system::{Hold, Rect, Spot, SpotKind};
+        let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z, in_parts: None };
+        let spot = |on: On, app: &str| Spot {
+            id: "s".into(),
+            on,
+            kind: SpotKind::Edge,
+            x1: 0,
+            x2: 10,
+            y: 5,
+            room: None,
+            bar: None,
+            line: None,
+            at_left: false,
+            stand_only: false,
+            by_hand: false,
+            hold: Hold::No,
+            weight: 1.0,
+            app: app.into(),
+            app_name: app.into(),
         };
-        let program = |app: &str| Arc::new(Program { app: app.into(), name: app.trim_end_matches(".exe").into() });
-        Snapshot {
-            windows: (0..programs.len()).map(win).collect(),
-            programs: programs.iter().enumerate().filter(|(_, app)| !app.is_empty()).map(|(i, app)| (i as u64 + 1, program(app))).collect(),
+        let snapshot = Snapshot {
+            windows: vec![win(1, 3), win(2, 2), win(3, 1)],
+            spots: vec![
+                spot(On::Desktop, "explorer.exe"),
+                spot(On::Taskbar(9), "explorer.exe"),
+                spot(On::Window(3), "Notepad.exe"),
+                spot(On::Window(2), "chrome.exe"),
+                spot(On::Window(1), "notepad.exe"),
+            ],
             ..Snapshot::default()
-        }
-    }
-
-    #[test]
-    fn every_app_with_a_window_is_listed_front_first_without_a_place_in_it() {
-        let mut snapshot = on_screen(&["Notepad.exe", "", "chrome.exe", "notepad.exe"]);
-        // One that is switched off is, too: it is there to be switched on again.
-        snapshot.barred = vec![2, 3];
-        assert!(snapshot.spots.is_empty() && snapshot.web.is_empty());
+        };
         let found: Vec<(String, u64)> = apps_in(&snapshot, AppsPace::Mains).into_iter().map(|p| (p.key, p.window.id)).collect();
-        assert_eq!(found, [("notepad.exe".to_string(), 1), ("chrome.exe".to_string(), 3)]);
-        let entry = apps_in(&snapshot, AppsPace::Mains)[1].entry(Some(r"C:\Apps\chrome.exe".into()));
-        assert_eq!(entry, seen("chrome.exe"));
-        assert!(apps_in(&snapshot, AppsPace::Off).is_empty(), "while everything is paused");
+        assert_eq!(found, [("notepad.exe".to_string(), 1), ("chrome.exe".to_string(), 2)]);
     }
 
     #[test]
-    fn an_app_is_listed_with_what_any_of_its_windows_shows_of_the_web() {
-        use crate::system::WebWindow;
-        let web = |id: u64, app: &str, engine: Engine, browser: bool| WebWindow { id, app: app.into(), app_name: app.into(), engine, browser, front: false };
-        // Before anybody has looked into them, nothing is known of that.
-        let mut snapshot = on_screen(&["Discord.exe", "chrome.exe", "chrome.exe", "com.example.mail", "notepad.exe"]);
-        let found = |s: &Snapshot| apps_in(s, AppsPace::Saver).into_iter().map(|p| (p.key, p.web, p.engine)).collect::<Vec<_>>();
-        let of = |app: &str, web: Option<Web>, engine: Option<Engine>| (app.to_string(), web, engine);
-        assert_eq!(found(&snapshot), ["discord.exe", "chrome.exe", "com.example.mail", "notepad.exe"].map(|app| of(app, None, None)));
-        // Chrome's window in front shows only a page (an installed web app), the other one is a browser's.
-        snapshot.web = vec![
-            web(1, "Discord.exe", Engine::Chromium, false), web(2, "chrome.exe", Engine::Chromium, false),
-            web(3, "chrome.exe", Engine::Chromium, true), web(4, "com.example.mail", Engine::WebKit, true),
-        ];
-        assert_eq!(found(&snapshot), [
-            of("discord.exe", Some(Web::Page), None),
-            of("chrome.exe", Some(Web::Browser), None),
-            of("com.example.mail", Some(Web::Browser), Some(Engine::WebKit)),
-            of("notepad.exe", None, None),
-        ]);
+    fn an_app_that_shows_web_content_is_listed_once_its_window_is_in_front() {
+        use crate::system::{Hold, Rect, Spot, SpotKind, WebWindow};
+        let win = |id: u64, z: u32| AppWindow { id, pid: id as u32, owner: String::new(), class: String::new(), bounds: Rect::new(0, 0, 100, 100), z, in_parts: None };
+        let web = |id: u64, app: &str, browser: bool| WebWindow { id, app: app.into(), app_name: app.trim_end_matches(".exe").into(), engine: Engine::Chromium, browser, front: false };
+        let address = Spot {
+            id: "field1".into(),
+            on: On::Window(3),
+            kind: SpotKind::Edge,
+            x1: 0,
+            x2: 10,
+            y: 5,
+            room: None,
+            bar: None,
+            line: None,
+            at_left: false,
+            stand_only: true,
+            by_hand: false,
+            hold: Hold::No,
+            weight: 3.0,
+            app: "chrome.exe".into(),
+            app_name: "Google Chrome".into(),
+        };
+        // Discord (no spots: its page is off) behind Chrome (its address bar); a second Chrome
+        // window shows only a page (an installed web app).
+        let mut snapshot = Snapshot {
+            windows: vec![win(1, 3), win(2, 2), win(3, 1)],
+            spots: vec![address],
+            web: vec![web(1, "Discord.exe", false), web(2, "chrome.exe", false), web(3, "chrome.exe", true)],
+            ..Snapshot::default()
+        };
+        let found = |s: &Snapshot| apps_in(s, AppsPace::Saver).into_iter().map(|p| (p.key, p.name.to_string(), p.web)).collect::<Vec<_>>();
+        // Not in front: only Chrome, which has spots, and is a browser.
+        assert_eq!(found(&snapshot), [("chrome.exe".to_string(), "Google Chrome".to_string(), Some(Web::Browser))]);
+        // Discord in front (as the finder says: the foreground window): listed too, as a page,
+        // before Chrome.
+        snapshot.web[0].front = true;
+        assert!(apps_in(&snapshot, AppsPace::Off).is_empty(), "cached spots and web windows while paused");
+        let now = found(&snapshot);
+        assert_eq!(now[0], ("discord.exe".to_string(), "Discord".to_string(), Some(Web::Page)));
+        assert_eq!(now.len(), 2);
+        // Nothing that shows web content in front, and no spots: nothing more.
+        snapshot.web.retain(|x| !x.front);
+        snapshot.foreground = Some(1);
+        assert_eq!(found(&snapshot).len(), 1);
     }
 
     #[test]

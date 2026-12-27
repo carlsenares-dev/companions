@@ -40,8 +40,6 @@ const NEAR: i32 = 40;
 const AT_EDGE: i32 = 3;
 /// The Dock comes or goes within this time after the pointer came closer or went away, or it doesn't.
 const EXPECTED: Duration = Duration::from_millis(700);
-/// A Dock that hasn't stood still for this long doesn't come or go: it is looked at as often as one that is away.
-const STUCK: Duration = Duration::from_secs(3);
 /// A Dock that stands still with no more than this on a screen is hidden: it may keep a few points there.
 const PEEKS: i32 = 8;
 
@@ -117,8 +115,6 @@ pub(super) fn pointer(bar: &Taskbar, monitors: &[Monitor], (x, y): (i32, i32)) -
 pub(super) struct Pace {
     pub pointer: Pointer,
     sliding: Option<Instant>,
-    /// It has been on its way for longer than any Dock is (`STUCK`).
-    stuck: bool,
     /// When what takes long began to wait for it (`expects`).
     waits: Option<Instant>,
 }
@@ -133,11 +129,9 @@ impl Pace {
     /// How often its frame is looked at; zero: with every pass, and these come faster then. One that stays up (`hides`
     /// false) changes only when items come or go, which it says. One that hides itself comes and goes with the pointer:
     /// while that is near, and until the Dock is away again, every pass sees where it is, also on battery. Else now and
-    /// then, for what makes it come without the pointer (a key, Mission Control, an app that wants something). One that never
-    /// stands still or lies half outside the screen isn't on its way for ever: that often, too, after a while (`expects`).
+    /// then, for what makes it come without the pointer (a key, Mission Control, an app that wants something).
     pub fn every(&self, state: Shows, hides: bool, pace: AppsPace, cadence: &Cadence) -> Duration {
         match state {
-            Shows::Sliding(_) if self.stuck && self.pointer == Pointer::Away => IDLE * pace.factor(),
             Shows::Sliding(_) => Duration::ZERO,
             _ if !hides => cadence.taskbar,
             Shows::Shown(_) => Duration::ZERO,
@@ -150,12 +144,10 @@ impl Pace {
     /// pointer just came closer or went away. Never for long, and then not again for as long: neither a pointer that rests
     /// there holds anything up, nor one that comes and goes all the time.
     pub fn expects(&mut self, state: Shows, hides: bool, now: Instant) -> bool {
-        if matches!(state, Shows::Sliding(_)) {
-            let slides = now.saturating_duration_since(*self.sliding.get_or_insert(now));
-            self.stuck = slides >= STUCK;
-            return hides && slides < EXPECTED;
+        if hides && matches!(state, Shows::Sliding(_)) {
+            return now.saturating_duration_since(*self.sliding.get_or_insert(now)) < EXPECTED;
         }
-        (self.sliding, self.stuck) = (None, false);
+        self.sliding = None;
         hides && self.waits.is_some_and(|t| now.saturating_duration_since(t) < EXPECTED)
     }
 }
@@ -552,29 +544,6 @@ mod tests {
         // One that keeps a few points of the screen is hidden all the same.
         let peeks = Rect::new(200, 978, 1300, 1028);
         assert_eq!(shows(Some(peeks), peeks, &[SCREEN]), Shows::Hidden);
-    }
-
-    #[test]
-    fn a_dock_that_never_stands_still_is_looked_at_less_often_after_a_while() {
-        let (mut dock, t, cadence) = (Pace::default(), Instant::now(), Cadence::at(AppsPace::Battery).unwrap());
-        let slides = Shows::Sliding(Some(SCREEN));
-        for hides in [true, false] {
-            let mut every = |ms, state| {
-                dock.expects(state, hides, t + Duration::from_millis(ms));
-                dock.every(state, hides, AppsPace::Battery, &cadence)
-            };
-            assert_eq!([0, 1000, 2900].map(|ms| every(ms, slides)), [Duration::ZERO; 3]);
-            assert_eq!([3000, 60_000].map(|ms| every(ms, slides)), [IDLE * 2; 2]);
-            // It stood still, and goes on its way again.
-            every(61_000, Shows::Shown(SCREEN));
-            assert_eq!(every(62_000, slides), Duration::ZERO);
-            every(62_500, Shows::Hidden);
-        }
-        // With the pointer near it every pass counts all the same.
-        dock.expects(slides, true, t);
-        dock.expects(slides, true, t + STUCK);
-        dock.pointer_at(Pointer::Near, t + STUCK);
-        assert_eq!(dock.every(slides, true, AppsPace::Battery, &cadence), Duration::ZERO);
     }
 
     #[test]

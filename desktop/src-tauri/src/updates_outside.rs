@@ -186,7 +186,7 @@ impl Outside for World {
         true
     }
 
-    fn install(&self, update: &Offer, bytes: &[u8], when: When) -> Installed {
+    fn install(&self, update: &Offer, bytes: &[u8], when: When) -> bool {
         let mut state = self.state();
         let worked = !state.install_fails && (!state.password || when == When::Tray);
         let at = state.now;
@@ -199,7 +199,7 @@ impl Outside for World {
             password,
             worked,
         });
-        if worked { Installed::Done } else { Installed::Failed }
+        worked
     }
 
     fn show(&self, shown: Shown) {
@@ -619,7 +619,7 @@ fn quiet_rechecks_after_the_clock_is_set_back() {
 }
 
 #[test]
-fn a_copy_that_cannot_be_replaced_neither_downloads_nor_installs() {
+fn a_copy_that_cannot_be_replaced_downloads_but_never_installs() {
     let world = World::new(offered(&release(2, 0)));
     world.state().replaceable = false;
     let updates = Updates::new(world.clone());
@@ -629,9 +629,9 @@ fn a_copy_that_cannot_be_replaced_neither_downloads_nor_installs() {
     updates.ask_for_quit();
     updates.install_at_quit();
     let events = world.events();
-    assert!(!events
+    assert!(events
         .iter()
-        .any(|event| matches!(event, Event::Downloading(_))));
+        .any(|event| matches!(event, Event::Downloaded(_, Some(_)))));
     no_install(&events);
 }
 
