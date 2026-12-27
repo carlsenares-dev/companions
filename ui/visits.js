@@ -177,7 +177,7 @@ export function createVisits(ctx) {
     v.no = isNo(answer) ? { why, refused: answer.refused, isTried: isTried(v, answer) } : why && { why };
     if (visit !== v) sayLoss(v); else if (had || v.no) redraw();
   }
-  const lossOf = v => v.editor?.loss?.() || (v.no && v.known === v.count && !v.no.isTried && v.kind.lost?.(v, v.no)) || null;
+  const lossOf = v => (v.no && v.known === v.count && !v.no.isTried && v.kind.lost?.(v, v.no)) || null;
   // (While "Use it" is under way, what is on the grid can still be kept with that.)
   function sayLoss(v) {
     const words = uses.has(v) ? null : lossOf(v);
@@ -194,14 +194,13 @@ export function createVisits(ctx) {
     step(v, last[v.kind.what], last.name, last.why).then(bar => { if (visit === v && v.count === count + 1) v.editor.kept(bar); });
   }
   // Ends it, whichever way somebody goes: what is open is kept, and sent right away. Says whether there was one.
-  function leave(back = false) {
+  function leave() {
     turn++;
     const v = visit;
     if (!v) return false;
     const hadFocus = v.el.contains(v.el.getRootNode().activeElement);
     takeOver(v);
     if (visit !== v) return true;            // (whoever was told of the last step has left already)
-    if (back && v.editor.loss?.()) return false;
     visit = null;
     v.editor.destroy();
     v.off();
@@ -213,7 +212,8 @@ export function createVisits(ctx) {
   // One back, with Escape and with the editor's Back.
   function goBack(v) {
     if (visit !== v || v.kind.stepBack?.(v)) return;
-    if (leave(true)) v.kind.back(v);
+    leave();
+    v.kind.back(v);
   }
 
   // ---------- "Use it" ----------
