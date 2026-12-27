@@ -7,8 +7,6 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // The runtime doesn't store the size or Alive; this does, under the desktop's own keys.
 
-import { screenSize } from '../engine/setting-values.js';
-
 export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
   bigAttacksOver: 'desktop.bigAttacksOver' };
 // The app's size until one is chosen (a saved size always wins).
@@ -100,17 +98,18 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       return cache.has(key) ? cache.get(key) : fallback;
     },
     set(key, value) {
-      if (key === MEMBERSHIP || applying) return;       // keep another page's text, even when it reads as the default
+      if (key === MEMBERSHIP) return;
       value = String(value);
       if (cache.get(key) === value && !unsent.has(key)) return;   // (the same once more, after the app didn't take it: another try)
       cache.set(key, value);
-      push(key, value);
+      if (!applying) push(key, value);
     },
   };
 
   // The saved size (else the app's default) and Alive, for the runtime's options at creation.
   function saved() {
-    return { size: screenSize(cache.get(KEYS.size), DEFAULT_SIZE), alive: !frozen && cache.get(KEYS.alive) !== 'false' };
+    const size = Number(cache.get(KEYS.size));
+    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen && cache.get(KEYS.alive) !== 'false' };
   }
 
   // The runtime's size and Alive are saved when they change here (the panel's buttons).
@@ -125,7 +124,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   function noteCompanion(id) {
     const key = `companion.${id}`;
     if (!runtime.isReady(id, { moves: false }) || cache.get(key) !== taken.get(key)) return;
-    taken.set(key, runtime.companionText(id));
+    const { worn, ...its } = runtime.getCompanion(id);
+    taken.set(key, JSON.stringify(its));
   }
   function bind(rt) {
     runtime = rt;
@@ -153,17 +153,16 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         // Unloaded companions read this cache when they arrive; a settings broadcast must not
         // load them on every monitor. Designs already here get the change at once.
         if (runtime.getCompanions().includes(id) && runtime.isReady(id, { moves: false })) {
-          runtime.readCompanion(id, value);
-          noteCompanion(id);
+          runtime.setCompanion(id, JSON.parse(value));
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
         const [started, more, often, piles, balls, bottom, kind] = WEATHER.map(k => cache.get(k));
         runtime.setOptions({ weather: { kind, often, started: started ?? '0', more, piles, balls, bottom } });
       } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
-      else if (key === EVENTS) runtime.readEvents(value);
+      else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
       else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
-      else if (key === KEYS.size) runtime.setOptions({ size: saved().size });
+      else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
       else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
     } catch (e) {
       report(e);

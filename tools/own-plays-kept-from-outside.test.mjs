@@ -177,7 +177,7 @@ const RAW = { '__proto__ in it': `{"__proto__":{"walk":"${A}"},"sleep":"${B}"}`,
 const goodOf = plays => Object.fromEntries(MOMENTS.filter(as => plays && typeof plays === 'object' && !Array.isArray(plays) && Object.hasOwn(plays, as) && typeof plays[as] === 'string' && GOOD.test(plays[as])).map(as => [as, plays[as]]));
 const REST = { skin: 'gold', outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm', parachute: { color: 'match', pattern: 'stripes' }, does: { chair: false } };
 
-for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has for the picks, only good ones play, nothing throws and nothing else of the settings is lost`, async () => {
+for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has for the picks, only good ones are kept, nothing throws and nothing else of the settings is lost`, async () => {
   const rows = [...Object.entries(STRANGE).map(([what, plays]) => [what, JSON.stringify({ ...REST, plays })]), ...Object.entries(RAW).map(([what, plays]) => [what, `${JSON.stringify(REST).slice(0, -1)},"plays":${plays}}`])];
   const files = markedMoments(read('duck'));
   for (const [what, text] of rows) {
@@ -194,8 +194,7 @@ for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has f
       assert.deepEqual((me.design.plays ?? []).map(({ id }) => id).sort(), [files.idle.play.id, files.dance.play.id, ...MOMENTS.filter(as => files[as] && good[as] === files[as].play.id).map(as => good[as])].sort(), what);
       // Saved again, and read by the next one.
       runtime.setCompanion('duck', { size: 0 });
-      const kept = from === 'the storage' && text.length < 16384 && settings.plays !== undefined ? settings.plays : good;
-      assert.deepEqual([textOf(live, 'duck').plays, textOf(live, 'duck').skin, live.saved.get('companion.duck').length < 2000], [kept, 'gold', true], what);
+      assert.deepEqual([textOf(live, 'duck').plays, textOf(live, 'duck').skin, live.saved.get('companion.duck').length < 2000], [good, 'gold', true], what);
     }, from === 'setCompanion' ? {} : { saved: { 'companion.duck': text } });
   }
 });

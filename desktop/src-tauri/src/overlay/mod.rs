@@ -51,7 +51,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
@@ -1580,7 +1580,6 @@ fn try_again(shared: &Shared, st: &mut State, id: &str) {
     shared.log(json!({ "kind": "membership", "id": id, "again": true, "monitor": m.monitor }));
 }
 
-/// (The page of `label` knows this answer: `report` in app/overlay.js.)
 fn overlay_index(st: &State, label: &str) -> Result<usize, String> {
     st.overlays.iter().position(|o| o.label == label).ok_or_else(|| format!("{label} is not an overlay"))
 }
@@ -1625,39 +1624,7 @@ fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
 /// No made companion comes or goes meanwhile, so the page knows everyone who is on its monitor.
 #[tauri::command]
 pub async fn attach(window: WebviewWindow, events: Channel<HostEvent>) -> Result<OverlayConfig, String> {
-    let events = if cfg!(target_os = "macos") { as_data({ let window = window.clone(); move |script| window.eval(script) })? } else { events };
     attach_page(&Parts::of(window.app_handle()), window.label(), events)
-}
-
-/// A page's events on macOS: `run` gets each of them as a script that is one call with one argument, all of it JSON
-/// (`fromApp` in app/overlay.js). WebKit reads such a script as data. Any other it compiles and keeps for a while, up to
-/// 2000 of them, and Tauri's channel makes every event a script like no other, with a number in it. A played day of four
-/// hours made the page 10 to 20 MB larger that way, and nothing larger like this. (On Windows the page didn't grow in
-/// hours, so there the channel stays.)
-///
-/// `run` is only ever called on a thread of the page's own, one event after the other. A script that is asked for on the main
-/// thread runs at once, and one asked for on any other waits until the main thread gets to it. So with events sent from both,
-/// a later one could overtake an earlier one: the `Cancel` of a grab the `Hold` it ends, and the page would hold a companion
-/// that nobody lets go. (Tauri's channel numbers its events for that.) From one other thread all of them wait in one line, in
-/// the order they were sent under the overlays' lock. One that can't be run costs only itself: the next ones don't wait
-/// for it. The thread ends with the page's channel.
-fn as_data(run: impl Fn(String) -> tauri::Result<()> + Send + 'static) -> Result<Channel<HostEvent>, String> {
-    let (line, scripts) = mpsc::channel::<String>();
-    std::thread::Builder::new()
-        .name("companions-page".into())
-        .spawn(move || {
-            for script in scripts {
-                let _ = run(script);
-            }
-        })
-        .map_err(|e| format!("the page can't be sent events: {e}"))?;
-    Ok(Channel::new(move |body| {
-        // (No event is anything but JSON.)
-        if let InvokeResponseBody::Json(event) = body {
-            let _ = line.send(format!("fromApp({event})"));
-        }
-        Ok(())
-    }))
 }
 
 /// `attach` for the page of the overlay `label`.
@@ -2017,90 +1984,6 @@ mod tests {
             Ok(())
         });
         (attach_page(parts, label, events).unwrap(), heard)
-    }
-
-    /// A window whose page runs scripts as on macOS: one asked for on the main thread (the test's) at once, one asked for on
-    /// any other when the main thread gets to it (`turn`).
-    struct Scripts {
-        main: std::thread::ThreadId,
-        ran: Mutex<Vec<String>>,
-        waiting: Mutex<Vec<String>>,
-    }
-
-    impl Scripts {
-        fn new() -> Arc<Scripts> {
-            Arc::new(Scripts { main: std::thread::current().id(), ran: Mutex::default(), waiting: Mutex::default() })
-        }
-        /// The events of a page in it.
-        fn events(self: &Arc<Self>) -> Channel<HostEvent> {
-            let window = Arc::clone(self);
-            as_data(move |script| {
-                if script.contains("can't be run") {
-                    return Err(tauri::Error::WebviewNotFound);
-                }
-                let at_once = std::thread::current().id() == window.main;
-                if at_once { &window.ran } else { &window.waiting }.lock().unwrap().push(script);
-                Ok(())
-            })
-            .unwrap()
-        }
-        /// The main thread gets to what waits, once `count` scripts have been asked for in all. What the page heard until then.
-        fn turn(&self, count: usize) -> Vec<Value> {
-            self.turn_of(count, |_| true)
-        }
-        /// The same, but only those that are `about` something count, and only they are answered: others come between them.
-        fn turn_of(&self, count: usize, about: impl Fn(&Value) -> bool) -> Vec<Value> {
-            let end = Instant::now() + Duration::from_secs(20);
-            // (Anything beside the one argument, or one that isn't JSON, and WebKit compiles it.)
-            let data = |script: &String| serde_json::from_str(script.strip_prefix("fromApp(")?.strip_suffix(')')?).ok();
-            let heard = |scripts: &[String]| -> Vec<Value> {
-                let all = scripts.iter().map(|script| data(script).unwrap_or_else(|| panic!("not one call with plain data: {script}")));
-                all.filter(|event| about(event)).collect()
-            };
-            loop {
-                let (mut ran, mut waiting) = (self.ran.lock().unwrap(), self.waiting.lock().unwrap());
-                if heard(&ran).len() + heard(&waiting).len() >= count {
-                    ran.append(&mut waiting);
-                    return heard(&ran);
-                }
-                assert!(Instant::now() < end, "asked for: {ran:?} and {waiting:?}, not {count}");
-                drop((ran, waiting));
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        }
-    }
-
-    #[test]
-    fn on_macos_a_page_gets_each_event_as_one_call_with_plain_data() {
-        let window = Scripts::new();
-        let events = window.events();
-        let said = [
-            HostEvent::Pause,
-            HostEvent::Idle { ms: 1000, active: true, worked: 2000 },
-            HostEvent::Stored { key: "a \"key\"".into(), value: "one)\ntwo\u{2028}('three')".into() },
-        ];
-        for event in &said {
-            events.send(event.clone()).unwrap();
-        }
-        assert_eq!(window.turn(said.len()), said.map(|event| serde_json::to_value(event).unwrap()));
-    }
-
-    #[test]
-    fn on_macos_an_event_that_cant_be_run_keeps_no_other_waiting() {
-        let window = Scripts::new();
-        let events = window.events();
-        for key in ["first", "can't be run", "last"] {
-            events.send(HostEvent::Stored { key: key.into(), value: String::new() }).unwrap();
-        }
-        let keys: Vec<Value> = window.turn(2).iter().map(|event| event["key"].clone()).collect();
-        assert_eq!(keys, ["first", "last"]);
-        // Its page is gone: nothing holds the window any more.
-        drop(events);
-        let end = Instant::now() + Duration::from_secs(20);
-        while Arc::strong_count(&window) > 1 {
-            assert!(Instant::now() < end, "the page's thread is still there");
-            std::thread::sleep(Duration::from_millis(1));
-        }
     }
 
     /// The app's parts with two monitors side by side, their overlays without pages yet, and a folder of
@@ -2549,34 +2432,6 @@ mod tests {
             d.mouse(THERE, 0);
             assert!(d.told(0).is_empty() && d.told(1).is_empty());
             d.the_next_press_works("after it", 1, 1);
-        });
-    }
-
-    #[test]
-    fn on_macos_a_page_hears_of_a_grab_before_it_hears_that_it_is_over() {
-        at_a_desk("in-order", |d| {
-            let window = Scripts::new();
-            let page = attach_page(d.parts, "overlay-1", window.events()).unwrap().page;
-            let g = d.grab(0, 1);
-            let (on_it, there) = (Pointer { x: ON_IT.0, y: ON_IT.1, buttons: LEFT }, Pointer { x: THERE.0, y: THERE.1, buttons: LEFT });
-            let said = press::Said { page: d.pages[0], grab: g, turn: 0, active: true, companion: Some("bit".into()) };
-            // The cursor's thread sees it carried to the second monitor, and before the main thread got to that, the page it came
-            // from begins to load anew, which the main thread hears itself.
-            std::thread::scope(|s| {
-                s.spawn(|| {
-                    d.shared.track(on_it);
-                    page_grabs(d.shared, "overlay-0", said, Instant::now()).unwrap();
-                    d.shared.track(there);
-                });
-            });
-            d.parts.overlays.page_lost("overlay-0", "test");
-            let hold = json!({ "type": "hold", "id": "bit", "x": 80.0, "y": 300.0, "grab": g, "turn": 1 });
-            assert_eq!(window.turn_of(2, |e| e.get("grab").is_some()), [hold, json!({ "type": "cancel", "grab": g })]);
-            // Another page there, with a line of its own: it hears only what is for it.
-            let window = Scripts::new();
-            assert!(attach_page(d.parts, "overlay-1", window.events()).unwrap().page > page);
-            d.shared.lock().overlays[1].send(HostEvent::PointerOut);
-            assert_eq!(window.turn(1), [json!({ "type": "pointerOut" })]);
         });
     }
 

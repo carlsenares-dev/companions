@@ -109,8 +109,7 @@ for (const natural of [false, true]) test(`Stop snow in the menu reaches both ov
   await settings.evaluate(`document.querySelector('[data-focus="appentry"]').click()`);
   const button = `document.querySelector('[data-focus="weather.stop"]')`;
   await settings.until(`!!${button}`, 'Stop snow is on the page');
-  // Each has begun with this snowfall. (The active level alone can be a companion's, and a page that hears of the stop first has nothing to clear.)
-  for (const win of overlays) await win.until(`import('/${MODULE}').then(({ calls }) => calls.some(([name, choice]) => name === 'set' && choice.kind === 'snow'))`, 'it snows there');
+  for (const win of overlays) await level(win, 'active');
   for (const win of overlays) await plan(win, 'plan.over = () => false;');
   await settings.evaluate(`${button}.focus(); ${button}.click()`);
   for (const win of overlays) {

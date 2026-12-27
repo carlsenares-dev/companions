@@ -47,7 +47,7 @@ if (!['new', 'old'].includes(menu)) { console.error(`There is no menu called ${m
 // others, which would wait too long for theirs, and may take this many ms.
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', IN_ENGLISH = `${PREVIEW}?lang=en`, SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', old: 27 },
-  nav: { file: '/tools/webkit/menu-nav.js', old: 84 },
+  nav: { file: '/tools/webkit/menu-nav.js', old: 82 },
   steps: { file: '/tools/webkit/menu-steps.js', old: 14 },
   work: { file: '/tools/webkit/menu-work.js', old: 18 },
   colors: { file: '/tools/webkit/menu-colors.js', old: 46, new: 46 },

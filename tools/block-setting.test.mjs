@@ -39,13 +39,6 @@ test('what was saved is there again, unless it is no block (any more)', async ()
   assert.deepEqual([await from('sleepy'), await from('stone'), await from(['linen'])], ['sleepy', 'own', 'own']);
 });
 
-test('an edit writes the first block as null and leaves an unknown block alone', async () => {
-  for (const [block, want] of [['own', null], ['stone', 'stone']]) await page(({ runtime, saved }) => {
-    runtime.setCompanion(ID, { size: 1 });
-    assert.equal(JSON.parse(saved.get(KEY)).block, want);
-  }, { [KEY]: JSON.stringify({ block }) });
-});
-
 test('nobody else has it', () => page(({ runtime, all, saved }) => {
   runtime.setCompanion('bit', { block: 'linen', size: 1 });
   assert.equal(all.bit.block, undefined);
