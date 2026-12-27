@@ -137,10 +137,6 @@ function letGo(toys, D) {
       if (toy.own) Object.assign(foe.pose, asBefore);
       continue;                                            // the duel restores unstruck watchers and lands them
     }
-    if (toy.fights && toy.struck && !D.live() && toy.y >= floorY()) {
-      // The duel sampled its own dazed bounce before the paw painted it flat on the floor.
-      Object.assign(D.f.get(foe), { feet: floorY(), jump: 0 });
-    }
     if (!toy.own) { leaves(toy); continue; }
     if (toy.struck) { itself(toy, clamp(toy.x, 10 * env.S, env.W - 10 * env.S)); continue; }
     if (!toy.has()) continue;
