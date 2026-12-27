@@ -8,7 +8,7 @@ import test from 'node:test';
 import { live, designs } from './lib/live.mjs';
 
 const { duelOn } = await import('../engine/duel.js');
-const { ability, loadAbilities } = await import('../engine/abilities.js');
+const { ability, loadAbilities, ultrasOf } = await import('../engine/abilities.js');
 const { watch, clashOnce } = await import('../engine/fights.js');
 const { props } = await import('../engine/stage.js');
 const { env } = await import('../engine/core.js');
@@ -18,7 +18,7 @@ await loadAbilities(designs);
 
 const told = name => process.argv.find(one => one.startsWith(`--${name}=`))?.slice(name.length + 3);
 const CAN = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
-const attackOf = id => ability(designs[id].fight.ultra);
+const attackOf = id => ability(ultrasOf(designs[id])[0]);
 const PAIRS = CAN.flatMap((a, i) => CAN.slice(i + 1).map(b => [a, b]));
 // (The first of each wins, so the second one goes first.)
 const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));

@@ -3,24 +3,25 @@ import { live, designs, ids } from './live.mjs';
 import { duelOn } from '../../engine/duel.js';
 
 const { duel, watch } = await import('../../engine/fights.js');
-const { ability } = await import('../../engine/abilities.js');
+const { ability, ultrasOf } = await import('../../engine/abilities.js');
 
-export const attacks = ids.filter(id => designs[id].fight?.ultra);
+// Every ultra there is: { id: whose, name: which of its }.
+export const attacks = ids.flatMap(id => ultrasOf(designs[id]).map(name => ({ id, name })));
 export const FRAME = 16;
 const WINDOW = { id: 'shelf', kind: 'edge', x1: 80, x2: 1520, y: 460 };
 
 export const bodyHeight = me => (me.shape.bh + me.shape.leg) * me.s;
 export const feet = me => me.y - me.jump + me.bob;
 
-// Keep the cast and the random stream identical when replaying a cut.
-export async function scene(id, play, { defect, ultra, prepare } = {}) {
+// Keep the cast and the random stream identical when replaying a cut. (name: which of its ultras, its first one if not said.)
+export async function scene(id, play, { defect, ultra, prepare, name = ultrasOf(designs[id])[0] } = {}) {
   const [foe, shelf, floor] = ['bit', 'duck', 'byte', 'chrome'].filter(other => other !== id);
   const world = await live([id, foe, shelf, floor], {
     surfaces: [WINDOW], seed: `bystanders:${id}`, options: { gatherings: 'never' },
   });
   const { runtime } = world, [A, B, C, E] = [id, foe, shelf, floor].map(world.me);
   let regions = [], D, allTargets = false;
-  const random = Math.random, move = ability(designs[id].fight.ultra), original = move?.ultra;
+  const random = Math.random, move = ability(name), original = move?.ultra;
   runtime.on('hitRegions', list => { regions = list; });
   try {
     assert.ok([A, B, C, E].every(me => runtime.inspect.cast.includes(me)), 'all four companions are on screen');
@@ -59,7 +60,7 @@ export async function scene(id, play, { defect, ultra, prepare } = {}) {
       return random();
     };
     runtime.commands.runPair(A, B, (gA, gB) => {
-      const done = duel(gA, gB, { shown: true, hits: [1, 9] });
+      const done = duel(gA, gB, { shown: true, hits: [1, 9], ultra: name });
       D = duelOn();
       D.f.get(A).stands = true;
       for (const me of [C, E]) runtime.commands.run(me, g => watch(g, D));
@@ -82,7 +83,7 @@ function appearance(me) {
   return [me.alpha, me.sink, me.tint, anchor?.ledge.id, anchor?.rest, anchor?.dx, me.s, shape.bw, shape.bh, shape.leg];
 }
 
-export async function trace(id) {
+export async function trace(id, name) {
   return scene(id, async ({ world, D, at, B, C, E }) => {
     const cast = [D.ultra.by, B, C, E];
     let before = cast.map(appearance);
@@ -120,5 +121,5 @@ export async function trace(id) {
       moments.add(middle);
     }
     return { span: frames * FRAME, moments: [...moments].sort((a, b) => a - b).map(frame => frame * FRAME) };
-  });
+  }, { name });
 }
