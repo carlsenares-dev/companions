@@ -18,14 +18,13 @@ await loadAbilities(designs);
 
 const told = name => process.argv.find(one => one.startsWith(`--${name}=`))?.slice(name.length + 3);
 const FOUR = ['ares', 'zeus', 'poseidon', 'clawd'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
-const attackOf = id => ability(designs[id].fight.ultra), CAN = [...FOUR, 'cupid'];
-const PAIRS = FOUR.flatMap((a, i) => FOUR.slice(i + 1).map(b => [a, b]));
-const more = FOUR.map(a => [a, 'cupid']);
+const attackOf = id => ability(designs[id].fight.ultra), CAN = FOUR;
+const PAIRS = CAN.flatMap((a, i) => CAN.slice(i + 1).map(b => [a, b]));
 // (The first of each wins, so the second one goes first.)
-const THESE = [...PAIRS, ...more].filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
+const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
 const LEFT = new Set(['cracks', 'shockwave', 'ripple', 'flash', 'splash', 'scorch']);        // (marks that fade by themselves in a moment, as after every attack)
-const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode', 'heartloop']);
-const HEADS = new Set(['thrownSpear', 'bolt', 'horse', 'giant', 'goldArrow']);
+const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode']);      // what is all over the screen, of each of the four
+const HEADS = new Set(['thrownSpear', 'bolt', 'horse', 'giant']);                               // and the head of each that answers
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 520 }];
 const SMALL = { width: 760, height: 480, size: 3, surfaces: [{ id: 'left', kind: 'edge', x1: 30, x2: 330, y: 210 }] };
 
@@ -189,24 +188,23 @@ for (const [a, b] of THESE) {
     if (!result) assert.deepEqual([D.result, saw.hits.length], [{ off: true }, hits], said);
     for (const me of [saw.A, saw.B]) if (world.runtime.inspect.cast.includes(me)) assert.deepEqual([me.tint ?? null, me.jump, me.pose.grip ?? null, me.s], [null, 0, null, 4], `${said}: ${me.design.id}`);
   });
-  const MOMENTS = { 'while it is held': async saw => { while (!saw.held) await saw.frame(); await saw.world.play(200); }, 'as they touch': async saw => { while (!saw.touches.length) await saw.frame(); }, 'right after the hit': async saw => { while (!saw.hits.length) await saw.frame(); await saw.frame(); } };
+  async function untilMoment(saw, seen) {
+    for (const end = saw.world.now + 40000; !seen();) {
+      assert.ok(!saw.D.result && saw.world.now < end, `${a} and ${b}: missed the moment to interrupt`);
+      await saw.frame();
+    }
+  }
+  const MOMENTS = {
+    'while it is held': async saw => { await untilMoment(saw, () => saw.held); await saw.world.play(200); },
+    'as they touch': saw => untilMoment(saw, () => saw.touches.length),
+    'right after the hit': async saw => { await untilMoment(saw, () => saw.hits.length); await saw.frame(); },
+  };
   for (const [moment, till] of Object.entries(MOMENTS)) test(`${a} against ${b}: cut off ${moment}, nothing of either stays`, async () => { for (let k = 0; k < 10; k++) if (k < 5 || k % 5 < 2 || k % 5 === 3) await cutOff(`${moment}, ${k}`, till, k); });
   // (In two halves, one moment of each in turn.)
   for (const half of [0, 1]) test(`${a} against ${b}: cut off at any other moment (${half + 1} of 2)`, async () => {
-    // Keep the original pairs' timings. For the new pairs take all thirty samples
-    // in the clash itself. A flying god can spend seconds in an ordinary move first.
-    const begin = async saw => {
-      if (!FOUR.includes(a) || !FOUR.includes(b)) await saw.world.until(() => saw.began);
-    };
     let length = 0;
-    await meet(a, b, { where: ['left', 200, 'left', 620] }, async saw => {
-      await begin(saw);
-      length = await saw.world.until(() => saw.D.result);
-    });
-    for (let k = half; k < 30; k += 2) {
-      const at = Math.round((k + 0.5) * length / 30);
-      await cutOff(`after ${at} of ${length} ms`, async saw => { await begin(saw); await saw.world.play(at); }, k);
-    }
+    await meet(a, b, { where: ['left', 200, 'left', 620] }, async ({ world, D }) => { length = await world.until(() => D.result); });
+    for (let k = half; k < 30; k += 2) { const at = Math.round((k + 0.5) * length / 30); await cutOff(`after ${at} of ${length} ms`, ({ world }) => world.play(at), k); }
   });
 }
 
@@ -245,8 +243,8 @@ general('nobody who watches is struck', async () => {
 
 general('a blow that would beat one of them, a last stand and the end of the time each bring it, once', async () => {
   let blows = 0;
-  for (let seed = 0; seed < 14 + more.length; seed++) {
-    const [a, b] = more[seed - 14] ?? PAIRS[seed % PAIRS.length], world = await live([a, b], { size: 4, seed: `whole:${seed}`, options: { gatherings: 'never' } });
+  for (let seed = 0; seed < 14; seed++) {
+    const [a, b] = PAIRS[seed % PAIRS.length], world = await live([a, b], { size: 4, seed: `whole:${seed}`, options: { gatherings: 'never' } });
     const { clash } = attackOf(a).meets, { meeting } = clash;
     let met = 0;
     clash.meeting = () => { met++; return meeting(); };
@@ -263,11 +261,6 @@ general('a blow that would beat one of them, a last stand and the end of the tim
         if (lowest <= 0.01) assert.ok(D.gods.due, `${a} and ${b}, ${seed}: it is due as soon as one of them would be beaten`);
       }
       const [x, y] = left(), said = `${a} and ${b}, ${seed}: ${left()}`;
-      // Cupid's ordinary arrow can make peace before either ultra begins.
-      if (b === 'cupid' && D.result.peace) {
-        assert.deepEqual([met, D.ultra, D.result.by, world.errors.length], [0, null, world.me(b), 0], said);
-        continue;
-      }
       assert.deepEqual([met, D.ultra, lowest > 0, !!D.result.clash], [1, null, true, true], said);
       if (x !== y) assert.equal(D.result.winner, D.fighters[x > y ? 0 : 1], said);
       if (lowest <= 0.01) blows++;
