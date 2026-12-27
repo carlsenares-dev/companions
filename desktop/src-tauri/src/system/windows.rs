@@ -7,7 +7,7 @@ use std::ffi::c_void;
 use std::mem::size_of;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{mpsc, LazyLock, Mutex};
-use std::thread::{self, JoinHandle};
+use std::thread::{self, JoinHandle, LocalKey};
 use std::time::{Duration, Instant};
 
 use ::windows::core::{w, BOOL, HSTRING, PCWSTR, PWSTR};
@@ -38,7 +38,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes,
     GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     MsgWaitForMultipleObjectsEx, PeekMessageW, PostThreadMessageW, CHILDID_SELF, EVENT_OBJECT_CLOAKED,
-    EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER,
+    EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_REORDER,
     EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
     EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_SCROLLINGEND,
     EVENT_SYSTEM_SCROLLINGSTART, GA_PARENT, GA_ROOT, GA_ROOTOWNER,
@@ -48,8 +48,8 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
-use super::windows_apps::Apps;
-use super::{programs, AppWindow, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
+use super::windows_apps::{Apps, Heard};
+use super::{programs, AppWindow, AppsControl, AppsPace, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
 
 /// A frame smaller than this (physical pixels) is a helper or a leftover, not a window.
 const MIN_WIDTH: i32 = 40;
@@ -626,6 +626,25 @@ thread_local! {
     /// ones that scrolled.
     static INSIDE: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
     static SCROLLED: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+    /// Windows that got another title since then.
+    static TITLED: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+}
+
+/// Notes one of the last snapshot's windows for the apps thread. (Any other means nothing to it.)
+fn note(windows: &'static LocalKey<RefCell<HashSet<u64>>>, window: u64) {
+    if KNOWN.with(|k| k.try_borrow().is_ok_and(|known| known.contains(&window))) {
+        windows.with(|w| {
+            if let Ok(mut noted) = w.try_borrow_mut() {
+                noted.insert(window);
+            }
+        });
+    }
+}
+
+/// The window whose titles are worth hearing, and its process: the one in front, while its page is read.
+fn whose_titles(snap: &Snapshot, control: &AppsControl) -> Option<(u64, u32)> {
+    let web = snap.web.iter().find(|x| x.front).filter(|x| control.pace() != AppsPace::Off && control.rules().page_on(&x.app, x.engine))?;
+    snap.windows.iter().find(|w| w.id == web.id).map(|w| (w.id, w.pid))
 }
 
 fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) + Send>, ready: mpsc::Sender<u32>) {
@@ -652,6 +671,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         });
         APPS.with(|a| a.set(apps.is_some()));
         let _hooks = Hooks::install(apps.is_some());
+        let mut titles: Option<((u64, u32), Hooks)> = None;
         let timer = Timer::new();
         let mut last: Option<Snapshot> = None;
         let mut last_look = Instant::now();
@@ -681,6 +701,12 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                     snap.spots = apps.place(&snap);
                     snap.web = apps.web(&snap);
                     snap.by_hand = options.control.rules().by_hand;
+                    let wanted = whose_titles(&snap, &options.control);
+                    if titles.as_ref().map(|(of, _)| *of) != wanted {
+                        titles = wanted.map(|(window, pid)| ((window, pid), Hooks::titles(pid)));
+                        // Nobody heard what came before: that counts as another title once.
+                        apps.nudge(Heard { titled: wanted.iter().map(|w| w.0).collect(), ..Heard::default() });
+                    }
                 }
                 KNOWN.with(|k| {
                     if let Ok(mut known) = k.try_borrow_mut() {
@@ -712,9 +738,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 }
             }
             if let Some(apps) = &apps {
-                let inside = INSIDE.with(|i| std::mem::take(&mut *i.borrow_mut()));
-                let scrolled = SCROLLED.with(|i| std::mem::take(&mut *i.borrow_mut()));
-                apps.nudge(&inside, &scrolled);
+                apps.nudge(Heard { changed: INSIDE.take(), scrolled: SCROLLED.take(), titled: TITLED.take() });
             }
             busy = EVENTS.with(Cell::get) != seen;
         }
@@ -738,16 +762,9 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, hwnd: HWND, obj
         if APPS.with(Cell::get) && !hwnd.0.is_null() && object != OBJID_CURSOR.0 {
             // SAFETY: a read-only query on a window handle.
             let root = key(unsafe { GetAncestor(hwnd, GA_ROOT) });
-            if KNOWN.with(|k| k.try_borrow().is_ok_and(|known| known.contains(&root))) {
-                let set = match change(event) {
-                    Change::Changed => &INSIDE,
-                    Change::Scrolled => &SCROLLED,
-                };
-                set.with(|i| {
-                    if let Ok(mut inside) = i.try_borrow_mut() {
-                        inside.insert(root);
-                    }
-                });
+            match change(event) {
+                Change::Changed => note(&INSIDE, root),
+                Change::Scrolled => note(&SCROLLED, root),
             }
         }
         return;
@@ -767,6 +784,14 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, hwnd: HWND, obj
         };
     if relevant {
         DIRTY.with(|d| d.set(true));
+    }
+}
+
+/// Something got another name: a window's is its title. (Which one nobody asks, and what in it has another name doesn't matter here.)
+unsafe extern "system" fn on_name(_: HWINEVENTHOOK, _: u32, hwnd: HWND, object: i32, child: i32, _: u32, _: u32) {
+    EVENTS.with(|n| n.set(n.get().wrapping_add(1)));
+    if object == OBJID_WINDOW.0 && child == CHILDID_SELF as i32 {
+        note(&TITLED, key(hwnd));
     }
 }
 
@@ -795,6 +820,12 @@ impl Hooks {
                 .filter(|h| !h.is_invalid())
                 .collect(),
         )
+    }
+
+    /// Hears when a window of this process has another title.
+    unsafe fn titles(pid: u32) -> Hooks {
+        let hook = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, None, Some(on_name), pid, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        Hooks(if hook.is_invalid() { Vec::new() } else { vec![hook] })
     }
 }
 
@@ -886,6 +917,27 @@ mod tests {
         // The settings window: in the taskbar.
         assert_eq!(not_a_window(WS_EX_APPWINDOW.0), None);
         assert_eq!(not_a_window(0), None);
+    }
+
+    #[test]
+    fn titles_are_heard_of_the_window_in_front_while_its_page_is_read() {
+        use crate::system::{Engine, SpotRules, WebWindow};
+        let window = |id: u64, pid| AppWindow { id, pid, owner: "browser.exe".into(), class: String::new(), bounds: SCREEN, z: 1, in_parts: None };
+        let web = |id, front| WebWindow { id, app: "browser.exe".into(), app_name: "Browser".into(), engine: Engine::Chromium, browser: true, front };
+        let with = |web| Snapshot { windows: vec![window(1, 41), window(2, 42)], web, ..Snapshot::default() };
+        let control = AppsControl::default();
+        assert_eq!(whose_titles(&with(vec![web(1, false), web(2, true)]), &control), Some((2, 42)));
+        // Another app's window is in front, or one that shows nothing of the web.
+        assert_eq!(whose_titles(&with(vec![web(1, false), web(2, false)]), &control), None);
+        assert_eq!(whose_titles(&with(vec![]), &control), None);
+        // Nothing is looked at, or its page is switched off.
+        let snap = with(vec![web(2, true)]);
+        control.set_pace(AppsPace::Off);
+        assert_eq!(whose_titles(&snap, &control), None);
+        control.set_pace(AppsPace::Battery);
+        assert_eq!(whose_titles(&snap, &control), Some((2, 42)));
+        control.set_rules(SpotRules::default().with_pages_off(["browser.exe"]));
+        assert_eq!(whose_titles(&snap, &control), None);
     }
 
     #[test]
