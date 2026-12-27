@@ -1831,7 +1831,11 @@ async function finish(D) {
   else if (left(A) === left(B)) D.result = { draw: true };
   else D.result = { winner: left(A) > left(B) ? A : B, loser: left(A) > left(B) ? B : A };
   D.over = true;
-  await both(...here.map(theirs(me => ending(D.raw.get(me), D))));
+  await both(...D.fighters.map(theirs(async me => {
+    const g = D.raw.get(me);
+    try { if (here.includes(me)) await ending(g, D); }
+    finally { g.finishedFighting?.(); }
+  })));
 }
 
 async function ending(g, D) {

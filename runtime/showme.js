@@ -58,7 +58,7 @@ const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs e
 // order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), together (together.js), weather (null for a
 // host without: brings the module's code, or null), letItSnow() (weather.js, show), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
-// free(me), joins(me, asker), emit, leaveOver (edges.js), intoSight (sight.js). source: showme-play.js itself, or a function that brings it (later.js, comesLater).
+// free(me), joins(me, asker), emit, intoSight (sight.js). source: showme-play.js itself, or a function that brings it (later.js, comesLater).
 export function createShowMe(rt, source) {
   const plays = comesLater(source, 'no moves to show');
   let player = null;                      // what plays them, once the first is played
@@ -118,6 +118,7 @@ export function createShowMe(rt, source) {
   const no = reason => ({ played: false, reason });
   const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
   const run = async (id, key, options) => (await play(id, key, options)).played;
+  const ready = async id => { try { await rt.ready([id]); return true; } catch { return false; } };
 
   // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
   // the companion's own is known once its design is here (`me`).
@@ -138,8 +139,9 @@ export function createShowMe(rt, source) {
     const coming = new Map(), bring = part => { if (part && !part.code && !coming.has(part)) coming.set(part, part.bring()); };
     bring(plays);
     bring(partFor(key));
-    await rt.ready([id]);                                      // its design and moves (a host that brings them later)
+    const loaded = await ready(id);                            // its design and moves (a host that brings them later)
     if (!rt.started()) return no('paused');
+    if (!loaded) return no('failed');
     const me = rt.all[id];
     if (!me || !has(me, key)) return false;                    // (removed meanwhile)
     let partner = null;
@@ -151,7 +153,7 @@ export function createShowMe(rt, source) {
     // Record the request now. Answer once the load settles, when we also know if the runtime stopped.
     rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
     bring(partFor(key, me));
-    if (partner) await rt.ready([partner]);
+    if (partner && !await ready(partner)) return no(rt.started() ? 'failed' : 'paused');
     const here = (await Promise.all(coming.values())).every(Boolean);
     if (!rt.started()) return no('paused');
     if (!here) return no('failed');                            // what plays it, a fight, a game or the sky windows, and they can't be had

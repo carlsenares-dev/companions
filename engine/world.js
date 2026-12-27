@@ -32,8 +32,8 @@ export function refreshWorld() {
   if (!provider) return;
   current = provider.snapshot();
   windows = null;
-  // (A handle takes over all of this: `byHand` goes away again, too.)
-  geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, ...s, s: s.s ?? s.scale }]));
+  // (A handle takes over all of this: the drop restrictions go away again, too.)
+  geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, near: undefined, ...s, s: s.s ?? s.scale }]));
   newWorld(geometry);
 }
 export const home = () => current.home || null;
@@ -326,23 +326,23 @@ function hopBetween(A, ga, B, gb, s) {
   return { from: A, to: B, takeoff: aLo, land: bHi };
 }
 
-export function planRoute(fromLedge, toLedge, s, maxHops = 5) {
+export function planRoute(fromLedge, toLedge, s, maxHops = 5, stop) {
   if (fromLedge.id === toLedge.id) return [];
-  const prev = hopsFrom(fromLedge, [toLedge], s, maxHops, toLedge.id);
+  const prev = hopsFrom(fromLedge, [toLedge], s, maxHops, toLedge.id, stop);
   if (!prev.has(toLedge.id)) return null;
   const route = [];
   for (let h = prev.get(toLedge.id); h; h = prev.get(h.from.id)) route.unshift(h);
   return route;
 }
 // Which of these surfaces have such a route from one, by their ids: one search for all of them, where planRoute makes one for each.
-export function inHops(fromLedge, ledges, s, maxHops = 5) {
-  const prev = hopsFrom(fromLedge, ledges, s, maxHops);
+export function inHops(fromLedge, ledges, s, maxHops = 5, stop) {
+  const prev = hopsFrom(fromLedge, ledges, s, maxHops, null, stop);
   return new Set(ledges.map(l => l.id).filter(id => prev.has(id)));
 }
 // Surface id -> the last hop on the shortest way there (null where it begins), up to `goal` if there is one. `others`: surfaces
 // that may not be among the world's own (the caret, the deck chair, a line somebody was put on by hand): a way leads there,
 // never on from there.
-function hopsFrom(fromLedge, others, s, maxHops, goal = null) {
+function hopsFrom(fromLedge, others, s, maxHops, goal, stop) {
   const byId = new Map(discoverLedges().filter(l => l.kind !== 'pill').map(l => [l.id, l])), own = new Set(byId.keys());
   for (const extra of [fromLedge, ...others]) if (!byId.has(extra.id)) byId.set(extra.id, extra);
   const ledges = [...byId.values()], geoms = new Map(ledges.map(l => [l.id, l.geom()]));
@@ -354,6 +354,13 @@ function hopsFrom(fromLedge, others, s, maxHops, goal = null) {
     const next = [];
     for (const A of frontier) {
       const ga = geoms.get(A.id);
+      // Only a stop on the way needs a standing place. A destination
+      // can have its own seat, and a direct hop needs no extra checks.
+      if (stop && depth) {
+        const hop = prev.get(A.id), x = stop(A, ga, hop.land);
+        if (x == null || Math.abs(x - hop.takeoff) > hopLimits(s).gap) continue;
+        hop.land = x;
+      }
       for (const B of ledges) {
         if (prev.has(B.id)) continue;
         const gb = geoms.get(B.id);

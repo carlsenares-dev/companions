@@ -1,13 +1,11 @@
-// Things companions put into the world: furniture, wormholes, a grappling hook, a thrown file, the
-// party's speaker and lights.
+// Things companions put into the world: furniture, wormholes, a grappling hook, a thrown file.
 // They are only drawn, never part of the apps underneath. Each has an `owner`.
 
 import { clockNow } from './clock.js';
 import { env, density } from './core.js';
 import { blit, bounds, linePx } from './pixels.js';
-import { mixHex } from './color.js';
 import { chairPixels, castlePixels, bedBackPixels, blanketPixels, FILE,
-  speakerPixels, standPixels, STAND, PARTY_COLORS, HOOK_GUN, HOOK, ROPE, wormholePixels, discPixels } from './props.js';
+  HOOK_GUN, HOOK, ROPE, wormholePixels, discPixels } from './props.js';
 import { home, castleLeft, castleScale, floorY } from './world.js';
 import { placesHeld } from './edges.js';
 import { handPoint } from './companion.js';
@@ -18,7 +16,7 @@ placesHeld.push(() => props);
 // The one being drawn just now, null outside of it: when a drawing throws, the runtime takes away
 // that one and its owner.
 export let drawing = null;
-const CHAIR = chairPixels(), CASTLE = castlePixels(), BED = bedBackPixels();
+const CHAIR = chairPixels(), CASTLE = !import.meta.companionsEmbed && castlePixels(), BED = bedBackPixels();
 
 // A companion's things go when its action is interrupted.
 export function clearProps(owner) { for (const p of props) if (p.owner === owner) props.delete(p); }
@@ -31,7 +29,7 @@ const byLayer = (a, b) => (a.layer ?? 0) - (b.layer ?? 0);
 export function drawStage(now, between = null) {
   let waits = between !== null;
   const drawBetween = () => { waits = false; drawing = null; between(now); };
-  if (home()) blit(CASTLE, castleLeft(), floorY(), castleScale(), now, null);
+  if (CASTLE && home()) blit(CASTLE, castleLeft(), floorY(), castleScale(), now, null);
   for (const p of [...props].sort(byLayer)) {
     if (waits && (p.layer ?? 0) >= 0) drawBetween();
     drawing = p;
@@ -55,15 +53,6 @@ function drawBack(p, now) {
     ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.rotate(p.rot || 0);
     blit(FILE, -1.5 * p.s, -0.5 * p.s, p.s, now, null);
     ctx.restore();
-  } else if (p.kind === 'speaker') {
-    const b = playing(p, now), pump = b ? Math.max(0, 1 - b.f * 4) : 0;
-    blit(speakerPixels(pump, !!b).filter(([, r]) => r >= -p.reveal), p.x, p.y, p.s, now, null);
-  } else if (p.kind === 'stand') {
-    const b = playing(p, now);
-    if (b) drawBeams(p, now, b);
-    blit(standPixels(b ? b.n : 0, p.lit).filter(([, r]) => r >= -p.reveal), p.x, p.y, p.s, now, null);
-  } else if (p.kind === 'partyLight') {
-    drawPartyLight(p, now, 'back');
   } else if (p.kind === 'wormhole') {
     drawWormhole(p, now);
   } else if (p.draw) {                  // something that draws itself (a pest, an ability's things)
@@ -81,61 +70,10 @@ export function drawStageFront(now) {
 function drawInFront(p, now) {
   if (p.kind === 'hook') drawHook(p, now);
   else if (p.kind === 'bed' && p.reveal >= 14) blit(blanketPixels(p.breathIn), p.x, p.y, p.s, now, null);
-  else if (p.kind === 'partyLight') drawPartyLight(p, now, 'front');
   else if (p.drawFront) {               // something an ability draws in front of everyone (a speech bubble)
     env.ctx.globalAlpha = p.alpha ?? 1;
     p.drawFront(now);
     env.ctx.globalAlpha = 1;
-  }
-}
-
-// ---------- party lights ----------
-// The beat of the party a prop belongs to, or null when the music is off.
-const playing = (p, now) => (p.party?.live() ? p.party.beat(now) : null);
-const partyColor = k => PARTY_COLORS[((k % PARTY_COLORS.length) + PARTY_COLORS.length) % PARTY_COLORS.length];
-
-// A soft cone of light from (x0, y0), w0 wide, down to a strip w1 wide at y1, with a glow where it lands.
-function cone(x0, y0, w0, x1, y1, w1, color, alpha) {
-  const ctx = env.ctx;
-  ctx.fillStyle = color;
-  ctx.globalAlpha = alpha;
-  ctx.beginPath();
-  ctx.moveTo(x0 - w0 / 2, y0); ctx.lineTo(x0 + w0 / 2, y0); ctx.lineTo(x1 + w1 / 2, y1); ctx.lineTo(x1 - w1 / 2, y1);
-  ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = Math.min(1, alpha * 2.2);
-  ctx.beginPath(); ctx.ellipse(x1, y1, w1 / 2, Math.max(2, w1 / 9), 0, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
-}
-
-// The stand's two lamps sweep their beams back and forth across the surface it stands on.
-function drawBeams(p, now, b) {
-  const s = p.s, sweep = ((now - p.party.t0) / (p.party.beatMs * 8)) * Math.PI * 2;
-  STAND.lamps.slice(0, p.lit).forEach(([c, r], i) => {
-    const x0 = p.x + (c + 1) * s, y0 = p.y + (r + 2) * s;
-    const angle = (i ? 0.3 : -0.3) + 0.5 * Math.sin(sweep + i * Math.PI);
-    const x1 = x0 + Math.tan(angle) * (p.y - y0);
-    cone(x0, y0, 1.5 * s, x1, p.y, 14 * s, partyColor(b.n + i * 3), b.f < 0.15 ? 0.24 : 0.16);
-  });
-}
-
-// Every dancer gets its own lights: a colored spotlight from above and little lights circling
-// around it. They change color on every beat. The circle is drawn in two halves, behind and
-// in front of the dancer.
-function drawPartyLight(p, now, layer) {
-  const me = p.of, b = playing(p, now);
-  if (!b || me.alpha <= 0) return;
-  const s = me.s, ctx = env.ctx, height = (me.shape.bh + me.shape.leg) * s;
-  if (layer === 'back') cone(me.x, me.y - height - 20 * s, 2 * s, me.x, me.y, 18 * s, partyColor(b.n + p.hue), b.f < 0.15 ? 0.2 : 0.13);
-  const turn = ((b.n + b.f) / 2) * Math.PI * 2, rx = (me.shape.bw / 2 + 4) * s, ry = 2.5 * s, cy = me.y - height / 2 - s;
-  for (let k = 0; k < 5; k++) {
-    const a = turn + (k / 5) * Math.PI * 2, behind = Math.sin(a) < 0;
-    if (behind !== (layer === 'back')) continue;
-    const x = Math.round(me.x + Math.cos(a) * rx), y = Math.round(cy + Math.sin(a) * ry);
-    const color = partyColor(b.n + k + p.hue), u = Math.max(2, Math.round(s * 0.8));
-    ctx.globalAlpha = 0.3; ctx.fillStyle = color;
-    ctx.fillRect(x - u, y - u, 3 * u, 3 * u);
-    ctx.globalAlpha = 1; ctx.fillStyle = b.f < 0.2 ? mixHex(color, 1.4) : color;
-    ctx.fillRect(x, y, u, u);
   }
 }
 

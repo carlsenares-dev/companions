@@ -4,7 +4,7 @@
 // text or controls.
 //
 //   const world = createPageWorld({ root: document, exclude: [overlayHost] });
-//   world.snapshot();          // { viewport: { width, height, dpr }, surfaces, occluders, floor }
+//   world.snapshot();          // { viewport: { width, height, dpr, renderDpr }, surfaces, occluders, floor }
 //   world.subscribe(changed);  // changed() when the page changed; returns unsubscribe
 //   world.colorAt(x, y);       // '#RRGGBB': the page's background behind that point (null: an image, a gradient)
 //   world.destroy();           // removes every observer and listener it added, and its probe element
@@ -50,7 +50,7 @@ const FLOOR_WEIGHT = 0.3;     // the floor's weight (the engine's default is 1.2
 const CONTENT = new Set(['control', 'search', 'media']);   // owners the floor's rest keeps free (with text)
 const EMPTY = Object.freeze({ viewport: { width: 0, height: 0, dpr: 1 }, surfaces: [], occluders: [] });
 
-export function createPageWorld({ root = document, exclude = [], maxSurfaces = 200, budget = 5000, riders = null, resting = () => [] } = {}) {
+export function createPageWorld({ root = document, exclude = [], overlay, focus, maxSurfaces = 200, budget = 5000, riders = null, resting = () => [] } = {}) {
   const doc = root.nodeType === 9 ? root : root.ownerDocument, win = doc.defaultView;
   const excluded = new Set(exclude.filter(Boolean));
   const ids = new WeakMap();
@@ -116,6 +116,23 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     for (const e of entries) if (dom.isConnected(e.target)) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
   }, { rootMargin: '60% 20%' });
   const html = () => dom.documentElement(doc);
+  // Hidden leaves the opener available. Only check its corners, without keeping
+  // mutation records, measuring text or following elements around the page.
+  const corners = overlay?.opener && new win.MutationObserver(moved);
+  let cornerTimer;
+  function moved() {
+    if (!corners || cornerTimer || overlay.opener.disabled || doc.hidden || destroyed) return;
+    cornerTimer = win.setTimeout(layout, 200);
+  }
+  function stopCorners() {
+    corners?.disconnect();
+    win.clearTimeout(cornerTimer); cornerTimer = null;
+  }
+  function layout() {
+    cornerTimer = null;
+    safe = null;
+    overlay?.layout(readView(), readSafe(), under.corner, now());
+  }
   function watchPage() {
     events = new AbortController();
     mutations.observe(root, watch);
@@ -131,12 +148,15 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   }
   function unwatchRoots() {
     mutations.disconnect();
-    for (const sr of watchedRoots) sr.removeEventListener('scroll', onScroll, true);
+    for (const sr of watchedRoots) {
+      sr.removeEventListener('scroll', onScroll, true);
+      if (focus) sr.removeEventListener('focusin', focus, true);
+    }
     watchedRoots.clear();
   }
   function suspend() {
     win.clearTimeout(timer); timer = null;
-    unwatchRoots(); resizes.disconnect(); nearby.disconnect();
+    unwatchRoots(); resizes.disconnect(); nearby.disconnect(); stopCorners();
     events?.abort(); events = null;
     byElement.clear(); changedItems.clear(); changes = []; waiting = 0;
     scan = cache = safe = clear = null; covered.clear(); ink.clear();
@@ -238,6 +258,8 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     if (events) for (const sr of scan.shadowRoots) {
       if (watchedRoots.has(sr)) continue;
       watchedRoots.add(sr); mutations.observe(sr, watch); sr.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      // Focus moving inside a shadow tree need not reach the document.
+      if (focus) sr.addEventListener('focusin', focus, true);
     }
     nearby.disconnect(); byElement.clear();
     const margin = view.height * 0.6;
@@ -267,20 +289,20 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   }
   // The safe areas (a phone's home indicator, a notch in landscape) can only be read through an
   // element's style: env() in a CSSOM property (pages with a strict CSP forbid style attributes). The
-  // probe sits outside <body> (no page selector like :last-child sees it) and is never page content.
+  // embed keeps its probe inside its own shadow root.
   function readSafe() {
     if (safe) return safe;
     if (!probe) {
       probe = doc.createElement('companions-probe');
       probe.setAttribute('aria-hidden', 'true');
-      for (const [k, v] of [['position', 'fixed'], ['left', '0'], ['bottom', '0'], ['width', '0'], ['height', '0'],
+      for (const [k, v] of [['position', overlay ? 'absolute' : 'fixed'], ['left', '0'], ['top', '0'], ['width', '32px'], ['height', '32px'],
         ['visibility', 'hidden'], ['pointer-events', 'none'], ['padding-left', 'env(safe-area-inset-left, 0px)'],
         ['padding-right', 'env(safe-area-inset-right, 0px)'], ['padding-bottom', 'env(safe-area-inset-bottom, 0px)']]) probe.style.setProperty(k, v);
       excluded.add(probe);
-      html().append(probe);
+      (overlay?.root ?? html()).append(probe);
     }
     const cs = win.getComputedStyle(probe), px = value => parseFloat(value) || 0;
-    safe = { left: px(cs.paddingLeft), right: px(cs.paddingRight), bottom: px(cs.paddingBottom) };
+    safe = { left: px(cs.paddingLeft), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), probe };
     return safe;
   }
 
@@ -410,7 +432,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     function pill(o, r) {
       const h = r.height, s = Math.floor((h - 6) / 8);
       if (s < 2 || r.width < 120 || (o.radius || 0) < 0.3 * h) return;
-      if (doc.activeElement === o.el) return;                    // in use: out of the way
+      if (dom.matches(o.el, ':focus-within')) return;           // in use, including inside an open shadow tree
       const { value } = o.el;                                    // (of an input or a component, a number too; in a form it can be a field)
       if ((value == null || typeof value === 'object' ? dom.textContent(o.el) : String(value)).trim()) return;
       const v = o.vis;
@@ -517,7 +539,9 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // a chair or a party, to leave again.)
     for (const { x, y } of busy) if (y > floor.y - 2 * TALL_BODY * S) floor.rest = without(floor.rest, x - STEP, x + STEP);
     // While a modal dialog is open the page under it is dimmed and out of use: no flying around over it.
-    return { viewport: { width: view.width, height: view.height, dpr: view.dpr }, surfaces, occluders, floor, busy, air: !scan.modal && !scan.truncated };
+    const { width, height, dpr } = view;
+    const renderDpr = Math.min(dpr, 8192 / Math.max(width, height), Math.sqrt(16000000 / (width * height)));
+    return { viewport: { width, height, dpr, renderDpr }, surfaces, occluders, floor, busy, air: !scan.modal && !scan.truncated };
 
     // The bottom of what is visible, above the phone's safe area and the keyboard, and inside the
     // side safe areas; a fixed bar along the bottom is the floor itself. The floor lies over the page,
@@ -533,6 +557,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
         if (v.r - v.l >= 0.7 * width) y = Math.min(y, v.t);
       }
       const floor = { x1: view.l + inset.left, x2: view.r - inset.right, y, weight: FLOOR_WEIGHT };
+      overlay?.layout(view, inset, under.corner, t, floor);
       floor.rest = clearOf(floor);
       return floor;
     }
@@ -564,7 +589,9 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       if ((!text && !CONTENT.has(item.type)) || !dom.isConnected(item.el)) continue;
       const fixed = item.layer > 0, r = same || fixed || text ? dom.getBoundingClientRect(item.el) : item.rect;
       if (r.width < 1 && r.height < 1) continue;
-      if (!text) { cut({ l: r.left, t: r.top, r: r.right, b: r.bottom, fixed }); continue; }
+      // A fractional hit test can reach the control from the adjacent CSS pixel.
+      const pad = item.type === 'control' || item.type === 'search' ? 1 : 0;
+      if (!text) { cut({ l: r.left - pad, t: r.top, r: r.right + pad, b: r.bottom, fixed }); continue; }
       linesOf(item, r);
       for (const q of item.lines) cut({ l: q.l + r.left, t: q.t + r.top, r: q.r + r.left, b: q.b + r.top, fixed });
     }
@@ -621,6 +648,12 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const world = {
     snapshot, asked, suspend,
     quiet: () => !stale && !dirty && now() - lastScroll > 150,
+    moved,
+    layout(hidden) {
+      stopCorners();
+      if (hidden && corners && !overlay.opener.disabled) corners.observe(root, watch);
+      layout();
+    },
     subscribe(changed) {
       if (destroyed || typeof changed !== 'function') return () => {};
       if (!events) { scan = cache = null; reuse = false; dirty = true; watchPage(); }

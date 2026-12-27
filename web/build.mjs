@@ -78,6 +78,9 @@ export const WEATHER_GONE = {};`,
   // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
   'runtime/shake': WITHOUT_SHAKE,
+  // No transfers between monitors. Exact placements enter at their spot. A visiting companion's
+  // walk off the side belongs to the Show me player (COPIED).
+  'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver;',
   'engine/thrown': 'export const tumble = async () => {};',
   'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
@@ -151,6 +154,9 @@ addPart('directed', "export * from './web/directed.js';");
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
 // engine/paint.js and skywindows.js, for what is LEFT_OUT and for the table of reaches.
+// Both passes see the same runtime. The website has no editor or monitor
+// transfers, and only needs the jetpack the companions actually use.
+const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
@@ -169,7 +175,7 @@ const loaders = sources => ({
 // it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: scriptDefines,
   plugins: [loaders({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
@@ -187,9 +193,8 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own: one engine, one state. Each such import becomes a small module that takes the script's
 // own module (it lists them on globalThis under SHARED).
 const SHARED = 'companions.modules';
-// Except these: a few functions without a state of their own, which only the made companions' part uses, or the menu. A copy
-// in it is smaller than their names in the script.
-const COPIED = new Set(['engine/clickable.js', 'engine/play-pictures.js', 'engine/weather-options.js']);
+// Stateless helpers that the script needs little or none of. The parts can keep just the exports they use.
+const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'runtime/edges.js']);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
 const WITHOUT_SNOW = `export const isSnowy = () => false;
@@ -199,10 +204,17 @@ const shared = new Map();                        // the engine's modules the par
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
-  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine viewport wallOf windowOf zOfLedge',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing goesByHand hatAbove ledgesFor seatX',
+  'engine/travel.js': 'jetpackOldTo jetpackTo parachuteTo hookTo wormholeTo fallOn placeGone tooHighUp catches PULL goesTo touchDown',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
+  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas pressBegan resetPointer sincePress travelled',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
+  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy takesPlace',
+  'engine/core.js': 'faultOf startRun',
+  'engine/rig.js': 'FARTHEST answersAsBefore buildToKeep isNear squareAt',
+  'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut soleArm',
+  'engine/outfits.js': 'clothesOf drawOutfit hatHeight hatRow',
+  'engine/skins.js': 'holdSkins skinEffects',
   'engine/abilities.js': 'BUILT_IN forgetDesign importMoves loadAbilities loadWanted',
 };
 async function exportsOf(file) {
@@ -388,7 +400,7 @@ const script = await build({
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: scriptDefines,
 });
 await noWarnings(script);
 

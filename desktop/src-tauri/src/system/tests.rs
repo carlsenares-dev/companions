@@ -503,6 +503,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         room: None,
         bar: None,
         line: None,
+        at_left: false,
         stand_only: false,
         by_hand: false,
         hold: Hold::No,
@@ -510,6 +511,22 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         app: "app.exe".into(),
         app_name: "App".into(),
     }
+}
+
+#[test]
+fn a_line_keeps_its_origin_on_both_sides_of_a_seam() {
+    let mut snap = two_monitors(vec![win(1, 1, Rect::new(-500, 100, 500, 1300))]);
+    for dx in [0, 2] {
+        snap.spots = vec![spot("line", On::Window(1), SpotKind::Line, -300+dx, 298+dx, 400)];
+        let left = to_world(&snap, LAPTOP, 0.0).unwrap();
+        let right = to_world(&snap, PRIMARY, 0.0).unwrap();
+        let a = surface(&left, "win:1:line:t").unwrap();
+        let b = surface(&right, "win:1:line:t").unwrap();
+        assert_eq!((a.x1, a.x2), ((1620+dx) as f64 / 1.25, 1536.0));
+        assert_eq!((b.x1, b.from), (0.0, Some((-300+dx) as f64)));
+    }
+    snap.monitors[1].bounds = Rect::new(0, 1080, 1920, 2160);
+    assert!(surface(&to_world(&snap, LAPTOP, 0.0).unwrap(), "win:1:line:t").is_none());
 }
 
 #[test]
@@ -584,6 +601,24 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
 }
 
 #[test]
+fn mirrored_spots_use_the_opposite_text_anchor_and_pill_wall() {
+    let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 900, 700))]);
+    let mut line = spot("line", On::Window(0x2a), SpotKind::Line, 260, 500, 300);
+    line.line = Some(19);
+    line.at_left = true;
+    let mut bar = spot("search", On::Taskbar(0xb0), SpotKind::Bar, 630, 780, 1072);
+    bar.bar = Some(Rect::new(630, 1040, 850, 1072));
+    bar.at_left = true;
+    snap.spots = vec![line, bar];
+
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let text = surface(&world, "win:2a:line:t").unwrap();
+    assert_eq!((text.x1, text.x2, text.at), (260.0, 500.0, Some("x2")));
+    let pill = surface(&world, "taskbar:b0:search:top:inL").unwrap();
+    assert_eq!((pill.x1, pill.x2, pill.wall_side), (634.0, 846.0, Some("L")));
+}
+
+#[test]
 fn spots_keep_out_of_a_cutout_like_window_tops() {
     // A full-screen app on the notched display, with places just under its menu bar.
     let mut snap = desktop(vec![notched()], vec![win(0x2a, 1, Rect::new(0, 33, 1512, 982))], Vec::new());
@@ -606,6 +641,8 @@ fn spots_keep_out_of_a_cutout_like_window_tops() {
     let get = |id: &str| surface(&world, id).map(|s| (s.x1, s.x2, s.room, s.inside, s.sit));
     assert_eq!(get("win:2a:field1:top"), Some((500.0, 665.0, Some(20.0), Some(true), Some(false))));
     assert_eq!(get("win:2a:field1:1:top"), Some((665.0, 850.0, Some(20.0), None, Some(false))));
+    assert_eq!(surface(&world, "win:2a:field1:1:top").unwrap().clearance, Some(28.0));
+    assert_eq!(surface(&world, "win:2a:field1:top").unwrap().clearance, None);
     assert_eq!(get("win:2a:field1:2:top"), Some((850.0, 1000.0, Some(20.0), Some(true), Some(false))));
     assert_eq!(get("win:2a:field2:top"), Some((900.0, 1200.0, None, None, None)));
     assert_eq!(get("win:2a:search:top:inR"), Some((684.0, 816.0, Some(35.0), None, None)));

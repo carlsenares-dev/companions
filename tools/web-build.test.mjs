@@ -57,7 +57,11 @@ test('the script knows every companion by name and group, in the order of the li
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   const text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
   assert.match(text, /"engine\/world.js":\{[^}]*discoverLedges:/);
-  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas):/);    // no host-only entries in the shared table
+  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
+  const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
+  assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|startShower):/, 'no comparison jetpack or desktop commands');
+  assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
@@ -95,6 +99,11 @@ test('the script leaves out what only some companions or hosts need, and says so
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
+  const edges = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/edges.js'))];
+  assert.doesNotMatch(edges, /function leaveOver/, 'the script has no monitor transfers');
+  const parts = path.join(folder, 'companions'), player = (await readdir(parts)).find(name => /^showme-.*\.js$/.test(name));
+  const map = JSON.parse(await readFile(path.join(parts, player + '.map'), 'utf8'));
+  assert.ok(map.sources.some(name => name.endsWith('/runtime/edges.js')), 'visitors walk off with the Show me player');
   assert.ok(instead.length < 400, `${instead.length} characters`);
   const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
   const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
@@ -267,7 +276,7 @@ test('the script has no weather, and something in its place with all the runtime
     work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
   };
   // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)
-  const elsewhere = ['weather', 'sight', 'follow-own'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
+  const elsewhere = ['weather', 'sight', 'follow-own', 'edges'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
   for (const [i, source] of map.sources.entries()) {
     const name = source.match(/\/runtime\/([\w-]+)\.js$/)?.[1];
     if (name && map.sourcesContent[i] !== await readFile(path.join(ROOT, 'runtime', `${name}.js`), 'utf8')) replaced.push(name);
@@ -285,4 +294,7 @@ test('the script has no weather, and something in its place with all the runtime
   const sight = await standIn('sight'), its = await import('../runtime/sight.js');
   assert.deepEqual(Object.keys(sight).sort(), Object.keys(its).sort());
   assert.deepEqual([sight.comesOut(it), await sight.intoSight({ me: it })], [its.comesOut(it), await its.intoSight({ me: it })]);
+  const transfers = await standIn('edges'), desktop = await import('../runtime/edges.js');
+  assert.deepEqual(Object.keys(transfers).sort(), Object.keys(desktop).filter(name => name !== 'leaveSide').sort());
+  assert.equal(transfers.SIDES.size, 0, 'the script accepts no monitor transfers');
 });

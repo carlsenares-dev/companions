@@ -20,10 +20,12 @@ const DESKTOP: [&str; 2] = ["Progman", "WorkerW"];
 const TASKBARS: [&str; 2] = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
 /// (`Windows.UI.Core.CoreWindow` as a top-level window is only the shell's: a store app's lies inside an
 /// `ApplicationFrameWindow`.)
-const POP_UPS: [&str; 9] = [
+const POP_UPS: [&str; 11] = [
     "Windows.UI.Core.CoreWindow",
     "XamlExplorerHostIslandWindow",
     "MultitaskingViewFrame",
+    "TaskSwitcherWnd",
+    "NativeHWNDHost",
     "ControlCenterWindow",
     "TaskListThumbnailWnd",
     "NotifyIconOverflowWindow",
@@ -76,7 +78,7 @@ pub fn full_screen(monitor: &Monitor, state: Notification, focus: Option<&Focus<
         return true;
     }
     if let Some(f) = focus.filter(|f| f.monitor == monitor.id) {
-        if f.bounds.contains(&monitor.bounds) {
+        if fills(&f.bounds, monitor, f.captioned) {
             return !f.captioned || state == Notification::Busy;
         }
         // A focused pop-up may be absent from the list of ordinary windows.
@@ -85,6 +87,25 @@ pub fn full_screen(monitor: &Monitor, state: Notification, focus: Option<&Focus<
         }
     }
     full_screen_behind_focus(monitor, windows, captioned, taskbars)
+}
+
+// At fractional scale the two rounded edges can be one pixel farther apart than
+// the rounded width or height. Only a borderless window anchored at an edge gets
+// that allowance. At whole scales a missing pixel can expose the taskbar.
+fn fills(window: &Rect, monitor: &Monitor, captioned: bool) -> bool {
+    let b = &monitor.bounds;
+    if window.contains(b) {
+        return true;
+    }
+    if captioned || monitor.scale.fract() == 0.0 {
+        return false;
+    }
+    let spans = |lo: i32, hi: i32, start: i32, end: i32| {
+        (lo <= start && hi >= end)
+            || (lo == start && hi.checked_add(1) == Some(end))
+            || (hi == end && start.checked_add(1) == Some(lo))
+    };
+    spans(window.left, window.right, b.left, b.right) && spans(window.top, window.bottom, b.top, b.bottom)
 }
 
 fn takes_half(window: &Rect, monitor: &Rect) -> bool {
@@ -100,7 +121,7 @@ fn takes_half(window: &Rect, monitor: &Rect) -> bool {
 fn full_screen_behind_focus(monitor: &Monitor, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
     let bar = taskbars.iter().find(|t| t.monitor == monitor.id);
     for (w, &title_bar) in windows.iter().zip(captioned) {
-        if w.bounds.contains(&monitor.bounds) {
+        if fills(&w.bounds, monitor, title_bar) {
             return !title_bar && bar.is_none_or(|bar| w.z > bar.z);
         }
         if takes_half(&w.bounds, &monitor.bounds) {
@@ -150,6 +171,16 @@ mod tests {
         assert!(full(SCREEN, true, Notification::Busy));
         // One pixel short (apps leave room to reveal an auto-hidden taskbar).
         assert!(!full(Rect::new(0, 0, 1920, 1079), false, Notification::Other));
+    }
+
+    #[test]
+    fn rounding_does_not_hide_companions_for_a_smaller_or_captioned_window() {
+        let m = Monitor { scale: 1.5, ..monitor(SCREEN) };
+        let short = Rect { bottom: SCREEN.bottom - 1, ..SCREEN };
+        assert!(fills(&short, &m, false));
+        assert!(!fills(&short, &m, true));
+        assert!(!fills(&Rect { top: 1, ..short }, &m, false));
+        assert!(!fills(&Rect { bottom: SCREEN.bottom - 2, ..short }, &m, false));
     }
 
     #[test]

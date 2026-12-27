@@ -230,12 +230,29 @@ test('one not on screen comes once it is here, plays and leaves again by its own
 });
 
 // ---------- a runtime that goes while it comes ----------
+test('a stalled player times out without playing when the file eventually arrives', async t => {
+  const host = sender(), showMe = await start(['duck'], host.from);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let answer;
+  showMe.play('duck', 'think').then(result => { answer = result; });
+  await setImmediate();
+  assert.equal(host.asked.length, 1);
+  t.mock.timers.tick(30000);
+  t.mock.timers.reset();
+  await setImmediate();
+  assert.deepEqual(answer, not('failed'));
+  host.arrive();
+  await setImmediate();
+  assert.deepEqual(events, []);
+});
+
 test('a runtime destroyed while it comes leaves nothing behind, and the next one has its Show me', async () => {
   const host = sender(), showMe = await start(['clawd', 'duck'], host.from, { options: { companions: ['clawd'] } });
   const shown = ['clawd', 'duck'].map(id => showMe.play(id, 'think')), brought = showMe.bring();
   await live.step(5);
   const { errors, all, changes } = live;
   await live.stop();
+  assert.deepEqual(await Promise.race([Promise.all(shown), setImmediate('waiting')]), [not('paused'), not('paused')]);
   host.arrive();
   assert.deepEqual([await Promise.all(shown), await brought, events, errors], [[not('paused'), not('paused')], true, [], []]);
   assert.deepEqual([all.clawd.held, changes.filter(c => c.type === 'visit')], [false, []]);
@@ -245,6 +262,7 @@ test('a runtime destroyed while it comes leaves nothing behind, and the next one
   await live.stop();
   other.fail();
   assert.deepEqual(await gone, not('paused'));
+  await setImmediate();                                      // (nobody waited for it any more: the warning that it can't be had comes after the answer)
   warnings = [];
   const next = await start(['duck'], host.from), again = next.play('duck', 'think');
   assert.equal(host.asked.length, 2);

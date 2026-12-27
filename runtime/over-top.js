@@ -23,7 +23,7 @@ export function createOverTop() {
     watch() {
       // (By what the last look saw: while everybody rests there may have been none for long.)
       for (const [id, since] of full) if (clockNow() - since > STAYS) known.add(id);
-      const all = ceiling() === null ? [] : windowList().filter(w => w.l <= 0 && w.t <= 0 && w.r >= env.W && w.b >= env.H);
+      const all = ceiling() === null ? [] : windowList().filter(w => w.fullscreen || (w.l <= 0 && w.t <= 0 && w.r >= env.W && w.b >= env.H));
       nowFull = all.find(w => !full.has(w.id) && !known.has(w.id));
       full = new Map(all.map(w => [w.id, full.get(w.id) ?? clockNow()]));
     },
