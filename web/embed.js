@@ -12,6 +12,7 @@
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { ACTIVITY, GATHERINGS } from '../engine/activity.js';
+import { choice, screenSize } from '../engine/setting-values.js';
 import { SKINS, skinsFor, lookFor, holdSkins } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
@@ -65,7 +66,7 @@ function tagOptions(tag) {
   if (!d) return {};
   const o = {};
   if (d.companions !== undefined) o.companions = d.companions.split(',').map(id => id.trim()).filter(Boolean);
-  if (d.size) o.size = Number(d.size);
+  if (d.size) o.size = d.size;
   if (d.activity) o.activity = d.activity;
   if (d.gatherings) o.gatherings = d.gatherings;
   if (d.language) o.language = d.language;
@@ -112,15 +113,13 @@ function choose(options, ids, store, phone) {
   const companions = here && (here.length || !saved.length) ? here : page.length ? page : faceOf(ids);
 
   const fallback = phone ? DEFAULTS.phoneSize : DEFAULTS.size, wanted = phone ? options.phone?.size : options.size;
-  let size = Number(wanted ?? fallback);
-  if (!Number.isFinite(size)) { warn(`size "${wanted}" is not a number; using ${fallback}.`); size = fallback; }
-  const savedSize = store.get('size');
-  if (savedSize !== null && Number.isFinite(Number(savedSize))) size = Number(savedSize);
+  if (wanted != null && !Number.isFinite(Number(wanted))) warn(`size "${wanted}" is not a number; using ${fallback}.`);
+  const size = screenSize(store.get('size'), screenSize(wanted, fallback));
 
   const level = (key, levels, saved = store.get(key)) => {
-    const wanted = options[key];
-    if (wanted !== undefined && !(wanted in levels)) warn(`${key} "${wanted}" is not one of ${Object.keys(levels).join(', ')}; ignored.`);
-    return saved in levels ? saved : wanted in levels ? wanted : DEFAULTS[key];
+    const wanted = options[key], level = choice(levels, wanted);
+    if (wanted !== undefined && !level) warn(`${key} "${wanted}" is not one of ${Object.keys(levels).join(', ')}; ignored.`);
+    return choice(levels, saved, level ?? DEFAULTS[key]);
   };
   // The gatherings level is only ever the page's (the settings don't offer it any more), so a
   // visitor's old choice is left alone.
