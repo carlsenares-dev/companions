@@ -40,21 +40,16 @@ async function along(g, x) {
   return true;
 }
 
-// A visitor after a Show me, or a companion walking over to the next screen.
-export async function leaveSide(g, side) {
-  const me = g.me, s = me.s, f = FLOOR.geom();
-  const dir = side === 'right' ? 1 : -1;
-  if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, dir > 0 ? f.x2 - 40 * s : f.x1 + 40 * s), g);
-  moveFree(me);
-  if (!await along(g, dir > 0 ? env.W + outside(me) : -outside(me))) throw new Cancelled();
-  me.alpha = 0;
-}
-
 // It goes out of sight over `side`. Resolves once it is gone; throws Cancelled when interrupted.
 export async function leaveOver(g, side) {
-  if (side === 'left' || side === 'right') return leaveSide(g, side);
   const me = g.me, s = me.s, f = FLOOR.geom();
-  if (side === 'top') {
+  if (side === 'left' || side === 'right') {
+    const dir = side === 'right' ? 1 : -1;
+    // First down to the floor near that end, its usual way.
+    if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, dir > 0 ? f.x2 - 40 * s : f.x1 + 40 * s), g);
+    moveFree(me);
+    if (!await along(g, dir > 0 ? env.W + outside(me) : -outside(me))) throw new Cancelled();
+  } else if (side === 'top') {
     const spot = past(clamp(me.x, 0, env.W), -tallOf(me) - 6 * s);
     const up = generalWay(me, 'up', way => can(me, way) && way === 'jetpack');
     const own = ownWay(me, a => !a.down);

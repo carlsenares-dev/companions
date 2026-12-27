@@ -37,8 +37,6 @@ by URL; without it, only the designs are wanted (for portraits, looks, descripti
 When `load` rejects for several, the runtime asks for each on its own, so one that can't be had costs
 only itself; a host does the same for the ones it brings to the start with `loadApart`
 (`engine/load-apart.js`).
-An optional `waitForStart(promise)` lets a host bound startup waits for designs, language and paint.
-It returns the result of the promise or rejects to cancel startup and release the runtime.
 `await runtime.ready(ids, { moves })` makes sure they are here (`moves` defaults to true; one load
 per companion at a time), and `runtime.isReady(id, { moves })` says whether they are.
 `mountSettings` lists the companions whose designs are here, so such a host readies every design
@@ -141,7 +139,6 @@ different origins. The preview listens on its scene, so empty areas still reach 
   A host can set `reducedMotion` at creation or later. It makes a companion use Still while neither it nor the screen has
   an activity choice. The runtime keeps the host's motion preference out of saved settings.
   `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
-  Changing Alive in either direction lets a drag, screen transfer or Show me finish too.
   `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
   parties and games, and the get-togethers abilities start) follows it, and so does every companion
   without a behavior level of its own (`setCompanion`). Parties and games are decided on one clock
@@ -193,8 +190,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   spots and the floor differently.
   It gets the engine companion and returns true when it took care of it (put
   it on a spot with `arrive()` from `engine/travel.js`, or started a run of its own); false leaves
-  it to the runtime. After `'new'` the runtime starts the companion's usual life unless the host
-  started a run of its own. `chooseSpot(me, { near: { x, y } })` (`engine/acts.js`) finds the free spot
+  it to the runtime. `chooseSpot(me, { near: { x, y } })` (`engine/acts.js`) finds the free spot
   closest to a point. The website's Still uses this (`web/still.js`); without it nothing changes.
 - Companions keep clear of each other by themselves (`engine/apart.js`): a trip or a walk ends where
   there is room for all of one beside the others, as long as there is such a place, and of two that
@@ -566,7 +562,7 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
 Companions that do something together (`hooks.playWith`, `hooks.takeAlong`) can each be called away at any
 moment: picked up, clicked, asked for a Show me, taken off the screen, their window gone.
 
-- For two, either leaving ends it for both, even while they prepare. Their script cleans up, and the one that stayed goes back to its
+- Two: it's over for both at the next frame. Their script cleans up, and the one that stayed goes back to its
   own life from where it is; up in the air or on its friend's head, it comes down first.
 - More than two: when the one that asked leaves, it's over for all of them in the same way. When a friend leaves,
   only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
@@ -574,9 +570,7 @@ moment: picked up, clicked, asked for a Show me, taken off the screen, their win
 - With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
 - Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
 
-Replacing a run wakes its frame waits even during Pause. The next run waits for cleanup, with a
-250 ms limit for a script stuck on something else. `node --test tools/meetings.test.mjs tools/runtime-runs.test.mjs`
-checks interruptions. `tools/cut-moments.test.mjs` covers moves that once went wrong.
+`node --test tools/meetings.test.mjs` checks this section, `tools/cut-moments.test.mjs` moves that once went wrong.
 
 ### When its ground goes away
 
@@ -687,8 +681,6 @@ is drawn goes by the canvas's pixels (`density()` in `engine/core.js`; nothing i
 screen's). It can change at any time: the next frame draws on a canvas of the new size, and nobody moves or stops for that.
 Sizes and places are the same at any `dpr`, but for a size between two whole ones (2.5), which is drawn at the next whole
 one where its squares have no whole pixels.
-An optional `viewport.renderDpr` sets the density of the stage canvas separately. The website uses
-it to limit the backing store of large frames while keeping the screen's `dpr` for sizing and pixel alignment.
 For new moves: a square drawn half a square off (`c * s - s / 2`) ends between two pixels at sizes 3 and 5 when `dpr` is 1, with soft
 edges. Where it isn't rounded anyway, `onPixel(v)` (`engine/core.js`) puts it on a whole one.
 
@@ -975,9 +967,6 @@ pretend browser clock directly, without creating a runtime. `?timer` is a previe
 For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
 `runGroup`, `startParty`, `startDuel`, `turnEvil`, `bringTogether` (Parties and games a host brings later, above),
 `startShower` and `moreSnow` (Weather, below) and `setBusy(id, on)` (chat suppresses games).
-Only one pair can duel at a time, including preparation and a last resort shown on its own.
-Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
-change partners interrupts the first duel.
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
@@ -989,7 +978,6 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   game or party, held, asleep, or interrupted on the way).
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
-  With `{ spot }` instead it starts settled at that spot, ready to draw in the same frame.
 - `hold(id, { x, y, pointerId })`: it is on screen held at that point by that pointer, as if
   picked up there, follows the pointer's `move` events and drops on `up` or `cancel`. Let go, it
   goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or
@@ -997,13 +985,10 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   it fits there, and there is room for it between the ends); that holds for every fall.
   Whatever was in the hand is let go first. While the runtime is stopped nothing comes into the hand: it is dropped there, and `hold` gives false.
 - `drop(id, { x, y })`: let go at that point, as if it had been held there until now (its release came before it could be shown).
-- `remove(id)`: off screen at once, without a puff (handed to another runtime). Both `remove`
-  and a successful `leave` cancel an earlier request to put it on this screen that is still loading.
+- `remove(id)`: off screen at once, without a puff (handed to another runtime).
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
-(on screen, idle, awake, not held or at home) for the panel, the preview tools and the website host.
-`keepsGoing(me)` says whether an Alive change leaves the current action in place. The website's
-Still leaves those companions where they are. These are live engine objects. Use settings methods for saved changes.
+(on screen, idle, awake, not held or at home) for the panel, the preview tools and the website host. These are live engine objects; use settings methods for saved changes.
 The preview keeps its `window.__companion` console handle. Bundling, page discovery,
 visibility/reduced-motion policy and CSP are the website host's work (`web/`); desktop input
 regions belong to the desktop host.
@@ -1137,8 +1122,8 @@ they still decide themselves.
   middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
-  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or during loading
-  someone gave either companion a command, picked it up or took it off, even briefly) or `failed`
+  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
+  for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
   (an error in it or its partner ended it, it failed too often and stays off, or the host couldn't bring
   code it needs: what plays any of them, the fights, what they play together, or the weather's module). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
@@ -1178,8 +1163,7 @@ the saved `onScreen` and `change` `onScreen` leave it out (`visit` changes repor
 move plays, the companions in it take part in nothing else; once it's over they go back to their
 own lives, and a visitor leaves again its own way, off over the nearer side (from home it simply
 goes), unless it was put on screen meanwhile: then it stays. A Show me lasts until the companion
-rests again (an evil one: until it is itself again), at most five minutes. At that limit the
-move stops and a visitor leaves. A move already played still counts as played.
+rests again (an evil one: until it is itself again), at most five minutes.
 
 A menu plays one through its host's `showMe(id, key, { with })` hook (The settings menu, below): by
 default `runtime.showMe.play`, where the companions live in the menu's page (the preview, a

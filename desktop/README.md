@@ -7,24 +7,6 @@ away and walk along the taskbar (the Dock on macOS). Clicks pass through everywh
 the companions. The tray icon (the menu bar icon on macOS) opens the settings window. What is
 different on macOS is under "On macOS" below.
 
-## Windows requirements
-
-The x64 installer requires 64-bit Windows 10 version 1709 (build 16299) or later, including Windows 11,
-and the Microsoft Edge WebView2 Runtime. Setup installs WebView2 if it is missing.
-On older builds setup exits before installing anything, with Windows error 1150 (`ERROR_OLD_WIN_VERSION`).
-
-The app's direct DPI calls, `GetDpiForWindow` and `SetThreadDpiAwarenessContext`, require Windows 10
-version 1607. The app uses Per-Monitor V2 for overlay coordinates, which requires version 1703.
-WebView2 follows Edge's support list, which starts at 1709 for regular Windows 10 releases.
-Tauri 2.12 and the Rust MSVC target add no later documented build requirement.
-[DPI calls](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow),
-[thread DPI context](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddpiawarenesscontext),
-[Per-Monitor V2](https://learn.microsoft.com/en-us/windows/win32/hidpi/dpi-awareness-context),
-[WebView2 platforms](https://learn.microsoft.com/en-us/microsoft-edge/webview2/#supported-platforms),
-[Edge support](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-supported-operating-systems),
-[Tauri 2.12](https://v2.tauri.app/blog/tauri-2.12/#dropping-official-windows-7-support),
-[Rust MSVC target](https://doc.rust-lang.org/stable/rustc/platform-support/windows-msvc.html).
-
 ## Screenshots and screen sharing
 
 On Windows and macOS, visible companions can appear in screenshots and shares of an entire
@@ -1725,11 +1707,10 @@ Environment variables, all off by default:
   the oldest was thrown away that the browser hasn't cleaned up yet. 0 says that all of them are cleaned up, not that nothing
   else waits for it, nor that memory was given back.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
-  Each page reports how many companions it started with in `{"kind":"started","companions":2}`.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`). For one a person made, the line
-  includes a checksum of its drawing and colors and leaves out its name. At once on a change, five a second while
+  stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`); for one a person made also its name and
+  its looks (a checksum of its drawing and colors). At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
   What becomes of the snowball comes as `{"kind":"ball"}` (`app/ball-log.js`): its state, its place and its size, and on

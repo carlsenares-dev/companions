@@ -1058,7 +1058,7 @@ pub async fn settings_attach(
     config.drafts = drafts.whole();
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
-        "kind": "panel", "cast": config.cast.len(), "settings": config.store.len(), "autostart": { "on": config.start_with_windows, "blocked": config.start_blocked },
+        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": { "on": config.start_with_windows, "blocked": config.start_blocked }, "show": config.show,
         "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
@@ -1191,7 +1191,7 @@ pub async fn open_settings(
     if let Some(part) = part.as_deref().filter(|p| !PARTS.contains(p)) {
         return Err(format!("{part} is not a part of the settings window"));
     }
-    overlays.logger()(serde_json::json!({ "kind": "panel", "open": "click", "part": part, "overlay": window.label() }));
+    overlays.logger()(serde_json::json!({ "kind": "panel", "open": "click", "show": id, "part": part, "overlay": window.label() }));
     match part {
         Some(part) => open_revealing(window.app_handle(), &part),
         None => open_showing(window.app_handle(), &id),

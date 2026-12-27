@@ -60,7 +60,7 @@ function dress(node, tree, was, now) {
   }
   if (!('svg' in props)) fill(node, tree.children, now);
   for (const name of ['value', 'checked']) if (name in props) setTo(node, name, props[name], now);
-  if (props.paint && props.mark !== was.mark) props.paint(node, now.pictures);
+  if (props.paint && props.mark !== was.mark) props.paint(node);
 }
 // What is in a field is a person's as well. While they hold a slider it stays under their finger, and what they write stays until the page
 // itself wants something else there: something else than was put there last, since while a hand was on it nothing was.

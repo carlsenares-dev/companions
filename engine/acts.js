@@ -4,12 +4,12 @@
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { clockNow, later } from './clock.js';
-import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
+import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
 import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
-import { travelTo, hopTo, fallDown, hopStop } from './travel.js';
+import { travelTo, hopTo, fallDown } from './travel.js';
 import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
   floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
@@ -35,7 +35,6 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // companion somewhere without a trip (the website's Still).
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
-// With lean: false the host excludes walls up front, before any are looked for.
 export function chooseSpot(me, options = {}) {
   const { near = null } = options, list = roomiest(findSpots(me, options));
   if (near) {
@@ -49,7 +48,7 @@ const anyOf = list => weighted(list, c => c.w)?.spot ?? null;
 export const roomiest = list => { const free = list.filter(c => !c.tight); return free.length ? free : list; };
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y, tight }: `w`
 // how much it likes it, `tight` where it would be close to another one), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true } = {}) {
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart } = {}) {
   const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   const besides = freeBeside(me, { least: apart });
   for (const l of only === 'lean' ? [] : ledges) {
@@ -69,7 +68,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
       : l.id.endsWith(':top') ? (chance(0.6) ? 'sit' : 'stand') : chance(0.18) && can(me, 'lounge') ? 'lounge' : 'sit';
     cands.push({ spot: { ledge: l, dx: at.x - g.x1, rest }, w: l.weight, y: g.y, ...at });
   }
-  const walls = only === 'lean' || (!only && lean && can(me, 'lean')) ? discoverWalls(ledges, wins) : [];
+  const walls = only === 'lean' || (!only && can(me, 'lean')) ? discoverWalls(ledges, wins) : [];
   for (const w of walls) {
     if (!filter(w.base) || !filter(w)) continue;
     const spot = { ledge: w.inside || w, rest: 'lean', wallSide: w.wallSide, base: w.base };
@@ -87,7 +86,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
 const unitOn = geo => Math.min(env.S, geo.s ?? env.S);
 function inReach(me, cands) {
   if (!me.anchor) return cands;
-  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3, hopStop(me));
+  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3);
   return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
@@ -259,11 +258,9 @@ export async function lookAround(g) {
 }
 
 export async function happyHop(g, hops = 2) {
-  const me = g.me, own = ability(me.design.moves?.hop)?.hop;
-  // The host can place it while it springs, or move the window under it.
-  const here = () => (me.anchor && spotPoint(me, me.anchor)) || { x: me.x, y: me.y };
+  const me = g.me, own = ability(me.design.moves?.hop)?.hop, here = { x: me.x, y: me.y };
   for (let k = 0; k < hops; k++) {
-    if (own) { await own(here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
+    if (own) { await own(() => here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
     await animate(260, g, t => { me.jump = 4 * 2.2 * me.s * t * (1 - t); });
     me.jump = 0;
     await wait(60, g);
@@ -273,9 +270,7 @@ export async function happyHop(g, hops = 2) {
 export async function clicked(g) {
   const me = g.me, s = me.s, p = me.pose, eyes = p.eyes;
   p.eyes = 'closed';
-  for (let k = 0; k < 3; k++) later(() => {
-    if (isCurrent(g)) fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s);
-  }, k * 160);
+  for (let k = 0; k < 3; k++) later(() => fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s), k * 160);
   await happyHop(g, me.pose.sit ? 1 : 2);
   p.eyes = eyes === 'closed' ? 'closed' : 'center';
 }
@@ -714,7 +709,7 @@ export async function answer(text, g) {
 // ---------- its home ----------
 export async function goHome(g) {
   const me = g.me;
-  if (import.meta.companionsEmbed || me.atHome || !home()) return;
+  if (me.atHome || !home()) return;
   if (me.anchor?.ledge !== FLOOR) await travelTo({ ledge: FLOOR, dx: castleLeft() - 30 * env.S, rest: 'stand' }, g);
   await travelTo({ ledge: FLOOR, dx: castleDoorX(), rest: 'stand' }, g, 'walk');
   await animate(220, g, t => { me.alpha = 1 - t; });
@@ -726,7 +721,7 @@ export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
-  if (import.meta.companionsEmbed || !home()) { me.alpha = 1; return goNear(g); }
+  if (!home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
   me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
@@ -784,7 +779,7 @@ export async function aliveLoop(g, state) {
   let after = 1, left = null;                        // how much longer it rests after what it just did; what is left of a rest it broke off
   // (Between two turns a frame passes, whatever they did: a rest can be over at once, a trip refused, a thing to do
   // not possible where it is, and turns that take no time stop the whole page.)
-  for (; state.alive(); await tick(g)) {
+  for (; state.alive() && !state.chatOpen(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
     // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
     if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; await wait(rand(4000, 9000) * activityOf(me).rest, g); await hooks.comeDown(g); continue; }
@@ -794,7 +789,7 @@ export async function aliveLoop(g, state) {
     if (me.aside && !me.lost && !restless(me)) { await stepAside(g); continue; }
     left = null;
     // (Not on a part of the floor with something under it: it moves on first.)
-    if (!me.lost && state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
+    if (state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
       if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // up in the air (wander.js): down onto something first
       await nap(g, state); after = 1; continue;
     }
@@ -816,7 +811,7 @@ export async function aliveLoop(g, state) {
 async function nap(g, state) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => me.lost || state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the

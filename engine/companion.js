@@ -10,7 +10,7 @@ import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, hatRow, clothesOf, hatOn, wornNow } from './outfits.js';
-import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges, windowOf } from './world.js';
+import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges } from './world.js';
 import { placesHeld, piecesUnder } from './edges.js';
 import { playsFor } from './plays-here.js';
 import { ability } from './abilities.js';
@@ -201,9 +201,8 @@ export function fitsWearing(me, ledge, head) {
 // world's ceiling, if the host gives one. (Hanging under something, its body is below that anyway.
 // The floor always counts: there is nothing further down to go to.)
 export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
-  const g = ledge === FLOOR ? null : ledge.geom();
-  if (g?.clearance != null && heightOf(me, s) > g.clearance) return false;
-  return !g || ceiling() === null || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
+  const g = ceiling() === null || ledge === FLOOR ? null : ledge.geom();
+  return !g || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
 }
 // How high its feet can be for all of it to be below that.
 export const highest = (me, s = me.s) => (ceiling() ?? 0) + Math.max(rowsOf(me), drawnReach(me).up) * s;
@@ -341,14 +340,6 @@ export function followRest(me) {
   if (x != null) {
     if (!landsOn(me, a.ledge)) return false;
     a.dx = x - g.x1;
-  } else if (!import.meta.companionsEmbed && me.atop && me.win && me.win.id === a.ledge.ownerId) {
-    // Keep a resting rider inside the new end of a narrower window. A piece
-    // shortened by clipping or a notch is still part of the same long edge.
-    const now = windowOf(me.win.id);
-    if (now && now.t === g.y && now.r - now.l < me.win.r - me.win.l && g.to == null) {
-      const half = marginOn(me, g, me.s), lo = g.x1 + half, hi = g.x2 - half;
-      if (hi >= lo && g.x2 >= now.r - half) a.dx = clamp(g.x1 + a.dx, ...restOnScreen(me, me.s, lo, hi, half)) - g.x1;
-    }
   }
   if (sits(a.rest) && standOnly(a)) {
     a.rest = 'stand';
@@ -576,14 +567,7 @@ export function drawCompanion(me, now) {
     blit(ch.strings, X, Y, s, now, null);
     blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
-  // blit rounds to whole screen coordinates. A window edge can lie between them.
-  const dpr = density(), dy = me.anchor && !turned && Y === me.y ? Math.round(Y * dpr) / dpr - Math.round(Y) : 0;
-  const paint = layers => {
-    if (turned) return drawTurned({ layers, whole: drawing.whole }, at, s, now, look, me);
-    if (dy) { ctx.save(); ctx.translate(0, dy); }
-    paintLayers(ctx, layers, X, Y, s, now, look, me.tint);
-    if (dy) ctx.restore();
-  };
+  const paint = layers => (turned ? drawTurned({ layers, whole: drawing.whole }, at, s, now, look, me) : paintLayers(ctx, layers, X, Y, s, now, look, me.tint));
   // In snow nothing of it shows below the edge it is on (engine/weather/heaps.js), but what hangs down there from it.
   const edge = sunk ? null : hooks.weather?.downTo?.(me, X + b.c0 * s, X + (b.c1 + 1) * s) ?? null;
   if (edge === null) paint(drawing.layers);

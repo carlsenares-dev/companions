@@ -73,7 +73,7 @@ function desktop({ wrong = [], dpi = null, mac = false } = {}) {
       say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0 } });
       say({ kind: 'page', config: { unit: 1 } });
       say({ kind: 'where', width: 1000, height: 730, companions: [bit] });
-      say({ kind: 'started', companions: 1 });
+      say({ kind: 'started' });
       if (!is('the app was built without the box')) say({ kind: 'pressing', ready: true });
     });
     return app;

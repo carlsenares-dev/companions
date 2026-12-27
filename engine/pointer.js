@@ -23,7 +23,7 @@ import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Canc
 import { cast, heightOf, fits, restOnScreen, seatX, spotPoint, spotScale, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
 import { hiddenOn, unseen } from './cover.js';
-import { travelTo, hopStop, arrive, fallDown, baseOf, wayBack } from './travel.js';
+import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
 import { activityOf } from './activity.js';
@@ -226,14 +226,13 @@ const taken = (me, x, y) => cast.some(o => o !== me && o.alpha > 0.5 && [o, o.de
 export { stoppable };
 
 // A script for a few who do something with each other, over for all of them as soon as one is taken away
-// (picked up, sent off the screen, its place gone): every token given to it stops, even between frames, so
+// (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so
 // the script cleans up before the one that left starts on something new, and nothing it does to a friend
 // comes too late.
-const linked = (g, needs) => Object.assign(stoppable(g, () => !needs.every(isCurrent)), { needs });
-export const asOne = script => tokens => script(tokens.map(g => linked(g, tokens)));
+export const asOne = script => tokens => script(tokens.map(g => stoppable(g, () => !tokens.every(isCurrent))));
 // The same, but it goes on without a friend that leaves (its own waits end, the script looks at isCurrent before
 // it touches it): only when the first one leaves, whose thing it is, it's over for all.
-export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => linked(f, [g, f]))]);
+export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => stoppable(f, () => !isCurrent(g)))]);
 
 // Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
 // or, in the air (a hop cut short), comes down onto what's below.
@@ -264,7 +263,7 @@ export async function chase(g, { far = false, shown = false, until = Infinity } 
     const p = target(me, shown), spot = p && spotBeside(me, p, { sameSide: true });
     if (!spot || (!shown && !calm())) return false;
     const from = me.anchor ? baseOf(me.anchor) : null;
-    const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S, 5, hopStop(me)) : [];
+    const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S) : [];
     const near = from && route && route.length <= 4;
     if (!near && !far) return false;                         // out of its reach
     // At a low pointer the whole approach stays on the side it started on, including

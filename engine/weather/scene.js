@@ -212,8 +212,8 @@ export function build({ who, ledge, x, foot, within = () => null, size = null, h
   // ---------- who builds it ----------
   scene = { built, gone: away, takeAway, ends, isOnStage: () => props.has(things), get leaving() { return falls || leaves !== null; }, now: () => ({ heap, ...men.now() }) };
   props.add(things);
-  try { if (still) stands(); else begin(); }
-  catch (error) { ends(); throw error; }
+  if (still) { stands(); return scene; }
+  begin();
   return scene;
 
   function begin() {

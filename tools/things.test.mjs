@@ -509,24 +509,18 @@ test('another button than the left: it gives way unasked, nothing is in the hand
     assert.deepEqual(click(at, button), { thing: 'thing', over: true });
     assert.ok(sent.length > length && !boxOf('thing'), 'the host hears before the next frame');
     assert.deepEqual([thing.heard, live.all.bit.held], [[], false]);
-    assert.equal(click(at, button), false);
-    assert.equal(click(at, 0), 'bit');
+    assert.equal(click(at, button), 'bit');
     host.things.remove(thing);
     live.input({ type: 'move', ...NOWHERE, pointerId });
-    assert.ok(await live.until(() => live.all.bit.idle), 'back from its hop before the next button');
+    await live.step(5);
   }
 });
 
-test('only the primary button picks up a companion, any picks up a thing that gives no way, and an omitted button counts as primary', async () => {
+test('any button is the left one for a companion, for a thing that gives no way, and from a host that says none', async () => {
   await screen();
   const ball = standInThing('ball', { at: square(100, 100) }), thing = giving('thing', { at: square(200, 100) });
   await put(ball, thing);
-  const clicked = [];
-  live.runtime.on('click', ({ id }) => clicked.push(id));
-  for (const button of [1, 2, 3, 4]) assert.equal(click(onBit(), button), false);
-  assert.deepEqual(clicked, []);
-  assert.equal(click(onBit()), 'bit');
-  assert.deepEqual(clicked, ['bit']);
+  assert.equal(click(onBit(), 2), 'bit');
   assert.deepEqual(click(HERE, 2), { thing: 'ball' });
   assert.deepEqual([ball.heard, !!boxOf('ball')], [['down', 'up'], true]);
   for (const button of [undefined, 0]) {

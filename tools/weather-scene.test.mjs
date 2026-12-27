@@ -106,14 +106,6 @@ test('without a heap nothing lies there, before or after', async () => {
   assert.ok(whole(man()) && man().y === Y);
 });
 
-test('a throwing host callback releases the scene and its place on stage', async () => {
-  await stage();
-  assert.throws(() => asks(undefined, { run() { throw new Error('No group'); } }), /No group/);
-  assert.equal(standing(), null);
-  assert.deepEqual(theirs(), []);
-  assert.ok(asks().scene);
-});
-
 test('there is one at a time, and none where there is weather', async () => {
   await stage();
   const its = asks();

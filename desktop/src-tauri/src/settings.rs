@@ -863,7 +863,7 @@ mod tests {
         file["values"].clone()
     }
 
-    fn wait_for(mut what: impl FnMut() -> bool, within: Duration) -> bool {
+    fn wait_for(what: impl Fn() -> bool, within: Duration) -> bool {
         let end = Instant::now() + within;
         while Instant::now() < end {
             if what() {

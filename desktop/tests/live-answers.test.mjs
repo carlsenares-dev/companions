@@ -23,11 +23,11 @@ async function run(takes, { rounds = 4, wrong = {} } = {}) {
     log.read = () => log.entries.length;
     const say = e => log.entries.push({ t: time, ...e }), app = { log, exit: null, ended: false, async end() { app.ended = true; } };
     starts.push({ state, start, env, settings, app });
-    say({ kind: 'started', companions: 1 });
+    say({ kind: 'started', companions: ['bit'] });
     app.command = what => {
       if (what.do === 'openSettings') {
         say({ kind: 'panel', window: 'win:1' });
-        say({ kind: 'panel', cast: 1 });
+        say({ kind: 'panel', cast: ['bit'] });
         if (!wrong.silent) say({ kind: 'ready', ms: 900, title: wrong.title ?? 'Bit' });
       }
       if (what.do === 'drop') { say({ kind: 'made', event: 'saved', id }); say({ kind: 'settings_did', does: 'drop', done: true }); }

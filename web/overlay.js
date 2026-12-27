@@ -3,7 +3,6 @@
 // holds the companion, and the page under it never gets that click), the settings opener and the
 // settings sheet. Empty page areas keep their clicks, scrolling, text selection and hover.
 import { addStyles } from '../ui/styles.js';
-import { language, tr } from '../engine/i18n.js';
 
 const CSS = `
 :host { all: initial; }
@@ -12,14 +11,12 @@ const CSS = `
 .stage { position: absolute; left: 0; top: 0; pointer-events: none; }
 .targets { position: absolute; inset: 0; pointer-events: none; }
 .target {
-  appearance: none; background: transparent; padding: 0; border: 0;
   position: absolute; pointer-events: auto; touch-action: none; cursor: grab;
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .target:active { cursor: grabbing; }
-.target:focus-visible { background: #d7775766; }
 .opener {
-  position: absolute;
+  position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   width: 36px; height: 36px; padding: 0; margin: 0; box-sizing: border-box; display: grid; place-items: center;
   border-radius: 50%; border: 1px solid rgba(239, 230, 220, .14); background: rgba(30, 26, 23, .7);
   box-shadow: 0 2px 10px rgba(0, 0, 0, .18); cursor: pointer; pointer-events: auto;
@@ -35,10 +32,11 @@ const OPENER = 30;                                  // the opener's portrait, in
 
 const el = (tag, className) => Object.assign(document.createElement(tag), className ? { className } : {});
 
-export function createOverlay({ nonce, mount, button = true, nameOf = id => id, activate, onOpen = () => {} } = {}) {
+export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
   // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them).
-  for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'], ['overflow', 'clip']]) {
+  for (const [name, value] of [['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'],
+    ['margin', '0'], ['padding', '0'], ['border', '0'], ['background', 'none'], ['transform', 'none'], ['filter', 'none']]) {
     host.style.setProperty(name, value, 'important');
   }
   const root = host.attachShadow({ mode: 'open' });
@@ -51,8 +49,9 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
   let opener = null, portrait = null;
   if (button) {
     opener = el('button', 'opener');
-    opener.hidden = true;
     opener.type = 'button';
+    opener.title = 'Companion settings';
+    opener.setAttribute('aria-label', 'Companion settings');
     opener.setAttribute('aria-haspopup', 'dialog');
     const dpr = globalThis.devicePixelRatio || 1;
     portrait = el('canvas');
@@ -62,20 +61,12 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
     opener.addEventListener('click', () => onOpen(opener));
     root.append(opener);
   }
-  mount.append(host);
-
-  function label() {
-    targets.lang = language();
-    if (!opener) return;
-    opener.lang = targets.lang;
-    opener.title = tr('menu.tray.settings', 'Settings…');
-    opener.setAttribute('aria-label', opener.title);
-  }
+  document.documentElement.append(host);
 
   // One target per companion, from the runtime's hit regions (logical canvas pixels = client pixels): the
   // box around it, cut to its parts that take clicks. Everything between them stays the page's.
-  // Pointer presses go through the runtime's gesture handling. The button also gets
-  // clicks without a pointer from the keyboard and assistive technology.
+  // They carry the companion's name for screen readers but stay out of the tab order: the
+  // settings opener is the keyboard's way in.
   const byId = new Map();
   function setRegions(regions) {
     const seen = new Set();
@@ -83,9 +74,8 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
       seen.add(id);
       let target = byId.get(id);
       if (!target) {
-        target = el('button', 'target');
-        target.type = 'button';
-        target.addEventListener('click', e => { if (!e.detail) activate(id); });
+        target = el('div', 'target');
+        target.setAttribute('role', 'img');
         target.setAttribute('aria-label', nameOf(id));
         targets.append(target);
         byId.set(id, target);
@@ -97,36 +87,13 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
     for (const [id, target] of byId) if (!seen.has(id)) { target.remove(); byId.delete(id); }
   }
 
-  // The page and all hit tests use client pixels. A containing block that moves or scales the
-  // layer, or an invisible ancestor, makes those clicks unsafe.
-  let aligned = false, hidden = false, next = 0, corner;
-  const show = () => {
-    const off = hidden || !aligned;
-    if (canvas.hidden !== off) canvas.hidden = targets.hidden = off;
-  };
-  function layout(view, inset, freeCorner, now, floor) {
-    const r = inset.probe.getBoundingClientRect();
-    aligned = Math.abs(r.x) < 1 && Math.abs(r.y) < 1 && Math.abs(r.width - inset.left - inset.right - 32) < 0.05 && Math.abs(r.height - inset.bottom - 32) < 0.05
-      && host.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
-    show();
-    if (!opener) return;
-    if (!aligned || opener.disabled) { opener.hidden = true; next = 0; return; }
-    if (!floor || now >= next) {
-      next = now + 200;
-      const left = view.l + inset.left + 12, right = view.r - inset.right - 48, bottom = view.b - inset.bottom - 48;
-      corner = right >= left && bottom >= view.t + 12 && freeCorner([[left, bottom], [right, bottom], [left, view.t + 12], [right, view.t + 12]]);
-      opener.hidden = !corner;
-      if (corner) { opener.style.left = corner[0] + 'px'; opener.style.top = corner[1] + 'px'; }
-    }
-    if (floor && corner && corner[1] > view.t + 12) {
-      if (corner[0] < view.width / 2) floor.x1 = Math.max(floor.x1, corner[0] + 44);
-      else floor.x2 = Math.min(floor.x2, corner[0] - 8);
-    }
-  }
+  // Where the corner the opener takes ends, in CSS pixels from the left (0 without one): the floor
+  // starts right of it. The opener already keeps out of the safe area.
+  const corner = () => (opener ? opener.getBoundingClientRect().right + 8 : 0);
 
   return {
-    host, root, canvas, targets, opener, portrait, setRegions, layout, label,
-    setHidden(on) { hidden = on; show(); },
+    host, root, canvas, targets, opener, portrait, setRegions, corner,
+    setHidden(on) { canvas.hidden = targets.hidden = on; },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };
 }

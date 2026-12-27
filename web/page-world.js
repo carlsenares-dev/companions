@@ -4,7 +4,7 @@
 // text or controls.
 //
 //   const world = createPageWorld({ root: document, exclude: [overlayHost] });
-//   world.snapshot();          // { viewport: { width, height, dpr, renderDpr }, surfaces, occluders, floor }
+//   world.snapshot();          // { viewport: { width, height, dpr }, surfaces, occluders, floor }
 //   world.subscribe(changed);  // changed() when the page changed; returns unsubscribe
 //   world.colorAt(x, y);       // '#RRGGBB': the page's background behind that point (null: an image, a gradient)
 //   world.destroy();           // removes every observer and listener it added, and its probe element
@@ -50,7 +50,7 @@ const FLOOR_WEIGHT = 0.3;     // the floor's weight (the engine's default is 1.2
 const CONTENT = new Set(['control', 'search', 'media']);   // owners the floor's rest keeps free (with text)
 const EMPTY = Object.freeze({ viewport: { width: 0, height: 0, dpr: 1 }, surfaces: [], occluders: [] });
 
-export function createPageWorld({ root = document, exclude = [], overlay, focus, maxSurfaces = 200, budget = 5000, riders = null, resting = () => [] } = {}) {
+export function createPageWorld({ root = document, exclude = [], maxSurfaces = 200, budget = 5000, riders = null, resting = () => [] } = {}) {
   const doc = root.nodeType === 9 ? root : root.ownerDocument, win = doc.defaultView;
   const excluded = new Set(exclude.filter(Boolean));
   const ids = new WeakMap();
@@ -63,7 +63,8 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   let cache = null, cacheAt = -Infinity, stale = true, safe = null, probe = null;
   let scrollEpoch = 0, lastScroll = -Infinity, lastHits = -Infinity, seenX = win.scrollX, seenY = win.scrollY;
   const subscribers = new Set(), watchedRoots = new Set(), byElement = new Map();
-  const changedItems = new Set();
+  // Measured lines outlive a rediscovery while the page's content and fonts stay the same.
+  const lineCache = new WeakMap();
   const dom = reading(doc);              // how the page's nodes are read: a form's fields can hide its own properties (dom.js)
   const ink = createInk(doc, dom);
   const chosen = new Set();              // ids of the elements the page's author chose for the start (startIds())
@@ -71,10 +72,9 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   const tracked = new Map();  // occupied spots keep their element even when discovery moves on
   const covered = new Map();  // this frame's spots left out only because something is on top of them
   const under = createUnder(doc, dom, node => ours(node), now);   // what a click would go to, asked of the browser
-  let reuse = true;
+  let content = 0, scannedContent = 0;   // counts the page's changes; the count at the last discovery
   let changes = [], waiting = 0;         // what the page changed since anybody last looked (MutationRecords), and how much that is
-  let events;
-  const on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
+  const events = new AbortController(), on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
 
   const inExcluded = node => {
     for (const host of excluded) if (host === node || host.contains(node)) return true;
@@ -83,8 +83,6 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   const ours = node => node === probe || excluded.has(node) || (dom.isConnected(node) && inExcluded(node));
   const relevant = record => {
     if (ours(record.target)) return false;
-    const el = dom.nodeType(record.target) === 1 ? record.target : dom.parentElement(record.target);
-    if (el && record.attributeName !== 'data-companions-ignore' && dom.closest(el, '[data-companions-ignore]')) return false;
     if (record.type !== 'childList') return true;
     const { addedNodes: added, removedNodes: removed } = record;
     const foreign = nodes => { for (const node of nodes) if (!ours(node)) return true; return false; };   // (without a copy: there can be thousands)
@@ -109,34 +107,14 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   // ---------- watching the page ----------
   const watch = { subtree: true, childList: true, attributes: true, characterData: true };
   const mutations = new win.MutationObserver(pageChanged);
-  let firstSize;
-  const resizes = new win.ResizeObserver(() => { if (!firstSize) invalidate(); firstSize = false; });
+  const resizes = new win.ResizeObserver(() => invalidate());
   const nearby = new win.IntersectionObserver(entries => {
     // (One that was taken off the page says nothing: it may have been replaced by its equal, which is where it was.)
     for (const e of entries) if (dom.isConnected(e.target)) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
   }, { rootMargin: '60% 20%' });
   const html = () => dom.documentElement(doc);
-  // Hidden leaves the opener available. Only check its corners, without keeping
-  // mutation records, measuring text or following elements around the page.
-  const corners = overlay?.opener && new win.MutationObserver(moved);
-  let cornerTimer;
-  function moved() {
-    if (!corners || cornerTimer || overlay.opener.disabled || doc.hidden || destroyed) return;
-    cornerTimer = win.setTimeout(layout, 200);
-  }
-  function stopCorners() {
-    corners?.disconnect();
-    win.clearTimeout(cornerTimer); cornerTimer = null;
-  }
-  function layout() {
-    cornerTimer = null;
-    safe = null;
-    overlay?.layout(readView(), readSafe(), under.corner, now());
-  }
   function watchPage() {
-    events = new AbortController();
     mutations.observe(root, watch);
-    firstSize = true;                       // the first delivery describes what discovery just read
     resizes.observe(html());
     if (dom.body(doc)) resizes.observe(dom.body(doc));
     on(doc, 'scroll', onScroll, { capture: true, passive: true });
@@ -144,22 +122,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     on(win, 'resize', onViewport);
     on(win.visualViewport, 'resize', onViewport);
     on(win.visualViewport, 'scroll', () => { stale = true; });
-    on(doc.fonts, 'loadingdone', () => { reuse = false; ink.clear(); invalidate(); });
-  }
-  function unwatchRoots() {
-    mutations.disconnect();
-    for (const sr of watchedRoots) {
-      sr.removeEventListener('scroll', onScroll, true);
-      if (focus) sr.removeEventListener('focusin', focus, true);
-    }
-    watchedRoots.clear();
-  }
-  function suspend() {
-    win.clearTimeout(timer); timer = null;
-    unwatchRoots(); resizes.disconnect(); nearby.disconnect(); stopCorners();
-    events?.abort(); events = null;
-    byElement.clear(); changedItems.clear(); changes = []; waiting = 0;
-    scan = cache = safe = clear = null; covered.clear(); ink.clear();
+    on(doc.fonts, 'loadingdone', () => { content++; ink.clear(); invalidate(); });
   }
   // What is known of the page stays right until the next discovery: where it drew a part of itself anew and the same is
   // there again (redraw.js), the new elements go on as the old ones, with their ids; and a block whose text changed is
@@ -170,42 +133,31 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   // Nothing in these two may throw into the page's work or the companions': whatever goes wrong, the next discovery tells.
   function pageChanged(records) {
     try {
-      const before = waiting;
-      for (const r of records) if (relevant(r)) { changes.push(r); waiting += 1 + (r.removedNodes?.length || 0); }
-      if (before === waiting) return;
+      if (!records.some(relevant)) return;
+      for (const r of records) { changes.push(r); waiting += 1 + (r.removedNodes?.length || 0); }
       if (!subscribers.size || doc.hidden || waiting > WAITING) catchUp();
-    } catch { changes = []; waiting = 0; reuse = false; }
+    } catch { changes = []; waiting = 0; content++; }
     invalidate();
   }
   function catchUp() {
     pageChanged(mutations.takeRecords());
     if (!changes.length) return;
     const records = changes;
-    changes = []; waiting = 0;
+    changes = []; waiting = 0; content++;
     try {
       const news = redrawn(records, known, dom);
       if (news.size) replace(news);
-      // The blocks whose text changed, and the controls and media that can move over the floor.
-      const nodes = new Set(records.map(r => r.target));
+      // The blocks whose text changed.
+      const nodes = new Set(records.map(r => (r.type === 'attributes' ? null : r.target)));
       let steps = nodes.size, traced = steps <= TRACED;
       for (const node of traced ? nodes : []) {
-        let el = node, block, box;
-        while (el) {
-          const items = byElement.get(el);
-          box ??= items?.find(item => CONTENT.has(item.type));
-          if ((block = items?.find(item => item.runs)) || ++steps > TRACED) break;
-          el = dom.parentNode(el);
-        }
+        let el = node, block;
+        while (el && !(block = byElement.get(el)?.find(item => item.runs)) && ++steps <= TRACED) el = dom.parentNode(el);
         if (steps > TRACED) { traced = false; break; }
-        if (box) changedItems.add(box);
-        if (block) { block.lines = null; block.rewritten = !block.nav; changedItems.add(block); }
-        else if (!box && (dom.nodeType(node) !== 1 || dom.firstChild(node) || dom.localName(node) === 'style')) reuse = false;
+        if (block) { block.lines = null; block.rewritten = !block.nav; }
       }
-      if (!traced) {
-        reuse = false; clear = null;
-        for (const block of scan?.blocks || []) { block.lines = null; block.rewritten = !block.nav; }
-      }
-    } catch { reuse = false; invalidate(); }
+      if (!traced) for (const block of scan?.blocks || []) { block.lines = null; block.rewritten = !block.nav; }
+    } catch { invalidate(); }
   }
   // What a redraw has to keep: every element discovery found something on, what cuts those off, and occupied ones from before.
   function known() {
@@ -234,7 +186,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     const nested = e.target !== doc && e.target !== html() && e.target !== doc.scrollingElement;
     if (nested ? !ours(e.target) : Math.abs(win.scrollY - scannedScrollY) > (html().clientHeight || 600)) invalidate();
   }
-  function onViewport() { reuse = false; safe = null; invalidate(); notify(); }
+  function onViewport() { stale = true; safe = null; invalidate(); notify(); }
 
   // ---------- discovery ----------
   function rescan() {
@@ -245,28 +197,18 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
       band: { top: -BAND * view.height, bottom: (1 + BAND) * view.height } });
     scan.ms = now() - t0; scans++;
     scan.modal = modalOpen();
-    scannedAt = now(); scannedScrollY = win.scrollY; dirty = false; stale = true;
-    // Only the preceding discovery can vouch for a block: a detached one may have changed out of sight.
-    if (events && reuse) for (const b of scan.blocks) {
-      const was = byElement.get(b.el)?.find(o => o.lines && !o.nav && !o.rewritten);
-      if (was && !b.nav && was.fs === b.fs && was.dir === b.dir && was.heading === b.heading && !was.runs.cut && !b.runs.cut) {
-        b.lines = was.lines; b.measured = was.measured; b.ink = was.ink;
-      }
-    }
-    reuse = true; changedItems.clear();
-    if ([...watchedRoots].some(sr => !scan.shadowRoots.has(sr))) { unwatchRoots(); mutations.observe(root, watch); }
-    if (events) for (const sr of scan.shadowRoots) {
+    scannedAt = now(); scannedScrollY = win.scrollY; scannedContent = content; dirty = false; stale = true;
+    for (const sr of watchedRoots) if (!dom.isConnected(sr)) watchedRoots.delete(sr);   // (a component the page took away: let go of it)
+    for (const sr of scan.shadowRoots) {
       if (watchedRoots.has(sr)) continue;
-      watchedRoots.add(sr); mutations.observe(sr, watch); sr.addEventListener('scroll', onScroll, { capture: true, passive: true });
-      // Focus moving inside a shadow tree need not reach the document.
-      if (focus) sr.addEventListener('focusin', focus, true);
+      watchedRoots.add(sr); mutations.observe(sr, watch); on(sr, 'scroll', onScroll, { capture: true, passive: true });
     }
     nearby.disconnect(); byElement.clear();
     const margin = view.height * 0.6;
     for (const item of scan.items) {
       const r = item.rect;
       item.near = r.bottom > -margin && r.top < view.height + margin;
-      if (!byElement.has(item.el)) { byElement.set(item.el, []); if (events) nearby.observe(item.el); }
+      if (!byElement.has(item.el)) { byElement.set(item.el, []); nearby.observe(item.el); }
       byElement.get(item.el).push(item);
     }
   }
@@ -289,20 +231,20 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   }
   // The safe areas (a phone's home indicator, a notch in landscape) can only be read through an
   // element's style: env() in a CSSOM property (pages with a strict CSP forbid style attributes). The
-  // embed keeps its probe inside its own shadow root.
+  // probe sits outside <body> (no page selector like :last-child sees it) and is never page content.
   function readSafe() {
     if (safe) return safe;
     if (!probe) {
       probe = doc.createElement('companions-probe');
       probe.setAttribute('aria-hidden', 'true');
-      for (const [k, v] of [['position', overlay ? 'absolute' : 'fixed'], ['left', '0'], ['top', '0'], ['width', '32px'], ['height', '32px'],
+      for (const [k, v] of [['position', 'fixed'], ['left', '0'], ['bottom', '0'], ['width', '0'], ['height', '0'],
         ['visibility', 'hidden'], ['pointer-events', 'none'], ['padding-left', 'env(safe-area-inset-left, 0px)'],
         ['padding-right', 'env(safe-area-inset-right, 0px)'], ['padding-bottom', 'env(safe-area-inset-bottom, 0px)']]) probe.style.setProperty(k, v);
       excluded.add(probe);
-      (overlay?.root ?? html()).append(probe);
+      html().append(probe);
     }
     const cs = win.getComputedStyle(probe), px = value => parseFloat(value) || 0;
-    safe = { left: px(cs.paddingLeft), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), probe };
+    safe = { left: px(cs.paddingLeft), right: px(cs.paddingRight), bottom: px(cs.paddingBottom) };
     return safe;
   }
 
@@ -361,8 +303,6 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
 
     const floor = floorOf();
     const surfaces = [];
-    let least = 0;
-    const trim = () => { surfaces.sort((p, q) => q.weight - p.weight).length = maxSurfaces; };
     const hitsDue = t - lastHits > HIT_EVERY && t - lastScroll > 150;
     let hitBudget = hitsDue ? HIT_BATCH : 0;
     if (hitsDue) lastHits = t;
@@ -396,19 +336,49 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         return;
       }
       surfaces.push({ ...surface, ownerId: owner.id });
-      // Once full, a later spot of the same weight can't win a tie. When riding we
-      // still need the geometry of occupied spots beyond the limit.
-      if (!riders && surfaces.length > maxSurfaces) {
-        trim();
-        least = surfaces[maxSurfaces - 1]?.weight ?? Infinity;
-      }
       if (riders) tracked.set(surface.id, { item, surface: surfaces[surfaces.length - 1], rect: rectOf(item.el), view, epoch: scrollEpoch,
         probe: [probeX, probeY], coveredUntil: tracked.get(surface.id)?.coveredUntil });
       zOf.set(owner.id, owner.z);
     }
 
-    const near = cutsNear(cuts, view);
-    const free = (item, ...args) => freeSpan(near, clipOf(item), floor, item, ...args);
+    // The part of [x1, x2] where a small body standing at y covers nothing, and how much room there is
+    // above it (`room`, so the engine only lets companions that fit stand there). Things that move with
+    // the surface (the same scroll box) trim either end; things that move on their own (fixed bars,
+    // other scroll boxes, the screen's edges) only trim the far end, so what a companion stands on never
+    // slides under it: when they reach its start, the surface is left out instead. Against those, and
+    // the top of the screen, even a tall companion must fit, so riding upwards it drops off in time.
+    function free(item, x1, x2, y, s, legs, skip, ownLines = []) {
+      const clip = clipOf(item), low = y - MIN_BODY * s, tall = y - TALL_BODY * s, bottom = y + legs;
+      if (!clip || tall < clip.t || y > clip.b || y > floor.y) return null;
+      // Inside a card, a button or an image, a companion stays inside it: its head doesn't poke out of the top.
+      const frame = item.frame?.vis ? item.frame.now.top : -Infinity;
+      if (low < frame) return null;
+      let pieces = [[x1, x2]];
+      const moving = [], above = [];
+      const across = q => q.r > x1 && q.l < x2;
+      const inBand = (q, top) => q.b > top && q.t < bottom && across(q);
+      const sort = (q, still) => {
+        if (still ? inBand(q, low) : inBand(q, tall)) { if (still) pieces = without(pieces, q.l, q.r); else moving.push(q); }
+        else if (q.b <= y + 1 && q.b > y - ROOM_CAP * s && across(q)) above.push(q);
+      };
+      for (const q of ownLines) sort(q, true);
+      for (const c of cuts) if (!skip(c)) sort(c, c.ctx === item.ctx);
+      let best = null;
+      for (const p of pieces) if (!best || p[1] - p[0] > best[1] - best[0]) best = p;
+      if (!best) return null;
+      let [a, b] = best;
+      if (a < clip.l) return null;
+      b = Math.min(b, clip.r);
+      for (const c of moving) {
+        if (c.r <= a || c.l >= b) continue;
+        if (c.l <= a) return null;
+        b = c.l;
+      }
+      if (b - a < 18 * s) return null;
+      let room = Math.min(y - clip.t, y - frame, ROOM_CAP * s);
+      for (const q of above) if (q.r > a && q.l < b) room = Math.min(room, y - q.b);
+      return { a, b, room: Math.floor(room) };
+    }
     const related = (item, c) => c.item === item.index || item.anc.has(c.item) || scan.items[c.item].anc.has(item.index);
     // How far below its top a box's own content starts (its top border and padding); read once per discovery.
     const innerTop = o => (o.inner ??= (() => { const cs = dom.style(o.el); return (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0); })());
@@ -416,7 +386,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     // Tops of boxes, images, buttons and search fields, and the insides of round search bars.
     hinted = new Set(scan.owners.filter(o => o.hint).map(o => o.id));
     for (const o of scan.owners) {
-      if (!o.vis || !o.edge || o.edge.weight <= least) continue;
+      if (!o.vis || !o.edge) continue;
       const r = o.now;
       if (o.vis.t > r.top + 0.5) continue;                       // its top is clipped away
       const inset = Math.max(o.hint ? 0 : 3, o.radius || 0), s = S;   // (one the page marked itself counts to its ends: two that meet are one line)
@@ -424,7 +394,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
       // Legs hanging over the edge would cover what starts just inside it (a button's label or icon
       // under a thin padding, a field), and on a control or in a link they would take its clicks: there they only stand.
       const tight = span && ((o.type !== 'media' && innerTop(o) < LEGS * s) || (o.linked ??= !!dom.closest(o.el, CONTROL))
-        || near(span.a, r.top, span.b, r.top + LEGS * s).some(c => c.item !== o.index && related(o, c) && c.t < r.top + LEGS * s && c.b > r.top && c.l < span.b && c.r > span.a));
+        || cuts.some(c => c.item !== o.index && related(o, c) && c.t < r.top + LEGS * s && c.b > r.top && c.l < span.b && c.r > span.a));
       if (span) add(o, o, { id: `${o.id}:top`, kind: 'edge', weight: o.edge.weight, x1: span.a, x2: span.b, y: r.top, room: span.room, ...(tight && { sit: false }) },
         (span.a + span.b) / 2, r.top + 2);
       if (o.type === 'search') pill(o, r);
@@ -432,12 +402,12 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     function pill(o, r) {
       const h = r.height, s = Math.floor((h - 6) / 8);
       if (s < 2 || r.width < 120 || (o.radius || 0) < 0.3 * h) return;
-      if (dom.matches(o.el, ':focus-within')) return;           // in use, including inside an open shadow tree
+      if (doc.activeElement === o.el) return;                    // in use: out of the way
       const { value } = o.el;                                    // (of an input or a component, a number too; in a form it can be a field)
       if ((value == null || typeof value === 'object' ? dom.textContent(o.el) : String(value)).trim()) return;
       const v = o.vis;
       if (v.l > r.left + 0.5 || v.r < r.right - 0.5 || v.b < r.bottom - 0.5 || r.bottom - 3 > floor.y) return;
-      if (near(r.left, r.top, r.right, r.bottom).some(c => !related(o, c) && c.z > o.z && c.l < r.right && c.r > r.left && c.t < r.bottom && c.b > r.top)) return;
+      if (cuts.some(c => !related(o, c) && c.z > o.z && c.l < r.right && c.r > r.left && c.t < r.bottom && c.b > r.top)) return;
       const side = o.dir === 'rtl' ? 'L' : 'R';                  // the end away from where the text starts
       add(o, o, { id: `${o.id}:top:in${side}`, kind: 'pill', weight: 1.3, x1: r.left + 4, x2: r.right - 4, y: r.bottom - 3,
         scale: s, pill: { l: r.left, t: r.top, r: r.right, b: r.bottom }, wallSide: side }, side === 'R' ? r.right - h / 2 : r.left + h / 2, r.top + h / 2);
@@ -447,7 +417,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     for (const b of scan.blocks) {
       if (!b.vis) continue;
       const { r, lines } = b.vis, s = Math.min(S, b.scale), rtl = b.dir === 'rtl';
-      if (b.heading && (b.nav ? 1.4 : 2.2) > least) {
+      if (b.heading) {
         // Just above the highest ink of its first line (accents, ascenders, an icon), so not even the
         // lowest pixels of a companion standing there (FEET, and the rounding of where it is drawn and
         // of the glyphs' measure) touch a letter. Nobody sits there (sit: false): legs hanging over the
@@ -458,12 +428,11 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         if (span) add(b, b.owner, { id: `${b.id}:h`, kind: 'edge', weight: b.nav ? 1.4 : 2.2, x1: span.a, x2: span.b, y, scale: b.scale, room: span.room, sit: false, inside: true },
           Math.min(q.r - 2, (span.a + span.b) / 2), (q.t + q.b) / 2);
       }
-      const weight = b.heading ? 1.4 : 1;
-      if (!b.ends || weight <= least) continue;
+      if (!b.ends) continue;
       // (Only among the lines that show: a long text has thousands, and those further away change nothing.)
       const { clip } = b.vis, shows = q => q.b > clip.t && q.t < clip.b + LEGS * s, shown = lines.filter(shows);
       lines.forEach((q, k) => {
-        if (weight <= least || !shows(q) || (b.runs.cut && k === lines.length - 1)) return;   // (cut: its last line goes on)
+        if (!shows(q) || (b.runs.cut && k === lines.length - 1)) return;   // (cut: its last line goes on)
         // A seat right after the last word, not the line's whole empty rest: the companion sits at
         // that end (at), so it never floats far from the text. As long as the widest one needs, so
         // the room above is measured just there.
@@ -474,7 +443,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         const span = free(b, x1, x2, y, s, LEGS * s, c => c.item === b.index || b.anc.has(c.item), others);
         if (!span || (rtl ? span.b < end - 0.5 : span.a > end + 0.5)) return;   // something right after the word (a badge): no seat
         // (inside: a wide companion keeps its whole body off the last word, not just its middle)
-        add(b, b.owner, { id: `${b.id}:t${k}`, kind: 'text', weight, x1: span.a, x2: span.b, y, scale: b.scale, room: span.room,
+        add(b, b.owner, { id: `${b.id}:t${k}`, kind: 'text', weight: b.heading ? 1.4 : 1, x1: span.a, x2: span.b, y, scale: b.scale, room: span.room,
           inside: true, at: rtl ? 'x2' : 'x1' }, rtl ? q.l + 2 : q.r - 2, (q.t + q.b) / 2);
       });
     }
@@ -483,7 +452,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
       return el !== b.el && dom.contains(b.el, el);
     }
 
-    if (surfaces.length > maxSurfaces) trim();
+    if (surfaces.length > maxSurfaces) surfaces.sort((p, q) => q.weight - p.weight).length = maxSurfaces;
     if (riders) {
       const occupied = new Set(riders()), present = new Set(surfaces.map(s => s.id));
       // An occupied spot with something on top of it (a dialog and its backdrop, a dialog's panel, a
@@ -539,9 +508,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     // a chair or a party, to leave again.)
     for (const { x, y } of busy) if (y > floor.y - 2 * TALL_BODY * S) floor.rest = without(floor.rest, x - STEP, x + STEP);
     // While a modal dialog is open the page under it is dimmed and out of use: no flying around over it.
-    const { width, height, dpr } = view;
-    const renderDpr = Math.min(dpr, 8192 / Math.max(width, height), Math.sqrt(16000000 / (width * height)));
-    return { viewport: { width, height, dpr, renderDpr }, surfaces, occluders, floor, busy, air: !scan.modal && !scan.truncated };
+    return { viewport: { width: view.width, height: view.height, dpr: view.dpr }, surfaces, occluders, floor, busy, air: !scan.modal };
 
     // The bottom of what is visible, above the phone's safe area and the keyboard, and inside the
     // side safe areas; a fixed bar along the bottom is the floor itself. The floor lies over the page,
@@ -557,7 +524,6 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         if (v.r - v.l >= 0.7 * width) y = Math.min(y, v.t);
       }
       const floor = { x1: view.l + inset.left, x2: view.r - inset.right, y, weight: FLOOR_WEIGHT };
-      overlay?.layout(view, inset, under.corner, t, floor);
       floor.rest = clearOf(floor);
       return floor;
     }
@@ -565,6 +531,8 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
 
   // A block's lines (measure()), from the cache while its content, fonts and size stay the same.
   function linesOf(b, r) {
+    const cached = !b.lines && !b.nav && lineCache.get(b.el);
+    if (cached && cached.content === content) { b.lines = cached.lines; b.measured = cached.measured; b.ink = cached.ink; }
     if (!b.lines || Math.abs(b.measured.w - r.width) > 0.5 || Math.abs(b.measured.h - r.height) > 0.5) measure(b, r);
   }
 
@@ -576,26 +544,21 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   // resize, or another floor or scale).
   let clear = null;
   function clearOf(floor) {
-    if (scan.truncated) return [];
-    const key = `${scans}|${env.S}|${floor.x1}|${floor.x2}|${floor.y}`;
-    const same = clear?.key === key;
-    if (same && !changedItems.size) return clear.pieces;
+    const key = `${scans}|${content}|${env.S}|${floor.x1}|${floor.x2}|${floor.y}`;
+    if (clear?.key === key) return clear.pieces;
     const top = floor.y - TALL_BODY * env.S;
-    // Protect new content at once. Space it vacates is free at the next discovery.
-    let pieces = same ? clear.pieces : [[floor.x1, floor.x2]];
+    let pieces = [[floor.x1, floor.x2]];
     const cut = q => { if (q.r > q.l && (!q.fixed || (q.b > top && q.t < floor.y))) pieces = without(pieces, q.l, q.r); };
-    for (const item of same ? changedItems : scan.items) {
+    for (const item of scan.items) {
       const text = !!item.runs;
       if ((!text && !CONTENT.has(item.type)) || !dom.isConnected(item.el)) continue;
-      const fixed = item.layer > 0, r = same || fixed || text ? dom.getBoundingClientRect(item.el) : item.rect;
+      const fixed = item.layer > 0, r = fixed || text ? dom.getBoundingClientRect(item.el) : item.rect;
       if (r.width < 1 && r.height < 1) continue;
-      // A fractional hit test can reach the control from the adjacent CSS pixel.
-      const pad = item.type === 'control' || item.type === 'search' ? 1 : 0;
-      if (!text) { cut({ l: r.left - pad, t: r.top, r: r.right + pad, b: r.bottom, fixed }); continue; }
+      if (!text) { cut({ l: r.left, t: r.top, r: r.right, b: r.bottom, fixed }); continue; }
       linesOf(item, r);
       for (const q of item.lines) cut({ l: q.l + r.left, t: q.t + r.top, r: q.r + r.left, b: q.b + r.top, fixed });
     }
-    changedItems.clear(); clear = { key, pieces };
+    clear = { key, pieces };
     return pieces;
   }
 
@@ -615,6 +578,8 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     // Where the ink of a heading's first line starts, for the spot on top of it (ink.js).
     const top = b.heading && lines.length ? ink.lineTop(b.el, b.runs, lines[0]) : null;
     b.ink = top == null ? null : top - r.top;
+    // (After a change of the page, what is measured before the next discovery is only for until then.)
+    if (!b.nav && content === scannedContent) lineCache.set(b.el, { lines: b.lines, measured: b.measured, ink: b.ink, content });
   }
 
   // Whether a control matters to one on this spot ({ id, kind }): where the page's author wants one, and inside a search
@@ -629,7 +594,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     // event) only with the next frame, but the page has moved all the same.
     if (win.scrollX !== seenX || win.scrollY !== seenY) { seenX = win.scrollX; seenY = win.scrollY; stale = true; scrollEpoch++; lastScroll = t; }
     if (cache && !stale && t - cacheAt < SAME_FRAME) return cache;
-    if (!events || !scan || (dirty && !subscribers.size)) rescan();
+    if (!scan || (dirty && !subscribers.size)) rescan();
     if (riders) {
       // A retained element can return from beyond the discovery band in a single scroll. Discover
       // it now, before deciding its old spot is gone; don't wait for the throttled rediscovery.
@@ -646,29 +611,24 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   }
 
   const world = {
-    snapshot, asked, suspend,
-    quiet: () => !stale && !dirty && now() - lastScroll > 150,
-    moved,
-    layout(hidden) {
-      stopCorners();
-      if (hidden && corners && !overlay.opener.disabled) corners.observe(root, watch);
-      layout();
-    },
+    snapshot, asked,
     subscribe(changed) {
       if (destroyed || typeof changed !== 'function') return () => {};
-      if (!events) { scan = cache = null; reuse = false; dirty = true; watchPage(); }
       subscribers.add(changed);
       under.back();                                            // (after a pause)
       schedule();
-      return () => { if (subscribers.delete(changed) && !subscribers.size) suspend(); };
+      return () => { subscribers.delete(changed); };
     },
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      suspend();
+      win.clearTimeout(timer); timer = null;
+      mutations.disconnect(); resizes.disconnect(); nearby.disconnect();
+      events.abort();
       if (probe) { probe.remove(); excluded.delete(probe); probe = null; }
-      subscribers.clear();
-      tracked.clear();
+      subscribers.clear(); watchedRoots.clear(); byElement.clear();
+      tracked.clear(); covered.clear(); changes = [];
+      scan = null; cache = null;
     },
     // The color behind a point of the page (runtime/README.md, colorAt): the background of what is
     // topmost there (never the companions' own overlay), else of what holds it, down to the page's.
@@ -689,7 +649,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     // first, without waiting for the next discovery: the element can be new.)
     startIds(el) {
       catchUp();
-      if (!events || !scan || dirty) rescan();
+      if (!scan || dirty) rescan();
       const id = idOf(el);
       chosen.add(id);
       return scan.blocks.some(b => b.el === el && b.heading) ? [id + ':h', id + ':top'] : [id + ':top', id + ':h'];
@@ -744,64 +704,4 @@ function hostOf(el, dom) {
   let n = el;
   for (let host, up = 0; up < 100 && (host = dom.host(dom.getRootNode(n))); up++) n = host;   // (no page has as many inside each other)
   return n;
-}
-
-// On a crowded page look only in the cells a body could touch. Cuts are clipped to the screen.
-// Build the grid on the first question: a page of small pictures often has none.
-export function cutsNear(cuts, { width, height }) {
-  if (cuts.length < 48) return () => cuts;
-  const dx = Math.max(100, width / 16), dy = Math.max(100, height / 16);
-  function cells(l, t, r, b, take) {
-    for (let y = Math.max(0, Math.floor(t / dy)); y <= Math.min(16, b / dy); y++)
-      for (let x = Math.max(0, Math.floor(l / dx)); x <= Math.min(16, r / dx); x++) take(y * 17 + x);
-  }
-  let grid;
-  return (l, t, r, b) => {
-    if (!grid) {
-      grid = [];
-      for (const q of cuts) cells(q.l, q.t, q.r, q.b, i => (grid[i] ??= []).push(q));
-    }
-    const found = new Set();
-    cells(l, t, r, b, i => { for (const q of grid[i] || []) found.add(q); });
-    return [...found];
-  };
-}
-
-// The part of [x1, x2] where a small body standing at y covers nothing, and how much room there is
-// above it (`room`, so the engine only lets companions that fit stand there). Things that move with
-// the surface (the same scroll box) trim either end; things that move on their own (fixed bars,
-// other scroll boxes, the screen's edges) only trim the far end, so what a companion stands on never
-// slides under it: when they reach its start, the surface is left out instead. Against those, and
-// the top of the screen, even a tall companion must fit, so riding upwards it drops off in time.
-export function freeSpan(near, clip, floor, item, x1, x2, y, s, legs, skip, ownLines = []) {
-  const low = y - MIN_BODY * s, tall = y - TALL_BODY * s, bottom = y + legs;
-  if (x2 - x1 < 18 * s || !clip || tall < clip.t || y > clip.b || y > floor.y) return null;
-  // Inside a card, a button or an image, a companion stays inside it: its head doesn't poke out of the top.
-  const frame = item.frame?.vis ? item.frame.now.top : -Infinity;
-  if (low < frame) return null;
-  let pieces = [[x1, x2]];
-  const moving = [], above = [];
-  const across = q => q.r > x1 && q.l < x2;
-  const inBand = (q, top) => q.b > top && q.t < bottom && across(q);
-  const sort = (q, still) => {
-    if (still ? inBand(q, low) : inBand(q, tall)) { if (still) pieces = without(pieces, q.l, q.r); else moving.push(q); }
-    else if (q.b <= y + 1 && q.b > y - ROOM_CAP * s && across(q)) above.push(q);
-  };
-  for (const q of ownLines) sort(q, true);
-  for (const c of near(x1, y - ROOM_CAP * s, x2, Math.max(bottom, y + 1))) if (!skip(c)) sort(c, c.ctx === item.ctx);
-  let best = null;
-  for (const p of pieces) if (!best || p[1] - p[0] > best[1] - best[0]) best = p;
-  if (!best) return null;
-  let [a, b] = best;
-  if (a < clip.l) return null;
-  b = Math.min(b, clip.r);
-  for (const c of moving) {
-    if (c.r <= a || c.l >= b) continue;
-    if (c.l <= a) return null;
-    b = c.l;
-  }
-  if (b - a < 18 * s) return null;
-  let room = Math.min(y - clip.t, y - frame, ROOM_CAP * s);
-  for (const q of above) if (q.r > a && q.l < b) room = Math.min(room, y - q.b);
-  return { a, b, room: Math.floor(room) };
 }

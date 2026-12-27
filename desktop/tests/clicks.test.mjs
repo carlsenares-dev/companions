@@ -129,7 +129,7 @@ test('everything an earlier version can have saved is read as it always was, and
   };
   const { s, sent, who } = page(values);
   assert.deepEqual(who(), ['bit', 'chrome', MINE]);
-  assert.deepEqual([s.saved(), s.overFullScreen(), s.extraSharp(), Object.keys(PLACES).filter(s.placeOn)], [{ size: 4.5, alive: false, reducedMotion: false }, false, true, ['taskbar', 'apps']]);
+  assert.deepEqual([s.saved(), s.overFullScreen(), s.extraSharp(), Object.keys(PLACES).filter(s.placeOn)], [{ size: 4.5, alive: false }, false, true, ['taskbar', 'apps']]);
   assert.deepEqual(s.apps().map(a => [a.app, a.on, a.web, a.page]), [['com.example.Mail', false, null, false], ['com.example.web', true, 'browser', false], ['com.example.chat', true, 'page', true]]);
   for (const [key, value] of Object.entries(values)) assert.equal(s.get(key, 'nothing'), key === 'onScreen' ? 'nothing' : value, key);
   await settle();

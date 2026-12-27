@@ -73,12 +73,7 @@ const events = new Channel();
 events.onmessage = event => (onEvent ? onEvent(event) : waiting.push(event));
 const config = await invoke('settings_attach', { events });
 const debug = config.debug ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-const report = error => {
-  if (!debug) return console.error(error);
-  const code = error?.code;
-  const message = code === 'write-failed' || code === 'list-not-saved' ? code : 'Settings command failed';
-  return debug({ kind: 'error', source: 'settings', message });
-};
+const report = error => (debug ? debug({ kind: 'error', source: 'settings', message: error?.code === 'write-failed' ? 'write-failed' : 'Settings command failed' }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 
@@ -470,4 +465,4 @@ async function alive() {
   setTimeout(alive, 1000);
 }
 alive();
-debug?.({ kind: 'started', companions: config.cast.length, designs: Object.keys(designs).length });
+debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });

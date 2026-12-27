@@ -6,13 +6,12 @@ import { keepsStill } from '../engine/activity.js';
 import { can, ownTravel } from '../engine/catalog.js';
 import { clockNow } from '../engine/clock.js';
 import { freeBeside } from '../engine/apart.js';
-import { bodyAt, cast, fits, marginOn, restOnScreen, pulse, spotPoint, spotScale } from '../engine/companion.js';
+import { arrive, bodyAt, cast, fits, marginOn, restOnScreen, pulse, snapShape, spotPoint, spotScale } from '../engine/companion.js';
 import { clamp, env } from '../engine/core.js';
 import { duelOn } from '../engine/duel.js';
 import * as fx from '../engine/particles.js';
 import { WAYS, travelTo } from '../engine/travel.js';
 import { busyIn, discoverLedges, visibleOn } from '../engine/world.js';
-import { waitForFile } from '../runtime/later.js';
 
 // ---------- a point of the page ----------
 // place: { on, x, rest }: `on` an element or a selector, `x` how far from its left edge, in CSS pixels. A place that can't
@@ -45,44 +44,27 @@ function spotAt(page, me, { el, x, rest }) {
 
 // Onto the page at that point from its first frame on, without a puff, a hop or a trip; or not at all. True once it is drawn
 // there. `newest()`: whether nothing newer was asked of it while this loaded.
-export async function putAt(page, id, place, newest, order = {}) {
+export async function putAt(page, id, place, newest) {
   const { runtime } = page, there = wanted(place);
   if (!newest()) return false;                               // (also when they were stopped while this part loaded)
   await runtime.ready([id]);
   const me = runtime.inspect.all[id];
   if (!me || !newest() || cast.includes(me)) return false;
-  const entered = spotAt(page, me, there);
-  if (!entered || !runtime.commands.enter(id, { spot: entered })) return false;
-  // A paused page may change completely before the next frame. Withdraw the entry before it
-  // can be drawn elsewhere, and confirm only a successful frame at the requested spot.
-  return new Promise((resolve, reject) => {
-    function done(ok, error) {
-      for (const off of offs) off();
-      delete order.cancel;
-      if (!ok && cast.includes(me)) runtime.commands.remove(id);
-      if (error) reject(error); else resolve(ok);
-    }
-    function check(drawn) {
-      try {
-        const spot = newest() && !page.canvas?.hidden && isShown(there.el) && spotAt(page, me, there);
-        if (!spot) return done(false);
-        const point = spotPoint(me, spot);
-        if (!point || me.anchor !== entered || spot.ledge.id !== entered.ledge.id || !cast.includes(me)
-          || !me.alpha || me.riding || Math.abs(me.x - point.x) > 0.5 || Math.abs(me.y - point.y) > 0.5) return done(false);
-        if (drawn) done(true);
-      } catch (e) { done(false, e); }
-    }
-    order.cancel = () => done(false);
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
+  const spot = spotAt(page, me, there);
+  if (!spot || !runtime.commands.enter(id, { side: 'top' })) return false;
+  arrive(me, spot); snapShape(me);
+  runtime.commands.run(me, async () => {});
+  return new Promise(resolve => {
+    const done = () => { for (const off of offs) off(); resolve(cast.includes(me)); };
+    const offs = ['drawn', 'destroy'].map(name => runtime.on(name, done));
   });
 }
 
 // There by one of its ways to travel, as a Show me. True once it has arrived.
-export async function goTo(page, id, way, request) {
-  const signal = way === 'snowman' ? page.builds.signal : page.signal;
-  const { place, ...options } = request, { runtime } = page, there = wanted(place);
-  if (way === 'snowman') return twoBuild(page, signal, id, there, options);
-  if (!await waitForFile(runtime.ready([id]).then(() => true), signal)) return false;
+export async function goTo(page, id, way, { place, ...options }) {
+  const { runtime } = page, there = wanted(place);
+  if (way === 'snowman') return twoBuild(page, id, there, options);
+  await runtime.ready([id]);
   const me = runtime.inspect.all[id];
   if (!me) return false;
   if (!Object.hasOwn(WAYS, way) && !ownTravel(me.design).includes(way)) throw new Error(`"${way}" isn't one of its ways to travel: only those go to a place.`);
@@ -99,25 +81,20 @@ export async function goTo(page, id, way, request) {
 // ---------- a snowman ----------
 // Two who are here build one at that very point, with the engine's own way of doing it and a little snow that comes for it (engine/weather/scene.js, a file of its own: only a page
 // that asks loads it). True once it stands there, whole; false when it doesn't come to that, or the file can't be had: nobody is taken away from the visitor's hand, a nap or a duel for it.
-const loadScene = signal => waitForFile(import('../engine/weather/scene.js').catch(() => null), signal), SIZES = ['big', 'small', 'tiny'];
-async function twoBuild(page, signal, id, place, { with: friend, size = null, heap, after = null, foot }) {
+const loadScene = () => import('../engine/weather/scene.js').catch(() => null), SIZES = ['big', 'small', 'tiny'];
+async function twoBuild(page, id, place, { with: friend, size = null, heap, after = null, foot }) {
   if (size !== null && !SIZES.includes(size)) throw new Error(`size is one of ${SIZES.join(', ')}.`);
   if (after !== null && !(Number.isFinite(after) && after >= 0)) throw new Error('after is a number of milliseconds, 0 or more.');
-  const mark = foot && wanted(foot, 'foot'), { runtime, builds } = page, isHidden = () => page.motion === 'hidden';
+  const mark = foot && wanted(foot, 'foot'), { runtime } = page, isHidden = () => page.motion === 'hidden';
   // (They can be stopped, and others started, while something is waited for. And in Hidden no frame comes in which it could go on or sink: what isn't done, or goes already, is over at once.)
-  let isDone = false, scene = null;
-  const offs = [runtime.on('destroy', () => { builds.stop(); scene?.ends(); }), page.on('change', () => { if (isHidden() && (!isDone || scene.leaving)) scene?.ends(); })];
-  const over = () => { if (builds.scene === scene) builds.scene = null; for (const off of offs) off(); };
+  let isOn = true, isDone = false, scene = null;
+  const offs = [runtime.on('destroy', () => { isOn = false; scene?.ends(); }), page.on('change', () => { if (isHidden() && (!isDone || scene.leaving)) scene?.ends(); })];
+  const over = () => { for (const off of offs) off(); };
   try {
-    const part = await loadScene(signal), old = builds.scene, goesOn = () => part && !signal.aborted && !isHidden();
+    const part = await loadScene(), old = part?.standing(), goesOn = () => part && isOn && !isHidden();
     // (One that goes already is waited for. Is it only snow, and the next hill lies there from the start, it goes at once: nobody sees that.)
-    if (goesOn() && old?.leaving) {
-      if (heap?.lies && !old.now().men.length) old.ends();
-      else await waitForFile(old.gone, signal, 0);            // sinking waits for resume
-    }
+    if (goesOn() && old?.leaving) { if (heap?.lies && !old.now().men.length) old.ends(); else await old.gone; }
     if (goesOn()) scene = begins(page, part, [id, friend], place, mark, { size, heap, after });
-    if (scene && signal.aborted) scene.ends();
-    else if (scene) builds.scene = scene;
   } finally { if (scene) scene.gone.then(over); else over(); }
   scene?.built.then(is => { isDone = is; });
   return scene?.built ?? false;
@@ -140,12 +117,12 @@ const boxOf = el => Element.prototype.getBoundingClientRect.call(el);
 const isShown = el => el.isConnected && (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
 const canCome = me => me?.alpha > 0 && !me.held && !me.sleeping && !me.atHome && !me.riding && !me.evil && !duelOn()?.fighters.includes(me);
 // The one that stands there, or is being built, goes: true once there is none. With none there it brings what the next one needs. (One that belongs to others, started since, isn't this page's to take away.)
-export async function snowman(page, one = page.builds.stop()) {
-  if (!one) return !!await loadScene(page.signal);
-  if (page.motion === 'moving') one.takeAway(); else one.ends();
-  if (!one.isOnStage()) page.runtime.commands.redraw();   // the last picture can stay up through a pause
-  await one.gone;
-  return true;
+export async function snowman(page) {
+  let isOn = true;
+  const off = page.runtime.on('destroy', () => { isOn = false; }), part = await loadScene(), one = isOn ? part?.standing() : null;
+  off();
+  if (page.motion === 'moving') await one?.takeAway(); else one?.ends();
+  return !!part;
 }
 
 // ---------- a party ----------
@@ -218,6 +195,6 @@ function begin({ runtime, emit }, { ms, beat }) {
   const cut = () => { dancing.clear(); end(); };
   const offs = [runtime.on('frame', frame), runtime.on('destroy', cut), runtime.on('change', () => { if (!moving()) cut(); })];
   current = mine;
-  if (moving() && cast.length) runtime.commands.bringTogether().then(code => { dance = code?.dance ?? null; if (!dance) end(); }); else cut();
+  if (moving()) runtime.commands.bringTogether().then(code => { dance = code?.dance ?? null; if (!dance) end(); }); else cut();
   return over;
 }

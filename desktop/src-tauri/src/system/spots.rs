@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{AppWindow, Hold, On, Rect, Snapshot, Spot, SpotKind};
 
@@ -415,146 +415,42 @@ fn spread<T: Copy>(items: &[T], n: usize) -> Vec<T> {
 /// Our own settings window is among a snapshot's windows but is never looked into: its top is its
 /// only place, and it isn't an app in the list of where companions go.
 pub fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool) -> Vec<&AppWindow> {
-    let (front, windows) = ranked(snapshot, allowed);
-    windows.into_iter().take(front.saturating_add(back)).map(|(w, _)| w).collect()
-}
-
-/// Count of foreground windows followed by the list with each background window's visible area.
-fn ranked(snapshot: &Snapshot, allowed: impl Fn(&AppWindow) -> bool) -> (usize, Vec<(&AppWindow, i64)>) {
     let own = std::process::id();
-    let mut windows = Vec::new();
-    let mut front = 0;
-    for w in snapshot.windows.iter().filter(|w| w.pid != own && allowed(w)) {
-        if Some(w.id) == snapshot.foreground {
-            windows.insert(front, (w, 0));
-            front += 1;
-        } else {
-            let area = on_screens(w, snapshot);
-            if area > 0 {
-                windows.push((w, area));
-            }
-        }
-    }
-    windows[front..].sort_by(|a, b| b.1.cmp(&a.1));
-    (front, windows)
-}
-
-fn on_screens(w: &AppWindow, snapshot: &Snapshot) -> i64 {
-    if snapshot.monitors.is_empty() {
-        return shown_area(w, &snapshot.windows);
-    }
-    snapshot.monitors.iter().filter_map(|m| w.bounds.intersect(&m.bounds))
-        .map(|bounds| sample(bounds, w, &snapshot.windows)).sum()
-}
-
-/// Keep one background slot for the least recently read visible window.
-/// Hold it for a controls interval so rotation doesn't start a walk every pass.
-#[derive(Default)]
-pub struct Background {
-    held: Option<(u64, Instant)>,
-    // An unreachable window gets its turn too, even if it never records a read.
-    turns: HashMap<u64, Instant>,
-}
-
-impl Background {
-    pub fn retain(&mut self, alive: &std::collections::HashSet<u64>) {
-        self.turns.retain(|id, _| alive.contains(id));
-    }
-
-    pub fn rotating(&self, id: u64) -> bool {
-        self.held.is_some_and(|(w, _)| w == id)
-    }
-
-    pub fn select<'a>(&mut self, snapshot: &'a Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool,
-        looked: impl Fn(u64) -> Option<Instant>, now: Instant, every: Duration) -> Vec<(&'a AppWindow, i64)> {
-        let (front, mut all) = ranked(snapshot, allowed);
-        let n = front.saturating_add(back);
-        if back > 0 && all.len() > n {
-            let tail = &mut all[n - 1..];
-            let held = self.held.filter(|(_, t)| now.duration_since(*t) < every)
-                .and_then(|(id, _)| tail.iter().position(|(w, _)| w.id == id));
-            let k = held.unwrap_or_else(|| {
-                let k = (0..tail.len()).min_by_key(|&i| {
-                    let id = tail[i].0.id;
-                    looked(id).max(self.turns.get(&id).copied())
-                }).unwrap();
-                self.held = Some((tail[k].0.id, now));
-                self.turns.insert(tail[k].0.id, now);
-                k
-            });
-            tail.swap(0, k);
-            all.truncate(n);
-        } else {
-            self.held = None;
-            self.turns.clear();
-        }
-        all
-    }
-}
-
-/// An old read cannot invite new landings. Rotating away from a window
-/// alone does not dislodge someone still standing on its line.
-pub fn expire(places: &mut Vec<Spot>, checked: Option<Instant>, now: Instant, every: Duration, control: &AppsControl) {
-    if !places.is_empty() && checked.is_none_or(|t| now.duration_since(t) > every * 2) {
-        let state = control.state();
-        places.retain_mut(|s| {
-            s.hold = Hold::Leaving;
-            super::covered::sat_on(s, &state.bodies).next().is_some()
-        });
-    }
+    let allowed = |w: &AppWindow| w.pid != own && allowed(w);
+    let mut out: Vec<&AppWindow> = snapshot.windows.iter().filter(|w| Some(w.id) == snapshot.foreground && allowed(w)).collect();
+    let mut rest: Vec<(&AppWindow, i64)> = snapshot
+        .windows
+        .iter()
+        .filter(|w| Some(w.id) != snapshot.foreground && allowed(w))
+        .map(|w| (w, shown_area(w, &snapshot.windows)))
+        .filter(|(_, a)| *a > 0)
+        .collect();
+    rest.sort_by(|a, b| b.1.cmp(&a.1));
+    out.extend(rest.into_iter().take(back).map(|(w, _)| w));
+    out
 }
 
 /// Whether about a third of a window shows, or more: on the Mac the edges in windows behind the one in
 /// front are looked for only then.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn shows_a_third(w: &AppWindow, area: i64) -> bool {
-    area * 3 >= w.bounds.width() as i64 * w.bounds.height() as i64
+pub fn shows_a_third(w: &AppWindow, windows: &[AppWindow]) -> bool {
+    shown_area(w, windows) * 3 >= w.bounds.width() as i64 * w.bounds.height() as i64
 }
 
 /// Roughly how much of a window shows (a grid of points not under a window in front).
 fn shown_area(w: &AppWindow, windows: &[AppWindow]) -> i64 {
-    sample(w.bounds, w, windows)
-}
-
-fn sample(bounds: Rect, w: &AppWindow, windows: &[AppWindow]) -> i64 {
-    let front: Vec<&Rect> = windows.iter().filter(|o| o.z > w.z && o.bounds.intersect(&bounds).is_some()).map(|o| &o.bounds).collect();
-    let area = bounds.width() as i64 * bounds.height() as i64;
-    if front.is_empty() {
-        return area;
-    }
+    let front: Vec<&Rect> = windows.iter().filter(|o| o.z > w.z).map(|o| &o.bounds).collect();
     let mut shown = 0;
     for i in 0..8 {
         for j in 0..8 {
-            let x = bounds.left + (bounds.width() * (2 * i + 1)) / 16;
-            let y = bounds.top + (bounds.height() * (2 * j + 1)) / 16;
+            let x = w.bounds.left + (w.bounds.width() * (2 * i + 1)) / 16;
+            let y = w.bounds.top + (w.bounds.height() * (2 * j + 1)) / 16;
             if !front.iter().any(|r| x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
                 shown += 1;
             }
         }
     }
-    shown * area / 64
-}
-
-/// One deadline across all documents of a window. A native call already
-/// in progress has its own timeout. Never start another after failure.
-pub fn text_ranges<E>(
-    deadline: Instant,
-    ranges: impl Iterator<Item = i32>,
-    timeout: E,
-    mut read: impl FnMut(i32, &mut Vec<Rect>) -> Result<(), E>,
-) -> Result<Vec<Rect>, E> {
-    let mut out = Vec::new();
-    for k in ranges.take(2000) {
-        if Instant::now() >= deadline {
-            return Err(timeout);
-        }
-        read(k, &mut out)?;
-        if out.len() >= 2000 {
-            out.truncate(2000);
-            break;
-        }
-    }
-    Ok(out)
+    shown * (w.bounds.width() as i64 * w.bounds.height() as i64) / 64
 }
 
 // ---------- how often ----------
@@ -827,10 +723,7 @@ fn without(pieces: &[(f64, f64)], l: f64, r: f64) -> Vec<(f64, f64)> {
 pub fn merge_lines(rects: &[Rect], doc: &Rect) -> Vec<Rect> {
     let mut lines: Vec<Rect> = Vec::new();
     for q in rects {
-        let Some(visible) = q.intersect(doc) else { continue };
-        // Keep the full line height, even for an obstruction at the
-        // document boundary. Clipping cannot create a new baseline.
-        let q = Rect { top: q.top, bottom: q.bottom, ..visible };
+        let Some(q) = q.intersect(doc) else { continue };
         let mid = (q.top + q.bottom) / 2;
         let overlaps = |l: &Rect| (mid >= l.top && mid <= l.bottom) || ((l.top + l.bottom) / 2 >= q.top && (l.top + l.bottom) / 2 <= q.bottom);
         match lines.iter_mut().find(|l| overlaps(l)) {
@@ -851,66 +744,51 @@ pub fn scrolled(old: &[Rect], new: &[Rect]) -> bool {
     same * 2 < new.len().min(old.len())
 }
 
-/// Whether (nearly) every line reaches the same two sides: a terminal reports its rows whole,
+/// Whether (nearly) every line reaches the same right side: a terminal reports its rows whole,
 /// spaces included, so where the text ends can't be told from rectangles.
 pub fn full_rows(lines: &[Rect], doc: &Rect) -> bool {
     if lines.len() < 3 {
         return false;
     }
-    let left = lines.iter().map(|l| l.left).min().unwrap_or(doc.left);
     let right = lines.iter().map(|l| l.right).max().unwrap_or(doc.right);
     let near = (doc.width() / 40).max(4);
-    if left > doc.left + near || right < doc.right - near {
-        return false;
-    }
-    lines.iter().filter(|l| l.left <= left + near && l.right >= right - near).count() * 5 >= lines.len() * 4
+    lines.iter().filter(|l| l.right >= right - near).count() * 5 >= lines.len() * 4
 }
 
-/// Seats beside the ends of lines, where a companion's body covers no other line and its
+/// Seats right after the end of lines, where a companion's body covers no other line and its
 /// head stays inside the document. `s`: desktop units per pixel of a companion at its default
 /// size (the size there follows the line's height). Ids: `d<doc>g<generation>l<line>`.
 pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generation: u32, app: (&str, &str)) -> Vec<Spot> {
     let unit = s / super::DEFAULT_SIZE;
     let mut out = Vec::new();
-    for (i, &q) in lines.iter().enumerate() {
-        if q.top < doc.top || q.bottom > doc.bottom {
-            continue;
-        }
+    for (i, q) in lines.iter().enumerate() {
         let h = q.height() as f64;
         let ls = (h / LINE_PER_SCALE).round().clamp(2.0, 8.0) * unit;
-        // The aligned end is nearer the document margin. Leave the seat at the other end.
-        let at_left = q.left - doc.left > doc.right - q.right;
-        let along = |r: Rect| {
-            if at_left { Rect::new(-r.right, r.top, -r.left, r.bottom) } else { r }
-        };
-        let clip = along(*doc);
-        let end = along(q).right + (3.0 * unit).round() as i32;
-        let x2 = (end + (SEAT * ls).floor() as i32).min(clip.right - 2);
+        let end = q.right + (3.0 * unit).round() as i32;
+        let x2 = (end as f64 + SEAT * ls).min(doc.right as f64 - 2.0) as i32;
         let y = (q.bottom as f64 - h * 0.24).round() as i32;
         if ((x2 - end) as f64) < MIN_SPAN * ls {
             continue;
         }
-        let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| along(*r)).collect();
-        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, &clip) else { continue };
+        let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| *r).collect();
+        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, doc) else { continue };
         if a > end + 1 {
-            continue; // something beside the line's end
+            continue; // something right after the line's end
         }
         let room = room.min(y - doc.top);
         if (room as f64) < MIN_BODY * ls {
             continue;
         }
-        let (x1, x2) = if at_left { (-b, -a) } else { (a, b) };
         out.push(Spot {
             id: format!("d{doc_index}g{generation}l{i}"),
             on: On::Desktop, // the finder sets what it is on
             kind: SpotKind::Line,
-            x1,
-            x2,
+            x1: a,
+            x2: b,
             y,
             room: Some(room),
             bar: None,
             line: Some(q.height()),
-            at_left,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -981,8 +859,6 @@ pub enum Role {
 pub struct Part {
     pub role: Role,
     pub rect: Rect,
-    /// The visible top and bottom respectively are cuts through the element.
-    pub clipped: [bool; 2],
     /// Its parent's index.
     pub parent: Option<usize>,
     /// Not on screen (scrolled or folded away).
@@ -1049,8 +925,7 @@ pub fn window_spots(parts: &[Part], window: &Rect, m: Measure, app: (&str, &str)
     let mut spots = if find.fields { field_spots(&tree, window, m, app) } else { Vec::new() };
     if find.edges {
         let fields = spots.len();
-        let (edges, _) = edge_spots(&tree, window, m, app);
-        for e in edges {
+        for e in edge_spots(&tree, window, m, app) {
             if !spots[..fields].iter().any(|f| same_line(f, &e)) {
                 spots.push(e);
             }
@@ -1381,7 +1256,7 @@ fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec
     let cuts: Vec<usize> = (0..parts.len()).filter(|&k| tree.covers(k) && parts[k].seen()).collect();
     let mut spots = Vec::new();
     for (i, e) in parts.iter().enumerate() {
-        if !is_field(e, m) || e.hidden || e.clipped[0] || e.password || e.rect.width() < m.px(100.0) {
+        if !is_field(e, m) || e.hidden || e.password || e.rect.width() < m.px(100.0) {
             continue;
         }
         // A field drawn inside a box of its own (a browser's address bar): the box's top.
@@ -1505,7 +1380,7 @@ fn visible_box(parts: &[Part], i: usize, m: Measure) -> Rect {
     let (above, below) = (e.rect.top - p.rect.top, p.rect.bottom - e.rect.bottom);
     let beside = (e.rect.left - p.rect.left).min(p.rect.right - e.rect.right);
     let around = above.min(below) > 0 && (beside > 0 || above.max(below) <= m.px(4.0));
-    if container && wraps && (around || !e.page) && !p.clipped[0] {
+    if container && wraps && (around || !e.page) {
         return p.rect;
     }
     // Buttons and icons beside it in its row, no taller than it: a box around them all only
@@ -1514,7 +1389,7 @@ fn visible_box(parts: &[Part], i: usize, m: Measure) -> Rect {
     let row: Vec<Rect> = parts
         .iter()
         .enumerate()
-        .filter(|(k, q)| *k != i && q.shown() && !q.clipped[0] && q.parent == Some(holder) && matches!(q.role, Role::Button | Role::Image))
+        .filter(|(k, q)| *k != i && q.shown() && q.parent == Some(holder) && matches!(q.role, Role::Button | Role::Image))
         .map(|(_, q)| q.rect)
         .filter(|q| (r.top..=r.bottom).contains(&((q.top + q.bottom) / 2)) && q.height() <= r.height() * 3 / 2)
         .collect();
@@ -1596,44 +1471,18 @@ const ITEMS_PER_LIST: usize = 2;
 /// pixels.
 const LONG: f64 = 80.0;
 
-// All these rectangles already cross the same strip above the edge. For
-// each parent, overlapping vertical intervals bridge every gap between
-// their horizontal projections. One cut per connected row suffices.
-fn rows(near: &mut [(Option<usize>, Rect)], cuts: &mut Vec<Rect>) {
-    near.sort_unstable_by_key(|(p, r)| (*p, r.top));
-    let mut previous = None;
-    for &(p, r) in near.iter() {
-        if previous == Some(p) {
-            let last = cuts.last_mut().unwrap();
-            if r.top < last.bottom {
-                *last = around(last, &r);
-                continue;
-            }
-        }
-        previous = Some(p);
-        cuts.push(r);
-    }
-}
-
-const EDGE_VISITS: usize = 1_000_000;
-
 /// Every other free top edge in a window: any picture, page, button, box, bar or row whose top
 /// is a line long enough for a companion (`MIN_SPAN`), where a companion standing on it covers
 /// nothing (`free`: no content, no other box, not the title bar) and has room above. One general
 /// rule by kind, size and position, never per app. Stand only where legs over the edge would
 /// cover what is right under it. A few per window: `choose` keeps the heaviest.
-/// Returns the spots and the number of parts scanned for obstructions.
-fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec<Spot>, usize) {
+fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<Spot> {
     let parts = tree.parts;
     let s = m.s();
     // Each with the list it is a row of.
     let mut found: Vec<(Option<usize>, Spot)> = Vec::new();
-    let mut visits = 0;
     for (i, e) in parts.iter().enumerate() {
         let Some(top) = tree.top(i) else { continue };
-        if e.clipped[0] || (e.clipped[1] && matches!(e.role, Role::Track | Role::Line)) {
-            continue;
-        }
         let y = e.line(m);
         let r = Rect { top: y, ..e.rect };
         if !e.shown() || y <= window.top || y >= window.bottom || (top != Top::Track && e.role != Role::Line && r.height() < m.px(16.0)) || (r.width() as f64) < MIN_SPAN * s {
@@ -1669,10 +1518,6 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
         // Things to keep free right above it (where its body would be), with what holds them.
         let low = y - (MIN_BODY * s).ceil() as i32;
         let mut near: Vec<(Option<usize>, Rect)> = Vec::new();
-        if visits + parts.len() > EDGE_VISITS {
-            break;
-        }
-        visits += parts.len();
         for (k, q) in parts.iter().enumerate() {
             let q_rect = q.rect;
             if k == i || !q.seen() || q_rect.top >= y || q_rect.right <= r.left || q_rect.left >= r.right || q_rect.contains(&r) || tree.related(i, k) {
@@ -1680,9 +1525,6 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
             }
             if tree.covers(k) && q_rect.bottom > low {
                 near.push((parent(parts, k), q_rect));
-                if !tree.holds[k] || !matches!(q.role, Role::Container | Role::Bar) {
-                    continue;
-                }
             }
             // (A page's box that isn't drawn is none.)
             if q.page && !tree.covers(k) && tree.drawn[k].is_none() {
@@ -1702,7 +1544,14 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
         // Two of them side by side in one holder (a label and its control) are a row of the layout:
         // what lies between them belongs to that row (often a box the app draws without reporting
         // it), so it is kept free too.
-        rows(&mut near, &mut cuts);
+        for (n, (pa, ra)) in near.iter().enumerate() {
+            for (pb, rb) in &near[n + 1..] {
+                let (left, right) = if ra.left <= rb.left { (ra, rb) } else { (rb, ra) };
+                if pa == pb && left.right < right.left && ra.top < rb.bottom && rb.top < ra.bottom {
+                    cuts.push(Rect::new(left.right, ra.top.max(rb.top), right.left, ra.bottom.min(rb.bottom)));
+                }
+            }
+        }
         let inset = inset(e, m);
         cuts.extend(over(&e.covered.top, y));
         let Some((a, b, room)) = free(r.left + inset, r.right - inset, y, s, 0.0, m.cap(), &cuts, window) else { continue };
@@ -1737,7 +1586,7 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
             out.push(e);
         }
     }
-    (out, visits)
+    out
 }
 
 /// What a place's length does to its weight: 0.75 for a short one up to 1.25 from `LONG` on.
@@ -1818,10 +1667,10 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
             }
         };
         // What a page draws has a bottom too: a person sees that line as well as the top one.
-        if e.page && !e.clipped[1] && !matches!(e.role, Role::Track | Role::Line | Role::Document) {
+        if e.page && !matches!(e.role, Role::Track | Role::Line | Role::Document) {
             line(foot_id(e), rect.bottom, &e.covered.bottom, if only_bottom { weight } else { weight * BOTTOM });
         }
-        if !only_bottom && !e.clipped[0] && !(e.clipped[1] && matches!(e.role, Role::Track | Role::Line)) {
+        if !only_bottom {
             line(id, rect.top, &e.covered.top, weight);
         }
     }
@@ -1874,12 +1723,8 @@ fn guesses(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), mut taken:
         }
         let (from, to) = ((e.rect.left + inset).max(window.left), (e.rect.right - inset).min(window.right));
         let weight = kind * by_length(to - from, m.s());
-        if !e.clipped[0] {
-            lines.push((weight, near_id(e, Side::Top), from, to, e.rect.top, &e.covered.top));
-        }
-        if !e.clipped[1] {
-            lines.push((weight, near_id(e, Side::Bottom), from, to, e.rect.bottom, &e.covered.bottom));
-        }
+        lines.push((weight, near_id(e, Side::Top), from, to, e.rect.top, &e.covered.top));
+        lines.push((weight, near_id(e, Side::Bottom), from, to, e.rect.bottom, &e.covered.bottom));
     }
     lines.sort_by(|p, q| q.0.total_cmp(&p.0));
     let mut out = Vec::new();
@@ -1917,7 +1762,6 @@ fn edge(id: String, x1: i32, x2: i32, y: i32, room: i32, stand_only: bool, weigh
         room: Some(room),
         bar: None,
         line: None,
-        at_left: false,
         stand_only,
         by_hand: false,
         hold: Hold::No,
@@ -1942,7 +1786,6 @@ mod tests {
             room: None,
             bar: None,
             line: None,
-            at_left: false,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -2073,17 +1916,6 @@ mod tests {
     }
 
     #[test]
-    fn cropped_lines_are_obstructions_without_new_baselines() {
-        let doc = Rect::new(0, 100, 800, 600);
-        for h in [20, 50] {
-            let rects = [Rect::new(20, 110-h, 200, 110), Rect::new(20, 590, 200, 590+h)];
-            let lines = merge_lines(&rects, &doc);
-            assert_eq!(lines, rects);
-            assert!(line_seats(&lines, &doc, S, 0, 0, ("a", "A")).is_empty());
-        }
-    }
-
-    #[test]
     fn lines_merge_by_overlap_and_a_scroll_is_told_from_typing() {
         let doc = Rect::new(0, 0, 800, 600);
         let rects = [Rect::new(10, 10, 100, 30), Rect::new(110, 12, 300, 30), Rect::new(10, 40, 200, 60)];
@@ -2098,9 +1930,6 @@ mod tests {
         // A terminal's rows are all as wide as the window.
         let rows: Vec<Rect> = (0..10).map(|k| Rect::new(10, k * 19, 790, k * 19 + 19)).collect();
         assert!(full_rows(&rows, &doc) && !full_rows(&typed, &doc));
-        let short_right: Vec<Rect> = rows.iter().map(|r| Rect::new(600, r.top, r.right, r.bottom)).collect();
-        let short_left: Vec<Rect> = short_right.iter().map(|r| Rect::new(800 - r.right, r.top, 800 - r.left, r.bottom)).collect();
-        assert!(!full_rows(&short_right, &doc) && !full_rows(&short_left, &doc));
     }
 
     #[test]
@@ -2118,25 +1947,6 @@ mod tests {
         let s = seats.iter().find(|s| s.id == "d0g3l1").unwrap();
         assert_eq!((s.kind, s.line, s.app.as_str()), (SpotKind::Line, Some(19), "n.exe"));
         assert!(s.room.unwrap() >= (MIN_BODY * 3.0) as i32);
-
-        let mirrored = lines.map(|r| Rect::new(800 - r.right, r.top, 800 - r.left, r.bottom));
-        assert!(!full_rows(&lines, &doc));
-        assert!(!full_rows(&mirrored, &doc));
-        let left = line_seats(&mirrored, &doc, 5.0, 0, 3, ("n.exe", "N"));
-        assert_eq!(left.len(), seats.len());
-        for (rtl, ltr) in left.iter().zip(&seats) {
-            assert_eq!((&rtl.id, rtl.x1, rtl.x2, rtl.y, rtl.room, rtl.at_left),
-                (&ltr.id, 800 - ltr.x2, 800 - ltr.x1, ltr.y, ltr.room, true));
-        }
-    }
-
-    #[test]
-    fn lines_with_different_alignment_can_have_seats_in_the_same_document() {
-        let doc = Rect::new(100, 100, 900, 600);
-        let lines = [Rect::new(120, 200, 400, 220), Rect::new(700, 260, 880, 280)];
-        let seats = line_seats(&lines, &doc, 5.0, 0, 0, ("app", "App"));
-        let places: Vec<_> = seats.iter().map(|s| (s.x1, s.x2, s.at_left)).collect();
-        assert_eq!(places, [(403, 547, false), (553, 697, true)]);
     }
 
     // ---------- boxes and edges inside a window ----------
@@ -2158,7 +1968,6 @@ mod tests {
                 text: false,
                 id: i as u64,
                 page: false,
-                clipped: [false; 2],
                 covered: Covered::default(),
             })
             .collect()
@@ -2171,26 +1980,6 @@ mod tests {
 
     fn spots_of(parts: &[Part]) -> Vec<Spot> {
         window_spots(parts, &WINDOW, AT_5, ("app.exe", "App"), ALL)
-    }
-
-    #[test]
-    fn a_thousand_labels_across_a_thousand_edges_take_one_cut_per_row() {
-        let mut labels: Vec<_> = (0..1000).map(|x| (Some(0), Rect::new(x, 280, x+1, 295))).collect();
-        let mut cuts = Vec::new();
-        rows(&mut labels, &mut cuts);
-        assert_eq!(cuts, [Rect::new(0, 280, 1000, 295)]);
-        let mut parts = vec![(Role::Image, None, [0, 300, 1000, 500]); 1000];
-        parts.extend((0..1000).map(|x| (Role::Label, None, [x, 280, x+1, 295])));
-        let scan = |items: &[Part]| {
-            let tree = Tree::new(items, Rect::new(0, 0, 1000, 32), AT_5);
-            edge_spots(&tree, &WINDOW, AT_5, ("a", "A"))
-        };
-        let (spots, visits) = scan(&window(&parts));
-        assert!(spots.is_empty());
-        assert_eq!(visits, EDGE_VISITS);
-        // A separate window gets its own allowance.
-        let (spots, visits) = scan(&window(&parts[..1]));
-        assert_eq!((spots.len(), visits), (1, 1));
     }
 
     /// The free place on the line of this element, else its first one by hand.
@@ -2398,7 +2187,7 @@ mod tests {
         // A box whose top is 40 px above anything it holds: no line there.
         assert!(by_id(&spots, "edge4").is_none());
         // Kept within MAX_EDGES per window by `choose`, like every other edge.
-        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, clipped: [false, false], covered: Covered::default() })
+        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, covered: Covered::default() })
             .chain((0..9).map(|k| Part {
                 role: Image,
                 rect: Rect::new(10 + 110 * k, 300, 110 + 110 * k, 400),
@@ -2409,7 +2198,6 @@ mod tests {
                 text: false,
                 id: k as u64 + 1,
                 page: false,
-                clipped: [false; 2],
                 covered: Covered::default(),
             }))
             .collect();
@@ -2418,60 +2206,8 @@ mod tests {
         assert_eq!(choose(found, &SpotRules::default()).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
     }
 
-    #[test]
-    fn a_stalled_text_provider_costs_one_timeout_and_the_next_gets_its_turn() {
-        let mut calls = 0;
-        for stalls in [true, false] {
-            let result = text_ranges(Instant::now() + Duration::from_secs(1), 0..60, (), |_, _| {
-                calls += 1;
-                if stalls { Err(()) } else { Ok(()) }
-            });
-            assert_eq!(result.is_err(), stalls);
-            assert_eq!(calls, if stalls { 1 } else { 61 });
-        }
-        assert!(text_ranges(Instant::now(), 0..60, (), |_, _| unreachable!()).is_err());
-    }
-
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
         AppWindow { id, pid: id as u32, owner: "a.exe".into(), class: "A".into(), bounds, z, in_parts: None }
-    }
-
-    #[test]
-    fn a_small_window_gets_a_turn_without_increasing_the_number_of_walks() {
-        let bounds = Rect::new(0, 0, 1000, 800);
-        let monitor = super::super::Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] };
-        let mut windows: Vec<_> = (0..5).map(|i| win(10000 + i as u64, 1, Rect::new(0, i*100, 800, i*100+80))).collect();
-        windows.push(win(10005, 1, Rect::new(980, 500, 3000, 700)));
-        for w in &mut windows { w.pid = 0; }
-        let snap = Snapshot { windows, monitors: vec![monitor], ..Snapshot::default() };
-        let mut back = Background::default();
-        let start = Instant::now();
-        let every = MAINS.back_controls;
-        let mut reads = HashMap::new();
-        let control = AppsControl::default();
-        let mut seats = line_seats(&[Rect::new(100, 300, 180, 318)], &bounds, super::super::DEFAULT_SIZE, 0, 0, ("a", "A"));
-        assert!(!seats.is_empty());
-        let mut occupied = seats.clone();
-        let body = Rect::new(200, 260, 240, seats[0].y);
-        for i in 0..=4 {
-            let now = start + every * i / 2;
-            let selected = back.select(&snap, 4, |_| true, |id| reads.get(&id).copied(), now, every);
-            assert_eq!(selected.len(), 4);
-            let (last, area) = *selected.last().unwrap();
-            assert_eq!(last.id, 10003 + (i / 2) as u64);
-            assert_eq!(shows_a_third(last, area), last.id != 10005);
-            // The first window in rotation never answers.
-            for (w, _) in selected.into_iter().filter(|(w, _)| w.id != 10003) { reads.insert(w.id, now); }
-            expire(&mut seats, Some(start), now, MAINS.back_text, &control);
-            assert_eq!(seats.is_empty(), i > 0);
-        }
-        control.set_bodies(vec![body]);
-        expire(&mut occupied, Some(start), start + every, MAINS.back_text, &control);
-        assert_eq!(occupied[0].hold, Hold::Leaving);
-        // A fresh read after a scroll replaces the occupied line as well.
-        let moved = line_seats(&[Rect::new(100, 200, 180, 218)], &bounds, super::super::DEFAULT_SIZE, 0, 1, ("a", "A"));
-        assert_ne!(occupied[0].id, moved[0].id);
-        assert_eq!(occupied[0].y - moved[0].y, 100);
     }
 
     #[test]
@@ -2496,8 +2232,7 @@ mod tests {
         // Behind another one that leaves three eighths of it, and a quarter.
         let behind = |right: i32| {
             let windows = [win(1, 2, Rect::new(0, 0, right, 800)), win(2, 1, Rect::new(0, 0, 1000, 800))];
-            let enough = |w| shows_a_third(w, shown_area(w, &windows));
-            (enough(&windows[0]), enough(&windows[1]))
+            (shows_a_third(&windows[0], &windows), shows_a_third(&windows[1], &windows))
         };
         assert_eq!((behind(600), behind(700)), ((true, true), (true, false)));
 

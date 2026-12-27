@@ -252,7 +252,6 @@ pub(super) fn parts(els: &[El], unit: f64) -> Vec<Part> {
             text: e.has_text,
             id: e.id,
             page: false,
-            clipped: [false; 2],
             covered: Covered::default(),
         })
         .collect()
