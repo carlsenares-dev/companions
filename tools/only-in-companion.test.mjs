@@ -105,15 +105,20 @@ each('its other skins can still be made, changed and deleted, and what only the 
   for (const [one, its] of Object.entries(extra.skins)) if (one !== ONE) assert.deepEqual(design.skins[one], its);
 });
 
-test('a skin that looks otherwise in the drawing gets no words: the companion is as its drawing gives it', async t => {
-  const w = world('preview'), otherwise = replaceSkin(SKINNED, tinted(PLAIN, 99, ONE)), text = fileOf(SKINNED, otherwise);
+for (const [what, otherwise] of [['the body', drawn(3)], ['a skin with the same id', replaceSkin(SKINNED, tinted(PLAIN, 99, ONE))]]) test(`when ${what} looks otherwise in the drawing, the change gets a companion of its own`, async t => {
+  const w = world('preview'), text = fileOf(SKINNED, otherwise);
   t.after(() => { for (const window of [...w.windows]) window.close(); });
   const window = await w.open();
   await window.host.save(ID, text, 0);
   await settle();
-  const { source, name, from, ...more } = await window.drafts.open(ID), answer = await use(window, drawn(1));
-  assert.deepEqual([more, answer.became, answer.text], [{}, 'kept', undefined]);
-  assert.deepEqual(readKept(w.made().get(ID)).design.skins, designOf(drawn(1)).skins);
+  await window.drafts.open(ID);
+  const answer = await use(window, drawn(1));
+  assert.deepEqual([answer.from, answer.became, w.made().get(ID), sourceIn(w, answer.id)], [ID, 'as-new', text, drawn(1)]);
+  // The same id and the same drawing, with the right design this time.
+  await window.host.save(ID, fileOf(SKINNED, SKINNED), window.made.get(ID).rev);
+  await settle();
+  await window.drafts.open(ID);
+  assert.equal((await use(window, drawn(2))).became, 'kept');
 });
 test('skins and animations that are in the drawing are nothing to say anything about: the companion changes in place', async t => {
   const w = world('preview'), source = moving(glitter(SKINNED, SKINS[0]), WALK, IDLE), window = await w.open();

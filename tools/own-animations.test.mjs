@@ -5,7 +5,7 @@
 import { colored, crossing, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOMENTS, inPlay, inPlayDraft, madeId, moved, sixes, whichPlay } from './lib/play-windows.mjs';
+import { MOMENTS, inPlay, inPlayDraft, isSwitched, madeId, moved, sixes, whichPlay } from './lib/play-windows.mjs';
 import { design } from './live-runtime.mjs';
 import { animationWork, readDraft, readKept, skinWork, writeDraft } from '../engine/made-file.js';
 import { writeAnimation } from '../engine/own-file.js';
@@ -189,17 +189,17 @@ test('the editor never gets the others: one more than has room is kept all the s
 });
 
 // ---------- picked and switched on ----------
-test('"Use it" chooses it for its moment, for each of the six, and the one before stays kept', async () => {
+test('"Use it" chooses it for its moment and the one before stays kept', async () => {
   const at = await begun(), { world, animations, row } = at, first = {}, second = {};
   for (const [i, as] of MOMENTS.entries()) first[as] = await made(at, 1 + i, as);
-  const { idle, dance, ...plays } = first;
-  assert.deepEqual(setIn(world), { plays, does: {} });
+  const picked = all => Object.fromEntries(Object.entries(all).filter(([as]) => !isSwitched(as)));
+  assert.deepEqual(setIn(world), { plays: picked(first), does: { pointer: true } });
   assert.deepEqual(MOMENTS.map(as => [row(first[as]).on, row(first[as]).rests]), MOMENTS.map(as => [true, as === 'fly' ? 'kind' : null]), 'Bit never flies: that one is picked, and rests');
   for (const [i, as] of MOMENTS.entries()) second[as] = await made(at, 11 + i, as);
-  const { idle: other, dance: another, ...others } = second;
-  assert.deepEqual(setIn(world), { plays: others, does: {} });
-  assert.deepEqual([MOMENTS.map(as => row(first[as]).on), MOMENTS.map(as => row(second[as]).on)], [[false, false, false, false, true, true], [true, true, true, true, true, true]], 'those for now and then and the dances are all on');
-  assert.equal(world.files.made.size, 12);
+  assert.deepEqual(setIn(world), { plays: picked(second), does: { pointer: true } });
+  assert.deepEqual(MOMENTS.map(as => row(first[as]).on), MOMENTS.map(isSwitched));
+  assert.ok(MOMENTS.every(as => row(second[as]).on));
+  assert.equal(world.files.made.size, MOMENTS.length * 2);
 });
 
 test('pick: what somebody clicks counts for that moment alone, and null is what the companion does by itself', async () => {

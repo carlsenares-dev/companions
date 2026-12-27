@@ -1,9 +1,19 @@
 // Where the preview keeps a person's own companions, and the drawings they still work on (preview/kept.js): in the
 // browser's storage, for every tab.
 // node --test tools/kept.test.mjs
+import { pretendRuntime } from './lib/pretend-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, MAX_FILE, MOST_MADE, writeDraft } from '../engine/made-file.js';
+import { design } from './live-runtime.mjs';
+import { colored } from './lib/skin-windows.mjs';
+import { moved } from './lib/play-windows.mjs';
+import { put, small, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { animationWork, LIMITS, MAX_FILE, MOST_MADE, skinWork, writeDraft } from '../engine/made-file.js';
+import { writeAnimation, writeSkin } from '../engine/own-file.js';
+import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
+import { createSkins } from '../maker/own-skins.js';
+import { createAnimations } from '../maker/own-animations.js';
 import { emptySource, paint } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
 import { follow } from '../runtime/follow.js';
@@ -37,7 +47,7 @@ function browser({ room = Infinity } = {}) {
     kept.subscribe(change => heard.push(change));
     return { kept, storage, heard, screen };
   }
-  return { tab, values, written, lines, how, room: n => { room = n; } };
+  return { tab, values, written, lines, how, room: (n = size()) => { room = n; } };
 }
 const createHere = () => ({ kept: createKept({ setOnScreen() {} }) });   // (without a storage: a browser's is full long before)
 const all = async ({ kept }) => Object.fromEntries((await kept.list()).files.map(f => [f.id, f.text]));
@@ -164,14 +174,174 @@ test('a full storage: a save takes the place of what was deleted longest ago, an
   await kept.save(id(5), 'x'.repeat(200), 0);
   assert.deepEqual(gone(), [3]);
   // One that comes back needs no room of its own, and takes nobody else's.
-  room([...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0));
+  room();
   assert.equal((await tab().kept.restore(id(3), 6)).text, '3'.repeat(200));
-  // Without room even for the time of it a delete is one all the same, and this page can undo it.
-  const { rev } = (await kept.list()).files.find(file => file.id === id(4)), full = [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
-  room(full + 1);                                              // (the next numbers are a digit longer)
-  const { rev: deletion } = await kept.remove(id(4), rev);
-  assert.match(values.get('made.' + id(4)), /^\d+$/);
-  assert.equal((await kept.restore(id(4), deletion)).text, 'x'.repeat(300));
+});
+
+test('without room for the time of a deletion the file stays as it was, also after a reload', async () => {
+  const { tab, values, room } = browser(), { kept, heard } = tab();
+  const file = await kept.save(id(1), 'one', 0), before = new Map(values);
+  room();
+  await assert.rejects(kept.remove(file.id, file.rev), { code: 'write-failed', now: file });
+  assert.deepEqual(heard, [file]);
+  assert.deepEqual(values, before);
+  assert.deepEqual(await tab().kept.list(), { rev: 1, files: [file] });
+  room(Infinity);
+  const gone = await kept.remove(file.id, file.rev), back = await kept.restore(file.id, gone.rev);
+  assert.equal(gone.rev, 2);
+  const again = await kept.remove(file.id, back.rev);
+  assert.equal((await tab().kept.restore(file.id, again.rev)).text, file.text);
+});
+
+test('a group cannot make room for its last deletion by dropping a draft with another id', async () => {
+  const { tab, values, room } = browser(), { kept } = tab();
+  const file = await kept.save(id(1), 'one', 0), skin = await kept.drafts.save(id(2), draft('Sun'), 0);
+  const gone = await kept.drafts.remove(skin.id, skin.rev, false, true), before = new Map(values);
+  room();
+  await assert.rejects(kept.remove(file.id, file.rev, false, true), { code: 'write-failed', now: file });
+  assert.deepEqual(values, before);
+  assert.equal((await tab().kept.drafts.restore(skin.id, gone.rev)).text, skin.text);
+});
+
+test('a deletion cannot make room for itself by giving up the draft that went with it', async () => {
+  const { tab, values, room } = browser(), { kept } = tab();
+  const file = await kept.save(id(1), 'one', 0), drawing = await kept.drafts.save(file.id, draft('Changes'), 0);
+  const gone = await kept.drafts.remove(file.id, drawing.rev), before = new Map(values);
+  room();
+  await assert.rejects(kept.remove(file.id, file.rev), { code: 'write-failed', now: file });
+  assert.deepEqual(values, before);
+  const next = tab().kept;
+  const back = await next.drafts.restore(file.id, gone.rev);
+  assert.equal(back.text, drawing.text);
+  room();
+  await assert.rejects(next.drafts.remove(file.id, back.rev), { code: 'write-failed', now: back });
+  await next.drafts.remove(file.id, back.rev, true);             // (used: needs no recovery text)
+  assert.match(values.get('draft.' + file.id), /^\d+$/);
+});
+
+// The menu's requests, with room for a shorter entry only.
+async function making(t, host) {
+  const runtime = pretendRuntime(), made = createMade({ runtime, host }), drafts = createDrafts({ host, made });
+  await runtime.addDesign(design('bit'));
+  const here = { runtime, made, drafts, host }, skins = createSkins(here), animations = createAnimations(here);
+  await Promise.all([drafts.ready, skins.ready, animations.ready]);
+  t.after(drafts.stop);
+  return { ...here, skins, animations };
+}
+for (const kind of ['companion', 'skin', 'animation']) for (const unfinished of [false, true]) {
+  test(`full storage: only a second press deletes a${unfinished ? 'n unfinished' : ''} ${kind} for good`, async t => {
+    const { tab, room, values, written } = browser(), { kept } = tab(), here = await making(t, kept);
+    const one = id(1), at = kind === 'companion' ? one : id(2), skin = n => ({ for: 'bit', skin: colored(n, one) }), animation = n => ({ for: 'bit', ...moved(n, one) });
+    if (!unfinished) {
+      if (kind === 'companion') await put(here, small(), { id: one });
+      else await kept.save(one, kind === 'skin' ? writeSkin(skin(1)) : writeAnimation(animation(1)), 0);
+    }
+    const source = kind === 'companion' ? RED : kind === 'skin' ? skinWork(skin(2)) : animationWork(animation(2));
+    const file = await kept.drafts.save(at, writeDraft({ name: 'Change', source }), 0);
+    const action = unfinished ? 'discard' : 'remove', press = () => kind === 'companion' ? here.drafts[action](one) : here[kind + 's'][action]('bit', one);
+    const before = new Map(values);
+    room();
+    written.length = 0;
+    const answer = await press();
+    assert.ok(answer.refused);
+    assert.deepEqual(values, before);
+    assert.deepEqual(await answer.forGood(), { id: one, permanent: true });
+    assert.deepEqual(written, ['draft.' + at, ...(unfinished ? [] : ['made.' + one])]);
+    for (const entry of values.values()) assert.match(entry, /^\d+$/);
+    const next = tab().kept;
+    for (const store of [next, next.drafts]) {
+      assert.deepEqual((await store.list()).files, []);
+      assert.deepEqual((await store.deleted()).all, []);
+    }
+    await assert.rejects(kept.drafts.save(at, file.text, file.rev), { code: 'changed' });
+  });
+}
+
+test('full storage: deleting a drawing for good includes just the unfinished skins confirmed with it', async t => {
+  const { tab, room, values } = browser(), { kept } = tab({ asleep: true }), here = await making(t, kept);
+  const source = small(), one = id(1), skin = n => writeDraft({ source: skinWork({ for: one, skin: tinted(source, n, id(2)) }) });
+  await put(here, source, { id: one });
+  const edit = await kept.drafts.save(id(3), skin(1), 0);
+  room();
+  const before = new Map(values), answer = await here.drafts.remove(one);
+  assert.ok(answer.refused);
+  assert.deepEqual(values, before);
+  await tab().kept.drafts.save(edit.id, skin(2), edit.rev);
+  const changed = new Map(values);
+  assert.equal((await answer.forGood()).refused.code, 'changed');
+  assert.deepEqual(values, changed);
+  assert.deepEqual(await (await here.drafts.remove(one)).forGood(), { id: one, permanent: true });
+  for (const entry of values.values()) assert.match(entry, /^\d+$/);
+});
+
+test('full storage: a file without a page can go for good only as it was when asked', async t => {
+  const { tab, room, values } = browser(), { kept } = tab({ asleep: true }), { made } = await making(t, kept);
+  const file = n => writeSkin({ for: 'ghost', skin: colored(n, id(1)) });
+  const first = await kept.save(id(1), file(1), 0);
+  room();
+  const ask = () => made.removeFile(made.otherFiles()[0]), answer = await ask();
+  assert.ok(answer.refused);
+  await tab().kept.save(first.id, file(2), first.rev);
+  assert.equal((await answer.forGood()).refused.code, 'changed');
+  assert.equal((await kept.list()).files[0].text, file(2));
+  assert.deepEqual(await (await ask()).forGood(), { id: first.id, permanent: true });
+  assert.match(values.get('made.' + first.id), /^\d+$/);
+});
+
+test('a change in another tab stops the permanent deletion before even the draft goes', async t => {
+  const { tab, values, room } = browser(), { kept } = tab({ asleep: true }), here = await making(t, kept);
+  const one = id(1), skin = n => ({ for: 'bit', skin: colored(n, one) });
+  const file = await kept.save(one, writeSkin(skin(1)), 0);
+  const edit = await kept.drafts.save(id(2), writeDraft({ source: skinWork(skin(2)) }), 0);
+  room();
+  const refused = await here.skins.remove('bit', one);
+  const other = tab().kept;
+  await other.save(one, writeSkin(skin(3)), file.rev);
+  const before = new Map(values);
+  assert.equal((await refused.forGood()).refused.code, 'changed');
+  assert.deepEqual(values, before);
+  const again = await here.skins.remove('bit', one);
+  await other.drafts.save(edit.id, writeDraft({ source: skinWork(skin(4)) }), edit.rev);
+  const changed = new Map(values);
+  assert.equal((await again.forGood()).refused.code, 'changed');
+  assert.deepEqual(values, changed);
+});
+
+test('a companion without a draft: even a second press leaves it alone when every write is refused', async t => {
+  const { tab, values, how, room } = browser(), here = await making(t, tab().kept);
+  await put(here, small(), { id: id(1) });
+  const before = new Map(values);
+  room();
+  how.blocked = true;
+  const answer = await here.drafts.remove(id(1));
+  assert.equal((await answer.forGood()).refused.code, 'not-deleted');
+  assert.deepEqual(values, before);
+  how.blocked = false;
+  assert.ok((await (await here.drafts.remove(id(1))).forGood()).permanent);
+  assert.match(values.get('made.' + id(1)), /^\d+$/);
+});
+
+test('room for the time of one deletion only: a skin cannot spend its own draft on Undo', async t => {
+  const { tab, values, room } = browser(), { kept } = tab(), here = await making(t, kept);
+  const one = id(1), skin = n => ({ for: 'bit', skin: colored(n, one) });
+  await kept.save(one, writeSkin(skin(1)), 0);
+  const edit = await kept.drafts.save(id(2), writeDraft({ source: skinWork(skin(2)) }), 0);
+  room([...values].reduce((n, [name, text]) => n + name.length + text.length, 0) + 15);
+  const answer = await here.skins.remove('bit', one);
+  assert.ok(answer.refused);
+  assert.equal((await tab().kept.drafts.list()).files[0].text, edit.text);
+  assert.ok((await answer.forGood()).permanent);
+});
+
+test('a skin in a drawing can go for good when there is no room for its copy', async t => {
+  const { tab, values, room } = browser(), here = await making(t, tab().kept);
+  await put(here, withTinted(small(), [id(2), 22]), { id: id(1) });
+  room();
+  const answer = await here.skins.remove(id(1), id(2));
+  assert.equal(here.skins.list(id(1)).skins.length, 1);
+  assert.ok((await answer.forGood()).permanent);
+  assert.equal(values.size, 1);
+  assert.deepEqual((await making(t, tab().kept)).skins.list(id(1)).skins, []);
 });
 
 test('what changes in the storage in another way is a change with a number of its own', async () => {
