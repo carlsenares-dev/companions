@@ -259,9 +259,6 @@ export async function lookAround(g) {
 
 export async function happyHop(g, hops = 2) {
   const me = g.me, own = ability(me.design.moves?.hop)?.hop, here = { x: me.x, y: me.y };
-  // A spectator can cheer in midair. Its own hop would take it back to this
-  // point even as whoever carries it, or the fall after, takes it elsewhere.
-  if (me.fall || me.carrier?.has()) return;
   for (let k = 0; k < hops; k++) {
     if (own) { await own(() => here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
     await animate(260, g, t => { me.jump = 4 * 2.2 * me.s * t * (1 - t); });
