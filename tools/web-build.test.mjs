@@ -56,6 +56,8 @@ test('the script knows every companion by name and group, in the order of the li
   execFileSync(process.execPath, ['web/build.mjs', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   const text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
+  assert.match(text, /"engine\/world.js":\{[^}]*discoverLedges:/);
+  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas):/);    // no host-only entries in the shared table
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));

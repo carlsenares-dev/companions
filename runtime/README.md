@@ -685,6 +685,8 @@ is drawn goes by the canvas's pixels (`density()` in `engine/core.js`; nothing i
 screen's). It can change at any time: the next frame draws on a canvas of the new size, and nobody moves or stops for that.
 Sizes and places are the same at any `dpr`, but for a size between two whole ones (2.5), which is drawn at the next whole
 one where its squares have no whole pixels.
+An optional `viewport.renderDpr` sets the density of the stage canvas separately. The website uses
+it to limit the backing store of large frames while keeping the screen's `dpr` for sizing and pixel alignment.
 For new moves: a square drawn half a square off (`c * s - s / 2`) ends between two pixels at sizes 3 and 5 when `dpr` is 1, with soft
 edges. Where it isn't rounded anyway, `onPixel(v)` (`engine/core.js`) puts it on a whole one.
 

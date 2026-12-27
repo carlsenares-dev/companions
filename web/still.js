@@ -32,7 +32,7 @@ export function createStill({ on, ride = false }) {
   // A page spot where it fits, shows and keeps clear of the others (the one nearest to `near`, or one
   // chosen as Moving chooses; never inside a search field); else the floor where nothing passes under
   // it; else null.
-  const spotFor = (me, near = null) => chooseSpot(me, { near, filter: l => l !== FLOOR && !l.pill && (near || !l.wallSide) })
+  const spotFor = (me, near = null) => chooseSpot(me, { near, lean: !!near, filter: l => l !== FLOOR && !l.pill && (near || !l.wallSide) })
     || chooseSpot(me, { near, only: 'floor' });
 
   // Whether it can stay where it is: still on its spot, which shows it, has room and isn't floor

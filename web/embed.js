@@ -18,6 +18,7 @@ import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   //
 import { baseOf } from '../engine/travel.js';
 import { duelOn } from '../engine/duel.js';
 import { busyIn } from '../engine/world.js';
+import { count } from '../engine/particles.js';
 import { paintBubble } from '../engine/speech.js';
 import { tick } from '../engine/core.js';
 import { loadApart } from '../engine/load-apart.js';
@@ -142,7 +143,9 @@ function embedWorld(world, { corner, typing }) {
       const x1 = Math.max(s.floor.x1, corner());
       let floor = { ...s.floor, x1, rest: s.floor.rest?.map(([a, b]) => [Math.max(a, x1), b]).filter(([a, b]) => b > a) };
       if (hold) floor = held ??= floor; else held = null;
-      out = { ...s, floor };
+      const { width, height, dpr } = s.viewport;
+      const renderDpr = Math.min(dpr, 8192 / Math.max(width, height), Math.sqrt(16000000 / (width * height)));
+      out = { ...s, floor, viewport: { ...s.viewport, renderDpr } };
       return out;
     },
     // (What goes wrong in a look the page's changes bring is left to the next frame, which looks itself: guardFrames.)
@@ -222,11 +225,14 @@ function install() {
     // control; the page hears of the boxes of all.
     const showRegions = list => { regions = list.map(r => regionOf(r)); overlay.setRegions(list.filter(r => !inTheWay(all[r.id]))); emit('hitRegions', regions); };
     // (Without a good frame nobody knows where they are: the pointer is the page's again.)
-    const frames = guardFrames(frameClock(30), { missed: () => showRegions([]), over: leave });
+    const active = () => showing.size || count() || runtime.inspect.props.size;
+    const quiet = () => motion === 'still' && !active() && pageWorld.quiet() && cast.every(me => (me.idle || !me.alpha) && !me.held);
+    const frames = guardFrames(frameClock(30, quiet), { missed: () => showRegions([]), over: leave });
 
     const overlay = createOverlay({ nonce: options.nonce, button: options.settingsButton !== false,
       nameOf: id => all[id].design.name, onOpen: opener => openSettings(opener) });
     undo.push(() => overlay.destroy());
+    overlay.canvas.addEventListener('contextlost', () => showRegions([]), { signal });
     // Whoever isn't on its way somewhere is asked about, whatever it does there (a nap; in a duel nobody is on its way).
     // One over a control that is known gives its own clicks up, all of them, until the control has gone or it has left: it
     // may not be able to leave (asleep, held by the page, in a duel), or needn't: only something it has on or holds up for a
@@ -344,6 +350,7 @@ function install() {
     // that up no longer: in Hidden it doesn't play any more, else it counts again once it begins.
     const showing = new Set();
     function motionHolds() {
+      if (showing.size) holds.delete('empty');
       holdStill(motion !== 'moving' && !showing.size);
       overlay.setHidden(motion === 'hidden' && !showing.size);
       pauseFor('hidden', motion === 'hidden' && !showing.size);
@@ -372,25 +379,29 @@ function install() {
       if (!overlay.portrait) return;
       const me = cast[0] || Object.values(all)[0];
       if (me) paintPortrait(overlay.portrait, me, { room: 2 });
-      else runtime.ready(faceOf([...ids]), { moves: false }).catch(e => console.error(e));
+      else runtime.ready(faceOf([...ids].filter(id => !chosen.companions.includes(id)))).catch(e => console.error(e));
     };
-    let size = runtime.getOptions().size, hits = [];
+    let size = runtime.getOptions().size, hits = [], painted;
     undo.push(
       shows(() => { if (overlay.portrait) overlay.portrait.width = overlay.portrait.width; paintOpener(); }),   // (set up anew: lost.js)
       runtime.on('click', detail => emit('click', detail)),
       runtime.on('change', change => {
+        if (cast.length && holds.has('empty')) pauseFor('empty', false);
         // The runtime keeps the levels and who's on screen; the size is kept here.
         if (change.type === 'options' && runtime.getOptions().size !== size) { size = runtime.getOptions().size; store.set('size', String(size)); }
         if ((change.type === 'onScreen' && !change.on) || change.type === 'failed') { kept.delete(all[change.id]); still.removed(all[change.id]); }
         emit('change', change);
         if (change.type !== 'options') paintOpener();          // last: a face that can't be drawn keeps nobody from hearing of it
       }),
+      runtime.on('drawn', now => { painted = now; }),
       runtime.on('hitRegions', list => { hits = list; }),
       runtime.on('frame', now => frames.drawn(() => {
+        if (painted !== now || !overlay.canvas.width || !overlay.canvas.height) throw new Error('No picture');
         showRegions(hits);
         for (const me of kept) if (!ours(me)) kept.delete(me);   // something else moved it: the hold is over
         still.frame(now);
         emit('frame', now);
+        if (!cast.length && !active()) pauseFor('empty', true);
       })),
     );
     paintOpener();
@@ -450,7 +461,7 @@ function install() {
     if (motion === 'hidden') for (const me of cast) runtime.commands.run(me, async () => {});   // no opening hop
     if (motion === 'hidden') holds.add('hidden');
     if (document.visibilityState === 'hidden') holds.add('tab');
-    if (!holds.size) runtime.start();
+    if (!holds.size) runtime.start(); else pageWorld.suspend();
 
     return {
       runtime, world: pageWorld, emit, on: api.on, // (the last three for directed.js)

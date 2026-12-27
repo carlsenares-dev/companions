@@ -195,6 +195,6 @@ function begin({ runtime, emit }, { ms, beat }) {
   const cut = () => { dancing.clear(); end(); };
   const offs = [runtime.on('frame', frame), runtime.on('destroy', cut), runtime.on('change', () => { if (!moving()) cut(); })];
   current = mine;
-  if (moving()) runtime.commands.bringTogether().then(code => { dance = code?.dance ?? null; if (!dance) end(); }); else cut();
+  if (moving() && cast.length) runtime.commands.bringTogether().then(code => { dance = code?.dance ?? null; if (!dance) end(); }); else cut();
   return over;
 }

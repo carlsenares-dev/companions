@@ -5,7 +5,7 @@ import { later } from './clock.js';
 import { newWorld } from './edges.js';
 
 let provider = null, current = { surfaces: [], occluders: [] };
-let geometry = new Map();
+let geometry = new Map(), windows;
 // A surface has one handle for as long as anybody holds it (who sits where is compared by it), also when it was gone and
 // comes back. But nothing here holds one: over weeks a screen has any number of windows, and every scroll of a text can
 // give its lines new ids. What is left of those nobody holds any more is swept out now and then.
@@ -25,12 +25,13 @@ function handleOf(kept, id, make) {
 }
 export function initWorld(world) {
   provider = world; handles = createHandles(); unders = createHandles(); stands = [];
-  current = { surfaces: [], occluders: [] }; geometry.clear();
+  current = { surfaces: [], occluders: [] }; geometry.clear(); windows = null;
   refreshWorld();
 }
 export function refreshWorld() {
   if (!provider) return;
   current = provider.snapshot();
+  windows = null;
   // (A handle takes over all of this: `byHand` goes away again, too.)
   geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, ...s, s: s.s ?? s.scale }]));
   newWorld(geometry);
@@ -158,7 +159,14 @@ export const attacksInFront = () => current.attacksInFront !== false;
 let stands = [];
 export const standing = list => { stands = list; };
 const isUnder = (l, g, x) => stands.some(({ me, ledge }) => ledge === l && Math.abs(me.x - x) <= 1 && Math.abs(me.y - g.y) <= 3);
-const zOf = ownerId => windowList().find(w => w.id === ownerId)?.z ?? -Infinity;
+export function windowOf(id) {
+  if (!windows) {
+    windows = new Map();
+    for (const w of windowList()) windows.set(w.id, w);
+  }
+  return windows.get(id);
+}
+const zOf = ownerId => windowOf(ownerId)?.z ?? -Infinity;
 // The floor is behind every window unless the host says what it lies on (a desktop taskbar).
 export const zOfLedge = l => l === FLOOR ? (current.floor?.z ?? -Infinity) : zOf(l.ownerId);
 function coveredAt(x, y, z, wins) {
@@ -204,7 +212,6 @@ export const occludersIn = box => windowList().filter(w => overlaps(w, box));
 // search bar. The crab leans its shoulder on it.
 export function discoverWalls(ledges = discoverLedges(), wins = windowList()) {
   const walls = [];
-  const minH = 9 * env.S;
   // The floor's own ends (a host can narrow the floor: a page keeps a corner free for its button).
   walls.push({ id: 'floor:edgeL', base: FLOOR, wallSide: 'L', geom: () => { const g = FLOOR.geom(); return { ...g, wallX: g.x1 }; } });
   walls.push({ id: 'floor:castle', base: FLOOR, wallSide: 'R', geom: () => { const g = FLOOR.geom(); return { ...g, wallX: g.x2 }; } });
@@ -216,25 +223,28 @@ export function discoverWalls(ledges = discoverLedges(), wins = windowList()) {
       continue;
     }
     if (l.kind !== 'edge' && l.kind !== 'floor') continue;
-    const z = zOfLedge(l);
+    const z = zOfLedge(l), g = l.geom();
+    if (!g) continue;
     for (const w of wins) {
-      if (w.z <= z) continue;
+      if (!rises(w, g, z)) continue;
       for (const side of ['R', 'L']) {
-        const id = `${l.id}|${w.id}:${side}`;
-        const geom = () => {
-          const g = l.geom(), b = windowList().find(x => x.id === w.id);
-          if (!g || !b || b.z <= z) return null;
-          if (!(b.t < g.y - minH && b.b > g.y)) return null;      // it must rise above the surface
-          const room = 12 * env.S;
-          // A wall on the crab's right is the higher window's left side, and the other way round.
-          if (side === 'R') return b.l > g.x1 + room && b.l <= g.x2 ? { x1: g.x1, x2: b.l, y: g.y, wallX: b.l } : null;
-          return b.r < g.x2 - room && b.r >= g.x1 ? { x1: b.r, x2: g.x2, y: g.y, wallX: b.r } : null;
-        };
-        if (geom()) walls.push({ id, base: l, wallSide: side, geom });
+        if (!wall(g, w, side)) continue;
+        const key = w.id;
+        walls.push({ id: `${l.id}|${key}:${side}`, base: l, wallSide: side, geom() {
+          const now = l.geom(), b = windowOf(key);
+          return now && b && rises(b, now, zOfLedge(l)) ? wall(now, b, side) : null;
+        } });
       }
     }
   }
   return walls;
+}
+const rises = (w, g, z) => w.z > z && w.t < g.y - 9 * env.S && w.b > g.y;
+// A wall on the crab's right is the higher window's left side, and the other way round.
+function wall(g, b, side) {
+  const room = 12 * env.S;
+  if (side === 'R') return b.l > g.x1 + room && b.l <= g.x2 ? { x1: g.x1, x2: b.l, y: g.y, wallX: b.l } : null;
+  return b.r < g.x2 - room && b.r >= g.x1 ? { x1: b.r, x2: g.x2, y: g.y, wallX: b.r } : null;
 }
 
 // Where the rounded end of a bar is at height y.

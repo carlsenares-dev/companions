@@ -880,7 +880,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (e === WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
         if (!who && stage && drawing) { props.delete(drawing); who = drawing.owner; }
         if (cast.includes(who)) fail(who, e);
-        else { report(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
+        else { (clock?.onError ?? report)(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
         return false;
       }
     }
@@ -1107,7 +1107,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       .filter(([id]) => id !== me.design.id).flatMap(([, spot]) => [].concat(spot?.surfaceId)));
     const newcomerSpot = me => {
       const reserved = reservedFor(me);
-      return (options.startOn === 'surfaces' && acts.chooseSpot(me, { filter: l => onSurface(l) && !reserved.has(l.id) }))
+      return (options.startOn === 'surfaces' && acts.chooseSpot(me, { lean: false, filter: l => onSurface(l) && !reserved.has(l.id) }))
         || acts.chooseSpot(me, { only: 'floor' });
     };
     // A newcomer's opening spot from options.initialSpots: its surface, or the first of several that the
@@ -1361,10 +1361,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
       env.W = view.width; env.H = view.height; env.dpr = view.dpr ?? null;
       if (dpr !== density) { density = dpr; if (!Number.isInteger(size)) resize(); }
-      const width = Math.round(env.W * dpr), height = Math.round(env.H * dpr);
+      // The stage may have fewer pixels than the screen. Keep the person's size and client coordinates.
+      const pixels = view.renderDpr ?? dpr, width = Math.round(env.W * pixels), height = Math.round(env.H * pixels);
       canvas.style.width = env.W + 'px'; canvas.style.height = env.H + 'px';
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      env.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (canvas.width !== width || canvas.height !== height) {
+        if (width > canvas.width && height < canvas.height) canvas.height = height;
+        canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+      }
+      env.ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
       env.ctx.imageSmoothingEnabled = false;
     }
     function setCompanion(id, settings) {
