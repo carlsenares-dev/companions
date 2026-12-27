@@ -604,7 +604,6 @@ export default function helpers({
     const drawn = () => remember(net);
     drawn();
     const restore = (me, before, cut) => {
-      return;
       if (me.held || me.atHome || me.fall) return;
       const x = cut ? before.x : me.x, feet = cut ? before.feet : me.y - me.jump + me.bob;
       if (Math.hypot(x - me.x, feet - me.y) > 2 || me.anchor?.ledge.kind === 'top') {
