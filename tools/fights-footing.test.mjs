@@ -40,7 +40,7 @@ for (const by of ['y', 'jump']) for (const friendly of [true, false]) {
       world.runtime.on('drawn', () => {
         for (const me of [B, C, E]) {
           const at = me.anchor && spotPoint(me, me.anchor);
-          if (D.ultra.struck.has(me) && me.alpha > .5 && !at) high.add(me);
+          if (D.ultra.struck.has(me) && me.alpha > .5 && (!at || at.y - feet(me) > 20)) high.add(me.design.id);
           if (!me.pose.sit || me.alpha < .5) continue;
           sat.add(me);
           if (!at || at.y - feet(me) > 4 * me.s) faults.push(`${me.design.id} sits in the air`);         // (a hiccup lifts it a little)
@@ -48,7 +48,7 @@ for (const by of ['y', 'jump']) for (const friendly of [true, false]) {
       });
       await world.until(() => D.result && [B, C, E].every(me => me.idle), 35000);
       assert.deepEqual(faults, []);
-      assert.equal(high.size, 3);
+      assert.deepEqual([...high].sort(), [B, C, E].map(me => me.design.id).sort(), 'struck up in the air');
       if (friendly) assert.ok(sat.has(B));
       assert.deepEqual(world.errors.map(String), []);
       for (const me of [B, C, E]) assert.ok(me.anchor && me.alpha === 1 && !me.rot && !me.jump, me.design.id);

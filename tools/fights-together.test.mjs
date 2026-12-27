@@ -228,6 +228,8 @@ for (const [how, cut] of Object.entries(ends)) for (const who of how === 'withou
           const { x, s } = start.get(me);
           Object.assign(me, { moving: true, jump: 120 * k, x: x + 60 * k, s: s * (1 + .25 * k), rot: .15 * k, tint });
         }
+        // (And the one it is aimed at.)
+        for (const me of duelOn()?.fighters ?? []) if (me !== g.me && me !== gF.me) me.jump = 80 * k;
       } };
       await match({ kind: 'B', ledge: 'window', options }, async ({ A, B, F, world, plays, end }) => {
         const size = new Map([A, B, F].map(me => [me, me.s]));

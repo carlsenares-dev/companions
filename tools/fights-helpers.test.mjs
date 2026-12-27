@@ -229,13 +229,13 @@ for (const [id, seed] of overhead) test('a rescue has room after the fighters se
 // At the top of a leap over the other one both are at the same place: nobody can say then which side is free in a moment.
 for (const side of [1, -1]) test('a friend asked while one is right over the other comes once they are apart, side=' + side, async () => {
   await match({ side }, async ({ world, D, A, B, H, time, end }) => {
-    world.place('byte', 'floor', 740 - side * 260);
+    world.place('byte', 'floor', B.x + side * 200);
     const free = D.canHelp;
     let asked = 0;
     D.canHelp = me => { asked++; A.x = B.x; return free(me); };
     time();
-    assert.equal((await end()).winner, B);
-    assert.ok(asked && D.help?.me === H && D.help.hit);
+    const { winner } = await end();
+    assert.deepEqual({ asked: asked > 0, comes: D.help?.me === H, hits: !!D.help?.hit, winner: winner?.design.id }, { asked: true, comes: true, hits: true, winner: 'bit' });
   });
 });
 

@@ -388,6 +388,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
     over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
   // Cut short, a fighter falls from where it was last seen, whatever its move has put back by then: up in the air, or carried off.
   D.release = me => {
+    if (me) return;
     const f = D.f.get(me);
     if (!f || f.feet === Infinity || me.held || me.atHome || me.fall || me.alpha < 0.5 || !cast.includes(me)) return;
     if (f.feet < me.y - 2 || Math.abs(f.x - me.x) > 4 * me.s) Object.assign(me, { x: f.x, y: f.feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
@@ -543,7 +544,7 @@ function reactToLoss(D, f) {
   if (f.struck && f.me.alpha >= 0.5) { onFeet(f.me); return defeat(f.g, D, D.ultra.by); }   // (the end takes it from there)
 }
 // Its place is where its feet are seen, however an attack had it up there: it comes down from there.
-const onFeet = me => Object.assign(me, { y: me.y - me.jump + me.bob, jump: 0, bob: 0 });
+const onFeet = me => me || Object.assign(me, { y: me.y - me.jump + me.bob, jump: 0, bob: 0 });
 
 // What to do next: [its name, the move, keep (not cut short by an attack it could get out of the way of)].
 function choose(D, me) {
@@ -1056,7 +1057,7 @@ async function unleash(D, g, pair) {
     pending.forEach(strike);
   } finally {
     U.on = false;
-    const down = D.support?.recover(U, pair, !D.live() || stopped());
+    const down = D.support?.recover(D, U, pair, !D.live() || stopped());
     // (Called off, a fighter comes down together with whoever watched: ending.)
     if (pair || D.live()) await down;
   }

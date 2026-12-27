@@ -424,15 +424,16 @@ function runner(me, foe, i, n, dir, claim) {
       const start = o.from ?? foe;
       const leave = o.from?.t ?? 2650, down = part(t, leave, leave + 660);
       const back = easeInOut(part(t, leave, Math.max(4460, leave + 730))), flee = easeInOut(part(t, 4360, at));
-      const x = lerp(lerp(start.x, beside(across(dir, impact(n, f)) - dir * 0.115 * env.W), back), o.x, flee);
-      const y = lerp(start.y, floorY(), down * down);
-      if (o.from) Object.assign(foe, { x, y, jump: 0 });
+      const mark = beside(across(dir, impact(n, f)) - dir * 0.115 * env.W);
+      const x = lerp(lerp(start.x, mark, back), o.x, flee);
       // One that has to get past her goes over her head, and is down again where there is room for both.
-      const past = o.from && (o.from.x - me.x) * side < 0 ? clamp(((x - me.x) * side / room + 1.5) / 2.5, 0, 1) : 1;
-      const over = (1 - (2 * past - 1) ** 4) * ((me.shape.bh + me.shape.leg) * 1.3 + 5) * me.s * part(t, leave, leave + 200);
+      const past = o.from && (o.from.x - me.x) * side < 0 ? part((x - me.x) * side / room, -1.5, clamp(Math.min((mark - me.x) * side, (o.x - me.x) * side) / room, 1, 1.6)) : 1;
+      const over = (1 - (2 * past - 1) ** 8) * ((me.shape.bh + me.shape.leg) * 1.3 + 5) * me.s * part(t, leave, leave + 200);
+      const y = lerp(start.y, floorY(), down * down) - over;
+      if (o.from) Object.assign(foe, { x, y, jump: 0 });
       const arms = walk ? 'up' : 'side';
       const pose = { ...foe.pose, sit: false, eyes: walk ? 'wide' : 'closed', armL: arms, armR: arms, stride, legs: walk ? 'walk' : 'stand' };
-      const picture = { x, y, pose, jump: over + (walk ? Math.abs(Math.sin(stride)) * foe.s * (run ? 2 : 1) : wave(t, 1670, 2370) * 2 * foe.s),
+      const picture = { x, y, pose, jump: (walk ? Math.abs(Math.sin(stride)) * foe.s * (run ? 2 : 1) : wave(t, 1670, 2370) * 2 * foe.s),
         rot: dir * (run ? 0.21 : walk ? -0.16 : -0.08), view: run ? 'side' : 'front', face: dir, shape: run ? foe.shapes.side : foe.shapes.normal };
       o.saved = Object.fromEntries(Object.keys(picture).map(k => [k, foe[k]]));
       Object.assign(foe, picture);

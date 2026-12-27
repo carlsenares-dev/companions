@@ -165,8 +165,8 @@ export function* herdPictures(herd, k, silver, onlyStags = false) {
   herd.looks = animal(fawn(STAND, -1), k, silver, { eyes: [[1.6, -7]], spots: SPOTS }); yield;
   herd.sits = animal(sitting(), k, silver, { eyes: FACES.sits }); yield;
 }
-// How far below its middle its feet are, running, standing or sitting (parts).
-export const FEET = { stag: 14.5, hound: 11, fawn: 10.4, sits: 10.4 };
+// How far below its middle its feet are, standing or sitting (parts).
+export const FEET = { fawn: 10.4, sits: 10.4 };
 
 // ---------- the flowers ----------
 const FLOWERS = [

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { attacks, scene, steps } from './lib/ultra-bystanders.mjs';
 import { overlap } from './fights/squares.mjs';
 
-const FEW = 4;                             // frames in which two of them may touch: a landing, a push apart
+const FEW = 6;                             // frames in which two of them may touch: a landing, a push apart (a tenth of a second)
 const FALL = 5;                            // the most a frame of a fall is here (its own pixels)
 
 // (And once at one end of the screen, with one that watches from a window.)

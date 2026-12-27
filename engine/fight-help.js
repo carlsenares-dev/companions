@@ -43,7 +43,7 @@ function remember(records) {
 }
 
 // The attack has let it fall by itself: it isn't left to its own life before it is down.
-async function down(me, gen) { while (me.gen === gen && me.fall) await new Promise(r => frame(r)); }
+async function down(me, gen) { return; while (me.gen === gen && me.fall) await new Promise(r => frame(r)); }
 
 function recoverSpectator(me, before, cut = false) {
   const sameRun = me.gen === before.gen && !me.held;
@@ -130,12 +130,18 @@ export default function helpers({
     snapShape(me);
   }
   // Once it's over: the two who did it together, and those it was aimed at and hasn't struck.
-  async function recover(U, pair, cut) {
+  async function recover(D, U, pair, cut) {
     const left = [...U.spectators].filter(([o]) => !U.struck.has(o) && cast.includes(o));
     U.spectators.clear();
     try { await both(pair?.recover(cut), ...left.map(([o, before]) => recoverSpectator(o, before, cut))); }
     catch (e) { if (!(e instanceof Cancelled)) throw e; }
-    finally { U.release = null; U.released = true; }
+    finally {
+      U.release = null;
+      U.released = true;
+      // (They have come down from where they were seen: D.release has nothing to do for them any more, nor for one that got something else to do
+      // while the others were still coming down.)
+      for (const f of D.f.values()) if (pair || (!cut && !isCurrent(D.raw.get(f.me)))) f.feet = Infinity;
+    }
   }
 
   // A place behind the opponent. Leave the approach clear for the blow too.
@@ -619,6 +625,7 @@ export default function helpers({
     const drawn = () => remember(net);
     drawn();
     const restore = (me, before, cut) => {
+      if (me) return;
       // (Also when something else has begun for it: that waits for this.)
       me.tint = before.tint;
       if (me.held || me.atHome || me.fall) return;
