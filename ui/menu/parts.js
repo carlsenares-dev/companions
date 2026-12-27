@@ -4,6 +4,7 @@
 import { h } from './tree.js';
 import { ICONS } from './icons.js';
 import { t } from '../strings.js';
+import { foundWords } from '../search.js';
 
 const cls = (...names) => names.filter(Boolean).join(' ');
 export const icon = (which, more = '') => h('span', { class: cls('ic', more), 'aria-hidden': 'true', svg: `<svg viewBox="0 0 16 16" focusable="false">${ICONS[which]}</svg>` });
@@ -15,7 +16,7 @@ export const sw = ({ focus, key = focus, on, label, toggle, locked = null, title
   ...lock(locked, title), tabindex, class: cls('sw', on === 'some' ? 'some' : on && 'on', locked && 'locked'), onclick: event => { event.stopPropagation(); if (!locked) toggle(on !== true); } }, h('span'));
 // One of several that can be on at the same time (a check mark), or the one of a few that counts (`one`: a round one). For lists of the
 // same kind of thing; a switch is for the few that matter.
-export const check = ({ focus, key = focus, on, label, toggle, one = false, locked = null }) => h('button', { key, 'data-focus': focus, type: 'button', role: one ? 'radio' : 'checkbox', 'aria-checked': String(!!on), 'aria-label': label,
+export const check = ({ focus, key = focus, on, label, toggle, one = false, locked = null, tabindex = null }) => h('button', { key, 'data-focus': focus, type: 'button', role: one ? 'radio' : 'checkbox', 'aria-checked': String(!!on), 'aria-label': label, tabindex,
   ...lock(locked), class: cls('check', one && 'round', on && 'on', locked && 'locked'), onclick: event => { event.stopPropagation(); if (!locked && !(one && on)) toggle(!on); } }, h('span', {}, on && !one ? icon('check') : null));
 
 // text: a text or a list of an icon and a text. kind: 'primary', 'small', 'new', 'quiet'.
@@ -42,10 +43,21 @@ export function value(does, { focus, label, options, now, pick }) {
 }
 // Three dots with what else can be done with one thing. items: [its name, what it does (byKey), why it can't be done now, if so, and a few
 // words there are to know before it's clicked, if any], null for a line.
-export function more(does, { focus, label, items }) {
+export function more(does, { focus, label, items, button }) {
   const { open, props } = opener(does, focus);
-  if (open) pop(does, focus, label, false, items.map((item, i) => (item === null ? h('hr', { key: `line ${i}` }) : h('button', { type: 'button', key: item[0], role: 'menuitem', tabindex: '-1', ...lock(item[2]), onclick: event => { does.pop(null); if (!item[2]) item[1](event.detail === 0); } }, h('i'), h('b', {}, item[0]), item[3] ? h('small', {}, item[3]) : null))));
+  if (open) pop(does, focus, label, false, items.map((item, i) => {
+    if (!item) return h('hr', { key: `line ${i}` });
+    const [name, press, locked, hint] = item, id = `menu-item-hint-${i}`;
+    return h('button', { type: 'button', key: name, role: 'menuitem', tabindex: '-1', ...lock(locked), ...(hint && { 'aria-label': name, 'aria-describedby': id }),
+      onclick: event => { does.pop(null); if (!locked) press(event.detail === 0); } }, h('i'), h('b', {}, name), hint ? h('small', { id }, hint) : null);
+  }));
+  if (button) return button(props);
   return h('button', { ...props, class: 'dots', 'aria-label': label }, icon('more'));
+}
+// The same file in Yours and on Moves.
+export function saveItem(does, { does: can, noFile = null, canSave = true, isUnfinished, isChanged, goesWithout }) {
+  const hint = noFile || !canSave ? null : [t('made.saveHolds'), (isUnfinished || isChanged || goesWithout) && t('made.saveWithout')].filter(Boolean).join(' ');
+  return [t('made.saveFile'), () => can.save(does.say), noFile, hint];
 }
 
 // ---------- a quiet group ----------
@@ -99,19 +111,22 @@ export const slider = ({ focus, label, steps, value: now, says = String, pick, m
 // A search: whatever is typed goes to find(text), and the cross or Escape empties it. On a page that has one in its head, letters go into
 // it wherever the keyboard's focus is (menu.js). end(): for one that is only there for a while. The cross and Escape do that then, also
 // while it's empty. go(): what Enter does.
-export const search = (does, { value: text, find, end = null, go = null }) => h('label', { class: 'search', key: 'search' }, icon('search'),
-  h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
-    onkeydown: event => {
-      if (event.isComposing) return;
-      if (event.key === 'Enter') go?.();
-      if (event.key !== 'Escape' || !(text || end)) return;
-      event.preventDefault(); event.stopPropagation();
-      if (end) end(); else find('');
-    } }),
-  text || end ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: end ?? (() => { does.goTo('find'); find(''); }) }, icon('away')) : null);
+export function search(does, { value: text, count, find, end = null, go = null }) {
+  does.typing?.show(text, () => foundWords(count));
+  return h('label', { class: 'search', key: 'search' }, icon('search'),
+    h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
+      onkeydown: event => {
+        if (event.isComposing) return;
+        if (event.key === 'Enter') go?.();
+        if (event.key !== 'Escape' || !(text || end)) return;
+        event.preventDefault(); event.stopPropagation();
+        if (end) end(); else find('');
+      } }),
+    text || end ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: end ?? (() => { does.goTo('find'); find(''); }) }, icon('away')) : null);
+}
 
 // In the place of what is searched for when nobody is found: that, and all of them again. everybody: what the page turns to then (does.turn).
-export const nobody = (does, everybody = { query: '' }) => h('div', { class: 'nobody', key: 'nobody' }, h('p', { role: 'status' }, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn(everybody); }, { focus: 'showAll' }));
+export const nobody = (does, everybody = { query: '' }) => h('div', { class: 'nobody', key: 'nobody' }, h('p', {}, t('add.none')), btn(t('showAll'), () => { does.goTo('find'); does.turn(everybody); }, { focus: 'showAll' }));
 
 // Choices beside each other, one stop for the Tab key: the chosen one, else the first. The arrow keys, Home and End move along it
 // (does.along), Enter or Space picks. choices: trees of buttons; isOn: the place of the chosen one, or -1.

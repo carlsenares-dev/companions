@@ -10,6 +10,7 @@ import { language } from '../../engine/i18n.js';
 import { companionName } from '../content.js';
 import { createFocus, scrolls } from '../focus.js';
 import { whenLost } from '../lost.js';
+import { afterTyping, foundWords } from '../search.js';
 import { addStyles } from '../styles.js';
 import { t } from '../strings.js';
 import { readLook } from '../theme.js';
@@ -31,11 +32,13 @@ const parted = name => name.replace(/[^\s\u00AD-]{10,}/gu, word => { const lette
 export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {}, chosen, pick }) {
   const { all } = runtime.inspect, at = { ...START };
   const el = (name, ...inside) => { const node = Object.assign(document.createElement('div'), { className: name }); node.append(...inside); return node; };
-  const tree = el('tree picker companions-drawn'), container = el('companions-menu companions-picker', el('menu', tree));
+  const tree = el('tree picker companions-drawn'), said = el('said'), container = el('companions-menu companions-picker', el('menu', tree), said);
+  said.setAttribute('role', 'status');
   let queued = false, isGone = false;
 
   const focus = createFocus({ root, container, redraw: queue, reveal });
   const does = {
+    typing: afterTyping(text => said.replaceChildren(text)),
     along(event) { along(event); if (event.currentTarget.matches('.kinds')) showKind(); },
     turn(more) { Object.assign(at, more); begin(); },
   };
@@ -62,8 +65,8 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
       onpointerenter: event => { if (event.pointerType !== 'touch') hop(event, me); } },
     h('span', { class: name.includes('\u00AD') ? 'name long' : 'name' }, name), isOn ? icon('check') : null);
   }
-  const bar = (kinds, now) => h('div', { class: 'bar', key: 'bar' }, at.isSearching
-    ? search(does, { value: at.query, find: query => does.turn({ query }), end: () => endSearch(), go: () => tree.querySelector('.tile-pick')?.focus() })
+  const bar = (kinds, now, count) => h('div', { class: 'bar', key: 'bar' }, at.isSearching
+    ? search(does, { value: at.query, count, find: query => does.turn({ query }), end: () => endSearch(), go: () => tree.querySelector('.tile-pick')?.focus() })
     : [btn(icon('search'), openSearch, { focus: 'search', kind: 'find', 'aria-label': t('frame.search'), title: t('frame.search') }), kindsRow(does, kinds, now)]);
 
   function queue() {
@@ -78,7 +81,9 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
     for (const node of [container, themeRoot]) if (node) wear(node, its);
     container.lang = language();
     const on = new Set(chosen()), { kinds, chosen: kind, parts } = shownAmong(all, kindsAmong(all), at);
-    draw(tree, [bar(kinds, kind), h('div', { class: 'body scroll pictures', key: 'body' }, parts.some(({ ids }) => ids.length) ? partsOf(does, parts, kind?.key === 'all', (id, i) => tile(id, i, on.has(id)))
+    const count = parts.reduce((n, { ids }) => n + ids.length, 0);
+    if (!at.isSearching) does.typing.show('', () => foundWords(count));
+    draw(tree, [bar(kinds, kind, count), h('div', { class: 'body scroll pictures', key: 'body' }, count ? partsOf(does, parts, kind?.key === 'all', (id, i) => tile(id, i, on.has(id)))
       : nobody({ goTo() {}, turn: endSearch }, { kind: 'all' }))], { isTypedIn: node => node === now, isInUse: node => node.contains(now) || node.matches(':hover') });
     putBack(); after(); fade();
   }
@@ -118,6 +123,7 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
   function destroy() {
     if (isGone) return;
     isGone = true;
+    does.typing.end();
     calm(container);
     for (const end of off) end();
     sizes.disconnect();

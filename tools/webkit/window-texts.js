@@ -88,7 +88,7 @@ const isMade = () => Object.keys(companions).filter(made.isMade);
 // Companions of these player skins, given at once: [[which, file]]. Gives their ids in this order.
 async function come(...them) {
   const before = isMade(), came = () => isMade().filter(id => !before.includes(id));
-  panel.takeFiles(await Promise.all(them.map(([which, file]) => png(TEST_SKINS[which].draw(), file))));
+  await panel.takeFiles(await Promise.all(them.map(([which, file]) => png(TEST_SKINS[which].draw(), file))));
   await until(() => came().length === them.length, 'their becoming companions');
   return them.map(([, file]) => came().find(id => file.startsWith(companions[id].design.name)));
 }
@@ -406,10 +406,19 @@ const PARTS = {
     }
     for (const way of ['tiles', 'groups']) {
       runtime.setPreference('panel.moves', way);
-      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true })],
+      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true }),
+        ...['hop', 'travel', 'pointer', 'win', 'lose'].map((as, i) => own(10 + i, as, { on: true }))],
         drafts: [own(6, 'idle'), own(7, 'sleep', { locked: true })], missing: [{ id: id(8), name, moment: 'walk', why: 'gone' }, { id: id(9), name, moment: 'sleep', why: 'moment' }] };
       await tour(`somebody’s own animations as ${way}`, each, { more: { unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
-        if (way === 'groups') { await fold('moves:free'); await visit('somebody’s own animations, a group is open', page); }
+        for (const group of ['walk', 'attacks', 'travel', 'free']) {
+          if (way === 'groups') { await fold(`moves:${group}`); await visit(`somebody’s own animations in ${group}`, page); }
+          if (group !== 'travel') await small(`moves:new:${group}`, `a new animation in ${group}`);
+        }
+        runtime.setOptions({ events: { pointer: false } });
+        await drawn();
+        await visit('pointer play off for everyone', page);
+        runtime.setOptions({ events: {} });
+        await drawn();
         for (const n of [2, 6]) await small(`own:more:${id(n)}`, 'what can be done with one of somebody’s own');
         if (way === 'tiles') {
           await go(`own:more:${id(2)}`, pop);
@@ -426,6 +435,7 @@ const PARTS = {
     }
     runtime.setPreference('panel.moves', 'tiles');
     for (const [as, ...reasons] of [['idle', 'redrawn', 'size', 'empty', 'room', 'wrong'], ['walk', 'kind'], ['fly', 'kind']]) for (const rests of reasons) await tour(`one that can’t play: ${rests}`, { animations: [own(1, as, { on: true, rests })] });
+    await tour('a trip for one that floats', { animations: [own(1, 'travel', { on: true, rests: 'kind' })] }, { who: 'jellyfish' });
     // No more than there are, one deleted, and one that takes the room of others.
     await tour('no room for another animation', {}, { more: { noMore: () => ({ code: 'too-many', text: t('made.take.no.too-many-animations') }) } });
     let isGone = false;
@@ -690,7 +700,9 @@ const PARTS = {
   async animation() {
     await openPage('bit');
     await go('tab:moves', () => focusOn('moves:new:free'));
-    await go('moves:new:free', () => one('.ed-begin'));
+    await go('moves:new:free', pop);
+    pop().querySelector('button').click();
+    await until(() => one('.ed-begin'), 'how to begin');
     await visit('an animation, how to begin');
     one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');
@@ -864,7 +876,7 @@ const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.
 const codes = (new URLSearchParams(location.search).get('languages')?.split(',') ?? Object.keys(LANGUAGES)), early = new Map();     // code -> what was found before the Mac was asked
 const isEnglish = ({ kind }) => kind === 'english';
 try {
-  await language('en');                                      // (the announcement when both arrive)
+  await language('en');                                      // (the two together are announced here)
   const own = await come(['gardener', 'Nova.png'], ['soot', 'Zuzu.png']);
   for (const next of codes) { await language(next); await beforeAccess(); early.set(next, [texts.found]); }
   await pressed((() => { const button = one('.access-row button'); button.dataset.focus = 'allow'; return 'allow'; })(), says1('access.asked'));

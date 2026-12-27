@@ -28,7 +28,8 @@ export function makePage(ctx) {
       h('p', { class: 'hint' }, t('made.worksWith')),
       h('p', { class: 'hint' }, t('made.stays'))),
     ctx.files?.length ? h('section', { class: 'card color', 'aria-label': t('looks.yours') },
-      h('h2', {}, t('looks.yours')), ctx.files.map(row => fileRow(row, ctx.say))) : null,
+      h('h2', {}, t('looks.yours')), ctx.files.some(row => row.does?.save) ? h('p', { class: 'hint', id: 'made-files' }, t('made.saveHolds')) : null,
+      ctx.files.map(row => fileRow(row, ctx.say))) : null,
     ...troubles(problemRows(ctx.problems?.() ?? [])),
     h('details', { class: 'card where', open: state.where, ontoggle: e => ctx.setWhere(e.currentTarget.open) },
       h('summary', { 'data-focus': 'made:where' }, icon('down'), h('span', {}, t('made.where'))),
@@ -38,7 +39,7 @@ export function makePage(ctx) {
 }
 
 function fileRow({ kind, name, focus, says, does, gone }, say) {
-  const button = (text, at, run) => h('button', { type: 'button', class: 'btn', 'data-focus': at, onclick: run }, t(text));
+  const button = (text, at, run) => h('button', { type: 'button', class: 'btn', 'data-focus': at, 'aria-describedby': at === focus ? 'made-files' : null, onclick: run }, t(text));
   if (gone) return h('div', { class: 'draft' }, h('p', { class: 'draft-name' }, gone.text), gone.undo && button('undo', gone.undo.focus, gone.undo.does));
   return h('div', { class: 'draft' },
     h('div', { class: 'draft-name' }, h('b', { dir: 'auto' }, name), h('small', {}, t(kind === 'skin' ? 'skin' : 'make.animation'), ' · ', says)),
@@ -61,8 +62,13 @@ const troubles = rows => (rows.length ? [h('section', { class: 'card make', 'dat
 export function answerRow(ctx, a) {
   const { key, file } = a, isPage = a.id && (!a.kind || a.kind === 'companion');
   if (!ctx.asks(a)) {
-    return { key, file, asked: null, text: a.refused?.text ?? ctx.cameTo(a), isBusy: false,
-      buttons: isPage && !a.refused ? [{ focus: `${key}:open`, text: t('made.openPage'), kind: '', does: () => ctx.open(a.id) }] : [] };
+    const buttons = [];
+    if (isPage && !a.refused) buttons.push({ focus: `${key}:open`, text: t('made.openPage'), kind: '', does: () => ctx.open(a.id) });
+    if (a.picture && ctx.coloring?.openPicture) {
+      const focus = `${key}:picture`;
+      buttons.push({ focus, text: t('editor.picture.asPicture'), kind: '', does: () => ctx.coloring.openPicture(a.picture, focus) });
+    }
+    return { key, file, asked: null, text: a.refused?.text ?? ctx.cameTo(a), isBusy: false, buttons };
   }
   const [asked, ...why] = question(a);
   return { key, file, asked, text: why.join(' '), isBusy: !!a.busy, buttons: answers(ctx, a) };

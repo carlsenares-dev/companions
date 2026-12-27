@@ -5,7 +5,7 @@ import { lookFor } from '../../../engine/skins.js';
 import { t } from '../../strings.js';
 import { beginName, isNamed, nameField } from '../naming.js';
 import { page } from '../page.js';
-import { btn, hinted, icon, more } from '../parts.js';
+import { btn, hinted, icon, more, saveItem } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h, kept } from '../tree.js';
 
@@ -46,7 +46,7 @@ function away({ gone: { text, undo }, ...row }, seen) {
   return h('div', { class: 'tile gone', key }, h('span', { class: 'sign', key: 'sign' }, seen.get(key)?.() ?? null), h('span', { class: 'name', key: 'name' }, text), undo ? btn([icon('undo'), t('undo')], undo.does, { focus: undo.focus, kind: 'undo' }) : null);
 }
 function thing(row, seen, ctx) {
-  const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, noFile = null, goesWithout = false, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
+  const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
   const picture = pictureOf(row, does.runtime.inspect);
   seen.set(key, picture);
   // (One that can't be colored, or not with this version of the app, leads to its page.)
@@ -59,7 +59,7 @@ function thing(row, seen, ctx) {
       ...(can.open ? [[t(isUnfinished ? 'made.continue' : 'editor.own.change'), () => can.open(dots), locked]] : []),
       ...(toPage ? [[t('made.openPage'), toPage]] : []),
       ...(can.rename ? [[t('moves.own.rename'), () => beginName(ctx, key, field)]] : []),
-      ...(can.save ? [[t('made.saveFile'), () => can.save(does.say), noFile, (isUnfinished || goesWithout) && !noFile ? t('made.saveWithout') : null]] : []),
+      ...(can.save ? [saveItem(does, row)] : []),
       ...((can.discard || can.remove) && (can.open || toPage || can.save) ? [null] : []),
       ...(can.discard ? [[t(isNew ? 'made.discard' : 'moves.own.dropChanges'), can.discard]] : []),
       ...(can.remove ? [[t('made.delete'), can.remove]] : []),

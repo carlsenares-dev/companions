@@ -118,7 +118,7 @@ test('who can be copied, or have one: those on the screen first, one that has no
   tree = here.at({ name: 'who', kind: 'copy' });
   assert.deepEqual(keys(tree), ['who:dog', 'who:bit', 'who:clawd'], 'opened anew: as it is now, and one of somebody’s own isn’t copied here');
   here.place.turn({ query: 'nobody at all' });
-  assert.deepEqual([keys(here.now()), textOf(every(here.now(), ({ role }) => role === 'status').at(-1))], [[], STRINGS['add.none']]);
+  assert.deepEqual([keys(here.now()), textOf(every(here.now(), props => props.class === 'nobody')[0].children[0])], [[], STRINGS['add.none']]);
   control(here.now(), 'showAll').props.onclick();
   assert.deepEqual([keys(here.now()), here.went.at(-1)], [['who:dog', 'who:bit', 'who:clawd'], ['to', 'find']], 'and one click brings all of them back, as on the other pages with a search');
 });
@@ -166,10 +166,15 @@ test('“Save as a file” says before it’s clicked that what isn’t finished
     here.does.lay = tree => laid.push(tree);
     here.place.pop = `more:${kind}${kind === 'companion' ? '' : ' bit'} ${MINE}`;
     here.now();
-    return every(laid[0], ({ role }) => role === 'menuitem').map(textOf).find(text => text.startsWith(STRINGS['made.saveFile']));
+    const item = every(laid[0], ({ role }) => role === 'menuitem').find(one => textOf(one).startsWith(STRINGS['made.saveFile']));
+    const hint = item.children.find(one => one.tag === 'small');
+    assert.equal(item.props['aria-describedby'], hint?.props.id);
+    return textOf(item);
   };
-  for (const kind of ['companion', 'skin', 'animation']) assert.deepEqual([says(kind, { isUnfinished: true }), says(kind, {})], [STRINGS['made.saveFile'] + STRINGS['made.saveWithout'], STRINGS['made.saveFile']], kind);
-  assert.equal(says('companion', { goesWithout: true }), STRINGS['made.saveFile'] + STRINGS['made.saveWithout'], 'one of its skins');
+  const saved = STRINGS['made.saveFile'] + STRINGS['made.saveHolds'], changed = saved + ' ' + STRINGS['made.saveWithout'];
+  for (const kind of ['companion', 'skin', 'animation']) assert.deepEqual([says(kind, { isUnfinished: true }), says(kind, {})], [changed, saved], kind);
+  assert.equal(says('companion', { goesWithout: true }), changed, 'one of its skins');
+  assert.equal(says('skin', { canSave: false }), STRINGS['made.saveFile'], 'it belongs to the companion');
   for (const more of [{ isUnfinished: true }, { goesWithout: true }]) assert.equal(says('companion', { ...more, noFile: 'From an icon.' }), STRINGS['made.saveFile']);
 });
 

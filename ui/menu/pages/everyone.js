@@ -3,11 +3,13 @@
 import { ACTIONS } from '../../../engine/catalog.js';
 import { env } from '../../../engine/core.js';
 import { language } from '../../../engine/i18n.js';
+import { asChosen } from '../../../engine/settings.js';
 import { WEATHER_OFTEN, WEATHER_PILES } from '../../../engine/weather-options.js';
 import { snowToStop } from '../../../engine/weather/showers.js';
 import { SCREEN_LEVELS, actionName, companionName, levelName } from '../../content.js';
 import { nextSize } from '../../size.js';
 import { t } from '../../strings.js';
+import { allBut } from '../few.js';
 import { hostRows } from '../host-rows.js';
 import { page } from '../page.js';
 import { btn, fold, group, hinted, icon, line, slider, sw, value } from '../parts.js';
@@ -17,7 +19,7 @@ import { HABITS, eventNow, pressedTo, withEvent } from './everyone-events.js';
 export function everyone(place, does) {
   const ids = does.onScreen();
   return page(place, does, { title: t('everyone'), picture: ids.length ? { scene: 'line', cast: ids, pick: true } : null },
-    h('div', { class: 'columns' }, h('div', { key: 'left' }, general(does), does.has.snow ? weather(place, does) : null), h('div', { key: 'right' }, events(does))));
+    h('div', { class: 'columns' }, h('div', { key: 'left' }, general(does, ids), does.has.snow ? weather(place, does) : null), h('div', { key: 'right' }, events(does))));
 }
 
 // ---------- in general ----------
@@ -29,13 +31,14 @@ function sizes() {
 }
 // How often they get together. (Never is only there where a host said so: for a person the switches of the events say that.)
 const TOGETHER = { rarely: () => t('weather.rarely'), sometimes: () => t('weather.sometimes'), normal: () => levelName('normal'), often: () => t('weather.often') };
-function general(does) {
+function general(does, ids) {
   const { size, activity, gatherings } = does.runtime.getOptions(), often = { ...(gatherings === 'never' && { never: () => t('everyone.never') }), ...TOGETHER };
+  const { all } = does.runtime.inspect, own = ids.filter(id => asChosen(all[id]).activity !== null);
   return group(t('general'),
     line(t('size'), slider({ focus: 'size', label: t('size'), steps: sizes(), value: size, says: one => one.toLocaleString(language()), pick: one => does.setAll({ size: one }, t('size'), { pull: 'size' }) })),
     hostRows(does, does.host.settings.size),
-    line(t('moves.activity'), value(does, { focus: 'level', label: t('moves.activity'), now: activity, options: SCREEN_LEVELS.map(key => [key, levelName(key), t(`moves.level.${key}`)]),
-      pick: key => does.setAll({ activity: key }, t('moves.activity')) })),
+    line(named(t('moves.activity'), own.length ? allBut(all, own, ids.length) : null), value(does, { focus: 'level', label: t('moves.activity'), now: activity, options: SCREEN_LEVELS.map(key => [key, levelName(key), t(`moves.level.${key}`)]),
+      pick: key => does.setAll({ activity: key }, t('moves.activity')) }), { key: t('moves.activity') }),
     does.has.together ? line(named(t('everyone.together'), t('everyone.togetherIs')), value(does, { focus: 'together', label: t('everyone.together'), now: gatherings, options: Object.entries(often).map(([key, name]) => [key, name()]),
       pick: key => does.setAll({ gatherings: key }, t('everyone.together')) }), { key: 'together' }) : null);
 }
@@ -90,10 +93,10 @@ function again(place, does, at) {
 
 // ---------- what happens now and then ----------
 const action = id => actionName(ACTIONS.find(one => one.id === id));
-const LABELS = { parties: () => t('everyone.parties'), fights: () => t('everyone.fights'), bugs: () => action('pests'), evil: () => action('fight.evil') };
+const LABELS = { parties: () => t('everyone.parties'), fights: () => t('everyone.fights'), bugs: () => action('pests'), evil: () => action('fight.evil'), pointer: () => action('pointer') };
 function events(does) {
   const { runtime, around } = does, { all } = runtime.inspect, them = does.onScreen().map(id => all[id]).filter(me => !around.onScreen(me).waits);
-  return group(t('everyone.events'), Object.entries(LABELS).map(([event, called]) => {
+  return group(t('everyone.events'), Object.entries(LABELS).filter(([event]) => event !== 'pointer' || does.has.animations).map(([event, called]) => {
     const now = eventNow(event, them, runtime.getOptions().events), label = called(), why = now.why && t(now.why === 'own' ? 'everyone.ownOff' : 'everyone.nobodyCan'), isNow = !!playing(does, event);
     const set = value => runtime.setOptions({ events: withEvent(runtime.getOptions().events, event, value) });
     function toggle() {

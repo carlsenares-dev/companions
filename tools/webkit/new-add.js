@@ -1,4 +1,4 @@
-// new-add: 44 checks, on the preview
+// new-add: 46 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Add companions. Who counts as new or used, the order of the kinds and
 // what the search finds are menu-add.test.mjs in Node; what stands around the page is new-frame.js. Here is what needs a browser: clicks,
 // keys, the focus, what scrolls, and that only the pictures somebody sees are made. Returns a JSON list of { what, saw, ok }.
@@ -101,6 +101,17 @@ await part('to its page and back', async () => {
 });
 
 await part('the search', async () => {
+  const said = me.one('.said[role="status"]'), heard = [], changes = new MutationObserver(records => heard.push(...records.map(() => said.textContent)));
+  changes.observe(said, { childList: true });
+  await me.type('bit');
+  const n = me.tiles().length;
+  await pause(700);
+  me.panel.refresh(); await pause(40); me.panel.refresh(); await pause(700);
+  check('when typing stops the count is heard once, even through redraws', heard, n > 1 && heard.join() === `${n} companions found`);
+  await me.type('qqqq'); await pause(700);
+  me.key('Escape'); await pause(700);
+  changes.disconnect();
+  check('no matches and clearing the search are each heard once', heard, heard.length === 3 && heard[1] === STRINGS['add.none'] && heard[2] === `${me.tiles().length} companions found`);
   me.body().scrollTop = 0;
   me.on('kind:all').focus();
   await me.type('crab');
@@ -116,7 +127,7 @@ await part('the search', async () => {
   check('Back brings back what was searched for, too', [me.on('find').value, me.tiles()], me.on('find').value === 'ferr' && me.tiles()[0] === 'ferris' && me.tiles().length < 10 && me.focus() === 'add:ferris');
   await me.click('clear');
   await me.type('qqqq');
-  check('nobody found: it says so', me.one('.nobody')?.textContent, me.one('.nobody [role="status"]').textContent === STRINGS['add.none'] && !me.tiles().length);
+  check('nobody found: it says so without a second announcement', me.one('.nobody')?.textContent, me.one('.nobody p').textContent === STRINGS['add.none'] && !me.one('.nobody [role="status"]') && !me.tiles().length);
   await me.click('showAll');
   check('and one click shows everybody, with the keyboard in the field', [me.tiles().length, me.focus()], me.tiles().length === me.runtime.getCompanions().length && me.focus() === 'find' && me.kind() === STRINGS.all);
   await me.type('god');

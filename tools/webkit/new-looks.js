@@ -199,6 +199,7 @@ await part('leaving a tab while its editor opens', async () => {
       return new Promise(done => { release = () => done(answer); });
     };
     await me.click(button);
+    if (source === me.animations) await me.click(me.one('.pop button'));
     await until(() => release, 'the editor to be ready');
     source.open = open;
     await me.click(`tab:${tab}`);

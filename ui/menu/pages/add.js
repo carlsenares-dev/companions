@@ -23,6 +23,7 @@ export const shownOf = (place, does) => shownAmong(does.runtime.inspect.all, kin
 
 export function add(place, does) {
   const { all } = does.runtime.inspect, { kinds, chosen, parts } = shownOf(place, does);
+  const count = parts.reduce((n, { ids }) => n + ids.length, 0);
   // (The switch of a part's first one is the Tab key's second stop there.)
   const tile = (id, i, why) => {
     const me = all[id], name = companionName(me.design), { on } = does.around.onScreen(me), says = t(on ? 'takeOff' : 'putOn', { name }), open = () => does.companion(id), tabindex = i ? '-1' : null;
@@ -30,6 +31,6 @@ export function add(place, does) {
       pickOf(me, EVEN.tile, { key: 'pick', 'data-focus': `add:${id}`, tabindex, onclick: open }),
       h('div', { class: 'tile-foot', key: 'foot' }, h('span', { class: 'name', onclick: open }, name, foundBy(why, id)), sw({ focus: `put:${id}`, on, label: `${t('onScreen')}: ${name}`, title: says, tabindex, toggle: next => does.put(id, next) })));
   };
-  return page(place, does, { title: t('frame.add'), kind: 'pictures', right: search(does, { value: place.query, find: query => does.turn({ query }) }), above: kindsRow(does, kinds, chosen) },
-    parts.some(({ ids }) => ids.length) ? partsOf(does, parts, chosen?.key === 'all', tile) : nobody(does, { kind: 'all', query: '' }));
+  return page(place, does, { title: t('frame.add'), kind: 'pictures', right: search(does, { value: place.query, count, find: query => does.turn({ query }) }), above: kindsRow(does, kinds, chosen) },
+    count ? partsOf(does, parts, chosen?.key === 'all', tile) : nobody(does, { kind: 'all', query: '' }));
 }

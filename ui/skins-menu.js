@@ -76,7 +76,6 @@ export function createSkinsMenu(ctx) {
       focusOn(v);
     },
     back(v) { redraw(); focusOn(v, v.from); },
-    // (Without its companion nothing at all is kept, however many colors there are.)
     lost(v, { why, refused }) {
       if (refused?.code === 'gone') return t('made.skin.lost', { name: itsName(v.for), skin: nameOf(v) });
       if (why === 'colors') return t('made.skin.lostColors', { skin: nameOf(v) });
@@ -247,7 +246,7 @@ export function createSkinsMenu(ctx) {
             does: is.locked ? {} : { discard: byKey => discard(one, true, byKey) } };
         }
         return { kind: 'skin', id: is.id, for: whose, name: one.name, isNew, isUnfinished: isNew || !!is.draft, locked: isOff ? t('made.no.newer') : is.locked ? t('made.draft.no.locked') : null,
-          focus: `skin:${isNew ? 'continue' : 'change'}:${keyOf(one)}`, look: isNew ? null : is.id, picture: isNew ? size => drawn(design, is.skin, size) : null,
+          canSave: !isNew && skins.canSave(whose, is.id), focus: `skin:${isNew ? 'continue' : 'change'}:${keyOf(one)}`, look: isNew ? null : is.id, picture: isNew ? size => drawn(design, is.skin, size) : null,
           does: { open: key => open(one, key, { skin: is.id }), ...(!isFixed && { rename: text => rename(one, text) }), ...((isNew || is.draft) && !isFixed && { discard: byKey => discard(one, isNew, byKey) }),
             ...(!isNew && { save: say => save(one, say), ...(!isOff && { remove: byKey => remove(one, byKey) }) }) } };
       }

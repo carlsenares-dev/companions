@@ -5,9 +5,8 @@
 // the settings window shows here at once. A Show me from the settings window plays here when this
 // monitor has the companion (or, for one off screen, on the primary monitor, as a visit).
 // The companions a person made come from the app with their designs, never from the repository's folder;
-// each comes on screen with its chosen skin and animations.
+// the runtime knows each of them before one is put on screen here.
 import { createRuntime } from '../runtime/index.js';
-import { firstFiles } from '../runtime/first-files.js';
 import { bindMade } from '../runtime/made.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { nextStep } from '../runtime/steps.js';
@@ -23,7 +22,6 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
-import { startCast } from './made-host.js';
 import { MENU } from './which-menu.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
@@ -218,13 +216,20 @@ const madeListeners = new Set();
 const made = bindMade(runtime, {
   list: () => config.made,
   subscribe(fn) { madeListeners.add(fn); return () => madeListeners.delete(fn); },
-}, { first: firstFiles(config.companions, config.made.files, store.storage) });
-const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
-made.ready.then(() => {
-  for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
 });
-const awaited = startCast(runtime, config.companions, made, update);
+const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
+await made.ready;
+for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
+runtime.setOptions({ companions: config.companions });         // everyone of this monitor, now that all of them are known
+// One that belongs here and whose design isn't here (its file is still on the way, or couldn't be shown) comes on
+// screen with its next design.
 const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
+const awaited = new Set(config.companions.filter(id => !isHere(id)));
+runtime.on('change', change => {
+  if (change.type !== 'designs' || change.how !== 'added' || !awaited.delete(change.id)) return;
+  runtime.setOnScreen(change.id, true);
+  update();
+});
 const created = performance.now();
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, pacer };
@@ -391,11 +396,9 @@ async function hostEvent(event) {
   // A person's own companion is as the app said last before anything happens to it.
   const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
   if (event.type === 'showMe' && event.with) about.push(event.with);
-  const leaving = ['remove', 'vanish'].includes(event.type);
-  if (leaving) awaited.delete(event.id);
-  else if (about.length) await Promise.all(about.map(id => made.first(id) ?? (!isHere(id) && !made.now(id) ? made.ready : null)));
   await Promise.all(about.filter(isMadeId).map(made.settled));
   if (['arrive', 'appear', 'hold'].includes(event.type) && !isHere(event.id)) awaited.add(event.id);
+  if (['remove', 'vanish'].includes(event.type)) awaited.delete(event.id);
   // Native arrivals need their moves before enter/hold. Show me checks a chosen partner's
   // design before it asks for that partner's moves, including for games and duels.
   if (['arrive', 'appear', 'hold', 'showMe'].includes(event.type)) {

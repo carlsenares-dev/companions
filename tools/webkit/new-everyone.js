@@ -5,7 +5,7 @@ const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
-const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil'];
+const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
 const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
 
 let me = null;
@@ -107,6 +107,13 @@ await part('every size', async () => {
       for (const line of page.querySelectorAll('.body .line')) { const [a, b] = [...line.children].map(node => box(node)); if (a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.line}, its name and what is set lie over each other`); }
     };
     look('in English');
+    const piles = me.on('weather.piles'), line = piles.closest('.line'), label = line.querySelector('.name'), choice = piles.querySelector('span'), was = [label.textContent, choice.textContent];
+    line.style.maxWidth = '180px';
+    label.textContent = 'Снег накапливается';
+    choice.textContent = 'Медленно';
+    if (line.scrollWidth > line.clientWidth + 1) wrong.push('the choice of how fast the snow piles up sticks out of its row');
+    line.style.maxWidth = '';
+    [label.textContent, choice.textContent] = was;
     if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
       const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
@@ -118,7 +125,7 @@ await part('every size', async () => {
     menu(me).dir = 'rtl'; await pause(40);
     look('from right to left');
     check(`at ${width}: nothing is cut off or outside`, wrong.slice(0, 6), !wrong.length);
-    if (width < 700) { me.on('event:evil').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:evil')), box(me.on('event:evil'))[1] + box(me.on('event:evil'))[3] <= height); }
+    if (width < 700) { me.on('event:pointer').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:pointer')), box(me.on('event:pointer'))[1] + box(me.on('event:pointer'))[3] <= height); }
     me.close();
   }
 });

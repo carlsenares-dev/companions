@@ -176,6 +176,7 @@ export const STRINGS = {
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
+  'made.saveHolds': 'The file has all your work on it, also what you don’t use right now.',   // about the file of a companion, a skin or an animation
   'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
@@ -559,6 +560,10 @@ export const STRINGS = {
   loading: 'Loading…',
   loadFailed: 'The companions could not be loaded.',
 
+  // a host's row under Size, where everybody stands still at first because the person's device asks for less motion
+  letMove: 'Let them move',
+  letMoveHint: 'Your device asks for less motion',
+
   // the editor in which somebody makes a companion (maker/editor/)
   'editor.what': 'What will it be?',
   'editor.legs': 'Has legs',
@@ -606,7 +611,7 @@ export const STRINGS = {
   'editor.lost.blink': 'ways to blink',
   'editor.myCopy': 'My {name}',   // the name of a copy, until somebody gives it another
   'editor.picture.which': 'Which picture do you want to use?',
-  'editor.picture.becomes': 'Your picture as a drawing',
+  'editor.picture.becomes': 'Your picture as pixel art',
   'editor.picture.choose': 'Choose a picture',
   'editor.picture.other': 'Another picture',
   'editor.picture.orDrop': 'Or drop one here, or paste one with {keys}.',
@@ -620,7 +625,7 @@ export const STRINGS = {
   'editor.picture.asSkin': 'Use it as a skin',
   'editor.picture.asPicture': 'Take it as a picture',
   'editor.picture.its': 'Your picture',
-  'editor.picture.drawn': 'Your drawing',
+  'editor.picture.drawn': 'As pixel art',
   'editor.picture.working': 'Working…',
   'editor.picture.partHow': 'Drag the edges to use only a part of it.',
   'editor.picture.partClose': 'Drag the edges close around what you want to keep.',   // (behind it is more than one color, and that stays)
@@ -633,7 +638,7 @@ export const STRINGS = {
   'editor.picture.squares': { one: '{n} square', other: '{n} squares' },
   'editor.picture.background': 'Leave out the background',
   'editor.picture.goOn': 'Go on in the editor',
-  'editor.picture.now': { one: 'Your drawing: {w} by {h} squares, {n} color.', other: 'Your drawing: {w} by {h} squares, {n} colors.' },
+  'editor.picture.now': { one: '{w} by {h} squares, {n} color.', other: '{w} by {h} squares, {n} colors.' },
   // why there is nothing to see, and what to do then
   'editor.picture.no.not-picture': 'This can’t be opened here. Choose a picture: a PNG, JPEG, WebP or GIF file.',
   'editor.picture.no.too-big': 'This file is too big: 20 MB is the most. Take a screenshot of the picture and use that.',
@@ -642,9 +647,9 @@ export const STRINGS = {
   'editor.picture.no.slow': 'This took too long. Try it again, or choose a smaller picture.',
   'editor.picture.no.nothing-pasted': 'There was no picture to paste. Copy one first, or choose a file.',
   'editor.picture.no.empty': 'There’s nothing to see in this picture. Choose another one.',
-  'editor.picture.no.one-color': 'It’s all one color, so there’s nothing to draw. Choose another picture.',
+  'editor.picture.no.one-color': 'It’s all one color. Choose another picture.',
   'editor.picture.no.narrow': 'It’s too long and thin for a companion. Drag the edges to use a part of it, or choose another picture.',
-  'editor.picture.no.part': 'There’s nothing to draw in this part. Make the frame larger.',
+  'editor.picture.no.part': 'There’s nothing to see in this part. Make the frame larger.',
   'editor.picture.no.part-narrow': 'This part is too long and thin. Change the frame.',
   'editor.back': 'Back',
   'editor.name': 'Name',
@@ -712,10 +717,10 @@ export const STRINGS = {
   'editor.shade': 'Shade',
   'editor.hex': 'Color code',
   'editor.atHand': 'Colors at hand',
-  'editor.thisDrawing': 'This drawing',
+  'editor.thisDrawing': 'Used here',
   'editor.done': 'Done',
   'editor.cancel': 'Cancel',
-  'editor.tooManyPasted': 'That has too many new colors: 64 is the most in one drawing.',
+  'editor.tooManyPasted': 'That has too many new colors: 64 is the most.',
   'editor.tooMany': '64 colors is the most. Pick one of these.',
   'editor.at': 'Column {c}, row {r}: {color}',
   'editor.nothing': 'empty',
@@ -756,7 +761,7 @@ export const STRINGS = {
   'editor.tab.moves': 'Animations',
   'editor.squishy': 'Squishy',
   'editor.squishySub': 'It squashes and stretches when it hops',
-  'editor.faces': 'Drawn from the side',
+  'editor.faces': 'Always seen from the side',
   'editor.facesSub': 'Color it looking right. It turns by itself.',
   'editor.fromSide': 'Seen from the side',
   'editor.fromSideSub': 'When it climbs or flies.',
@@ -778,6 +783,8 @@ export const STRINGS = {
   'editor.when.travel': 'When it goes far',
   'editor.when.sleep': 'When it sleeps',
   'editor.when.attack': 'When a bug turns up',
+  'editor.when.win': 'When it wins',
+  'editor.when.lose': 'When it loses',
   'editor.when.idle': 'Now and then',
   'editor.when.dance': 'Dances',
   'editor.when.pointer': 'With the mouse pointer',
@@ -799,7 +806,7 @@ export const STRINGS = {
   'editor.waits.legs': '{move}: needs legs.',
   'editor.waits.floats': '{move}: only when it floats.',
   'editor.waits.ground': '{move}: not when it floats.',
-  'editor.waits.other': '{move}: doesn’t go with this drawing.',
+  'editor.waits.other': '{move}: doesn’t go with this shape.',
   'editor.untilThen': 'Until then: {move}.',
   'editor.twelve': 'Twelve is the most. Take one off first.',
   'editor.pointerOff': '“{action}” is off. You can switch it on under “{group}” on its page.',

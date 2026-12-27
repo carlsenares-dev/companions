@@ -54,7 +54,7 @@ test('the app’s window begins in the color the menu stands on when nobody has 
 test('every value that is asked for is one the look has, or one the page sets itself', () => {
   const has = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
   // (Set from code, for one element: parts.js, the pages.)
-  const fromCode = new Set(['--at', '--mark', '--n', '--more', '--by', '--long']);
+  const fromCode = new Set(['--at', '--mark', '--by', '--long']);
   for (const [name, text] of Object.entries(ALL)) {
     const sets = new Set(declarations(Object.values(ALL).join('\n')).map(([one]) => one));
     // (With a second value it says itself what holds without it.)
@@ -123,7 +123,7 @@ const READ = {
   set: ['set-ink'], 'set-hover': ['set-ink'], ink: ['sheet', 'pop'],
 };
 const SEEN = {
-  sheet: ['off', 'set', 'ring', 'focus', 'play'], ground: ['off', 'set', 'focus'], list: ['off', 'set', 'focus'], 'hover-on-ground': ['off', 'set', 'focus', 'ink-3'], hover: ['focus'], pop: ['focus'], field: ['play', 'focus'],
+  sheet: ['off', 'set', 'track', 'ring', 'focus', 'play'], ground: ['off', 'set', 'focus'], list: ['off', 'set', 'focus'], 'hover-on-ground': ['off', 'set', 'focus', 'ink-3'], hover: ['focus'], pop: ['focus'], field: ['play', 'focus'],
   stage: ['floor', 'shelf', 'off', 'set', 'focus'], cloud: ['shelf', 'off', 'set', 'focus'], plate: ['check-on-plate', 'play-on-plate', 'ring', 'set', 'focus'], 'plate-hover': ['check-on-plate', 'ring', 'set', 'focus'],
 };
 const bright = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, i) => sum + part * [0.2126, 0.7152, 0.0722][i], 0);

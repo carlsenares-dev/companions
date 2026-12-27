@@ -74,7 +74,7 @@ async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = 
   t.after(() => world.close());
   const at = { hidden, stopped: [], played: [], snows: [], said: [], focused: [], shown: null, now: null, answer: { played: true, reason: null }, drawn: 0 }, laid = [], history = createHistory();
   const around = { onScreen: me => ({ on: runtime.inspect.cast.includes(me) || at.stopped.includes(me.design.id), waits: at.stopped.includes(me.design.id) }), notices: () => [] };
-  const does = { place, runtime, around, has: { snow, together }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
+  const does = { place, runtime, around, has: { snow, together, animations: true }, host: { settings }, lives, isHidden: () => at.hidden, isNarrow: () => false, notices: () => [], unfinished: () => new Set(), redraw: () => { at.drawn++; }, say: text => at.said.push(text),
     onScreen: () => [...runtime.getOptions().companions, ...at.stopped], shows: what => { at.shown = what; }, snow: on => at.snows.push(on), goTo: key => at.focused.push(key), fold: key => place.fold(key), reveal() {}, pop: key => { place.pop = key; }, lay: tree => laid.push(tree),
     play: async (id, key) => { at.played.push([id, key]); return at.answer; }, isPlaying: (id, key) => at.now?.[0] === id && at.now[1] === key };
   Object.assign(does, createChanges({ runtime, around, everyone: null, history, say: does.say, redraw: does.redraw }));
@@ -91,6 +91,18 @@ async function begin(t, { ids = ['bit', 'clawd', 'tux'], hidden = false, snow = 
 function* inside(tree) { yield tree; for (const child of tree.children ?? []) yield* inside(child); }
 const every = (tree, fits) => [...inside(tree)].filter(node => node.props && fits(node.props, node)), textOf = tree => (typeof tree === 'string' ? tree : (tree?.children ?? []).map(textOf).join(' ').trim());
 const isOn = props => props['aria-checked'] === 'true';
+
+test('pointer play can be stopped for everyone without changing the saved switch', async t => {
+  const { runtime, press, now, does, on } = await begin(t, { ids: ['bit'] });
+  runtime.setCompanion('bit', { does: { pointer: true } });
+  press('event:pointer');
+  assert.equal(now().events.pointer, false);
+  assert.equal(runtime.getCompanion('bit').does.pointer, true);
+  await does.undo();
+  assert.equal(now().events.pointer, undefined);
+  does.has.animations = false;
+  assert.equal(on('event:pointer'), undefined);
+});
 
 test('an event’s switch is one Undo, and what somebody switched since stays', async t => {
   const { on, press, now, does, runtime, at } = await begin(t);
@@ -211,6 +223,27 @@ test('how active: five levels, and one that has its own keeps it', async t => {
   assert.deepEqual([now().activity, runtime.getCompanion('tux').activity], ['calm', 'lively']);
   await does.undo();
   assert.equal(now().activity, 'normal');
+});
+
+test('Activity names only those on screen with a level of their own, also for the keyboard', async t => {
+  const ids = ['cat', 'bit', 'clawd', 'tux', 'duck', 'spark'], { runtime, tree, on, choose, row } = await begin(t, { ids });
+  const says = expected => {
+    const hint = every(row('Activity'), (_, node) => node.tag === 'small'), id = on('level')['aria-describedby'];
+    assert.deepEqual(hint.map(textOf), expected ? [expected] : []);
+    assert.deepEqual(id ? every(tree(), props => props.id === id).map(textOf) : [], expected ? [expected] : []);
+  };
+  says(null);
+  runtime.setCompanion('cat', { activity: 'normal' });
+  says('All but Pudding');
+  choose('level', 'Background');
+  runtime.setCompanion('bit', { activity: 'still' });
+  says('All but Pudding and Bit');
+  for (const id of ids.slice(2, 5)) runtime.setCompanion(id, { activity: 'calm' });
+  says('1 of 6');
+  runtime.setOptions({ companions: ['bit', 'spark'] });
+  says('All but Bit');
+  runtime.setCompanion('bit', { activity: null });
+  says(null);
 });
 
 test('how often they get together: four levels with an Undo; “Never” is only there where a host said so', async t => {

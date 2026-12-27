@@ -9,9 +9,8 @@ export default `
 
 /* as tiles: a still picture of that very move, and its name */
 & .moves-tiles { --w: var(--move-wide); --new: var(--new-wide); --between: var(--space-2); display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
-& .moves-of { flex: 0 1 auto; display: flex; flex-direction: column; width: calc(var(--n) * (var(--w) + var(--between)) + var(--more) * (var(--new) + var(--between)) - var(--between)); max-width: 100%; }
-& .moves-of { min-width: min-content; }
-& .moves-of.all { width: 100%; min-width: 0; }
+& .moves-of { display: flex; flex-direction: column; width: max-content; min-width: 0; max-width: 100%; }
+& .moves-of.all { width: 100%; }
 & .moves-of h2 { margin-bottom: var(--space-1); word-break: keep-all; }
 & .movetiles { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--between); }
 & .movetile { position: relative; width: var(--w); }
@@ -30,14 +29,18 @@ export default `
 & .still ~ .name { padding-inline-start: 1px; }
 & .movetile .check.on:not(.round, :hover) > span { --fill: var(--plate); color: var(--check-on-plate); }
 & :is(.still .ic, .movetile .check.on:not(.round, :hover) > span) { filter: var(--halo-plate); }
-& .movetile.off .film { opacity: var(--off-pale); }
+& .still canvas { position: absolute; top: 0; left: 50%; translate: -50% 0; height: 100%; width: auto; image-rendering: pixelated; }
+& .movetile.off :is(.film, .still canvas) { opacity: var(--off-pale); }
 & .movetile.off .name { color: var(--ink-3); }
-& .movetile.add { width: var(--new); height: var(--move-high); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-0); --fill: var(--field); --under: var(--key-edge); color: var(--ink-2); font-size: var(--text-small); }
+& .movetile.add { width: max-content; min-width: var(--new); max-width: 100%; padding-inline: var(--space-1); overflow-wrap: anywhere; min-height: var(--move-high); display: flex; flex-direction: column; align-items: center; align-self: flex-start; justify-content: center; gap: var(--space-0); --fill: var(--field); --under: var(--key-edge); color: var(--ink-2); font-size: var(--text-small); }
 & .movetile.add:hover { --fill: var(--field-hover); color: var(--ink); }
 & .movetile.add.locked { --fill: var(--sheet); --frame: var(--rule); --under: var(--rule); color: var(--ink-3); cursor: default; }
 /* (one that somebody made: three dots beside its name, or a field while they give it another one. Not finished yet: the way back to it) */
-& .movetile .dots { position: absolute; inset-inline-end: 0; bottom: 0; width: 22px; height: 22px; color: var(--ink-3); }
+& .movetile .dots { position: absolute; inset-inline-end: 0; top: var(--move-high); width: 22px; height: 22px; color: var(--ink-3); }
+& .movetile .dots::before { content: ""; position: absolute; inset: -1px; }
 & .movetile.own .play-tile .name { padding-inline-end: 24px; overflow-wrap: anywhere; }
+& :is(.play-tile, .inside .play) small.when { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--ink-3); line-height: 1.2; }
+& .play-tile > small { padding-inline-start: 1px; line-height: 1.25; overflow-wrap: anywhere; }
 & .movetile .naming { display: block; width: calc(100% - 22px); margin: 0; min-height: 22px; padding: 0 var(--space-1); font-size: var(--text-small); text-align: start; }
 & .movetile.typed .play-tile { height: auto; }
 & .goes-on { display: grid; place-items: center; flex: none; width: var(--control-low); height: var(--control-low); color: var(--ink-2); }
@@ -49,9 +52,6 @@ export default `
 & .moves-of .note, & .groups .note { margin-bottom: var(--space-2); }
 & .moves-of.says { min-width: min(100%, calc(3 * (var(--w) + var(--between)))); }
 & .yours { width: 100%; margin-top: var(--space-1); color: var(--ink-3); font-size: var(--text-small); }
-/* (what else there is to say about a move stands on its picture) */
-& .still small { position: absolute; left: 50%; bottom: 3px; translate: -50% 0; padding: 0 6px 1px; --fill: var(--sheet); color: var(--ink); line-height: 1.25; width: max-content; max-width: calc(100% - 8px); text-align: center; }
-& .special .still small { inset-inline-start: auto; inset-inline-end: 5px; translate: none; }
 /* (nobody has filmed these yet: only the names) */
 & .plain { --w: var(--name-wide); --new: 64px; }
 & .plain .movetile { min-height: var(--line-low); --fill: var(--field); }
@@ -64,7 +64,7 @@ export default `
 & .plain .play-tile .name > .ic svg { width: var(--icon-small); height: var(--icon-small); }
 /* (what is said over a group isn't room for the tiles of the next one to grow into) */
 & .plain .moves-of.says { width: 100%; }
-& .plain .movetile.add { flex-direction: row; height: var(--line-low); }
+& .plain .movetile.add { flex-direction: row; min-height: var(--line-low); }
 & .plain .movetile .dots { bottom: auto; top: calc(50% - 11px); inset-inline-end: calc(var(--box) + var(--space-3)); }
 & .plain .movetile .goes-on { top: calc(50% - var(--control-low) / 2); inset-inline-end: 2px; color: var(--ink-2); }
 & .plain .movetile.own .play-tile .name { padding-inline-end: calc(var(--box) + 22px + var(--space-3)); }
@@ -94,5 +94,15 @@ export default `
 & .inside .play .name { min-width: 0; overflow-wrap: anywhere; }
 & .inside .naming { flex: 1; min-width: 0; margin: 0; text-align: start; }
 & .move-does { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+& .move-does .check::before { inset-inline-start: calc(-1 * var(--space-1)); }
+@media (pointer: coarse) {
+  & :is(.movetile, .move-does) .dots { width: 40px; height: 40px; }
+  & .movetile .dots::before { inset: 0; }
+  & .movetile.own .play-tile .name { min-height: 40px; padding-inline-end: 42px; }
+  & .movetile .naming { width: calc(100% - 40px); min-height: 40px; }
+  & .plain .movetile .dots { top: calc(50% - 20px); inset-inline-end: 40px; }
+  & .plain .movetile.own .play-tile .name { padding-inline-end: 82px; }
+  & .plain .movetile .naming { width: calc(100% - 80px); }
+}
 @container menu (width < 700px) { & .inside { grid-template-columns: minmax(0, 1fr); } }
 `;

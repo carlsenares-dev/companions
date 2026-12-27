@@ -6,7 +6,7 @@ import { asChosen, settingsOf } from '../engine/settings.js';
 import { keepsStill } from '../engine/activity.js';
 import { t } from './strings.js';
 import { companionName, groupName, groupOf } from './content.js';
-import { isIn, search } from './search.js';
+import { afterTyping, foundWords, isIn, search } from './search.js';
 import { h, icon, nextIn, seg, switchButton } from './dom.js';
 import { smallPicture, LIST_BOX } from './portrait.js';
 
@@ -19,8 +19,9 @@ import { smallPicture, LIST_BOX } from './portrait.js';
 //   failed, before(me) }] in their order, unfinished() → { fresh: the new ones that aren't companions yet, [{ id, name,
 //   locked, … }], changed: the ids of companions with something unfinished }, openDraft(id), draftPicture(one, size) (the same
 //   element as long as it shows the same, or null),
-//   makeSub(), setFilter(v), setList(v) }.
+//   makeSub(), setFilter(v), setList(v), say(text) }.
 export function createRoster(ctx) {
+  const typing = afterTyping(ctx.say);
   const find = h('input', { type: 'search', placeholder: t('find'), 'aria-label': t('find'), autocomplete: 'off', spellcheck: 'false' });
   const count = h('span', { class: 'count', 'aria-hidden': 'true' });
   const searchBox = h('label', { class: 'search' }, icon('search'), find, count);
@@ -134,7 +135,9 @@ export function createRoster(ctx) {
     });
     sections.push({ key: 'found', title: t('foundInAbout'), live: 0, count: null, countTitle: null, members: described.map(me => entryOf(me, changed)) });
     list.className = 'list' + (ctx.look.list === 'grid' ? ' grid' : '');
-    draw(sections.filter(({ members }) => members.length), named.length + described.length + fresh.length ? null : nobody(onlyOn, query));
+    const n = named.length + described.length + fresh.length, empty = n ? null : nobody(onlyOn, query);
+    draw(sections.filter(({ members }) => members.length), empty);
+    typing.show(ctx.state.query, () => foundWords(n, empty?.firstChild.textContent));
     mark();
   }
 
@@ -179,7 +182,7 @@ export function createRoster(ctx) {
     return { app: app.firstElementChild, make: app.lastElementChild, apps: app.lastElementChild }[ctx.state.view] ?? inList ?? app.firstElementChild;
   }
   return {
-    el, list, render, landing,
+    el, list, render, landing, destroy: typing.end,
     scrollTo(me) { pickOf(me)?.scrollIntoView({ block: 'nearest' }); },
     // Puts the keyboard's focus there.
     focusChosen() {

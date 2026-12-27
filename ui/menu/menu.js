@@ -9,6 +9,7 @@ import { companionName } from '../content.js';
 import { drawIcons } from '../dom.js';
 import { createFocus, scrolls } from '../focus.js';
 import { whenLost } from '../lost.js';
+import { afterTyping } from '../search.js';
 import { addStyles } from '../styles.js';
 import { t } from '../strings.js';
 import { applyTheme, readLook } from '../theme.js';
@@ -51,7 +52,7 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // nonce: for a <style> element under a Content-Security-Policy (a ShadowRoot doesn't need one).
 // themeRoot: the host's element around the menu, which gets the same look (css/look.js).
 // notices(): what the host has to say about the whole menu, [{ text, close() }] (without close: for as long as it's listed).
-// showMe(id, key, { with }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
+// showMe(id, key, { with, ended }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
 // playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
 // confirm(command): runs it at once, resolving to false if the host refused what it wrote.
 // everyone: { hidden(), hide(on) }: everyone goes for a while, and whether they are gone. hide may be a promise.
@@ -95,6 +96,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps, leaveApps: goBack,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
+    pointerGroup: 'moves.free',
     showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
     leavePage: id => { if (place.page === 'one' && place.id === id) goBack(); },
@@ -117,6 +119,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     notices: () => attempt(() => around.notices(notices()), () => []),
     redraw: queue,
     say,
+    get typing() { return place.here('search', () => afterTyping(undo.say, place.query)); },
     // For what a page has from elsewhere in ui/ (part in tree.js). hold(on): something is being dragged, drawing waits. lost(key, …): the
     // control in use is about to go, the first of these that is there has the focus then. goTo(key): something needs an answer there.
     hold, lost: focus.lost, goTo: focus.goTo,
@@ -165,17 +168,14 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     // few the living picture has no room for. design: another one that companion has in the picture for as long as it plays.
     async play(id, key, how = {}, design = null) {
       const isAgain = does.isPlaying(id, key, how), isLive = picture.lives && picture.shows(id, key);
-      if (playing && !playing.isLive) {
-        playing.isOff = true;
-        if (isAgain || playing.id !== id) endOnScreen(playing.id);
-      }
+      if (playing && !playing.isLive && (isAgain || playing.id !== id)) endOnScreen(playing.id);
       stopPlaying();
       if (isAgain) { queue(); return { played: true, reason: null }; }
       const mine = playing = { id, key, how, isLive, design };
       attempt(putPicture);                   // (its design goes there before the move does)
       queue();
       let answer;
-      try { answer = isLive ? await picture.play(id, key, how) : await onTheScreen(id, key, how, () => !!mine.isOff); } catch (error) { console.error(error); answer = { played: false, reason: 'failed' }; }
+      try { answer = isLive ? await picture.play(id, key, how) : await onTheScreen(id, key, { ...how, ended: () => playing !== mine }); } catch (error) { console.error(error); answer = { played: false, reason: 'failed' }; }
       if (playing !== mine) return { played: false, reason: 'replaced', inPicture: isLive };
       playing = null;
       queue();
@@ -196,9 +196,8 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   const bodyOf = () => tree.querySelector('.page > .body');
   const isCovered = () => isNarrow && place.isList;
   function stopPlaying() { if (playing) { playing = null; picture.halt(); } }
-  // ended(): whether it was ended here before it began, while something still loaded for it. Then it never begins. (A host's other pages can't be told.)
-  async function onTheScreen(id, key, how, ended) {
-    const asked = playsHere ? { ...how, ended } : how;
+  // ended(): whether it was ended here before it began, while something still loaded for it.
+  async function onTheScreen(id, key, asked) {
     const answer = await (showMe ? showMe(id, key, asked) : runtime.showMe?.play?.(id, key, asked));
     return typeof answer === 'object' && answer ? answer : { played: !!answer, reason: answer ? null : 'failed' };
   }
@@ -244,6 +243,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   // The page of one that is gone is open: on to Everyone. In a narrow window to the side bar, where its Undo stands.
   function leaveGone() {
     if (place.page !== 'one' || inPlace(place.id)) return false;
+    stopPlaying();
     around.mine?.moved();
     if (!editor) around.maker?.leave();
     place.go('everyone');
@@ -399,7 +399,10 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const base = tree.getBoundingClientRect(), at = from.getBoundingClientRect(), below = at.bottom - base.top + 5, above = at.top - base.top - node.offsetHeight - 5, isRight = getComputedStyle(from).direction === 'rtl';
     const left = isRight ? at.left - base.left : at.right - base.left - node.offsetWidth;
     node.style.left = `${Math.max(EDGE, Math.min(left, base.width - node.offsetWidth - EDGE))}px`;
-    node.style.top = `${below + node.offsetHeight > base.height - EDGE && above > 4 ? above : Math.max(EDGE, Math.min(below, base.height - node.offsetHeight - EDGE))}px`;
+    // A resize can move the opener below the visible part of a long group.
+    const bottom = base.height - node.offsetHeight - EDGE;
+    const top = below > bottom && above > 4 ? above : below;
+    node.style.top = `${Math.max(EDGE, Math.min(top, bottom))}px`;
   }
   const edges = () => fade(tree.querySelectorAll('.scroll, .them'));
 
@@ -492,6 +495,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
 
   function destroy() {
     if (isGone) return;
+    stopPlaying();
     around.destroy();
     isGone = true;
     place.end();

@@ -85,7 +85,7 @@ function who(place, does) {
       h('span', { class: 'sign', key: 'sign' }, pic(all[id], EVEN.small)), h('span', { class: 'name', key: 'name' }, isBusy ? t('made.copying', { name }) : name, foundBy(found?.why, id)));
   };
   const shown = parts.map(([heading, ids]) => [heading, some(ids)]).filter(([, those]) => those.length);
-  return page(place, does, { title: t(title), kind: 'making', right: search(does, { value: place.query, find: text => does.turn({ query: text }) }) },
+  return page(place, does, { title: t(title), kind: 'making', right: search(does, { value: place.query, count: shown.reduce((n, [, those]) => n + those.length, 0), find: text => does.turn({ query: text }) }) },
     shown.length ? shown.map(([heading, those]) => h('section', { key: heading, 'aria-label': heading }, h('h2', {}, heading), h('div', { class: 'tiles five', onkeydown: does.along }, those.map(one))))
       : nobody(does));
 }

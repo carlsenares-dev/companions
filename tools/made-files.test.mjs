@@ -53,6 +53,18 @@ test('its first bytes say what a file is, whatever it is called', async t => {
   assert.deepEqual(m.rows(), []);
 });
 
+test('a PNG too big for a player skin can go straight to the editor as the whole picture', async t => {
+  const m = await open(t), input = file('large.png', PNG, new Uint8Array(m.page.made.maxBytes)), opened = [];
+  await m.take(input);
+  assert.deepEqual(m.rows()[0].buttons, [], 'no editor');
+  const [answer] = m.menu.files({ openPicture: (...args) => opened.push(args), problems: () => [] }).answers;
+  assert.equal(answer.text, words('made.no.too-big'));
+  assert.deepEqual(answer.buttons.map(one => one.text), [words('editor.picture.asPicture')]);
+  answer.buttons[0].does();
+  assert.equal(opened[0][0], input);
+  assert.equal(opened[0][1], answer.buttons[0].focus);
+});
+
 test('files that are cut off, empty, too long, a folder or something else: each says so, and nothing is kept', async t => {
   const m = await open(t), latin = Uint8Array.from('{"format":"companion","n":"\xe9"}', ch => ch.charCodeAt(0));
   const no = [
@@ -550,6 +562,9 @@ test('without either editor, as on Try it, Make your own lists both files even f
   await m.take(...texts.map(text => file('from.json', text)));
   m.menu.startOver();
   const yours = () => m.menu.page(null).find(node => node.attributes['aria-label'] === words('looks.yours'));
+  const section = yours();
+  assert.equal(section.textContent.split(words('made.saveHolds')).length, 2, 'one hint for both files');
+  for (const id of [B, C]) assert.equal(description(section, `yours:${id}`), words('made.saveHolds'));
   for (const [i, id] of [B, C].entries()) {
     assert.ok(yours().textContent.includes(words('made.no.editor')));
     control(yours(), `yours:${id}`).click();
@@ -593,16 +608,25 @@ test('in a browser it is a download of exactly what is kept, under its name, and
   assert.deepEqual(gone, ['blob:1', 'blob:2']);
 });
 
+function description(root, focus) {
+  const id = control(root, focus).attributes['aria-describedby'];
+  assert.ok(id);
+  return [...nodesIn(root)].find(node => node.attributes?.id === id)?.textContent;
+}
+
 test('a name that is typed is in it; what is unfinished is not, and the card says so', async t => {
   const m = await open(t), { made } = downloads(t), changed = new Set();
   const coloring = { list: () => ({ fresh: [], changed }), problems: () => [], card: () => null }, on = menuOn(t, { made: m.page.made, runtime: m.page.runtime }, coloring);
   await m.take(file('nova.json', companion(A)), file('skin.png', PNG));
   const mine = m.page.files.all().find(id => id !== A), before = on.card(A);
-  assert.ok(!before.textContent.includes(words('made.saveWithout')) && !before.textContent.includes(words('made.saveSkin')));
-  assert.ok(on.card(mine).textContent.includes(words('made.saveSkin')));
+  const holds = words('made.saveHolds'), without = holds + ' ' + words('made.saveWithout');
+  assert.equal(description(before, 'made:save'), holds);
+  assert.equal(description(on.card(mine), 'made:save'), holds + ' ' + words('made.saveSkin'));
+  changed.add(mine);
+  assert.equal(description(on.card(mine), 'made:save'), without, 'only two hints even for a player skin');
   changed.add(A);
   const card = on.card(A), field = control(card, 'made:name');
-  assert.ok(card.textContent.includes(words('made.saveWithout')));
+  assert.equal(description(card, 'made:save'), without);
   field.value = 'Ada';
   field.dispatchEvent(new Event('input'));
   await on.press(card, words('made.saveFile'));

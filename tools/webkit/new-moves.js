@@ -1,4 +1,4 @@
-// new-moves: 42 checks, on the preview
+// new-moves: 43 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the moves of one companion, the second tab of its page. What stands
 // around it is new-frame.js; which move stands where, for all companions, is tools/menu-moves.test.mjs. Here are what a click, the
 // keyboard and the engines' layout do with it. Returns a JSON list of { what, saw, ok }.
@@ -100,6 +100,28 @@ await part('playing on the screen', async () => {
   check('beside a tile with more words the check marks stay level with the names', { high: box(tall).height, beside: beside.length, uneven }, tall.textContent.includes(STRINGS['moves.needsOther']) && box(tall).height > 40 && beside.length > 0 && !uneven.length);
   me.runtime.setOptions({ companions: ['bit'] });
   await me.moves('bit');
+});
+
+await part('Back while Show me is loading', async () => {
+  const { mountSettings } = await me.w.eval("import('/ui/menu/menu.js')"), { runtime } = me, { play } = runtime.showMe;
+  const [key] = runtime.inspect.all.bit.design.moves.idle, answers = [];
+  for (const host of ['runtime', 'here', 'elsewhere']) {
+    const root = me.d.createElement('div'), click = name => root.querySelector(`[data-focus="${name}"]`).click();
+    root.style.cssText = 'width: 540px; height: 680px'; me.d.body.append(root);
+    let release, answer;
+    const wait = (id, move, how) => new Promise(done => { release = () => play(id, move, how).then(value => { answer = value; done(value); }); });
+    if (host === 'runtime') runtime.showMe.play = wait;
+    const panel = mountSettings({ root, runtime, ...(host !== 'runtime' && { showMe: wait, playsHere: host === 'here' }) });
+    try {
+      panel.choose('bit'); click('tab:moves');
+      const before = me.gen();
+      root.querySelector(`[data-focus^="show:"][data-focus$=":${key}"]`).click();
+      click('back'); release();
+      await until(() => answer || me.gen() !== before, 'a move or its answer');
+      answers.push([host, answer?.reason, me.gen() === before]);
+    } finally { runtime.showMe.play = play; panel.destroy(); root.remove(); }
+  }
+  check('nothing starts after Back on any host', answers, answers.every(([, why, still]) => why === 'replaced' && still));
 });
 
 await part('one that keeps still', async () => {

@@ -12,6 +12,7 @@ import { eyesPicker, faceOf } from './eyes.js';
 export function madeCard(ctx, me) {
   const { state } = ctx, { id } = me.design, { source, notes, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
   const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
+  const extra = canSave && (ctx.goesWithout(id) ? t('made.saveWithout') : isSkin && source ? t('made.saveSkin') : null);
   return card({ icon: 'change', title: t('made.change') },
     [locked ? t('made.no.newer') : unreadable ? t('made.no.no-picture') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
     state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
@@ -26,10 +27,9 @@ export function madeCard(ctx, me) {
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
       h('div', { class: 'made-does' },
         isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
-        canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
+        canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', 'aria-describedby': 'made-file', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
-    canSave && isSkin && source ? h('p', { class: 'hint of-file' }, t('made.saveSkin')) : null,
-    canSave && ctx.goesWithout(id) ? h('p', { class: 'hint of-file' }, t('made.saveWithout')) : null);
+    canSave ? h('p', { class: 'hint of-file', id: 'made-file' }, t('made.saveHolds'), extra ? ' ' + extra : null) : null);
 }
 
 // Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same

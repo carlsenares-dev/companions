@@ -32,7 +32,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
   if (made && drawing) {
-    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost,
+    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost, pointerGroup: frame.pointerGroup,
       show: id => frame.show(id),
       settled: () => mine.finish(),
       tellScreen: mine.tellScreen,

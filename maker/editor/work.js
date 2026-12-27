@@ -43,6 +43,9 @@ const isFar = by => by.some(v => v !== 0);
 
 export function createWork({ source, name = '' }, { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null }, built = about => build(about.source, { name: about.name }), carry = () => {} } = {}) {
   const history = createHistory({ source, name }), now = () => history.now();
+  // A tile can switch pointer play back on even when the picture is already picked.
+  // Keep the request with the step until the companion itself is used.
+  const pointer = (step = now()) => !!step.pointer;
   let view = 'front';
   // Whether both sides are done at once. (Seen from the side nothing has two halves alike.) One state: the button, its key and the
   // switch beside the eyes, arms and legs all go through DOES.mirror, and everything that has another half asks here.
@@ -59,11 +62,12 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
 
   // (False when the files have no room for it.)
-  function keep(what, called = now().name, begun = null) {
+  function keep(what, called = now().name, begun = null, enable = false) {
     const next = what === now().source ? what : settled(what);
-    if (next === now().source && called === now().name) return true;
+    if (next === now().source && called === now().name && (!enable || pointer())) return true;
     if (!hasRoom(next, called, now().source)) { say({ at: 'top', key: 'fileFull' }); return false; }
-    history.push({ source: next, name: called, ...(begun && { begun }) });
+    const stillPicked = pointer() && next.picks.pointer === now().source.picks.pointer;
+    history.push({ source: next, name: called, ...((enable || stillPicked) && { pointer: true }), ...(begun && { begun }) });
     kept(now());
     return true;
   }
@@ -387,7 +391,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     animateOwn(id) {
       const { source, key, full } = ownPicked(now().source, id);
       if (full) { say({ at: 'moves', key: 'twelve' }); return; }
-      if (!keep(source)) { say({ at: 'moves', key: 'fileFull' }); return; }
+      if (!keep(source, now().name, null, source.picks.pointer === id)) { say({ at: 'moves', key: 'fileFull' }); return; }
       plays = key && { key, about: now(), id };
     },
     removeOwn(id) { keep(removePlay(now().source, id)); },
@@ -395,7 +399,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     // different. used: it's to be played now; says: why it isn't picked although it was to be (play-draft.js). begun: whether all of
     // its pictures were made there.
     visited({ source, id, used = false, says = null, begun = false }) {
-      if (!keep(source, now().name, begun ? id : null)) return;
+      if (!keep(source, now().name, begun ? id : null, used && source.picks.pointer === id)) return;
       const play = source.plays?.find(one => one.id === id);
       if (!play || !placesOf(source.kind).includes(play.as)) return;
       moment = play.as;
@@ -413,7 +417,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   return {
     ...hand.work(DOES),
     down, up, nudge, confirm, reach, empty, copy,
-    now, can: () => ({ undo: canUndo(), redo: history.can().redo }), drawn, size, selected, trial, madeSide,
+    now, pointer, can: () => ({ undo: canUndo(), redo: history.can().redo }), drawn, size, selected, trial, madeSide,
     canPaste: () => !!clipboard.piece,
     // What the grid shows: the squares of a view, with what is open in them. held: a stroke, over them.
     picture() {

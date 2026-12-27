@@ -113,7 +113,12 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
 
   const store = follow(host.drafts, ({ id, rev, text }) => {
     const read = text === null ? {} : readDraft(text), isOther = text !== null && !read.problem && read.kind !== kind, had = files.has(id);
-    if (files.get(id)?.withCompanion && !work.get(id)?.unsent) work.delete(id);
+    const w = work.get(id);
+    if (files.get(id)?.withCompanion && w && !w.unsent) {
+      // An open skin stays with its draft on the way out and back.
+      if (kind && text !== null && w.base?.text === text) w.base = { rev, text };
+      else if (!kind || text !== null) work.delete(id);
+    }
     left.delete(id);
     // (Its number isn't known here, so nothing can be saved in its place.)
     if (isOther) { others.set(id, { id, rev, text, ...read }); files.delete(id); if (had) tell(id); return; }
@@ -247,6 +252,15 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     return from ? { ...asNewIn(w, from, 'made.draft.backAsNew'), rev } : { id, became: 'kept', rev };
   }
 
+  // The next stroke can come before the companion is back. Bring back only the very draft it took along.
+  async function resume(w, rev) {
+    const list = await host.drafts.deleted?.(), gone = list?.all.find(one => one.id === w.id && one.rev === rev);
+    if (files.get(w.id)?.rev > rev) return true;               // (back already: try the save again)
+    if (!gone || !readDraft(gone.text).withCompanion || !isSameWork(gone.text, w.base.text)) return false;
+    const back = await store.ask(host.drafts.restore(w.id, rev, gone.which));
+    w.base = { rev: back.rev, text: back.text };
+    return true;
+  }
   async function save(w, { source, name }) {
     await ready;
     if (!w.base) begin(w);
@@ -259,6 +273,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (there(w.id)?.text === text && files.get(w.id).rev === w.base.rev) return kept(w, w.base.rev, text);
       const { rev, code, now } = await put(w.id, text, w.base.rev);
       if (rev) { w.tried.clear(); return kept(w, rev, text); }
+      if (kind && code === 'changed' && now?.text === null && w.base.text) {
+        try { if (await resume(w, now.rev)) continue; } catch (error) { return refused(w, error?.code); }
+      }
       // What is there now is what this drawing was painted on, or this page's own (an answer to it never came), or
       // there is nothing, and what went had nothing to lose: it goes on from there. Anything else is somebody's work.
       const own = now?.rev > w.base.rev && (now.text === w.base.text || w.tried.has(now.text) || isSameWork(now.text, w.base.text) || (now.text === null && saysNothingNew(w.id, readDraft(w.base.text))));
@@ -432,6 +449,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // (It can look like this all the same, when its old look couldn't be saved again: the next try goes on from there.)
     const its = used();
     if (isHere(draft)) w.was = its;
+    if (done.refused?.code === 'not-picked') return { id: draft, became: 'refused', refused: done.refused };
     if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', done.refused.code === 'too-big' ? 'made.draft.no.' : 'made.draft.use.') };
 
     await w.sending;

@@ -51,6 +51,23 @@ for (const kind of ['preview', 'app']) {
     assert.equal(next.skins.list(ID).drafts.length, n);
   });
 
+  test(`an open skin goes on after its companion comes back, also when the next stroke came first (${kind})`, async t => {
+    for (const early of [false, true]) {
+      const { w, window } = await begin(t, kind, 1), other = await w.open();
+      const { id } = await window.skins.open(ID, { skin: skinId(1) });
+      const { rev } = await other.drafts.remove(ID);
+      if (early) await other.drafts.restore(ID, rev);
+      const kept = window.skins.keep(ID, id, tinted(source, 2, id), 'Sun');
+      await window.drafts.flush();
+      assert.equal((await kept).became, 'kept');
+      if (!early) await other.drafts.restore(ID, rev);
+      assert.deepEqual([...w.drafts().keys()], [skinId(101)]);
+      assert.equal((await window.skins.discard(ID, id)).id, id);
+      await w.restart();
+      assert.equal(w.drafts().size, 0);
+    }
+  });
+
   test(`a full list can hide all its drafts, then show one at a time (${kind})`, async t => {
     const { w, window } = await begin(t, kind, 3), before = new Map(w.drafts());
     await put(window, source, { id: copy });

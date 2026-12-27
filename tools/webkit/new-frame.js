@@ -1,4 +1,4 @@
-// new-frame: 115 checks, on the preview
+// new-frame: 116 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -453,6 +453,26 @@ await part('the page with the apps', async () => {
   check('hidden and shown again, the menu is at what leads there', title(), title() === 'Make');
   check('and nothing failed on the way', failed, !failed.length);
   panel.destroy();
+  me.close();
+});
+
+await part('the list on its own', async () => {
+  me = await open([360, 600]);
+  me.runtime.setOptions({ companions: ['bit', 'clawd'] });
+  await pause(80);
+  const stops = () => me.all('.list [data-item], .list .sw').filter(node => node.tabIndex === 0), wrong = [];
+  me.on('everyone').focus();
+  me.key('ArrowDown');
+  for (const id of ['bit', 'clawd']) {
+    me.key('ArrowDown'); await pause(60);
+    const row = me.on(`roster:${id}`), sw = me.on(`onscreen:${id}`), pair = () => stops().length === 2 && stops()[0] === row && stops()[1] === sw;
+    if (me.d.activeElement !== row || !pair()) wrong.push(stops().map(node => node.dataset.focus));
+    sw.focus(); sw.click(); await pause(80);
+    if (!pair() || sw.getAttribute('aria-checked') !== 'false' || me.d.activeElement !== sw || me.frame.dataset.pane !== 'list') wrong.push(id);
+    row.focus();
+  }
+  me.key('Home'); await pause(60);
+  check('each switch follows its row in the Tab order, even after a press, until the arrows move on', wrong, !wrong.length && stops().length === 1 && stops()[0] === me.on('everyone'));
   me.close();
 });
 

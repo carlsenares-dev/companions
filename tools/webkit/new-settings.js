@@ -1,4 +1,4 @@
-// new-settings: 40 checks, on the preview
+// new-settings: 41 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
 // What is in it and what a press does are tools/menu-settings.test.mjs; here is what only a browser knows. What stands around it is
 // new-frame.js. Returns a JSON list of { what, saw, ok }.
@@ -66,12 +66,21 @@ await part('the color', async () => {
   const patches = me.all('.pop .patch').map(node => me.w.getComputedStyle(node).backgroundColor), items = me.all('.pop button'), [x, y, w, high] = box(me.one('.pop')), [, , width, height] = box(menu(me));
   check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.stage)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
   me.key('Escape'); await pause(40);
-  const light = [], dark = [];
-  for (const i of names.keys()) { await pick(i); light.push(...wrongIn(names[i], 'light')); }
+  const light = [], dark = [], missing = [];
+  async function ring(name, mode) {
+    await me.click('look:color');
+    me.key('ArrowDown');
+    const item = me.d.activeElement, style = me.w.getComputedStyle(item);
+    if (!item.matches('.pop button[aria-checked="false"]') || style.outlineStyle !== 'solid' || parseFloat(style.outlineWidth) < 2 ||
+        parseFloat(style.outlineOffset) > -parseFloat(style.outlineWidth) || style.outlineColor !== rgb(COLORS[name][mode].focus)) missing.push([name, mode, style.outline]);
+    me.key('Escape'); await pause(40);
+  }
+  for (const i of names.keys()) { await pick(i); light.push(...wrongIn(names[i], 'light')); await ring(names[i], 'light'); }
   check('a color is on the whole menu at once, on what is lit and in the big picture, and the focus stays', [light, me.focus()], !light.length && me.focus() === 'look:color');
   await theme(2);
   dark.push(...wrongIn(names.at(-1), 'dark'));
-  for (const i of names.keys()) { await pick(i); dark.push(...wrongIn(names[i], 'dark')); }
+  for (const i of names.keys()) { await pick(i); dark.push(...wrongIn(names[i], 'dark')); await ring(names[i], 'dark'); }
+  check('the keyboard ring follows the arrow away from the check in all ten colors', missing, !missing.length);
   check('in the dark, too, also when it gets dark while the menu is open', dark, !dark.length);
   await me.click('everyone'); await until(() => me.seen(me.one('.little-live')) && !me.one('.little').hasAttribute('data-still'), 'the picture lives');
   const of = node => { const { backgroundImage, backgroundPosition, backgroundColor } = me.w.getComputedStyle(node); return [backgroundImage, backgroundPosition, backgroundColor]; }, [image, at, color] = of(me.one('.stage')), its = of(frame().body);

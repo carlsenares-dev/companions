@@ -152,7 +152,8 @@ await part('the bar', async () => {
   await me.click('clear');
   check('the cross ends it, and the kind from before is there', me.focus(), !me.on('find') && me.focus() === 'search' && me.on(last.dataset.focus).getAttribute('aria-pressed') === 'true');
   await me.click('search'); await me.write('qqqq');
-  check('nobody found: it says so', me.one('.nobody')?.textContent, me.one('.nobody [role="status"]').textContent === STRINGS['add.none'] && !wrong(me).length);
+  await pause(700);
+  check('nobody found: it says so in the grid and aloud', me.one('.nobody')?.textContent, me.one('.nobody p').textContent === STRINGS['add.none'] && me.one('.said[role="status"]').textContent === STRINGS['add.none'] && !wrong(me).length);
   await me.click('showAll');
   check('and one press shows everybody', me.tiles().length, me.tiles().length === Object.keys(all).length && me.on('kind:all').getAttribute('aria-pressed') === 'true');
 });

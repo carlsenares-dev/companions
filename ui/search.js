@@ -1,6 +1,24 @@
 // The list's search. Many companions have invented names, so a person may only know what one is:
 // what it is, its group, its description and the names of its own skins are searched too, in the menu's language and in English.
 import { about, companionName, groupInEnglish, groupName, groupOf, kindName, ownSkinNames } from './content.js';
+import { t } from './strings.js';
+
+// Only a change of what was typed starts the wait. Read the latest count when it ends.
+export function afterTyping(say, last = '') {
+  let timer = 0, words;
+  const end = () => clearTimeout(timer);
+  return {
+    show(query, read) {
+      words = read;
+      if (query === last) return;
+      last = query;
+      end();
+      timer = setTimeout(() => { const text = words(); if (text) say(text); }, 600);
+    },
+    end,
+  };
+}
+export const foundWords = (n, none = t('add.none')) => n ? t('editor.ours.found', { n }) : none;
 
 const plain = text => text.replace(/\u00AD/g, '').toLowerCase();   // (names have soft hyphens)
 const LETTER = /[\p{L}\p{N}]/u, UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;

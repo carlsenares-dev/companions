@@ -30,8 +30,6 @@
 //     chosen one, or with the Undo of what took its place.
 //   - Of two windows that change the same one, with a save refused in one of them, the list can say that there are unfinished
 //     changes while the first `open` after that still gives it as it is kept.
-//   - While its companion is away, deleted in another window, or a drawing that was never used and is too small to be built, nothing is
-//     kept of what somebody does to an open one: `keep` answers "gone". The next step after it's back is kept, with all of it.
 //   - A deleted one's row in the list can answer with unfinished changes (beside) that another window has discarded again
 //     meanwhile. Those can still be brought back there, or by their own row.
 //   - Several clicks within the moment in which a file is being saved (one is used, picked, deleted, or takes another one's place before the
@@ -418,13 +416,13 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     return { draft, source: kind.work(id, called(given.thing, { id: now })), name: given.name };
   }
   // value: the thing as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
-  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again. "gone" is another
-  // answer: its companion isn't there now, and this step is kept nowhere but in the editor (Known limits).
+  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again.
+  // An open skin keeps its draft even while the drawing is gone.
   // why: what an editor says with null. The kind's word for nothing: everything is undone, so what was kept of this work goes (the thing itself
   // stays, when there is one), and the next step is kept as before. (With kind.onlyBegun not a draft that was there when it was opened.)
   // Any other null changes nothing. With a value it says only why that can't be shown now, and the value is kept.
   const keep = answering(async (id, one, value, name, why) => {
-    if (canHave(id) === false) return refuse('gone');
+    if (canHave(id) === false && !(isMadeId(id) && opened.has(keyOf(id, one)))) return refuse('gone');
     if (!value) {
       const draft = why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
       return draft && work.isHere(draft) && !(kind.onlyBegun && work.isEarlier(draft)) ? named(await work.undone(draft)) : { id: one, became: 'empty' };

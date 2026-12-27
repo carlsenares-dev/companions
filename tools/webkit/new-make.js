@@ -25,7 +25,7 @@ async function open(size) {
       dots.scrollIntoView({ block: 'nearest' });
       await pause(60);
       await me.click(dots);
-      const item = me.all('.pop button').find(node => node.textContent === text(what));
+      const item = me.all('.pop button').find(node => node.querySelector('b').textContent === text(what));
       if (!item) throw new Error(`no ${what} for ${name}: ${me.all('.pop button').map(node => node.textContent)}`);
       await me.click(item);
       await pause(60);
@@ -91,8 +91,9 @@ await part('a copy', async () => {
   const field = me.on('find');
   field.focus();
   Object.assign(field, { value: 'clawd' }).dispatchEvent(new me.w.Event('input', { bubbles: true }));
-  await pause(60);
-  check('a search finds one', me.names(), me.tiles()[0].dataset.focus === 'who:clawd' && me.tiles().length < 9);
+  await pause(700);
+  const heard = me.one('.said[role="status"]').textContent;
+  check('a search finds one and says how many can be copied', [me.names(), heard], me.tiles()[0].dataset.focus === 'who:clawd' && me.tiles().length < 9 && Number.parseInt(heard, 10) === me.tiles().length);
   await me.click('who:clawd'); await me.inEditor();
   check('a click opens the editor with its copy', me.one('.ed-name').value, me.one('.ed-name').value === text('editor.myCopy', { name: 'Clawd' }) && !!me.one('.ed-paper'));
   await me.leave();

@@ -45,14 +45,13 @@ export default `
 & .pop b { font-weight: 400; }
 & .pop .on b { font-weight: var(--heavy); }
 & .pop button > span:last-child { color: var(--ink-3); font-size: var(--text-mid); }
-& .pop small { grid-column: 2 / -1; max-width: 190px; margin-top: calc(-1 * var(--space-2)); padding-bottom: var(--space-2); color: var(--ink-3); line-height: 1.25; white-space: normal; }     /* (under the name) */
+& .pop small { grid-column: 2 / -1; max-width: min(390px, 100cqi - 84px); margin-top: calc(-1 * var(--space-2)); padding-bottom: var(--space-2); color: var(--ink-3); line-height: 1.25; white-space: normal; }     /* (under the name) */
 & .pop hr { height: 1px; margin: var(--space-1) var(--space-2); background: var(--rule); border: 0; }
 & .pop button[aria-disabled="true"] b { color: var(--ink-3); }
 & .dots { display: grid; place-items: center; width: 28px; height: 28px; color: var(--plate-ink); }
 & .dots:hover, & .dots[aria-expanded="true"] { --fill: var(--hover); }
-& .pop button:is(:hover, :focus) { --fill: var(--hover); outline: none; }
-/* (the system’s own few colors have none for that) */
-@media (forced-colors: active) { & .pop button:focus { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); } }
+& .pop button:is(:hover, :focus) { --fill: var(--hover); }
+& .pop button:focus { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); }
 
 /* (how large: between a small square and a large one) */
 & .slider { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 252px; }
@@ -70,7 +69,11 @@ export default `
 & .marked .large-one { margin-top: 6px; }
 & .marked .track { height: 46px; }
 & .marked .ticks i:nth-child(3) { height: 16px; }
-& .track .at { position: absolute; top: 25px; inset-inline-start: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark)); translate: calc(-50% * var(--dir, 1)) 0; padding: 1px var(--space-2); font-size: var(--text-small); font-weight: var(--bold); white-space: nowrap; }
+& .track .at { position: absolute; top: 26px; inset-inline-start: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark)); translate: calc(-50% * var(--dir, 1)) 0; min-height: 24px; padding: 0 var(--space-2) 7px; font-size: var(--text-small); font-weight: var(--bold); white-space: nowrap; }
+@media (pointer: coarse) {
+  & .marked .track { height: 66px; }
+  & .track .at { min-height: 40px; padding-block: 0; }
+}
 & .track .at:hover { --fill: var(--hover); }
 & .track .at.here { color: var(--ink-3); font-weight: 400; }
 & .fold { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-high); width: 100%; text-align: start; }

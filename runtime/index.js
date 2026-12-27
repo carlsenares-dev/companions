@@ -1050,8 +1050,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // anyone having taken them off (kept): the ones that failed, a companion nobody here knows (it may
     // be back at the next start) and one that hasn't loaded. They leave the list when a person takes
     // them off, never by a save.
-    // The host puts these on screen with their files. Keep their order and opening spots.
-    const waitingForFiles = new Set(options.waiting), kept = new Set();
+    const kept = new Set();
     let savedList = [];
     // Newcomers stand in the order they were asked for together (at the start, setOptions), whichever of
     // them had loaded first; one put on by itself comes last.
@@ -1107,7 +1106,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         return;
       }
       if (on === cast.includes(me)) return;
-      const openingNow = on && waitingForFiles.delete(me.design.id);
       if (on) leavesAll(me);
       if (on && visit) visitors.add(me);
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
@@ -1128,7 +1126,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         cast.push(me); me.atHome = false;                      // the host command places it
       } else {
         placeIn(cast, me, c => c.design.id);
-        const initial = initializing || openingNow ? options.initialSpots?.[me.design.id] : null;
+        const initial = initializing ? options.initialSpots?.[me.design.id] : null;
         const opening = initial ? openingFor(me, initial) : null;
         me.anchor = null; me.atHome = false;
         if (!opening && place(me, 'new')) snapShape(me);       // the host put it somewhere (no puff, no hop)
@@ -1148,7 +1146,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (failed) return;
       kept.delete(me.design.id);
-      if (!initializing && !openingNow && !removed) saveOnScreen();
+      if (!initializing && !removed) saveOnScreen();
       emit('change', { type: 'onScreen', id: me.design.id, on });
     }
 
@@ -1227,7 +1225,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // comes, whenever that is. (One somebody made has both in its own design.)
     function setOwn(id, own) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
-      return ownFiles.set(id, own);
+      ownFiles.set(id, own);
     }
     // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
     // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
@@ -1385,8 +1383,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     else if (saved?.length && !saved.some(id => known.has(id))) saved = null;
     if (!Array.isArray(saved)) saved = Object.keys(all).slice(0, 1);
     asked = saved;
-    for (const id of savedList) if (!known.has(id) || (saved.includes(id) && (!withMoves.has(id) || waitingForFiles.has(id)))) kept.add(id);
-    if (waitingForFiles.size) saved = saved.filter(id => !waitingForFiles.has(id));
+    for (const id of savedList) if (!known.has(id) || (saved.includes(id) && !withMoves.has(id))) kept.add(id);
     for (const id of saved) if (withMoves.has(id)) updateOnScreen(all[id], true);
     initializing = false;
     // Saved ones the host didn't bring yet come once they have loaded.
