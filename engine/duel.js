@@ -14,7 +14,7 @@ export const duelOn = () => (current?.live() ? current : null);
 export function bigAttack() {
   const D = current;
   const U = D?.ultra;
-  return U ? [U.by, ...(U.friend ? [U.friend] : []), ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : D?.settled?.clash ? D.fighters : null;
+  return U ? [U.by, ...(U.friendRun && isCurrent(U.friendRun) ? [U.friend] : []), ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : D?.settled?.clash ? D.fighters : null;
 }
 // The two are kept out of each other in every frame (bodies.js), until all of it is over, the winner's joy too: once
 // everything has moved and before they're drawn.
