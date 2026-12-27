@@ -1,4 +1,4 @@
-//! What becomes of the places in a page when another tab comes in front (`Looker::follow_tab`). The live part opens browsers and presses keys, so it runs on
+//! What becomes of the places in a page when another tab comes in front. The live part opens browsers and presses keys, so it runs on
 //! a computer nobody works on (`rust: live_another_tab_in_front` in `.github/workflows/soak.yml`).
 //!
 //! It prints for each browser, on the mains and on battery: the places told before the switch and every tenth of a second after it,
@@ -7,14 +7,12 @@
 //! they are heard in one more switch at the end, which nothing is judged by. Then the calls of the finder in 10 s with a page that is
 //! still, ten switches in ten seconds, and a title that changes every second.
 
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-use std::rc::Rc;
+use std::cell::RefCell;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ::windows::core::{implement, Error, Interface, Ref, Result, HRESULT};
+use ::windows::core::{implement, Interface, Ref, Result};
 use ::windows::Win32::Foundation::HWND;
 use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED, SAFEARRAY};
 use ::windows::Win32::System::SystemInformation::GetTickCount;
@@ -23,9 +21,9 @@ use ::windows::Win32::UI::Accessibility::{
     IUIAutomationElement, IUIAutomationEventHandler, IUIAutomationEventHandler_Impl, IUIAutomationFocusChangedEventHandler,
     IUIAutomationFocusChangedEventHandler_Impl, IUIAutomationPropertyChangedEventHandler, IUIAutomationPropertyChangedEventHandler_Impl,
     IUIAutomationStructureChangedEventHandler, IUIAutomationStructureChangedEventHandler_Impl, SetWinEventHook, StructureChangeType,
-    TreeScope_Subtree, UIA_AsyncContentLoadedEventId, UIA_DocumentControlTypeId, UIA_ImageControlTypeId, UIA_IsOffscreenPropertyId,
-    UIA_LayoutInvalidatedEventId, UIA_NamePropertyId, UIA_SelectionItemIsSelectedPropertyId, UIA_SelectionItem_ElementSelectedEventId,
-    UIA_ValueValuePropertyId, UnhookWinEvent, HWINEVENTHOOK, UIA_CONTROLTYPE_ID, UIA_EVENT_ID, UIA_E_TIMEOUT, UIA_PROPERTY_ID,
+    TreeScope_Subtree, UIA_AsyncContentLoadedEventId, UIA_IsOffscreenPropertyId, UIA_LayoutInvalidatedEventId, UIA_NamePropertyId,
+    UIA_SelectionItemIsSelectedPropertyId, UIA_SelectionItem_ElementSelectedEventId, UIA_ValueValuePropertyId, UnhookWinEvent,
+    HWINEVENTHOOK, UIA_EVENT_ID, UIA_PROPERTY_ID,
 };
 use ::windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, VK_CONTROL, VK_TAB};
 use ::windows::Win32::UI::WindowsAndMessaging::{
@@ -35,185 +33,12 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     WINEVENT_OUTOFCONTEXT,
 };
 
-use super::super::covered::Answer;
 use super::super::two_tabs::{COUNTS, LINES, NONE};
 use super::super::windows::{class_name, watch, DpiScope, Watcher};
-use super::super::{AppParts, AppWindow, AppsPace, On, Rect, Snapshot, Spot, SpotRules, WatchOptions};
-use super::controls::Web;
+use super::super::{AppParts, AppsPace, On, Rect, Snapshot, Spot, SpotRules, WatchOptions};
 use super::live::{comes_forward, kind, stroke, through_browsers, title, Shown};
-use super::page::{Pages, Read, Sizes};
-use super::uia::{el_of, pid_of, El, Program, Uia};
-use super::{page, take_stats, AppsControl, Cadence, Heard, Looker, Seen};
-
-// ---------- a browser that isn't there: what it answers is made up, all else is as in the app ----------
-
-/// Its window, what shows a page in it, and where the picture on each of its two pages is: there is a place on top of it.
-const WINDOW: Rect = Rect::new(100, 100, 1100, 800);
-const VIEW: Rect = Rect::new(100, 190, 1100, 800);
-const PICTURES: [Rect; 2] = [Rect::new(300, 400, 700, 580), Rect::new(300, 300, 700, 480)];
-
-/// The runtime ids of one of the pages and of its picture.
-fn ids(page: usize) -> [u64; 2] {
-    [1, 2].map(|k| 10 * (page as u64 + 1) + k)
-}
-
-struct Browser {
-    /// Any element: only what is told of it here counts.
-    element: IUIAutomationElement,
-    /// Which of the pages is in front.
-    front: Cell<usize>,
-    /// It doesn't answer in time.
-    stuck: Cell<bool>,
-    /// How often it was asked for its page, and how often one was read.
-    asked: Cell<usize>,
-    reads: Cell<usize>,
-}
-
-impl Browser {
-    fn element(&self, kind: UIA_CONTROLTYPE_ID, id: u64, rect: Rect, parent: Option<usize>) -> El {
-        El {
-            kind: kind.0,
-            rect,
-            parent,
-            offscreen: false,
-            password: false,
-            has_text: false,
-            searchy: false,
-            class: String::new(),
-            web: None,
-            unread: false,
-            worded: false,
-            id,
-            element: self.element.clone(),
-        }
-    }
-
-    /// How often it was asked for its page, and how often one was read.
-    fn calls(&self) -> (usize, usize) {
-        (self.asked.get(), self.reads.get())
-    }
-}
-
-impl Pages for Browser {
-    unsafe fn document(&self, _: HWND) -> Result<Option<(IUIAutomationElement, u64)>> {
-        self.asked.set(self.asked.get() + 1);
-        if self.stuck.get() {
-            return Err(Error::from_hresult(HRESULT(UIA_E_TIMEOUT as i32)));
-        }
-        Ok(Some((self.element.clone(), ids(self.front.get())[0])))
-    }
-
-    unsafe fn read(&self, _: &IUIAutomationElement, _: &Rect, _: &mut Sizes) -> Result<Option<Read>> {
-        self.reads.set(self.reads.get() + 1);
-        let [page, picture] = ids(self.front.get());
-        let els = vec![
-            self.element(UIA_DocumentControlTypeId, page, VIEW, None),
-            self.element(UIA_ImageControlTypeId, picture, PICTURES[self.front.get()], Some(0)),
-        ];
-        Ok(Some(Read { els, calls: 2, longest: Duration::ZERO, capped: false, late: false, pointed: false, came: 2 }))
-    }
-
-    unsafe fn at(&self, parts: &HashMap<u64, usize>, x: i32, y: i32) -> Result<Option<Answer>> {
-        // (The page whose parts these are, also when it is behind.)
-        let picture = PICTURES[usize::from(parts.contains_key(&ids(1)[0]))];
-        let on_it = (picture.left..picture.right).contains(&x) && (picture.top..picture.bottom).contains(&y);
-        Ok(Some(if on_it { Answer { part: 1, rect: picture, named: true } } else { Answer { part: 0, rect: VIEW, named: true } }))
-    }
-}
-
-/// That browser, a finder that has read its first page, and the screen with its window in front.
-fn browser() -> (Rc<Browser>, Looker, Snapshot) {
-    // SAFETY: COM is initialized for this thread.
-    let (uia, element) = unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        let uia = Uia::new().expect("UI Automation");
-        let element = uia.automation.GetRootElement().expect("the desktop");
-        (uia, element)
-    };
-    let made = Rc::new(Browser { element, front: Cell::new(0), stuck: Cell::new(false), asked: Cell::new(0), reads: Cell::new(0) });
-    let mut looker = Looker::new(uia, AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, AppsControl::default());
-    looker.pages = Rc::clone(&made) as Rc<dyn Pages>;
-    // (No process has this number.)
-    let window = AppWindow { id: 5, pid: u32::MAX, owner: "browser.exe".into(), class: "App".into(), bounds: WINDOW, z: 1, in_parts: None };
-    let program = Program { exe: "browser.exe".into(), name: "Browser".into(), out_of_reach: false };
-    looker.programs.made_up(window.pid, program.clone());
-    looker.seen.insert(window.id, Seen { web: Some(Web::Chromium), ..Seen::new(WINDOW, program) });
-    let snap = Snapshot { windows: vec![window], foreground: Some(5), ..Snapshot::default() };
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (1, 1)));
-    (made, looker, snap)
-}
-
-/// The finder's next wake-up, with another title of the window or without. On which pictures there are places then (their tops).
-fn pass(looker: &mut Looker, snap: &Snapshot, titled: bool) -> Vec<i32> {
-    let heard = Heard { titled: titled.then_some(5).into_iter().collect(), ..Heard::default() };
-    // SAFETY: `browser` initialized COM for this thread.
-    unsafe { looker.pass(snap, &heard, &Cadence::at(AppsPace::Mains).unwrap()) };
-    let found = looker.found(snap);
-    let there = |y: i32| found.pages.get(&5).is_some_and(|p| p.placed.spots.iter().any(|s| s.y == y));
-    PICTURES.iter().map(|p| p.top).filter(|y| there(*y)).collect()
-}
-
-/// As if so much more time had passed since the finder noticed another page.
-fn later(looker: &mut Looker, by: Duration) {
-    looker.seen.get_mut(&5).unwrap().page.as_mut().unwrap().tab.later(by);
-}
-
-#[test]
-fn another_tab_in_front_takes_the_places_of_the_page_behind_and_its_own_come_a_moment_later() {
-    let (made, mut looker, snap) = browser();
-    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![400], (2, 1)), "another title of the same page");
-    made.front.set(1);
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)), "nothing says that it may be another one");
-    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![], (3, 1)));
-    // Nobody is asked anything until the title has stayed the same for a moment.
-    later(&mut looker, Duration::from_secs(1));
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![], (3, 1)));
-    later(&mut looker, Duration::from_secs(1));
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![300], (4, 2)));
-    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![300], (5, 2)));
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![300], (5, 2)), "asked once for one title");
-}
-
-#[test]
-fn a_title_while_the_window_is_left_alone_takes_the_places_and_nobody_is_asked() {
-    let (made, mut looker, snap) = browser();
-    looker.seen.get_mut(&5).unwrap().rest_until = Some(Instant::now() + Duration::from_secs(60));
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (1, 1)));
-    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![], (1, 1)));
-    looker.seen.get_mut(&5).unwrap().rest_until = None;
-    later(&mut looker, Duration::from_secs(2));
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 2)));
-}
-
-#[test]
-fn a_browser_that_does_not_answer_in_time_is_left_alone_and_its_page_has_no_places_meanwhile() {
-    let (made, mut looker, snap) = browser();
-    made.stuck.set(true);
-    assert_eq!((pass(&mut looker, &snap, true), made.calls(), looker.seen[&5].strikes), (vec![], (2, 1), 1));
-    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![], (2, 1)));
-    made.stuck.set(false);
-    looker.seen.get_mut(&5).unwrap().rest_until = None;
-    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (3, 2)));
-}
-
-#[test]
-fn a_page_whose_title_never_rests_has_places_a_few_seconds_after_it_came_in_front() {
-    let (made, mut looker, snap) = browser();
-    // Every second another title, from the switch on.
-    made.front.set(1);
-    assert!(pass(&mut looker, &snap, true).is_empty());
-    for k in 1..4 {
-        later(&mut looker, Duration::from_secs(1));
-        assert_eq!((pass(&mut looker, &snap, true), made.reads.get()), (vec![], 1), "{k} s");
-    }
-    // Its own now, and they stay.
-    for k in 4..9 {
-        later(&mut looker, Duration::from_secs(1));
-        assert_eq!((pass(&mut looker, &snap, true), made.reads.get()), (vec![300], 2), "{k} s");
-    }
-}
-
-// ---------- browsers that are there ----------
+use super::uia::{el_of, pid_of, Uia};
+use super::{page, take_stats, AppsControl};
 
 /// So soon after the switch no place of the page behind is told any more.
 const SOON: u128 = 1000;
@@ -248,8 +73,16 @@ impl Finder<'_> {
         let latest = Arc::clone(&now);
         let apps = Some(AppParts { desktop: false, taskbar: false, ..AppParts::ALL });
         let watcher = watch(WatchOptions { apps, control: control.clone() }, move |snap| *latest.lock().unwrap() = snap.clone());
-        // SAFETY: the test's thread has COM initialized.
-        let uia = unsafe { Uia::new().expect("UI Automation") };
+        let started = Instant::now();
+        let uia = loop {
+            // SAFETY: the test's thread has COM initialized.
+            match unsafe { Uia::new() } {
+                Ok(uia) => break uia,
+                Err(e) => println!("  UI Automation can't be made {} ms after the watcher's start: {e:?}", started.elapsed().as_millis()),
+            }
+            assert!(started.elapsed().as_secs() < 10, "UI Automation can't be made");
+            thread::sleep(POLL);
+        };
         Finder { shown, window, control, now, uia, _watcher: watcher }
     }
 

@@ -29,7 +29,7 @@ use super::super::spots::{AppsControl, Cadence, SpotRules};
 use super::super::windows::{class_name, snapshot, survey, watch, DpiScope};
 use super::super::{AppParts, On, Rect, Snapshot, SpotKind, WatchOptions};
 use super::uia::Uia;
-use super::{Heard, Looker, MIN_PASS};
+use super::{Looker, MIN_PASS};
 
 thread_local! {
     /// What `page::at` heard: the point, what is there and its frame, and which of the page's elements it is or lies in.
@@ -193,7 +193,7 @@ fn watched(from_start: bool) -> Vec<String> {
         snap.windows.retain(|w| w.id == id);
         snap.foreground = Some(id);
         // SAFETY: on the thread that has COM initialized.
-        unsafe { looker.pass(&snap, &Heard::default(), &cadence) };
+        unsafe { looker.pass(&snap, &HashSet::new(), &HashSet::new(), &cadence) };
         let after = now.map_or(0, |(_, since)| since.elapsed().as_millis() as u64);
         let page = looker.seen.get(&id).and_then(|s| s.page.as_ref());
         let view = page.and_then(|p| p.parts.first()).map(|p| p.rect).unwrap_or_default();
