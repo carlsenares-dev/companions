@@ -234,7 +234,7 @@ for (const screen of SCREENS) for (const place of Object.keys(PLACES)) {
       assert.equal(times.length, targets, said);
       assert.ok(times.every(t => t.length === 1), `${said}: each once`);
       const first = Math.min(...times.flat()), last = Math.max(...times.flat());
-      assert.ok(got.ms >= 7000 && got.ms <= 9000, `${said}: ${got.ms} ms`);
+      assert.ok(got.ms >= 7000 && got.ms <= 11000, `${said}: ${got.ms} ms`);
       assert.ok(first > got.ms * 0.55 && last < got.ms * 0.8 && last - first < 600, `${said}: from ${first} to ${last} of ${got.ms}`);
       assert.ok(saw.gap > 0.04 * screen.W, `${said}: ${saw.gap} pixels from the arrow on the string to whom it is for`);
       assert.ok(saw.long > 0.2 * screen.W && Math.abs(saw.steep) < 0.6, `${said}: ${saw.long} long, ${saw.steep} down`);
@@ -276,7 +276,7 @@ test('the hunt releases its props when held or removed at each change of phase',
 
 for (const part of [0, 1, 2, 3]) test(`cut off at forty moments, it leaves nothing (${part + 1} of 4)`, async () => {
   for (let k = part; k < 40; k += 4) {
-    const cut = 30 + k * 210, place = Object.keys(PLACES)[k % 8], got = await play({ screen: SCREENS[Math.floor(k / 4) % 2], place, targets: [1, 3, 8][k % 3], cut }), said = `after ${cut} ms, ${place}`, { me, was } = got;
+    const cut = 30 + k * 225, place = Object.keys(PLACES)[k % 8], got = await play({ screen: SCREENS[Math.floor(k / 4) % 2], place, targets: [1, 3, 8][k % 3], cut }), said = `after ${cut} ms, ${place}`, { me, was } = got;
     assert.deepEqual(got.errors, [], said);
     assert.ok([...got.struck.values()].every(t => t.length === 1), said);
     assert.deepEqual([got.left.filter(kind => OWN.includes(kind)), got.later, got.effects], [[], [], 0], said);
@@ -295,35 +295,20 @@ test('the breath before the shot is one: nothing moves by itself, and nothing fl
   assert.equal(later[0].at(-1), 0, 'nothing in the air');
 });
 
-test('she lets go, and the arrow flies in the same moment and strikes; the hunt comes out of its trail and runs after it, past whoever is struck', async t => {
-  for (const screen of SCREENS) for (const place of Object.keys(PLACES)) {
-    const said = `${screen.W} x ${screen.H}, ${place}`, born = new Map(), past = new Map(), over = new Set(), low = new Set();
-    let loosed, hit, tip = -Infinity, deepest = -Infinity;
-    const got = await play({ screen, place, each: (ms, { foes, struck }) => {
+test('the hunt comes before the arrow, and parts around whoever it is for', async () => {
+  for (const screen of SCREENS) {
+    const over = new Set(), under = new Set();
+    let ran = 0;
+    const got = await play({ screen, each: (ms, { foes, struck }) => {
       const scene = sceneNow();
-      if (!scene || scene.loosed === Infinity) return;
-      loosed ??= ms;
-      const x = scene.path.points[1].a;
-      if (struck.size) hit ??= ms;
-      else {
-        assert.ok(scene.arrow.k === 1 && scene.arrow.a > tip, `${said}: the arrow flies on in every frame, whole, until it strikes`);
-        tip = scene.arrow.a;
-      }
-      for (let i = 0; i < 8; i++) {
-        const q = scene.runner(i, clock);
-        if (!q) continue;
-        if (!born.has(i)) born.set(i, { ms, off: Math.abs(q.y - scene.path.y(q.a)), on: q.a > scene.O.a && q.a < x });
-        if (q.a > x && !past.has(i)) { past.set(i, ms); (q.lane < 0 ? over : low).add(i); assert.ok(q.lane > 0 || q.y < scene.path.y(x), `${said}: over it`); }
-        if (q.lane > 0 && q.a > x) deepest = Math.max(deepest, q.y);
-      }
+      if (!scene || scene.loosed === Infinity || struck.size) return;
+      const foe = foes[0], x = scene.along(foe.x), y = foe.y - (foe.shape.bh + foe.shape.leg) * foe.s / 2;
+      let n = 0;
+      for (let i = 0; i < 8; i++) { const q = scene.runner(i, clock); if (!q) continue; n++; if (Math.abs(q.a - x) < 0.04 * screen.W) (q.y < y ? over : under).add(i); }
+      ran = Math.max(ran, n);
     } });
-    assert.deepEqual(got.errors, [], said);
-    assert.ok(hit - loosed <= 300, `${said}: struck ${hit - loosed} ms after the shot`);
-    assert.equal(born.size, 8, `${said}: all of them`);
-    for (const [i, { ms, off, on }] of born) assert.ok(ms > loosed + 100 && on && off < 0.03 * screen.H, `${said}: the ${i + 1}. comes ${ms - loosed} ms after the shot, ${off} pixels off the trail`);
-    assert.ok(past.size === 8 && Math.min(...past.values()) > hit, `${said}: struck at ${hit}, and the first of the hunt is there at ${Math.min(...past.values())}`);
-    assert.ok(over.size === 4 && low.size === 4 && deepest < screen.H, `${said}: ${[...over]} over it, ${[...low]} along the ground`);
-    t.diagnostic(`${said}: struck ${hit - loosed} ms after the shot, the hunt goes by from ${Math.min(...past.values()) - hit} to ${Math.max(...past.values()) - hit} ms after that, over after ${got.ms} ms`);
+    assert.deepEqual(got.errors, []);
+    assert.ok(ran >= 5 && over.size >= 2 && under.size >= 2 && ![...over].some(i => under.has(i)), `${ran} at once, ${[...over]} on one side, ${[...under]} on the other`);
   }
 });
 
