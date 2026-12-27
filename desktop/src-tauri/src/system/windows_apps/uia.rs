@@ -400,6 +400,12 @@ impl Programs {
         p
     }
 
+    /// As if a process of this program had this id.
+    #[cfg(test)]
+    pub fn made_up(&mut self, pid: u32, program: Program) {
+        self.by_pid.insert(pid, program);
+    }
+
     /// Forgets programs that ended (process ids are reused).
     pub fn keep_only(&mut self, pids: &[u32]) {
         self.by_pid.retain(|pid, _| pids.contains(pid));

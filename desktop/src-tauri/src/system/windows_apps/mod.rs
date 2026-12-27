@@ -16,7 +16,8 @@
 //! only while its window is the one in front, only its visible part, on change and at
 //! most once a second, never while it scrolls (`page.rs`, `spots::page_step`). Its spots are kept
 //! apart (`Found::pages`), so they are gone from the very next snapshot when the window goes
-//! behind another or the page is switched off; no call goes into the page from then on.
+//! behind another or the page is switched off; no call goes into the page from then on. When the
+//! window's title changes it is asked whether another tab is in front (`Looker::follow_tab`).
 //!
 //! The user's switches (`SpotRules`, from `AppsControl`) come first: what they switch off is not
 //! read at all (a program's windows are passed over before any UI Automation call, as are the
@@ -50,6 +51,7 @@ pub use self::exe_icon::app_icon;
 pub use self::start_menu::{installed_apps, installed_icon};
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -67,9 +69,11 @@ use super::programs;
 use super::spots::{
     backoff, choose, join_page, page_step, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
+use super::tab::Tab;
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
+use self::page::Pages;
 use self::uia::{app_pid, collect, hwnd, image_path, read_lines, timed_out, El, Pattern, Program, Programs, Text, Uia};
 
 /// The file of the program a window belongs to (the app inside a frame host), for its icon.
@@ -145,10 +149,25 @@ struct State {
     woken: bool,
     /// The latest snapshot from the watcher (its own spots left out).
     snapshot: Option<Arc<Snapshot>>,
-    /// Windows something changed inside of (WinEvents), and of those, the ones that scrolled.
-    nudged: HashSet<u64>,
-    scrolled: HashSet<u64>,
+    heard: Heard,
     found: Arc<Found>,
+}
+
+/// The windows whose events (WinEvents) said something, and what.
+#[derive(Default)]
+pub(super) struct Heard {
+    /// Something changed inside of them (typed, a page changed).
+    pub changed: HashSet<u64>,
+    /// They scrolled, which is a change, too.
+    pub scrolled: HashSet<u64>,
+    /// They have another title, or may have got one while nobody heard it.
+    pub titled: HashSet<u64>,
+}
+
+impl Heard {
+    fn nothing(&self) -> bool {
+        self.changed.is_empty() && self.scrolled.is_empty() && self.titled.is_empty()
+    }
 }
 
 /// What was found, as the watcher places it: per window its spots and where the window was.
@@ -207,15 +226,15 @@ impl Apps {
         self.shared.lock().snapshot = Some(Arc::new(snap));
     }
 
-    /// Something changed inside these windows (typed, a page changed), some of them scrolled:
-    /// look again soon.
-    pub(super) fn nudge(&self, windows: &HashSet<u64>, scrolled: &HashSet<u64>) {
-        if windows.is_empty() && scrolled.is_empty() {
+    /// Something happened in these windows: look again soon.
+    pub(super) fn nudge(&self, heard: Heard) {
+        if heard.nothing() {
             return;
         }
         let mut st = self.shared.lock();
-        st.nudged.extend(windows.iter().chain(scrolled).copied());
-        st.scrolled.extend(scrolled.iter().copied());
+        st.heard.changed.extend(heard.changed);
+        st.heard.scrolled.extend(heard.scrolled);
+        st.heard.titled.extend(heard.titled);
         drop(st);
         self.shared.wake.notify_one();
     }
@@ -436,6 +455,8 @@ impl Seen {
 struct Page {
     /// The page's document, found once and kept while it answers.
     doc: Option<IUIAutomationElement>,
+    /// Whether that is still the page the window shows, by the runtime id of the document that was read.
+    tab: Tab<u64>,
     /// Which of its parts hold a great many, as its reads found out.
     sizes: page::Sizes,
     cut: Cut,
@@ -552,7 +573,9 @@ fn run(shared: Arc<Shared>, parts: AppParts, control: AppsControl, changed: Box<
 }
 
 struct Looker {
-    uia: Uia,
+    uia: Rc<Uia>,
+    /// The same, for what windows are asked about their pages.
+    pages: Rc<dyn Pages>,
     parts: AppParts,
     control: AppsControl,
     seen: HashMap<u64, Seen>,
@@ -585,7 +608,9 @@ struct Nudge {
 
 impl Looker {
     fn new(uia: Uia, parts: AppParts, control: AppsControl) -> Looker {
+        let uia = Rc::new(uia);
         Looker {
+            pages: Rc::clone(&uia) as Rc<dyn Pages>,
             uia,
             parts,
             control,
@@ -614,16 +639,16 @@ impl Looker {
             if since < MIN_PASS {
                 thread::sleep(MIN_PASS - since);
             }
-            let (snapshot, nudged, scrolled) = {
+            let (snapshot, heard) = {
                 let mut st = shared.lock();
-                if !st.stop && !st.woken && (st.nudged.is_empty() || self.off) {
+                if !st.stop && !st.woken && (st.heard.nothing() || self.off) {
                     st = shared.wake.wait_timeout(st, self.tick()).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
                 }
                 if st.stop {
                     return;
                 }
                 st.woken = false;
-                (st.snapshot.clone(), std::mem::take(&mut st.nudged), std::mem::take(&mut st.scrolled))
+                (st.snapshot.clone(), std::mem::take(&mut st.heard))
             };
             last_pass = Instant::now();
             // The user's switches first, also while nothing is looked at: what they switched off
@@ -645,7 +670,7 @@ impl Looker {
                         (self.desktop_looked, self.taskbars_looked) = (None, None);
                     }
                     if let Some(snapshot) = &snapshot {
-                        self.pass(snapshot, &nudged, &scrolled, &cadence);
+                        self.pass(snapshot, &heard, &cadence);
                     }
                 }
             }
@@ -719,7 +744,7 @@ impl Looker {
 
     /// One wake-up: the foreground window first, then the windows behind, the desktop and the
     /// taskbar, while the budget lasts; only what the user's switches allow.
-    unsafe fn pass(&mut self, snapshot: &Snapshot, nudged: &HashSet<u64>, scrolled: &HashSet<u64>, cadence: &Cadence) {
+    unsafe fn pass(&mut self, snapshot: &Snapshot, heard: &Heard, cadence: &Cadence) {
         let now = Instant::now();
         let started = Instant::now();
         let alive: HashSet<u64> = snapshot.windows.iter().map(|w| w.id).collect();
@@ -753,12 +778,14 @@ impl Looker {
                     s.page = None;
                 }
             }
+            self.follow_tab(snapshot.foreground, &heard.titled, now);
             for (w, _) in windows {
                 if !in_budget() {
                     break;
                 }
                 let front = Some(w.id) == snapshot.foreground;
-                let nudge = Nudge { changed: nudged.contains(&w.id), scrolled: scrolled.contains(&w.id) };
+                let scrolled = heard.scrolled.contains(&w.id);
+                let nudge = Nudge { changed: scrolled || heard.changed.contains(&w.id), scrolled };
                 self.window(w, front, nudge, now, cadence);
             }
         }
@@ -790,6 +817,47 @@ impl Looker {
                 found.extend(spot);
             }
             self.taskbars = found;
+        }
+    }
+
+    /// Whether the window in front still shows the page that was read (`tab.rs`): whether its document is still the one the window's
+    /// tree leads to. (The page itself isn't asked: whether a browser goes on answering for one whose tab is behind is its own affair.)
+    /// When it isn't, its places go at once, and a moment later the page that is there now is looked for (`page`).
+    unsafe fn follow_tab(&mut self, front: Option<u64>, titled: &HashSet<u64>, now: Instant) {
+        let Some(id) = front else { return };
+        let Some(seen) = self.seen.get_mut(&id) else { return };
+        let rests = seen.rest_until.is_some_and(|t| now < t);
+        let Some(page) = seen.page.as_mut() else { return };
+        if titled.contains(&id) {
+            page.tab.retitled(now);
+        }
+        let (t0, mut calls) = (Instant::now(), 0);
+        let gone = page.tab.gone(self.control.pace().factor(), now, |was| {
+            if rests {
+                return Ok(false); // nobody may ask now, and it may be another one
+            }
+            calls = 2;
+            match self.pages.document(hwnd(id)) {
+                Ok(there) => Ok(there.is_some_and(|(_, is)| is == *was)),
+                Err(e) if timed_out(&e) => Err(e),
+                Err(_) => Ok(false),
+            }
+        });
+        let failed = gone.is_err();
+        match gone {
+            Ok(false) => page.calls = page.calls.saturating_add(calls),
+            Ok(true) => *page = Page { tab: std::mem::take(&mut page.tab), ..Page::default() },
+            // (Found anew once the window isn't left alone any more.)
+            Err(_) => {
+                seen.page = None;
+                strike(seen);
+            }
+        }
+        if calls > 0 {
+            let took = t0.elapsed();
+            self.stats.page_calls += calls;
+            self.stats.page_uia += took;
+            self.count(took, failed);
         }
     }
 
@@ -857,6 +925,9 @@ impl Looker {
             return;
         }
         let page = seen.page.get_or_insert_with(Page::default);
+        if page.tab.behind() && !page.tab.look_due(now) {
+            return;
+        }
         page.go_to(w.bounds);
         // A window that changed size has none of its spots shown (`placed`): read it again soon.
         if page.spots.is_some() && (page.at.width() != w.bounds.width() || page.at.height() != w.bounds.height()) {
@@ -896,7 +967,7 @@ impl Looker {
         while started.elapsed() < ASKING {
             let unit = unit_of(&w.bounds) / DEFAULT_SIZE;
             let Some(point) = page.cover.next(&page.parts, spots, &bodies, unit, Instant::now()) else { break };
-            let answer = page::at(&self.uia, &known, point.x, point.y);
+            let answer = self.pages.at(&known, point.x, point.y);
             failed = answer.is_err();
             changed |= page.cover.hear(&page.parts, &bodies, answer.unwrap_or(None), Instant::now());
             page.calls = page.calls.saturating_add(1);
@@ -922,13 +993,15 @@ impl Looker {
         let Some(page) = seen.page.as_mut() else { return };
         page.read = Some(now);
         page.changed = false;
+        page.tab.looking();
+        page.tab.found(0);
         page.reads = page.reads.saturating_add(1);
         let mut calls = 0;
         let mut failed = false;
         if page.doc.is_none() {
             calls += 2;
-            match page::find_document(&self.uia, hwnd(w.id)) {
-                Ok(Some(doc)) => (page.doc, page.misses, page.find_at) = (Some(doc), 0, None),
+            match self.pages.document(hwnd(w.id)) {
+                Ok(Some((doc, _))) => (page.doc, page.misses, page.find_at) = (Some(doc), 0, None),
                 Ok(None) => {
                     // The app builds its page's tree after the first call: look again in 1, 2,
                     // 4 s... at most as rarely as the poll.
@@ -941,9 +1014,10 @@ impl Looker {
             }
         }
         if let Some(doc) = page.doc.clone() {
-            match page::read(&self.uia, &doc, &w.bounds, &mut page.sizes) {
+            match self.pages.read(&doc, &w.bounds, &mut page.sizes) {
                 Ok(Some(read)) => {
                     calls += read.calls;
+                    page.tab.found(read.els[0].id);
                     self.stats.page_longest = self.stats.page_longest.max(read.longest);
                     if read.pointed {
                         page.cover.interrupted();
@@ -1526,7 +1600,7 @@ mod tests {
         (looker.desktop, looker.taskbars) = (vec![icon.clone()], vec![search.clone()]);
         (looker.taskbars_looked, looker.taskbar_at) = (Some(Instant::now()), vec![(9, at)]);
         let snap = screen_with(&w, at);
-        unsafe { looker.pass(&snap, &HashSet::new(), &HashSet::new(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
+        unsafe { looker.pass(&snap, &Heard::default(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
         assert_eq!((&looker.desktop, looker.desktop_looked), (&vec![icon], None));
         assert_eq!(looker.taskbars, [search]);
         // What it hands on moves with the bar.
