@@ -1,0 +1,182 @@
+// A companion and its unfinished skins, also after a stop between any two writes.
+import { skinsPage, settle } from './lib/skins-page.mjs';
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { skinWork, writeDraft } from '../engine/made-file.js';
+import { paint } from '../maker/source.js';
+import { createKept } from '../preview/kept.js';
+import { ID, put, small, tinted } from './lib/drawn-skins.mjs';
+import { skinId } from './lib/made-skins.mjs';
+import { quietly, stopAt, world } from './lib/skin-hosts.mjs';
+import { skinWindows } from './lib/skin-windows.mjs';
+
+mock.timers.enable({ apis: ['setTimeout'] });
+const source = small(), copy = skinId(90);
+async function begin(t, kind, n) {
+  const w = world(kind), window = await w.open();
+  t.after(() => { for (const one of [...w.windows]) one.close(); });
+  await put(window, source);
+  for (let i = 1; i <= n; i++) await skin(window, i);
+  return { w, window };
+}
+async function skin(window, n, whose = ID) {
+  const name = `Sun ${n}`, skin = tinted(source, n, skinId(n), { name });
+  await window.host.drafts.save(skinId(n + 100), writeDraft({ name, source: skinWork({ for: whose, skin }) }), 0);
+}
+const row = async window => (await window.drafts.deleted()).rows.find(one => one.id === ID && one.rev !== null);
+function limitList(window, limit) {
+  const { deleted } = window.host.drafts;
+  window.host.drafts.deleted = async () => {
+    const { all, more } = await deleted();
+    return { all: all.slice(0, limit), more: more || all.length > limit };
+  };
+  return () => { window.host.drafts.deleted = deleted; };
+}
+
+for (const kind of ['preview', 'app']) {
+  for (const n of [1, 50]) test(`all ${n} unfinished skins go and come back with one Undo or one row after a restart (${kind})`, async t => {
+    const { w, window } = await begin(t, kind, n), before = new Map(w.drafts());
+    const gone = await window.drafts.remove(ID);
+    assert.equal(gone.id, ID);
+    assert.equal(w.drafts().size, 0);
+    assert.equal((await w.gone()).drafts.length, n);
+    assert.equal((await window.drafts.restore(ID, gone.rev)).id, ID);
+    assert.deepEqual(w.drafts(), before);
+    await window.drafts.remove(ID);
+    const next = await w.restart();
+    assert.equal((await next.drafts.deleted()).rows.length, 1);
+    assert.equal((await next.drafts.restoreDeleted(await row(next))).id, ID);
+    assert.deepEqual(w.drafts(), before);
+    assert.equal(next.skins.list(ID).drafts.length, n);
+  });
+
+  test(`a full list can hide all its drafts, then show one at a time (${kind})`, async t => {
+    const { w, window } = await begin(t, kind, 3), before = new Map(w.drafts());
+    await put(window, source, { id: copy });
+    await skin(window, 4, copy);
+    await window.drafts.remove(ID);
+    await window.drafts.remove(copy);
+    const lift = limitList(window, 1);
+    const back = await window.drafts.restoreDeleted(await row(window));
+    assert.deepEqual([back.id, back.draft?.code, w.drafts().size], [ID, 'more', 0]);
+    lift();
+    limitList(window, 2);
+    assert.equal((await window.drafts.restore(ID)).draft, undefined);
+    assert.deepEqual(w.drafts(), before);
+    assert.equal((await window.host.drafts.deleted()).all[0].id, skinId(104));
+  });
+
+  test(`a refused draft doesn't stop the next batch (${kind})`, async t => quietly(async () => {
+    const { w, window } = await begin(t, kind, 3);
+    const gone = await window.drafts.remove(ID);
+    limitList(window, 2);
+    const [first] = (await window.host.drafts.deleted()).all;
+    window.hook = (go, what, [id]) => {
+      if (what === 'drafts.restore' && id === first.id) throw new Error('Full');
+      return go();
+    };
+    assert.ok((await window.drafts.restore(ID, gone.rev)).draft);
+    assert.equal(w.drafts().size, 2);
+  }));
+
+  test(`only its own drafts go, and a separate discard in the same moment stays discarded (${kind})`, async t => {
+    const { w, window } = await begin(t, kind, 2);
+    await put(window, source, { id: copy });
+    await skin(window, 3, copy);
+    await window.skins.discard(ID, skinId(2));
+    await window.host.drafts.save(ID, writeDraft({ source: paint(source, 'front', [[0, 0]], '#ff5fa2') }), 0);
+    const before = new Map(w.drafts());
+    await window.drafts.remove(ID);
+    assert.deepEqual([...w.drafts().keys()], [skinId(103)]);
+    const next = await w.restart();
+    await next.drafts.restoreDeleted(await row(next));
+    assert.deepEqual(w.drafts(), before);
+    assert.equal(next.drafts.all()[0].id, ID);
+  });
+
+  test(`refusing a draft write, also while putting one back, leaves a way back after restart (${kind})`, async t => quietly(async () => {
+    const { w, window } = await begin(t, kind, 2), before = new Map(w.drafts());
+    stopAt(window, 3, 'refused');
+    assert.ok((await window.drafts.remove(ID)).refused);
+    assert.deepEqual(w.drafts(), before);
+    const next = await w.restart();
+    const { rev } = await next.drafts.remove(ID);
+    w.refuse.add('drafts.restore');
+    assert.ok((await next.drafts.restore(ID, rev)).draft);
+    w.refuse.clear();
+    await w.restart();
+    assert.deepEqual(w.drafts(), before);
+  }));
+
+  test(`a refused last stroke stops Delete until the skin can be saved (${kind})`, async t => {
+    const { w, window } = await begin(t, kind, 0), { id } = await window.skins.open(ID);
+    w.refuse.add('drafts.save');
+    const kept = window.skins.keep(ID, id, tinted(source, 1, id), 'Sun');
+    assert.ok((await window.drafts.remove(ID)).refused);
+    assert.equal((await kept).became, 'refused');
+    assert.ok(w.made().has(ID));
+    w.refuse.clear();
+    const { rev } = await window.drafts.remove(ID);
+    assert.ok(rev);
+    await window.drafts.restore(ID, rev);
+    assert.equal(window.skins.list(ID).drafts[0].name, 'Sun');
+    assert.equal((await window.skins.discard(ID, id)).id, id);
+    assert.equal(w.drafts().size, 0);
+  });
+
+  for (const back of [false, true]) test(`closing after each write of ${back ? 'Bring back' : 'Delete'} (${kind})`, async t => {
+    // Two drafts: mark and take each, then the companion. Back: companion, both drafts, both marks.
+    for (let at = 0; at < 5; at++) {
+      const { w, window } = await begin(t, kind, 2), before = new Map(w.drafts());
+      const gone = back && await window.drafts.remove(ID), asked = stopAt(window, at, 'lost');
+      if (back) window.drafts.restore(ID, gone.rev); else window.drafts.remove(ID);
+      await settle();
+      assert.equal(asked.length, at + 1);
+      const next = await w.restart();
+      assert.equal(w.made().has(ID), back || at < 4);
+      if (!w.made().has(ID)) {
+        assert.equal(w.drafts().size, 0);
+        await next.drafts.restoreDeleted(await row(next));
+      }
+      assert.deepEqual(w.drafts(), before);
+    }
+  });
+}
+
+test('no room for the deleted companion leaves the companion and every draft here', async t => quietly(async () => {
+  const entries = new Map(), storage = {
+    get length() { return entries.size; }, key: i => [...entries.keys()][i], getItem: at => entries.get(at) ?? null,
+    setItem(at, text) {
+      if (at === `made.${ID}` && text.startsWith('-')) throw new DOMException('Full', 'QuotaExceededError');
+      entries.set(at, text);
+    },
+  };
+  const open = async () => {
+    const window = await skinWindows({ disk: createKept({ storage, setOnScreen() {} }) }).start();
+    t.after(window.close);
+    return window;
+  };
+  const window = await open();
+  await put(window, source);
+  await skin(window, 1);
+  assert.ok((await window.drafts.remove(ID)).refused);
+  const next = await open();
+  assert.ok(next.made.isMade(ID));
+  assert.equal(next.skins.list(ID).drafts[0].name, 'Sun 1');
+}));
+
+test('Yours can discard each stranded skin after its companion has expired', async t => {
+  const { w, window } = await begin(t, 'app', 50);
+  await window.made.remove(ID);                               // as in an earlier version
+  w.app.made.deleted.clear();
+  const next = await w.restart(), { menu } = skinsPage(t, next);
+  const rows = menu.theirs().flatMap(one => one.rows);
+  assert.equal(rows.length, 50);
+  assert.equal(rows.find(one => one.id === skinId(1)).name, 'Sun 1');
+  for (const one of rows) {
+    assert.equal(one.says, 'Companion: It’s not there any more.');
+    assert.equal(one.does.open, undefined);
+    await one.does.discard();
+  }
+  assert.equal(w.drafts().size, 0);
+});

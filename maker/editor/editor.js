@@ -3,6 +3,7 @@
 //
 //   const editor = createEditor(root, { source, begins, used, name, check, isOn, onChange, onDone, onBack, tr, nonce })
 //   editor.now()                    { source, name }, with everything that is on the grid (source null: nothing begun yet)
+//   editor.loss()                   what the draft can't hold, in words, or null
 //   editor.using()                  the "Use it" that is under way, from the press on: a promise that is over with it, or null
 //   editor.kept(value)              what a later try of the host came to, for the newest step: as onChange's promise gives it
 //   editor.focus()                  the keyboard's focus to the grid, or to the first question
@@ -60,7 +61,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
-    onStep: about => onChange(about.source, about.name), onUse: (design, { source, name }) => onDone({ design, source, name }),
+    onStep: about => onChange(about.source, about.name), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && { enablePointer: true }) }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
     draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
@@ -198,7 +199,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function animations(open) {
     const about = now(), { source } = about, result = results.get(about), { moment, message } = work.state();
     if (open && (result ? result !== built?.of : !built)) built = { of: result, rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: shownColors(source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
-    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
+    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: !work.pointer() && isOn('pointer') === false });
   }
   // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
   function closed(about, no = reason(about)) { return screen.using() ? { text: t('keeping'), isBrief: true } : no ? { text: no, isBrief: false } : null; }
@@ -269,7 +270,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   if (source) begin(begins ? withNames(source) : source, begun.name); else ask();
   return {
     now() { if (visits.isOpen()) return visits.now(); work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
-    using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
+    loss: visits.loss, using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
     focus() { if (visits.isOpen()) visits.focus(); else if (start) start.focus(); else screen.focus(); },
     destroy() { visits.destroy(); screen.destroy(); gone = true; carrying?.destroy(); parts?.animations.destroy(); start?.destroy(); },
   };

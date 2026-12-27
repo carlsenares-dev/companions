@@ -46,8 +46,9 @@ const world = createPreviewWorld(scene);
 world.writing = createWriting($('writer'), $('reply'), raise, world.relEl);
 let local;
 try { local = localStorage; } catch { /* storage is optional */ }
+$('unkept').hidden = !!local;
 const store = createStorage(local);
-const kept = createKept({ storage: local, page: window, locks: navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
+const kept = createKept({ storage: local, page: window, locks: local && navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
 // (Without a list the menu says so: runtime/made.js asks for it too.)
 const madeOnes = (await kept.list().catch(error => { console.error(error); return { files: [] }; })).files.filter(({ text }) => !isOtherKind(text)).map(({ id }) => id);
 function savedOnScreen() {
@@ -117,12 +118,17 @@ on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); })
 on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
-const { mountSettings } = await import('./menu-here.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
+const { mountSettings } = await import('../ui/menu.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
 const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor } }, dropOn: document.documentElement,
   ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
+if (!local) on(window, 'beforeunload', e => {
+  panel.finish();
+  const goes = drafts.unfinished().length || Object.keys(all).some(made.isMade) || skins.whose().length || animations.whose().length;
+  if (goes || panel.unsaved() || drafts.unsent().length) { e.preventDefault(); e.returnValue = true; }
+});
 const reopen = $('reopen');
 // ---------- windows: drag by the title bar; the dots close or shrink them ----------
 windows.forEach(win => {
@@ -153,7 +159,7 @@ windows.forEach(win => {
   });
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
-// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (In the new menu the snow is on the page Everyone, too.)
+// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (In the menu the snow is on the page Everyone, too.)
 const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom;
 const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; };
 on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });
