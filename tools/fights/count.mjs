@@ -7,9 +7,6 @@
 //   node tools/fights/count.mjs --clash 20                            gods who settle it with their big attacks, so many times each pair: who wins, and why
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
 //   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
-//   node tools/fights/count.mjs --streak 500 [--friend]               one count across three gods against Bit, optionally with Byte
-//   node tools/fights/count.mjs --together 500 --case A              compare both runs of each seed with the same three on screen
-//   node tools/fights/count.mjs --together 500 --case B              the same comparison with two gods able to pair up
 // Every fight is printed as a line of its own ("@fight {...}"), what they come to at the end.
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -30,10 +27,10 @@ const narrow = (wide, near) => ({ width: 1600, height: near ? 900 : 1500, size: 
 // What it is doing, by its name alone ("quick: Swings at it, back").
 const moveOf = doing => String(doing).replace(/^(quick|big): /, '').replace(/, \w*$/, '');
 
-async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, { overlap }, { ability }, { attackStyle }, a, b, seed, { on = null, brief = false, storage, friend, friendAt = 200 } = {}) {
+async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, { overlap }, { ability }, { attackStyle }, a, b, seed, { on = null, brief = false } = {}) {
   const rnd = randomFrom(seedOf(`place:${seed}:${a}:${b}`)), pickOf = list => list[Math.floor(rnd() * list.length)];
   const desk = on ?? { surfaces: WINDOWS.map(w => w.surface), occluders: WINDOWS.map(w => w.occluder), width: W, height: H, size: S }, { size } = desk;
-  const world = await live(friend ? [a, b, friend] : [a, b], { ...desk, storage, seed: `${a}:${b}:${seed}`, options: { gatherings: 'never' } });
+  const world = await live([a, b], { ...desk, seed: `${a}:${b}:${seed}`, options: { gatherings: 'never' } });
   // (trace: where both were in every frame, as one number. Two fights with the same one were the same.)
   const r = { a, b, seed, trace: 0, ultra: null, ms: 0, frames: 0, over: 0, deep: 0, held: 0, wide: [], attacks: [], caught: 0, back: 0, winner: null, end: null, errors: 0 };
   try {
@@ -42,14 +39,10 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
     const x = (s, k) => ({ 'browser:top': [120, 960], 'writer:top': [1110, 1810], floor: [200, 1700] })[s].reduce((lo, hi) => lo + (hi - lo) * (s1 === s2 ? (k ? 0.68 + 0.3 * rnd() : 0.02 + 0.3 * rnd()) : rnd()));
     const [x1, x2] = on ? on.at.map(([, at]) => at) : [x(s1, 0), x(s2, 1)];
     world.place(a, s1, x1); world.place(b, s2, x2);
-    if (friend) world.place(friend, 'floor', friendAt);
     await world.play(300);
     const pair = [world.me(a), world.me(b)], [A, B] = pair, kinds = pair.map(rangeOf), seen = new Map(), t0 = world.now;
     r.kinds = kinds.join();
     r.single = pair.filter(me => !ability(attackStyle(me.design))?.moves).map(me => me.design.id);
-    let draws = 0;
-    const random = Math.random;
-    Math.random = () => { draws++; return random(); };
     world.runtime.commands.startDuel(A, B);
     let D = null, n = 0, caught = null;
     const gap = () => (Math.abs(A.x - B.x) - (A.shapes.normal.bw * A.s + B.shapes.normal.bw * B.s) / 2) / size, level = () => Math.abs(A.y - B.y) < 8 * size;
@@ -64,7 +57,6 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
       await world.frame();
       D ??= duelOn(); n++;
       r.ultra ??= D?.ultra?.by.design.id ?? null;
-      if (D?.ultra?.friend) r.together = true;
       for (const me of pair) for (const v of [me.x, me.y, me.jump, me.rot * 100]) r.trace = (Math.imul(r.trace, 31) + Math.round(v)) | 0;
       if (D) for (const me of pair) {
         const at = D.f.get(me).attack, foe = D.f.get(me === A ? B : A);
@@ -82,56 +74,14 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
       if ((age > 1500 && pair.every(me => me.idle)) || age > 90000) { r.ms = Math.round(age); if (age > 90000) r.end = 'never'; break; }
     }
     if (D) { r.end ??= Object.keys(D.result ?? { none: 1 })[0]; r.winner = D.result?.winner?.design.id ?? null; }
-    r.draws = draws;
     r.errors = world.errors.length;
     if (r.errors) r.error = String(world.errors[0]?.stack).split('\n').slice(0, 4).join(' | ');
     if (D) r.began = Math.round(D.start - t0);
-    if (storage) Object.assign(r, { before: D?.favor?.wins, after: storage.get('gods.wins'), helped: !!D?.help, landed: !!D?.help?.hit });
     // (Two gods whose big attacks meet: when the second one's struck, and what each had left then.)
     if (D?.gods) { r.met = D.gods.met ? Math.round(D.gods.met - t0) : null; r.left = pair.map(me => D.f.get(me).hp); r.last = D.gods.last?.design.id ?? null; }
     if (brief) for (const key of ['frames', 'over', 'deep', 'held', 'wide', 'attacks', 'caught', 'back', 'single']) delete r[key];
   } finally { await world.close(); }
   return r;
-}
-
-async function compareTogether(tools, kind, from, count) {
-  const [{ designs }] = tools, { registerAbilities } = tools[5];
-  const { hopWithFriend, name, withAttack } = await import('../lib/together-attack.mjs');
-  const { wait } = await import('../../engine/core.js');
-  const original = [designs.bit, designs.byte];
-  const ultra = 'plainultra';
-  const asGod = design => ({ ...design, fight: { ...design.fight, ultra, god: true } });
-  const cast = kind === 'B' ? original.map(asGod) : original;
-  const [bit, byte] = cast, friend = 'byte';
-  registerAbilities({ [name]: hopWithFriend({ stand: 'across' }), [ultra]: { async ultra(g, targets, strike) {
-    await wait(160, g);
-    for (const target of targets) strike(target);
-  } } });
-  const first = kind === 'A' ? [820, 1010] : [820, 1040];
-  const on = { width: W, height: H, size: S, surfaces: [], occluders: [], at: first.map(x => ['floor', x]) };
-  const storage = [new Map([[ 'gods.wins', kind === 'A' ? '4' : '0' ]]), new Map([[ 'gods.wins', kind === 'A' ? '4' : '0' ]])];
-  const part = option('part', 1), of = option('of', 1);
-  let paired = 0, tried = 0, differences = 0;
-  try {
-    designs.byte = byte;
-    for (let i = part - 1; i < count; i += of) {
-      const [a, b] = kind === 'A' ? [GODS[i % 3], 'bit'] : ['bit', 'cat'];
-      const seed = from + i, both = [];
-      for (const [j, store] of storage.entries()) {
-        designs.bit = j ? bit : withAttack(bit, friend);
-        both.push(await fight(...tools, a, b, seed, { on, brief: true, storage: store, friend, friendAt: kind === 'A' ? 630 : 1220 }));
-      }
-      const [onPair, offPair] = both;
-      tried++;
-      paired += !!onPair.together;
-      if (both.some(r => r.errors || !r.winner || r.end === 'never') || onPair.winner !== offPair.winner || onPair.after !== offPair.after) {
-        differences++;
-        console.log('DIFFERENT', JSON.stringify(both));
-      }
-    }
-  } finally { [designs.bit, designs.byte] = original; }
-  console.log(`Case ${kind}: ${tried} seeds compared, ${paired} paired attacks, ${differences} differences`);
-  if (!paired || differences) process.exitCode = 1;
 }
 
 // How much the same companion repeats itself in a duel, and how many different things it shows. (own: by one with a single attack
@@ -234,23 +184,6 @@ else {
   const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
   if (WHO) { await who(...tools); process.exit(0); }
   const [{ ids, designs }, , , { randomFrom, seedOf }] = tools, from = option('from', 0), rnd = randomFrom(seedOf(`pairs:${from}`)), jobs = [], fights = [];
-  if (option('together', 0)) {
-    const kind = arg('case') ?? 'A';
-    if (!['A', 'B'].includes(kind)) throw new Error('Choose case A or B');
-    await compareTogether(tools, kind, from, option('together', 0));
-  }
-  if (option('streak', 0)) {
-    const storage = new Map(), friend = args.includes('--friend') ? 'byte' : null;
-    const on = { width: W, height: H, size: S, surfaces: [], occluders: [], at: [['floor', 820], ['floor', 1210]] };
-    for (let i = 0; i < option('streak', 0); i++) {
-      const god = GODS[i % 3], r = await fight(...tools, god, 'bit', from + i, { on, brief: true, storage, friend });
-      fights.push(r);
-      console.log(`@fight ${JSON.stringify(r)}`);
-      if (r.errors || !r.winner || Number(r.after) !== (r.winner === god ? Math.min(99, r.before + 1) : 0)) process.exitCode = 1;
-    }
-    const helped = fights.filter(r => r.helped), wins = list => list.filter(r => r.a === r.winner).length;
-    console.log(`With ${friend ?? 'nobody'}: gods won ${wins(fights)}/${fights.length}, with help ${wins(helped)}/${helped.length}, side blows ${helped.filter(r => r.landed).length}`);
-  }
   for (const [a, b] of FIXED) for (let k = 0; k < option('each', 0); k++) jobs.push([a, b, from + k]);
   for (let k = 0; k < option('chance', 0); k++) { const a = ids[Math.floor(rnd() * ids.length)]; let b; do b = ids[Math.floor(rnd() * ids.length)]; while (b === a); jobs.push([a, b, 1000 + from + k]); }
   for (const wide of WIDTHS) for (const near of [true, false]) for (const pair of [...SHOOTERS, ...MIXED, ...CLOSE]) for (let k = 0; k < option('narrow', 0); k++) jobs.push([...pair, from + k, { on: narrow(wide, near) }, { on: wide, near, shoot: SHOOTERS.includes(pair) ? 2 : MIXED.includes(pair) ? 1 : 0 }]);
@@ -280,6 +213,6 @@ else {
     try { const r = { ...await fight(...tools, a, b, seed, how), ...more }; fights.push(r); console.log(`@fight ${JSON.stringify(r)}`); }
     catch (e) { console.log('FAILED', a, b, seed, e.stack?.split('\n').slice(0, 4).join(' | ')); process.exitCode = 1; }
   }
-  if (!option('streak', 0)) tell(fights);
+  tell(fights);
   console.log(`${Math.round((Date.now() - began) / 1000)} s`);
 }
