@@ -81,6 +81,18 @@ export default function helpers({
   plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, clashMoves, bow,
   reactToLoss, readyToFinish, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
 }) {
+  // An ability can zero its jump in its finally. Keep its drawn feet free of
+  // the old anchor so the duel or the run that interrupted it can take it down.
+  function keepUltraFeet(D) {
+    for (const me of D.fighters) {
+      if (me.held || me.atHome || !cast.includes(me) || me.alpha < .5 || me.fall) continue;
+      const { x, feet, jump } = fighterOf(D, me);
+      if ((me.anchor || jump > 2) && feet < me.y - 2) {
+        Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, moving: true });
+      }
+    }
+  }
+
   // A place behind the opponent. Leave the approach clear for the blow too.
   // A moving window or a throw can change the answer before the fighters recover.
   function wayIn(D, me, god, side = Math.sign(god.x - foeOf(D, god).x)) {
@@ -162,7 +174,7 @@ export default function helpers({
     const h = options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
     if (!h) return false;
     const { me } = h;
-    if (rescue) { D.gods = null; D.favor = { god, checked: true }; }
+    if (rescue) { D.gods = null; D.favor = { god, checked: true }; h.rescue = true; }
     Object.assign(D.favor, { helper: me, winner: roll.small ? other : god });
     D.help = h;
     h.together = roll.together;
@@ -170,6 +182,18 @@ export default function helpers({
     if (h.move && !approach(D, h, other, god)) return true;
     book(D, h);
     return true;
+  }
+
+  function savesAphrodite(D, target) {
+    return target.design.id === 'aphrodite' && (D.help?.rescue || askForHelp(D, target));
+  }
+
+  // When her two-god duel is decided by the clash, the attack that would have
+  // beaten Aphrodite goes off first. Her rescue takes the place of the clash.
+  function rescueClash(D, winner, loser) {
+    if (!savesAphrodite(D, loser)) return null;
+    return both(perform(D, winner, 'last strike', g => unleash(D, g), true), awe(D, fighterOf(D, loser).g))
+      .then(() => D.live() && lastExchange(D));
   }
 
   function book(D, h) {
@@ -614,6 +638,6 @@ export default function helpers({
     me.pose.armL = me.pose.armR = 'side';
   }
 
-  return { askForHelp, lastExchange, togetherOnce, ultraAppearance, recoverSpectator, remember,
+  return { askForHelp, savesAphrodite, rescueClash, lastExchange, togetherOnce, ultraAppearance, recoverSpectator, remember, keepUltraFeet,
     joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }

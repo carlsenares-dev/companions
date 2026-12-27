@@ -1008,7 +1008,7 @@ async function unleash(D, g, pair) {
   const me = g.me, foe = foeOf(D, me), all = !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
   const helper = D.help?.me;
   const runs = new Map(all.filter(o => o !== helper).map(o => [o, D.watchRuns.get(o)]));
-  if (!pair && helping(D)) runs.set(D.help.me, D.help.g);
+  if (!pair && helping(D) && D.favor.winner === me) runs.set(D.help.me, D.help.g);
   const spectators = new Map([...runs.keys()].map(o => [o, D.support?.ultraAppearance(o) ?? { gen: o.gen }]));
   const U = D.ultra = { by: me, friend: pair?.g.me, friendRun: pair?.g, targets: [foe, ...runs.keys()], runs, struck: new Set(), spectators, on: true,
     drawn() { D.support?.remember(spectators); pair?.drawn(); }, release: pair?.release };
@@ -1020,7 +1020,7 @@ async function unleash(D, g, pair) {
     if (!U.on || !D.live() || !isCurrent(g) || stopped() || !pending.delete(target) || !cast.includes(target) || target.held) return false;
     if (target !== foe && (!isCurrent(runs.get(target)) || target.gen !== spectators.get(target).gen ||
         (target !== helper && D.watchRuns.get(target) !== runs.get(target)))) return false;
-    if (!pair && target === foe && foe.design.id === 'aphrodite' && D.support?.askForHelp(D, foe)) {
+    if (!pair && target === foe && D.support?.savesAphrodite(D, foe)) {
       D.favor.lastHit = true;
       fighterOf(D, foe).hp = 1;
       return false;
@@ -1044,7 +1044,7 @@ async function unleash(D, g, pair) {
     pending.forEach(strike);
   } finally {
     U.on = false;
-    if (!D.live() && !pair) for (const fighter of D.fighters) keepUltraFeet(D, fighter);
+    if (!D.live() && !pair) D.support?.keepUltraFeet(D);
     const recoveries = [];
     for (const [o, before] of spectators) {
       if (!U.struck.has(o) && cast.includes(o)) recoveries.push(D.support?.recoverSpectator(o, before, !D.live() || stopped()));
@@ -1052,17 +1052,6 @@ async function unleash(D, g, pair) {
     spectators.clear();
     await both(pair?.recover(!D.live() || stopped()), ...recoveries).catch(e => { if (!(e instanceof Cancelled)) throw e; });
     U.release = null;
-  }
-}
-
-// An ability can zero its jump in its finally. Keep its drawn feet free of the old anchor so
-// ending, or the runtime run that interrupted the duel, can take it down from there.
-function keepUltraFeet(D, me) {
-  if (me.held || me.atHome || !cast.includes(me) || me.alpha < 0.5 || me.fall) return;
-  const { x, feet, jump } = fighterOf(D, me);
-  // Someone juggled at its actual height is already where the fall should start.
-  if ((me.anchor || jump > 2) && feet < me.y - 2) {
-    Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, moving: true });
   }
 }
 
@@ -1651,7 +1640,7 @@ export async function clashOnce(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, { hits: [2, 1], ...opts });
   Object.assign(D, { gods: godsIn(D), stop: true });
   duelBegins(D);
-  try { await finish(D); } finally { duelEnds(D); }
+  try { D.support = await fightSupport(); await finish(D); } finally { duelEnds(D); }
   return D;
 }
 
@@ -1666,13 +1655,15 @@ async function clashOfGods(D) {
   await all(me => readyToFinish(D, me));
   if (!D.live()) return false;
   const left = me => fighterOf(D, me).hp, winner = left(A) === left(B) ? D.gods.last ?? A : left(A) > left(B) ? A : B, loser = foeOf(D, winner);
+  const rescue = D.support?.rescueClash(D, winner, loser);
+  if (rescue) return rescue;
   D.settled = { winner, loser, clash: true, ...(loser.evil && { ko: true }) };
   await all((me, g) => stepsBack(D, g));
   const { clash, lands } = meetsOf(loser);
   try {
     return await clashMoves(clash).play(D, lands, me => ability(fighterOf(D, me).ultra));
   } finally {
-    if (!D.live()) for (const me of D.fighters) keepUltraFeet(D, me);
+    if (!D.live()) D.support?.keepUltraFeet(D);
   }
 }
 

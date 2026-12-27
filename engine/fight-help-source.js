@@ -1,2 +1,2 @@
-// On the website this becomes a loader for just the duels that can have a helper.
+// On the website this loads the deciding moves and recovery when a duel needs them.
 export { default } from './fight-help.js';

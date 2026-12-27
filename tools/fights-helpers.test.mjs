@@ -198,16 +198,34 @@ test('a narrow ledge cannot take a third body', async () => {
 
 test('Ares raises his shield when the real thunderbolt would beat Aphrodite', async () => {
   await match({ pair: ['zeus', 'aphrodite'], extras: ['ares'] }, async ({ world, D, A, B, H, storage, time, end }) => {
+    assert.ok(D.gods);
+    D.gods.last = A;
     D.f.get(A).stands = true;
     D.f.get(A).hp = D.f.get(B).hp = 1;
-    let shield = false, thunder = false;
+    let shield = false, thunder = null;
     world.runtime.on('drawn', () => {
-      thunder ||= D.ultra?.by === A;
+      if (D.ultra?.by === A) thunder = D.ultra;
       shield ||= H.pose.variant === 'noshield' && [...props].some(p => p.kind === 'item' && p.owner === H);
     });
     time();
     assert.ok((await end()).winner === B);
     assert.ok(thunder && shield && D.help.hit);
+    assert.ok(!thunder.struck.has(B) && !thunder.targets.includes(H));
+    assert.equal(storage.get(wins), '4');
+  });
+});
+
+test('Aphrodite and Zeus finish their clash while Ares is asleep', async () => {
+  await match({ pair: ['zeus', 'aphrodite'], extras: ['ares'] }, async ({ world, D, A, B, H, storage, time, end }) => {
+    assert.ok(D.gods);
+    D.gods.last = A;
+    D.f.get(A).hp = D.f.get(B).hp = 1;
+    world.runtime.on('drawn', () => { H.sleeping = true; });
+    time();
+    const result = await end();
+    assert.equal(result.clash, true);
+    assert.equal(result.winner, A);
+    assert.equal(D.help, undefined);
     assert.equal(storage.get(wins), '4');
   });
 });
