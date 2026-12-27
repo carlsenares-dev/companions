@@ -25,5 +25,5 @@ const PIXELS = {
   stopped: ['...xx...', '..xxxx..', '..x..x..', '.xx..xx.', '.xx..xx.', 'xxxxxxxx', 'xxx..xxx', 'xxxxxxxx'],
 };
 // (In a field of 16 by 16, as whoever draws one has it: parts.js.)
-const drawn = rows => `<path fill="currentColor" shape-rendering="crispEdges" transform="scale(${16 / rows.length})" d="${rows.flatMap((row, y) => [...row.matchAll(/x+/g)].map(({ index, 0: { length } }) => `M${index} ${y}h${length}v1h-${length}z`)).join('')}"/>`;
-export const ICONS = Object.fromEntries(Object.entries(PIXELS).map(([name, rows]) => [name, drawn(rows)]));
+export const pixels = rows => `<path fill="currentColor" shape-rendering="crispEdges" transform="scale(${16 / rows.length})" d="${rows.flatMap((row, y) => [...row.matchAll(/x+/g)].map(({ index, 0: { length } }) => `M${index} ${y}h${length}v1h-${length}z`)).join('')}"/>`;
+export const ICONS = Object.fromEntries(Object.entries(PIXELS).map(([name, rows]) => [name, pixels(rows)]));

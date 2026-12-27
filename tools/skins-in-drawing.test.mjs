@@ -9,7 +9,7 @@ import { isTaken, isTooLong, MAX_FILE, readDraft, readKept, writeDraft, writeTak
 import { isPaint } from '../engine/own-file.js';
 import { openColoring } from '../maker/coloring.js';
 import { build } from '../maker/plans/free.js';
-import { addSkin, changeColor, cleanSource, keepPlay, mergeColors, move, paint, removeSkin, replaceSkin } from '../maker/source.js';
+import { addSkin, changeColor, cleanSource, keepPlay, mergeColors, MOST, move, paint, removeSkin, replaceSkin } from '../maker/source.js';
 import { STRINGS, t as say } from '../ui/strings.js';
 import { A, C, COLORS, designOf, ID, leftIn, listed, NAME, put, rowsOf, shade, skinsIn, small, sourceIn, tinted, twoColoredEyes, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
@@ -186,13 +186,19 @@ each('a start deletes only files of the very form that a deletion leaves behind'
 // Such a file from a later version, or with a skin nobody here can read, is somebody's skin all the same: it can't be listed yet.
 each('a start leaves the file of a deleted skin that can’t be read whole, and a menu hears of it as of any other', async (w, window) => {
   const form = JSON.parse(writeTaken({ for: ID, skin: tinted(PLAIN, 11, ONE), after: [], colors: COLORS }));
-  const files = { [skinId(911)]: { ...form, version: 2 }, [skinId(912)]: { ...form, skin: { ...form.skin, colors: 'all of them' } }, [skinId(913)]: { ...form, colors: null } }, texts = Object.entries(files).map(([id, file]) => [id, JSON.stringify(file)]);
+  const before = Array.from({ length: MOST.skins - 1 }, (_, i) => skinId(i + 2));
+  const wrong = [{ version: 2 }, { skin: { ...form.skin, colors: 'all of them' } }, { colors: null }, { later: true },
+    { after: [ONE] }, { after: [TWO, TWO] }, { after: [...before, skinId(500)] }, { colors: { AA: '#123456' } }, { colors: { A: 'red' } }];
+  const texts = wrong.map((more, i) => [skinId(911 + i), JSON.stringify({ ...form, ...more })]);
+  await window.host.save(skinId(910), writeTaken({ ...form, after: before }), 0);
   for (const [id, text] of texts) await window.host.save(id, text, 0);
   await settle();
   const next = await w.restart(), { bindMade } = await import('../runtime/made.js');
   await settle(20);
+  assert.equal(w.made().has(skinId(910)), false, 'an older record with colors and all its predecessors is recognized');
   assert.deepEqual(texts.map(([id]) => w.made().get(id)), texts.map(([, text]) => text));
-  assert.deepEqual(bindMade(next.runtime, next.host).problems().map(({ id }) => id).filter(id => files[id]).sort(), Object.keys(files));
+  const ids = texts.map(([id]) => id);
+  assert.deepEqual(bindMade(next.runtime, next.host).problems().map(({ id }) => id).filter(id => ids.includes(id)).sort(), ids);
   assert.deepEqual([skinsIn(w), names(next)], [ALL, [1, 2, 3]]);
 }, { as: [false] });
 

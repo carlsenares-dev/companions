@@ -6,11 +6,9 @@
 //   const me = await openWindow([760, 520]);      await me.click('makeentry');      me.close();
 // (A page loads this once, and each script has a page of its own: `results` is the script's.)
 import { readDraft } from '/engine/made-file.js';
-import { isNew } from '/preview/menu-here.js';
-export { isNew };
 import { STRINGS } from '/ui/strings.js';
 
-const MENU = isNew ? '.companions-menu' : '.companion-settings';
+const MENU = '.companions-menu';
 export const results = [];
 export const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 export const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -23,7 +21,7 @@ export async function until(done, what, most = 25000) {              // (a slow 
 export async function openWindow([width, height] = [1040, 782]) {
   const frame = document.createElement('iframe');
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
-  frame.src = `/preview/index.html?lang=en${isNew ? '' : '&menu=old'}`;
+  frame.src = '/preview/index.html?lang=en';
   document.body.append(frame);
   await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 60000);   // (the first one brings every file: a slow Windows runner took more than 20 s)
   const w = frame.contentWindow, d = w.document, style = d.createElement('style'), its = w.__companion;
@@ -52,7 +50,7 @@ export async function openWindow([width, height] = [1040, 782]) {
     send: (type, square) => one('.ed-paper').dispatchEvent(new w.PointerEvent(type, { ...at(square), pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true })),
     async stroke(...squares) { me.send('pointerdown', squares[0]); for (const square of squares.slice(1)) me.send('pointermove', square); me.send('pointerup', squares.at(-1)); await pause(30); },
     editor: () => one('.companion-maker'), bar: () => one('.ed-state')?.textContent,
-    notices: () => all('.notice p').filter(p => !isNew || me.seen(p)).map(p => p.textContent),         // (the new menu has them in both halves of a narrow window)
+    notices: () => all('.notice p').filter(p => me.seen(p)).map(p => p.textContent),         // (the menu has them in both halves of a narrow window)
     title: () => one('.page h1').textContent,
     // (A busy Mac at GitHub took more than 25 s. When it never can be, the button's title says what it is waiting for.)
     canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000).catch(({ message }) => { throw new Error(`${message}: ${on('use')?.title || on('use')?.outerHTML.slice(0, 200) || 'there is no such button'}`); }),
@@ -60,14 +58,13 @@ export async function openWindow([width, height] = [1040, 782]) {
     gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
     async body() { for (let r = 5; r < 11; r++) await me.stroke([5, r], [7, r]); },
-    row: id => on(`roster:${id}`)?.closest('.row') ?? (isNew ? on(`continue:${id}`)?.closest('.tile') : undefined),
+    row: id => on(`roster:${id}`)?.closest('.row') ?? (on(`continue:${id}`)?.closest('.tile')),
     close() { frame.remove(); },
   };
-  // The new menu has on pages of their own what today's has at once, on "Make your own" and in its list: what a new companion begins with, and those that
-  // aren't finished. So a control that isn't there is looked for where a person would, with the clicks that lead there.
+  // Look for a missing control with the clicks that lead to it.
   async function wayTo(key) {
     const [, does, id] = key.match(/^(continue|roster|discard):(my-\w+)$/) ?? [], isBegin = ['made:color', 'made:picture', 'made:app'].includes(key);
-    if (!isNew || !(isBegin || id)) return null;
+    if (!(isBegin || id)) return null;
     const isOnScreen = its.runtime.getOptions().companions.includes(id);
     if (does === 'roster' && its.made.isMade(id) && !isOnScreen) { me.panel.choose(id); await pause(40); return one('.page h1'); }     // (its page is reached from somewhere else: it isn't in the list)
     if (isBegin && on('make:companion')) { await me.click('make:companion'); return on(key); }
@@ -83,7 +80,7 @@ export async function openWindow([width, height] = [1040, 782]) {
   await pause(40);
   return me;
 }
-// One of the new menu, on its first page. (Into every page of the preview a file is dropped before it's ready, preview.js, and "Make your
+// The menu, on its first page. (Into every page of the preview a file is dropped before it's ready, preview.js, and "Make your
 // own" opens for it. That is waited for here, or it would come in the middle of a check. What became of the file still stands there.)
 export async function openFresh(size = [1040, 782]) {
   const me = await openWindow(size);

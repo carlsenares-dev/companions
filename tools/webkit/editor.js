@@ -26,7 +26,12 @@ const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen })
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
 
 // An editor in the page, and hands for it. host: what onChange gives back. create: another editor than a companion's.
-function open({ size = [1040, 782], host = async () => {}, create = createEditor, ...options } = {}) {
+function open({ size = [1040, 782], double = false, host = async () => {}, create = createEditor, ...options } = {}) {
+  const large = double && new CSSStyleSheet();
+  if (double) {
+    large.replaceSync('#place .companion-editor { --text: 28px; --text-mid: 26px; --text-small: 24px; --text-bar: 27px; --text-detail: 25px; --text-question: 44px; --text-caption: 23px; --text-tiny: 22px; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, large];
+  }
   Object.assign(place.style, { width: `${size[0]}px`, height: `${size[1]}px` });
   const told = [], done = [];
   let outs = 0;
@@ -50,7 +55,7 @@ function open({ size = [1040, 782], host = async () => {}, create = createEditor
     async start(kind = 'legs', n = 16) { await this.click(`[data-focus="start:${kind}"]`); await this.click(`[data-focus="start:size:${n}"]`); await this.click('[data-focus="start:empty"]'); },
     color: async hex => { if (!one(`[data-color="${hex}"]`)?.classList.contains('on')) await me.click(`[data-color="${hex}"]`); },
     companion: () => one('iframe')?.contentWindow.document && place.querySelector('iframe'),
-    close() { editor.destroy(); },
+    close() { editor.destroy(); if (double) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== large); },
   };
   return me;
 }
@@ -98,6 +103,21 @@ function createOther(root, { onChange, onDone, onBack }) {
   return { now() { work.settle(); return work.now(); }, destroy: screen.destroy };
 }
 
+async function along(me, selector) {
+  const editor = me.one('.companion-editor'), was = editor.dir;
+  for (const dir of ['ltr', 'rtl']) {
+    editor.dir = dir;
+    const [first, second] = me.all(selector);
+    first.focus();
+    const x = first.getBoundingClientRect().left;
+    await me.key(dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+    const by = me.on().getBoundingClientRect().left - x;
+    check('the arrow goes to the next choice in its direction', me.on().dataset.focus === second.dataset.focus && (dir === 'rtl' ? by < 0 : by > 0), { selector, dir, by });
+    await me.key(dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+  }
+  editor.dir = was;
+}
+
 const PARTS = {
   // From the first question to a companion that moves.
   async mouse() {
@@ -130,6 +150,20 @@ const PARTS = {
 
   // A shape to start from: its picture is what a press on it begins with, it moves at once, and one step back asks again.
   async shapes() {
+    const phone = open({ size: [360, 600], double: true });
+    await until(() => phone.one('[data-shape]'));
+    const outside = phone.all('.ed-start button').filter(el => {
+      const b = el.getBoundingClientRect();
+      return b.left < 0 || b.right > 360;
+    }).map(el => el.dataset.focus);
+    check('the first question fits across at double text', !outside.length && ['.ed-start', '.ed-body'].every(sel => phone.one(sel).scrollWidth <= phone.one(sel).clientWidth), { outside });
+    for (const way of ['picture', 'companion']) {
+      await phone.click(`[data-focus="start:from:${way}"]`);
+      const back = phone.all('.ed-back span:not(.ic)');
+      check('both Back names stay available on the narrow page', back.length === 2 && back.every(el => el.textContent === 'Back' && getComputedStyle(el).display !== 'none'), { way });
+      await phone.key('Escape');
+    }
+    phone.close();
     const shapes = Object.entries(await (await fetch('/maker/shapes.json')).json()), me = open(), bad = [];
     check('the shapes that have legs are there from the start', await until(() => me.one('[data-shape]')) && me.all('[data-shape]').map(el => el.dataset.shape).join() === shapes.filter(([, of]) => of.kind === 'legs').map(([id]) => id).join(), { shapes: me.all('[data-shape]').map(el => el.dataset.shape) });
     const field = me.one('.ed-name'); field.value = 'Bobby'; field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -222,6 +256,13 @@ const PARTS = {
     await ready(me);
     check('no frames while somebody colors', !marks().length);
     await me.click(row('eyes'));
+    marks()[0].focus();
+    await me.key('ArrowRight');
+    const eye = me.one('.ed-place .ed-said').textContent;
+    await me.key('ArrowDown', { shiftKey: true });
+    const taller = me.one('.ed-place .ed-said').textContent;
+    check('it says where the eye went and how large it is now', eye === 'Eyes, column 7, row 6, 1 by 2.' && taller === 'Eyes, column 7, row 6, 1 by 3.', { eye, taller });
+    await me.key('Escape');
     check('its row opens in its place, with frames around both', marks().length === 2 && row('eyes').getAttribute('aria-expanded') === 'true' && marks()[0].querySelector('b').textContent === 'Eyes', { marks: marks().length });
     await me.stroke([[5, 5], [6, 6]]);
     check('dragged, both move, as one step', String(part('eyes').boxes) === '6,6,6,7,9,6,9,7' && me.told.length === 1 && marks().length === 2, { eyes: part('eyes') });
@@ -240,6 +281,11 @@ const PARTS = {
     check('around nothing there is no arm, and it says so', me.told.length === steps && me.one('.ed-top .ed-words').textContent === 'There’s nothing colored there.', { said: me.one('.ed-top .ed-words')?.textContent });
     await me.stroke([[4, 7], [4, 9]]);
     check('a frame around one arm is one around both', String(part('arms').boxes) === '4,7,4,9,11,7,11,9' && me.all('.ed-mark.turn').length === 2, { arms: part('arms') });
+    me.one('.ed-mark.turn').focus();
+    await me.key('ArrowDown');
+    const joint = me.one('.ed-place .ed-said').textContent;
+    check('the arm joint moves half a square from the middle of its square', joint === 'Arm joint at column 5, row 8.5.', { joint });
+    await me.key('Escape');
     await me.stroke([[4, 7], [4, 8]]);
     check('an arm’s dot can be dragged, and the other one’s with it', part('arms').turn?.length === 2 && part('arms').turn[0][0] + part('arms').turn[1][0] === 2 * art[0].length && part('arms').turn[0][1] === part('arms').turn[1][1], { arms: part('arms') });
     const over = (el, down) => { const b = el.getBoundingClientRect(); me.send('pointermove', null, { buttons: 0, spot: { clientX: b.left + b.width / 2, clientY: b.top + b.height * down } }); return me.paper().title; };
@@ -470,11 +516,22 @@ const PARTS = {
 
   async undo() {
     const me = open(), arts = [];
-    await me.start();
+    await frame();
+    const pale = what => Number(getComputedStyle(me.one(`[data-focus="${what}"] .ic`)).opacity) < .6;
+    const name = me.one('.ed-name'), hint = getComputedStyle(name, '::placeholder'), typed = getComputedStyle(name);
+    const use = me.one('[data-focus="use"]');
+    check('the hint differs from a name and both arrows are pale', hint.color !== typed.color && hint.fontWeight !== typed.fontWeight && pale('undo') && pale('redo'));
+    check('the finish button is still readable when it cannot be used', use.getAttribute('aria-disabled') === 'true' && getComputedStyle(use).color === hint.color);
+    await me.start();    // Undo now goes back to the first question.
+    const ink = (what, key) => getComputedStyle(me.one(what)).getPropertyValue('--' + key).trim();
+    const tip = '.ed-tips button.on', mirror = '[data-focus="tool:mirror"]', pencil = '[data-focus="tool:pencil"]';
+    check('the pencil is filled and the other choices have a line', ink(pencil, 'fill') === ink(pencil, 'set') && [tip, mirror].every(el => ink(el, 'under') === ink(el, 'ring') && ink(el, 'fill') !== ink(el, 'set')));
     await figure(me);
     await ready(me);
+    check('only Redo is pale after coloring', !pale('undo') && pale('redo'));
     const full = me.now().source;
     while (!me.one('[data-focus="undo"]').disabled) { arts.push(me.now().source); await me.click('[data-focus="undo"]'); }
+    check('only Undo is pale after the last step back', pale('undo') && !pale('redo'));
     check('undone to the empty grid, and the companion is gone', painted(me) === 0 && await until(() => !me.one('.ed-cover').hidden) && arts.length === 9, { steps: arts.length });
     while (!me.one('[data-focus="redo"]').disabled) { await me.click('[data-focus="redo"]'); if (me.now().source !== arts.pop()) { check('each step comes back as it was', false); break; } }
     check('and back again, with the very same drawing', me.now().source === full && await ready(me));
@@ -523,14 +580,48 @@ const PARTS = {
     check('a tool another finger taps is chosen, and the stroke is kept', tool() === 'eraser' && letters(me)[15] === '..BBB...........', { tool: tool(), row: letters(me)[15] });
     other('pointerdown', '[data-focus="tool:pencil"]'); other('pointerup', '[data-focus="tool:fill"]'); other('pointerdown', '[data-focus="tool:pencil"]'); other('pointercancel', '[data-focus="tool:pencil"]'); other('pointerup', '[data-focus="tool:pencil"]'); await frame();
     check('... but not one it only slides off, or whose tap is called off', tool() === 'eraser', { tool: tool() });
+    await me.color(RED);
+    for (const name of ['select', 'size']) {
+      await me.click(`[data-focus="tool:${name}"]`);
+      me.send('pointerdown', [5, 4], finger); await pause(650); me.send('pointerup', [5, 4], finger);
+      check('a long press leaves the tool and color alone', tool() === name && me.one('.ed-color.on').dataset.color === RED, { name, tool: tool() });
+    }
+    await me.click('[data-focus="tool:pencil"]');
+    me.send('pointerdown', [5, 4], finger); me.send('pointercancel', [5, 4], finger);
+    await pause(550);
+    check('a cancelled press takes no color', me.one('.ed-color.on').dataset.color === RED);
+    place.style.height = '400px'; place.style.width = '360px'; await frame();
+    const body = me.one('.ed-body');
+    body.scrollTop = 50;
+    me.send('pointerdown', [5, 4], finger); body.scrollTop += 30;
+    await pause(550); me.send('pointerup', [5, 4], finger);
+    check('scrolling under a resting finger takes no color', me.one('.ed-color.on').dataset.color === RED);
+    place.style.height = '782px'; place.style.width = '1040px'; await frame();
+    await me.click('.ed-plus');
+    const hue = me.one('.ed-hues');
+    const hit = high => {
+      const b = hue.getBoundingClientRect();
+      return b.height >= high && [b.top + 1, b.bottom - 1].every(y => hue.contains(document.elementFromPoint(b.left + b.width / 2, y)));
+    };
+    check('the hue strip takes a press at both edges', hit(24));
+    if (new URLSearchParams(location.search).has('run')) {
+      const coarse = touch => fetch('/hand', { method: 'POST', body: JSON.stringify({ touch }) });
+      try {
+        await coarse(true); await frame();
+        check('with a coarse pointer the hue strip takes a finger', matchMedia('(pointer: coarse)').matches && hit(40), { high: hue.offsetHeight });
+      } finally { await coarse(false); await frame(); }
+    }
     me.close();
   },
 
   async keyboard() {
     const me = open();
+    await along(me, '.ed-kind');
     await me.start('noLegs', 12);
     const place = me.one('.ed-place .ed-said').textContent, called = me.paper().getAttribute('aria-label');
     check('the grid has the keyboard once it is there, and says its name, the square and its color', me.on() === me.paper() && place === 'Column 1, row 1: empty' && called === 'Your companion, 12 squares wide and 12 high', { place, called });
+    const keys = one => one.one(`#${one.paper().getAttribute('aria-describedby') ?? 'none'}`)?.textContent ?? null;
+    check('and what the arrow keys and the space bar do there', keys(me) === 'Arrow keys go from square to square, the space bar paints.', { keys: keys(me) });
     if (me.one('.ed-cursor').hidden) await me.key('ArrowRight');   // (the first press only shows where it is)
     await me.key('ArrowRight'); await me.key('ArrowDown'); await me.key(' ');
     check('arrows go from square to square, Space colors, both halves', letters(me)[1] === '.B........B.', { row: letters(me)[1] });
@@ -550,7 +641,29 @@ const PARTS = {
     check('a name is cleaned and kept as one step', me.now().name === 'Bobby' && me.told.at(-1).name === 'Bobby', { name: me.now().name });
     await me.key('z', { metaKey: true });
     check('undone, it has the old name', me.now().name === '' && field.value === '', { name: field.value });
+    await along(me, '.ed-colors [data-color]');
+    await me.click('[data-focus="view:side"]'); const side = keys(me);
+    await me.click('[data-focus="view:front"]');
+    check('not on a side that can’t be painted, and again on the front', side === null && !!keys(me), { side, front: keys(me) });
     me.close();
+    const grid = open({ source: emptySource('legs', 12, 12) });
+    if (grid.one('.ed-cursor').hidden) await grid.key('ArrowRight');
+    await grid.key('ArrowRight'); await grid.key(' '); await grid.key('s');
+    for (const [key, words] of [
+      ['Enter', 'Selecting 1 by 1 at column 2, row 1.'],
+      ['ArrowRight', 'Selecting 2 by 1 at column 2, row 1.'],
+      ['Enter', 'Selected 2 by 1 at column 2, row 1.'],
+      ['ArrowDown', 'Moving 2 by 1 at column 2, row 2.'],
+      ['Enter', 'Placed 2 by 1 at column 2, row 2.'],
+      ['ArrowLeft', 'Moving 2 by 1 at column 1, row 2.'],
+      ['Escape', 'Selected 2 by 1 at column 2, row 2.'],
+      ['Escape', 'Selection cleared.'],
+    ]) {
+      await grid.key(key);
+      const said = grid.one('.ed-place .ed-said').textContent;
+      check(words, said === words, { said });
+    }
+    grid.close();
   },
 
   async tools() {
@@ -667,6 +780,16 @@ const PARTS = {
     check('a drag the system breaks off leaves the color as it was before it, and is no step', back === first && dotBack === dot && second === '#96d35f 150,211,95' && me.told.length === count && same(letters(me), FIGURE), { first, back, second, steps: me.told.length - count });
     await me.click('.ed-plus');
     const fresh = me.one('.ed-code'), taken = [];
+    fresh.value = '#f2c75c'; fresh.dispatchEvent(new Event('input', { bubbles: true }));
+    const shade = me.one('.ed-shades'), value = () => shade.getAttribute('aria-valuenow'), says = () => shade.getAttribute('aria-valuetext');
+    shade.focus();
+    const words = [says()];
+    for (let i = 0; i < 3; i++) { await me.key('ArrowRight'); words.push(says()); }
+    check('each shade of yellow says its exact color', value() === '95' && words.join() === 'yellow #f2c75c,yellow #f2c452,yellow #f2c149,yellow #f2bf3f', { words });
+    for (const [key, end] of [['ArrowDown', '0'], ['ArrowUp', '100']]) {
+      for (let i = 0; i < 7; i++) await me.key(key, { shiftKey: true });
+      check('the shade reports brightness to the end of the field', value() === end && says().endsWith(fresh.value), { end, value: value(), says: says() });
+    }
     for (const at of [3, 5]) { fresh.focus(); fresh.setSelectionRange(at, at); await me.click(fresh); taken.push([fresh.selectionStart, fresh.selectionEnd].join('-')); }
     check('the first click into its code takes all of it, to type another one, and the next one sets the caret', taken.join() === '0-7,5-5', { taken });
     fresh.value = '#123456'; fresh.dispatchEvent(new Event('input', { bubbles: true }));
@@ -680,7 +803,7 @@ const PARTS = {
     const order = JSON.stringify(it.now().source.colors), inPalette = () => it.all('.ed-colors [data-color]').map(b => b.dataset.color);
     const before = inPalette();
     await it.color(BLUE); await it.click('.ed-plus');
-    check('at hand are the colors of this drawing and of the others, by whose they are', hand().join('; ') === `This drawing ${DARK}; Clay #d77757 #211a16; Bit ${BLUE} #8fdcff`, { hand: hand() });
+    check('at hand are the colors of this drawing and of the others, by whose they are', hand().join('; ') === `Used here ${DARK}; Clay #d77757 #211a16; Bit ${BLUE} #8fdcff`, { hand: hand() });
     await it.click('.ed-hand [data-color="#d77757"]');
     check('one click takes one, and the chooser stays, to make it lighter or darker', !!it.one('.ed-chooser') && it.one('.ed-code').value === '#d77757' && !it.told.length, { code: it.one('.ed-code')?.value });
     await it.stroke([[0, 0]]);
@@ -708,6 +831,18 @@ const PARTS = {
   },
 
   async side() {
+    for (const dir of ['ltr', 'rtl']) {
+      const one = open({ source: lettersSource(FIGURE) });
+      one.one('.companion-editor').dir = dir;
+      await one.click('[data-focus="view:side"]');
+      one.one('[data-focus="side:front"]').focus();
+      for (const [key, which] of [[dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', 'plain'], ['ArrowUp', 'front'], ['ArrowUp', 'drawn']]) {
+        await one.key(key);
+        const stops = one.all('.ed-choices [role="radio"]').filter(el => el.tabIndex === 0);
+        check('the side choices have one stop and the arrows choose and wrap', stops.length === 1 && stops[0] === one.on() && one.on().getAttribute('aria-checked') === 'true' && one.on().dataset.focus === `side:${which}`, { dir, key, which, on: one.on().dataset.focus });
+      }
+      one.close();
+    }
     const me = open();
     await me.start();
     await figure(me);
@@ -720,16 +855,30 @@ const PARTS = {
     check('drawn by hand it begins as the one that was made', me.now().source.side.from === 'drawn' && drawingOf(me) === made && me.told.length === steps + 1);
     await me.stroke([[8, 1]]);
     check('now it can be drawn on, and the mirror is off there', letters(me, 'side')[1].replace(/\./g, '').length === 1, { row: letters(me, 'side')[1] });
+    const backAt = key => {
+      const el = me.on(), b = el.getBoundingClientRect();
+      return el.dataset.focus === key && el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    };
+    await me.click('[data-focus="side:plain"]');
+    await me.click('[data-focus="side:keep"]');
+    check('Keep it returns to the choice that asked', backAt('side:plain'));
+    await me.click('[data-focus="side:front"]'); await me.key('Escape');
+    check('Escape returns to the choice that asked', backAt('side:front'));
     await me.click('[data-focus="side:front"]');
     check('before it is thrown away, it asks', me.now().source.side.from === 'drawn' && me.one('.ed-about .note'));
     await me.click('[data-focus="side:go"]');
     check('then it is made from the front again', me.now().source.side.from === 'front');
+    check('Delete it returns to the new choice', backAt('side:front'));
     await me.key('z', { metaKey: true });
     check('one undo brings the drawing back', me.now().source.side.from === 'drawn' && letters(me, 'side')[1].includes('K'));
     await me.click('[data-focus="view:front"]');
     await me.click('[data-focus="about:faces"]');
     check('so does a front that is said to show the side', me.now().source.side?.from === 'drawn' && me.one('.ed-about .note'));
+    await me.key('Escape');
+    check('Escape returns to the facing switch', backAt('about:faces'));
+    await me.click('[data-focus="about:faces"]');
     await me.click('[data-focus="side:go"]');
+    check('Delete it returns to the facing switch', backAt('about:faces'));
     check('and then there is only one view, without the mirror', me.now().source.faces === 'right' && !me.one('[data-focus="view:side"]') && me.one('[data-focus="tool:mirror"]').getAttribute('aria-pressed') === 'false');
     await me.key('z', { metaKey: true });
     check('undone, both are there', me.now().source.side.from === 'drawn' && me.one('[data-focus="view:side"]'));
@@ -761,7 +910,7 @@ const PARTS = {
     const right = card(); await me.key('Home'); const home = card(); await me.key('End');
     check('two tabs, and the arrow keys, Home and End open them', right.chosen === 'tab:moves' && right.body && !right.moves && home.chosen === 'tab:body' && !home.body && card().chosen === 'tab:moves' && me.on() === me.one(tab('moves')), { right, home });
     await until(() => me.one(`${sleep} small`).textContent);
-    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down; When a bug turns up: Stomp; Now and then: Hide and peek + 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
+    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down; When a bug turns up: Stomp; When it wins: As it does by itself; When it loses: As it does by itself; Now and then: Hide and peek + 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
     check('and no worker is there before a row is open', running.workers.size === 0 && !me.told.length);
 
     // The pictures.
@@ -882,7 +1031,7 @@ const PARTS = {
     } finally { window.matchMedia = media; }
 
     // Whether it plays with the pointer by itself is a switch on its page: where the host says that is off, the open row does too.
-    for (const [isOn, text] of [[() => false, '“Pointer play” is off. You can switch it on under “Pastimes” on its page.'], [() => true, '']]) {
+    for (const [isOn, text] of [[() => false, '“Pointer play” is off. You can switch it on under “Free time” on its page.'], [() => true, '']]) {
       const hosted = open({ source: bare, isOn }); await hosted.click(tab('moves')); await until(() => hosted.one(`${sleep} small`).textContent);
       const closed = hosted.one('.ed-known[data-part="pointer"] > .ed-words').textContent; await hosted.click(pointer); await until(() => hosted.one(tile('pointer', 'fetchball'))); await hosted.click(tile('pointer', 'fetchball'));
       const says = hosted.one('.ed-known[data-part="pointer"] > .ed-words');
@@ -968,6 +1117,35 @@ const PARTS = {
 
   // Said by the host, and by the preview.
   async words() {
+    const failed = open({ source: emptySource('legs', 16, 16), host: async () => false });
+    const errors = [], watch = new MutationObserver(changes => {
+      for (const change of changes) for (const node of change.addedNodes) errors.push(node.textContent);
+    });
+    watch.observe(failed.one('.ed-bar [role="alert"]'), { childList: true });
+    for (const x of [1, 2]) {
+      await failed.stroke([[x, 1]]);
+      await failed.key('m'); await failed.key('m');
+    }
+    watch.disconnect();
+    check('each failed save is said at once, just once', errors.join() === 'Not kept,Not kept', { errors });
+    failed.close();
+    let fail;
+    const phone = open({ size: [360, 600], double: true, source: lettersSource(FIGURE), host: () => new Promise((_, no) => { fail = no; }) });
+    const fits = () => phone.all('.ed-bar button, .ed-name, .ed-state').every(el => {
+      const b = el.getBoundingClientRect();
+      return b.left >= 0 && b.right <= 360 && b.bottom <= phone.one('.ed-body').getBoundingClientRect().top;
+    });
+    await phone.stroke([[2, 1]]);
+    check('the bar fits while keeping the draft at double text', await until(() => phone.one('.ed-state').textContent === 'Keeping…') && fits());
+    fail(new Error('No room on the disk for another copy of this companion.'));
+    await frame();
+    const error = phone.one('.ed-state');
+    check('a long error wraps and leaves room for Use it', fits() && error.scrollWidth <= error.clientWidth && error.offsetHeight > 40);
+    for (const kept of [true, false]) {
+      phone.editor.kept(kept);
+      check('the bar fits at double text after saving', fits(), { kept });
+    }
+    phone.close();
     let answer = null;
     const me = open({ source: emptySource('legs', 16, 16), host: () => new Promise((done, fail) => { answer = { done, fail }; }) });
     const said = () => me.one('.ed-state').textContent;
@@ -1121,6 +1299,21 @@ const PARTS = {
 
   // Checks that answer late: only the newest drawing counts, for the preview and for “Use it”.
   async late() {
+    for (const moved of [false, true]) {
+      const small = open({ size: [360, 600] }), name = small.one('.ed-name');
+      const file = new File([await (await fetch('/companions/bit/stills.png')).blob()], 'bit.png', { type: 'image/png' });
+      const bytes = file.arrayBuffer(), wait = Promise.withResolvers();
+      file.arrayBuffer = () => wait.promise;
+      small.one('.ed-start').dispatchEvent(new CustomEvent('companions:picture', { detail: file }));
+      if (moved) { name.focus(); name.value = 'Bit'; name.setSelectionRange(1, 1); }
+      wait.resolve(await bytes);
+      await until(() => small.one('[data-focus="picture:go"]'));
+      await frame();
+      const go = small.one('[data-focus="picture:go"]'), b = go.getBoundingClientRect();
+      if (moved) check('opening a picture leaves the caret in the name', small.on() === name && name.selectionStart === 1);
+      else check('Go on has the keyboard and is in sight', small.on() === go && b.bottom <= 600 && b.top >= small.one('.ed-body').getBoundingClientRect().top, { top: b.top, bottom: b.bottom });
+      small.close();
+    }
     let waiting = [], slow = false;
     const later = design => new Promise((done, fail) => { const go = () => checkDesign(design).then(done, fail); if (slow) waiting.push(go); else go(); });
     const answer = async () => { const all = waiting; waiting = []; for (const go of all) go(); await pause(60); await frame(); };
@@ -1313,12 +1506,17 @@ const PARTS = {
   // Every size, light and dark: nothing cut off, nothing over another thing, no scrollbar where there is to be none.
   async sizes() {
     const bad = [], least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
+    const phone = open({ size: [360, 640] });
+    await until(() => phone.one('[data-shape]')); await frame();
+    const choices = phone.all('.ed-sizes button');
+    if (choices.length !== 4 || new Set(choices.map(el => el.offsetTop)).size !== 1) bad.push('360: the sizes of the empty grid');
+    phone.close();
     // (The letters of Windows and Linux are wider than a Mac's: the small windows with the widest of them, too.)
     const wide = new CSSStyleSheet(), SIZES = [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]], SMALL = SIZES.slice(2, 5);
     wide.replaceSync('* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }');
     for (const [theme, dir, sizes, letters] of [['light', 'ltr', SIZES], ['dark', 'rtl', SIZES], ['light', 'ltr', SMALL, 'wide letters']]) for (const size of sizes) {
       document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wide), ...(letters ? [wide] : [])];
-      applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+      wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
       const others = () => ['Clay', 'W'.repeat(24), 'Bit', 'Tux', 'Nova'].map((name, i) => ({ name, colors: Array.from({ length: 2 + 3 * i }, (_, n) => `#${(0x102030 + (9 * i + n) * 0x0a0b0c).toString(16)}`) }));   // (more than fit)
       let me = open({ size, others, isOn: () => false }); const stacked = size[0] < 700, scrolls = stacked || size[1] < 456;
       try {
@@ -1336,7 +1534,7 @@ const PARTS = {
             const what = el.dataset.focus || el.className || el.type;
             if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || (!scrolls && (b.top < box.top || b.bottom > box.bottom + 0.5))) bad.push(`${name}: ${what} is outside`);
             const high = (el.closest('label, .seg') ?? el).getBoundingClientRect().height;   // (what takes the click, or the row it's in)
-            if (Math.round(high) < least && el.getAttribute('role') !== 'slider') bad.push(`${name}: ${what} is ${high} px high`);
+            if (Math.round(high) < (el.getAttribute('role') === 'slider' ? 24 : least)) bad.push(`${name}: ${what} is ${high} px high`);
             if (scrolls) el.scrollIntoView({ block: 'center' });
             const c = el.getBoundingClientRect(), there = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
             if (!(el.closest('label') ?? el).contains(there) && !there?.contains(el)) bad.push(`${name}: ${what} is under ${there?.className}`);
@@ -1365,7 +1563,7 @@ const PARTS = {
         await me.click('[data-focus="known:arms"]'); await me.click('[data-focus="ready:arms:block"]'); look('arms that are added'); await me.click('[data-focus="both:arms"]'); look('one side alone'); await me.click('[data-focus="both:arms"]'); await me.key('z', { metaKey: true }); await me.key('b');
         await me.click('[data-focus="tool:select"]'); await me.stroke([[4, 10], [5, 12]]); await me.click('[data-focus="do:copy"]'); look('a selection'); await me.key('Escape'); look('something to paste');
         await me.click('[data-focus="tab:moves"]'); await until(() => me.one('[data-focus="moment:walk"] small').textContent); look('its animations');
-        for (const as of ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
+        for (const as of ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer', 'win', 'lose']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
         me.one('.ed-body').scrollTop = 0; await me.click('[data-focus="tab:body"]');
         await me.click('[data-focus="tool:size"]'); look('its size');
         for (let i = 0; i < 5; i++) await me.click('[data-edge="top"][data-way="less"]');
@@ -1377,7 +1575,7 @@ const PARTS = {
       } catch (e) { bad.push(`${size.join('x')} ${theme}: ${e.message}`); }
       me.close();
     }
-    applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+    wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wide);
     check('in every size nothing is cut off or covered, and only narrow pages scroll', !bad.length, { bad: [...new Set(bad)].slice(0, 20) });
   },
@@ -1554,8 +1752,24 @@ const PARTS = {
   },
 };
 
+// In a row read from right to left, Left goes on and Right comes back.
+async function arrows(me, selector) {
+  const row = me.one(selector), [first, second] = row.querySelectorAll('button'), was = me.on();
+  for (const dir of ['ltr', 'rtl']) {
+    row.dir = dir;
+    first.focus();
+    const right = dir === 'ltr', x = () => me.on().getBoundingClientRect().left, from = x();
+    await me.key(right ? 'ArrowRight' : 'ArrowLeft');
+    const to = x(), there = me.on() === second;
+    await me.key(right ? 'ArrowLeft' : 'ArrowRight');
+    check(`${selector} (${dir}): the arrows go the way they point`, there && (right ? to > from : to < from) && me.on() === first, { from, to });
+  }
+  row.removeAttribute('dir');
+  was?.focus();
+}
+
 // figure(): someone with two legs, two eyes and arms, that somebody drew. ready(me): the preview of the companion's editor moves.
-const kit = { at, open, check, until, frame, pause, place, seen, rgb, ready, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
+const kit = { at, open, check, until, frame, pause, place, seen, rgb, ready, arrows, along, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
 export default async function all() {
   const telling = setInterval(tellWhere, 3000), parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)

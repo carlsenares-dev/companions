@@ -174,7 +174,7 @@ export function bindMade(runtime, host) {
     })],
     settled,                                                   // resolves once all that was heard of it so far has reached the runtime; never rejects
     save: (id, text, on) => ask(id, host.save(id, text, on)),
-    remove: (id, on = made.rev(id)) => ask(id, host.remove(id, on)),
+    remove: (id, on = made.rev(id), together = false) => ask(id, together ? host.remove(id, on, false, true) : host.remove(id, on)),
     restore: (id, on, ...which) => ask(id, host.restore(id, on, ...which)),        // (on: what the remove resolved to, never a guess: it says which deletion)
     put: (id, design) => inTurn(id, () => put(id, design)),    // only shown, not kept yet; rejects when it can't be loaded
     stop() { stopped = true; store.stop(); bindings.delete(runtime); },
