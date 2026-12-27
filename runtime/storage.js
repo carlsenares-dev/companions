@@ -9,6 +9,7 @@ export function createStorage(storage, failed = new Map()) {
       try {
         const value = storage?.get ? storage.get(key, null) : storage?.getItem(key);
         if (value != null) { memory.set(key, value); return value; }
+        if (storage) memory.delete(key);                       // a successful read can report a deletion in another tab
       } catch { /* unavailable storage */ }
       return memory.get(key) ?? fallback;
     },

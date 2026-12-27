@@ -666,10 +666,7 @@ fn retry_on_top(shared: &Shared) {
 /// the work area, its own copy of the monitor's taskbars and its full screen; `Left` or `Right`
 /// keeps only that half (the other one "unplugged").
 pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
-    let mut out = Snapshot {
-        monitors: Vec::new(), taskbars: Vec::new(), fullscreen: Vec::new(), fullscreen_owners: Vec::new(),
-        ..snapshot.clone()
-    };
+    let mut out = Snapshot { monitors: Vec::new(), taskbars: Vec::new(), fullscreen: Vec::new(), ..snapshot.clone() };
     for m in &snapshot.monitors {
         let mid = m.bounds.left + m.bounds.width() / 2;
         for (k, (left, right)) in [(m.bounds.left, mid), (mid, m.bounds.right)].into_iter().enumerate() {
@@ -684,11 +681,6 @@ pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
                 out.taskbars.push(system::Taskbar { monitor: id.clone(), ..t.clone() });
             }
             if snapshot.fullscreen.contains(&m.id) {
-                for (screen, owner) in &snapshot.fullscreen_owners {
-                    if screen == &m.id {
-                        out.fullscreen_owners.push((id.clone(), *owner));
-                    }
-                }
                 out.fullscreen.push(id);
             }
         }
@@ -716,8 +708,16 @@ mod tests {
             }],
             windows: vec![AppWindow { id: 7, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(800, 300, 1200, 700), z: 1, in_parts: None }],
             taskbars: vec![Taskbar { id: 9, monitor: "L".into(), bounds: Rect::new(0, 1020, 1920, 1080), edge: Edge::Bottom, auto_hide: false, z: 2, slide: None }],
+            foreground: None,
+            active: None,
             fullscreen: vec!["L".into()],
-            ..Snapshot::default()
+            spots: Vec::new(),
+            by_hand: false,
+            web: Vec::new(),
+            over: Vec::new(),
+            widgets: Vec::new(),
+            desktops: Vec::new(),
+            seen: system::Seen::default(),
         }
     }
 
@@ -831,24 +831,20 @@ mod tests {
 
     #[test]
     fn the_split_halves_a_monitor_and_its_taskbar() {
-        let mut screen = laptop();
-        screen.fullscreen_owners.push(("L".into(), 7));
-        let s = split(&screen, Halves::Both);
+        let s = split(&laptop(), Halves::Both);
         let ids: Vec<&str> = s.monitors.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(ids, ["L#1", "L#2"]);
         assert_eq!(s.monitors[0].bounds, Rect::new(0, 0, 960, 1080));
         assert_eq!(s.monitors[1].work, Rect::new(960, 0, 1920, 1020));
         assert!(s.monitors[0].primary && !s.monitors[1].primary);
         assert_eq!(s.fullscreen, ["L#1", "L#2"]);
-        assert_eq!(s.fullscreen_owners, [("L#1".to_string(), 7), ("L#2".to_string(), 7)]);
         // A window across the middle is on both halves, each with its own floor on the taskbar.
         let left = system::to_world(&s, "L#1", 0.0).unwrap();
         let right = system::to_world(&s, "L#2", 0.0).unwrap();
         assert_eq!((left.viewport.width, right.viewport.width), (768.0, 768.0));
         assert_eq!(left.floor.y, 816.0);
         assert_eq!(right.floor.y, 816.0);
-        let right_only = split(&screen, Halves::Right);
-        assert_eq!(right_only.fullscreen_owners, [("L#2".to_string(), 7)]);
+        let right_only = split(&laptop(), Halves::Right);
         assert_eq!(right_only.monitors.len(), 1);
         assert_eq!((right_only.monitors[0].id.as_str(), right_only.monitors[0].primary), ("L#2", false));
         let edge = |w: &World| w.surfaces.iter().find(|e| e.id == "win:7:top").map(|e| (e.x1, e.x2));

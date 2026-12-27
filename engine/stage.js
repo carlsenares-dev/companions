@@ -16,7 +16,7 @@ placesHeld.push(() => props);
 // The one being drawn just now, null outside of it: when a drawing throws, the runtime takes away
 // that one and its owner.
 export let drawing = null;
-const CHAIR = chairPixels(), CASTLE = !import.meta.companionsEmbed && castlePixels(), BED = bedBackPixels();
+const CHAIR = chairPixels(), CASTLE = castlePixels(), BED = bedBackPixels();
 
 // A companion's things go when its action is interrupted.
 export function clearProps(owner) { for (const p of props) if (p.owner === owner) props.delete(p); }
@@ -29,7 +29,7 @@ const byLayer = (a, b) => (a.layer ?? 0) - (b.layer ?? 0);
 export function drawStage(now, between = null) {
   let waits = between !== null;
   const drawBetween = () => { waits = false; drawing = null; between(now); };
-  if (CASTLE && home()) blit(CASTLE, castleLeft(), floorY(), castleScale(), now, null);
+  if (home()) blit(CASTLE, castleLeft(), floorY(), castleScale(), now, null);
   for (const p of [...props].sort(byLayer)) {
     if (waits && (p.layer ?? 0) >= 0) drawBetween();
     drawing = p;

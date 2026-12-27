@@ -117,7 +117,7 @@ export async function open() {
 }
 
 // A runtime with these companions standing on the middle window, the first one in its middle.
-export async function stage(E, list, seed, first, lost = () => {}, options = {}, floorRest) {
+export async function stage(E, list, seed, first, lost = () => {}, options = {}) {
   Math.random = E.randomFrom(E.seedOf(seed));
   pretend.frames = []; pretend.timers = [];
   let windows = [
@@ -128,7 +128,7 @@ export async function stage(E, list, seed, first, lost = () => {}, options = {},
   const own = [];                        // a window of a companion's own, put under it when only it shall lose its place
   let off = 0;                           // how much further right its edge begins than the window
   const surfaceOf = w => ({ id: `${w.id}:top${off ? `+${off}` : ''}`, kind: 'edge', ownerId: w.id, x1: w.l + off, x2: w.r, y: w.t });
-  const world = { snapshot: () => ({ viewport: VIEW, floor: { x1: 0, x2: VIEW.width, y: FLOOR_Y, rest: floorRest },
+  const world = { snapshot: () => ({ viewport: VIEW, floor: { x1: 0, x2: VIEW.width, y: FLOOR_Y },
     surfaces: [...windows, ...own].map(surfaceOf), occluders: windows.map(w => ({ ...w })) }) };
   const at = i => 0.5 + [0, 0.13, -0.13, 0.27, -0.27, 0.38, -0.38][i % 7];
   let feed = null;
@@ -270,7 +270,7 @@ function stillFree(E, me, spot) {
 // who took part, whether it tested anything (see above), and what to say about it, mostly why it didn't.
 const spotId = me => (me.dest || me.anchor) && (me.dest || me.anchor).ledge?.id;
 // `at`: where on its window it starts, 0 to 1.
-export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5, floorRest }) {
+export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5 }) {
   const errors = [], say = console.error, warn = console.warn;
   console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n').slice(0, 3).join(' | ') || String(x)).join(' '));
   const rejected = e => errors.push('unhandled: ' + (e?.stack?.split('\n').slice(0, 3).join(' | ') || e));
@@ -280,7 +280,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
   const walks = [];                      // from when to when it was under way, ms into the move
   const leaps = {};                      // how far each went sideways in one frame, at most, while it showed
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); }, {}, floorRest);
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (kind === 'renamed' ? stillFree(E, o, spot) : o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };

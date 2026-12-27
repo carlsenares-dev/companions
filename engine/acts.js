@@ -259,11 +259,9 @@ export async function lookAround(g) {
 }
 
 export async function happyHop(g, hops = 2) {
-  const me = g.me, own = ability(me.design.moves?.hop)?.hop;
-  // The host can place it while it springs, or move the window under it.
-  const here = () => (me.anchor && spotPoint(me, me.anchor)) || { x: me.x, y: me.y };
+  const me = g.me, own = ability(me.design.moves?.hop)?.hop, here = { x: me.x, y: me.y };
   for (let k = 0; k < hops; k++) {
-    if (own) { await own(here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
+    if (own) { await own(() => here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
     await animate(260, g, t => { me.jump = 4 * 2.2 * me.s * t * (1 - t); });
     me.jump = 0;
     await wait(60, g);
@@ -714,7 +712,7 @@ export async function answer(text, g) {
 // ---------- its home ----------
 export async function goHome(g) {
   const me = g.me;
-  if (import.meta.companionsEmbed || me.atHome || !home()) return;
+  if (me.atHome || !home()) return;
   if (me.anchor?.ledge !== FLOOR) await travelTo({ ledge: FLOOR, dx: castleLeft() - 30 * env.S, rest: 'stand' }, g);
   await travelTo({ ledge: FLOOR, dx: castleDoorX(), rest: 'stand' }, g, 'walk');
   await animate(220, g, t => { me.alpha = 1 - t; });
@@ -726,7 +724,7 @@ export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
-  if (import.meta.companionsEmbed || !home()) { me.alpha = 1; return goNear(g); }
+  if (!home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
   me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
