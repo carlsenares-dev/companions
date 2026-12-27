@@ -5,10 +5,8 @@
 // tiny hammer, one throws curly brackets. Meanwhile all the others climb onto each other behind it, row by row, and are ONE Clawd as high as
 // the screen, with the real one on its head. It opens its eyes. It lifts its arm. One blow, straight down. Done, and ticked off: the giant
 // salutes, falls apart into little ones, and they all run home into Clawd. But for one, who is late.
-// Whoever it is for may get away while they jump out of their windows (miss.js): then they all bump into each other where it was, and
-// sit there on a heap, seeing stars. What is over Clawd's head says 404: not found. And they run home.
 //
-// ultra(g, targets, strike, slips): targets are the companions it's for (all of them are juggled at the same time), strike(target) is called as
+// ultra(g, targets, strike): targets are the companions it's for (all of them are juggled at the same time), strike(target) is called as
 // each lands on the ground, one right after the other.
 //
 // Every time in it is known as soon as the first window opens (plan), and where everybody is follows from the time alone (placed, whereIs).
@@ -30,7 +28,8 @@ import { coat } from './paintover.js';
 import { sized } from './crabparts.js';
 import { footing, holding } from './footing.js';
 import { slam } from './warleap.js';
-import { emptyPlace } from './miss.js';
+import { before, clash } from './godsclash.js';
+import { tumbles, strikesThrough } from './crabfist.js';
 import { RAINBOW, LIGHT, GOLD, BACK, EDGE, INK, DONE, hueOf, crewSheet, DRESSED, PLAIN, thingColor, codeLines, windowPicture, WINDOW, sparkOf, OPEN, GOING, SPARKS, giantOf, GIANT } from './ultraparts.js';
 
 const WORD = 'ULTRACODE';                      // (the same in every language: it's what one types)
@@ -41,8 +40,7 @@ const JUGGLE = 2080, BOUNCE = 250;             // ms from the first hit to the l
 const EARLY = 780, BUILD = 1150;               // ms the giant begins before the last hit, and takes to stand there
 const SWING = 170, DOWN = 110, APART = 36;     // ms of its blow, of the way down, and at most from one who is struck to the next
 const CRUMBLE = 520, HOME = 400;               // ms it takes to fall apart, and one takes back into Clawd
-const BUMPED = 340, LATEST = 120, RUNS = 340;   // ms: from bumping into each other to where they sit then, until the last one runs home, and how long one runs
-const NOBODY = 404;
+const FIRST = 90;                              // ms the first of them is ahead of the others at another god (godsclash.js)
 const REST = -2.55, RAISED = -0.2, BACKWARD = -0.5, SALUTE = 0.86;       // the giant's arm, from straight up toward its other side (radians)
 const KINDS = ['under', 'side', 'hammer', 'throw', 'head'];              // what they do, one wave after the other
 const BRACKETS = [['.##', '.#.', '#..', '.#.', '.##'], ['##.', '.#.', '..#', '.#.', '##.']], HAMMER = ['####', '####', '.w..', '.w..', '.w..'];
@@ -103,16 +101,16 @@ function stageFor(me, foes) {
 
 // ---------- all of it together ----------
 function crowd(me, foes) {
-  const stage = stageFor(me, foes), { W, H, s, base, ink, big, G, middle, shoulder, list: hold } = stage, now0 = clockNow();
+  const meeting = !!foes[0].before, stage = stageFor(me, foes), { W, H, s, base, ink, big, G, middle, shoulder, list: hold } = stage, now0 = clockNow();
   const u = Math.max(1, Math.round(0.75 * s)), put = crewSheet(me, now0), strip = typing(me, ink, put), code = codeLines(), frame = windowPicture(), thin = Math.max(1, Math.round(H / 160));
-  const giant = giantOf(me, put, G, now0), spark = sparkOf(11 * big), burst = sparkOf(Math.min(0.3 * H, 75 * s) * Math.max(0.55, hold.length ** -0.4), true);
+  const giant = meeting ? null : giantOf(me, put, G, now0), spark = sparkOf(11 * big), burst = sparkOf(Math.min(0.3 * H, 75 * s) * Math.max(0.55, hold.length ** -0.4), true);
   const S = { kind: 'ultracode', owner: me, alpha: 1, strip, hold, crew: [], windows: [], giant, stage, u, dark: 0, light: 0, flow: 0, speed: 0, turn: REST, front: false, shake: 0, buildAt: Infinity, fullAt: Infinity,
-    swingAt: Infinity, fallAt: Infinity, homeAt: Infinity, closeAt: Infinity, closes: 62, late: null };
+    swingAt: Infinity, fallAt: Infinity, homeAt: Infinity, closeAt: Infinity, late: null };
   const heart = () => ({ x: me.x, y: me.y - me.jump + me.bob - heightOf(me) / 2 });
   const ahead = [giant && (() => { S.disc = discOf(Math.max(...hold.map(({ wide, high }) => Math.max(wide, high / 2))) + 5 * s); }), ...Array.from({ length: SPARKS }, () => burst.ahead)].filter(Boolean);
 
   // The windows, all over the screen, each a little aside from its place; none where Clawd is.
-  const rows = W * H < 5e5 ? 2 : 3, cols = rows === 2 ? 6 : 5, v = Math.max(1, Math.round(Math.min(W / 225, H / 126))), w = WINDOW.w * v, h = WINDOW.h * v, head = { x: middle, y: stage.top };
+  const rows = W * H < 5e5 ? 2 : 3, cols = rows === 2 ? 6 : 5, v = Math.max(1, Math.round(Math.min(W / 225, H / 126))), w = WINDOW.w * v, h = WINDOW.h * v, head = meeting ? { x: me.x, y: 0.4 * H } : { x: middle, y: stage.top };
   const cells = Array.from({ length: cols * rows }, (_, i) => ({ x: ((i % cols) + 0.5 + 0.44 * (hash(i, 1, 21) - 0.5)) / cols * W, y: 0.05 * H + (Math.floor(i / cols) + 0.5 + 0.5 * (hash(i, 2, 21) - 0.5)) / rows * 0.86 * H, i }));
   cells.sort((a, b) => Math.hypot(a.x - head.x, a.y - head.y) - Math.hypot(b.x - head.x, b.y - head.y));
   S.windows = cells.slice(1).sort((a, b) => hash(a.i, 3, 21) - hash(b.i, 3, 21)).map(({ x, y }) => ({ x: clamp(x, w / 2 + 2, Math.max(w / 2 + 2, W - w / 2 - 2)), y: clamp(y, h / 2 + 2, Math.max(h / 2 + 2, H - h / 2 - 2)), popAt: Infinity, emptyAt: Infinity }));
@@ -124,36 +122,31 @@ function crowd(me, foes) {
     S.windows.forEach((one, i) => { one.popAt = t0 + OPENING * (i / (S.windows.length - 1)) ** 0.62; });
     S.fullAt = t0 + TYPING;
     const first = S.fullAt + FLY + 20, add = one => { const win = S.windows[S.crew.length % S.windows.length]; S.crew.push({ n: S.crew.length, row: S.crew.length % DRESSED, win, ...one }); };
-    const each = hold.length === 1 ? 30 : Math.max(5, Math.round((hold.length < 4 ? 36 : 40) / hold.length)), stay = hold.length === 1 ? 3 : hold.length < 4 ? 2 : 1;
-    for (const [q, one] of hold.entries()) {
-      for (let i = 0; i < each; i++) {
-        // (Each wave does one thing, from both sides in turn. The first is always from below, the last ones come quicker.)
-        const kind = KINDS[Math.floor(i * KINDS.length / each)], d = (i + q) % 2 ? 1 : -1, hit = { at: first + JUGGLE * (i / (each - 1)) ** 0.8 + q * 17, kind, d };
-        one.hits.push(hit);
-        add({ one, ...hit, hit, j: d * (0.25 + 0.5 * hash(i, q, 23)) });
+    if (meeting) {
+      const side = Math.sign(me.x - foes[0].x) || 1;
+      for (let i = 0; i < 36; i++) add({ kind: 'meet', at: first + (i && FIRST + i * 12), dx: i && side * (11 + 6.5 * (i % 6)) * 1.4 * u, dy: i && ((i % 7) - 3) * 9 * u + (i % 2) * 4 * u, beat: hash(i, 5, 22) });
+    } else {
+      const each = hold.length === 1 ? 30 : Math.max(5, Math.round((hold.length < 4 ? 36 : 40) / hold.length)), stay = hold.length === 1 ? 3 : hold.length < 4 ? 2 : 1;
+      for (const [q, one] of hold.entries()) {
+        for (let i = 0; i < each; i++) {
+          // (Each wave does one thing, from both sides in turn. The first is always from below, the last ones come quicker.)
+          const kind = KINDS[Math.floor(i * KINDS.length / each)], d = (i + q) % 2 ? 1 : -1, hit = { at: first + JUGGLE * (i / (each - 1)) ** 0.8 + q * 17, kind, d };
+          one.hits.push(hit);
+          add({ one, ...hit, hit, j: d * (0.25 + 0.5 * hash(i, q, 23)) });
+        }
+        for (let i = 0; i < stay; i++) add({ one, kind: 'keep', at: first + JUGGLE + 60 + i * BOUNCE + q * 17, d: i % 2 ? 1 : -1, j: stay === 1 ? 0 : (i - (stay - 1) / 2) * (stay > 2 ? 0.95 : 1.1), turn: i });
       }
-      for (let i = 0; i < stay; i++) add({ one, kind: 'keep', at: first + JUGGLE + 60 + i * BOUNCE + q * 17, d: i % 2 ? 1 : -1, j: stay === 1 ? 0 : (i - (stay - 1) / 2) * (stay > 2 ? 0.95 : 1.1), turn: i });
+      S.lastHit = first + JUGGLE; S.buildAt = S.lastHit - EARLY; S.standsAt = S.buildAt + BUILD;
+      S.swingAt = S.standsAt + 640;
+      // The arm passes one after the other of them.
+      const end = Math.max(...hold.map(({ angle }) => angle)) + 0.4;
+      S.armAt = t => (t < 1 ? lerp(BACKWARD, end, t ** 1.7) : end);
+      let last = -Infinity;
+      const apart = Math.min(APART, SWING / hold.length);      // (also the last of many falls while it still swings)
+      for (const one of [...hold].sort((a, b) => a.angle - b.angle)) { last = one.downAt = Math.max(last + apart, S.swingAt + SWING * ((one.angle - BACKWARD) / (end - BACKWARD)) ** (1 / 1.7)); one.landAt = last + DOWN; }
+      S.struckAt = last + DOWN;
     }
-    S.lastHit = first + JUGGLE; S.buildAt = S.lastHit - EARLY; S.standsAt = S.buildAt + BUILD;
-    S.swingAt = S.standsAt + 640;
-    // The arm passes one after the other of them.
-    const end = Math.max(...hold.map(({ angle }) => angle)) + 0.4;
-    S.armAt = t => (t < 1 ? lerp(BACKWARD, end, t ** 1.7) : end);
-    let last = -Infinity;
-    const apart = Math.min(APART, SWING / hold.length);      // (also the last of many falls while it still swings)
-    for (const one of [...hold].sort((a, b) => a.angle - b.angle)) { last = one.downAt = Math.max(last + apart, S.swingAt + SWING * ((one.angle - BACKWARD) / (end - BACKWARD)) ** (1 / 1.7)); one.landAt = last + DOWN; }
-    S.struckAt = last + DOWN;
     for (const k of S.crew) if (k.at - FLY < k.win.emptyAt) k.win.emptyAt = k.at - FLY - (k.kind === 'throw' ? 240 : 0);
-  };
-
-  // Nobody is at that place any more: all of them are there at once at `at`, and come down on a heap, as wide as there is room for.
-  S.misses = (place, at) => {
-    const { x1 = 0, x2 = W } = (place.anchor && baseOf(place.anchor))?.geom() ?? {}, wide = 12 * u, left = Math.max(x1, 0), right = Math.min(x2, W), low = clamp(Math.floor((right - left) / wide), 3, 9), x = clamp(place.x, left + low / 2 * wide, Math.max(left + low / 2 * wide, right - low / 2 * wide)), seats = [];
-    for (let row = 0; row < 3; row++) for (let i = 0; i < low - 3 * row; i++) seats.push({ x: x + (i - (low - 3 * row - 1) / 2) * wide + (hash(i, row, 27) - 0.5) * 3 * u, y: place.y - 6 * row * u });
-    hold.length = 0; S.buildAt = Infinity;
-    S.crew = seats.map((seat, i) => ({ n: i, row: i % DRESSED, win: S.windows[i % S.windows.length], kind: 'miss', at: at + i * 7, place, ...seat, up: rand(9, 20) * u, wait: hash(i, 4, 27) * LATEST,
-      dx: (hash(i, 1, 27) - 0.5) * 16 * u, dy: 5 * u - hash(i, 2, 27) * Math.max(heightOf(place), 10 * u) }));
-    for (const one of S.windows) one.emptyAt = 0;
   };
 
   // Where one that is juggled is (the middle of its feet), from the first hit on: every hit takes it a step further up, and aside for a moment.
@@ -188,7 +181,7 @@ function crowd(me, foes) {
     const lead = k.kind === 'throw' ? 240 : 0, start = k.at - lead - FLY;
     if (now < start || k.gone) return null;
     const from = { x: k.win.x, y: k.win.y + 5 * v }, goal = () => {
-      if (k.kind === 'miss') return { x: k.place.x + k.dx, y: k.place.y + k.dy };
+      if (k.kind === 'meet') { const q = foes[0]; return { x: q.x + k.dx, y: q.y + k.dy + 2 * u * Math.sin(now / 130 + 9 * k.beat) }; }          // (one flies ahead)
       if (k.kind !== 'keep') return spot(k);
       const { x, y } = k.one.at, away = 9 * u * Math.abs(Math.sin(Math.PI * (now - k.at) / (3 * BOUNCE)));
       return { x: x + k.j * k.one.wide * 1.3, y: y + 5 * u + away };
@@ -197,13 +190,7 @@ function crowd(me, foes) {
       const t = (now - start) / FLY, e = easeInOut(t), q = goal();
       return { x: curve(from.x, lerp(from.x, q.x, 0.4), q.x, e), y: curve(from.y, Math.min(from.y, q.y) - 14 * u, q.y, e), u: Math.round(lerp(v, u, Math.min(1, t * 1.5))), pose: t < 0.75 ? 'laugh' : k.kind === 'side' ? 'ram' : 'fly', front: true };
     }
-    if (k.kind === 'miss') {
-      const q = goal(), t = part(now, k.at, BUMPED), runs = easeInOut(part(now, S.homeAt + k.wait, RUNS)), c = heart();
-      if (runs === 1) return null;
-      if (runs) return { x: curve(k.x, lerp(k.x, c.x, 0.4), c.x, runs), y: curve(k.y, Math.min(k.y, c.y) - 8 * s, c.y + 2 * u, runs), u, pose: 'fly', front: true };
-      if (t === 1) return { x: k.x, y: k.y + u, u, pose: 'sat', front: true, dizzy: k.n % 3 === 1 };
-      return { x: lerp(q.x, k.x, t), y: lerp(q.y, k.y, t) - 4 * k.up * t * (1 - t), u, pose: Math.floor(now / 80 + k.n) % 2 ? 'laugh' : 'fly', front: true };
-    }
+    if (k.kind === 'meet') return { ...goal(), u, pose: 'fly', front: true };
     const leaves = k.kind === 'keep' ? S.swingAt - 60 : k.at + TOUCH;
     if (now < leaves) return { ...goal(), u, front: true, pose: k.kind === 'head' ? 'cheer' : k.kind === 'side' || ((k.kind === 'hammer' || k.kind === 'throw') && now >= k.at - 60) ? 'ram' : 'fly' };
     k.off ??= goal();
@@ -246,7 +233,7 @@ function crowd(me, foes) {
   };
 
   function drawWindow(one, i, now) {
-    const ctx = env.ctx, open = part(now, one.popAt, 190), shut = part(now, S.closeAt + i * S.closes, 130), k = popIn(open) * (1 - shut);
+    const ctx = env.ctx, open = part(now, one.popAt, 190), shut = part(now, S.closeAt + i * 62, 130), k = popIn(open) * (1 - shut);
     if (open <= 0 || shut >= 1) return;
     ctx.save();
     ctx.translate(Math.round(one.x), Math.round(one.y));
@@ -292,7 +279,7 @@ function crowd(me, foes) {
     ctx.globalAlpha = a * 0.85 * (1 - part(now, S.standsAt ?? Infinity, 1));
     if (S.light > 0) spark(c.x, c.y, S.light < 1 ? Math.floor(S.light * OPEN) : OPEN + Math.floor(now / 170) % 2);
     ctx.globalAlpha = a;
-    if (now > S.buildAt - 300) {
+    if (giant && now > S.buildAt - 300) {
       if (now < S.standsAt) builders(now, false);
       if (now < S.fallAt + CRUMBLE) giant.draw(middle + S.shake, base);
       if (now < S.standsAt + 200) builders(now, true);
@@ -308,7 +295,6 @@ function crowd(me, foes) {
       if (!q || !q.front) continue;
       put(q.pose, k.row, q.x, q.y, q.u);
       if (k.one) gear(k, q, now);
-      if (q.dizzy) for (const turn of [0, 2.1, 4.2]) { ctx.fillStyle = GOLD; ctx.fillRect(Math.round(q.x + Math.cos(now / 160 + turn) * 5 * u - u / 2), Math.round(q.y - 8 * u + Math.sin(now / 160 + turn) * 1.5 * u), u, u); }
     }
     for (const one of hold) for (const { at, kind, d } of one.hits) {                        // (every hit has its flash)
       const t = (now - at) / 130, r = Math.round((1.5 + 2.5 * t) * u);
@@ -317,28 +303,30 @@ function crowd(me, foes) {
       ctx.fillStyle = FLASH[Math.floor(t * 3)];
       for (const [cx, cy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) ctx.fillRect(Math.round(x + cx * r - u), Math.round(y + cy * r - u), 2 * u, 2 * u);
     }
-    drawArms(now, true);
-    for (const one of hold) {
-      // Straight down, and what it leaves in the air.
-      const t = (now - one.downAt) / 330;
-      if (t >= 0 && t < 1 && one.high0) {
-        const top = one.high0.y - one.high, bottom = one.at.y - (now < one.landAt ? one.high : 0), thick = Math.max(1, Math.round(2 * u * (1 - t)));
-        ctx.globalAlpha = a * 0.9 * (1 - t * t);
-        for (const [side, long, color] of STREAKS) { const from = Math.round(lerp(bottom, top, long)); ctx.fillStyle = color; ctx.fillRect(Math.round(one.high0.x + side * one.wide - thick / 2), from, thick, Math.max(0, Math.round(bottom) - from)); }
-        ctx.globalAlpha = a;
+    if (giant) {
+      drawArms(now, true);
+      for (const one of hold) {
+        // Straight down, and what it leaves in the air.
+        const t = (now - one.downAt) / 330;
+        if (t >= 0 && t < 1 && one.high0) {
+          const top = one.high0.y - one.high, bottom = one.at.y - (now < one.landAt ? one.high : 0), thick = Math.max(1, Math.round(2 * u * (1 - t)));
+          ctx.globalAlpha = a * 0.9 * (1 - t * t);
+          for (const [side, long, color] of STREAKS) { const from = Math.round(lerp(bottom, top, long)); ctx.fillStyle = color; ctx.fillRect(Math.round(one.high0.x + side * one.wide - thick / 2), from, thick, Math.max(0, Math.round(bottom) - from)); }
+          ctx.globalAlpha = a;
+        }
+        const i = now - one.landAt, f = i < 120 ? Math.floor(i / 40) : i < 260 ? OPEN : GOING + Math.floor((i - 260) / 60);
+        if (one.landed && f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
+        // Another thing done: a tick on its head.
+        const b = one.foe.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
+        if (on > 0 && b && one.foe.alpha >= 0.5) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
       }
-      const i = now - one.landAt, f = i < 120 ? Math.floor(i / 40) : i < 260 ? OPEN : GOING + Math.floor((i - 260) / 60);
-      if (one.landed && f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
-      // Another thing done: a tick on its head.
-      const b = one.foe.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
-      if (on > 0 && b && one.foe.alpha >= 0.5) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
+      if (now >= S.fallAt) rain(now);
     }
-    if (now >= S.fallAt) rain(now);
     if (S.late && !S.late.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u);
     strip.draw(now);
   };
   const sharp = fn => now => { const ctx = env.ctx, smooth = ctx.imageSmoothingEnabled, a = ctx.globalAlpha; ctx.imageSmoothingEnabled = false; fn(now); ctx.imageSmoothingEnabled = smooth; ctx.globalAlpha = a; };
-  return Object.assign(S, { put, heart, head: { x: middle, y: stage.top }, big, ahead: () => ahead.shift()?.(), draw: sharp(now => { behind(now); if (S.late?.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u); }), drawFront: sharp(before) });
+  return Object.assign(S, { put, heart, head: meeting ? null : { x: middle, y: stage.top }, big, ahead: () => ahead.shift()?.(), draw: sharp(now => { behind(now); if (S.late?.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u); }), drawFront: sharp(before) });
 }
 // The lines somebody leaves in the air on the way straight down: where (of half its width), how long (of the way), and the color.
 const STREAKS = [[-0.85, 0.5, GOLD], [-0.45, 0.8, LIGHT], [0, 1, '#FFFFFF'], [0.45, 0.7, LIGHT], [0.85, 0.42, GOLD]];
@@ -385,11 +373,7 @@ function juggle(S, me, now, strike) {
       if (own) fx.burst(one.at.x, one.at.y - one.high / 2, S.stage.s, FLASH, 3, 34, 0, 240);
     }
     if (own) {
-      if (!one.has?.()) {
-        strike.claim?.(foe);
-        Object.assign(foe, { anchor: null, dest: null, moving: true });
-        one.has = holding(foe, me);
-      }
+      if (!one.has?.()) { Object.assign(foe, { anchor: null, dest: null, moving: true }); one.has = holding(foe, me); }
       Object.assign(foe, { x: one.at.x, y: one.at.y, jump: 0, tint: now - one.shone < 70 ? one.light : null });
       if (now < S.swingAt) Object.assign(foe.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
       if (done) letGo(one);
@@ -420,20 +404,22 @@ function drops(S, fighters) {
   }
 }
 
-async function ultracode(g, targets, strike, slips = () => null) {
-  const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), fighters = duelOn()?.fighters ?? [];
-  let first = foes[0];
+// All of it. `hold`: the first one of these foes is another god, whose own big attack goes through this one before it lands (godsclash.js). There is no
+// giant then: they fly at that one straight out of their windows.
+async function ultracode(g, targets, strike, hold = null) {
+  const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), first = foes[0], fighters = duelOn()?.fighters ?? [];
   if (!first) return;
   const toward = () => (first.x < me.x ? 'left' : 'right'), home = footing(me).at;
   setShape(me, 'normal', 'front');
   const S = crowd(me, foes), { strip, big, stage } = S;
+  let aloft = false;                                         // (it ends up in the air, for whoever goes on from there)
   let paint = null, up = 0, last = clockNow(), stands = false;
   // Where Clawd is, from the ground (up: 0) to over everything (1); and what goes on around it.
-  const to = S.head;
+  const to = S.head ?? { x: null, y: Math.max(16 * s, Math.min(me.y - 10 * s, 0.47 * env.H + 2.5 * big)) };
   const hover = () => {
     const now = clockNow(), q = home();
     me.s = Math.round(lerp(s, big, clamp(up * 1.5 - 0.25, 0, 1)));
-    me.x = lerp(q.x, to.x, up) + (up === 1 ? S.shake : 0); me.y = q.y;
+    me.x = lerp(q.x, to.x ?? q.x, up) + (up === 1 ? S.shake : 0); me.y = q.y;
     me.jump = up ? q.y - lerp(q.y, to.y, up) + (stands ? 0 : Math.sin(now / 260) * s * up) : 0;
     S.flow += S.speed * (now - last); last = now;
   };
@@ -486,21 +472,19 @@ async function ultracode(g, targets, strike, slips = () => null) {
     const arm = toward() === 'left' ? 'armL' : 'armR';
     p.armL = p.armR = 'side'; p[arm] = 'hold';
     S.speed = env.W / 5200;
-    // Whoever it is for may have got away: they bump into each other where it was, sit there on a heap, and all run home. There is no giant then.
-    const place = foes.length === 1 && emptyPlace(slips, first, FLY + 20);
-    if (place) {
-      const bump = S.fullAt + FLY + 20, { x, y } = first = place;
-      S.misses(place, bump);
-      await until(bump);
-      fx.burst(x, y - heightOf(place) * 0.4, s, FLASH, 18, 30, 0, 320);
-      Object.assign(p, { eyes: 'wide', armL: 'up', armR: 'up' });
-      Object.assign(strip, { count: NOBODY, countAt: bump, gone: bump + 860 });
-      Object.assign(S, { closeAt: bump + 40, closes: 28, homeAt: bump + 700 });
-      paint.fadeFrom = bump;
-      await until(S.homeAt + LATEST + RUNS, now => {
-        up = 1 - easeInOut(part(now, bump + 160, 720)); S.light = 0.99 * (1 - part(now, bump, 260)); S.dark = 1 - part(now, bump + 260, 700);
-        if (up === 0 && p.legs === 'none') { p.legs = 'stand'; p.glasses = false; p.armL = p.armR = 'side'; setShape(me, 'normal', 'front'); pulse(me, 'squash'); fx.puff(me.x, me.y, s); }
-      });
+    // Another god's attack goes through them: everything on the screen is gone, and they are thrown everywhere. He is as small as ever again, up there.
+    if (hold) {
+      const [ahead] = S.crew;
+      await until(ahead.at);
+      await hold.until(g, () => ({ x: (ahead.seen ?? first).x, y: (ahead.seen ?? first).y - 2 * S.u }), () => {
+        hold.leaves(tumbles(me, S.crew.filter(({ seen }) => seen).map(({ seen, row }) => ({ ...seen, row })), S.put, first.x - 0.9 * env.H, first.x + 0.9 * env.H));
+        props.delete(S);
+      }, hover);
+      const t0 = clockNow();
+      Object.assign(p, { eyes: 'wide', glasses: false, armL: 'up', armR: 'up' });
+      paint.fadeFrom = t0;
+      await hold.struck(g, () => { hover(); me.s = Math.round(lerp(big, s, part(clockNow(), t0, 240))); });
+      aloft = true;
       return;
     }
     const all = now => juggle(S, me, now, strike);
@@ -566,15 +550,17 @@ async function ultracode(g, targets, strike, slips = () => null) {
   } finally {
     props.delete(S);
     if (paint) takeOff(me, paint);
-    drops(S, fighters);
+    if (!hold) drops(S, fighters);
     Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'center', glasses: false });
-    Object.assign(me, { s, rot: 0, jump: 0, bob: 0, moving: false });      // (x is where it was up there: a fighter falls from there)
+    Object.assign(me, { s, rot: 0, jump: aloft ? me.jump : 0, bob: 0, moving: false });      // (x is where it was up there: a fighter falls from there)
   }
   setShape(me, 'normal', 'front');
 }
 
 export default {
   label: 'Ultracode',
-  ultra: ultracode,
-  clear: (me, foe) => [{ side: foe.x < me.x ? -1 : 1 }, { side: foe.x < me.x ? 1 : -1 }],         // (rather away from Clawd)
+  meets: { lands: 3930, clash },
+  ultra: (g, targets, strike) => ultracode(g, targets, strike),
+  comes: (g, foe, hold) => ultracode(g, [before(foe, g.me)], null, hold),
+  through: strikesThrough,
 };
