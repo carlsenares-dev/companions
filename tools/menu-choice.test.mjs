@@ -34,6 +34,10 @@ test('each gives its menu under the same name, and says which one it is', async 
   assert.equal(now.mountSettings, (await import('../ui/menu/menu.js')).mountSettings);
   assert.equal(before.mountSettings, (await import('../ui/panel.js')).mountSettings);
   assert.deepEqual(Object.keys(now), Object.keys(before), 'a host changes one word');
+  // What each stands on, as what its styles say: for a window around it.
+  const { THEME_CSS, LOOK } = await import('../ui/theme.js'), { COLORS } = await import('../ui/menu/css/look.js');
+  assert.deepEqual(LOOK.color.map(color => now.groundsOf({ color })), LOOK.color.map(color => ({ light: COLORS[color].light.ground, dark: COLORS[color].dark.ground })));
+  for (const colors of LOOK.colors) for (const ground of Object.values(before.groundsOf({ colors }))) assert.ok(THEME_CSS.includes(`--frame: ${ground};`), `${colors}: ${ground}`);
 });
 
 test('the preview shows the new one by itself, and the one before when its address says so', async t => {
