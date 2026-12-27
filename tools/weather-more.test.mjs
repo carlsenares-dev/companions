@@ -1,5 +1,5 @@
 // More snow at once, for whoever asks for it ("More snow now", engine/weather/helpings.js): how much a helping is and that it only ever adds, that pages show the same whenever they hear of it, and the bottom of the
-// screen in front of windows. (What is saved and what the button does: tools/weather-slot.test.mjs, weather-card.test.mjs.)   node --test tools/weather-more.test.mjs
+// screen in front of windows. (What is saved and what the button does: tools/weather-slot.test.mjs, menu-everyone.test.mjs.)   node --test tools/weather-more.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lands, weather, field, beginning, between, forSeeds, someWindows, showers, hooks, SNOW, ASKED, SECOND, MINUTE, S, W } from './lib/snow-lands.mjs';

@@ -1,5 +1,4 @@
-// The menu's building blocks: elements, icons, switches, choices and cards. Hosts build their own
-// parts of the menu (the desktop's App settings) with these too, so they look and behave the same.
+// Shared controls for the editor and menu.
 // No inline style attributes in markup (a website's Content-Security-Policy may forbid them); an
 // element's style set from code is fine.
 
@@ -26,38 +25,18 @@ const svg = body => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden
 const line = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
 const ICONS = {
   search: svg(`<circle cx="7" cy="7" r="4.6" ${line}/><path d="M10.4 10.4 14 14" ${line}/>`),
-  gear: svg('<path fill="currentColor" d="M6.9 1h2.2l.4 1.9 1.1.5 1.7-1 1.5 1.5-1 1.7.5 1.1 1.9.4v2.2l-1.9.4-.5 1.1 1 1.7-1.5 1.5-1.7-1-1.1.5-.4 1.9H6.9l-.4-1.9-1.1-.5-1.7 1-1.5-1.5 1-1.7-.5-1.1L.8 9.1V6.9l1.9-.4.5-1.1-1-1.7 1.5-1.5 1.7 1 1.1-.5zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>'),
   play: svg('<path fill="currentColor" d="M5 3.2v9.6c0 .5.5.8.9.5l7.3-4.8c.4-.3.4-.8 0-1.1L5.9 2.7c-.4-.3-.9 0-.9.5z"/>'),
-  pause: svg('<rect x="4" y="3" width="2.8" height="10" rx="1" fill="currentColor"/><rect x="9.2" y="3" width="2.8" height="10" rx="1" fill="currentColor"/>'),
   back: svg(`<path d="M10 3 5 8l5 5" ${line}/>`),
   close: svg(`<path d="M4 4l8 8M12 4l-8 8" ${line}/>`),
   check: svg('<path d="M3.6 8.4 6.7 11.4 12.4 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
   plus: svg('<path d="M8 3.4v9.2M3.4 8h9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
   undo: svg(`<path d="M5.8 3 2.8 6l3 3M3 6h6.4a3.6 3.6 0 0 1 0 7.2H6.6" ${line}/>`),
   down: svg(`<path d="M4.5 6.5 8 10l3.5-3.5" ${line}/>`),
-  globe: svg('<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
-  rows: svg(`<path d="M2.5 4h11M2.5 8h11M2.5 12h11" ${line}/>`),
-  grid: svg('<rect x="2" y="2" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9" y="9" width="5" height="5" rx="1.2" fill="currentColor"/>'),
-  still: svg('<circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.6" y="5.2" width="1.6" height="5.6" rx=".6" fill="currentColor"/><rect x="8.8" y="5.2" width="1.6" height="5.6" rx=".6" fill="currentColor"/>'),
   file: svg(`<path d="M4 1.8h5l3.2 3.2v9.2H4z M9 1.8V5h3.2" ${line}/><path d="M8.1 12V7.6M6.2 9.4l1.9-1.9L10 9.4" ${line}/>`),
-  // the cards' heads
   change: svg(`<path d="M10.6 2.8l2.6 2.6L6 12.6l-3.3.7.7-3.3z M9.2 4.2l2.6 2.6" ${line}/>`),
-  looks: svg('<path d="M5.5 2.5 2 4.6l1.2 2.6 1.6-.7V13h6.4V6.5l1.6.7L14 4.6l-3.5-2.1c-.4 1-1.3 1.6-2.5 1.6S5.9 3.5 5.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
-  travel: svg(`<path d="M2.5 11.5c2-5 5-6.5 10-6.5M10 2.5 12.8 5 10 7.6" ${line}/>`),
-  idle: svg('<path d="M8 2.2 9.4 6.6 13.8 8 9.4 9.4 8 13.8 6.6 9.4 2.2 8 6.6 6.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
-  sleep: svg('<path d="M12.8 10.2A5.6 5.6 0 0 1 5.8 3.2a5.6 5.6 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
-  fight: svg('<path d="M8 1.8 13 3.6v3.8c0 3.1-2.1 5.4-5 6.8-2.9-1.4-5-3.7-5-6.8V3.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
-  games: svg('<ellipse cx="8" cy="6.3" rx="3.8" ry="4.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 10.6 7.2 12h1.6zM8 12.2c-.6 1.2.6 1.6 0 2.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>'),
-  dance: svg('<path d="M6 12V3.5l7-1.5V10.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="4.4" cy="12" r="1.8" fill="currentColor"/><circle cx="11.4" cy="10.5" r="1.8" fill="currentColor"/>'),
-  places: svg('<path d="M8 14s4.6-4.3 4.6-7.6a4.6 4.6 0 1 0-9.2 0C3.4 9.7 8 14 8 14z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.4" r="1.6" fill="currentColor"/>'),
-  sharp: svg(`<path d="M2.5 13H6V9.5h3.5V6H13V2.5" ${line}/>`),
-  system: svg(`<path d="M8 2v5.5M4.6 4.2a5.3 5.3 0 1 0 6.8 0" ${line}/>`),
-  weather: svg(`<path d="M8 1.8v12.4M2.6 4.9l10.8 6.2M13.4 4.9 2.6 11.1M6.4 2.9 8 4.5l1.6-1.6M6.4 13.1 8 11.5l1.6 1.6" ${line}/>`),
-  appearance: svg('<circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor"/>'),
-  language: svg('<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
 };
-// An icon by name; `cls` adds classes. The SVGs above are the menu's own, never page content.
-export const lineIcon = (name, cls = '') => drawn(ICONS[name], cls);
+// An icon of a view’s own, given the pixels inside its SVG.
+export const iconFrom = (body, cls = '') => drawn(svg(body), cls);
 // The same, but as the menu draws it that is open: it can have icons of its own (drawIcons, { name: what is in its svg }; null: none).
 let own = null;
 export function drawIcons(set) { own = set; }
@@ -68,13 +47,9 @@ function drawn(body, cls) {
   return span;
 }
 
-// A switch: role switch, on or off. `label` names it for screen readers when it has no text of its
-// own beside it; `title` says what a click does. `focus` is a key that finds it again after the menu
-// redraws, so the keyboard's focus stays on it.
-// (tabindex: '-1' leaves it out of the Tab order, where something else is the way there.)
-export function switchButton({ on, onToggle, title, label, small = false, focus, tabindex = null }) {
-  return h('button', { type: 'button', role: 'switch', 'aria-checked': String(Boolean(on)), class: 'sw' + (small ? ' small' : '') + (on ? ' on' : ''),
-    title, 'aria-label': label, tabindex, 'data-focus': focus, onclick: e => { e.stopPropagation(); onToggle(!on); } }, h('span'));
+function switchButton({ on, onToggle, title, focus }) {
+  return h('button', { type: 'button', role: 'switch', 'aria-checked': String(Boolean(on)), class: 'sw' + (on ? ' on' : ''),
+    title, 'data-focus': focus, onclick: e => { e.stopPropagation(); onToggle(!on); } }, h('span'));
 }
 // A switch with its text beside it; a click on the text toggles it too.
 export function labeledSwitch({ on, text, title, onToggle, focus }) {
@@ -113,35 +88,9 @@ export function radioKeys(event) {
   next.click();
 }
 
-// A row of choices (seg) without room for all of them on one line (a phone, a long language)
-// wraps into even lines, the longer ones first (seven as 4 + 3, else 3 + 2 + 2). One that would be
-// alone on the last line while the others share theirs is alone on the first instead (three as
-// 1 + 2); else one per line. It goes after layout (panel.js: fit), with line breaks between the
-// lines, and starts over each time.
-export function balance(seg) {
-  for (const old of seg.querySelectorAll(':scope > .seg-break')) old.remove();
-  const items = [...seg.children], n = items.length;
-  if (n < 3 || !seg.getClientRects().length) return;   // (not shown: nothing to measure)
-  seg.classList.add('measuring');                      // each at its own width, on one line (css.js)
-  const widths = items.map(b => b.getBoundingClientRect().width);
-  seg.classList.remove('measuring');
-  const style = getComputedStyle(seg), gap = parseFloat(style.columnGap) || 0;
-  const room = seg.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
-  const lineWidth = (from, count) => widths.slice(from, from + count).reduce((sum, w) => sum + w, 0) + (count - 1) * gap;
-  if (lineWidth(0, n) <= room) return;                  // they fit on one line
-  for (let lines = 2; lines <= n; lines++) {
-    const sizes = Array.from({ length: lines }, (_, i) => Math.floor(n / lines) + (i < n % lines ? 1 : 0));
-    if (sizes.at(-1) === 1) sizes.reverse();           // one alone at the end
-    const starts = sizes.map((_, i) => sizes.slice(0, i).reduce((sum, k) => sum + k, 0));
-    if (!sizes.every((count, i) => lineWidth(starts[i], count) <= room)) continue;
-    for (const start of starts.slice(1)) items[start - 1].after(h('span', { class: 'seg-break', 'aria-hidden': 'true' }));
-    return;
-  }
-}
-
 // A row of choices (skins, hats …) that is one stop for the Tab key: the chosen one (else the
 // first) takes the focus, and the arrow keys, Home and End move along it; Enter or Space picks. The
-// stop is where the focus is, also when a redraw put it back there (panel.js: render).
+// stop is where the focus is, also when a redraw put it back there.
 export function oneStop(row, selector = 'button') {
   const items = () => [...row.querySelectorAll(selector)];
   const stopAt = stop => { for (const b of items()) b.tabIndex = b === stop ? 0 : -1; };
@@ -191,8 +140,3 @@ export function card({ section, icon: iconName, title, extra = [] }, ...body) {
 
 // A line that says what is the matter, with the buttons that help.
 export const note = (text, ...buttons) => h('div', { class: 'note' }, h('p', {}, text), buttons.length ? h('div', { class: 'note-does' }, ...buttons) : null);
-// The same from plain data, for what both menus say (ui/menu/parts.js makes a tree of it): { text, bold, buttons: [{ focus, text, label,
-// sign, kind, title, does(byKey) }] }. bold: words before the text. sign: an icon. byKey: whether it was pressed with the keyboard.
-export const buttonOf = ({ focus, text, label, sign, kind, title, does }) => h('button', { type: 'button', class: kind ? `btn ${kind}` : 'btn', 'data-focus': focus, 'aria-label': label, title, onclick: e => does(e.detail === 0) }, sign ? icon(sign) : null, text);
-export const noteOf = said => said && note(said.bold ? [h('b', {}, said.bold), said.text ? ` ${said.text}` : null] : said.text, ...(said.buttons ?? []).map(buttonOf));
-export const hint = (text, cls = '') => h('p', { class: ('hint ' + cls).trim() }, text);

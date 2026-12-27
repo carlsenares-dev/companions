@@ -1,6 +1,5 @@
 // What a person made themselves, on the tab Looks (looks.js): their skins with everything that can be done to one, which parts of a
-// companion take a color, and, for a companion of their own, its name, its eyes, its file and Delete. All of that is one copy for both
-// menus (ui/skins-menu.js, recolor.js, made-card.js, drawing.js) and only gets its place here.
+// companion take a color, and, for a companion of their own, its name, its eyes, its file and Delete.
 import { isOwnSkin, settingsOf } from '../../../engine/settings.js';
 import { ownLook } from '../../../engine/look-over.js';
 import { skinsFor } from '../../../engine/skins.js';
@@ -10,17 +9,17 @@ import { t } from '../../strings.js';
 import { btn, described, hinted, icon } from '../parts.js';
 import { h, kept, part } from '../tree.js';
 
-// Their skins, and the way to a new one: { skins, more }, or null where there is neither. its: what looksOf gives (looks-figures.js). wear(key): one that
+// Their skins, and the way to a new one: { skins, more }, or null where there is neither. choice, small: as in looks.js. wear(key): one that
 // is put on like all the others, for a host in which none can be made but some can be there.
-export function yours({ does, me, figure, skin }, wear) {
+export function yours(does, me, { choice, small, wear }) {
   const its = does.around.ownSkins?.about(me) ?? null;
   if (!its) {
     const there = skinsFor(me.design).filter(isOwnSkin);
     return there.length ? { skins: there.map(wear), more: null } : null;
   }
   const make = t('made.skin.make');
-  return { skins: its.skins.map(one => figure({ focus: `own:${one.id}`, label: one.name, says: one.mark ? `${one.name}: ${one.mark}` : one.name, on: one.isOn, trying: { skin: one.id }, pick: one.wear,
-      picture: skin(one.id), mark: one.mark ? h('span', { class: 'stillmark', key: 'mark', title: one.mark }, icon('make')) : null })),
+  return { skins: its.skins.map(one => choice({ focus: `own:${one.id}`, label: one.name, says: one.mark ? `${one.name}: ${one.mark}` : one.name, on: one.isOn, trying: { skin: one.id }, pick: one.wear,
+      picture: [small(one.id), one.mark ? h('span', { class: 'stillmark', key: 'mark', title: one.mark }, icon('make')) : null] })),
     more: described(btn([icon('plus'), t('looks.newSkin')], its.make, { focus: 'skins:make', kind: 'small new', locked: its.full, 'aria-label': make, ...(!its.full && { title: make }) })) };
 }
 
@@ -37,7 +36,7 @@ export function yourLines(does, me) {
 }
 
 // What changes color: closed until somebody opens it, and closed again on another page. "As it was" takes everything back, and an Undo
-// stands in its place until something else is chosen here. (Beside the list there is always more room than its pictures take.)
+// stands in its place until something else is chosen here.
 const SIDES = 48;                            // left and right of what is in a page (css/look.js: --side)
 export function recolor(place, does, me) {
   const { id } = me.design, state = place.still('recolor', () => ({ open: false, was: null })), words = t('looks.colors'), { paint } = settingsOf(me), room = does.room() - SIDES;
@@ -49,10 +48,9 @@ export function recolor(place, does, me) {
 }
 
 // One that a person made: what only it has.
-export const isTheirs = (does, id) => !!does.around.mine?.isMade(id);
-export function madeByYou({ does, me }) {
+export function madeByYou(does, me) {
   const { mine, maker } = does.around;
-  return part({ key: 'made', me, facts: mine.cardFacts(me, maker), goesOn: true, build: () => mine.card(me, maker) });
+  return mine?.isMade(me.design.id) ? part({ key: 'made', me, facts: mine.cardFacts(me, maker), goesOn: true, build: () => mine.card(me, maker, does.idPrefix) }) : null;
 }
 // One of ours: a copy of it to begin with.
 export function copyThis(does, me) {

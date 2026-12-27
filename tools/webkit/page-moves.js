@@ -1,6 +1,6 @@
-// new-moves: 43 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): the moves of one companion, the second tab of its page. What stands
-// around it is new-frame.js; which move stands where, for all companions, is tools/menu-moves.test.mjs. Here are what a click, the
+// page-moves: 44 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): the moves of one companion, the second tab of its page. What stands
+// around it is page-frame.js; which move stands where, for all companions, is tools/menu-moves.test.mjs. Here are what a click, the
 // keyboard and the engines' layout do with it. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
@@ -65,6 +65,8 @@ await part('playing', async () => {
   const [one, other] = me.runtime.inspect.all.bit.design.moves.idle, tile = me.show(one);
   await me.click(tile); await pause(300);                    // (one that can't be played is over by then)
   check('a click plays it, and its tile says so', me.plays(), me.plays().join() === one && tile.closest('.movetile').classList.contains('now') && me.d.activeElement === tile);
+  me.panel.refresh(); await pause(40);
+  check('redrawing the page leaves it playing', me.plays(), me.plays().join() === one && tile.isConnected);
   await me.click(tile); await pause(60);
   check('a second click stops it', me.plays(), !me.plays().length && !tile.closest('.movetile').classList.contains('now'));
   check('and nobody says that it failed', me.told(), !me.told().includes(STRINGS.showFailed));

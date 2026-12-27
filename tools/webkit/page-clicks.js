@@ -1,7 +1,7 @@
-// new-clicks: 23 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): which companions open the menu when they're clicked, a page that is
+// page-clicks: 23 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): which companions open the menu when they're clicked, a page that is
 // opened from Settings. Who is in it, the rule and its exceptions are tools/menu-settings.test.mjs; here is what only a browser knows. What
-// stands around it is new-frame.js. Returns a JSON list of { what, saw, ok }.
+// stands around it is page-frame.js. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();

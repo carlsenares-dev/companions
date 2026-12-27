@@ -1,6 +1,6 @@
 // Make your own (ui/menu/pages/make.js, make-yours.js, ui/menu/sample.js): what its pages offer in which host, in which order everything somebody made
 // stands and that nothing in it moves, and the little example on the first page. The pages are read as the plain trees they are; what a click on them does
-// with the real editor and what a browser keeps is tools/webkit/new-make.js.
+// with the real editor and what a browser keeps is tools/webkit/page-make.js.
 //   node --test tools/menu-make.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
@@ -155,7 +155,7 @@ test('two with the same id, a skin of one companion and one of another, are two'
 test('one that can’t be colored here leads to its companion’s page, and says why where a newer version made it', () => {
   const here = menu({ companions: [row('companion', MINE, 'Pip', { does: { remove() {} } })], animations: [row('animation', WALK, 'Wave', { locked: 'Newer.' })] }), tree = here.at({ name: 'yours' });
   for (const id of [MINE, WALK]) control(tree, `yours:${id}`).props.onclick();
-  assert.deepEqual(here.went.slice(-2), [['one', { id: MINE, looks: 'made' }], ['one', { id: 'bit', tab: 'moves' }]]);
+  assert.deepEqual(here.went.slice(-2), [['one', { id: MINE, tab: 'looks' }], ['one', { id: 'bit', tab: 'moves' }]]);
   assert.equal(control(tree, `yours:${WALK}`).props.title, 'Newer.');
 });
 

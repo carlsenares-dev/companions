@@ -12,7 +12,7 @@ import { whenLost } from '../lost.js';
 import { afterTyping } from '../search.js';
 import { addStyles } from '../styles.js';
 import { t } from '../strings.js';
-import { applyTheme, readLook } from '../theme.js';
+import { readLook } from '../theme.js';
 import { createUndo } from '../undo.js';
 import { createChanges } from './changes.js';
 import { css } from './css/index.js';
@@ -23,7 +23,7 @@ import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
 import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
-import { along, edges as fade, reveal } from './lists.js';
+import { SCROLLS, along, edges as fade, reveal } from './lists.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
 import { createPicture } from './picture.js';
@@ -34,14 +34,12 @@ import { add } from './pages/add.js';
 import { clicks } from './pages/clicks.js';
 import { everyone as everyonePage } from './pages/everyone.js';
 import { make } from './pages/make.js';
-import { kindOf, kindsOf, openKind } from './pages/looks.js';
 import { one } from './pages/one.js';
 import { settings as settingsPage } from './pages/settings.js';
 
-// (new-frame.js puts one of its own in here for a while.)
+// (page-frame.js puts one of its own in here for a while.)
 export const PAGES = { everyone: everyonePage, add, one, make, settings: settingsPage, clicks };
 const NARROW = 700;                          // (the same in css/frame.js)
-const WIDE = 64;                             // from so many times the size of its letters on there is room for a list beside what is open on a page
 const SAID = 3200;                           // ms a few words stay
 const TRY = 140, TRY_NEXT = 60, TRY_OVER = 160;      // ms until something is tried on: the first, the next one, and until that is over
 const EDGE = 8;                              // how far a small menu keeps from the edges
@@ -64,12 +62,11 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // snow(): whether snow is something to set, for a host where it has to have snowed once. rows(me): the host's own rows for one of them.
 // together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
 // storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
-// made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
 export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null, confirm }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
   const idPrefix = `companions-${++menus}-`;
-  const place = createPlace(), known = createKnown(runtime, { atOnce: storesAtOnce }), history = createHistory({ changed: known.keep, went: toKind, confirm }), inPlace = id => Object.hasOwn(all, id);
+  const place = createPlace(), known = createKnown(runtime, { atOnce: storesAtOnce }), history = createHistory({ changed: known.keep, confirm }), inPlace = id => Object.hasOwn(all, id);
   const el = (name, ...inside) => { const node = Object.assign(document.createElement('div'), { className: name }); node.append(...inside); return node; };
   const tree = el('tree companions-drawn'), editing = el('editing'), over = el('over companions-drawn'), menu = el('menu', tree, editing, over), container = el('companions-menu', menu);
   // What scrolls on the page with the apps (fillApps): app-list.js has to know it from the start.
@@ -77,7 +74,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   editing.hidden = true;
 
   let editor = null;                         // the place of an open editor. The pages stay as they are behind it
-  let has = null, look = null, isNarrow = false, isWide = true, unfinished = null, wants = null, laid = [];     // of the drawing that is made now
+  let has = null, look = null, isNarrow = false, unfinished = null, wants = null, laid = [];     // of the drawing that is made now
   let bar = null, appsStep = null;           // as they were drawn last: the side bar, and whether the page with the apps has its list or one of them
   let isGone = false, lost = 0, picture = null;
 
@@ -88,18 +85,22 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   // the skin that was made in it). Until then the way back has it, or the list, and gives it on.
   let stopgap = null;
   function lostAround(...keys) {
-    if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
+    if (stopgap && focus.focused() === stopgap) {
+      // Straight to the first of them: blurring first would leave the keyboard nowhere until the next drawing. (When that one is still to be
+      // drawn, an Undo, none of the others may have it before.)
+      const next = focus.control(keys[0]);
+      if (next) { next.focus({ preventScroll: true }); reveal(next); }
+      else { stopgap.blur(); focus.wasIn(); }
+    }
     focus.lost(...keys);
   }
   drawIcons(ICONS);                          // (what the older parts draw has them, too)
-  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
-    show: (id, looks) => choose(id, looks),
+  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
+    show: id => choose(id),
     sees: page => !editor && !isCovered() && place.isAt(page),
-    seesSkins: id => !editor && !isCovered() && openLooks(id)?.key === 'skin',
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps, leaveApps: goBack,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
-    pointerGroup: 'moves.free',
     showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
     leavePage: id => { if (place.page === 'one' && place.id === id) goBack(); },
@@ -107,12 +108,11 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
 
   // ---------- what a page may do ----------
   const does = {
-    place, runtime, around, host, appsPlace,
+    place, runtime, around, host, appsPlace, idPrefix,
     known,                                   // who is new, and who was ever on the screen: known.js
     get has() { return has; },               // what there is in this host: has.js
     get look() { return look; },             // how the menu looks: LOOK in theme.js
     isNarrow: () => isNarrow,
-    isWide: () => isWide,                    // whether a page has room for a list beside what is open on it
     isHidden: () => !!everyone?.hidden(),
     // Who is on the screen, also one that has stopped there: ids, in their order. (A host can know of some whose designs aren't here yet.)
     onScreen() {
@@ -130,18 +130,18 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     room: () => bodyOf()?.clientWidth || Infinity,           // how wide it can be, in pixels
 
     // ---------- pages ----------
-    // To a page from its start. into: to one that belongs to this one, and Back leads here again. more: { id, tab, looks, step, kind, query }.
+    // To a page from its start. into: to one that belongs to this one, and Back leads here again. more: { id, tab, step, kind, query }.
     go(page, more) { leaving(); place.go(page, more); arrive(); },
     into: (page, more) => into(page, more),
-    // From something on a page to a companion's: from Add companions Back leads there again. looks: the kind that is open there then.
-    companion(id, looks) { const to = { id, ...(looks && { looks }) }; if (place.page === 'add') does.into('one', to); else does.go('one', to); },
+    // From something on a page to a companion's: from Add companions Back leads there again.
+    companion(id) { if (place.page === 'add') does.into('one', { id }); else does.go('one', { id }); },
     // The first page of Make your own, as somebody asks for it: what came of earlier files is over.
     openMake: () => makeAnew(),
     // The page with the apps, a step of Make your own: this is the only way to it.
     openApps: () => openApps(),
     back: goBack,
     tab(tab) { if (tab !== place.tab) { around.mine?.moved(); around.maker?.leave(); stopPlaying(); clearTimeout(tryAt); place.turn({ tab }); render(); } },
-    // Another kind, another part of the looks or another search: the page begins at its top again.
+    // Another kind or another search: the page begins at its top again.
     turn(more) { clearTimeout(tryAt); place.turn(more); render(); const body = bodyOf(); if (body) body.scrollTop = 0; edges(); },
     fold(key, open) { place.fold(key, open); render(); },
     reveal,                                  // brings something that has just opened into view in the page
@@ -151,7 +151,8 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     pop(key) {
       place.pop = key;
       render();
-      if (key) (tree.querySelector('.pop .on') ?? tree.querySelector('.pop button'))?.focus({ preventScroll: true });
+      const at = key && (tree.querySelector('.pop .on') ?? tree.querySelector('.pop button'));
+      if (at) { at.focus({ preventScroll: true }); reveal(at); }
     },
     lay(one) { laid.push(one); },
 
@@ -254,23 +255,11 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     place.isList = isNarrow;
     return true;
   }
-  // The host shows one companion's page (the desktop: the one that was clicked). looks: which kind is open there. False for an id it doesn't know.
-  function choose(id, looks = null) {
+  // The host shows one companion's page (the desktop: the one that was clicked). False for an id it doesn't know.
+  function choose(id) {
     if (!inPlace(id)) return false;
-    does.go('one', { id, ...(looks && { looks }) });
+    does.go('one', { id });
     return true;
-  }
-  // What is open of a companion's looks (pages/looks.js) while its page is there, else null.
-  function openLooks(id) {
-    if (place.page !== 'one' || place.tab !== 'looks' || place.id !== id || !inPlace(id)) return null;
-    return openKind(place, kindsOf(place, does));
-  }
-  // An Undo or a Redo has changed something of the companion whose looks are there: that is to be seen, so its kind opens.
-  function toKind(change) {
-    const { id, kind } = kindOf(change) ?? {}, open = kind ? openLooks(id) : null;
-    if (!open || open.key === kind || !kindsOf(place, does).some(({ key }) => key === kind)) return;
-    place.looks = kind;
-    focus.lost(`kind:${kind}`);
   }
   // Settings, at one of its groups or at one of the host's rows, by its key: it's in view, open if it opens, and the focus is on it. Gives
   // its element.
@@ -309,7 +298,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     stopPlaying(); calm(container); clearTimeout(tryAt);
     Object.assign(place, { pop: null, trying: null });
     editor = node;
-    applyTheme(editor, { ...look, colors: 'neutral' });      // (it brings today's colors, in the same light)
+    wear(editor, look);
     render();
   }
   function closed(node) {
@@ -337,17 +326,12 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const at = focus.focused(), isField = !!at?.matches?.('input:not([type="range"]), textarea, select');
     return { idPrefix, facts: [language(), lost], isHeld: node => !!down && node.contains(down), isTypedIn: node => isField && node.contains(at), isInUse: node => node.contains(at) || node.matches(':hover') };
   };
-  // [isNarrow, isWide]: one thing at a time, and whether a page has room for a list beside what is open on it. (Hidden it has no width.)
-  function widths() {
-    const { clientWidth: width } = container;
-    return [width > 0 && width < NARROW, !width || width >= WIDE * (parseFloat(getComputedStyle(container).fontSize) || 14)];
-  }
   function render() {
     if (isGone) return;
     history.observe();
     queued = waits = held = false;
-    const after = focus.before(), putBack = scrolls([...tree.querySelectorAll('.scroll, .them')]), now = hands();
-    [isNarrow, isWide] = widths();
+    const after = focus.before(), putBack = scrolls([...tree.querySelectorAll(SCROLLS)]), now = hands();
+    isNarrow = container.clientWidth > 0 && container.clientWidth < NARROW;
     container.lang = language();
     dress();
     has = hasOf({ runtime, made, drawing, apps, appIcons, everyone, opens, settings, scene, snow, together });
@@ -398,7 +382,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     if (isSame(look, next)) return;
     look = next;
     for (const node of [container, themeRoot]) if (node) wear(node, look);
-    if (editor) applyTheme(editor, { ...look, colors: 'neutral' });
+    if (editor) wear(editor, look);
     picture?.dress();
   }
   // As it is set, with what is tried on.
@@ -425,7 +409,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     const top = below > bottom && above > 4 ? above : below;
     node.style.top = `${Math.max(EDGE, Math.min(top, bottom))}px`;
   }
-  const edges = () => fade(tree.querySelectorAll('.scroll, .them'));
+  const edges = () => fade(tree.querySelectorAll(SCROLLS));
 
   // ---------- a few words ----------
   let told = null, toldAt = 0;
@@ -511,7 +495,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     runtime.on('destroy', destroy),
     whenLost(() => { lost++; queue(); }),
   ];
-  const sizes = new ResizeObserver(() => { if (isSame(widths(), [isNarrow, isWide])) { putPop(); edges(); } else render(); });
+  const sizes = new ResizeObserver(() => { const now = container.clientWidth > 0 && container.clientWidth < NARROW; if (now !== isNarrow) render(); else { putPop(); edges(); } });
   sizes.observe(container);
 
   function destroy() {
@@ -551,7 +535,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
       container.hidden = true;
       picture.rest(true);
     },
-    destroy, choose: id => choose(id), openApp, openMake: makeAnew,
+    destroy, choose, openApp, openMake: makeAnew,
     refresh: queue,                          // the host's parts changed (its rows, its notices)
     stopped: around.stopped,
     lock: on => focus.lock(on, { home: 'everyone', inLeftOut: () => !!around.maker?.isOpen && (around.maker.focus(), true) }),

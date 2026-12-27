@@ -1,5 +1,5 @@
-// new-make: 52 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): Make your own and the pages behind it, with the real editor and what the browser
+// page-make: 53 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): Make your own and the pages behind it, with the real editor and what the browser
 // keeps. What becomes of a file, of one that is colored and of one that is deleted, whatever is refused meanwhile, is `made`, `drawing` and `skins`, which run
 // on this menu too, and in tools/menu-make.test.mjs. Here is what only this page has: where each thing leads and back again, everything somebody made in one
 // list, and the layout. Returns a JSON list of { what, saw, ok }.
@@ -78,6 +78,10 @@ await part('a new companion', async () => {
   check('from scratch the editor opens', !!me.one('.ed-start'), me.one('.ed-start'));
   await me.leave();
   check('Back leads to the same page, with the keyboard where it was', `${me.title()}; ${me.focus()}`, me.title() === STRINGS['make.new'] && me.focus() === 'made:color');
+  await me.click('made:color'); await me.inEditor();
+  await me.click('start:from:companion');
+  me.key('Escape'); me.key('Escape');
+  check('Escape twice hands the keyboard straight back to the opener', me.focus(), !me.editor() && me.focus() === 'made:color');
   await me.click('made:picture'); await me.inEditor();
   check('from a picture it opens on the page for that', !!me.one('.ed-way-picture'), me.one('.ed-way-picture'));
   await me.leave();

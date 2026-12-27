@@ -1,6 +1,6 @@
-// new-add: 46 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): Add companions. Who counts as new or used, the order of the kinds and
-// what the search finds are menu-add.test.mjs in Node; what stands around the page is new-frame.js. Here is what needs a browser: clicks,
+// page-add: 46 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): Add companions. Who counts as new or used, the order of the kinds and
+// what the search finds are menu-add.test.mjs in Node; what stands around the page is page-frame.js. Here is what needs a browser: clicks,
 // keys, the focus, what scrolls, and that only the pictures somebody sees are made. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');

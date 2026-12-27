@@ -1,5 +1,5 @@
-// new-frame: 116 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
+// page-frame: 116 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
 // on the real ones. Returns a JSON list of { what, saw, ok }.
@@ -70,7 +70,14 @@ await part('an editor that is opened and left', async () => {
   me.panel.openMake({ draw: true }); await pause(80);
   const editor = me.editor();
   check('it takes the whole menu, and the side bar and the page aren’t seen', box(editor), String(box(editor)) === String(box(me.frame)) && !me.seen(list) && !me.seen(me.one('.page')) && !me.seen(me.one('.little')));
-  check('it has its own colors, in the same light', `${editor.dataset.colors}, ${editor.dataset.theme}`, editor.dataset.colors === 'neutral' && editor.dataset.theme === me.frame.dataset.theme && editor.classList.contains('companions-theme'));
+  const beforeLook = { color: me.frame.dataset.color, theme: me.frame.dataset.theme };
+  const change = async ({ color, theme }) => {
+    me.runtime.setPreference('panel.color', color); me.runtime.setPreference('panel.theme', theme); me.panel.refresh(); await pause(60);
+    return me.w.getComputedStyle(me.one('.companion-editor')).getPropertyValue('--set').trim();
+  };
+  const mint = await change({ color: 'mint', theme: 'dark' }), sky = await change({ color: 'sky', theme: 'light' });
+  await change(beforeLook);
+  check('it wears the menu’s color in the same light', { mint, sky }, mint === COLORS.mint.dark.set && sky === COLORS.sky.light.set && editor.dataset.color === me.frame.dataset.color && editor.dataset.theme === me.frame.dataset.theme);
   check('and the keyboard is in it', me.focus(), editor.contains(me.d.activeElement));
   const seen = new me.w.MutationObserver(() => {});
   seen.observe(editor, { childList: true, subtree: true, attributes: true });

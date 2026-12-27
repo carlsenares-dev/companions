@@ -1,12 +1,11 @@
 // The settings menu (ui/menu/) in the website's sheet, with a head that is made as the menu is: of the same pixels and on the ground of its
-// side bar, so that the two are one frame around the page. sheet.js shows this one or sheet-old.js, by the name in its import, and a page
-// loads only that one. Each gives the same: mountSettings, CSS, dress and icon.
+// side bar, so that the two are one frame around the page.
 import { h } from '../ui/dom.js';
 import { LOOK_CSS, PLATE } from '../ui/menu/css/look.js';
 import { ICONS } from '../ui/menu/icons.js';
 import { readLook } from '../ui/theme.js';
 
-export { mountSettings } from '../ui/menu-new.js';
+export { mountSettings } from '../ui/menu.js';
 
 // (The menu does this itself for whatever stands around it, but it comes only after the designs, and the head is there before.)
 export function dress(dialog, runtime) {

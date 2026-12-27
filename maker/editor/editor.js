@@ -16,7 +16,6 @@
 //     when it's opened again before it's used (carrying.js).
 // check(design): the check the preview and "Use it" go through (maker/stage-check.js).
 // isOn(action): whether the companion's own switch for an action (engine/catalog.js) is on. Without it nothing is said about them.
-// pointerGroup: the menu's text key for the group with the pointer switch.
 // onChange(source, name): after every step. A promise it gives says when the draft is kept ("Draft kept"). With false it
 //     isn't, with null there is nothing to say, and when it fails it isn't either, with the error's words. Without a
 //     promise nothing is said.
@@ -55,7 +54,7 @@ import { createWork } from './work.js';
 const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', size: null }, TABS = { body: 'eyes-bead', moves: 'walk' };
 const BREAK = 8;                                               // ms the page has for itself between two pieces of what carrying.js works out
 
-export function createEditor(root, { source = null, begins = false, used = null, name = '', check, others = () => [], isOn = () => null, pointerGroup, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
+export function createEditor(root, { source = null, begins = false, used = null, name = '', check, others = () => [], isOn = () => null, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const t = textsWith(tr);
   let work = null, parts = null, carrying = null, start = null, gone = false;   // work, parts and carrying: once there is a drawing
   let begun = { source: null, name: cleanName(name) }, asked = false;   // until then, and again after an Undo back to there; whether it was asked what it will be
@@ -65,7 +64,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     onStep: about => onChange(about.source, about.name), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && { enablePointer: true }) }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
     draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
-    grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
+    grid: { tap: (square, last) => work.tap(square, last) },
     escape, keys }), { element: el, body } = screen;
   const visits = createVisits({ t, tr, nonce, check, others, clipboard, element: el, built: about => resultOf(about), tell: about => onChange(about.source, about.name),
     leave() { work.end(); return gone || closed(now()) ? null : now(); }, hide(on) { parts.preview.rest(on); panel(); }, back });
@@ -93,7 +92,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     carrying = createCarrying({ first: now(), used, build, changed: words, isFree: () => !work.isOpen() && !visits.isOpen() && !parts.grid.busy() && screen.shown() === now(),
       later(does) { const timer = setTimeout(does, BREAK); return () => clearTimeout(timer); } });
     const tabs = createTabs(parts.beside, { t, tabs: TABS, on: work.tab });
-    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, pointerGroup, on: { moment: work.moment, animate: work.animate, needs, own: { pick: work.animateOwn, remove: work.removeOwn, change: (id, from) => visits.open(id, null, from), make: (as, from) => visits.open(null, as, from) } } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
+    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs, own: { pick: work.animateOwn, remove: work.removeOwn, change: (id, from) => visits.open(id, null, from), make: (as, from) => visits.open(null, as, from) } } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
     screen.changed(); screen.focus();
   }
 
@@ -156,7 +155,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     const at = name => el.querySelector(`[data-focus="carry:${name}"]`), see = at('see');
     if (gone || at('carry')) return;                           // (no room in the file: it's all as it was)
     see?.focus({ preventScroll: true });
-    if (!see || el.getRootNode().activeElement !== see) parts.grid.focus();   // (it isn't seen where the preview is small)
+    if (!see || el.getRootNode().activeElement !== see) parts.grid.focus({ stays: true });   // (it isn't seen where the preview is small, and nothing moves for this line)
   }
   // Whether there is a way to go to one of its animations: it's there, but not in the tab that is open, or its row isn't. (One for a moment the companion hasn't
   // any more stands under the rows.)
@@ -237,8 +236,8 @@ export function createEditor(root, { source = null, begins = false, used = null,
     const tabs = source.faces ? null : seg({ label: t('view'), focus: 'view', value: view, options: ['front', 'side'].map(one => [one, t(one)]), onPick: work.look });
     const asks = question?.about === 'edge', across = question?.edge === 'left' || question?.edge === 'right';
     let more;
-    if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn primary', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
-    else if (question?.about === 'eye') more = [h('p', { class: 'ed-words', role: 'status' }, t(question.boxes.length > 1 ? 'areEyes' : 'isEye')), h('button', { type: 'button', class: 'btn primary', 'data-focus': 'answer:yes', onclick: work.yes }, t('yes')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('no'))];
+    if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
+    else if (question?.about === 'eye') more = [h('p', { class: 'ed-words', role: 'status' }, t(question.boxes.length > 1 ? 'areEyes' : 'isEye')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('yes')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('no'))];
     else if (message?.at === 'top' || message?.at === 'marks') more = [h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars))];
     else if (!work.drawn()) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t(work.madeSide() || resultOf(now()).notes?.includes('side-gone') ? 'sideLocked' : 'sideEmpty'))];
     else if (aim) more = [h('p', { class: 'ed-hint' }, t(aim === 'eye' ? 'how.eye' : `how.${about}`))];

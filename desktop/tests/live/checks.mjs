@@ -73,8 +73,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
 
   // (Only what the log says after an answer counts from then on.)
   const { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
-  // What only one that somebody made has (its name, its file, Delete) is one of the kinds in the list on its page.
-  const itsCard = () => byHand({ do: 'press', on: 'kind:made' });
   const quit = async () => {
     askedToQuit ||= !app.exit;
     const held = await ends();
@@ -284,7 +282,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   };
   const remove = async (id = mine) => {
     await byHand({ do: 'press', on: `roster:${id}` });
-    await itsCard();
     await byHand({ do: 'press', on: 'made:delete' });
     await gone('it was deleted', id);
   };
@@ -438,7 +435,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
       // (Its page can take a second to come up on a slow machine, and nobody types before it's there. The name it has.)
-      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: skin.name });
       const from = app.log.read();
       app.command({ do: 'type', into: 'made:name', text: renamed.name }, { do: 'closeSettings' });
@@ -455,7 +451,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
       // (Its page is busy at that moment, as it can be on a slow machine.)
-      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: again.name, busy: 1500 });
       if (!notKept(again)) throw new Error('it was saved before Quit already');
       try { await quit(); } finally { if (!notKept(again)) named = again; }   // (saved, however the app ended)
@@ -605,7 +600,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     }
     const typeName = async name => {
       await byHand({ do: 'press', on: `roster:${mine}` });
-      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: name });
     };
     const closes = () => { const from = app.log.read(); app.command({ do: 'closeSettings' }); return from; };
@@ -908,7 +902,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await until('Bit was sent somewhere', rests, 60000);
       const far = Math.abs(u(here('bit').x - x));
       const next = { ...skin, name: RENAMED };
-      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: next.name });
       await byHand({ do: 'press', on: 'roster:bit' });
       try { await until('the new name', () => notKept(next), 5000); } finally { if (!notKept(next)) as = next; }
@@ -1245,7 +1238,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await opens();
       const id = await dropSkin(skin), name = () => app.made().find(c => c.id === id)?.name;
       // (The field isn't left, so its page has sent nothing yet.)
-      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: renamed.name });
       if (name() !== skin.name) throw new Error(`before Quit it was called ${name()} already, not ${skin.name}`);
       const from = app.log.read();

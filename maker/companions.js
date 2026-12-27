@@ -461,7 +461,16 @@ export function createMade({ runtime, host }) {
   const stillHere = ({ id, kind, rev }) => isOther(id) && files.file(id).kind === kind && files.rev(id) === rev && !files.now(id).problem;
   const removeFile = row => inTurn(row.id, async () => {
     if (!stillHere(row)) return refuse('changed');
-    try { return { id: row.id, rev: await files.remove(row.id, row.rev, true) }; } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
+    try { return { id: row.id, rev: await files.remove(row.id, row.rev, true) }; } catch (error) {
+      if (!error?.noRoom || !host.removeForGood) return refuse(codeOf(error), 'not-deleted');
+      return { ...refuse('not-deleted'), forGood: () => inTurn(row.id, async () => {
+        try {
+          await host.removeForGood([], row, () => stillHere(row));
+          await files.settled(row.id);
+          return { id: row.id, permanent: true };
+        } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
+      }) };
+    }
   });
   // Resolves to { id, saved } or { id, text, file } (saveAs above): exactly what is kept. An unfinished drawing isn't in it.
   async function saveFile(id, row) {
@@ -497,6 +506,7 @@ export function createMade({ runtime, host }) {
       let rev;
       try { rev = await files.remove(id, on?.rev, on?.together); } catch (error) {
         if (on && codeOf(error) === 'changed') return refuse('changed');
+        if (error?.noRoom) return { ...refuse('not-deleted'), noRoom: true };
         console.error(error);
         if (files.kept(id)) return refuse('not-deleted');
         if (files.now(id).text !== null) return refuse('gone');
@@ -575,6 +585,7 @@ export function createMade({ runtime, host }) {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
     ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
     addDrawn, changeDrawn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
+    forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
     hasDrawings: () => files.all().some(id => isDrawn(files.kept(id).design)),
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here

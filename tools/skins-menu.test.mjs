@@ -1,4 +1,4 @@
-// A person's own skins on a companion's page (ui/skins-menu.js, ui/looks.js): what stands in the row "Skin", every way into the editor
+// A person's own skins on a companion's page (ui/skins-menu.js, ui/menu/pages/looks.js): what stands in the row "Skin", every way into the editor
 // and out of it, every answer to "Use it", and what is deleted, discarded and brought back. With skins that answer what they're told,
 // then with real ones on both hosts. What is seen: tools/check-menu.mjs skins.   node --test tools/skins-menu.test.mjs
 import { A, B, C, NEW, pretendSkins, settle, skinsPage } from './lib/skins-page.mjs';   // (first: it sets up a page without a browser)
@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { design } from './live-runtime.mjs';
 import { isTaken } from '../engine/made-file.js';
-import { SKINS } from '../engine/skins.js';
 import { MOST_OF } from '../runtime/made.js';
 import { writeSkin } from '../engine/own-file.js';
 import { STRINGS } from '../ui/strings.js';
@@ -33,19 +32,20 @@ const opened = async (m, key = 'skins:make') => { await m.page.click(key); m.did
 // ---------- the row ----------
 test('without the host’s part the row is as it was: one’s own are among the companion’s, and there is no way to a new one', async t => {
   const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A });
-  const { looksCard } = await import('../ui/looks.js'), card = looksCard({ recolor: { open: false }, room: Infinity, undo: () => null, rerender() {}, showMeButton: () => null, setCompanion() {} }, m.page.all[BIT]);
-  const chips = from => from.querySelectorAll('.pchip[data-focus^="own:"]').map(one => `${one.dataset.focus}${one.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`), ofBit = Object.keys(design('bit').skins ?? {}).filter(key => !SKINS[key]).map(key => `own:${key}`);
-  assert.deepEqual([chips(card), card.querySelector('[data-focus="skins:make"]')], [[...ofBit, 'own:candy', `own:${A} (on)`], null]);
-  assert.deepEqual([m.page.tiles(), chips(m.page.row)], [['Fern (on)'], [...ofBit, 'own:candy']], 'with it, they have a strip of their own');
+  const card = m.page.without(), own = `skin:${A}`;
+  assert.equal(card.querySelector(`[data-focus="${own}"]`).getAttribute('aria-pressed'), 'true');
+  assert.equal(card.querySelector('[data-focus="skins:make"]'), null);
+  assert.ok(m.page.find('skin:candy'));
+  assert.deepEqual([m.page.tiles(), m.page.find(own)], [['Fern (on)'], null]);
 });
 
-test('with none there is only the way to a new one, in no strip; and nothing at all for a companion that can have none', t => {
+test('with none there is only the way to a new one, beside the choices; and nothing at all for a companion that can have none', t => {
   const m = start(t);
   assert.deepEqual([m.page.tiles(), m.page.lines(), m.page.make()], [[], [], { off: false, why: '' }]);
   const button = m.page.find('skins:make');
-  assert.deepEqual([button.textContent, button.closest('.strip'), button.parentNode.className], ['Make your own skin', null, 'look-body']);
+  assert.deepEqual([button.getAttribute('aria-label'), button.parentNode.classList.contains('choices')], [STRINGS['made.skin.make'], true]);
   m.is.can = () => false;
-  assert.equal(m.page.menu.row(m.page.all[BIT]), null);
+  assert.equal(m.page.menu.about(m.page.all[BIT]), null);
 });
 
 test('every kind of tile and line, with its buttons', t => {
@@ -60,7 +60,7 @@ test('every kind of tile and line, with its buttons', t => {
   assert.equal(m.page.label(), 'Fern');
   const label = key => m.page.find(key).getAttribute('aria-label');
   assert.deepEqual([`skin:change:bit:${A}`, `skin:delete:bit:${A}`, `skin:discard:bit:${A}`, 'skin:continue:bit:my-000000000004'].map(label), ['Change “Fern”', 'Delete “Fern”', 'Discard Fern', 'Continue with Half']);
-  assert.equal(m.page.row.querySelectorAll('.strip').find(one => one.getAttribute('aria-label') === STRINGS['made.skin.list']).querySelector('.stillmark').getAttribute('aria-label'), STRINGS['made.unfinishedChanges']);
+  assert.equal(m.page.find(`own:${A}`).querySelector('.stillmark').getAttribute('title'), STRINGS['made.unfinishedChanges']);
 });
 
 test('one that a newer version wrote can be worn and deleted, not changed; the one that was chosen and isn’t there is nowhere, and not in the label', t => {
@@ -77,7 +77,8 @@ test('there are as many as there can be: the button is off, the reason stands be
   const m = start(t, { noMore: { code: 'too-many', text: 'You have 100.' } });
   assert.deepEqual([m.page.make(), m.page.find('skins:make').title ?? m.page.find('skins:make').getAttribute('title')], [{ off: true, why: 'You have 100.' }, 'You have 100.']);
   await m.page.click('skins:make');
-  assert.deepEqual([m.did(), m.page.isOpen(), m.page.heard()], [[], false, 'You have 100.']);
+  assert.deepEqual([m.did(), m.page.isOpen()], [[], false]);
+  // The frame says why on a click (tools/webkit/menu-skins.js).
 });
 
 test('a companion from a newer version of the app: its skins can be worn, and nothing else', t => {
@@ -282,10 +283,10 @@ test('left meanwhile: no page opens and no focus moves; only what failed or went
     m.page.editor.back();
     await settle();
     m.did();
-    m.page.find('swatch::gold').focus();
+    m.page.find('skin:gold').focus();
     ends.resolve(answer);
     await over; await settle();
-    assert.deepEqual([m.page.did().filter(what => what.startsWith('page')), m.page.focus(), m.page.words()], [[], 'swatch::gold', says]);
+    assert.deepEqual([m.page.did().filter(what => what.startsWith('page')), m.page.focus(), m.page.words()], [[], 'skin:gold', says]);
   }
 });
 
@@ -739,7 +740,7 @@ for (const kind of ['preview', 'app']) test(`colored, used, changed, taken off, 
   await page.editor.use(); await settle();
   assert.deepEqual([page.tiles(), inSkin(w.made().get(id))], [['Dusk (on)'], 2], 'its new name, too');
   // Off, and on again.
-  await page.click('swatch::gold');
+  await page.click('skin:gold');
   assert.deepEqual([page.tiles(), page.lines()], [['Dusk'], []]);
   await page.click(`own:${id}`);
   assert.deepEqual([page.tiles(), window.chosen(BIT)], [['Dusk (on)'], id]);

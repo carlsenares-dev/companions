@@ -1,7 +1,7 @@
-// new-settings: 41 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
+// page-settings: 42 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
 // What is in it and what a press does are tools/menu-settings.test.mjs; here is what only a browser knows. What stands around it is
-// new-frame.js. Returns a JSON list of { what, saw, ok }.
+// page-frame.js. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { COLORS } = await import('/ui/menu/css/look.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
@@ -51,6 +51,18 @@ await part('light and dark', async () => {
 await part('the color', async () => {
   const names = Object.keys(COLORS), frame = () => me.one('.little iframe').contentDocument, seen = (node, name) => me.w.getComputedStyle(node).getPropertyValue(name).trim(), rgb = hex => `rgb(${[1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
   const pick = async i => { await me.click('look:color'); me.all('.pop button')[i].click(); await pause(120); }, theme = async i => { await me.click('look:theme'); me.all('.pop button')[i].click(); await pause(120); };
+  // The keyboard's ring against the surface under it.
+  const lightOf = rgb => {
+    const [r, g, b] = rgb.match(/\d+/g).map(n => n / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (button, surface) => {
+    button.focus({ preventScroll: true, focusVisible: true });
+    const { outlineStyle, outlineColor } = me.w.getComputedStyle(button);
+    if (me.d.activeElement !== button || outlineStyle !== 'solid') return 0;
+    const [low, high] = [lightOf(outlineColor), lightOf(me.w.getComputedStyle(surface).backgroundColor)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  };
   // What is wrong in the menu, and in the frame with the living picture, for one of the ten lists.
   const wrongIn = (name, mode) => {
     const list = COLORS[name][mode], lit = me.one('.item.lit'), its = me.w.getComputedStyle(lit), wrong = [], sure = (what, is, should) => { if (is !== should) wrong.push(`${name}, ${mode}: ${what} is ${is}, not ${should}`); };
@@ -58,6 +70,12 @@ await part('the color', async () => {
     sure('the side bar', me.w.getComputedStyle(me.one('.list')).backgroundColor, rgb(list.list));
     sure('the lit row', its.getPropertyValue('--fill').trim(), list.set);
     sure('its words', its.color, rgb(list['set-ink']));
+    const was = me.d.activeElement;
+    for (const [key, surface] of [['everyone', '.list'], ['look:color', '.page']]) {
+      const ratio = contrast(me.on(key), me.one(surface));
+      if (!(ratio >= 3)) wrong.push(`${name}, ${mode}: focus ring on ${key} has contrast ${ratio.toFixed(1)}`);
+    }
+    was.focus({ preventScroll: true });
     for (const one of ['stage', 'cloud', 'floor', 'stage-window']) sure(`the picture’s ${one}`, frame().documentElement.style.getPropertyValue(`--${one}`), rgb(list[one]));
     return wrong;
   };
@@ -202,7 +220,7 @@ await part('two menus in one document', async () => {
   const menus = ['One', 'Two'].map(label => {
     const root = d.createElement('div'), hint = `Here in ${label}`, off = `Locked in ${label}`;
     d.body.append(root);
-    const panel = mountSettings({ root, runtime, settings: { walk: () => [{ key: 'same', label, hint, off, set() {} }] } });
+    const panel = mountSettings({ root, runtime, made: me.made, settings: { walk: () => [{ key: 'same', label, hint, off, set() {} }] } });
     panel.openApp();
     const ids = () => root.querySelector('[data-focus="same"]').getAttribute('aria-describedby').split(' ');
     return { root, panel, ids, before: ids(), words: [hint, off] };
@@ -215,6 +233,18 @@ await part('two menus in one document', async () => {
       const node = d.getElementById(id);
       return root.contains(node) && node.textContent === words[i];
     })));
+  const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
+  const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
+  for (const { panel, root } of menus) {
+    panel.choose(id);
+    root.querySelector('[data-focus="made:eyes"][aria-expanded="false"]')?.click();
+  }
+  await until(() => menus.every(({ root }) => root.querySelector('.eyes-face')), 'both faces');
+  const hints = menus.flatMap(({ root }) => ['made:save', 'made:face'].map(key => {
+    const id = root.querySelector(`[data-focus="${key}"]`).getAttribute('aria-describedby');
+    return root.contains(d.getElementById(id)) ? id : null;
+  }));
+  check('Save and the eyes have their hints in their own menu', hints, hints.every(Boolean) && new Set(hints).size === 4);
   for (const { panel } of menus) panel.destroy();
   me.close();
 });

@@ -1,5 +1,5 @@
-// new-own-moves: 42 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): a person's own animations on a companion's tab Moves, with the real
+// page-own-moves: 43 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): a person's own animations on a companion's tab Moves, with the real
 // editor and what the browser keeps. What each button does, on both hosts and whatever is refused, is tools/menu-own-moves.test.mjs. Here is
 // what only an engine can say: a click where the button is, the keyboard, what plays in the big picture, and the layout. Returns a JSON
 // list of { what, saw, ok }.
@@ -138,7 +138,7 @@ await part('room for a finger', async () => {
       }
     }
     await edges(me.on(`own:more:${walk}`));
-    await me.click('tab:looks'); await me.kind('size');
+    await me.click('tab:looks');
     const mark = me.one('.track .at');
     await edges(mark);
     check(`More and the name under the slider can be hit across ${least} pixels`, wrong, !wrong.length && box(mark).top >= box(me.on('size')).bottom);
@@ -148,6 +148,8 @@ await part('room for a finger', async () => {
 });
 
 await part('its small menu', async () => {
+  const dots = box(me.on(`own:more:${walk}`));
+  check('the dots have room for a press', dots, Math.min(dots.width, dots.height) >= (me.w.matchMedia('(pointer: coarse)').matches ? 40 : 24));
   const name = me.list().animations.find(one => one.id === walk).name;
   await me.click(`own:more:${walk}`);
   const list = box(me.one('.pop')), names = me.all('.pop button b').map(node => node.textContent), hint = me.one('.pop small');

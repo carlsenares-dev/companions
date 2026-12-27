@@ -1,6 +1,6 @@
-// new-everyone: 25 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
-// tools/menu-everyone.test.mjs, what stands around it is new-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
+// page-everyone: 26 checks, on the preview
+// Runs inside the preview with the menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
+// tools/menu-everyone.test.mjs, what stands around it is page-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
@@ -70,6 +70,9 @@ await part('the snow', async () => {
   const there = me.all('.body [data-focus]').map(node => node.dataset.focus);
   check('“More” opens and keeps the focus', there, me.focus() === 'weather.fold' && MORE.every(key => there.includes(key)) && me.on('weather.fold').getAttribute('aria-expanded') === 'true');
   const more = now(me).weather.more, button = me.on('weather.now');
+  await me.click('weather.now');
+  check('paused, the button says why and adds no snow', told(me), told(me) === STRINGS['reason.paused'] && now(me).weather.more === more);
+  me.runtime.setOptions({ alive: true }); await pause(60);
   await me.click('weather.now'); await pause(60);
   check('more of it falls at once', `${button.textContent}: ${more}, then ${now(me).weather.more}`, button.textContent === STRINGS['weather.more'] && now(me).weather.more === more + 1 && me.focus() === 'weather.now');
   const row = box(me.one('[data-line="snow-now"]')), [stop, next] = ['weather.stop', 'weather.now'].map(key => box(me.on(key)));
@@ -133,7 +136,7 @@ await part('hiding the panel during a snow preview', async () => {
   const me = await openFresh(), { w, d, runtime } = me, snow = [];
   const { mountSettings } = await w.eval("import('/ui/menu/menu.js')");
   me.panel.destroy();
-  runtime.setOptions({ companions: ['bit'], weather: { kind: 'snow', started: Date.now() } });
+  runtime.setOptions({ alive: true, companions: ['bit'], weather: { kind: 'snow', started: Date.now() } });
   const panel = mountSettings({ root: d.querySelector('#settings'), runtime, scene: () => ({ snow: on => snow.push(on), show() {}, dress() {}, rest() {}, destroy() {} }) });
   const { setTimeout, clearTimeout } = w, timers = new Set();
   w.setTimeout = (fn, ms, ...args) => {
@@ -158,6 +161,7 @@ await part('moving from a screen with half sizes to one without', async () => {
   me.panel.destroy();
   const density = new w.EventTarget(), media = w.matchMedia.bind(w);
   w.matchMedia = query => query.includes('resolution') ? density : media(query);
+  delete w.devicePixelRatio;    // Otherwise WebKit can keep reading the screen's own in the runtime.
   Object.defineProperty(w, 'devicePixelRatio', { value: 2, writable: true });
   const panel = mountSettings({ root: d.querySelector('#settings'), runtime }), input = d.querySelector('[data-focus="size"]');
   for (const size of [2.5, 3.5]) {

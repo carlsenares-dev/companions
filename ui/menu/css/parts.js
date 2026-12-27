@@ -1,5 +1,14 @@
 // What the pages are made of (parts.js): buttons, switches, check marks, values with their menus, sliders, groups with their rows; and a
 // search and the small pictures with a name under them, which more than one page has.
+export const SWITCH = `
+& .sw { flex: none; position: relative; width: var(--switch-wide); height: var(--switch-high); }
+& .sw span { position: absolute; inset-inline-start: var(--knob-gap); top: 50%; width: var(--knob); height: var(--knob); margin-top: calc(var(--knob) / -2); background: var(--off); transition: transform var(--quick), background var(--quick); }
+& .sw:hover:not(.on, .locked) { --line: var(--ink); }
+& .sw:hover:not(.on, .locked) span { background: var(--ink); }
+& .sw.on { --fill: var(--set); --line: var(--set); }
+& .sw.on span { background: var(--set-ink); transform: translateX(calc(var(--dir, 1) * (var(--switch-wide) - var(--knob) - 2 * var(--knob-gap)))); }
+`;
+
 export default `
 & .btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-high); padding: 0 var(--space-3); white-space: nowrap; }
 & :is(.btn, .value, .back) { --fill: var(--field); --under: var(--key-edge); }
@@ -16,13 +25,8 @@ export default `
 & .done { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 /* (on: filled. Off: only its outline. Not possible here: a dotted one) */
-& .sw { flex: none; position: relative; width: var(--switch-wide); height: var(--switch-high); }
+${SWITCH}
 & .sw::before { content: ""; position: absolute; inset: -9px -7px; }
-& .sw span { position: absolute; inset-inline-start: var(--knob-gap); top: 50%; width: var(--knob); height: var(--knob); margin-top: calc(var(--knob) / -2); background: var(--off); transition: transform var(--quick), background var(--quick); }
-& .sw:hover:not(.on, .locked) { --line: var(--ink); }
-& .sw:hover:not(.on, .locked) span { background: var(--ink); }
-& .sw.on { --fill: var(--set); --line: var(--set); }
-& .sw.on span { background: var(--set-ink); transform: translateX(calc(var(--dir, 1) * (var(--switch-wide) - var(--knob) - 2 * var(--knob-gap)))); }
 & .sw.locked { cursor: default; }
 & .sw.locked span { background: none; box-shadow: inset 0 0 0 2px var(--off); }
 
@@ -39,7 +43,8 @@ export default `
 /* (a value: what is set, and a menu that says what each choice means) */
 & .value { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-high); padding-block: 0; padding-inline: var(--space-3) var(--space-2); color: var(--ink); white-space: nowrap; }
 & .value .ic { color: var(--ink-3); }
-& .pop { position: absolute; z-index: 8; min-width: 160px; padding: var(--space-1); background: var(--pop); box-shadow: var(--pop-shadow); }
+/* (never larger than the window: in a small one it scrolls. 16px: how far it keeps from the edges, EDGE in menu.js) */
+& .pop { position: absolute; z-index: 8; min-width: 160px; width: max-content; max-width: calc(100cqw - 16px); max-height: calc(100cqh - 16px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; padding: var(--space-1); background: var(--pop); box-shadow: var(--pop-shadow); }
 & .pop button { display: grid; grid-template-columns: 16px minmax(74px, auto) 1fr; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--control-high); padding-block: 0; padding-inline: var(--space-2) var(--space-4); text-align: start; white-space: nowrap; }
 & .pop.words button { grid-template-columns: 16px minmax(88px, auto) 1fr; }
 & .pop b { font-weight: 400; }
@@ -70,11 +75,12 @@ export default `
 & .marked .track { height: 46px; }
 & .marked .ticks i:nth-child(3) { height: 16px; }
 & .track .at { position: absolute; top: 26px; inset-inline-start: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark)); translate: calc(-50% * var(--dir, 1)) 0; min-height: 24px; padding: 0 var(--space-2) 7px; font-size: var(--text-small); font-weight: var(--bold); white-space: nowrap; }
+& .track .at { display: flex; align-items: flex-start; }
+& .track .at:hover { --fill: var(--hover); }
 @media (pointer: coarse) {
   & .marked .track { height: 66px; }
-  & .track .at { min-height: 40px; padding-block: 0; }
+  & .track .at { min-height: var(--row-high); padding-block: 0; align-items: center; }
 }
-& .track .at:hover { --fill: var(--hover); }
 & .track .at.here { color: var(--ink-3); font-weight: 400; }
 & .fold { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-high); width: 100%; text-align: start; }
 & .fold b { font-size: var(--text-head); font-weight: var(--bold); }
@@ -147,5 +153,6 @@ export default `
 @container menu (width < 700px) {
   & .head .right:has(> .search) { flex: 1 1 190px; }
   & .head .right > .search { width: 100%; }
+  & .pop button > :is(b, span:last-child) { white-space: normal; }
 }
 `;

@@ -1,7 +1,6 @@
-// The app with the settings menu there was before, then with the one there is now, and back again (app/which-menu.js), all with what
-// one person has saved: at every start the same counts, whatever was changed in the other one counts too, and nothing is lost.
+// Settings, files and drafts survive an upgrade and repeated starts.
 // The pages are the real ones in a headless Chrome, with a stand-in for the app (fake-app.mjs).
-//   node --test desktop/tests/both-menus.test.mjs
+//   node --test desktop/tests/saved-settings.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
@@ -24,7 +23,7 @@ const saved = () => ({
   weather: 'snow', 'weather.often': 'often', 'weather.piles': 'false',
   // How the menu there was before looked.
   'panel.theme': 'dark', 'panel.colors': 'neutral', 'panel.density': 'compact', 'panel.list': 'grid', 'panel.filter': 'on', 'panel.columns': '1', 'panel.tab': 'moves',
-  // How the one there is now does, for somebody who had it already.
+  // How after a change does, for somebody who had it already.
   'panel.color': 'peach', 'panel.moves': 'groups', 'panel.dots': 'pictures',
   'companion.clawd': own({ skin: 'gold', size: 1, activity: 'calm', does: { 'fight.duel': false, 'party.host': false }, parachute: { color: 'match', pattern: 'stripes' } }),
   'companion.ghost': own({ skin: SUNSET }),
@@ -44,10 +43,9 @@ const MADE = `(({ made, drafts, skins, animations }) => ({ drafts: drafts.all().
 
 const away = `getComputedStyle(document.getElementById('stage')).visibility === 'hidden'`;
 
-test('the menu before, the one there is now, the one before: what somebody saved counts in each, and nothing of it is lost', { timeout: 240000 }, async t => {
-  const browser = await launchBrowser(), served = {};
-  t.after(async () => { await browser.close(); for (const one of Object.values(served)) one.close(); });
-  for (const menu of ['old', 'new']) served[menu] = await servePages({ menu });
+test('settings and overlays read earlier choices and keep what was left alone', { timeout: 240000 }, async t => {
+  const browser = await launchBrowser(), server = await servePages();
+  t.after(async () => { await browser.close(); server.close(); });
   const source = small(), kept = { store: saved(), cast: ['clawd', 'ghost', MINE],
     files: new Map([[MINE, writeMade({ design: { ...designOf(source, 'Pebble'), id: MINE }, source })], [SUNSET, withId(writeSkin(SKIN), SUNSET)], [WINGS, withId(writeAnimation(ANIMATION), WINGS)]]),
     drafts: new Map([[DRAFT, writeDraft({ name: 'Moss', was: null, source })]]) };
@@ -55,16 +53,16 @@ test('the menu before, the one there is now, the one before: what somebody saved
   const changes = {};                                           // what was changed since, on purpose
 
   // The app with this menu, started on what is there. `does` is what somebody does in it.
-  async function run(menu, does) {
-    const app = await startApp({ browser, server: served[menu], kept, problems: [{ id: DAMAGED, file: `${DAMAGED}.json`, problem: 'damaged' }] });
+  async function run(does) {
+    const app = await startApp({ browser, server, kept, problems: [{ id: DAMAGED, file: `${DAMAGED}.json`, problem: 'damaged' }] });
     app.config = { places: true, fineScreen: true, overFullScreenDefault: true, accessibility: true, pagesOn: ['chromium', 'webkit'] };
     try {
       const overlay = await app.openOverlay(0), win = await app.openSettings(), seen = { ...await win.evaluate(counts(WHO)), ...await win.evaluate(MADE) };
       const there = await overlay.evaluate(counts(kept.cast)), its = ({ alive, places, sharp, about }) => [alive, places, sharp, ...kept.cast.map(id => about[id])];
-      assert.deepEqual(its(there), its(seen), `${menu}: the overlay has it as the settings have it`);
-      assert.equal(await win.evaluate(`document.querySelector('.companions-menu') !== null`), menu === 'new', 'which menu it is');
+      assert.deepEqual(its(there), its(seen), `the overlay has it as the settings have it`);
+      assert.equal(await win.evaluate(`document.querySelector('.companions-menu') !== null`), true, 'which menu it is');
       await does?.({ app, win, overlay, hand: await handsOn(win) });
-      assert.equal(await app.closeSettings(), true, `${menu}: everything is saved, and the window goes`);
+      assert.equal(await app.closeSettings(), true, `everything is saved, and the window goes`);
       assert.deepEqual(app.errors, []);
       return seen;
     } finally { await app.close(); }
@@ -80,15 +78,14 @@ test('the menu before, the one there is now, the one before: what somebody saved
     changes[key] = kept.store[key];
   }
 
-  const first = await run('old');
-  same('the menu before, opened and closed');
-  assert.equal(first.alive, false, 'everyone was paused');
+  const first = await run();
+  same('opened and closed');
+  assert.equal(first.alive, true, 'the saved pause stays unused');
   assert.deepEqual([first.about.clawd.skin, first.about.ghost.skin, first.about.chrome.skin, first.about[MINE].size], ['gold', SUNSET, 'gold', -1], 'what was saved is used');
   assert.deepEqual([first.skins, first.animations, first.drafts, first.damaged], [[[SUNSET, 'Sunset']], [[WINGS, 'Wing dance', false]], [[DRAFT, 'Moss']], [DAMAGED]]);
   assert.deepEqual(WHO.filter(id => !first.about[id].opens), ['clawd', MINE], 'whose click does nothing');
 
-  // The one there is now. Everybody walks again, and hiding everyone is something else than the pause there was.
-  const second = await run('new', async ({ app, win, overlay, hand }) => {
+  const second = await run(async ({ app, win, overlay, hand }) => {
     assert.deepEqual(await win.evaluate(`[document.documentElement, document.querySelector('.companions-menu')].map(({ dataset }) => [dataset.theme, dataset.color, dataset.density])`),
       [['dark', 'peach', 'compact'], ['dark', 'peach', 'compact']], 'its look');
     await hand.press('hide');
@@ -99,21 +96,14 @@ test('the menu before, the one there is now, the one before: what somebody saved
     await stored('companion.clawd', text => JSON.parse(text).skin === 'rainbow', 'the skin');
     assert.equal(app.hidden, false);
   });
-  assert.deepEqual(second, { ...first, alive: true });
-  same('the one there is now');
+  assert.deepEqual(second, first);
+  same('after a change');
   assert.ok(kept.store['panel.known'] && kept.store['panel.used'], 'it remembers who is new, and who was ever here');
 
   const { skin, ...rest } = JSON.parse(changes['companion.clawd']), was = JSON.parse(saved()['companion.clawd']);
   assert.deepEqual([skin, rest.size, rest.activity, rest.does, rest.parachute.pattern], ['rainbow', was.size, was.activity, was.does, 'stripes'], 'the skin alone is another');
 
-  // Back: the pause counts again, and has its button.
   const now = { ...first, about: { ...first.about, clawd: { ...first.about.clawd, skin: 'rainbow' } } };
-  assert.deepEqual(await run('old', async ({ overlay, hand }) => {
-    await hand.press('pause');
-    await overlay.until('__companions.runtime.getOptions().alive', 'they walk');
-    await stored(KEYS.alive, is => is === 'true', 'the pause');
-  }), now);
-  same('back');
-  for (const menu of ['new', 'old']) assert.deepEqual(await run(menu), { ...now, alive: true });
-  same('once more, both');
+  assert.deepEqual(await run(), now);
+  same('after restarting');
 });

@@ -14,11 +14,13 @@ const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'),
 const { config, made, drafts, skins, animations, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
 
 // ---------- where things are ----------
-const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors',
+// The names under the skins, the hats and the like are only there while the pointer is on one, so they lie over nothing.
+const wordyApp = 'Amber Barrow Professional Edition 2026';
+const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors, .ed-pictures',
   apart: { 'frame.newOnes': '[data-focus="kind:new"]', 'looks.newSkin': '[data-focus="skins:make"]' },
-  leaveOut: '.told, .pop, .drop-here, .little', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
-  lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, .tabs [role="tab"], .of-looks b, .of-looks small > span, .kinds button, .btn, .value, .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.item, .access-row button, .app-head h1', 2], ['.stage h1', 3],
-    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music'] };
+  leaveOut: '.told, .pop, .drop-here, .little, .choice > small', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
+  lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, [role="tab"], .kinds button, .btn, .value, .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.item, .access-row button, .app-head h1', 2], ['.stage h1', 3],
+    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music', wordyApp] };
 const texts = createTexts(layout);
 const { language, visit, longest } = texts;
 const menu = () => one('.companions-menu'), page = () => one('.page'), side = () => one('.list'), pop = () => one('.pop'), told = () => one('.told'), dialog = () => one('dialog header'), above = () => all('.notices').at(-1);
@@ -38,19 +40,9 @@ async function instead(what, changes, does) {
 }
 const refused = (key, vars, code = 'failed') => ({ refused: { code, text: t(key, vars) } });
 // An answer of the app that waits until what this gives is called.
-const waits = new Set();
-function late(command) {
-  let answer;
-  app.wait[command] = new Promise(done => { answer = done; });
-  const comes = () => { waits.delete(comes); delete app.wait[command]; answer(); };
-  waits.add(comes);
-  return comes;
-}
+const late = command => { let answer; app.wait[command] = new Promise(done => { answer = done; }); return () => { delete app.wait[command]; answer(); }; };
 async function drawn() { panel.refresh(); await frames(); await frames(); }
 const go = async (key, done = () => true) => { await until2(key); await pressed(key, done); };
-// One of the kinds of a companion's looks, and all of them one after the other.
-const kind = async name => { await until2(`kind:${name}`); if (focusOn(`kind:${name}`).getAttribute('aria-selected') !== 'true') await pressed(`kind:${name}`, () => focusOn(`kind:${name}`).getAttribute('aria-selected') === 'true'); };
-async function eachKind(where) { for (const name of all('.of-looks [role="tab"]').map(node => node.dataset.focus.slice(5))) { await kind(name); await visit(`${where}: ${name}`, page); } }
 const isOpen = key => focusOn(key)?.getAttribute('aria-expanded') === 'true';
 const fold = async (key, on = true) => { await until2(key); if (isOpen(key) !== on) await pressed(key, () => isOpen(key) === on); };
 // What a screen reader was told last, whatever is filled in there.
@@ -73,7 +65,6 @@ async function small(key, where) {
 // something, with its name before it.)
 async function aboveAll(where, ...list) {
   await openPage('bit');
-  await kind('skin');
   for (const text of list) {
     await instead(skins, { open: async () => ({ refused: { code: 'failed', text } }) }, () => pressed('skins:make', () => above()?.textContent.includes(text), 'the message'));
     await visit(`${where}: ${text.slice(0, 40)}…`, above, { quick: true });
@@ -274,7 +265,6 @@ const PARTS = {
     let gone;
     await instead(made, { remove: async id => (gone = await remove(id)) }, async () => {
       await openPage(zuzu);
-      await kind('made');
       await go('made:delete', () => focusOn(`undo:${zuzu}`));
       await visit('one was deleted', side, { quick: true });
     });
@@ -313,18 +303,14 @@ const PARTS = {
     await onScreen(['bit', nova]);
     await openPage('bit');
     await visit('Bit, Looks');
-    await eachKind('Bit, Looks');
     await openPage(Object.keys(companions).find(id => !made.isMade(id) && possible(companions[id].design, 'parachute') && can(companions[id], 'parachute')));
-    await kind('parachute');
     await until2('chute:match', 'its parachute');
     await visit('one with a parachute, Looks', page);
     runtime.setPreference('panel.dots', 'pictures'); await drawn();
     await visit('one with a parachute, Looks, the colors as pictures', page);
-    await kind('skin');
-    await visit('its skins, the colors as pictures', page);
     runtime.setPreference('panel.dots', 'dots'); await drawn();
     // Which parts take the color.
-    const press = key => one('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), row = () => one('.recolor').closest('.kind');
+    const press = key => one('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), row = () => one('.recolor').closest('.part');
     const now = () => one('.recolor-says').textContent, said = new Set();
     async function every(id, where) {
       press('Home');
@@ -334,8 +320,6 @@ const PARTS = {
       }
     }
     await openPage(nova);
-    await eachKind('a companion of a player skin, Looks');
-    await kind('skin');
     await go('recolor', () => one('.recolor .hint'));
     await visit('a companion of a player skin, Looks', page);
     runtime.setCompanion(nova, { skin: 'gold' });
@@ -571,7 +555,6 @@ const PARTS = {
   async made([nova, zuzu]) {
     await onScreen(['bit', nova]);
     await openPage(zuzu);
-    await kind('made');
     await until(() => one('.eyes-face'), 'the eyes, which are not clear');
     await instead(made, { change: async () => refused('made.no.no-picture'), useFile: async () => ({ unsure: true }) }, async () => {
       await pressed('made:arms:wide', says1('made.no.no-picture'));
@@ -584,7 +567,6 @@ const PARTS = {
     });
     await visit('eyes not clear, a change refused, another file asked about', page);
     await openPage(nova);
-    await kind('made');
     if (!one('.eyes-face')) await pressed('made:eyes', () => one('.eyes-face') !== null);
     await until(() => all('.eye-frame').some(frame => !frame.hidden), 'its eyes');
     await visit('one of somebody’s own, its eyes clear', page);
@@ -638,7 +620,6 @@ const PARTS = {
     await drafts.use(luma, { design: build(source, { name: 'Luma' }).design, source, name: 'Luma' });
     await openPage(luma);
     await until2('made:edit');
-    await kind('made');
     await visit('one that was colored');
     // With the longest name and every button beside it.
     await made.change(luma, { name: longest() });
@@ -680,7 +661,6 @@ const PARTS = {
     const button = (does, n = null) => `skin:${does}:bit:${n === null ? worn.id : id(n)}`, another = { what: 'another', keys: [], plain: [] };
     try {
       await openPage('bit');
-      await kind('skin');
       await until2(`own:${worn.id}`, 'the skin');
       await shown({ skins: [{ ...worn, draft: true }, skin(1), skin(2, { look: another }), skin(3, { look: another, locked: true })], drafts: [draft(4), { ...draft(5), locked: true }] });
       await until2(button('continue', 4), 'the lines');
@@ -734,7 +714,7 @@ const PARTS = {
 
   // ---------- one of an app's icon ----------
   async apps() {
-    const { Worker } = window, long = { ...APPS[0], id: 'made-up-998', name: longest() }, wordy = { ...APPS[1], id: 'made-up-997', name: 'Amber Barrow Professional Edition 2026', files: [] }, [without, some] = [APPS.find(({ id }) => !hasIcon(id)), APPS[7]];
+    const { Worker } = window, long = { ...APPS[0], id: 'made-up-998', name: longest() }, wordy = { ...APPS[1], id: 'made-up-997', name: wordyApp, files: [] }, [without, some] = [APPS.find(({ id }) => !hasIcon(id)), APPS[7]];
     const is = (selector, key, values) => () => one(selector)?.getClientRects().length > 0 && one(selector).textContent.includes(t(key, values)), tile = ({ id }) => focusOn(`apps:app:${id}`);
     const open = async () => { await go('makeentry', () => focusOn('make:companion')); await go('make:companion', () => focusOn('made:app')); focusOn('made:app').click(); };
     const isDrawn = () => all('.app-list .tile-pic').length > 0 && all('.app-list .tile-pic').slice(0, 12).every(place => place.firstChild);
@@ -796,7 +776,6 @@ const PARTS = {
   async closing([nova]) {
     const now = key => () => above()?.textContent.includes(t(key));
     await openPage(nova);
-    await kind('made');
     const closing = async (what, over, { quits = false } = {}) => {
       app.held = quits ? 'quit' : 'closing';
       app.tell({ type: 'closing', ticket: 1, wait: 700 });
@@ -842,6 +821,7 @@ const PARTS = {
     await go('everyone');
     await saidBelow('said for a moment', ...['frame.undone', 'frame.redone'].map(key => t(key, { what })), ...['frame.nothingToUndo', 'frame.nothingToRedo', 'reason.room', 'reason.paused', 'showFailed', 'moves.onScreen', 'moves.needsOther', 'moves.keepOne', 'moves.offForAll', 'everyone.ownOff', 'everyone.nobodyCan', 'weather.nobody',
       'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins', 'appsNone'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
+    await until(() => !told()?.textContent, 'the last words to go before the next language');
   },
 };
 
@@ -857,16 +837,38 @@ async function trouble() {
   await texts.notices('a title that breaks', 'lines', 'menu.made.entry', says('menu.made.entry'), () => one('.page > .head'));
   await texts.notices('a key in place of a text', 'key', 'menu.made.where', says('menu.made.where', 'made.where'), files);
   await texts.notices('a text that is still English', 'english', 'menu.made.where', says('menu.made.where', STRINGS['made.where']), files);
+
+  // Only the end of the picture is past the edge of its row.
+  const sample = document.createElement('div'), row = document.createElement('div'), picture = document.createElement('button'), beside = document.createElement('button');
+  sample.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 160px';
+  row.className = 'ed-pictures';
+  row.style.cssText = 'width: 80px; background: white; overflow-x: auto';
+  picture.style.cssText = 'display: block; margin-left: 60px; width: 60px; height: 30px';
+  beside.style.cssText = 'position: absolute; top: 0; left: 90px; width: 40px; height: 30px';
+  row.append(picture);
+  sample.append(row, beside);
+  document.body.append(sample);
+  try {
+    const kinds = () => texts.look(sample).map(p => p.kind);
+    const clear = kinds();
+    beside.style.left = '70px';
+    const seen = kinds();
+    check('only the visible part of a scrolling picture can overlap its neighbor', [clear, seen].join(' / '), !clear.length && seen.join() === 'over');
+    beside.style.left = '90px';
+    row.style.overflow = 'visible';
+    const out = kinds();
+    check('without scrolling the picture sticks out and overlaps its neighbor', out, out.includes('out') && out.includes('over'));
+  } finally { sample.remove(); }
 }
 
 // ---------- which texts there are ----------
 // Every text that this window's files can say: found in the files themselves, from the first one on through all that they load. A text is
 // asked for by its key, a whole one or the beginning of several (`made.no.${why}`). The editors' own are looked at by tools/check-editor.mjs.
 async function saidByFiles() {
-  const files = new Map(), todo = ['/app/settings.js', '/ui/menu-new.js'], isText = path => path === '/ui/strings.js' || path.startsWith('/ui/menu/texts/');
+  const files = new Map(), todo = ['/app/settings.js', '/ui/menu.js'], isText = path => path === '/ui/strings.js' || path.startsWith('/ui/menu/texts/');
   while (todo.length) {
     const path = todo.pop();
-    if (files.has(path) || isText(path) || path.startsWith('/engine/') || ['/app/old-menu.js', '/ui/menu-old.js'].includes(path)) continue;
+    if (files.has(path) || isText(path) || path.startsWith('/engine/')) continue;
     const answer = await fetch(path), code = answer.ok ? (await answer.text()).replace(/^\s*\/\/.*$/gm, '') : '';
     files.set(path, code);
     for (const [, , from] of code.matchAll(/\b(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g)) todo.push(new URL(from, `http://x${path}`).pathname);
@@ -881,13 +883,8 @@ async function saidByFiles() {
 }
 // Those that nobody sees in this window, though its files know them.
 const NOT_HERE = {
-  // on the page and the cards of the menu there was before, which the same files make
-  'the menu before': ['apps.card', 'apps.cardSub', 'apps.pick', 'made.about', 'made.choose', 'made.chooseSub', 'made.drop', 'made.colorStart', 'made.colorSub', 'made.bin', 'made.paused', 'resume', 'made.skin.list', 'languageSystem', 'languageSystemPlain', ...keysOf('group.')],
-  // of the weather, for the beginning of a key that others have as well
-  'its row of the weather': keysOf('weather.').filter(key => /^weather\.(on|off|snow|now|howOften|bottomOn|bottomOff|ballsOn|ballsOff)$/.test(key)),
-  'the app has other words for it': ['pausedMac', 'pausedWindows'],
+  'the language list on the website': ['languageSystem', 'languageSystemPlain'],
   'a page on the web that has its own language': ['languagePage'],
-  'a word of the files, not of the menu': ['paused'],
   'a host that can’t look for the apps on the computer': ['made.dropNowSub'],
   'there for a tenth of a second, until the copy stands in its place': ['made.copying'],
 };
@@ -911,9 +908,8 @@ try {
     for (const [name, part] of Object.entries(PARTS)) {
       try { await part(own); } catch (error) {
         ended.push(`${name} ended early: ${error?.message || error}`);
-        // (The next one begins from a menu without an editor, a small menu or a message, and nothing is on its way any more.)
+        // (The next one begins from a menu without an editor, a small menu or a message.)
         for (const key of Object.keys(app.fail)) delete app.fail[key];
-        for (const comes of [...waits]) comes();
         if (one('.companion-maker')) focusOn('back')?.click();
         while (focusOn('notice:0')) { focusOn('notice:0').click(); await frames(); }
       }

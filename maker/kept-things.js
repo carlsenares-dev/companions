@@ -262,6 +262,11 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       const { for: id } = targets.get(draft), was = kind.inWork(source), its = asUsed(id, was);
       return its === was ? source : workOf(id, its);
     },
+    forDeletion(draft) {
+      const { for: id, id: one } = targets.get(draft), place = placeOf(id), now = place.get(id, one);
+      if (!now) return null;
+      return place.removeForGood ? { without: () => place.removeForGood(id, one, now.thing) } : made.forDeletion(one, kind.format);
+    },
     remove: draft => inFile(draft, async (place, id, one, key) => {
       const now = place.get(id, one), taker = takers.get(key), its = taker && place.get(id, taker.by);
       if (!now) return refuse('gone');
@@ -279,6 +284,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
         return { id: draft };
       }
       try { rev = await place.remove(id, one, now.on); } catch (error) {
+        if (error?.noRoom) return { ...refuse('not-deleted'), noRoom: true };
         if (codeOf(error) === 'no-undo') return { refused: error.refused };
         console.error(error);
         if (place.get(id, one)) return refuse('not-deleted');

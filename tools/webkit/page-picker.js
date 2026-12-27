@@ -1,4 +1,4 @@
-// new-picker: 53 checks, on the menu alone
+// page-picker: 54 checks, on the menu alone
 // The grid that stands alone (ui/menu/picker.js), in a root of its own beside the menu: what has room, what scrolls, clicks, keys and the
 // focus. Who is shown, and that it only shows what its host says, is menu-picker.test.mjs in Node. Returns a JSON list of { what, saw, ok }.
 const { check, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
@@ -149,8 +149,10 @@ await part('the bar', async () => {
   check('it has the bar for itself, and nothing moves under it', [me.box(me.one('.search')).width, me.box(me.one('.bar')).top], !me.row() && me.box(me.one('.search')).width > 340 && !wrong(me).length);
   await me.write('crab');
   check('it finds them among everybody', me.tiles().map(node => node.dataset.focus.slice(5)), me.on('pick:ferris') && me.tiles().length < 20);
+  const cleared = await me.click('clear');
+  check('Clear leaves the same field empty and focused before the press ends', cleared, cleared === 'find' && me.focus() === 'find' && field === me.on('find') && !field.value);
   await me.click('clear');
-  check('the cross ends it, and the kind from before is there', me.focus(), !me.on('find') && me.focus() === 'search' && me.on(last.dataset.focus).getAttribute('aria-pressed') === 'true');
+  check('on an empty field the cross closes it, and the kind from before is there', me.focus(), !me.on('find') && me.focus() === 'search' && me.on(last.dataset.focus).getAttribute('aria-pressed') === 'true');
   await me.click('search'); await me.write('qqqq');
   await pause(700);
   check('nobody found: it says so in the grid and aloud', me.one('.nobody')?.textContent, me.one('.nobody p').textContent === STRINGS['add.none'] && me.one('.said[role="status"]').textContent === STRINGS['add.none'] && !wrong(me).length);
@@ -167,7 +169,7 @@ await part('the keyboard', async () => {
   for (let i = 0; i < 6; i++) me.key('ArrowDown');
   const its = me.box(me.inside.activeElement), body = me.box(me.body());
   check('and what they reach is in view, without moving the page around it', [its.top, its.bottom, scrollY], me.body().scrollTop > 0 && its.top >= body.top && its.bottom <= body.bottom + 0.5 && scrollY === 0);
-  // As in new-add: put each letter where the keydown left the focus.
+  // As in page-add: put each letter where the keydown left the focus.
   for (const letter of 'crab') {
     const event = me.key(letter), field = me.inside.activeElement;
     if (event.defaultPrevented || field?.localName !== 'input') break;

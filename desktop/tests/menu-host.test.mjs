@@ -164,7 +164,7 @@ test('all of them switched while one is deleted: that taken back and the compani
   const mine = 'my-000000000001', source = small(), files = new Map([[mine, writeMade({ design: { ...designOf(source, 'Pebble'), id: mine }, source })]]);
   const { app, kept, overlay, hand } = await start(t, { files, cast: ['bit', mine], store: { [CLICK_OPENS + mine]: 'true' } }), was = aboutClicks(kept);
   await opens(app, overlay, { [mine]: true });
-  await hand.press(`roster:${mine}`, 'kind:made', 'made:delete');
+  await hand.press(`roster:${mine}`, 'made:delete');
   await overlay.until(`!__companions.runtime.inspect.cast.some(me => me.design.id === '${mine}')`, 'it goes');
   await hand.press('appentry', 'clicks', 'allOff');
   await hand.turned('clicks:bit', false);

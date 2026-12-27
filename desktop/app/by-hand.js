@@ -22,8 +22,7 @@ function reach(key) {
   return node;
 }
 
-// (.main: in the menu there was before, which-menu.js.)
-const PAGE = ':is(.page, .main)';
+const PAGE = '.page';
 
 const HANDS = {
   // Drops a file in the middle of the window. The page has to take each of these events, or the browser would open

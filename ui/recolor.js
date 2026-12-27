@@ -89,7 +89,7 @@ const DOES = { all: ['recolor.takes', 'recolor.partTakes'], some: ['recolor.part
 const wordsFor = ({ part }, takes) => (part ? t(DOES[takes][1], { part: t(PARTS[part]) }) : t(DOES[takes][0]));
 
 // Its pictures side by side, as big as fits (px): a player skin in the smallest window has 10 for each square. PAD: the
-// space around them (css.js: .recolor-pick). They fit beside scroll bars that take room, too.
+// space around them (menu/css/looks.js: .recolor-pick). They fit beside scroll bars that take room, too.
 const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
 
 function picker(ctx, me) {

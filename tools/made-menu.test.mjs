@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Node, nodesIn as nodes, tick } from './lib/remembered-page.mjs';   // (first: the menu needs a page while it loads)
 const { createMadeMenu } = await import('../ui/made.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
+const { answersOn } = await import('./lib/menu-on.mjs');
 const { createHistory } = await import('../ui/menu/history.js');
 
 const words = (key, vars) => STRINGS[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]);
@@ -43,7 +44,7 @@ function start(t, made = {}, more = {}) {
       input.dispatchEvent(new Event('change'));
     },
     chooseOther(id, ...files) { this.openOther(id); this.choose(...files); },
-    page: () => menu.page().map(node => node.textContent).join('\n'),
+    page: () => answersOn(menu.files()).textContent,
   };
 }
 
@@ -90,17 +91,6 @@ test('one of several files is deleted again before the last is open: the others 
   assert.deepEqual(m.shown, ['c3', 'c4']);
 });
 
-test('its page opens where there is something to look at: at its card when its eyes weren’t found for sure or it was there already, else as it is', async t => {
-  let eyes = 'found', same = false;
-  const pages = [], m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...(same && { same }) }), get: () => ({ source: null, notes: { eyes }, locked: false }) }, { show: (...to) => pages.push(to) });
-  await m.menu.takeFiles([file()]);
-  eyes = 'unsure';
-  await m.menu.takeFiles([file()]);
-  eyes = 'found'; same = true;
-  await m.menu.takeFiles([file()]);
-  assert.deepEqual(pages, [['a', undefined], ['a', 'made'], ['a', 'made']]);
-});
-
 test('when none of them is left, no page opens', async t => {
   const m = start(t, { addSkin: async () => { m.on('a'); m.gone('a'); return { id: 'a', onScreen: true }; } });
   await m.menu.takeFiles([file()]);
@@ -118,7 +108,7 @@ test('one that goes while another file\'s question is open leaves the page', asy
 });
 
 test('on screen but not saved, or not on screen: said as it is, and under the switch until it changes', async t => {
-  const under = id => m.menu.underSwitch({ design: { id } })?.textContent;
+  const under = id => m.menu.aboutScreen({ design: { id } })?.text;
   let answer = { onScreen: true, unsaved: true };
   const m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...answer }) });
   await m.menu.takeFiles([file()]);
@@ -144,7 +134,7 @@ test('that one could not be put on screen is drawn also when it comes late, with
   m.companions.length = 0;
   const before = m.drawn();
   m.menu.tellScreen('a', { onScreen: false });
-  assert.deepEqual([m.drawn(), m.menu.underSwitch(m.of('a')).textContent], [before + 1, STRINGS['made.no.not-on-screen']]);
+  assert.deepEqual([m.drawn(), m.menu.aboutScreen(m.of('a')).text], [before + 1, STRINGS['made.no.not-on-screen']]);
   m.on('b');
   m.menu.tellScreen('b', { onScreen: true });
   assert.equal(m.drawn(), before + 1, 'nothing to say, nothing to draw');
@@ -154,7 +144,7 @@ test('a warning that is settled while other files are still opening does not com
   const second = Promise.withResolvers();
   let n = 0;
   const m = start(t, { addSkin: async () => { if (++n === 2) await second.promise; return { ...m.on(`c${n}`, `Kim ${n}`), unsaved: n === 1 }; }, setOnScreen: async id => ({ id, onScreen: true }) });
-  const done = m.menu.takeFiles([file(), file()]), under = () => m.menu.underSwitch({ design: { id: 'c1' } })?.textContent;
+  const done = m.menu.takeFiles([file(), file()]), under = () => m.menu.aboutScreen({ design: { id: 'c1' } })?.text;
   while (n < 2) await tick();
   assert.equal(under(), STRINGS['made.no.on-not-saved'], 'said before the others are open');
   await m.menu.putOnScreen('c1', true);
@@ -266,6 +256,23 @@ test('an Undo brings back what its own delete took away, also when it is tried a
   await m.remove('a');
   await m.undo('a');
   assert.deepEqual(asked.at(-1), ['a', 12]);
+});
+
+test('no room for Undo: Cancel keeps the companion and a confirmed deletion offers no way back', async t => {
+  const id = 'my-000000000001', questions = [], history = createHistory();
+  globalThis.confirm = question => questions.push(question) === 2;
+  t.after(() => { delete globalThis.confirm; });
+  const m = start(t, { remove: async () => ({ refused: { code: 'not-deleted', text: 'No.' },
+    forGood: async () => { m.gone(id); return { id, permanent: true }; } }) }, { did: history.add, sees: () => true });
+  m.on(id, 'Nova');
+  await m.remove(id);
+  assert.deepEqual(questions, [words('made.skin.forGood.ask', { name: 'Nova' })]);
+  assert.ok(m.of(id));
+  await m.menu.theirs().rows[0].does.remove();
+  assert.equal(questions.length, 2);
+  assert.equal(m.of(id), undefined);
+  assert.equal(m.menu.theirs().rows[0].gone.undo, null);
+  assert.equal(await history.undo(), null);
 });
 
 test('a menu whose Undo has a list hears of a deletion, and takes it back there, each time its own; Redo never deletes it again', async t => {

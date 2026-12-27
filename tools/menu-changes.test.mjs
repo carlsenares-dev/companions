@@ -9,7 +9,7 @@ import { createStore, KEYS } from '../desktop/app/store.js';
 const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { readLook } = await import('../ui/theme.js');
 
-async function begin(t, { everyone = null, weather = null, store = null } = {}) {
+async function begin(t, { everyone = null, weather = null, store = null, changed } = {}) {
   const saved = new Map(), world = await live(['bit', 'clawd'], { weather, storage: store?.storage ?? { get: key => saved.get(key) ?? null, set: (key, value) => { saved.set(key, String(value)); } } }), { runtime } = world, said = [];
   store?.bind(runtime);
   t.after(() => world.close());
@@ -17,7 +17,7 @@ async function begin(t, { everyone = null, weather = null, store = null } = {}) 
   const { createAround } = await import('../ui/around.js');
   const around = createAround({ runtime, focus: {}, redraw() {} });
   t.after(() => around.destroy());
-  const does = createChanges({ runtime, around, everyone, history: createHistory({ confirm: store?.confirm }), say: text => said.push(text), redraw: () => { drawn++; } });
+  const does = createChanges({ runtime, around, everyone, history: createHistory({ confirm: store?.confirm, changed }), say: text => said.push(text), redraw: () => { drawn++; } });
   return { world, runtime, around, does, said, drawn: () => drawn, on: () => runtime.getOptions().companions, of: id => runtime.getCompanion(id) };
 }
 
@@ -308,6 +308,22 @@ test('putting Bit on screen takes its place before Gold, even with its answer st
   assert.deepEqual([on().includes('bit'), skin()], [true, first]);
   await does.undo();
   assert.deepEqual(on(), ['clawd']);
+});
+
+test('Undo waits for a temporary switch without saving the menu lists', async t => {
+  let on = false, writes = 0;
+  const { does, said } = await begin(t, { changed: () => { writes++; } }), answer = Promise.withResolvers();
+  const row = () => ({ key: 'letMove', label: 'Move', temporary: true, on, set: async to => { await answer.promise; on = to; } });
+  const setting = does.setRow(row, true), back = does.undo();
+  await setImmediate();
+  assert.deepEqual(said, []);
+  answer.resolve();
+  await Promise.all([setting, back]);
+  assert.deepEqual([on, said, writes], [false, ['Undone: Move'], 0]);
+  await does.redo();
+  assert.deepEqual([on, writes], [true, 0]);
+  does.setAll({ size: 5 }, 'Size');
+  assert.equal(writes, 1);
 });
 
 test('Undo waits for a host switch and a refused press leaves the earlier Redo', async t => {

@@ -38,15 +38,7 @@ test('somebody who had paused everyone: with a menu that has no button for that 
   now.runtime.setOptions({ size: 5 });
   await settle();
   assert.deepEqual([now.told, now.sent, now.s.get(KEYS.alive)], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
-  // The menu with the button: what was saved counts again, and what is chosen is saved.
-  const before = page(PAUSED, { hasPause: true });
-  assert.equal(before.s.saved().alive, false);
-  before.runtime.setOptions({ alive: true });
-  before.s.apply(KEYS.alive, 'false');
-  await settle();
-  assert.deepEqual([before.told, before.sent], [[{ alive: true }, { alive: false }], [[KEYS.alive, 'true']]]);
-  // The test switch counts with both.
-  for (const hasPause of [true, false]) assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true, hasPause }).saved().alive, false);
+  assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true }).saved().alive, false);
 });
 
 test('until switched, a click opens the settings only for the companions of the first start', () => {
