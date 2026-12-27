@@ -265,7 +265,7 @@ async function wrath(g, targets, strike, hold = null) {
       blows.forEach((blow, i) => {
         blow.fall = clamp((ms - i * apart) / FALL, 0, 1);
         if (hold) return;
-        if (blow.fall && !blow.struck && blow.passed()) { blow.struck = true; strike(foes[i]); }
+        if (blow.fall && !blow.struck && blow.passed()) blow.struck = strike(foes[i]);
         if (blow.fall < 1 || blow.landed !== null) return;
         blow.land();
         if (clockNow() - sky.flash > 450) sky.flash = clockNow();
