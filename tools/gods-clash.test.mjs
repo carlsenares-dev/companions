@@ -21,7 +21,7 @@ const CAN = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemi
 const attackOf = id => ability(designs[id].fight.ultra);
 const PAIRS = CAN.flatMap((a, i) => CAN.slice(i + 1).map(b => [a, b]));
 // (The first of each wins, so the second one goes first.)
-const THESE = [...PAIRS, ...more].filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
+const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
 const LEFT = new Set(['cracks', 'shockwave', 'ripple', 'flash', 'splash', 'scorch']);        // (marks that fade by themselves in a moment, as after every attack)
 const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode', 'heartquake', 'sunwheel', 'moonbow', 'moonrolls']);
 const scenery = () => [...props].filter(p => LARGE.has(p.kind) && (p.moonSize ?? env.H) >= env.H / 2);
@@ -204,20 +204,9 @@ for (const [a, b] of THESE) {
   for (const [moment, till] of Object.entries(MOMENTS)) test(`${a} against ${b}: cut off ${moment}, nothing of either stays`, async () => { for (let k = 0; k < 10; k++) if (k < 5 || k % 5 < 2 || k % 5 === 3) await cutOff(`${moment}, ${k}`, till, k); });
   // (In two halves, one moment of each in turn.)
   for (const half of [0, 1]) test(`${a} against ${b}: cut off at any other moment (${half + 1} of 2)`, async () => {
-    // Keep the original pairs' timings. For the new pairs take all thirty samples
-    // in the clash itself. A flying god can spend seconds in an ordinary move first.
-    const begin = async saw => {
-      if (!FOUR.includes(a) || !FOUR.includes(b)) await saw.world.until(() => saw.began);
-    };
     let length = 0;
-    await meet(a, b, { where: ['left', 200, 'left', 620] }, async saw => {
-      await begin(saw);
-      length = await saw.world.until(() => saw.D.result);
-    });
-    for (let k = half; k < 30; k += 2) {
-      const at = Math.round((k + 0.5) * length / 30);
-      await cutOff(`after ${at} of ${length} ms`, async saw => { await begin(saw); await saw.world.play(at); }, k);
-    }
+    await meet(a, b, { where: ['left', 200, 'left', 620] }, async ({ world, D }) => { length = await world.until(() => D.result); });
+    for (let k = half; k < 30; k += 2) { const at = Math.round((k + 0.5) * length / 30); await cutOff(`after ${at} of ${length} ms`, ({ world }) => world.play(at), k); }
   });
 }
 
@@ -256,8 +245,8 @@ general('nobody who watches is struck', async () => {
 
 general('a blow that would beat one of them, a last stand and the end of the time each bring it, once', async () => {
   let blows = 0;
-  for (let seed = 0; seed < 14 + more.length; seed++) {
-    const [a, b] = more[seed - 14] ?? PAIRS[seed % PAIRS.length], world = await live([a, b], { size: 4, seed: `whole:${seed}`, options: { gatherings: 'never' } });
+  for (let seed = 0; seed < 14; seed++) {
+    const [a, b] = PAIRS[seed % PAIRS.length], world = await live([a, b], { size: 4, seed: `whole:${seed}`, options: { gatherings: 'never' } });
     const { clash } = attackOf(a).meets, { meeting } = clash;
     let met = 0;
     clash.meeting = () => { met++; return meeting(); };
@@ -274,11 +263,6 @@ general('a blow that would beat one of them, a last stand and the end of the tim
         if (lowest <= 0.01) assert.ok(D.gods.due, `${a} and ${b}, ${seed}: it is due as soon as one of them would be beaten`);
       }
       const [x, y] = left(), said = `${a} and ${b}, ${seed}: ${left()}`;
-      // Cupid's ordinary arrow can make peace before either ultra begins.
-      if (b === 'cupid' && D.result.peace) {
-        assert.deepEqual([met, D.ultra, D.result.by, world.errors.length], [0, null, world.me(b), 0], said);
-        continue;
-      }
       assert.deepEqual([met, D.ultra, lowest > 0, !!D.result.clash], [1, null, true, true], said);
       if (x !== y) assert.equal(D.result.winner, D.fighters[x > y ? 0 : 1], said);
       if (lowest <= 0.01) blows++;
