@@ -420,7 +420,11 @@ fn look<F: File>(path: &Path, room: u64) -> Found<F> {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::InvalidInput => return never("not a file"),
         Err(e) if e.kind() == io::ErrorKind::NotFound => return if is_free(path) { Found::Nothing } else { never("a link to nothing") },
-        Err(e) => return not_now(e, 0),
+        // It can't be opened just now, but its length is known: it keeps its room, or has none anyway.
+        Err(e) => match fs::metadata(path).map_or(0, |about| about.len()) {
+            length if length > most => return Found::TooLong(length),
+            length => return not_now(e, length),
+        },
     };
     let length = match file.metadata() {
         Ok(about) => about.len(),

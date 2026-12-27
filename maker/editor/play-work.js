@@ -212,7 +212,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
 
   // Its own letters and limbs with their colors, and all a letter is drawn as.
-  const named = { ...body.palette, ...limbColors(body) }, changes = drawnAs(body);
+  const limbs = limbColors(body), named = { ...body.palette, ...limbs }, changes = drawnAs(body);
 
   // ---------- the companion as it stands ----------
   const VIEWS = ['front', 'side'].filter(view => mainOf(design, view)), stands = {};
@@ -358,7 +358,14 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   function letterFor(about, color, used = lettersIn(about), exact = pickedIn(about, color)) {
     const shown = shades(about), busy = inUse(about, used), count = squaresOf(about), n = ch => count.get(ch) ?? 0;
     const known = exact ?? Object.keys(about.colors).filter(ch => shown[ch] === color && steady(about, ch)).sort((a, b) => busy.has(b) - busy.has(a) || n(b) - n(a))[0];
-    if (busy.has(known)) return { ch: known, next: about };
+    if (busy.has(known)) {
+      // The starting figure may have made this letter follow a limb. Once its last
+      // square is gone, a fresh stroke can reuse the source's plain color even
+      // with no room to give that limb a separate letter.
+      const reuse = !inFile && busy.size >= MOST && !n(known) && !follows[known] && limbs[about.follows[known]]
+        && givenColors[known] && solid(givenColors[known]) === color;
+      return { ch: known, next: reuse ? { ...about, follows: only(about.follows, ch => ch !== known) } : about };
+    }
     const room = withRoom(about, used);
     if (!room) return null;
     const { next, goes, stays } = room, ch = known ?? freeLetter(next, [...used].filter(one => one !== goes)), without = of => only(of, one => one !== ch);

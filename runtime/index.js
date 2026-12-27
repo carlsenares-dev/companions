@@ -75,6 +75,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     designs = await waitForStart(loadEach(designs, missed, () => globalThis[runtimeSlot] === reservation));
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom), together = createTogether(togetherFrom);
     let destroyed = false, started = false, initializing = true, loopFrame = null, looked = -Infinity;
+    function checkLive() { if (destroyed) throw new Error('This companion runtime was destroyed.'); }
     // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
     const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
@@ -183,7 +184,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Resolves once these companions are here: their designs (for portraits, looks and settings) and,
     // with `moves` (the default), their abilities, so they can go on screen.
     async function ready(ids = [...known], { moves = true } = {}) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       const unknown = ids.filter(id => !known.has(id));
       if (unknown.length) throw new Error('Unknown companion: ' + unknown.join(', '));
       const key = id => (moves ? 'moves:' : 'design:') + id;
@@ -273,9 +274,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const here = under(me);
         arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
       }
-      me.moving = me.steady = false; me.dest = me.along = me.landing = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
-      clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
-      acts.restoreHead(me);
+      clearAction(me);
       if (hanging && spotPoint(me, me.anchor)) { Object.assign(me, { bob: 0, think: false, typing: false }); return; }
       letGo(me);                                   // hanging by its feet: a new action never starts there
       if (me.anchor && !spotPoint(me, me.anchor)) me.anchor = null;
@@ -283,10 +282,19 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         arrive(me, spotUnder(me, under(me)));
       }
       resetPose(me);
-      if (me.anchor) { toNewName(me); me.s = spotScale(me, me.anchor); applyRest(me, me.anchor); } else setShape(me, 'normal');   // (its size may have been changed while it moved)
+      if (me.anchor) toNewName(me);
+      restoreSize(me);
+      if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
       snapShape(me);
       Object.assign(me, { jump: 0, bob: 0, chute: 0, sink: 0, think: false, typing: false, alpha: me.atHome ? 0 : 1 });
       me.pose.stride = 0;
+    }
+
+    function clearAction(me) {
+      me.carrier = null;
+      me.moving = me.steady = false; me.dest = me.along = me.landing = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
+      clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
+      acts.restoreHead(me);
     }
 
     // On somebody's head or back (ontop.js) it is only while a meeting has it there.
@@ -347,7 +355,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
 
     // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
-    function run(me, action, { snap = true, settling = null } = {}) {
+    function run(me, action = async () => {}, { snap = true, settling = null } = {}) {
       if (destroyed) return;
       const g = startRun(me), before = stopped(me);
       me.idle = false;
@@ -376,7 +384,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const feet = me.y - me.jump, below = under(me, { feet });
       const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
       const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
-      if (!away) { run(me, async () => {}); return; }
+      if (!away) { run(me); return; }
       const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
       me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
@@ -460,7 +468,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function runFailed(g, e) {
       const { me } = g, current = g.n === me.gen;
       if (e instanceof Cancelled) {
-        if (current) run(me, async () => {});                  // only a part of it was called off (a friend that left): back to its life
+        if (current) run(me);                  // only a part of it was called off (a friend that left): back to its life
       } else if (current) fail(me, e);
       else report(e);
     }
@@ -695,7 +703,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!on) return;
       const ledge = along.goesOnAs?.ledge === on ? along.goOnAs(on, along.geom().x1) : on;   // (by the name that its move has)
       Object.assign(me, { anchor: { ledge, dx: me.x - ledge.geom().x1, rest: 'stand' }, dest: null, along: null });
-      run(me, async () => {});
+      run(me);
     }
 
     // Whether the floor jumped since the last frame while the screen stayed the same (a Dock that came
@@ -1106,7 +1114,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // again meanwhile: the latest call for a companion wins.
     const wanted = new Map();
     function setOnScreen(id, on, quiet = false) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
       if (!on) asked = asked.filter(o => o !== id);
@@ -1215,7 +1223,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (!initializing) saveOnScreen(me.design.id);
         emit('change', { type: 'onScreen', id: me.design.id, on: true });
         // From waiting (or walking off: it's back on the floor at once) to a life of its own.
-        if (!showMe.of(me) && !me.held) run(me, async () => {});
+        if (!showMe.of(me) && !me.held) run(me);
         return;
       }
       if (on === cast.includes(me)) return;
@@ -1231,11 +1239,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         gesture.take(me); shake.clear(me);
         strikes.putBack(me);
         try {
-          clearProps(me); me.babies.length = 0;
+          me.depart?.();
+          clearAction(me); me.babies.length = 0;
+          me.s = scaleOf(me);
           me.evil = null;
           if (puff) fx.puff(me.x, me.y - 4 * me.s, me.s);
         } catch (e) { report(e); }
-        me.running?.then(() => { if (!cast.includes(me)) clearProps(me); });   // what its last run still put out as it ended
+        me.running?.then(() => { if (!cast.includes(me)) { clearAction(me); me.s = scaleOf(me); } });   // what its last run still put out as it ended
       } else if (quiet) {
         cast.push(me); me.atHome = false;                      // the host command places it
       } else {
@@ -1248,7 +1258,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           snapShape(me);
           if (me.gen === before) {
             if (initializing) me.openingPlaced = true;
-            else run(me, async () => {});
+            else run(me);
           }
         } else {
           const spot = opening || newcomerSpot(me) || { ledge: FLOOR, dx: rand(20 * env.S, castleLeft() - 20 * env.S), rest: 'stand' };
@@ -1283,7 +1293,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       try {
         await Promise.all([importMoves([design]), paintFor([id])]);
         await loadWanted();
-        if (destroyed) throw new Error('This companion runtime was destroyed.');
+        checkLive();
         if (changing.get(id) !== turn) return false;
         put(design);
         return true;
@@ -1292,7 +1302,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const isDesign = d => !!d && typeof d === 'object' && !Array.isArray(d);
     // A companion nobody had until now, its moves loaded before anyone hears of it. Not on screen yet.
     async function addDesign(given) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       const id = given?.id;
       if (!isDesign(given) || typeof id !== 'string' || !id) throw new Error('A design needs an id.');
       if (known.has(id) || changing.has(id) || id in all) throw new Error(`There is a companion called ${id} already.`);
@@ -1307,7 +1317,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // look and switches as far as the new design has them. All of it at once, when the new one is
     // ready; if it can't be loaded, everything stays as it was.
     async function replaceDesign(id, given) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       if (!known.has(id)) throw new Error('Unknown companion: ' + id);
       if (!isDesign(given)) throw new Error(`No design to replace ${id} with.`);
       return bring(id, given, design => {
@@ -1326,7 +1336,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // of it kept but its saved settings (the host's storage) and what somebody made for it (setOwn), so
     // bringing it back finds its look.
     function removeDesign(id) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       const me = all[id], heardOf = known.has(id);
       if (!heardOf && !changing.has(id) && !kept.has(id)) throw new Error('Unknown companion: ' + id);
       unsave(id);
@@ -1344,14 +1354,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // out stays as it was. What the companion does goes on, in the new look. For one that isn't here the set waits until it
     // comes, whenever that is. (One somebody made has both in its own design.)
     function setOwn(id, own) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       ownFiles.set(id, own);
     }
     // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
     // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
     // changed. Those need a whole design (replaceDesign).
     function setSkins(id, skins) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       return !!all[id] && !failures.has(id) && !changing.has(id) && ownFiles.setIn(id, structuredClone(skins));
     }
     // The new companion where the old one was: resting where that rested, else on what is under it
@@ -1370,7 +1380,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const below = under(me, { ok: fits });
       if (rests) arrive(me, { ledge: a.ledge, dx: a.dx, rest: ['sit', 'air'].includes(a.rest) ? a.rest : 'stand' });   // (not on its chair)
       else if (!me.atHome && below.g.y - me.y < 2 * env.S) arrive(me, { ledge: below.ledge, dx: me.x - below.g.x1, rest: 'stand' });
-      if (me.anchor || me.atHome) run(me, async () => {}); else run(me, g => fallDown(g), { snap: false });
+      if (me.anchor || me.atHome) run(me); else run(me, g => fallDown(g), { snap: false });
     }
 
     function resize() {
@@ -1379,9 +1389,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // Many moves put the size back on that they began with, frame by frame or as they end. After it was changed it keeps the new one, until
     // it is at rest again or does something else.
+    function restoreSize(me) { me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me); }
     function keepsSize(me) {
       if (me.resized !== me.gen) return;
-      me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
+      restoreSize(me);
       if (me.idle && !me.moving && !me.sleeping && me.atIt !== me.gen) me.resized = null;
     }
     function resizeCanvas() {
@@ -1400,7 +1411,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       env.ctx.imageSmoothingEnabled = false;
     }
     function setCompanion(id, settings) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       const me = companion(id), old = settingsOf(me), wasStill = keepsStill(me), now = passing.get(me.design.id);
       paint.apply(me, { ...old, ...settings,
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
@@ -1428,12 +1439,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
       if (keepsStill(me) === wasStill || !cast.includes(me)) return;
       if (!wasStill && (!showMe.of(me) || me.held)) me.evil = null;
-      if (!showMe.of(me) && (wasStill ? me.idle : !me.held)) run(me, async () => {});
+      if (!showMe.of(me) && (wasStill ? me.idle : !me.held)) run(me);
     }
     // For now it goes by this level and these switches, whatever was chosen for it; null: by what was chosen again. Nothing
     // of it is saved, or among its settings. One that isn't here yet has it from the start.
     function forNow(id, wants) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       if (!known.has(id)) throw new Error('Unknown companion: ' + id);
       const level = wants?.activity, now = { does: Object.fromEntries(Object.entries(wants?.does ?? {}).filter(([, on]) => typeof on === 'boolean')) };
       if (level === null || Object.hasOwn(OWN_LEVELS, level)) now.activity = level;
@@ -1450,7 +1461,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return { ...settingsOf(me), ...(other && { worn }) };
     }
     function setOptions(next) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       if (next.size != null && Number.isFinite(Number(next.size))) {
         size = clamp(Number(next.size), env.MIN_S, env.MAX_S); resize();
       }
@@ -1480,7 +1491,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;
-        for (const me of cast) if (!keepsGoing(me)) run(me, async () => {});
+        for (const me of cast) if (!keepsGoing(me)) run(me);
       }
       if (Array.isArray(next.companions)) {
         const list = next.companions.filter(id => known.has(id));
@@ -1572,7 +1583,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (spot) {
         settle(me, false);
         arrive(me, spot); snapShape(me);
-        command([me], () => run(me, async () => {}));
+        command([me], () => run(me));
       } else {
         placeOutside(me, side, at);
         command([me], () => run(me, g => comeIn(g, side), { snap: false }));
@@ -1602,7 +1613,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take(); leavesAll(me);
-      me.anchor = null; me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
+      me.anchor = null; restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
       return me;
     }
     // Off screen at once without a trace (handed to another runtime).
@@ -1615,7 +1626,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       chatOpen = busy.size > 0;
     }
     function start() {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      checkLive();
       if (started) return;
       started = true; scheduler.resume();
       stopInput = input?.subscribe(inputEvent);
@@ -1655,13 +1666,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         try { env.ctx.clearRect(0, 0, env.W, env.H); } catch (e) { report(e); }
       } finally {
         destroyed = true;
-        unguardOwn?.();
-        unguardOwn = null;
-        props.clear(); fx.clear(); cast.length = 0;
-        for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
-        emit('hitRegions', []); emit('destroy');
-        events.clear(); scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
-        if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
+        release(() => {
+          emit('hitRegions', []); emit('destroy');
+          events.clear(); scheduler.clear();
+        });
       }
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
@@ -1699,10 +1707,18 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {
-    unguardOwn?.();
-    cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
-    for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
-    if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
+    release();
     throw e;
+  }
+
+  // The same stage and hooks are shared by every run, even one whose setup failed.
+  function release(finish) {
+    unguardOwn?.();
+    unguardOwn = null;
+    cast.length = 0; props.clear(); fx.clear();
+    for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
+    finish?.();
+    useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
+    if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
   }
 }

@@ -11,6 +11,7 @@ different on macOS is under "On macOS" below.
 
 The x64 installer requires 64-bit Windows 10 version 1709 (build 16299) or later, including Windows 11,
 and the Microsoft Edge WebView2 Runtime. Setup installs WebView2 if it is missing.
+On older builds setup exits before installing anything, with Windows error 1150 (`ERROR_OLD_WIN_VERSION`).
 
 The app's direct DPI calls, `GetDpiForWindow` and `SetThreadDpiAwarenessContext`, require Windows 10
 version 1607. The app uses Per-Monitor V2 for overlay coordinates, which requires version 1703.

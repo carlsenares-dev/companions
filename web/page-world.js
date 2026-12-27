@@ -589,7 +589,9 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
       if ((!text && !CONTENT.has(item.type)) || !dom.isConnected(item.el)) continue;
       const fixed = item.layer > 0, r = same || fixed || text ? dom.getBoundingClientRect(item.el) : item.rect;
       if (r.width < 1 && r.height < 1) continue;
-      if (!text) { cut({ l: r.left, t: r.top, r: r.right, b: r.bottom, fixed }); continue; }
+      // A fractional hit test can reach the control from the adjacent CSS pixel.
+      const pad = item.type === 'control' || item.type === 'search' ? 1 : 0;
+      if (!text) { cut({ l: r.left - pad, t: r.top, r: r.right + pad, b: r.bottom, fixed }); continue; }
       linesOf(item, r);
       for (const q of item.lines) cut({ l: q.l + r.left, t: q.t + r.top, r: q.r + r.left, b: q.b + r.top, fixed });
     }
