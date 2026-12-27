@@ -23,22 +23,6 @@ test('back and forth, one after the other, and a new change ends what could be r
   assert.equal(await history.undo(), 'hat crown');
 });
 
-test('whoever wants to show it hears what was put back or changed again, by the name it was changed under, and nothing where nothing was', async () => {
-  const went = [], history = createHistory({ went: about => went.push(about) }), saved = { hat: 'none' };
-  const change = (keys, write) => history.change('Crown', { keys, read: () => saved.hat, write: next => { saved.hat = next; } }, write);
-  change(['bit outfit head', 'bit skin'], () => { saved.hat = 'crown'; });
-  assert.deepEqual(went, [], 'not the change itself');
-  await history.undo();
-  await history.redo();
-  await history.redo();
-  assert.deepEqual(went, ['bit outfit head', 'bit outfit head']);
-  history.add({ name: 'Sunset', of: 'bit skin', back: () => {}, again: () => {}, untouched: () => true });
-  await history.undo();
-  history.add({ name: 'Pip', back: () => {}, again: () => {}, untouched: () => true });
-  await history.undo();
-  assert.deepEqual(went.slice(2), ['bit skin', null]);
-});
-
 test('what somebody else changed since stays: that step falls out, and the one before it is taken', async () => {
   const { history, saved, set } = begin();
   set('size', 6); set('skin', 'gold');

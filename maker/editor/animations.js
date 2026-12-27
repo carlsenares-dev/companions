@@ -9,7 +9,6 @@
 //   list.focusOwn(id)  the keyboard's focus to one somebody drew. Gives whether it's there
 //   list.wait(on)      somebody is drawing         list.destroy()
 import { ability, importMoves } from '../../engine/abilities.js';
-import { forAll } from '../../engine/activity.js';
 import { ACTIONS } from '../../engine/catalog.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
 import { actionName, attackName, hopName, sleepName, walkName } from '../../ui/content.js';
@@ -23,7 +22,7 @@ import { createOwnRows } from './own-rows.js';
 const POINTED = 150;                                           // ms the pointer or the keyboard is on a tile until it moves
 const SWITCH = ACTIONS.find(({ id }) => id === 'pointer');     // for playing with the pointer, on the companion's page
 
-export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.group}` }) {
+export function createAnimations(el, { t, on }) {
   let blind = false;                                           // there are no pictures in this browser
   const films = createFilms({ unable() { blind = true; el.classList.add('ed-names'); } }), rows = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const owns = createOwnRows({ t, on: on.own });
@@ -49,15 +48,14 @@ export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.gro
   // (Theirs first. Those have their names already.)
   function doesNow({ as, on: ids }, { rows: all }) {
     const played = (all[as] ?? []).filter(one => one.plays), n = played.length + ids.length;
-    if (!n) return t(['dance', 'win', 'lose'].includes(as) ? 'fliesItself' : 'noMoves');    // (it dances the ready ones: those are switches of its settings, and no tiles)
+    if (!n) return t(as === 'dance' ? 'fliesItself' : 'noMoves');    // (it dances the ready ones: those are switches of its settings, and no tiles)
     const move = played[0]?.play.name ?? (named || ids[0] === GENERAL || as === 'fly' ? name(as, ids[0]) : '');
     return n === 1 || !move ? move : t('andMore', { move, n: n - 1 });
   }
   // Under the head: there are too many already, its switch is off, or something was picked that doesn't fit now.
   function words(row, { open, message, off }) {
     if (open === row.as && message?.at === 'moves') return t(message.key);
-    if (open === row.as && row.as === 'pointer' && forAll.events.pointer === false) return menu('moves.offForAll');
-    if (open === row.as && row.as === 'pointer' && off) return t('pointerOff', { action: actionName(SWITCH), group: menu(pointerGroup) });
+    if (open === row.as && row.as === 'pointer' && off) return t('pointerOff', { action: actionName(SWITCH), group: menu(`group.${SWITCH.group}`) });
     if (!row.waits.length || !named) return '';
     const [{ id, needs }] = row.waits;
     return `${t(`waits.${needs}`, { move: name(row.as, id) })} ${row.several && row.on.length > 1 ? '' : t('untilThen', { move: name(row.as, row.on[0]) })}`.trim();
@@ -152,7 +150,7 @@ export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.gro
     el.classList.toggle('ed-names', blind || !next.design);
     const held = el.getRootNode().activeElement, all = next.rows.map(({ as }) => { if (!rows.has(as)) rows.set(as, create(as)); return rows.get(as); }), there = [owns.top, ...all.map(mine => mine.el), owns.gone];
     if (there.some((one, i) => el.children[i] !== one) || el.children.length !== there.length) el.replaceChildren(...there);
-    owns.show(forAll.events.pointer === false ? { ...next, off: true } : next);
+    owns.show(next);
     let tiles = [], opened = null;
     for (const [i, row] of next.rows.entries()) {
       const mine = all[i], open = next.open === row.as, text = words(row, next);
