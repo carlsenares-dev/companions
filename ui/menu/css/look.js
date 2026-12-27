@@ -171,6 +171,8 @@ const SIZES = `
   /* the stage's own color around what is written on it */
   --halo: 2px 0 var(--stage), -2px 0 var(--stage), 0 2px var(--stage), 0 -2px var(--stage), 2px 2px var(--stage), -2px 2px var(--stage), 2px -2px var(--stage), -2px -2px var(--stage), 0 0 6px var(--stage), 0 0 6px var(--stage);
   --halo-sign: drop-shadow(2px 0 var(--stage)) drop-shadow(-2px 0 var(--stage)) drop-shadow(0 2px var(--stage)) drop-shadow(0 -2px var(--stage));
+  /* and the plate's, around the signs on a small picture of a move: what is in the picture can have any color */
+  --halo-plate: drop-shadow(2px 0 var(--plate)) drop-shadow(-2px 0 var(--plate)) drop-shadow(0 2px var(--plate)) drop-shadow(0 -2px var(--plate));
   /* the corners of a picture: taken off in two steps of a pixel */
   --steps: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));`;
 
@@ -189,6 +191,14 @@ ${L}[data-theme="dark"] {${DARK}\n}
 ${each('dark', '[data-theme="dark"]')}
 @media (forced-colors: active) { ${L}${L}${L} {${FORCED}\n} }`;
 
+// Puts it on an element: the menu's own, or the host's around it.
+export function wear(node, { theme, color, density }) {
+  node.classList.add('companions-look');
+  Object.assign(node.dataset, { theme, color, density });
+}
+// A few files' rules, joined. In them & stands for whatever the menu draws itself.
+export const scoped = parts => parts.join('\n').replaceAll('&', '.companions-drawn');
+
 // ---------- how it's drawn ----------
 // A plate: whatever has a ground of its own, its corners taken off in two steps of a pixel. What has one of these classes says only its
 // colors, in its own file:
@@ -196,7 +206,7 @@ ${each('dark', '[data-theme="dark"]')}
 //   --frame    its outermost pixels: another color than the ground for what is chosen
 //   --under    its lowest row: a button's edge, which goes when it's pressed
 // (PLATE is the ground of one: a host draws what it puts beside the menu with it, too, as web/sheet-new.js does.)
-const PLATES = ['.btn', '.value', '.back', '.search', '.naming', '.name-field', '.item', '.row', '.undo', '.choice', '.choice small', '.tile-pick', '.kinds button', '.seg button', '.movetile.add', '.plain .movetile', '.still small', '.dots', '.goes-on',
+const PLATES = ['.btn', '.value', '.back', '.search', '.naming', '.name-field', '.item', '.row', '.undo', '.choice', '.choice small', '.tile-pick', '.kinds button', '.seg button', '.movetile.add', '.plain .movetile', '.dots', '.goes-on',
   '.play', '.at', '.pop button', '.notice', '.note', '.told', '.recolor-pick', '.eyes-face', '.whole > .sign', '.gone > .sign', '.star', '.app-way', '.app-letter', '[role="tab"]'].join(', ');
 // A small one, with corners of a single pixel: a switch, and a box to check. --fill, --line round it (what is behind it shows inside, unless
 // it has a ground), and --middle, a square of three pixels in it. What can't be changed here has every other pixel of its line.

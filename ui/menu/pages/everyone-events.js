@@ -16,7 +16,7 @@ import { can, canByDefault, possible } from '../../../engine/catalog.js';
 import { asChosen } from '../../../engine/settings.js';
 
 // Which of its habits stands for each. (A party is thrown by some and joined by nearly all: it's there when somebody throws one.)
-export const HABITS = { parties: 'party.host', fights: 'fight.duel', bugs: 'pests', evil: 'fight.evil' };
+export const HABITS = { parties: 'party.host', fights: 'fight.duel', bugs: 'pests', evil: 'fight.evil', pointer: 'pointer' };
 const ownOf = (me, habit) => asChosen(me).does?.[habit];
 
 // them: those on the screen; events: what is said for everyone (getOptions().events). Gives { on, who, all, why }: who does it, whether

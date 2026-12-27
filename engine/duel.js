@@ -1,5 +1,3 @@
-import { isCurrent } from './core.js';
-
 // The duel going on, for whoever asks at any time: the runtime in every frame, armor that loses a piece with each hit
 // (abilities/playerarmor.js). The fights themselves (fights.js) are a file of their own on the website, which a page may
 // not have loaded yet, or never does (runtime/fights.js). So who duels is kept here, once for the page, and an ability
@@ -9,12 +7,11 @@ let current = null;
 // Null when there's none.
 export const duelOn = () => (current?.live() ? current : null);
 // Whom the big attack in it is about, from its beginning until all of the duel is over, also what comes once it's decided (the other one is
-// helped up): the one whose ultra it is and all it is aimed at, or two gods who settle it with theirs. Null when there's none, or none yet.
+// helped up): the one whose ultra it is and all it is aimed at, or two gods whose attacks crash into each other. Null when there's none, or none yet.
 // (For cover.js: they are in front of a host's windows meanwhile.)
 export function bigAttack() {
   const D = current;
-  const U = D?.ultra;
-  return U ? [U.by, ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : D?.settled?.clash ? D.fighters : null;
+  return D?.ultra ? [D.ultra.by, ...D.ultra.targets] : D?.settled?.clash ? D.fighters : null;
 }
 // The two are kept out of each other in every frame (bodies.js), until all of it is over, the winner's joy too: once
 // everything has moved and before they're drawn.

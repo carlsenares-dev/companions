@@ -7,7 +7,7 @@ import { skinsFor } from '../../../engine/skins.js';
 import { h as element, icon as drawnIcon } from '../../dom.js';
 import { recolorRow } from '../../recolor.js';
 import { t } from '../../strings.js';
-import { btn, icon } from '../parts.js';
+import { btn, described, hinted, icon } from '../parts.js';
 import { h, kept, part } from '../tree.js';
 
 // Their skins, and the way to a new one: { skins, more }, or null where there is neither. choice, small: as in looks.js. wear(key): one that
@@ -21,7 +21,7 @@ export function yours(does, me, { choice, small, wear }) {
   const make = t('made.skin.make');
   return { skins: its.skins.map(one => choice({ focus: `own:${one.id}`, label: one.name, says: one.mark ? `${one.name}: ${one.mark}` : one.name, on: one.isOn, trying: { skin: one.id }, pick: one.wear,
       picture: [small(one.id), one.mark ? h('span', { class: 'stillmark', key: 'mark', title: one.mark }, icon('make')) : null] })),
-    more: btn([icon('plus'), t('frame.newOnes')], its.make, { focus: 'skins:make', kind: 'small new', locked: its.full, 'aria-label': make, ...(!its.full && { title: make }) }) };
+    more: described(btn([icon('plus'), t('looks.newSkin')], its.make, { focus: 'skins:make', kind: 'small new', locked: its.full, 'aria-label': make, ...(!its.full && { title: make }) })) };
 }
 
 // A line for the one that is on, for those that can't be put on, and in the place of one that was just deleted. (With skins of one's own the
@@ -29,7 +29,7 @@ export function yours(does, me, { choice, small, wear }) {
 export function yourLines(does, me) {
   const its = does.around.ownSkins?.about(me) ?? null;
   if (!its || !(its.skins.length || its.lines.length)) return null;
-  const line = ({ key, name, text = null, asks = false, says, isNew = false, picture = null, buttons }) => h('div', { key, class: 'draft', role: asks ? 'group' : null, 'aria-label': asks ? name : null },
+  const line = ({ key, name, text = null, asks = false, says, isNew = false, picture = null, buttons }) => hinted({ key, class: 'draft', role: asks ? 'group' : null, 'aria-label': asks ? name : null },
     isNew ? h('span', { class: 'draft-pic', key: 'picture' }, picture && kept('picture', picture)) : null,
     text === null ? h('div', { class: 'draft-name', key: 'name' }, h('b', { dir: 'auto' }, name), says.map(one => h('small', { key: one }, one))) : h('p', { class: 'draft-name', key: 'text' }, text),
     buttons.length ? h('div', { class: 'draft-does', key: 'does' }, buttons.map(({ focus, text: words, label, sign, kind, does: press }) => btn([sign ? icon(sign) : null, words], event => press(event.detail === 0), { focus, kind: kind || 'small', 'aria-label': label }))) : null);
