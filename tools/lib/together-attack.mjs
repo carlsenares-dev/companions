@@ -5,9 +5,9 @@ export const withAttack = (design, friend) => ({
   ...design, fight: { ...design.fight, with: { [friend]: name } },
 });
 
-export function hopWithFriend({ stand = 'beside', before = 640, after = 320, began, blows, frame, automatic = false, thrown } = {}) {
+export function hopWithFriend({ stand = 'beside', before = 640, after = 320, began, blows, frame, automatic = false } = {}) {
   return { together: {
-    stand, thrown,
+    stand,
     async play(g, gF, targets, strike) {
       began?.(g, gF, targets, strike);
       const hop = (t, part) => {

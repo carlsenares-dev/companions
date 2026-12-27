@@ -8,7 +8,7 @@ import { live, designs, ids } from './lib/live.mjs';
 import { testDesign } from './skin/test-design.mjs';
 
 const { duelOn } = await import('../engine/duel.js');
-const { ability, loadAbilities } = await import('../engine/abilities.js');
+const { loadAbilities, readyUltras, ultrasOf } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
@@ -60,7 +60,7 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   assert.ok(!showMe.list('bit').some(({ key }) => key === KEY));
   assert.deepEqual(await showMe.play('bit', KEY), { played: false, reason: 'unknown' });
   const all = ids.filter(id => designs[id].fight?.ultra);
-  assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'artemis'].every(id => all.includes(id)) && all.every(id => ability(designs[id].fight.ultra).ultra), `${all}`);
+  assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'artemis'].every(id => all.includes(id)) && all.every(id => readyUltras(designs[id]).length === ultrasOf(designs[id]).length), `${all}`);
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
 });
 
