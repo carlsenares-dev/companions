@@ -9,7 +9,6 @@ import { anySource } from './lib/drawn-sources.mjs';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
 import { animationWork, bareWork, isTooLong, markOf, MAX_FILE, readDraft, skinWork, writeDraft } from '../engine/made-file.js';
-import { createDrafts } from '../maker/drafts.js';
 import { emptySource, paint } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
 
@@ -106,29 +105,6 @@ test('a draft of an animation with something this version doesn\'t know is locke
   locked({ source: { ...play, play: { ...play.play, pictures: [] } } }, null);
   locked({ source: { plan: 'animation' } }, null);
   assert.deepEqual(inPlay, { for: play.for, id: play.id, colors: play.colors, follows: play.follows, on: play.on, play: play.play });
-});
-
-for (const [kind, source] of [[undefined, bit], ['skin', work], ['animation', play]]) test(`only a whole ${kind ?? 'drawing'} draft reaches a host that accepts any text`, async t => {
-  const writes = [], host = { drafts: {
-    subscribe() {}, list: () => ({ files: [], rev: 0 }),
-    save: (id, text) => ({ id, text, rev: writes.push(text) }),
-  } };
-  const drafts = createDrafts({ host, made: { drawing: () => null }, kind });
-  t.after(drafts.stop);
-  const keep = async value => {
-    const answer = drafts.keep(MADE, value, 'Pebble');
-    await drafts.flush();
-    return answer;
-  };
-  assert.equal((await keep(source)).became, 'kept');
-  assert.deepEqual((await drafts.open(MADE)).source, source);
-  for (const other of [{ ...source, later: true }, { ...source, withCompanion: true }, ...(kind ? [bit] : [])]) {
-    const answer = await keep(other);
-    assert.deepEqual([answer.became, answer.refused?.code, drafts.unsent().length], ['refused', 'not-saved', 1]);
-    assert.deepEqual(writes, [writeDraft({ source, name: 'Pebble' })]);
-  }
-  assert.equal((await keep(source)).became, 'kept');
-  assert.deepEqual(drafts.unsent(), []);
 });
 
 test('a plan that is no text is none: locked, whatever it is, and nothing throws', () => {

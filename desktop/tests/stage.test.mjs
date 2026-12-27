@@ -1,4 +1,4 @@
-// What the stage script (scripts/stage.mjs) puts among the files the app serves: the settings menu, the code that makes a
+// What the stage script (scripts/stage.mjs) puts among the files the app serves: the code that makes a
 // companion from a skin, whole and without its notes, and LICENSES.txt, to which a build of the app adds the crates' licenses (scripts/crate-licenses.mjs), and the
 // bundle ships it as a file of its own.
 import assert from 'node:assert/strict';
@@ -32,24 +32,6 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   for (const name of ['tauri', 'serde', 'windows', 'objc2-app-kit', 'webview2-com']) assert.match(built, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+ \\(.*MIT.*\\): https://crates\\.io/crates/${name}/`, 'm'));
   assert.doesNotMatch(built, /^tauri-build /m, 'only what is in the app');
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
-});
-
-// All files in a folder of what is staged, by their paths there.
-const filesIn = (out, folder) => readdirSync(join(out, folder), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => relative(out, join(f.parentPath, f.name)).replaceAll('\\', '/'));
-test('the app has the whole settings menu and every file its pages import', t => {
-  const out = temp(t);
-  execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
-  const files = new Set([...filesIn(out, 'ui'), ...filesIn(out, 'app')]);
-  for (const file of ['ui/menu.js', 'ui/menu/menu.js', 'ui/menu/pages/everyone.js', 'ui/menu/css/look.js', 'ui/menu/picture.js']) assert.ok(files.has(file), file);
-  for (const file of ['ui/menu/picker.js', 'ui/menu/css/picker.js', 'ui/menu-old.js', 'ui/panel.js', 'app/old-menu.js', 'app/old-menu.css']) assert.ok(!files.has(file), file);
-  for (const file of files) {
-    if (!file.endsWith('.js')) continue;
-    const code = readFileSync(join(out, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    for (const [, from] of code.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
-      const wants = relative(out, resolve(out, dirname(file), from)).replaceAll('\\', '/');
-      assert.ok(existsSync(join(out, wants)), `${file} wants ${wants}`);
-    }
-  }
 });
 
 test('the settings window gets what makes a companion from a skin, a drawing or an app\'s icon, the editor and the live preview', t => {

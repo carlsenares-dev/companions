@@ -992,16 +992,15 @@ for (const [what, about, change] of [
   ['other', 'has other colors in the drawing', source => { const work = goOn(source, hopId); recolor(work, rose, grass); return keep(source, work); }],
   ['other', 'wouldn\'t play any more', source => pickMove(source, 'idle', null)],
 ]) {
-  test(`Opening a companion whose animation ${about} writes nothing, and using it leaves the original alone.`, async t => {
+  test(`Opening a companion whose animation ${about} writes nothing, and using it ${what === 'gone' ? 'leaves it as it is and names the animation' : 'goes by its drawing'}.`, async t => {
     const source = add(pebble), text = companion(change(source), name, built(source)), { host, texts, writes } = await pretendHost({ made: { [madeId]: text } }), { drafts } = await windowOn(t, host);
     const opened = await drafts.open(madeId);
     assert.ok(!opened.refused);
     assert.equal(texts.made.get(madeId), text);
     assert.deepEqual(writes, []);
     const next = draw.paint(opened.source, 'front', [[2, 2]], grass), answer = await drafts.use(madeId, { design: built(next).design, source: next, name });
-    assert.deepEqual([answer.became, answer.text?.includes('Hop')], ['as-new', what === 'gone']);
-    assert.equal(texts.made.get(madeId), text);
-    assert.deepEqual(readMade(texts.made.get(answer.id), { source: true }).source, next);
+    assert.deepEqual([answer.became, answer.text?.includes('Hop')], what === 'gone' ? ['as-new', true] : ['kept', undefined]);
+    if (what === 'gone') assert.equal(texts.made.get(madeId), text);
   });
 }
 

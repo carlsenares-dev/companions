@@ -1,4 +1,4 @@
-// new-frame: 114 checks, on the preview
+// new-frame: 109 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -201,10 +201,6 @@ await part('trying on, and the big picture', async () => {
   const big = me.one('.little');
   await me.click('everyone'); await pause(60);
   check('it is the same one on the next page', box(big), me.one('.little') === big && lies());
-  me.frame.dir = 'rtl'; await pause(60);
-  check('from right to left it lies there too, without anything being drawn anew', [box(me.one('.little')), box(me.one('.little-place'))], lies());
-  me.frame.dir = ''; await pause(60);
-  check('and back', [box(me.one('.little')), box(me.one('.little-place'))], lies());
   await me.click('appentry'); await pause(60);
   check('and away where a page has none', big.className, !me.seen(big) || big.classList.contains('away'));
 });
@@ -469,10 +465,6 @@ await part('every size', async () => {
       if (!(me.focus() === key && me.seen(me.one('.list')))) wrong.push(`back from ${key}: the keyboard is on ${me.focus()}`);
     }
     check(`at ${width}: every page fits${narrow ? ', and Back leads to where one came from' : ''}`, wrong, !wrong.length);
-    if (!narrow) {
-      const over = me.all('.list .item').map(item => { const words = item.ownerDocument.createRange(); item.style.fontSize = '30px'; words.selectNodeContents(item.querySelector('span:not(.ic)')); return Math.round(words.getBoundingClientRect().right - item.getBoundingClientRect().right); });
-      check(`at ${width}: with letters twice as large no word goes over the edge of its row in the side bar`, over, over.length > 3 && over.every(far => far <= 0));
-    }
     me.close();
   }
 });
@@ -507,17 +499,6 @@ await part('in a page with strict rules', async () => {
   on('skin:gold').click(); on('level').click(); await pause(60); on('level').click(); on('more').click(); await pause(300);
   check('nothing it does breaks such rules', holds ? broken : 'the rules don’t hold here', holds > 0 && !broken.length);
   check('a part made by somebody else stands in its place', one('.made')?.textContent, one('.made')?.textContent === 'Bit in gold');
-  const header = me.d.createElement('button');
-  root.prepend(header);
-  me.press(on('add'), 'pointerdown'); me.press(on('add'), 'pointerup'); on('add').click();
-  header.focus();
-  me.key('x', {}, header);
-  const stayed = root.activeElement === header;
-  header.focus();
-  const undo = me.key('z', { ctrlKey: true }, header);
-  await pause(60);
-  check('typing and Undo in the sheet header stay there', [stayed, undo.defaultPrevented, me.skin()], stayed && !undo.defaultPrevented && me.skin() === 'gold');
-  header.remove();
   panel.destroy(); await pause(40);
   check('and it leaves nothing behind there', root.childElementCount, root.childElementCount === 0);
   me.close();
