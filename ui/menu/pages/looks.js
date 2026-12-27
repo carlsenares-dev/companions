@@ -49,11 +49,11 @@ export function looks(place, does) {
   const keys = skinsFor(design), shared = keys.filter(key => SKINS[key]), unique = keys.filter(key => !SKINS[key] && !isOwnSkin(key));
   const scale = scaleOf([[design, lookFor(design, 'original'), BARE]], SKIN.w, 38, 4), small = key => pic(me, { ...SKIN, outfit: BARE, look: lookOf(design, key, now.paint), scale });
   const skin = (key, how = { picture: small(key) }) => choice({ focus: `skin:${key}`, label: skinName(design, key), on: worn === key, trying: { skin: key }, pick: () => set({ skin: key }, skinName(design, key)), ...how });
-  const dot = key => skin(key, { sort: 'dot', picture: h('i', { style: { background: SKINS[key].color } }) });
+  // (A plain color is a dot, or a picture like the others: `dots` in ui/theme.js.)
+  const plain = key => (does.look.dots === 'dots' ? skin(key, { sort: 'dot', picture: h('i', { style: { background: SKINS[key].color } }) }) : skin(key));
   const theirs = yours(does, me, { choice, small, wear: key => skin(key) }), own = theirs && some(t('looks.yours'), theirs.skins, theirs.more), only = some(t('looks.unique'), unique.map(key => skin(key)));
-  const [, ...others] = shared, inDots = () => [h('div', { class: 'beside', key: 'pictures' }, some(skinName(design, 'original'), [skin('original')]), only, some(t('looks.special'), others.filter(key => SKINS[key].fx).map(key => skin(key)))),
-    h('div', { class: 'beside', key: 'dots' }, some(t('colors'), others.filter(key => !SKINS[key].fx).map(dot)), own)];
-  const inPictures = () => [some(t('looks.default'), shared.map(key => skin(key))), only || own ? h('div', { class: 'beside', key: 'beside' }, only, own) : null];
+  const [, ...others] = shared, skins = [h('div', { class: 'beside', key: 'pictures' }, some(skinName(design, 'original'), [skin('original')]), only, some(t('looks.special'), others.filter(key => SKINS[key].fx).map(key => skin(key)))),
+    h('div', { class: 'beside', key: 'dots' }, some(t('colors'), others.filter(key => !SKINS[key].fx).map(plain)), own)];
 
   // ---------- a hat, clothes ----------
   // None is a word, not the companion without one: so one sees at once where to take it off.
@@ -87,7 +87,7 @@ export function looks(place, does) {
     return group(title, h('div', { class: 'choices chutes', key: 'chutes' }, row(title, colors), h('i', { class: 'gap', key: 'gap' }), row(t('chutePattern'), patterns), show));
   }
 
-  return [group(t('skin'), does.look.dots === 'dots' ? inDots() : inPictures(), yourLines(does, me), recolor(place, does, me)),
+  return [group(t('skin'), skins, yourLines(does, me), recolor(place, does, me)),
     hats || clothes ? h('div', { class: 'beside boxes', key: 'worn' }, hats, clothes) : null, blocks(), size(place, does, me), parachute(), madeByYou(does, me), copyThis(does, me)];
 }
 

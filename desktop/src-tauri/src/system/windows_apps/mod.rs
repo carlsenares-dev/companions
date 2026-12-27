@@ -59,41 +59,21 @@ use ::windows::Win32::UI::Accessibility::{
 };
 
 use super::covered::Cover;
-use super::lines::{self, Lines};
 use super::long::Cut;
-use super::programs;
 use super::spots::{
-    backoff, choose, join_page, page_step, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
+    Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
-use self::uia::{app_pid, collect, hwnd, image_path, read_lines, timed_out, El, Pattern, Program, Programs, Text, Uia};
+use self::uia::{app_pid, collect, hwnd, image_path, visible_lines, El, Program, Programs, Uia};
 
 /// The file of the program a window belongs to (the app inside a frame host), for its icon.
 pub fn program_file(w: &AppWindow) -> Option<String> {
     // SAFETY: read-only queries on a window handle and a process id.
     let path = unsafe { image_path(app_pid(w)) };
     (!path.is_empty()).then_some(path)
-}
-
-/// The processes of this computer, as `programs.rs` asks about them.
-pub struct Processes;
-
-impl programs::Ask for Processes {
-    fn is_frame(&self, w: &AppWindow) -> bool {
-        uia::is_frame(w)
-    }
-
-    fn inside(&mut self, w: &AppWindow) -> Option<u32> {
-        // SAFETY: read-only queries on a window handle (they fail harmlessly if it's gone).
-        unsafe { uia::inside(w) }
-    }
-
-    fn program(&mut self, pid: u32) -> Option<programs::Program> {
-        // SAFETY: read-only queries on a process id and its file.
-        unsafe { uia::program_of(pid) }.map(|(app, name)| programs::Program { app, name })
-    }
 }
 
 /// The thread wakes at least this often to see what is due (less often while it may not look).
@@ -159,7 +139,6 @@ struct Found {
     pages: HashMap<u64, PagePlaced>,
     desktop: Vec<Spot>,
     taskbars: Vec<Spot>,
-    taskbar_at: Vec<(u64, Rect)>,
     /// Windows that show web content, as told apart.
     web: Vec<WebWindow>,
 }
@@ -253,17 +232,7 @@ fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRu
         let (dx, dy) = (w.bounds.left - p.at.left, w.bounds.top - p.at.top);
         out.extend(p.spots.iter().map(|s| moved(s, dx, dy)));
     }
-    for s in &found.taskbars {
-        let Some(t) = snapshot.taskbars.iter().find(|t| On::Taskbar(t.id) == s.on) else { continue };
-        let Some((_, at)) = found.taskbar_at.iter().find(|(id, _)| *id == t.id) else { continue };
-        if at.width() != t.bounds.width() || at.height() != t.bounds.height() {
-            continue;
-        }
-        let here = moved(s, t.bounds.left - at.left, t.bounds.top - at.top);
-        if here.bar.is_some_and(|r| snapshot.monitors.iter().any(|m| m.id == t.monitor && m.bounds.contains(&r))) {
-            out.push(here);
-        }
-    }
+    out.extend(found.taskbars.iter().filter(|s| snapshot.taskbars.iter().any(|t| On::Taskbar(t.id) == s.on)).cloned());
     out.extend(found.desktop.iter().cloned());
     choose(out, rules)
 }
@@ -376,8 +345,6 @@ struct Seen {
     lines: Vec<Spot>,
     /// Documents whose visible lines are read again and again.
     docs: Vec<Doc>,
-    /// Which of them the next turn begins with (`lines::turn`).
-    first_doc: usize,
     looked: Option<Instant>,
     /// Looks so far: a new window is looked at again soon (it may still be building itself).
     looks: u32,
@@ -401,32 +368,6 @@ struct Seen {
     off: bool,
     /// Looks and reads since the last log line.
     calls: u32,
-}
-
-impl Seen {
-    /// A window nothing is known of yet.
-    fn new(at: Rect, app: Program) -> Seen {
-        Seen {
-            at,
-            app,
-            controls: Vec::new(),
-            lines: Vec::new(),
-            docs: Vec::new(),
-            first_doc: 0,
-            looked: None,
-            looks: 0,
-            read: None,
-            rest_until: None,
-            strikes: 0,
-            closed: false,
-            web: None,
-            browser: false,
-            own: Vec::new(),
-            page: None,
-            off: false,
-            calls: 0,
-        }
-    }
 }
 
 /// A window's web page while it is switched on and the window is in front.
@@ -464,20 +405,6 @@ struct Page {
     calls: u32,
 }
 
-impl Page {
-    fn go_to(&mut self, bounds: Rect) {
-        if self.at == bounds || self.at.width() != bounds.width() || self.at.height() != bounds.height() {
-            return;
-        }
-        let (dx, dy) = (bounds.left - self.at.left, bounds.top - self.at.top);
-        self.cover.shift(&mut self.parts, dx, dy);
-        if let Some(spots) = &mut self.spots {
-            for s in spots { *s = moved(s, dx, dy); }
-        }
-        self.at = bounds;
-    }
-}
-
 /// The places of a window's page as it was read, with the browser's own controls if it is one. `bodies`: where companions
 /// are; the place one of them is on doesn't go at once (`Cover::keep`).
 fn page_places(seen: &mut Seen, w: &AppWindow, size: f64, parts: AppParts, bodies: &[Rect]) {
@@ -508,9 +435,14 @@ fn park(seen: &mut Seen) {
 }
 
 struct Doc {
-    text: Box<dyn Text>,
+    text: IUIAutomationTextPattern,
     bounds: Rect,
-    lines: Lines,
+    /// Every line is as wide as the document (a terminal's rows): no line ends to sit at, so
+    /// it isn't read again until the window is looked at again.
+    full_rows: bool,
+    /// The previous lines (to tell a scroll from typing) and the ids' generation.
+    lines: Vec<Rect>,
+    generation: u32,
 }
 
 /// Numbers for the debug log.
@@ -556,7 +488,6 @@ struct Looker {
     seen: HashMap<u64, Seen>,
     desktop: Vec<Spot>,
     desktop_looked: Option<Instant>,
-    background: super::spots::Background,
     taskbars: Vec<Spot>,
     taskbars_looked: Option<Instant>,
     /// The taskbars when they were looked at (moved or resized: look again).
@@ -592,7 +523,6 @@ impl Looker {
             seen: HashMap::new(),
             desktop: Vec::new(),
             desktop_looked: None,
-            background: Default::default(),
             taskbars: Vec::new(),
             taskbars_looked: None,
             taskbar_at: Vec::new(),
@@ -722,28 +652,25 @@ impl Looker {
         let started = Instant::now();
         let alive: HashSet<u64> = snapshot.windows.iter().map(|w| w.id).collect();
         self.seen.retain(|id, _| alive.contains(id));
-        self.background.retain(&alive);
         let pids: Vec<u32> = snapshot.windows.iter().map(|w| w.pid).collect();
         self.programs.keep_only(&pids);
         let in_budget = || started.elapsed() < BUDGET;
         let rules = self.rules.clone();
 
-        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.inside() {
+        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.apps {
             self.out_of_reach = 0;
             // Windows of programs switched off are passed over by their process alone (no UI
-            // Automation), and leave their turn to the others. (A frame that nothing is in yet is
-            // barred: its program could be one of them.)
+            // Automation), and leave their turn to the others.
             let mut off: HashSet<u64> = HashSet::new();
             if rules.some_apps_off() {
                 for w in &snapshot.windows {
-                    if snapshot.barred.contains(&w.id) || !rules.app_on(&self.programs.of_window(w).exe) {
+                    if !rules.app_on(&self.programs.of_window(w).exe) {
                         off.insert(w.id);
                     }
                 }
                 self.stats.skipped += off.len() as u32;
             }
-            let windows = self.background.select(snapshot, BACK_WINDOWS, |w| !off.contains(&w.id),
-                |id| self.seen.get(&id).and_then(|s| s.looked), started, cadence.back_controls);
+            let windows = order(snapshot, BACK_WINDOWS, |w| !off.contains(&w.id));
             // A page is read only while its window is in front: any other window's page is
             // forgotten now (no call into it).
             for (id, s) in self.seen.iter_mut() {
@@ -751,7 +678,7 @@ impl Looker {
                     s.page = None;
                 }
             }
-            for (w, _) in windows {
+            for w in windows {
                 if !in_budget() {
                     break;
                 }
@@ -760,20 +687,16 @@ impl Looker {
                 self.window(w, front, nudge, now, cadence);
             }
         }
-        for (id, s) in &mut self.seen {
-            if Some(*id) != snapshot.foreground {
-                super::spots::expire(&mut s.lines, s.read, started, cadence.back_text, &self.control);
-                super::spots::expire(&mut s.controls, s.looked, started, cadence.back_controls, &self.control);
-            }
-        }
-        if rules.icons && self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
+        let shows = desktop_shows(snapshot) || icons_always();
+        if !shows || !rules.icons {
+            self.desktop.clear();
+        } else if self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
+            self.desktop_looked = Some(now);
             let t0 = Instant::now();
-            let result = refresh_desktop(&mut self.desktop, snapshot, || icons::icon_spots(&self.uia, &mut self.programs, &snapshot.monitors));
-            if let Some(success) = result {
-                self.desktop_looked = Some(now);
-                self.count(t0.elapsed(), !success);
-                self.stats.desktop_calls += 1;
-            }
+            let spots = icons::icon_spots(&self.uia, &mut self.programs, &snapshot.windows, icons_always());
+            self.count(t0.elapsed(), spots.is_none());
+            self.stats.desktop_calls += 1;
+            self.desktop = spots.unwrap_or_default();
         }
         let bars: Vec<(u64, Rect)> = snapshot.taskbars.iter().map(|t| (t.id, t.bounds)).collect();
         if self.parts.taskbar && rules.taskbar && in_budget() && (due(self.taskbars_looked, cadence.taskbar, now) || bars != self.taskbar_at) {
@@ -801,7 +724,25 @@ impl Looker {
             self.out_of_reach += 1;
             return;
         }
-        let seen = self.seen.entry(w.id).or_insert_with(|| Seen::new(w.bounds, program.clone()));
+        let seen = self.seen.entry(w.id).or_insert_with(|| Seen {
+            at: w.bounds,
+            app: program.clone(),
+            controls: Vec::new(),
+            lines: Vec::new(),
+            docs: Vec::new(),
+            looked: None,
+            looks: 0,
+            read: None,
+            rest_until: None,
+            strikes: 0,
+            closed: false,
+            web: None,
+            browser: false,
+            own: Vec::new(),
+            page: None,
+            off: false,
+            calls: 0,
+        });
         seen.app = program;
         seen.off = false;
         // What its events said reaches its page even while it rests: while it scrolls (not after
@@ -824,18 +765,10 @@ impl Looker {
         if seen.web.is_none() || controls::chromium(&w.class) {
             let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
             let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
-            let settling = !self.background.rotating(w.id) && seen.looks == 1 && due(seen.looked, SETTLE, now);
+            let settling = seen.looks == 1 && due(seen.looked, SETTLE, now);
             let look = resized || settling || due(seen.looked, controls_every, now);
-            let soon = due(seen.read, cadence.nudge_text, now);
-            let ask = due(seen.read, text_every, now) || (nudge.changed && soon);
-            for d in &mut seen.docs {
-                d.lines.again |= nudge.changed;
-                if ask {
-                    d.lines.ask();
-                }
-            }
-            // (What the last turn had no time for goes on as soon as after a change.)
-            let read = soon && seen.docs.iter().any(|d| d.lines.due);
+            let read = seen.docs.iter().any(|d| !d.full_rows)
+                && (due(seen.read, text_every, now) || (nudge.changed && due(seen.read, cadence.nudge_text, now)));
             if look {
                 self.look(w);
             } else if read {
@@ -855,7 +788,6 @@ impl Looker {
             return;
         }
         let page = seen.page.get_or_insert_with(Page::default);
-        page.go_to(w.bounds);
         // A window that changed size has none of its spots shown (`placed`): read it again soon.
         if page.spots.is_some() && (page.at.width() != w.bounds.width() || page.at.height() != w.bounds.height()) {
             (page.changed, page.jumped) = (true, true);
@@ -1005,7 +937,7 @@ impl Looker {
         } else {
             self.uia.automation.ElementFromHandleBuildCache(hwnd(w.id), &self.uia.tree).map(|root| {
                 let mut els = Vec::new();
-                collect(&root, &mut els);
+                collect(&root, None, &mut els);
                 Some(els)
             })
         };
@@ -1072,8 +1004,9 @@ impl Looker {
                     continue;
                 }
                 let Ok(text) = e.element.GetCachedPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) else { continue };
-                let old = seen.docs.iter().position(|d| d.bounds == e.rect).map(|k| seen.docs.swap_remove(k).lines);
-                docs.push(Doc { text: Box::new(Pattern::new(text)), bounds: e.rect, lines: old.unwrap_or_default() });
+                let old = seen.docs.iter().find(|d| d.bounds == e.rect);
+                let (lines, generation, full) = old.map_or((Vec::new(), 0, false), |d| (d.lines.clone(), d.generation, d.full_rows));
+                docs.push(Doc { text, bounds: e.rect, full_rows: full, lines, generation });
             }
         }
         seen.docs = docs;
@@ -1081,14 +1014,13 @@ impl Looker {
             seen.lines.clear();
         } else {
             for d in seen.docs.iter_mut() {
-                d.lines.full_rows = false; // looked at again: read once more
-                d.lines.ask();
+                d.full_rows = false; // looked at again: read once more
             }
             self.read(w, first);
         }
     }
 
-    /// One turn for the documents that are due: one call for the visible ranges, one per range, as many as there is time for.
+    /// The documents' visible lines: one call for the visible ranges, one per range.
     unsafe fn read(&mut self, w: &AppWindow, first: bool) {
         let t0 = Instant::now();
         let s = unit_of(&w.bounds);
@@ -1100,26 +1032,39 @@ impl Looker {
             seen.own = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
             for d in seen.docs.iter_mut() {
                 d.bounds = shift(&d.bounds, dx, dy);
-                d.lines.shift(dx, dy);
+                d.lines = d.lines.iter().map(|r| shift(r, dx, dy)).collect();
             }
             seen.at = w.bounds;
         }
-        let (deadline, program) = (t0 + BUDGET, (seen.app.exe.as_str(), seen.app.name.as_str()));
-        let failed = lines::turn(&mut seen.docs, &mut seen.first_doc, deadline, |d| &mut d.lines, timed_out, |k, d| {
-            read_lines(&mut *d.text, &mut d.lines, deadline)?;
-            d.lines.tell(&d.bounds, s, k, program);
-            Ok(())
-        });
+        let mut spots = Vec::new();
+        let mut failed = false;
+        for (k, doc) in seen.docs.iter_mut().enumerate() {
+            if doc.full_rows {
+                continue;
+            }
+            let Some(rects) = visible_lines(&doc.text) else {
+                failed = true;
+                continue;
+            };
+            let lines = merge_lines(&rects, &doc.bounds);
+            if scrolled(&doc.lines, &lines) {
+                doc.generation = doc.generation.wrapping_add(1);
+            }
+            doc.lines = lines;
+            doc.full_rows = full_rows(&doc.lines, &doc.bounds);
+            if !doc.full_rows {
+                spots.extend(line_seats(&doc.lines, &doc.bounds, s, k, doc.generation, (&seen.app.exe, &seen.app.name)));
+            }
+        }
         seen.read = Some(Instant::now());
-        seen.lines = seen.docs.iter().flat_map(|d| d.lines.seats.iter().cloned()).collect();
+        seen.lines = spots;
         seen.calls = seen.calls.saturating_add(1);
         let took = t0.elapsed();
-        // (A document that failed otherwise is read again when its turn comes: the next look finds what is there now.)
-        if (took > SLOW && !first) || failed.as_ref().is_some_and(timed_out) {
+        if (took > SLOW && !first) || failed {
             strike(seen);
         }
         self.stats.reads += 1;
-        self.count(took, failed.is_some());
+        self.count(took, failed);
     }
 
     /// A window that shows web content: forgets what it had and never reads it again (but its
@@ -1155,7 +1100,7 @@ impl Looker {
             let spots = seen.controls.iter().chain(&seen.lines).map(on).collect();
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
-        Found { windows, pages, desktop: self.desktop.clone(), taskbars: self.taskbars.clone(), taskbar_at: self.taskbar_at.clone(), web }
+        Found { windows, pages, desktop: self.desktop.clone(), taskbars: self.taskbars.clone(), web }
     }
 
     fn count(&mut self, took: Duration, failed: bool) {
@@ -1187,7 +1132,7 @@ impl Looker {
                     })
                 });
                 serde_json::json!({
-                    "controls": s.controls.len(),
+                    "app": s.app.exe, "name": s.app.name, "controls": s.controls.len(),
                     "edges": s.controls.iter().filter(|c| c.id.starts_with("edge")).count(), "lines": s.lines.len(),
                     "docs": s.docs.len(), "resting": s.rest_until.is_some_and(|t| t > now), "strikes": s.strikes,
                     "browser_closed": s.closed, "web": s.web.map(|w| format!("{w:?}").to_lowercase()), "off": s.off, "calls": calls,
@@ -1197,7 +1142,7 @@ impl Looker {
             .collect();
         let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
         let entry = serde_json::json!({
-            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(),
+            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "rules": self.rules,
             "calls": self.stats.calls, "desktop_calls": self.stats.desktop_calls, "taskbar_calls": self.stats.taskbar_calls,
             "reads": self.stats.reads, "failures": self.stats.failures, "uia_ms": ms(self.stats.uia),
             "slowest_ms": ms(self.stats.slowest), "desktop": self.desktop.len(), "taskbars": self.taskbars.len(),
@@ -1235,16 +1180,9 @@ fn mostly_inside(r: &Rect, outer: &Rect) -> bool {
     outer.intersect(r).is_some_and(|i| area(&i) * 2 > area(r))
 }
 
-/// None while covered. Keep the last supports and leave the scan due.
-fn refresh_desktop(desktop: &mut Vec<Spot>, snapshot: &Snapshot, read: impl FnOnce() -> Option<Vec<Spot>>) -> Option<bool> {
-    let shows = snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)));
-    if !shows && !icons_always() {
-        return None;
-    }
-    let spots = read();
-    let success = spots.is_some();
-    *desktop = spots.unwrap_or_default();
-    Some(success)
+/// Whether any of the desktop shows (not every monitor covered by a window).
+fn desktop_shows(snapshot: &Snapshot) -> bool {
+    snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)))
 }
 
 /// Test switch `COMPANIONS_DEBUG_APPS_ICONS=always`: read the desktop's icons even where windows
@@ -1282,16 +1220,6 @@ mod tests {
     use super::*;
     use crate::system::{Hold, SpotKind};
 
-    #[test]
-    fn covering_checks_can_continue_before_the_next_page_poll() {
-        let mut page = Page { at: Rect::new(0, 0, 800, 600), spots: Some(vec![spot("a", 200, "a")]), ..Page::default() };
-        let moved = Rect::new(300, 20, 1100, 620);
-        page.go_to(moved);
-        assert_eq!(page.at, moved);
-        let s = &page.spots.as_ref().unwrap()[0];
-        assert_eq!((s.x1, s.y), (310, 220));
-    }
-
     fn spot(id: &str, y: i32, app: &str) -> Spot {
         Spot {
             id: id.into(),
@@ -1303,7 +1231,6 @@ mod tests {
             room: None,
             bar: None,
             line: None,
-            at_left: false,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -1320,254 +1247,6 @@ mod tests {
         assert_eq!((m.x1, m.x2, m.y, m.bar), (110, 150, 30, Some(Rect::new(100, 10, 160, 30))));
         assert!(mostly_inside(&Rect::new(10, 10, 90, 90), &Rect::new(0, 0, 100, 100)));
         assert!(!mostly_inside(&Rect::new(60, 60, 200, 200), &Rect::new(0, 0, 100, 100)));
-    }
-
-    // ---------- documents that aren't there: what a program answers is made up, all else is as in the app ----------
-
-    use ::windows::core::{Error, Result, HRESULT};
-    use ::windows::Win32::UI::Accessibility::UIA_E_TIMEOUT;
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    /// A document with a range for each line, of which every second one is short, so there is a place at the end of each of the others.
-    #[derive(Clone, Copy)]
-    struct Made {
-        left: i32,
-        /// So many lines show, from this one on.
-        lines: usize,
-        top: usize,
-        /// How long it takes to tell of a line, the line it can't tell of, and whether it can't tell of any.
-        slow: Duration,
-        fails: Option<(usize, u32)>,
-        gone: bool,
-        /// How many lines it was asked for.
-        asked: usize,
-    }
-
-    const QUICK: Made = Made { left: 100, lines: 10, top: 0, slow: Duration::ZERO, fails: None, gone: false, asked: 0 };
-    const FAILS: u32 = 0x8000_4005; // (E_FAIL)
-
-    fn error(code: u32) -> Error {
-        Error::from_hresult(HRESULT(code as i32))
-    }
-
-    impl Text for Rc<RefCell<Made>> {
-        unsafe fn visible(&mut self) -> Result<usize> {
-            let made = self.borrow();
-            if made.gone { Err(error(FAILS)) } else { Ok(made.lines) }
-        }
-
-        unsafe fn rects(&mut self, k: usize, _: usize) -> Result<Vec<Rect>> {
-            let mut made = self.borrow_mut();
-            thread::sleep(made.slow);
-            made.asked += 1;
-            let line = made.top + k;
-            match made.fails {
-                Some((l, code)) if l == line => Err(error(code)),
-                _ => {
-                    let (top, width) = (300 + 20 * k as i32, if line % 2 == 0 { 200 } else { 50 });
-                    Ok(vec![Rect::new(made.left, top, made.left + width, top + 18)])
-                }
-            }
-        }
-    }
-
-    /// A window with these documents, looked at already.
-    fn window_with(docs: &[Made]) -> (Vec<Rc<RefCell<Made>>>, Looker, AppWindow) {
-        let uia = unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            Uia::new().expect("UI Automation")
-        };
-        let docs: Vec<_> = docs.iter().map(|d| Rc::new(RefCell::new(*d))).collect();
-        let bounds = Rect::new(50, 50, 1500, 1800);
-        let w = AppWindow { id: 1, pid: std::process::id(), owner: "app.exe".into(), class: "App".into(), bounds, z: 1, in_parts: None };
-        let mut seen = Seen::new(bounds, Program::default());
-        (seen.looked, seen.looks) = (Some(Instant::now()), 2);
-        seen.docs = docs.iter().map(|d| {
-            let left = d.borrow().left;
-            Doc { text: Box::new(Rc::clone(d)), bounds: Rect::new(left, 100, left + 380, 1700), lines: Lines::default() }
-        }).collect();
-        let mut looker = Looker::new(uia, AppParts::ALL, AppsControl::default());
-        looker.seen.insert(w.id, seen);
-        (docs, looker, w)
-    }
-
-    const SOON: Duration = Duration::from_millis(100);
-    /// When a window behind the one in front is read again anyway.
-    const LATER: Duration = Duration::from_secs(3);
-
-    /// The next pass, so long after the last. The places in each document then, and whether one of them is to be read on.
-    fn next(looker: &mut Looker, w: &AppWindow, after: Duration, changed: bool) -> (Vec<usize>, bool) {
-        let seen = looker.seen.get_mut(&w.id).unwrap();
-        seen.read = seen.read.map(|t| t - after);
-        unsafe { looker.window(w, false, Nudge { changed, scrolled: false }, Instant::now(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
-        let seen = &looker.seen[&w.id];
-        let places = (0..seen.docs.len()).map(|k| seen.lines.iter().filter(|s| s.id.starts_with(&format!("d{k}"))).count()).collect();
-        (places, seen.docs.iter().any(|d| d.lines.due))
-    }
-
-    /// How often in a row the window's program didn't answer in time.
-    fn strikes(looker: &Looker) -> u32 {
-        looker.seen[&1].strikes
-    }
-
-    #[test]
-    fn a_slow_document_is_read_whole_over_a_few_turns() {
-        let (docs, mut looker, w) = window_with(&[Made { lines: 60, slow: Duration::from_millis(2), ..QUICK }]);
-        let mut turns = vec![next(&mut looker, &w, SOON, false)];
-        while turns.last().unwrap().1 {
-            assert!(turns.len() < 60, "{turns:?}");
-            turns.push(next(&mut looker, &w, SOON, false));
-        }
-        assert!(turns.len() > 1, "sixty times two milliseconds in one turn");
-        assert!(turns[0].0[0] > 0 && turns.windows(2).all(|t| t[0].0 <= t[1].0), "{turns:?}");
-        assert_eq!((&turns.last().unwrap().0, strikes(&looker)), (&vec![30], 0));
-        // Each line once, and the first one again with every turn that goes on: whether it is where it was.
-        assert_eq!(docs[0].borrow().asked, 60 + turns.len() - 1);
-        // It is read once more, and the places stay meanwhile.
-        for _ in 0..12 {
-            assert_eq!(next(&mut looker, &w, SOON, true).0, [30]);
-        }
-        // It scrolls in the middle of a round: what was known of it is gone, and only what was read since counts.
-        while !looker.seen[&w.id].docs[0].lines.pending() {
-            next(&mut looker, &w, SOON, true);
-        }
-        docs[0].borrow_mut().top = 7;
-        let mut turn = next(&mut looker, &w, SOON, false);
-        assert!((1..30).contains(&turn.0[0]), "{turn:?}");
-        assert!(looker.seen[&w.id].lines.iter().all(|s| s.id.starts_with("d0g1")));
-        while turn.1 {
-            turn = next(&mut looker, &w, SOON, false);
-        }
-        assert_eq!((turn.0, strikes(&looker)), (vec![30], 0));
-    }
-
-    #[test]
-    fn a_range_a_program_cannot_tell_of_is_passed_over() {
-        // In the middle, and the first one.
-        for line in [4, 0] {
-            let (docs, mut looker, w) = window_with(&[Made { fails: Some((line, FAILS)), ..QUICK }]);
-            assert_eq!(next(&mut looker, &w, SOON, false), (vec![4], false));
-            assert_eq!((strikes(&looker), docs[0].borrow().asked), (0, 10));
-        }
-    }
-
-    #[test]
-    fn a_slow_document_leaves_the_other_its_turn() {
-        let (_, mut looker, w) = window_with(&[Made { lines: 60, slow: Duration::from_millis(10), ..QUICK }, Made { left: 500, ..QUICK }]);
-        let mut turn = next(&mut looker, &w, SOON, false);
-        assert!(turn.0[0] > 0 && turn.0[1] == 0 && turn.1, "{turn:?}");
-        let mut before = turn.0;
-        for turns in 1.. {
-            turn = next(&mut looker, &w, SOON, false);
-            assert!(turn.0[0] >= before[0] && turn.0[1] == 5, "{before:?} {turn:?}");
-            before = turn.0;
-            if !turn.1 {
-                break;
-            }
-            assert!(turns < 60);
-        }
-        assert_eq!((before, strikes(&looker)), (vec![30, 5], 0));
-    }
-
-    #[test]
-    fn only_a_program_that_does_not_answer_in_time_is_left_alone() {
-        let (docs, mut looker, w) = window_with(&[QUICK, Made { left: 500, ..QUICK }]);
-        let asked = || (docs[0].borrow().asked, docs[1].borrow().asked);
-        assert_eq!(next(&mut looker, &w, SOON, false), (vec![5, 5], false));
-        // A document that is gone has no places. It is asked again with the others.
-        docs[0].borrow_mut().gone = true;
-        assert_eq!((next(&mut looker, &w, LATER, false), strikes(&looker), asked()), ((vec![0, 5], false), 0, (10, 20)));
-        docs[0].borrow_mut().gone = false;
-        assert_eq!((next(&mut looker, &w, LATER, false), strikes(&looker), asked()), ((vec![5, 5], false), 0, (20, 30)));
-        // No answer for its fourth line: the other isn't even asked.
-        docs[0].borrow_mut().fails = Some((3, UIA_E_TIMEOUT));
-        assert_eq!((next(&mut looker, &w, LATER, false), strikes(&looker), asked()), ((vec![0, 0], false), 1, (24, 30)));
-        next(&mut looker, &w, LATER, true);
-        assert_eq!(asked(), (24, 30));
-    }
-
-    /// One screen with this window on it, and a taskbar here.
-    fn screen_with(w: &AppWindow, bar: Rect) -> Snapshot {
-        use crate::system::{Edge, Monitor, Taskbar};
-        let bounds = Rect::new(0, 0, 1920, 1080);
-        Snapshot {
-            monitors: vec![Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] }],
-            taskbars: vec![Taskbar { id: 9, monitor: "one".into(), bounds: bar, edge: Edge::Bottom, auto_hide: true, z: 1, slide: None }],
-            windows: vec![w.clone()],
-            ..Snapshot::default()
-        }
-    }
-
-    #[test]
-    fn a_page_goes_with_its_window_before_it_is_read_again() {
-        let (_, mut looker, w) = window_with(&[]);
-        let seen = looker.seen.get_mut(&w.id).unwrap();
-        seen.web = Some(Web::Chromium);
-        seen.page = Some(Page { at: w.bounds, read: Some(Instant::now()), spots: Some(vec![spot("a", 200, "a")]), ..Page::default() });
-        let w = AppWindow { bounds: shift(&w.bounds, 300, 20), ..w };
-        unsafe { looker.window(&w, true, Nudge::default(), Instant::now(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
-        let page = looker.seen[&w.id].page.as_ref().unwrap();
-        let s = &page.spots.as_ref().unwrap()[0];
-        assert_eq!((page.at, s.x1, s.y), (w.bounds, 310, 220));
-    }
-
-    #[test]
-    fn a_pass_leaves_a_covered_desktop_and_a_search_box_that_is_not_due_as_they_were() {
-        let (_, mut looker, w) = window_with(&[]);
-        let w = AppWindow { bounds: Rect::new(0, 0, 1920, 1080), ..w };
-        // (No look into the window, so nothing of this computer is asked.)
-        looker.parts = AppParts { desktop: true, taskbar: true, controls: false, edges: false, text: false };
-        let at = Rect::new(0, 1030, 1920, 1080);
-        let icon = Spot { on: On::Desktop, ..spot("icon1", 300, "explorer.exe") };
-        let search = Spot { on: On::Taskbar(9), kind: SpotKind::Bar, bar: Some(Rect::new(10, 1040, 250, 1070)), ..spot("search", 1070, "shell") };
-        (looker.desktop, looker.taskbars) = (vec![icon.clone()], vec![search.clone()]);
-        (looker.taskbars_looked, looker.taskbar_at) = (Some(Instant::now()), vec![(9, at)]);
-        let snap = screen_with(&w, at);
-        unsafe { looker.pass(&snap, &HashSet::new(), &HashSet::new(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
-        assert_eq!((&looker.desktop, looker.desktop_looked), (&vec![icon], None));
-        assert_eq!(looker.taskbars, [search]);
-        // What it hands on moves with the bar.
-        let here = placed(&looker.found(&snap), &screen_with(&w, shift(&at, 0, -10)), None, &SpotRules::default());
-        let search = here.iter().find(|s| s.id == "search").unwrap();
-        assert_eq!((search.y, search.bar), (1060, Some(Rect::new(10, 1030, 250, 1060))));
-    }
-
-    #[test]
-    fn a_covered_desktop_keeps_its_icons_until_a_scan_sees_the_deletion() {
-        use crate::system::Monitor;
-        let bounds = Rect::new(0, 0, 1000, 800);
-        let monitor = Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] };
-        let window = AppWindow { id: 1, pid: 0, owner: "app.exe".into(), class: String::new(), bounds, z: 1, in_parts: None };
-        let mut snap = Snapshot { monitors: vec![monitor], windows: vec![window], ..Snapshot::default() };
-        let icon = Spot { on: On::Desktop, ..spot("icon1", 300, "explorer.exe") };
-        let mut desktop = vec![icon.clone()];
-        assert_eq!(refresh_desktop(&mut desktop, &snap, || unreachable!()), None);
-        assert_eq!(desktop, [icon.clone()]);
-        snap.windows.clear();
-        assert_eq!(refresh_desktop(&mut desktop, &snap, || Some(vec![icon.clone()])), Some(true));
-        assert_eq!(desktop, [icon]);
-        assert_eq!(refresh_desktop(&mut desktop, &snap, || Some(Vec::new())), Some(true));
-        assert!(desktop.is_empty());
-    }
-
-    #[test]
-    fn cached_search_moves_with_the_bar_and_goes_when_resized_or_hidden() {
-        use crate::system::{Edge, Monitor, Taskbar};
-        let bounds = Rect::new(0, 0, 1000, 800);
-        let screen = Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] };
-        let at = Rect::new(0, 750, 1000, 800);
-        let search = Spot { on: On::Taskbar(9), kind: SpotKind::Bar, bar: Some(Rect::new(10, 760, 250, 790)), ..spot("search", 790, "shell") };
-        let found = Found { taskbars: vec![search], taskbar_at: vec![(9, at)], ..Found::default() };
-        let now = |bounds| {
-            let t = Taskbar { id: 9, monitor: screen.id.clone(), bounds, edge: Edge::Bottom, auto_hide: true, z: 1, slide: None };
-            let snap = Snapshot { monitors: vec![screen.clone()], taskbars: vec![t], ..Snapshot::default() };
-            placed(&found, &snap, None, &SpotRules::default())
-        };
-        let here = now(Rect::new(20, 740, 1020, 790));
-        assert_eq!((here[0].x1, here[0].y, here[0].bar), (30, 780, Some(Rect::new(30, 750, 270, 780))));
-        assert!(now(Rect::new(0, 798, 1000, 848)).is_empty());
-        assert!(now(Rect::new(0, 750, 900, 800)).is_empty());
     }
 
     #[test]

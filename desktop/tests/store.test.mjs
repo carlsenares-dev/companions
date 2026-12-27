@@ -210,10 +210,10 @@ test('what another window saves takes the place of what was refused here: then n
 test('a choice that was refused and taken back is what the app has, also when it has it in other words or not at all: nothing is unsaved', async () => {
   for (const before of [undefined, '{"skin":"grey"}', '{"skin":"grey","plays":{}}']) {
     const sent = [], page = createStore({ values: before ? { [FOX]: before } : {}, report() {}, send: async (key, value) => { sent.push(value); throw new Error('refused'); } });
-    // The runtime knows how it would write these settings now.
+    // (A runtime writes all of a companion's settings, and tells what it wears only when that is another skin.)
     let skin = 'grey', heard;
     const choose = to => { skin = to; page.set(FOX, JSON.stringify({ skin, plays: {} })); };
-    page.bind({ getOptions: () => ({}), getCompanions: () => ['fox', 'cat'], isReady: id => id === 'fox', companionText: () => JSON.stringify({ skin, plays: {} }), on(what, fn) { heard = fn; } });
+    page.bind({ getOptions: () => ({}), getCompanions: () => ['fox', 'cat'], isReady: id => id === 'fox', getCompanion: () => ({ skin, plays: {}, worn: { skin: 'original' } }), on(what, fn) { heard = fn; } });
     choose('red');
     assert.deepEqual([page.underWay(), page.refused()], [[FOX], []], 'on its way');
     assert.deepEqual(await page.storage.unsaved(), [FOX], 'whoever chose it hears that it was refused');
@@ -246,7 +246,7 @@ test("the weather's settings go to the app one after the other, the kind last", 
   await settle();
   assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
   s.set('weather', 'off');
-  s.set('weather', 'snow'); s.set('weather.overFull', 'true'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
+  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
   let gone = false;
   s.allSent().then(() => { gone = true; });
   assert.deepEqual(await next(), [['weather.started', '2']]);
@@ -255,7 +255,6 @@ test("the weather's settings go to the app one after the other, the kind last", 
   assert.deepEqual(await next(), [['weather.piles', 'fast']]);
   assert.deepEqual(await next(), [['weather.balls', 'false']]);
   assert.deepEqual(await next(), [['weather.bottom', 'true']]);
-  assert.deepEqual(await next(), [['weather.overFull', 'true']]);
   assert.deepEqual(await next(), [['weather', 'snow']]);
   assert.equal(gone, false);
   await next();
@@ -287,20 +286,18 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
-  s.apply('weather.overFull', 'true');
   s.apply('weather.started', '1234:2345');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
-    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);
@@ -308,11 +305,12 @@ test('weather from another page reaches the runtime as stored, always with its t
 
 test('what another page switched for everyone reaches the runtime whole, and is never sent back', async () => {
   const { s, sent } = store(), told = [];
-  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readEvents: text => told.push(text) });
+  // (The runtime saves what it is given, as in runtime/index.js.)
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('events', JSON.stringify(next.events)); } });
   s.apply('events', '{"parties":false,"evil":true}');
   s.apply('events', '{"parties":false,"evil":true}');
   s.apply('events', '{}');
-  assert.deepEqual(told, ['{"parties":false,"evil":true}', '{}']);
+  assert.deepEqual(told, [{ events: { parties: false, evil: true } }, { events: {} }]);
   await settle();
   assert.deepEqual(sent, []);
 });
@@ -502,16 +500,16 @@ test("a language or a companion's Still chosen in the settings window reaches th
     getOptions: () => ({ size: 3, alive: true }),
     getCompanions: () => ['clawd'],
     isReady: () => true,
-    companionText: () => '{}',
+    getCompanion: () => ({}),
     setOptions: next => options.push(next),
-    readCompanion: (id, text) => companions.push([id, text]),
+    setCompanion: (id, settings) => companions.push([id, settings]),
     on: () => () => {},
   };
   s.bind(runtime);
   s.apply('language', 'de');
   s.apply('companion.clawd', JSON.stringify({ activity: 'still' }));
   assert.deepEqual(options, [{ language: 'de' }]);
-  assert.deepEqual(companions, [['clawd', '{"activity":"still"}']]);
+  assert.deepEqual(companions, [['clawd', { activity: 'still' }]]);
   assert.equal(s.get('language'), 'de');
   await settle();
   assert.deepEqual(sent, [], 'what another page changed is never sent back');

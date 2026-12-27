@@ -11,7 +11,7 @@
 // NODE and PAGE are all that is read of a page's nodes and of its document this way. A node's children are walked with
 // firstChild and nextSibling, the way up with parentNode, parentElement or up() and, out of a shadow tree, host(): the DOM's own
 // have no circles, so such a walk ends.
-const NODE = ['nodeType', 'nodeName', 'nodeValue', 'textContent', 'parentNode', 'parentElement', 'children', 'firstChild', 'nextSibling', 'isConnected', 'contains', 'getRootNode',
+const NODE = ['nodeType', 'nodeName', 'nodeValue', 'textContent', 'parentNode', 'parentElement', 'firstChild', 'nextSibling', 'isConnected', 'contains', 'getRootNode',
   'localName', 'namespaceURI', 'prefix', 'attributes', 'getAttribute', 'hasAttribute', 'matches', 'closest', 'shadowRoot', 'assignedSlot', 'isContentEditable',
   'getBoundingClientRect', 'getClientRects', 'clientLeft', 'clientTop', 'clientWidth', 'clientHeight', 'scrollHeight'];
 const PAGE = ['body', 'documentElement'];

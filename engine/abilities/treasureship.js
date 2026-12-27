@@ -99,7 +99,6 @@ export default {
       me.jump = (SOFT + 0.35 * Math.sin(now / 900)) * me.s;
       if (nap.dream) nap.dream.k = clamp((now - nap.at) / 1100, 0, 1);
     },
-    cutShort(me) { naps.delete(me); },
     async wakeUp(g) {
       const me = g.me, p = me.pose, s = me.s, nap = naps.get(me);
       naps.delete(me);

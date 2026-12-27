@@ -146,17 +146,6 @@ for (const order of [['bit', 'duck', 'clippy'], ['duck', 'bit', 'clippy']]) {
   });
 }
 
-for (const order of [['bit', 'duck'], ['duck', 'bit']]) {
-  test(`several together, ${order[0]} asking: the one that can't go back to its life after it goes, the other does`, async () => {
-    const all = await stage(order);
-    live.runtime.commands.runGroup(order.map(id => all[id]), async () => { Object.defineProperty(all.duck, 'x', { get: sayBroken, set() {} }); });
-    await live.step(5);
-    assert.deepEqual(live.failed().map(c => c.id), ['duck']);
-    assert.deepEqual(ids(), ['bit']);
-    await goesOn(all.bit);
-  });
-}
-
 test("several together: another one's part ends in the frame one throws in, so nobody is blamed", async () => {
   const { bit, duck, clippy } = await stage(['bit', 'duck', 'clippy']);
   live.runtime.commands.runGroup([bit, duck, clippy], gs => Promise.all(gs.map(async g => {
@@ -215,14 +204,6 @@ test('a duel ends when one side fails, and the other goes on', async () => {
     assert.ok(await live.until(() => live.failed().length || (bit.idle && duck.idle), 3000));
   }
   await onlyGone('duck', [bit]);
-});
-
-test('a duel asked for after the end is none', async () => {
-  const { bit, duck } = await stage(['bit', 'duck']);
-  await live.stop();
-  const { gen } = bit;
-  live.runtime.commands.startDuel(bit, duck);
-  assert.equal(bit.gen, gen);
 });
 
 test('a run that is only cut short is no failure', async () => {

@@ -100,11 +100,12 @@ test('two companions whose animations have the same ids play each their own, als
 // person's own ones (web/parts.mjs).
 test('each page that makes a runtime has what plays them from its start, or gets it with the companion', () => {
   const pages = ['desktop/app', 'maker', 'preview', 'ui', 'web'].flatMap(makersOf);
-  assert.deepEqual(pages.sort(), ['desktop/app/overlay.js', 'desktop/app/settings.js', 'maker/scene-show.js', 'maker/stage-show.js', 'preview/main.js', 'web/embed.js']);
-  // (The website's build puts a few empty functions in place of what follows a person's own skins and animations: WITHOUT_OWN in
+  assert.deepEqual(pages.sort(), ['desktop/app/overlay.js', 'desktop/app/settings.js', 'maker/scene-show.js', 'maker/stage-show.js', 'preview/main.js', 'preview/picker.js', 'web/embed.js']);
+  // (preview/picker.js is for checking the grid to choose from: small pictures of who stands still, and nobody is on screen.
+  // The website's build puts a few empty functions in place of what follows a person's own skins and animations: WITHOUT_OWN in
   // web/parts.mjs, and tools/web-build.test.mjs looks at what comes out.)
   const without = file => new Set(file === 'web/embed.js' ? ['runtime/follow-own.js'] : []);
-  assert.deepEqual(pages.filter(file => !importedBy(file, without(file)).has('engine/plays.js')), ['web/embed.js']);
+  assert.deepEqual(pages.filter(file => !importedBy(file, without(file)).has('engine/plays.js')), ['preview/picker.js', 'web/embed.js']);
 });
 
 test('another drawing or none in the middle of one: the new design is there at once, without the old picture', async () => {

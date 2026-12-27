@@ -2,27 +2,24 @@
 //! ranges: the visible character range, the line numbers of its first and last character, each
 //! line's range and where it is drawn (`AXBoundsForRange`). Pixel exact, no text read.
 //!
-//! The trap: a line's range includes its newline, and the bounds of a newline can span the view
-//! (550 points for a 53-point line), so a line that reaches both sides is asked again
+//! The trap: a line's range includes its newline, and the bounds of a newline reach the text's
+//! right side (550 points for a 53-point line), so a line that reaches that side is asked again
 //! without its last character (`ink`); a line that is only a newline is blank. Terminals (Warp,
 //! Terminal) give no line geometry or rows as wide as the window: never read.
 //!
 //! A cheap look comes first (`glance`, two calls): the visible range and where its first
-//! character is. While neither changed and the app said nothing, the lines are as they were. What
-//! a turn has no time for is read in the next one (`system/lines.rs`), after another glance.
-
-use std::time::Instant;
+//! character is. While neither changed and the app said nothing, the lines are as they were.
 
 use objc2_application_services::AXError;
 use objc2_core_foundation::CFRange;
 
-use super::super::super::{lines::Lines, Rect};
+use super::super::super::Rect;
 use super::ax::{self, Element, Name};
 
-/// Lines read of a view, from the top of what shows.
-const MAX_LINES: isize = 60;
-/// A line whose bounds reach this close to both sides of the view may end in a newline.
-const NEAR_EDGE: i32 = 8;
+/// Lines read per look, from the top of what shows.
+pub(super) const MAX_LINES: isize = 60;
+/// A line whose bounds reach this close to the text's right side may end in a newline.
+const NEAR_RIGHT: i32 = 8;
 
 /// Terminals: their text has no line geometry (Warp) or rows as wide as the window.
 pub(super) fn terminal(bundle: &str) -> bool {
@@ -45,7 +42,7 @@ pub(super) fn terminal(bundle: &str) -> bool {
 pub(super) enum Ink {
     /// Where its text is drawn.
     Line(Rect),
-    /// It spans the view: ask again without its last character (its newline).
+    /// It reaches the right side: ask again without its last character (its newline).
     Trim,
     /// Only a newline.
     Blank,
@@ -56,7 +53,7 @@ pub(super) fn ink(full: Rect, len: isize, area: &Rect) -> Ink {
     if full.width() <= 0 || full.height() <= 0 {
         return Ink::Blank;
     }
-    if full.left > area.left + NEAR_EDGE || full.right < area.right - NEAR_EDGE {
+    if full.right < area.right - NEAR_RIGHT {
         return Ink::Line(full);
     }
     if len <= 1 {
@@ -69,116 +66,56 @@ pub(super) fn ink(full: Rect, len: isize, area: &Rect) -> Ink {
 /// The visible range and where its first character is drawn, relative to the window's
 /// top-left (so a window moving changes nothing).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Glance {
+pub(super) struct Glance {
     location: isize,
     length: isize,
     first: Option<Rect>,
 }
 
-impl Glance {
-    /// Whether the text shows from the same place on (typing in the first line makes its first character wider at most).
-    fn begins_as(&self, other: &Glance) -> bool {
-        let corner = |g: &Glance| (g.location, g.first.map(|r| (r.left, r.top)));
-        corner(self) == corner(other)
-    }
-}
-
-fn glance(doc: &Element, window: &Rect) -> Result<Glance, AXError> {
+pub(super) fn glance(doc: &Element, window: &Rect) -> Result<Glance, AXError> {
     let v = ax::attr(doc, Name::VisibleCharacterRange)?;
     let vis = ax::range(&v).ok_or(AXError::NoValue)?;
     let first = match ax::range_value(vis.location, 1) {
-        Some(r) if vis.length > 0 => match ax::param(doc, Name::BoundsForRange, &r) {
-            Err(e) if ax::timed_out(e) => return Err(e),
-            result => result.ok().and_then(|b| ax::bounds(&b)),
-        },
+        Some(r) if vis.length > 0 => ax::param(doc, Name::BoundsForRange, &r).ok().and_then(|b| ax::bounds(&b)),
         _ => None,
     };
     let first = first.map(|r| Rect::new(r.left - window.left, r.top - window.top, r.right - window.left, r.bottom - window.top));
     Ok(Glance { location: vis.location, length: vis.length, first })
 }
 
-/// What is known of a text view.
-#[derive(Default)]
-pub(super) struct Text {
-    /// The glance `lines` go by; None: they are to be read whatever it says.
-    glance: Option<Glance>,
-    /// The number of the first line that shows, in the whole text.
-    first: isize,
-    pub lines: Lines,
-}
-
-impl Text {
-    /// To be read anew, wherever its lines are now.
-    pub fn start_over(&mut self) {
-        self.glance = None;
-        self.lines.seats.clear();
-        self.lines.full_rows = false;
-    }
-
-    /// Moved with its window. (The glance is relative to that already.)
-    pub fn shift(&mut self, dx: i32, dy: i32) {
-        self.lines.shift(dx, dy);
-    }
-
-    /// One turn: a glance, then its lines from where the last turn ended, or a round from the top if something changed. `area` is the
-    /// view's whole frame. Whether anything was read. After an error nothing is certain, so the next turn begins from the top.
-    pub fn read(&mut self, doc: &Element, window: &Rect, area: &Rect, deadline: Instant) -> Result<bool, AXError> {
-        let old = self.glance.take();
-        let now = glance(doc, window)?;
-        if !old.is_some_and(|g| g.begins_as(&now)) {
-            self.lines.forget();
-        }
-        let changed = old != Some(now);
-        if self.lines.pending() {
-            self.lines.again |= changed;
-        } else if changed || self.lines.again {
-            let (first, count) = span(doc, now)?;
-            self.first = first;
-            self.lines.begin(count);
-        } else {
-            self.glance = Some(now);
-            return Ok(false);
-        }
-        let first = self.first;
-        self.lines.go_on(deadline, |k, _| line(doc, area, first + k as isize))?;
-        self.glance = Some(now);
-        Ok(true)
-    }
-}
-
-/// The number of the first line that shows, and how many do (`MAX_LINES` at most).
-fn span(doc: &Element, vis: Glance) -> Result<(isize, usize), AXError> {
+/// The rectangles of the visible lines' text, top to bottom (at most `MAX_LINES`). `area` is
+/// the text view's whole frame (its right side is where newlines reach).
+pub(super) fn lines(doc: &Element, area: &Rect) -> Result<Vec<Rect>, AXError> {
+    let v = ax::attr(doc, Name::VisibleCharacterRange)?;
+    let vis = ax::range(&v).ok_or(AXError::NoValue)?;
     if vis.length <= 0 {
-        return Ok((0, 0));
+        return Ok(Vec::new());
     }
     let line_of = |index: isize| -> Result<isize, AXError> {
         let n = ax::param(doc, Name::LineForIndex, &ax::number(index))?;
         ax::integer(&n).ok_or(AXError::NoValue)
     };
     let first = line_of(vis.location)?;
-    let last = line_of(vis.location + vis.length - 1)?;
-    Ok((first, (last - first + 1).clamp(0, MAX_LINES) as usize))
+    let last = line_of(vis.location + vis.length - 1)?.min(first + MAX_LINES - 1);
+    let mut out = Vec::new();
+    for line in first..=last {
+        let Ok(r) = ax::param(doc, Name::RangeForLine, &ax::number(line)) else { continue };
+        let Some(CFRange { location, length }) = ax::range(&r) else { continue };
+        let Some(full) = bounds_of(doc, location, length)? else { continue };
+        match ink(full, length, area) {
+            Ink::Line(r) => out.push(r),
+            Ink::Trim => {
+                if let Some(r) = bounds_of(doc, location, length - 1)? {
+                    out.push(r);
+                }
+            }
+            Ink::Blank => {}
+        }
+    }
+    Ok(out)
 }
 
-/// Where the text of a line is, by its number in the whole text; nothing for a blank one, or one the app can't tell of. Only an app that
-/// doesn't answer is an error.
-fn line(doc: &Element, area: &Rect, number: isize) -> Result<Vec<Rect>, AXError> {
-    let range = match ax::param(doc, Name::RangeForLine, &ax::number(number)) {
-        Ok(r) => ax::range(&r),
-        Err(e) if ax::timed_out(e) => return Err(e),
-        Err(_) => None,
-    };
-    let Some(CFRange { location, length }) = range else { return Ok(Vec::new()) };
-    let Some(full) = bounds_of(doc, location, length)? else { return Ok(Vec::new()) };
-    let text = match ink(full, length, area) {
-        Ink::Line(r) => Some(r),
-        Ink::Trim => bounds_of(doc, location, length - 1)?,
-        Ink::Blank => None,
-    };
-    Ok(text.into_iter().collect())
-}
-
-/// Where a range is drawn; only an app that doesn't answer is an error.
+/// Where a range is drawn; an app that stops answering ends the read.
 fn bounds_of(doc: &Element, location: isize, length: isize) -> Result<Option<Rect>, AXError> {
     let Some(range) = ax::range_value(location, length) else { return Ok(None) };
     match ax::param(doc, Name::BoundsForRange, &range) {
@@ -204,15 +141,6 @@ mod tests {
         assert_eq!(ink(Rect::new(192, 316, 192, 332), 1, &area), Ink::Blank);
         // A wrapped line ends in a space, short of the side: as it is.
         assert_eq!(ink(Rect::new(192, 332, 700, 348), 80, &area), Ink::Line(Rect::new(192, 332, 700, 348)));
-    }
-
-    #[test]
-    fn short_right_aligned_ink_stays_whole() {
-        let area = Rect::new(100, 100, 800, 600);
-        for line in [Rect::new(100, 200, 120, 220), Rect::new(780, 200, 800, 220)] {
-            assert_eq!(ink(line, 1, &area), Ink::Line(line));
-        }
-        assert_eq!(ink(Rect::new(100, 200, 800, 220), 1, &area), Ink::Blank);
     }
 
     #[test]

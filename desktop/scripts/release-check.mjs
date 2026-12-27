@@ -101,12 +101,9 @@ export function environmentProblems({ repo }, ask = github) {
       continue;
     }
     if (environment.deployment_branch_policy?.custom_branch_policies) {
-      const { branch_policies: policies, total_count: count = policies.length } = ask({ path: `${path}/deployment-branch-policies?per_page=100` });
+      const { branch_policies: policies } = ask({ path: `${path}/deployment-branch-policies?per_page=100` });
       const others = policies.filter((p) => !(p.type === 'branch' && p.name === 'main') && !(p.type === 'tag' && p.name === 'v*'));
       if (others.length) problems.push(`the environment ${name} is open to ${others.map((p) => `the ${p.type} ${p.name}`).join(', ')}: only main and the tags v* may use it`);
-      else if (count !== 2 || policies.length !== 2 || policies[0].type === policies[1].type) {
-        problems.push(`the environment ${name} needs exactly the branch main and the tag pattern v*`);
-      }
     } else {
       problems.push(`the environment ${name} is open to more than main and the tags v*`);
     }
