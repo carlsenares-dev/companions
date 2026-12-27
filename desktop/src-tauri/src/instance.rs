@@ -26,7 +26,7 @@ impl Instance {
             Ok(None) => {}
             Err(e) => {
                 log(json!({ "kind": "instance", "problem": "the settings folder can't be locked", "error": e.to_string() }));
-                return None;
+                return Some(Self { lock: None, request });
             }
         }
         // Leave the request even if the first app hasn't finished starting yet.
@@ -56,7 +56,7 @@ impl Instance {
     /// only a moment for the folder.
     pub fn release(&self) {
         if let Some(lock) = &self.lock {
-            let _ = lock;
+            let _ = lock.unlock();
         }
     }
 

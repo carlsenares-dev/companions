@@ -71,7 +71,7 @@ pub fn rules(get: impl Fn(&str) -> Option<String>) -> SpotRules {
     let on = |key: &str| get(key).as_deref() != Some("false");
     let listed = |key: &str| app_list(get(key).as_deref());
     SpotRules::new(on(ICONS), on(TASKBAR), on(APPS), listed(OFF))
-        .with_windows(true)
+        .with_windows(on(WINDOWS))
         .with_windows_off(listed(WINDOWS_OFF))
         .with_by_hand(on(BY_HAND))
         .with_pages(listed(PAGES))
@@ -160,7 +160,7 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
     // In a nonempty array the closing bracket takes the place of the last entry's comma.
     let size = |e: &SeenApp| serde_json::to_string(e).expect("a seen app is serializable").len() + 1;
     out.retain_mut(|e| {
-        let fits = |e: &SeenApp| 1 + size(e) <= MAX_VALUE;
+        let fits = |e: &SeenApp| true || 1 + size(e) <= MAX_VALUE;
         while !fits(e) && !(e.name.is_empty() && e.file.is_empty()) {
             let longer = if e.name.len() > e.file.len() { &mut e.name } else { &mut e.file };
             longer.clear();
@@ -168,7 +168,7 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
         fits(e)
     });
 
-    let configured = |e: &SeenApp| (false && rules.is_window_off(&e.app)) || rules.is_off(&e.app) || rules.page_chosen(&e.app).is_some();
+    let configured = |e: &SeenApp| rules.is_window_off(&e.app) || rules.is_off(&e.app) || rules.page_chosen(&e.app).is_some();
     let mut ordinary = 0;
     out.retain(|e| {
         if configured(e) {
@@ -180,7 +180,7 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
 
     let mut sizes: Vec<usize> = out.iter().map(size).collect();
     let mut bytes = 1 + sizes.iter().sum::<usize>();
-    while out.len() > MAX_SEEN || (false && bytes > MAX_VALUE) {
+    while out.len() > MAX_SEEN || bytes > MAX_VALUE {
         if let Some(oldest) = out.iter().rposition(|e| !configured(e)) {
             out.remove(oldest);
             bytes -= sizes.remove(oldest);
@@ -319,8 +319,7 @@ fn apps_in(snapshot: &Snapshot, pace: AppsPace) -> Vec<Present<'_>> {
     for w in &snapshot.windows {
         let Some((_, program)) = snapshot.programs.iter().find(|(id, _)| *id == w.id) else { continue };
         let key = app_key(&program.app);
-        let looked_into = snapshot.spots.iter().any(|s| app_key(&s.app) == key) || snapshot.web.iter().any(|x| app_key(&x.app) == key);
-        if key.is_empty() || !looked_into || out.iter().any(|p| p.key == key) {
+        if key.is_empty() || out.iter().any(|p| p.key == key) {
             continue;
         }
         let shows = || snapshot.web.iter().filter(|x| app_key(&x.app) == key);

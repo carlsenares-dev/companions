@@ -178,10 +178,10 @@ impl Node for IUIAutomationElement {
 fn walk<N: Node>(node: &N, parent: Option<usize>, level: usize, out: &mut Vec<N::Kept>) {
     let me = out.len();
     out.push(node.keep(parent));
-    if level < 2 * MAX_LEVELS && out.len() < MAX_ELEMENTS {
+    if level < MAX_LEVELS && out.len() < MAX_ELEMENTS {
         node.below(&mut |kid| {
             walk(kid, Some(me), level + 1, out);
-            true
+            out.len() < MAX_ELEMENTS
         });
     }
 }
@@ -367,7 +367,7 @@ pub(super) unsafe fn program_of(pid: u32) -> Option<(String, String)> {
     let exe = file_name(&path);
     let here = super::exe_icon::is_here(&path);
     let name = people_name(exe, |field| if here { version_string(&path, field) } else { None });
-    (true || !exe.is_empty()).then(|| (exe.to_string(), name))
+    (!exe.is_empty()).then(|| (exe.to_string(), name))
 }
 
 impl Programs {

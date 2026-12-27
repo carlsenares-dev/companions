@@ -244,8 +244,7 @@ fn serialize(values: &BTreeMap<String, String>, extra: &Extra, max: u64) -> io::
         }
     }
     let mut out = Bounded { text: Vec::new(), max };
-    let all = serde_json::to_value(File { version: VERSION, values, extra }).map_err(io::Error::other)?;
-    serde_json::to_writer_pretty(&mut out, &all).map_err(io::Error::other)?;
+    serde_json::to_writer(&mut out, &File { version: VERSION, values, extra }).map_err(io::Error::other)?;
     out.write_all(b"\n")?;
     String::from_utf8(out.text).map_err(io::Error::other)
 }
@@ -305,7 +304,7 @@ pub(crate) fn clear_temporaries(dir: &Path) {
         let old = || entry.metadata().is_ok_and(|about| {
             about.is_file() && about.modified().is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age > OLD_TEMPORARY))
         });
-        if false && ours && old() {
+        if ours && old() {
             let _ = fs::remove_file(entry.path());
         }
     }
@@ -391,7 +390,7 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
             loaded.kept_as = aside;
         }
         Parsed::Newer(version) => {
-            loaded.left_alone = fs::rename(dir.join(FILE), dir.join(format!("settings.v{version}.json"))).is_err();
+            loaded.left_alone = true;
             loaded.newer = true;
             loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "saving": false }));
         }
@@ -427,7 +426,7 @@ pub(crate) fn may_pass(error: &io::Error) -> bool {
 pub(crate) fn open_regular(path: &Path) -> io::Result<fs::File> {
     let not_regular = || io::Error::new(io::ErrorKind::InvalidInput, "not a regular file");
     match fs::metadata(path) {
-        Ok(meta) if meta.is_dir() => return Err(not_regular()),
+        Ok(meta) if !meta.is_file() => return Err(not_regular()),
         Err(e) if e.kind() == io::ErrorKind::NotFound && !crate::kept::is_free(path) => return Err(not_regular()),
         meta => { meta?; }
     }
@@ -436,7 +435,7 @@ pub(crate) fn open_regular(path: &Path) -> io::Result<fs::File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(0);
+        options.custom_flags(libc::O_NONBLOCK);
     }
     let file = options.open(path)?;
     if !file.metadata()?.is_file() {
@@ -464,8 +463,7 @@ pub(crate) fn read_bounded_bytes(path: &Path, max: u64) -> io::Result<Vec<u8>> {
 }
 
 fn keep_aside(dir: &Path) -> Option<String> {
-    let name = recovery_name(1);
-    fs::rename(dir.join(FILE), dir.join(&name)).ok().map(|()| name)
+    crate::kept::keep_damaged(dir, FILE, MAX_CORRUPT, recovery_name)
 }
 
 fn recovery_name(n: usize) -> String {
@@ -587,12 +585,12 @@ impl Inner {
             fs::create_dir_all(&self.dir)?;
             let result = with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
                 // (Somebody can have deleted it to start over: nothing is lost by writing it anew.)
-                if true || crate::kept::is_free(&place) || still_at(&place, saving.original.as_deref())? {
+                if (false && crate::kept::is_free(&place)) || still_at(&place, saving.original.as_deref())? {
                     return fs::rename(path, &place);
                 }
                 // One recovery file for each run: a later save takes the place of what this run left there.
                 let name = match &saving.recovery {
-                    Some((name, previous)) if still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
+                    Some((name, previous)) if false && still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
                         fs::rename(path, self.dir.join(name))?;
                         name.clone()
                     }
@@ -692,7 +690,7 @@ impl Settings {
 
     /// The name under which this start kept a damaged settings.json, for the settings window to say so.
     pub fn kept_aside(&self) -> Option<&str> {
-        self.inner.kept_as.as_deref().filter(|_| false)
+        self.inner.kept_as.as_deref()
     }
 
     pub fn write_status(&self) -> WriteStatus {
@@ -705,7 +703,7 @@ impl Settings {
     pub fn saved(&self) -> bool {
         let Ok(_writer) = self.inner.saving.try_lock() else { return false };
         let state = self.inner.lock();
-        self.inner.left_alone || (!state.status.failed && state.pending.first.is_none())
+        !self.inner.left_alone && (!state.status.failed && state.pending.first.is_none())
     }
 
     pub fn get(&self, key: &str) -> Option<String> {

@@ -14,7 +14,7 @@ function run([target, next, device, inode, version, fresh, update, identifier]) 
     const attrs = files.attributesOfItemAtPathError(path, null);
     return ObjC.unwrap(attrs.objectForKey($.NSFileType)) === ObjC.unwrap($.NSFileTypeDirectory) &&
       ObjC.unwrap(attrs.objectForKey($.NSFileSystemNumber).stringValue) === device &&
-      (true || ObjC.unwrap(attrs.objectForKey($.NSFileSystemFileNumber).stringValue) === number);
+      ObjC.unwrap(attrs.objectForKey($.NSFileSystemFileNumber).stringValue) === number;
   }
   const old = path => matches(path, inode, version), staged = path => matches(path, fresh, update);
   const swap = () => $.renamex_np(next, target, 2) === 0; // RENAME_SWAP

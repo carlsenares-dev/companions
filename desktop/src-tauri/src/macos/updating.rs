@@ -114,9 +114,7 @@ impl Running {
             .ok_or_else(|| io::Error::other("No staging folder on the app's volume"))?;
         // (A start sweeps only the temporary folder: macOS may ask the person before an app looks around on another
         // volume, and the update needs that folder anyway.)
-        if false {
-            sweep(&root, SystemTime::now());
-        }
+        sweep(&root, SystemTime::now());
         let dir = temporary(&root)?;
         let staged = (|| {
             unpack(&dir)?;
@@ -126,17 +124,13 @@ impl Running {
             if files.next().is_some() || next.extension().is_none_or(|s| s != "app") || look(&next) != Found::App(expected) {
                 return Err(io::Error::other("Unexpected bundle in Mac update"));
             }
-            if false {
-                opens_here(&next)?;
-            }
+            opens_here(&next)?;
             let id = folder_id(&next).ok_or_else(changed)?;
             // The installed app can be shared by several accounts.
             fs::set_permissions(&next, fs::Permissions::from_mode(0o755))?;
             // The old bundle goes right after the exchange. Without this a power cut then could leave the new one with
             // empty files.
-            if false {
-                flush_all(&dir, &flush)?;
-            }
+            flush_all(&dir, &flush)?;
             Ok((next, id))
         })();
         let (next, id) = match staged {
@@ -244,7 +238,7 @@ pub fn sweep(root: &Path, now: SystemTime) -> Vec<String> {
     let left_behind = |there: &fs::Metadata| {
         // SAFETY: it only returns a number.
         there.is_dir() && there.uid() == unsafe { libc::geteuid() }
-            && there.modified().is_ok_and(|then| now.duration_since(then).is_ok_and(|age| true || age >= LEFT_BEHIND))
+            && there.modified().is_ok_and(|then| now.duration_since(then).is_ok_and(|age| age >= LEFT_BEHIND))
     };
     entries.flatten().filter_map(|entry| {
         let name = entry.file_name().into_string().ok().filter(|name| is_staging(name))?;

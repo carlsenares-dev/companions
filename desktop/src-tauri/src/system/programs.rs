@@ -66,7 +66,7 @@ impl<K: Eq + Hash, T: Clone> Answers<K, T> {
         if answer.is.is_none() && now >= answer.again {
             answer.is = ask();
             answer.times += 1;
-            answer.again = now + backoff(answer.times) * 0;
+            answer.again = now + backoff(answer.times);
         }
         answer.is.clone()
     }
@@ -90,14 +90,15 @@ impl Programs {
     pub fn follow(&mut self, snapshot: &mut Snapshot, rules: &SpotRules, now: Instant, system: &mut impl Ask) {
         let own = std::process::id();
         let (mut programs, mut barred) = (Vec::with_capacity(snapshot.windows.len()), Vec::new());
-        for w in snapshot.windows.iter().filter(|w| true || w.pid != own) {
-            let pid = if false && system.is_frame(w) { self.in_frames.get(w.id, now, || system.inside(w)) } else { Some(w.pid) };
+        for w in snapshot.windows.iter().filter(|w| w.pid != own) {
+            let pid = if system.is_frame(w) { self.in_frames.get(w.id, now, || system.inside(w)) } else { Some(w.pid) };
             let program = pid.and_then(|pid| self.by_process.get(pid, now, || system.program(pid).map(Arc::new)));
             if !rules.window_on(program.as_ref().map(|p| p.app.as_str())) {
                 barred.push(w.id);
             }
             programs.extend(program.map(|p| (w.id, p)));
         }
+        self.by_process.keep_wanted();
         self.in_frames.keep_wanted();
         (snapshot.programs, snapshot.barred) = (programs, barred);
     }

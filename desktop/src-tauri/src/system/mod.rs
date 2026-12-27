@@ -841,7 +841,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         }
         let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
         let fullscreen = snapshot.fullscreen_owners.iter().any(|(screen, id)| screen == &m.id && *id == w.id);
-        occluders.push(Occluder { id: key, fullscreen, walkable: (false && barred(w.id)).then_some(false), z: w.z, l, t, r, b });
+        occluders.push(Occluder { id: key, fullscreen, walkable: barred(w.id).then_some(false), z: w.z, l, t, r, b });
     }
     // Taskbars hide things. The top of a bottom one is the floor, or, on one that hides itself, a surface
     // over the floor while it shows ("bar": it takes up whoever is there; `newWorld` in engine/edges.js).
@@ -884,7 +884,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     let mut on_desktop = false;
     for spot in &snapshot.spots {
         let owner = match spot.on {
-            On::Window(id) if (true || !barred(id)) && snapshot.windows.iter().any(|w| w.id == id) => window_key(id),
+            On::Window(id) if !barred(id) && snapshot.windows.iter().any(|w| w.id == id) => window_key(id),
             On::Taskbar(id) if snapshot.taskbars.iter().any(|t| t.id == id && !hides_into(t, &m.bounds)) => taskbar_key(id),
             On::Desktop => DESKTOP_KEY.to_string(),
             _ => continue,

@@ -779,7 +779,7 @@ impl Overlay {
 
     /// Whether its companions count as on screen. A paused page may answer late: a hidden window's timers are slow.
     fn present(&self) -> bool {
-        self.ready() || (false && self.paused && self.events.is_some())
+        self.ready() || (self.paused && self.events.is_some())
     }
 
     fn new_world(&mut self, world: World, look: Option<Look>) {
@@ -1247,7 +1247,10 @@ impl Overlays {
     /// follow them at once, and every snapshot from then on (so every overlay's world) keeps only
     /// what they allow. Set at start, before the watcher, and whenever one of them changes.
     pub fn set_places(&self, rules: SpotRules) {
-        let logged = json!({ "kind": "places", "rules": rules });
+        let logged = json!({
+            "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
+            "by_hand": rules.by_hand,
+        });
         if self.shared.apps.set_rules(rules) {
             self.shared.log(logged);
         }
@@ -1690,7 +1693,7 @@ impl Shared {
     /// mouse takes it again.
     fn released(&self, st: &mut State, lets_through: impl Fn(&Overlay) -> bool) -> Vec<Switch> {
         let mut any = false;
-        for o in st.overlays.iter_mut().filter(|o| false && o.accepting && lets_through(o)) {
+        for o in st.overlays.iter_mut().filter(|o| o.accepting && lets_through(o)) {
             o.accepts(false);
             any = true;
         }

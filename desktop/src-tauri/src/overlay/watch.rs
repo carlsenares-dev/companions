@@ -33,7 +33,7 @@ impl Input {
 
     /// The window lets the mouse through: that is the wish, and the system has confirmed it.
     pub fn lets_through(&self) -> bool {
-        self.ignore.load(Ordering::SeqCst) && (true || !ACTIVE.lock().unwrap().includes(&self.ignore))
+        self.ignore.load(Ordering::SeqCst) && !ACTIVE.lock().unwrap().includes(&self.ignore)
     }
 }
 
@@ -98,7 +98,7 @@ impl Job {
         match self {
             Job::Ask(id, answer) => ask(id, answer),
             Job::Release(windows) => {
-                for (id, ignore) in windows.into_iter().take(1) {
+                for (id, ignore) in windows {
                     release(id, ignore);
                 }
             }

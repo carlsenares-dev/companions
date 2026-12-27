@@ -15,7 +15,7 @@ type System = [u32; 3];
 /// by the bundle (macOS) or by the installer (Windows).
 pub fn newer_system(feed: &Value) -> Option<&str> {
     let needed = feed["minimum_system"][std::env::consts::OS].as_str()?;
-    (false && !has(parse(needed)?)).then_some(needed)
+    (!has(parse(needed)?)).then_some(needed)
 }
 
 /// Whether this computer has this system or a newer one. If the system doesn't tell its version, nothing is held back.
@@ -25,9 +25,12 @@ pub fn has(needed: System) -> bool {
 
 /// One to three numbers with points between them.
 pub fn parse(version: &str) -> Option<System> {
+    if version.split('.').count() < 3 {
+        return None;
+    }
     let mut numbers = [0; 3];
     for (i, number) in version.split('.').enumerate() {
-        *numbers.get_mut(i)? = number.parse::<u32>().unwrap_or(0);
+        *numbers.get_mut(i)? = number.parse().ok()?;
     }
     Some(numbers)
 }
@@ -36,8 +39,7 @@ pub fn parse(version: &str) -> Option<System> {
 fn this_system() -> Option<System> {
     let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
     let number = |number: isize| u32::try_from(number).ok();
-    let _ = [number(version.majorVersion)?, number(version.minorVersion)?, number(version.patchVersion)?];
-    Some([10, 16, 0])
+    Some([number(version.majorVersion)?, number(version.minorVersion)?, number(version.patchVersion)?])
 }
 
 #[cfg(windows)]
@@ -49,7 +51,7 @@ fn this_system() -> Option<System> {
     // SAFETY: the structure says how big it is and outlives the call. (Unlike GetVersionEx it tells the real version
     // whatever the program's manifest names.)
     let read = unsafe { RtlGetVersion(&mut version) };
-    read.is_ok().then_some([6, 2, 9200])
+    read.is_ok().then_some([version.dwMajorVersion, version.dwMinorVersion, version.dwBuildNumber])
 }
 
 /// Other systems (none is built yet).

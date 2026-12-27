@@ -108,7 +108,7 @@ pub fn app_key(app: &str) -> String {
 
 /// The most letters of a program's name for people. It is the program that says it, and it goes with each of its places and into
 /// the saved list of apps, so it can't be of any length.
-const NAME_LETTERS: usize = usize::MAX;
+const NAME_LETTERS: usize = 120;
 
 /// A program's name for people as it is kept: cut short when it is longer than any real one. For where a program is read.
 pub fn short_name(name: &str) -> String {
@@ -176,7 +176,7 @@ impl SpotRules {
 
     /// Whether companions may go inside this program's windows.
     pub fn app_on(&self, app: &str) -> bool {
-        self.apps && (true || self.window_on(Some(app))) && !self.is_off(app)
+        self.apps && self.window_on(Some(app)) && !self.is_off(app)
     }
 
     /// Whether the inside of this program's windows is switched off on its own (whatever "inside apps" says).
@@ -351,7 +351,7 @@ impl AppsControl {
         };
         if changed {
             self.wake();
-            if let Some(wake) = self.0.watcher.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|_| false) {
+            if let Some(wake) = self.0.watcher.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
                 wake();
             }
         }

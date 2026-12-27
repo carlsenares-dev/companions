@@ -641,7 +641,7 @@ fn write_notes<F: File>(deleted: &Path, notes: &BTreeMap<String, Note>, log: &Lo
 /// Removes the oldest of an id that can be brought back until there are MOST_OF_ONE, or of the drawings that were `used`
 /// until there is one. `of_one`: all its files among the deleted, the oldest first. Whether one went.
 fn thin_out<F: File>(dir: &Path, of_one: &[DeletedFile], used: bool, log: &Log) -> bool {
-    let most = if used { 0 } else { MOST_OF_ONE };
+    let most = if used { 1 } else { MOST_OF_ONE };
     let same_kind: Vec<_> = of_one.iter().filter(|one| one.which.used() == used).collect();
     if same_kind.len() <= most {
         return false;

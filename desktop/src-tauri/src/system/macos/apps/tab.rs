@@ -12,12 +12,12 @@ use super::super::super::spots::Allowance;
 use super::ax::{self, Element};
 
 /// A window is asked so many times one after the other, then once in two seconds (less often on battery).
-const CHECKS: (f64, f64) = (60.0, 5.0);
+const CHECKS: (f64, f64) = (6.0, 0.5);
 /// With another page in front the window is looked at once its title has stayed the same for so long: whoever goes through the tabs
 /// gets few looks, the last of them at the tab they stay on.
 const QUIET: Duration = Duration::from_millis(1500);
 /// It waits no longer for that: the title of some pages never rests.
-const LATEST: Duration = Duration::from_secs(4000);
+const LATEST: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 pub(super) struct Tab {
@@ -40,7 +40,7 @@ struct Behind {
 impl Tab {
     /// A look at the window found its page at the end of this way (empty: it shows none).
     pub fn found(&mut self, way: Vec<Element>) {
-        (self.way, self.behind, self.retitled) = (way, None, false);
+        (self.way, self.behind) = (way, None);
     }
 
     /// The window's title changed, or may have while nobody heard it.
@@ -88,8 +88,8 @@ impl Tab {
             return Ok(false);
         }
         self.checks.spend();
-        self.retitled = false;
         let there = leads(&self.way, held)?;
+        self.retitled = false;
         self.behind = (!there).then_some(Behind { since: now, titled: now });
         Ok(!there)
     }

@@ -303,10 +303,12 @@ impl<O: Outside> Updates<O> {
         if self.waiting().is_some() {
             return Look::Ready;
         }
-        let Some(bytes) = self.outside.download(&update, download) else { return Look::Failed };
+        // First, or a copy that can't be replaced fetches the whole update again at every look. Before an install it is
+        // asked once more.
         if !self.outside.may_replace(&offer) {
             return Look::Newest;
         }
+        let Some(bytes) = self.outside.download(&update, download) else { return Look::Failed };
         if !self.keep(Ready { offer, update, bytes, named }) {
             return Look::Failed;
         }
@@ -447,7 +449,9 @@ impl<O: Outside> Updates<O> {
             Installed::Failed if !self.installs_alone() => {
                 self.keep(ready);
             }
-            Installed::Never => {}
+            Installed::Never => {
+                self.offers().never = Some(ready.offer);
+            }
             _ => {}
         }
         installed == Installed::Done

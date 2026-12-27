@@ -219,7 +219,7 @@ impl Over {
             return last != now_is;
         }
         let alone = same_windows(last, now_is)
-            && (&last.spots, &last.web) == (&now_is.spots, &now_is.web);
+            && (&last.spots, &last.web, &last.programs, &last.barred) == (&now_is.spots, &now_is.web, &now_is.programs, &now_is.barred);
         if alone && self.told.is_some_and(|t| now < t + OVER_EVERY) {
             return false;
         }
