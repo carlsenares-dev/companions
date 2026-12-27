@@ -173,6 +173,7 @@ jobs:
       windows_attempt: ${{ matrix.system == 'windows' && steps.built.outputs.attempt || '' }}
       macos_id: ${{ matrix.system == 'macos' && steps.upload.outputs.artifact-id || '' }}
       macos_sha256: ${{ matrix.system == 'macos' && steps.built.outputs.sha256 || '' }}
+      macos_executable: ${{ matrix.system == 'macos' && steps.built.outputs.executable || '' }}
       macos_attempt: ${{ matrix.system == 'macos' && steps.built.outputs.attempt || '' }}
     env:
       # (Empty for a release.)
@@ -237,6 +238,8 @@ jobs:
     # (Apple's notary service is asked twice, and its first answer ever can take long.)
     timeout-minutes: 130
     environment: release-apple
+    env:
+      MAC_EXECUTABLE: ${{ needs.build.outputs.macos_executable }}
     permissions:
       contents: read
     outputs:
@@ -287,6 +290,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: release
+    env:
+      WINDOWS_SHA256: ${{ needs.build.outputs.windows_sha256 }}
+      MAC_SHA256: ${{ needs.mac.outputs.sha256 }}
     permissions:
       contents: write # make the draft release and upload to it
     steps:
@@ -341,6 +347,8 @@ jobs:
     if: ${{ !cancelled() && inputs.trial && needs.trial-key.result == 'success' && needs.build.result == 'success' }}
     runs-on: macos-latest
     timeout-minutes: 30
+    env:
+      MAC_EXECUTABLE: ${{ needs.build.outputs.macos_executable }}
     permissions:
       contents: read
     outputs:
@@ -393,6 +401,9 @@ jobs:
     if: ${{ !cancelled() && inputs.trial && needs.trial-key.result == 'success' && needs.build.result == 'success' && needs.trial-mac.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      WINDOWS_SHA256: ${{ needs.build.outputs.windows_sha256 }}
+      MAC_SHA256: ${{ needs.trial-mac.outputs.sha256 }}
     permissions:
       contents: read
     steps:

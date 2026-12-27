@@ -255,10 +255,11 @@ function drawnReach(me) {
   }
   return reach;
 }
+const standingPose = me => ({ ...restPose(), ...me.shapes.normal, view: 'front', face: 1, extra: me.look.extra, outfit: { body: 'none', head: 'none' } });
 function measureReach(me, design, reach) {
   const { look } = me;
   const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
-  const plain = { ...restPose(), ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
+  const plain = standingPose(me);
   for (const sit of [false, true]) for (const now of frames) {
     const pose = { ...plain, sit };
     const { px, swings = [] } = buildCompanion(design, pose, now), b = seenBox(px, look, now), shown = swings.filter(q => q.px.some(canSee(look, now)));
@@ -292,9 +293,32 @@ export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : Math.max
 // body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
 // a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
 // there may be no other.)
-export function onScreen(me, s, lo, hi) {
-  const half = reachOf(me) * s, a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
+export const onScreen = (me, s, lo, hi) => withinScreen(reachOf(me) * s, lo, hi);
+function withinScreen(half, lo, hi) {
+  const a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
   return a <= b ? [a, b] : [(a + b) / 2, (a + b) / 2];
+}
+// A place to stay also has to fit what it wears standing up (a player's antlers, for instance).
+// On a stretch too short for that, keep the old choices: first as far on screen as possible,
+// then anywhere between the margins (also for a fixed seat or a place by the pointer).
+export function restOnScreen(me, s, lo, hi, margin, anywhere = false) {
+  const half = standingReach(me) * s;
+  if (hi - lo + 2 * margin < 2 * half) return anywhere ? [lo, hi] : onScreen(me, s, lo, hi);
+  return withinScreen(half, lo, hi);
+}
+// Keep the last dressed width with the reach of this skin. Measure the complete outfit at rest,
+// even if it is only half on, without advancing the clothes' animation or using the pose of a move.
+function standingReach(me) {
+  const reach = drawnReach(me), { look } = me, { form } = me.pose;
+  const body = me.over?.key ?? me.outfit.body, head = hatOn(me, look.wear), glasses = !!look.wear?.glasses;
+  if (body === 'none' && head === 'none' && !glasses && !form) return reach.side;
+  const last = reach.worn;
+  if (last && last.body === body && last.head === head && last.form === form) return last.side;
+  const pose = { ...standingPose(me), outfit: { body, head }, glasses, form, eyeColors: look.eyes };
+  const { px } = buildCompanion(look.design || me.design, pose, 0), b = seenBox(px, look, 0);
+  const side = Math.max(reach.side, -b.c0, b.c1 + 1);
+  reach.worn = { body, head, form, side };
+  return side;
 }
 // A surface can be a seat at one end rather than a stretch to walk along (`at: 'x1'` or `'x2'`: right
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.

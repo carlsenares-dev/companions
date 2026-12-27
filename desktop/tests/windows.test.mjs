@@ -16,8 +16,11 @@ test('no window is destroyed but by take_down', () => {
 });
 
 test('no window goes sooner than take_down lets it, also when it is asked for again on its way out', () => {
-  const ways = [...readFileSync(join(source, 'take_down.rs'), 'utf8').matchAll(/\bpub(?:\([^)]*\))? fn (\w+)/g)].map(way => way[1]);
+  const teardown = readFileSync(join(source, 'take_down.rs'), 'utf8');
+  const ways = [...teardown.matchAll(/\bpub(?:\([^)]*\))? fn (\w+)/g)].map(way => way[1]);
   assert.deepEqual(ways, ['take_down']);
+  const body = teardown.match(/\npub fn take_down\(.*?\n\}/s)?.[0] ?? '';
+  assert.match(body, /if retire\([\s\S]*std::thread::sleep,[\s\S]*later\.destroy\(\)[\s\S]*return;/);
   const open = readFileSync(join(source, 'panel.rs'), 'utf8').match(/\npub fn open\(.*?\n\}/s)?.[0] ?? '';
   assert.match(open, /\.stays\(\)/);
   assert.doesNotMatch(open, /take_down::/, 'the next window opens when the old one is gone');

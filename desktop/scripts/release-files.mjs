@@ -71,6 +71,18 @@ export function parcel(name, version, product = 'Companions') {
 
 export const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
+// Only the native jobs can compare the packaged programs with their builds. Their outputs
+// travel separately from the artifacts. Check the actual bytes again at each use on Linux.
+export function checkedPackages(env = process.env) {
+  return { ...JSON.parse(env.WINDOWS_SHA256 || '{}'), ...JSON.parse(env.MAC_SHA256 || '{}') };
+}
+
+export function checkPackage(name, data, checked) {
+  if (createHash('sha256').update(data).digest('hex') !== checked[name]) {
+    throw new Error(`${name} does not match a package checked by the native build`);
+  }
+}
+
 /** Throws unless the folder holds exactly these names, each a plain file. */
 export function holdsExactly(folder, names) {
   const found = readdirSync(folder).sort();

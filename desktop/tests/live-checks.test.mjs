@@ -236,6 +236,15 @@ test('a settings window that is in front but gets no keyboard fails, when it ope
   for (const f of back.failed) assert.match(f.detail, /it is not the active app/);
 });
 
+test('Finder can come forward on Hide, but the window used last must get the keyboard on close', async () => {
+  const hidden = await inDock('Finder comes forward on Hide');
+  only(hidden.failed);
+  assert.equal(hidden.one(GOES).status, 'pass');
+  const wrong = await inDock('it gives the keyboard to Finder on close');
+  only(wrong.failed, GOES);
+  assert.match(wrong.failed[0].detail, /but Finder/);
+});
+
 test('an app that stays in the Dock when its window closed, or leaves it too early, fails', async () => {
   const stays = await inDock('it stays in the Dock');
   only(stays.failed, GOES);

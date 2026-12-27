@@ -280,7 +280,7 @@ function places() {
 }
 
 // ---------- starting with the system, and over full-screen apps ----------
-let startOn = config.startWithWindows, startBusy = false;
+let startOn = config.startWithWindows, startBlocked = config.startBlocked, startBusy = false;
 function setStart(wanted) {
   startBusy = true;
   return inOrder('startWithWindows', async () => {
@@ -288,6 +288,7 @@ function setStart(wanted) {
   });
 }
 function startRow() {
+  if (startBlocked) return h('div', { class: 'place' }, t('startUnavailable'));
   return h('div', { class: 'place' }, labeledSwitch({ on: startOn, text: t(config.dock ? 'startMac' : 'startWindows'), title: t(startOn ? 'startOn' : 'startOff'), focus: 'start',
     onToggle: wanted => { if (!startBusy) setStart(wanted); } }));
 }
@@ -337,7 +338,7 @@ function screensChanged(on) {
 const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
 const opens = store.opensFor(id => Object.hasOwn(runtime.inspect.all, id));
 const settings = menuRows({ text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
-  start: { on: () => startOn, set: setStart }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
+  start: { on: () => startOn, blocked: () => startBlocked, set: setStart }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
   version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses });
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections, everyone, opens, settings,
   openSource: () => { invoke('open_source').catch(report); },
@@ -400,7 +401,7 @@ onEvent = event => {
     else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); }
     else if (event.type === 'fineScreen') screensChanged(event.on);
     else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
-    else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
+    else if (event.type === 'startWithWindows') { startOn = event.on; startBlocked = event.blocked; panel.refresh(); }
     else if (event.type === 'show') showOne(event.id);
     else if (event.type === 'reveal') reveal(event.part);
     // Tests only (src-tauri/src/test_commands.rs): what a companion's Show me button does.

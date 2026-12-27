@@ -69,10 +69,12 @@ apps switched off, a JSON list of program names in lower case), `desktop.apps.pa
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
 companions have been in, and apps that show web content once their window was in front, `{ "app",
 "name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
-What companions stand on). A damaged file is kept as `settings.corrupt.json` (one from a
-newer version as `settings.v<N>.json`) and the app starts from the defaults. One that is there but
-can't be read, since another program holds it for example, is tried again for 0.6 s and then left
-alone: the app runs with the defaults and saves nothing until it is started again and reads the file.
+What companions stand on). A damaged file is kept as `settings.corrupt.json` and the app starts
+from the defaults. A file with a higher `version` or too large to read stays in place, even when
+opening an older copy that starts the one in Applications. The older app uses defaults and loses
+any settings changed in it on exit. The settings window warns that changes can't be saved.
+If a file is there but can't be read, for example because another program holds it, the app tries
+again for 0.6 seconds. Then it uses defaults and saves nothing until it starts again and reads the file.
 The same holds for a damaged file that can't be kept. (A file that can never be read, since its rights
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 Delete the file to start over (the first-start hint shows again).
@@ -148,9 +150,9 @@ Known limits of what is kept:
   it can be changed, and a file dropped on it then is not taken.
 - Closed twice in a row, before its page has answered, the settings window counts that as once: if something
   can't be saved then, it takes a third time to close it.
-- Only closing the settings window and Quit save what is still being typed there, and a stroke that is still held in
-  the editor (every finished one is sent after 0.8 seconds at the latest, and when the window is hidden). The end of a Windows session,
-  logging out of macOS and installing an update from the tray don't ask the page, and nothing holds them.
+- Closing the settings window, Quit and "Install update" ask the page for what is still being typed and
+  for a stroke still held in the editor. A finished stroke is sent within 0.8 seconds and when the window
+  is hidden. Ending a Windows session or logging out of macOS doesn't ask the page.
 - On a disk that stalls, a Quit that isn't held (no settings window is open, or it's the second one) loses what isn't written
   when its time is over (Closing the settings window, below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
   "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
@@ -259,8 +261,9 @@ Known limits of what is kept:
   (`QUIT_WAIT` in `panel.rs`). Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 
-  Quit in the Dock's menu is the same Quit. Logging out, the end of a Windows session and an update from the tray are never
-  held, and don't ask the page.
+  Quit in the Dock's menu is the same Quit. Logging out and the end of a Windows session don't ask the page.
+  "Install update" in the tray asks the page to close first, with the same time as at Quit. If the page
+  stays open to say what couldn't be saved, the update stays in the tray too.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
   back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on, which }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
@@ -460,14 +463,23 @@ Known limits of what is kept:
   Windows and Quit Companions. The settings window can hide everyone too (`set_hidden { on }`, which says how it is to be and
   isn't a switch), and says so when they are; the tray's item and the window always know it from each other. It isn't kept:
   after the next start everyone is there. Start with
-  Windows (`autostart.rs`) is the current user's Run key, off until switched on; the tray and the window show the real state. On macOS it is the menu
+  Windows (`autostart.rs`) uses only the current user's Run entry and Task Manager's StartupApproved
+  setting. It starts off. Only the quoted path of this executable counts, including the trailing
+  space older copies wrote. If the name is taken by another command or the value can't be read,
+  the tray and Settings say “Can’t start with Windows” and leave the entry alone. Machine-wide
+  entries are ignored even when running as administrator. On macOS it is the menu
   bar icon (Bit, colored by the system for light and dark menu bars); a click opens the menu,
   as with every menu bar icon, and the switch is Open at login: the app itself as a login item
   (System Settings > General > Login Items lists it as Companions), only from the app bundle and
   not from a copy left on the disk image (it would point at nothing once the image is ejected).
 - **One instance.** Launching the app again opens (or brings forward) the settings window of the
   one that runs, and the second process exits. On macOS opening the app again (Finder,
-  Spotlight) does the same.
+  Spotlight) does the same. Before counting a start or reading settings, the app takes an exclusive
+  system lock on `settings.lock` in that folder. The file stays, and the system releases the lock
+  when the process ends, even after a crash. If the folder can't be locked the app exits.
+  Two launches that both get past the single-instance plugin still have only one writer. The other
+  retries for 0.6 seconds in case of a restart, then leaves a `show-settings` request for the
+  running app's next tick. With `COMPANIONS_DEBUG_CONFIG` only the folder decides which app to ask.
 - **First start.** With no settings file yet, Bit says once "Click me for settings" (a few
   seconds after it appears), and that is remembered. If no one on screen has the switch on, a
   companion says where the tray icon is instead ("Find me by the clock, under ^"). On macOS a
@@ -1328,11 +1340,12 @@ location, Apple events to other apps).
   - another app of that name, something that can't be read, or an older Companions that is open (also
     in another account) is left alone, and the person is told.
 
-  The original goes to the Bin only when the copy in Applications has really started: its companions
-  are up and it has gone on running for a few seconds (`macos/handover.rs`; `moving.json` beside the
-  settings says meanwhile that a move is under way). On a disk image it stays, and the image is
-  ejected, unless something else of it is still open. If the copy in Applications hasn't started
-  after a minute, the original opens again and says so.
+  The original goes to the Bin once the new copy has run for at least three seconds and the
+  current page on each monitor with companions has reported drawing one. An empty desktop
+  needs no frame. Until then `moving.json` stays beside the settings. On a disk image the
+  original stays and the helper ejects the image only after the same confirmation, if nothing
+  else has it open. If the note is still there after a minute, the helper tries to reopen
+  the original, which explains that the move failed (`macos/handover.rs`).
 - **Licenses.** `LICENSES.txt` has the code's license, the characters' owners and credits, the
   license texts some characters come with (`tools/licenses.mjs`), and, in a build of the app, the
   Rust crates compiled into it with theirs (`scripts/crate-licenses.mjs`; about 350 kB in all). It is
@@ -1352,18 +1365,35 @@ location, Apple events to other apps).
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
   there, the settings window is closed, nobody has hidden everyone, not locked), at Quit (the app
-  then stays closed), or from the tray's "Install update", shown while one waits. The installer
-  runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
-  saved first and kept, Start with Windows too, and the next start removes the downloaded
+  then stays closed), or from the tray's "Install update", shown while one waits.
+  At a quiet moment the update waits while settings can't be saved, a change is pending (including
+  a failed save due for another try), or a companion, draft or exported file is being written. The app checks again every
+  ten seconds. At Quit it skips the install if a save is still outstanding after the usual wait.
+  Choosing "Install update" by hand can go ahead after that wait even if a save failed.
+  The Windows installer runs in passive mode (a progress bar, no questions) and starts the app
+  again except at Quit. Start with Windows is kept, and the next start removes the downloaded
   installer from the temporary folder. Failures (offline, nothing published, a 404) go to the
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
+- **Windows installation folder and version.** Only `companions.exe` in the folder registered by the
+  installer for the current user can update itself. The app checks at startup, after downloading
+  and immediately before installation. If the registration goes missing or points elsewhere, the
+  waiting update is discarded. Copying the whole folder, including `uninstall.exe`, doesn't give
+  the copy permission to update the original.
+  With [`bundle.windows.allowDowngrades`](https://v2.tauri.app/reference/config/#allowdowngrades)
+  set to `false`, the NSIS installer refuses to overwrite a newer registered version in update,
+  passive or silent mode. Open an older installer built with this setting by hand and it offers
+  to uninstall the newer version first. Only after removal can the older version be installed.
+  The setting belongs to each installer and can't change an installer already distributed.
 - **Asking for a newer version** (`check_for_updates`, the settings window's alone, `Updates::check`). It asks `latest.json` and
   answers with one word: `newest`, `newer` or `unknown` (no answer within 20 seconds, or a newer one that never comes to
-  this copy, since it isn't an installed one). Nothing else happens: no download begins, and one that
-  waits or is under way isn't touched. One question at a time, and whoever asks again meanwhile or within ten seconds of the
-  answer gets the same one.
+  this copy, since it isn't an installed one). The check starts no download. If the feed withdraws
+  the offer or changes its version or signature, the app discards the old download, even if it is
+  still coming in or you quit immediately. A failed check leaves it alone. Settings shares one
+  answer for ten seconds unless a later check supersedes it. When checks overlap, the last
+  question with a definite answer counts, even if an earlier answer arrives later. If a
+  Settings check is still in progress at Quit, the app exits without installing.
 - **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
   for days, and the app goes on looking every four hours meanwhile. Before any install, an update
   that `latest.json` named more than five minutes ago is looked up there once more: still the same
@@ -1384,9 +1414,13 @@ location, Apple events to other apps).
   update needs an administrator's password. Then the app has to be installed again by hand; settings
   and own companions stay.
 - **Updates on macOS** come the same way, from the same `latest.json` (both Mac keys,
-  `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). Installing unpacks
-  the new app from memory and swaps it for the old one in a single step, so nothing is left in the
-  temporary folder; at the quiet moment or from the menu's "Install update" the app then starts
+  `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). The updater keeps
+  the running bundle's folder open from startup. After signature verification, the app unpacks
+  the archive into a private folder on the same volume. Immediately before exchanging the bundles
+  it checks the original path's device, inode, bundle identifier and version again. If the running
+  copy moved, another copy took its place or its version changed, nothing installs. An authorized
+  exchange repeats the checks after the password prompt. The previous bundle is checked before
+  removal. At the quiet moment or from the menu's "Install update" the app then starts
   the new one, at Quit it stays closed (the menu's Quit Companions, Cmd+Q while the settings window
   is in front, logging out). An app the person can't replace (put into `/Applications` by another
   account) needs an administrator's password. Such an update never installs on its own and not at Quit:
@@ -1401,13 +1435,12 @@ Known limits of installing and updating:
   that doesn't start until it is installed again. Settings and own companions are in another folder
   and stay.
 - The Mac's update is one step on APFS, which every startup disk has had for years. An app on another kind
-  of disk (HFS+, exFAT) is exchanged in two: cut off exactly between them, it is in one of the two
-  `tauri_…_app` folders beside its place.
+  of disk without swaps needs two exclusive moves. If interrupted between them, the old copy is
+  in the `.companions-update-…` folder on that volume.
 - If the copy in Applications hangs while it starts for the first time after a move, instead of ending, the
   original can't open beside it: end the one that hangs, and open the original again.
 - A copy in Applications that is damaged but has the same version isn't replaced by a move: delete it first.
 - A Windows app folder that was copied somewhere else updates the installed app, not itself.
-- An update from the tray doesn't look whether the settings are open. A name half typed there is lost.
 - An update that installs on its own looks whether the companions are hidden before it begins, not once more while it does.
   Hidden in that very moment, they are back when the app has started again.
 - Whoever hides everyone in the settings and clicks the same in the tray before its menu has the new words (an instant)
@@ -1416,9 +1449,6 @@ Known limits of installing and updating:
   it, which asks once; a broken page that asked hundreds of times could hold up saving for the 20 seconds an answer may take.
 - A download has no size limit, only a time limit. What isn't signed with the release key is never
   installed, however big it is.
-- On a Mac with two people logged in at once, both with Companions open, the second one's app runs
-  without its single-instance lock: opened again there, it can run twice, with two sets of companions,
-  until one is quit.
 - Moving to Applications can't tell that an older Companions there is opened in the very moment it is
   swapped. That one goes on running from the Bin until it is quit.
 
@@ -1452,13 +1482,19 @@ What the jobs do, one after the other:
 - **check** stops a run whose tag isn't the app's version, whose commit isn't on `main`, whose version
   has a tag on another commit or a published release, a secret or an environment that isn't kept as below
   (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
-- **build** runs `npm test` and builds on Windows and macOS, unsigned
-  (`scripts/release-build.mjs` takes what it built).
+- **build** runs `npm test` and builds on Windows and macOS, unsigned. `scripts/release-build.mjs`
+  extracts `companions.exe` with 7-Zip and compares it with the build, allowing only
+  [Tauri's NSIS marker change](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.4/crates/tauri-bundler/src/bundle.rs#L35-L90).
+  It checks the Windows product versions and compares both Mac slices with their separate builds.
+  Each executable must contain the release version used by the app, the updater key and the feed address.
 - **mac** signs the Mac app and has Apple notarize it, then makes the update and the disk image from
-  it (`scripts/release-mac.mjs`; the environment `release-apple`).
+  it (`scripts/release-mac.mjs`, environment `release-apple`). Before signing it checks the bundle
+  metadata and the build's executable hash. Both packages must contain the same signed executable and plist.
 - **publish** signs both updates (`scripts/release-sign.mjs`; the environment `release`), checks them
   with the public key inside the app and writes `latest.json` (`scripts/latest-json.mjs`), makes the
   draft and checks what comes back from GitHub (`scripts/release-draft.mjs`).
+  Signing and manifest checks require the package hashes from **build** and **mac**, passed separately
+  from the files as `WINDOWS_SHA256` and `MAC_SHA256`.
 
 **The settings**, once, in the public repository. They are what keeps the keys safe: a workflow on any
 branch can ask for an environment, and only the environment says no.
@@ -2290,7 +2326,8 @@ over after a minute and a half ends the test with its name.
   `tests/texts.test.mjs`); `texts/keys.rs`: which texts those are.
 - `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
   test switches. `updates.rs`: the update that waits, and when it may be installed (tested without a
-  network). `starts.rs`: whether the last starts went well (tested).
+  network). `macos/updating.rs` checks and exchanges Mac bundles, with `macos/exchange.js`
+  for the exchange after authorization. `starts.rs` records whether the last starts went well.
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
   itself, or a development copy with an identity of its own), decided once at start.
 - `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, its language for

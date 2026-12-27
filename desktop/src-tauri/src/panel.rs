@@ -10,7 +10,7 @@
 //! `set_on_screen`; every other change is a setting (`settings::store_set`). The page hears what
 //! changes elsewhere over its channel (`PanelEvent`).
 
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -76,7 +76,7 @@ pub enum PanelEvent {
     /// after all, so nothing ends here. Asked again before it answered, only the last ticket counts.
     Closing { ticket: u64, wait: u64 },
     /// Starting with the system was switched (from the tray).
-    StartWithWindows { on: bool },
+    StartWithWindows { on: bool, blocked: bool },
     /// Everyone was hidden, or shown again: from here or from the tray (`tray::set_hidden`).
     Paused { on: bool },
     /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
@@ -147,6 +147,7 @@ pub struct PanelConfig {
     /// Everyone is hidden.
     paused: bool,
     start_with_windows: bool,
+    start_blocked: bool,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
     /// companions of the first start.
     click_opens_by_default: &'static [&'static str],
@@ -189,13 +190,15 @@ struct PanelState {
     reveal: Option<String>,
     /// The window, or the app that quits, waits for the page's answer to this `Closing`.
     closing: Option<u64>,
+    /// The tray's installer waits for this close. Dropping the sender cancels that attempt.
+    update: Option<mpsc::Sender<()>>,
     /// Its page had something to say first, and it stayed open for that (`keeps`).
     said: Option<Said>,
     /// The last ticket given. It goes on over every window, so an old answer never meets a new one.
     tickets: u64,
     /// The window is going, and nothing stops it any more.
     going: bool,
-    /// It was asked for since: it opens again once it is gone.
+    /// Asked for during startup or while going away. Opens when ready.
     again: bool,
     /// Quit was asked for, and the app ends unless the page has something to say first (`keeps`).
     quits: Option<Quit>,
@@ -293,8 +296,8 @@ impl Panel {
         self.send(PanelEvent::Stored { key: key.to_string(), value: value.to_string() });
     }
 
-    pub fn autostart(&self, on: bool) {
-        self.send(PanelEvent::StartWithWindows { on });
+    pub fn autostart(&self, status: crate::autostart::Status) {
+        self.send(PanelEvent::StartWithWindows { on: status.on, blocked: status.blocked });
     }
 
     /// A companion stopped with an error on its overlay.
@@ -338,6 +341,32 @@ impl Panel {
         st.ask_page()
     }
 
+    /// "Install update" has a thread of its own. Give the page the usual chance to send
+    /// what was typed, and to keep the window open once if something couldn't be saved.
+    fn finish_for_update(&self, timeout: impl FnOnce(u64)) -> bool {
+        let (send, answer) = mpsc::channel();
+        let ticket = {
+            let mut st = self.lock();
+            if st.quits.is_some() || st.closing.is_some() {
+                return false;
+            }
+            if st.events.is_none() {
+                return true;
+            }
+            st.update = Some(send);
+            let Close::Asked(ticket) = st.ask_page() else { return false };
+            ticket
+        };
+        match answer.recv_timeout(CLOSE_WAIT) {
+            Ok(()) => true,
+            Err(mpsc::RecvTimeoutError::Disconnected) => false,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                timeout(ticket);
+                answer.try_recv().is_ok()
+            }
+        }
+    }
+
     /// The app should quit: asks the page the same way, also when the window closes already, and gives it more
     /// time. A second Quit goes through whatever the page says, and at once while the first still waits for it.
     /// A held key or a double press isn't a second one.
@@ -361,6 +390,7 @@ impl Panel {
                 st.said = None;
             }
         }
+        st.update = None;
         st.quits = Some(Quit { asked: now, by: now + QUIT_WAIT });
         st.ask_page()
     }
@@ -394,6 +424,7 @@ impl Panel {
             return None;
         }
         st.closing = None;
+        st.update = None;
         let held = if st.quits.take().is_some() { Held::Quit } else { Held::Closing };
         st.said = Some(Said { at: now, held, saved: false });
         Some(held)
@@ -426,6 +457,7 @@ impl Panel {
             return false;
         }
         st.closing = None;
+        st.update = None;
         st.again = st.going;
         !st.going
     }
@@ -485,6 +517,9 @@ impl PanelState {
     fn ask_page(&mut self) -> Close {
         let ticket = self.tickets + 1;
         if !self.send_closing(ticket) {
+            if self.update.take().is_some() {
+                return Close::Waiting;
+            }
             self.goes();
             return Close::Now;
         }
@@ -495,15 +530,26 @@ impl PanelState {
 
     /// False when there is no page.
     fn send_closing(&self, ticket: u64) -> bool {
-        let wait = if self.quits.is_some() { ANSWER_TO_QUIT } else { ANSWER_TO_CLOSE };
+        let wait = if self.quits.is_some() || self.update.is_some() { ANSWER_TO_QUIT } else { ANSWER_TO_CLOSE };
         self.events.as_ref().is_some_and(|events| events.send(PanelEvent::Closing { ticket, wait }).is_ok())
     }
 
     /// The window goes, and its page with it: what is to be shown from now on is for the next one.
     fn goes(&mut self) {
+        if let Some(update) = self.update.take() {
+            let _ = update.send(());
+        }
         self.closing = None;
         self.going = true;
         self.events = None;
+    }
+}
+
+/// A second launch may have reached the plugin before setup finished.
+pub fn started(app: &AppHandle) {
+    let asked = std::mem::take(&mut app.state::<Panel>().lock().again);
+    if asked {
+        open(app);
     }
 }
 
@@ -511,9 +557,10 @@ impl PanelState {
 pub fn open(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        // Opened a second time while an update took the place of a version that didn't start properly
-        // (`updater::repair`): this copy only ends, and has no settings to show.
-        if handle.try_state::<Settings>().is_none() {
+        // Wait for setup, including a possible move or repair. A copy that just exits
+        // never opens a window.
+        if handle.try_state::<crate::Watching>().is_none() {
+            handle.state::<Panel>().lock().again = true;
             return;
         }
         #[cfg(target_os = "macos")]
@@ -687,6 +734,10 @@ pub fn quit_waits(app: &AppHandle) -> bool {
     waits(app, app.state::<Panel>().ask_to_quit(Instant::now()))
 }
 
+pub fn finish_for_update(app: &AppHandle) -> bool {
+    app.state::<Panel>().finish_for_update(|ticket| go(app, ticket))
+}
+
 fn waits(app: &AppHandle, close: Close) -> bool {
     match close {
         Close::Now => false,
@@ -820,6 +871,7 @@ pub async fn settings_attach(
     let mut config = {
         let _still = made.hold();
         let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
+        let start = autostart.status();
         PanelConfig {
             version: window.app_handle().package_info().version.to_string(),
             store: settings.values(),
@@ -831,7 +883,8 @@ pub async fn settings_attach(
             failed: overlays.failures(),
             saves_settings: settings.saves(),
             paused: overlays.is_paused(),
-            start_with_windows: autostart.is_on(),
+            start_with_windows: start.on,
+            start_blocked: start.blocked,
             click_opens_by_default: crate::cast::DEFAULT_CAST,
             over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
             fine_screen: overlays.fine_screen(),
@@ -1065,6 +1118,30 @@ mod outside_tests;
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_tray_update_waits_for_edits_and_a_refusal_keeps_the_window() {
+        for saved in [true, false] {
+            let panel = Panel::default();
+            assert!(panel.finish_for_update(|_| panic!("no page")));
+            let (asked, page) = mpsc::channel();
+            panel.lock().events = Some(Channel::new(move |_| {
+                asked.send(()).unwrap();
+                Ok(())
+            }));
+            std::thread::scope(|scope| {
+                let update = scope.spawn(|| panel.finish_for_update(|_| panic!("the page answered")));
+                page.recv_timeout(CLOSE_WAIT).unwrap();
+                assert!(!update.is_finished());
+                if saved {
+                    assert!(panel.may_go(1));
+                } else {
+                    assert_eq!(panel.keeps(1, Instant::now()), Some(Held::Closing));
+                }
+                assert_eq!(update.join().unwrap(), saved);
+            });
+        }
+    }
 
     #[test]
     fn the_closing_window_waits_for_its_page_and_goes_once() {

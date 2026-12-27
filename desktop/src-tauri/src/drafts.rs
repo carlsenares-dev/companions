@@ -200,6 +200,10 @@ impl Drafts {
         drop(self.hold());
     }
 
+    pub fn busy(&self) -> bool {
+        self.0.busy()
+    }
+
     /// Each one's whole file.
     pub fn whole(&self) -> Listing {
         self.0.listing(Draft::text)
@@ -704,12 +708,15 @@ mod tests {
         let (drafts, made) = (config.open(), config.made());
         {
             let _still = drafts.hold();
+            assert!(drafts.busy() && !made.busy());
             made.save(A, COMPANION, 0, |_| {}).unwrap();
         }
         {
             let _still = made.hold();
+            assert!(made.busy() && !drafts.busy());
             save(&drafts, &Panel::default(), A, &text("1"), 0).unwrap();
         }
+        assert!(!made.busy() && !drafts.busy());
         std::thread::scope(|scope| {
             let drafts = &drafts;
             let (saving, is_saving) = mpsc::channel();

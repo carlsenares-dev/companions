@@ -2,7 +2,7 @@
 // answers as src-tauri does (fake-app.mjs). A headless Chrome with a disposable profile; nothing of this computer
 // is touched.   node --test desktop/tests/made.test.mjs
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { readMade, withId, writeMade } from '../../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../../engine/own-file.js';
@@ -14,7 +14,24 @@ import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
 
 const server = await servePages(), browser = await launchBrowser();
-test.after(async () => { await browser.close(); server.close(); });
+nodeTest.after(async () => { await browser.close(); server.close(); });
+
+// Include the last exchanges even when the test itself runs out of time while awaiting a page.
+let current;
+function test(name, options, run) {
+  return nodeTest(name, options, async t => {
+    current = null;
+    const report = () => {
+      if (!current) return;
+      const { windows, cast, rev, gates, asked, errors, tickets, closing, timeWasUp } = current;
+      t.diagnostic(JSON.stringify({ pages: Object.keys(windows), cast, rev, tickets, closing, timeWasUp, gates: Object.keys(gates),
+        commands: asked.filter(a => a.command !== 'set_hit_regions').slice(-10).map(({ from, command, args }) =>
+          [from, command, args.id, args.ticket, args.stay, args.gone]), errors: errors.slice(-3) }));
+    };
+    t.signal.addEventListener('abort', report);
+    try { await run(); } catch (error) { report(); throw error; } finally { t.signal.removeEventListener('abort', report); }
+  });
+}
 
 // ---------- what a person does ----------
 const node = key => `document.querySelector('[data-focus="${key}"]')`;
@@ -65,7 +82,7 @@ async function same(app, what) {
 
 // An app with both overlays and the settings window.
 async function start(kept = {}, options = {}) {
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], ...kept }, ...options });
+  const app = current = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], ...kept }, ...options });
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   app.settings = await app.openSettings();
   return app;
@@ -145,7 +162,7 @@ test('a skin dropped on the settings window walks on the desktop, and stays thro
 });
 
 test('a skin dropped before the menu is there waits for it', { timeout: 60000 }, async () => {
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  const app = current = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   let open;
   app.gates.settings_attach = new Promise(done => { open = done; });
@@ -363,14 +380,24 @@ test('one that stops goes from its overlay alone; the settings window says so an
   await app.windows.settings.close();
   app.settings = await app.openSettings();
   await click(app.settings, `roster:${id}`);
-  await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
-  await click(app.settings, 'tryAgain');
+  const retry = async () => {
+    await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
+    await click(app.settings, 'tryAgain');
+  };
+  await retry();
   await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
   await app.settings.until(`!${node('tryAgain')}`, 'nothing more to say');
-  // After the third time it stays off until the next start, or until it gets another design.
+  // The overlay can have reported the second failure before Settings hears of it.
+  let deliver;
+  app.gates.failed = new Promise(done => { deliver = done; });
   await breakIt();
-  await click(app.settings, 'tryAgain').catch(() => {});
+  assert.equal(await app.settings.evaluate(`!!${node('tryAgain')}`), false);
+  const retried = retry();
+  delete app.gates.failed;
+  deliver();
+  await retried;
   await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
+  // After the third time it stays off until the next start, or until it gets another design.
   await breakIt();
   await app.settings.until(`document.querySelector('.hero .note')?.textContent === ${JSON.stringify(`${STRINGS.stopped} ${STRINGS.stoppedLastHelp}`)}`, 'that it stays off');
   await otherFile(app.settings, 'soot');

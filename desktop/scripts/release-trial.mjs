@@ -81,8 +81,8 @@ export function spoilt({ version, product, env, otherKey }, sign = signFile) {
 }
 
 /** Throws unless every spoilt copy of the release in `folder` is refused, for its reason. */
-export function checkRefusals(folder, { version, product, pubkey, env, otherKey }, sign) {
-  const write = (files) => writeLatestJson(files, { version, pubkey, url: 'https://127.0.0.1:8765' });
+export function checkRefusals(folder, { version, product, pubkey, env, otherKey, checked }, sign) {
+  const write = (files) => writeLatestJson(files, { version, pubkey, checked, url: 'https://127.0.0.1:8765' });
   for (const { what, why, spoil } of [{ what: 'as it is' }, ...spoilt({ version, product, env, otherKey }, sign)]) {
     const copy = mkdtempSync(join(tmpdir(), 'companions-spoilt-'));
     try {

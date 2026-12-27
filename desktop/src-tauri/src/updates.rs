@@ -15,8 +15,7 @@
 //! One thing at a time: a look, a download and an install each hold `work`. The app's main thread never
 //! waits for it (the tray's changes wait for the main thread).
 //!
-//! Somebody can ask in the settings whether there is a newer version (`Updates::check`). That only asks: what
-//! waits stays as it is, and nothing is downloaded for it.
+//! A settings check downloads nothing, but can rule out a download, even one still on its way.
 //!
 //! What happens outside is behind `Outside`: the feed, the download, the installer, the tray, the
 //! clock. The tests bring their own.
@@ -126,6 +125,10 @@ pub trait Outside {
     fn may_replace(&self, offer: &Offer) -> bool;
     /// Whether installing would ask for an administrator's password.
     fn needs_password(&self) -> bool;
+    /// Whether all changes have reached disk. Automatic installs can wait for another try.
+    fn saved(&self, when: When) -> bool;
+    /// Ask an open settings window to finish editing for the tray's "Install update".
+    fn finish_panel(&self) -> bool;
     /// Installs it, and lets the app start again if `when` says so. Whether it worked; on Windows the
     /// app has ended by then.
     fn install(&self, update: &Self::Update, bytes: &[u8], when: When) -> bool;
@@ -165,24 +168,82 @@ pub enum Found {
     Unknown,
 }
 
+/// Checks in Settings run alongside the updater. Order answers by question, even
+/// when the clock hasn't ticked. A failed request says nothing about an offer.
+struct Offers<U> {
+    asked: u64,
+    answered: u64,
+    current: Option<Offer>,
+    ready: Option<Ready<U>>,
+}
+
 pub struct Updates<O: Outside> {
     outside: O,
-    ready: Mutex<Option<Ready<O::Update>>>,
+    offers: Mutex<Offers<O::Update>>,
+    tray: Mutex<()>,
     /// Held by whoever looks, downloads or installs.
     work: Mutex<()>,
     /// Quit has asked the feed.
     quitting: AtomicBool,
-    /// What somebody who asked heard last, and when. Held while the feed is asked for them.
-    told: Mutex<Option<(Moment, Found)>>,
+    /// Settings' last answer, when it arrived and which question it answered.
+    /// Held through a settings check or an installation, never a download.
+    told: Mutex<Option<(Moment, u64, Found)>>,
 }
 
 impl<O: Outside> Updates<O> {
     pub fn new(outside: O) -> Updates<O> {
-        Updates { outside, ready: Mutex::new(None), work: Mutex::new(()), quitting: AtomicBool::new(false), told: Mutex::new(None) }
+        let offers = Offers { asked: 0, answered: 0, current: None, ready: None };
+        Updates { outside, offers: Mutex::new(offers), tray: Mutex::new(()), work: Mutex::new(()), quitting: AtomicBool::new(false), told: Mutex::new(None) }
     }
 
-    fn ready(&self) -> MutexGuard<'_, Option<Ready<O::Update>>> {
-        self.ready.lock().unwrap_or_else(|e| e.into_inner())
+    fn offers(&self) -> MutexGuard<'_, Offers<O::Update>> {
+        self.offers.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    // Serialize the menu changes, but never hold the offers lock while waiting for the UI.
+    fn sync_tray(&self, item: fn(String) -> Shown) {
+        let _tray = self.tray.lock().unwrap_or_else(|e| e.into_inner());
+        self.outside.show(self.waiting().map_or(Shown::Nothing, item));
+    }
+
+    fn ask(&self, limit: Duration, quitting: bool) -> (u64, Moment, Feed<O::Update>) {
+        let question = {
+            let mut offers = self.offers();
+            offers.asked += 1;
+            offers.asked
+        };
+        let named = self.outside.now();
+        let reply = self.outside.ask(limit);
+        let mut offers = self.offers();
+        if question < offers.answered {
+            return (question, named, Feed::Unknown);
+        }
+        offers.current = match &reply {
+            Feed::Nothing => None,
+            Feed::Offers(offer, _) => Some(offer.clone()),
+            Feed::Unknown => return (offers.answered, named, reply),
+        };
+        offers.answered = question;
+        if let Some(mut ready) = offers.ready.take() {
+            if offers.current.as_ref() == Some(&ready.offer) {
+                ready.named = named;
+                offers.ready = Some(ready);
+            } else if !quitting {
+                drop(offers);
+                self.sync_tray(Shown::Waits);
+            }
+        }
+        (question, named, reply)
+    }
+
+    /// A check can withdraw an offer during a download or a tray change.
+    fn keep(&self, ready: Ready<O::Update>) -> bool {
+        let mut offers = self.offers();
+        if offers.current.as_ref() != Some(&ready.offer) {
+            return false;
+        }
+        offers.ready = Some(ready);
+        true
     }
 
     fn work(&self) -> MutexGuard<'_, ()> {
@@ -199,12 +260,12 @@ impl<O: Outside> Updates<O> {
 
     /// The version that waits.
     pub fn waiting(&self) -> Option<String> {
-        self.ready().as_ref().map(|ready| ready.offer.version.clone())
+        self.offers().ready.as_ref().map(|ready| ready.offer.version.clone())
     }
 
     /// Whether an update waits that the feed named a moment ago.
     pub fn is_fresh(&self) -> bool {
-        self.ready().as_ref().is_some_and(|ready| is_fresh(ready.named, self.outside.now()))
+        self.offers().ready.as_ref().is_some_and(|ready| is_fresh(ready.named, self.outside.now()))
     }
 
     /// Asks the feed, and brings what waits in line with it.
@@ -215,29 +276,23 @@ impl<O: Outside> Updates<O> {
 
     /// The same for somebody who holds `work`.
     fn look_within(&self, ask: Duration, download: Duration) -> Look {
-        // From before the question on: a slow answer isn't newer than its question.
-        let named = self.outside.now();
-        let (offer, update) = match self.outside.ask(ask) {
+        let (_, named, reply) = self.ask(ask, false);
+        let (offer, update) = match reply {
             Feed::Unknown => return Look::Failed,
-            Feed::Nothing => {
-                self.drop_ready();
-                return Look::Newest;
-            }
+            Feed::Nothing => return Look::Newest,
             Feed::Offers(offer, update) => (offer, update),
         };
-        if let Some(ready) = self.ready().as_mut().filter(|ready| ready.offer == offer) {
-            ready.named = named;
+        if self.waiting().is_some() {
             return Look::Ready;
         }
-        // What waited isn't offered any more, whatever becomes of the new one.
-        self.drop_ready();
         let Some(bytes) = self.outside.download(&update, download) else { return Look::Failed };
         if !self.outside.may_replace(&offer) {
             return Look::Newest;
         }
-        let version = offer.version.clone();
-        *self.ready() = Some(Ready { offer, update, bytes, named });
-        self.outside.show(Shown::Waits(version));
+        if !self.keep(Ready { offer, update, bytes, named }) {
+            return Look::Failed;
+        }
+        self.sync_tray(Shown::Waits);
         Look::Ready
     }
 
@@ -251,28 +306,19 @@ impl<O: Outside> Updates<O> {
         looks() && (self.is_fresh() || (looks() && self.is_fresh()))
     }
 
-    fn drop_ready(&self) {
-        // Taken out first: the tray waits for the main thread, which asks what waits.
-        let dropped = self.ready().take();
-        if dropped.is_some() {
-            self.outside.show(Shown::Nothing);
-        }
-    }
-
-    /// Somebody asks whether there is a newer version. Only the feed is asked, also while something is downloaded
-    /// or installed (without `work`): what waits, and what the tray says of it, stays as it is. Whoever asks meanwhile, or
-    /// within SAME_ANSWER, gets the same answer.
+    /// Settings checks share an answer for SAME_ANSWER unless a later look supersedes it.
     pub fn check(&self) -> Found {
         let mut told = self.told.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, found)) = told.filter(|(then, _)| is_within(SAME_ANSWER, *then, self.outside.now())) {
+        if let Some((_, _, found)) = told.filter(|(then, answer, _)| *answer == self.offers().answered && is_within(SAME_ANSWER, *then, self.outside.now())) {
             return found;
         }
-        let found = match self.outside.ask(ASK_NOW) {
+        let (answer, _, reply) = self.ask(ASK_NOW, false);
+        let found = match reply {
             Feed::Offers(offer, _) if self.outside.may_replace(&offer) => Found::Newer,
             Feed::Offers(..) | Feed::Unknown => Found::Unknown,
             Feed::Nothing => Found::Newest,
         };
-        *told = Some((self.outside.now(), found));
+        *told = Some((self.outside.now(), answer, found));
         found
     }
 
@@ -292,14 +338,16 @@ impl<O: Outside> Updates<O> {
     /// Somebody chose "Install update": what the feed offers now installs, and nothing if it can't say.
     pub fn install_from_tray(&self) {
         let _work = self.work();
-        let Some(version) = self.waiting() else { return };
+        if self.waiting().is_none() {
+            return;
+        }
         // A second click would come to the same, only later.
-        self.outside.show(Shown::Works(version));
+        self.sync_tray(Shown::Works);
         if self.is_offered(ASK, DOWNLOAD) {
             self.install(When::Tray);
         }
-        if let Some(version) = self.waiting() {
-            self.outside.show(Shown::Waits(version));
+        if self.waiting().is_some() {
+            self.sync_tray(Shown::Waits);
         }
     }
 
@@ -313,12 +361,7 @@ impl<O: Outside> Updates<O> {
         if self.waiting().is_none() || self.is_fresh() || !self.installs_alone() {
             return;
         }
-        let named = self.outside.now();
-        if let Feed::Offers(offer, _) = self.outside.ask(ASK_AT_QUIT) {
-            if let Some(ready) = self.ready().as_mut().filter(|ready| ready.offer == offer) {
-                ready.named = named;
-            }
-        }
+        self.ask(ASK_AT_QUIT, true);
     }
 
     /// The app ends now, on the main thread: installs what waits if `ask_for_quit` found it offered, and
@@ -353,16 +396,36 @@ impl<O: Outside> Updates<O> {
         installed
     }
 
-    /// For somebody who holds `work`. An update that couldn't be installed is dropped: the next look finds
-    /// it again. One that needs a password waits on: it wasn't given, and may be the next time.
+    /// For somebody who holds `work`. While changes are unsaved the download waits. A failed
+    /// installation drops it unless it needs a password that may be given next time.
     fn install(&self, when: When) -> bool {
-        let Some(ready) = self.ready().take() else { return false };
+        match when {
+            When::Quiet | When::Quit if !self.outside.saved(when) => return false,
+            When::Tray if !self.outside.finish_panel() || !self.is_fresh() => return false,
+            // Repair runs before anything could have changed. An explicit install, like
+            // Quit itself, gives the disk its bounded wait on the way out.
+            _ => {}
+        }
+        let Some(ready) = self.offers().ready.take() else { return false };
         if when.starts_again() {
-            self.outside.show(Shown::Nothing);
+            self.sync_tray(Shown::Waits);
+        }
+        // The tray can wait for the UI. A check or edit may have begun meanwhile.
+        // Never wait for Settings at Quit. Once handed to the installer, no other
+        // check can start until it returns, including during unpacking or authorization.
+        let settings = self.told.try_lock();
+        if matches!(settings, Err(TryLockError::WouldBlock)) || (when == When::Quiet && !self.outside.saved(when)) {
+            if self.keep(ready) && when == When::Quiet {
+                self.sync_tray(Shown::Waits);
+            }
+            return false;
+        }
+        if !self.outside.may_replace(&ready.offer) || self.offers().current.as_ref() != Some(&ready.offer) {
+            return false;
         }
         let installed = self.outside.install(&ready.update, &ready.bytes, when);
         if !installed && !self.installs_alone() {
-            *self.ready() = Some(ready);
+            self.keep(ready);
         }
         installed
     }
@@ -375,6 +438,9 @@ mod tests {
 
     /// A feed, an installer, a tray and a clock that do as the test says and tell what was asked of them.
     struct Made {
+        settings: Option<crate::Settings>,
+        panel_stays: bool,
+        edit_on_withdraw: bool,
         feed: Mutex<Feed<&'static str>>,
         /// Every download comes with these bytes; none fails.
         bytes: Mutex<Option<&'static str>>,
@@ -445,18 +511,30 @@ mod tests {
         fn needs_password(&self) -> bool {
             *self.password.lock().unwrap()
         }
+        fn saved(&self, _: When) -> bool {
+            self.settings.as_ref().is_none_or(crate::Settings::saved)
+        }
+        fn finish_panel(&self) -> bool {
+            !self.panel_stays
+        }
         fn install(&self, update: &String, bytes: &[u8], when: When) -> bool {
             assert_eq!(bytes, format!("bytes {update}").as_bytes(), "the bytes are those of this update");
             self.did(format!("install {update} {when:?}"));
             *self.installs.lock().unwrap()
         }
         fn show(&self, shown: Shown) {
+            if self.edit_on_withdraw && shown == Shown::Nothing {
+                self.settings.as_ref().unwrap().set("language", "de").unwrap();
+            }
             self.did(format!("tray {shown:?}"));
         }
     }
 
     fn made() -> Updates<Made> {
         Updates::new(Made {
+            settings: None,
+            panel_stays: false,
+            edit_on_withdraw: false,
             feed: Mutex::new(Feed::Nothing),
             bytes: Mutex::new(Some("bytes")),
             installs: Mutex::new(true),
@@ -480,6 +558,60 @@ mod tests {
     }
 
     const DAY: u64 = 24 * 60 * 60;
+
+    #[test]
+    fn an_automatic_install_waits_for_the_retry_to_reach_disk() {
+        use crate::settings::{Settings, Timing};
+        use std::{fs, sync::Arc};
+
+        let dir = Folder::new("update-saving");
+        let later = Duration::from_secs(3600);
+        let timing = Timing { quiet: later, at_most: later, retry: later };
+        let mut updates = waiting_for(10);
+        updates.outside.settings = Some(Settings::open(&dir.0, timing, Arc::new(|_| {})).settings);
+        let settings = updates.outside.settings.as_ref().unwrap();
+        settings.set("activity", "calm").unwrap();
+        updates.install_quietly();
+        assert!(updates.outside.all().is_empty(), "the edit is still pending");
+
+        let blocked = dir.0.join("settings.json.tmp");
+        fs::create_dir(&blocked).unwrap();
+        assert!(settings.flush().is_err());
+        updates.install_quietly();
+        updates.install_at_quit();
+        assert!(updates.outside.all().is_empty(), "the failed save is due for another try");
+        assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
+
+        fs::remove_dir(blocked).unwrap();
+        settings.flush().unwrap();
+        updates.outside.edit_on_withdraw = true;
+        updates.install_quietly();
+        assert!(updates.outside.done().is_empty(), "a change arrived while the tray was being updated");
+        assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
+        updates.outside.edit_on_withdraw = false;
+        settings.flush().unwrap();
+        updates.install_quietly();
+        assert_eq!(updates.outside.done(), ["install 0.2.0 Quiet"]);
+        settings.close();
+    }
+
+    #[test]
+    fn a_page_that_stays_open_holds_the_tray_update() {
+        let dir = Folder::new("tray-saving");
+        let mut updates = waiting_for(10);
+        let settings = crate::Settings::open(&dir.0, crate::settings::Timing::default(), std::sync::Arc::new(|_| {})).settings;
+        std::fs::create_dir(dir.0.join("settings.json.tmp")).unwrap();
+        settings.set("activity", "calm").unwrap();
+        assert!(settings.flush().is_err());
+        updates.outside.settings = Some(settings);
+        updates.outside.panel_stays = true;
+        updates.install_from_tray();
+        assert!(updates.outside.done().is_empty());
+        updates.outside.panel_stays = false;
+        updates.install_from_tray();
+        assert_eq!(updates.outside.done(), ["install 0.2.0 Tray"], "the explicit install may go ahead despite a failed write");
+        updates.outside.settings.unwrap().close();
+    }
 
     #[test]
     fn a_fresh_download_installs_without_asking_again() {
@@ -510,15 +642,19 @@ mod tests {
     }
 
     #[test]
-    fn somebody_who_asks_hears_one_of_three_words_and_nothing_else_happens() {
+    fn a_settings_check_downloads_nothing_and_only_an_unknown_answer_leaves_a_different_offer_waiting() {
         for (feed, found, word) in [(Feed::Nothing, Found::Newest, "newest"), (Feed::Unknown, Found::Unknown, "unknown"), (Feed::Offers(Offer { version: "0.3.0".into(), signature: "signed".into() }, "update"), Found::Newer, "newer")] {
             let updates = waiting_for(DAY);
             updates.outside.says(feed);
             assert_eq!(updates.check(), found);
             assert_eq!(serde_json::to_value(found).unwrap(), serde_json::json!(word));
-            assert_eq!(updates.outside.all(), ["ask 20"], "no download, and nothing new in the tray");
-            assert_eq!(updates.waiting().as_deref(), Some("0.2.0"), "what waits still waits");
-            // It counts for no install either: before one the feed is asked as ever.
+            if found == Found::Unknown {
+                assert_eq!(updates.outside.all(), ["ask 20"]);
+                assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
+            } else {
+                assert_eq!(updates.outside.all(), ["ask 20", "tray Nothing"]);
+                assert_eq!(updates.waiting(), None);
+            }
             assert!(!updates.is_fresh());
             updates.install_quietly();
             assert_eq!(updates.outside.all(), [""; 0]);
@@ -790,6 +926,25 @@ mod tests {
         assert_eq!(updates.outside.done(), ["ask 20", "download 0.2.1"]);
         assert_eq!(updates.waiting().as_deref(), Some("0.2.1"), "the tray offers it, if the app gets that far");
         assert!(Starts::begin(&folder.0).needs_repair());
+    }
+
+    #[test]
+    fn a_change_of_registration_after_download_discards_the_update_before_any_install() {
+        for when in [When::Quiet, When::Tray, When::Quit, When::Repair] {
+            let updates = waiting_for(1);
+            *updates.outside.installed_copy.lock().unwrap() = false;
+            match when {
+                When::Quiet => updates.install_quietly(),
+                When::Tray => updates.install_from_tray(),
+                When::Quit => updates.install_at_quit(),
+                When::Repair => {
+                    let (_folder, starts) = starts_after("registration", 2);
+                    assert!(!updates.repair(&starts));
+                }
+            }
+            assert!(updates.outside.done().is_empty());
+            assert_eq!(updates.waiting(), None);
+        }
     }
 
     #[test]

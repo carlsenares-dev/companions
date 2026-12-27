@@ -20,7 +20,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Cancelled } from './core.js';
-import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
+import { cast, heightOf, fits, restOnScreen, spotPoint, spotScale, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
 import { hiddenOn, unseen } from './cover.js';
 import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
@@ -205,11 +205,12 @@ export function spotBeside(me, p, { from = me.x, under = false, sameSide = false
   const s = me.s, below = surfaceBelow(p.x, p.y, undefined, undefined, l => fits(me, l)), l = below.ledge, g = below.g;
   const half = 9 * s, clear = clearOf(me), low = !under && p.y > g.y - heightOf(me) - clear;
   if (g.x2 - g.x1 < 2 * half) return null;
+  const ends = restOnScreen(me, spotScale(me, { ledge: l }), g.x1 + half, g.x2 - half, half, true);
   const side = Math.sign(from - p.x) || 1, gap = halfWidth(me) + clear, step = 2 * halfWidth(me);
   const tries = low ? [side * gap, -side * gap, side * (gap + step), -side * (gap + step)] : [0, side * step, -side * step];
   for (const off of tries) {
     if (sameSide && off * side < 0) continue;
-    const x = clamp(p.x + off, g.x1 + half, g.x2 - half);
+    const x = clamp(p.x + off, ...ends);
     if (low && Math.abs(x - p.x) < gap) continue;     // the surface ends there: it would be under the pointer
     if (!visibleOn(l, x, g.y, s) || hiddenOn(me, l, x) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
     return { ledge: l, dx: x - g.x1, rest: 'stand' };

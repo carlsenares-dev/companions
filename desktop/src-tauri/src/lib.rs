@@ -9,6 +9,7 @@ mod cast;
 mod drafts;
 mod geometry;
 mod identity;
+mod instance;
 mod installed;
 mod kept;
 #[cfg(test)]
@@ -123,22 +124,29 @@ pub(crate) fn complain(mut to: impl std::io::Write, entry: impl std::fmt::Displa
     let _ = writeln!(to, "companions: {entry}");
 }
 
-/// Where `settings.json` and the folder `made` live: the app's config folder
-/// (`%APPDATA%\io.github.ares-empire.companions` on Windows, `...companions.dev` for a copy that
-/// isn't installed: `identity.rs`), or `COMPANIONS_DEBUG_CONFIG` for tests.
-fn config_dir(app: &AppHandle) -> PathBuf {
-    if let Some(dir) = std::env::var_os("COMPANIONS_DEBUG_CONFIG").filter(|d| !d.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    app.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("companions"))
+/// A test can keep its settings, made companions and drafts in a folder of its own.
+fn debug_config() -> Option<PathBuf> {
+    std::env::var_os("COMPANIONS_DEBUG_CONFIG").filter(|d| !d.is_empty()).map(PathBuf::from)
 }
 
 /// What keeps the desktop watched; taken and dropped when the app quits (the watchers stop).
 struct Watching(Mutex<Option<overlay::Running>>);
 
+// release-build.mjs reads this same version from each executable without starting it.
+// Keep the entire delimited string through link-time optimization.
+#[cfg(any(not(debug_assertions), test))]
+fn release_version() -> &'static str {
+    let record = std::hint::black_box(concat!("Companions/version/", env!("CARGO_PKG_VERSION"), "\0"));
+    record.strip_prefix("Companions/version/").unwrap().strip_suffix('\0').unwrap()
+}
+
 pub fn run() {
     mistakes::end_the_app();
     let mut context = tauri::generate_context!();
+    #[cfg(not(debug_assertions))]
+    {
+        context.package_info_mut().version = release_version().parse().unwrap();
+    }
     // Which copy this is, decided once and first: a copy that isn't installed gets an identifier
     // of its own here, before anything reads it (the single-instance lock, folders, webviews).
     let identity = identity::decide(context.config_mut());
@@ -156,10 +164,15 @@ pub fn run() {
             let _ = webview.reload();
         }
     });
+    // The plugin goes by app identifier. Live checks have independent folders even with
+    // the same identifier, so there only the folder decides.
+    let config = debug_config();
+    let builder = if config.is_none() {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| panel::open(app)))
+    } else {
+        builder
+    };
     let app = builder
-        // First, so a second launch exits before anything else starts: it opens the settings
-        // window of the running app instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| panel::open(app)))
         // Updates are native only: no page has the updater's permissions.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(identity)
@@ -170,6 +183,8 @@ pub fn run() {
         .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
             overlay::attach,
+            #[cfg(target_os = "macos")]
+            overlay::first_frame,
             overlay::set_hit_regions,
             overlay::set_capture,
             overlay::wandered,
@@ -212,7 +227,17 @@ pub fn run() {
         ])
         .setup(move |app| {
             let handle = app.handle();
-            let dir = config_dir(handle);
+            let dir = config.unwrap_or_else(|| {
+                handle.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("companions"))
+            });
+            match instance::Instance::start(&dir) {
+                Ok(Some(owner)) => app.manage(owner),
+                Ok(None) => std::process::exit(0),
+                Err(e) => {
+                    complain(std::io::stderr(), format_args!("cannot lock the settings folder: {e}"));
+                    std::process::exit(1);
+                }
+            };
             // Before everything that can fail: a version that didn't start properly lately looks for an
             // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
             if updater::repair(handle, &updates, &dir) {
@@ -265,6 +290,7 @@ pub fn run() {
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
             tray::create(handle)?;
+            panel::started(handle);
             #[cfg(target_os = "macos")]
             macos::dock_quit::start(handle);
             updater::start(handle, updates);
@@ -379,6 +405,12 @@ fn shut_down(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_version_read_from_the_program_matches_the_release_configuration() {
+        let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(config["version"], release_version());
+    }
 
     #[test]
     fn work_that_hangs_is_not_waited_for_longer_than_its_limit() {

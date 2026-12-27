@@ -875,5 +875,9 @@ The job summary shows the file's `integrity` hash for the docs.
 Web versions are tagged `web-v…` and don't make a GitHub Release: the desktop app will read the
 repository's latest release for its updates, and a web version must never become it.
 
-GitHub Pages serves it once it is switched on: Settings → Pages → Deploy from a branch →
-`gh-pages`, folder `/ (root)`.
+Before the first web tag, choose **Settings → Pages → Build and deployment → Source → GitHub Actions**.
+Allow the tag pattern `web-v*` in the `github-pages` environment's deployment rules.
+The workflow keeps the history on `gh-pages` and deploys the entire site, including earlier
+versions, from the same run. A [push with the workflow token](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+doesn't start a branch-based Pages build. If only deployment failed, re-run the failed job
+while the Pages artifact is available (one day).

@@ -16,6 +16,33 @@ const steps = (job) => jobs[job].steps;
 const text = (value) => JSON.stringify(value);
 const TRIAL = ['trial-key', 'trial-mac', 'trial-publish'];
 
+test('only a web tag deploys the complete version history to Pages', () => {
+  const web = readYaml(readFileSync(join(DESKTOP, '../.github/workflows/web-release.yml'), 'utf8'));
+  assert.deepEqual(web.on, { push: { tags: ['web-v*'] } });
+  const { build, publish, deploy } = web.jobs;
+  assert.deepEqual(build.permissions, { contents: 'read' });
+  assert.equal(publish.needs, 'build');
+  const push = publish.steps.findIndex(step => step.run?.includes('git push origin gh-pages'));
+  const upload = publish.steps.findIndex(step => /^actions\/upload-pages-artifact@[a-f0-9]{40}$/.test(step.uses));
+  assert.ok(push >= 0 && upload > push);
+  assert.equal(publish.steps[upload].with.path, publish.steps[push]['working-directory']);
+  assert.equal(deploy.needs, 'publish');
+  assert.equal(deploy.environment.name, 'github-pages');
+  assert.deepEqual(deploy.permissions, { pages: 'write', 'id-token': 'write' });
+  assert.match(deploy.steps[0].uses, /^actions\/deploy-pages@[a-f0-9]{40}$/);
+});
+
+test('both signing paths get the hashes from the jobs that inspected the programs', () => {
+  assert.match(jobs.build.outputs.macos_executable, /steps\.built\.outputs\.executable/);
+  for (const prefix of ['', 'trial-']) {
+    const mac = jobs[prefix + 'mac'];
+    assert.equal(mac.env.MAC_EXECUTABLE, '${{ needs.build.outputs.macos_executable }}');
+    const publish = jobs[prefix + 'publish'];
+    assert.equal(publish.env.WINDOWS_SHA256, '${{ needs.build.outputs.windows_sha256 }}');
+    assert.equal(publish.env.MAC_SHA256, '${{ needs.' + prefix + 'mac.outputs.sha256 }}');
+  }
+});
+
 test('only the two real signing jobs belong to an environment, each to its own, by a fixed name', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(jobs).filter(([, job]) => 'environment' in job).map(([name, job]) => [name, job.environment])),

@@ -429,6 +429,7 @@ export const STRINGS = {
   extraSharpCosts: 'Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.',
   systemTitle: 'Starting and full screen',
   startWindows: 'Start with Windows',
+  startUnavailable: 'Can’t start with Windows',
   startMac: 'Open at login',
   startOn: 'Companions starts when you sign in: click to switch it off',
   startOff: 'Click to start Companions when you sign in',

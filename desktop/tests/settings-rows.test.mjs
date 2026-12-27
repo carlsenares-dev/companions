@@ -166,6 +166,15 @@ test('what another page saves is what a row says when it is asked for the next t
   assert.deepEqual(page.asked('store_set'), [], 'and none of it is sent back');
 });
 
+test('a different Windows startup command leaves the switch off and says why it is unavailable', { timeout: 60000 }, async t => {
+  const page = await open(t, 'Windows', { config: { startBlocked: true } });
+  const [row] = (await page.rows()).computer;
+  assert.deepEqual([row.on, row.off, row.hint], [false, 'Can’t start with Windows', 'Can’t start with Windows']);
+  page.win.send({ type: 'startWithWindows', on: true, blocked: false });
+  await until(async () => !(await page.rows()).computer[0].off, 'the conflict cleared');
+  assert.equal((await page.rows()).computer[0].on, true);
+});
+
 test('starting with the computer: refused by the system, the row says what is so', { timeout: 60000 }, async t => {
   for (const starts of [false, true]) {
     const page = await open(t, 'Windows', { starts });

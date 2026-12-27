@@ -10,19 +10,26 @@ import { test } from 'node:test';
 import { latestJson, writeLatestJson } from '../scripts/latest-json.mjs';
 import { releaseFiles } from '../scripts/release-files.mjs';
 import { DESKTOP, currentVersion } from '../scripts/version.mjs';
-import { inFolder, makeKey, writeRelease } from './release-fixtures.mjs';
+import { checkedFixture, inFolder, installer, macArchive, makeKey, writeRelease } from './release-fixtures.mjs';
 
 const URL = 'https://github.com/carlsenares-dev/companions/releases/download/v0.2.0';
 const DATE = new Date('2026-10-27T12:00:00Z');
 
 const key = makeKey();
 const { pubkey } = key;
-const signed = (name, version, by = key) => ({ data: Buffer.from(name), signature: by.sign(Buffer.from(name), { version, file: name }) });
+const signed = (name, version, by = key, data = name.endsWith('.exe') ? installer(version) : macArchive(version)) =>
+  ({ data, signature: by.sign(data, { version, file: name }) });
 
 const EXE = 'Companions_0.2.0_x64-setup.exe';
 const MAC = 'Companions_0.2.0_universal.app.tar.gz';
 const release = () => ({ [EXE]: signed(EXE, '0.2.0'), [MAC]: signed(MAC, '0.2.0') });
-const make = (files, more = {}) => latestJson({ version: '0.2.0', url: URL, pubkey, files, ...more });
+const make = (files, more = {}) => latestJson({ version: '0.2.0', url: URL, pubkey, files, checked: checkedFixture(), ...more });
+
+test('a current signature on a different package cannot make a manifest', () => {
+  for (const [name, data] of [[EXE, installer('0.1.0')], [MAC, macArchive('0.1.0')]]) {
+    assert.throws(() => make({ ...release(), [name]: signed(name, '0.2.0', key, data) }), /does not match a package/);
+  }
+});
 
 test('Windows gets the installer, both kinds of Mac the one universal app', () => {
   const files = release();
@@ -63,7 +70,7 @@ test('a key that is not the one in the app, or a file that is not the signed one
 
 test('nothing is written unless every update passes, and never over an old one', () =>
   inFolder((folder) => {
-    const about = { version: '0.2.0', url: URL, pubkey };
+    const about = { version: '0.2.0', url: URL, pubkey, checked: checkedFixture() };
     const names = writeRelease(folder, key);
     const manifest = join(folder, 'latest.json');
     assert.throws(() => writeLatestJson(folder, about), /EEXIST/);
@@ -84,7 +91,13 @@ test('the command line writes it into the folder, or ends with 1 and writes noth
       writeFileSync(join(folder, name), data);
       writeFileSync(join(folder, `${name}.sig`), signature);
     }
-    const run = (...args) => spawnSync(process.execPath, [join(DESKTOP, 'scripts/latest-json.mjs'), folder, URL, ...args], { encoding: 'utf8' });
+    const checked = checkedFixture(version);
+    const env = {
+      ...process.env,
+      WINDOWS_SHA256: JSON.stringify({ [names.installer]: checked[names.installer] }),
+      MAC_SHA256: JSON.stringify({ [names.macUpdate]: checked[names.macUpdate] }),
+    };
+    const run = (...args) => spawnSync(process.execPath, [join(DESKTOP, 'scripts/latest-json.mjs'), folder, URL, ...args], { encoding: 'utf8', env });
     // Signed with this test's key, not with the real app's.
     const refused = run();
     assert.equal(refused.status, 1);

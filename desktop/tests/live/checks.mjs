@@ -1286,7 +1286,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
     await check('when it closes, the keyboard goes back first, and then it is a menu bar app again', async () => {
       await opens();
-      // (The check before may have left it hidden or behind others.)
+      // Hiding the app can have put Finder in front. Use our window last before asking for Settings.
+      await windows.restore(over);
+      for (const end = now() + 5000; (await windows.who()).front !== windows.pid || !await windows.hasKeyboard(over); await sleep(50)) {
+        if (now() >= end) throw new Error("the test's window never got the keyboard before opening Settings");
+      }
       app.command({ do: 'openSettings' });
       for (const end = now() + 5000; (await look()).hidden && now() < end;) await sleep(50);
       await sees('it is in use', active);

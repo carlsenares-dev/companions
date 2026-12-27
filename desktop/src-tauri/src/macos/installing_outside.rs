@@ -1,4 +1,4 @@
-//! What `installing.rs` promises, tested against small bundles in a real folder.
+//! Moving and updating, tested against small bundles in a real folder.
 
 use super::installing::*;
 use std::cell::{Cell, RefCell};
@@ -73,6 +73,64 @@ fn bundle(app: &Path, identifier: &str, version: &str, marker: &str) {
     .unwrap();
     fs::set_permissions(app.join(PROGRAM), fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(app.join(RESOURCE), marker).unwrap();
+}
+
+#[test]
+fn an_update_checks_the_original_folder_and_version_after_unpacking() {
+    for change in ["moved", "newer", "same version", "in place", "unchanged"] {
+        let dir = Scratch::new();
+        let target = dir.0.join(NAME);
+        let aside = dir.0.join("aside");
+        bundle(&target, IDENTIFIER, OLD, "running");
+        let running = super::updating::Running::capture(target.clone(), IDENTIFIER, OLD).unwrap();
+        assert!(running.in_place());
+        let result = running.replace(CURRENT, false, |stage| {
+            bundle(&stage.join(NAME), IDENTIFIER, CURRENT, "update");
+            match change {
+                "in place" => plist(&target, IDENTIFIER, NEWER),
+                "unchanged" => {}
+                _ => {
+                    fs::rename(&target, &aside)?;
+                    if change != "moved" {
+                        bundle(&target, IDENTIFIER, if change == "newer" { NEWER } else { OLD }, "replacement");
+                    }
+                }
+            }
+            Ok(())
+        });
+        assert_eq!(result.is_ok(), change == "unchanged", "{change}: {result:?}");
+        let marker = |path: &Path| fs::read_to_string(path.join(RESOURCE)).unwrap();
+        match change {
+            "unchanged" => assert_eq!(marker(&target), "update"),
+            "in place" => {
+                assert_eq!(marker(&target), "running");
+                assert!(matches!(look(&target), Found::App(b) if b.version == NEWER));
+            }
+            _ => {
+                assert_eq!(marker(&aside), "running");
+                if change == "moved" {
+                    assert!(!target.exists());
+                } else {
+                    assert_eq!(marker(&target), "replacement");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_mac_update_unpacks_the_release_archive_before_exchanging_the_apps() {
+    let dir = Scratch::new();
+    let target = dir.0.join("Renamed.app");
+    bundle(&target, IDENTIFIER, OLD, "running");
+    let running = super::updating::Running::capture(target.clone(), IDENTIFIER, OLD).unwrap();
+    bundle(&dir.0.join(NAME), IDENTIFIER, CURRENT, "update");
+    let tar = std::process::Command::new("/usr/bin/tar")
+        .args(["--no-mac-metadata", "--no-xattrs", "-czf", "-", "-C"]).arg(&dir.0).arg(NAME).output().unwrap();
+    assert!(tar.status.success());
+    running.install(&tar.stdout, CURRENT, false).unwrap();
+    assert_eq!(fs::read_to_string(target.join(RESOURCE)).unwrap(), "update");
+    assert!(!running.in_place());
 }
 
 #[derive(Debug, PartialEq, Eq)]

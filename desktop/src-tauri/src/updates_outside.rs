@@ -178,6 +178,14 @@ impl Outside for World {
         self.state().password
     }
 
+    fn saved(&self, _: When) -> bool {
+        true
+    }
+
+    fn finish_panel(&self) -> bool {
+        true
+    }
+
     fn install(&self, update: &Offer, bytes: &[u8], when: When) -> bool {
         let mut state = self.state();
         let worked = !state.install_fails && (!state.password || when == When::Tray);
@@ -625,6 +633,98 @@ fn a_copy_that_cannot_be_replaced_downloads_but_never_installs() {
         .iter()
         .any(|event| matches!(event, Event::Downloaded(_, Some(_)))));
     no_install(&events);
+}
+
+#[test]
+fn a_settings_check_can_cancel_even_a_fresh_download() {
+    for reply in [Feed::Nothing, offered(&release(3, 0)), offered(&release(2, 1))] {
+        for when in [When::Quit, When::Quiet, When::Tray] {
+            let world = World::new(offered(&release(2, 0)));
+            let updates = Updates::new(world.clone());
+            assert_eq!(updates.look(), Look::Ready);
+            assert!(updates.is_fresh());
+            world.state().feed = reply.clone();
+            updates.check();
+            match when {
+                When::Quit => {
+                    updates.ask_for_quit();
+                    updates.install_at_quit();
+                }
+                When::Quiet => updates.install_quietly(),
+                When::Tray => updates.install_from_tray(),
+                When::Repair => unreachable!(),
+            }
+            no_install(&world.events());
+            assert_eq!(updates.waiting(), None);
+            check_tray(&updates, &world.events(), "withdrawn in settings");
+        }
+    }
+}
+
+#[test]
+fn quit_does_not_race_a_pending_settings_check_or_wait_for_it() {
+    let world = World::new(offered(&release(2, 0)));
+    let updates = Arc::new(Updates::new(world.clone()));
+    assert_eq!(updates.look(), Look::Ready);
+    let (pause, entered, resume) = Pause::new();
+    world.state().feed = Feed::Nothing;
+    world.state().ask_pause = Some(pause);
+    let checking = {
+        let updates = updates.clone();
+        thread::spawn(move || updates.check())
+    };
+    entered.recv_timeout(WATCHDOG).unwrap();
+    updates.ask_for_quit();
+    updates.install_at_quit();
+    resume.send(()).unwrap();
+    assert_eq!(checking.join().unwrap(), Found::Newest);
+    no_install(&world.events());
+}
+
+#[test]
+fn a_late_offer_or_download_cannot_undo_a_withdrawal() {
+    for downloading in [false, true] {
+        let world = World::new(offered(&release(2, 0)));
+        let updates = Arc::new(Updates::new(world.clone()));
+        let (pause, entered, resume) = Pause::new();
+        if downloading {
+            world.state().download_pause = Some(pause);
+        } else {
+            world.state().ask_pause = Some(pause);
+        }
+        let looking = {
+            let updates = updates.clone();
+            thread::spawn(move || updates.look())
+        };
+        entered.recv_timeout(WATCHDOG).unwrap();
+        world.state().feed = Feed::Nothing;
+        assert_eq!(updates.check(), Found::Newest);
+        resume.send(()).unwrap();
+        looking.join().unwrap();
+        updates.install_at_quit();
+        no_install(&world.events());
+        assert_eq!(updates.waiting(), None);
+        check_tray(&updates, &world.events(), "late offer");
+    }
+}
+
+#[test]
+fn a_late_settings_answer_cannot_withdraw_a_newer_offer() {
+    let world = World::new(Feed::Nothing);
+    let updates = Arc::new(Updates::new(world.clone()));
+    let (pause, entered, resume) = Pause::new();
+    world.state().ask_pause = Some(pause);
+    let checking = {
+        let updates = updates.clone();
+        thread::spawn(move || updates.check())
+    };
+    entered.recv_timeout(WATCHDOG).unwrap();
+    world.state().feed = offered(&release(3, 0));
+    assert_eq!(updates.look(), Look::Ready);
+    resume.send(()).unwrap();
+    checking.join().unwrap();
+    assert_eq!(updates.check(), Found::Newer, "the older answer isn't cached");
+    assert_eq!(updates.waiting().as_deref(), Some("3.0.0"));
 }
 
 #[test]

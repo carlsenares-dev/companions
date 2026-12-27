@@ -5,7 +5,7 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
@@ -61,7 +61,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (l === FLOOR) { lo = Math.max(lo, 10 * s); hi = Math.min(hi, castleLeft() - half - 8); }
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     const seat = seatX(me, g, own);
-    if (seat !== null) lo = hi = seat;
+    if (seat !== null) lo = hi = clamp(seat, ...restOnScreen(me, own, lo, hi, half, true));
     const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides });
     if (!at) continue;
     const rest = l === FLOOR || airborne(me.design) ? 'stand' : l.kind === 'text' ? 'sit'
@@ -94,14 +94,14 @@ function inReach(me, cands) {
 // others, else (tight) where it only isn't too close to them. A few looks before the surface is left out: a window over
 // one place, or something of the world's own under it (bodyAt, at the size it has there), doesn't mean that of all of it.
 // (A seat, or the point closest to `near`, is one place. Standing: whether it sits there is decided when it comes to rest,
-// applyRest.) The last look is at all of it, also where a wide one is partly off the screen: better there than nowhere.
+// applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen.
 function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
   const stretches = stretchesOf(l, lo, hi, half);
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
-    const free = within => stretches.flatMap(([a, b]) => besides(...within(a, b), g.y, s, body));
-    let pieces = lo < hi ? free((a, b) => onScreen(me, own, a, b)) : null;
+    const free = last => stretches.flatMap(([a, b]) => besides(...restOnScreen(me, own, a, b, half, last), g.y, s, body));
+    let pieces = lo < hi ? free(false) : null;
     for (let tries = lo === hi ? 1 : near ? 2 : 4; tries > 0; tries--) {
-      if (tries === 1) pieces = free((a, b) => [a, b]);
+      if (tries === 1) pieces = free(true);
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
       if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
@@ -179,11 +179,11 @@ export async function shuffle(g) {
   const geo = a.ledge.geom();
   if (!geo) return;
   if (geo.at) return lookAround(g);   // a seat: nothing to walk along
-  const s = me.s, ends = stretchOf(me, a.ledge, geo, s);
+  const s = me.s, half = marginOn(me, geo, s), ends = stretchOf(me, a.ledge, geo, half);
   if (!ends) return leave();
   let [lo, hi] = ends;
   if (hi - lo < 12 * s) return lookAround(g);
-  [lo, hi] = onScreen(me, s, lo, hi);
+  [lo, hi] = restOnScreen(me, s, lo, hi, half);
   if (hi - lo < 12 * s && me.x >= lo - 1 && me.x <= hi + 1) return lookAround(g);
   // To where the others leave it room, on one side or else on the other. (A few tries: beside it there may be something
   // nobody stays over, and it doesn't walk there to leave again.)
@@ -208,8 +208,8 @@ export async function shuffle(g) {
 
 // From where to where its middle may be on what it is on: with its margins from the ends, and on the floor along the stretch
 // it may stay on. Null where it isn't on one.
-function stretchOf(me, ledge, geo, s) {
-  const half = marginOn(me, geo, s), lo = geo.x1 + half, hi = geo.x2 - half;
+function stretchOf(me, ledge, geo, half) {
+  const lo = geo.x1 + half, hi = geo.x2 - half;
   if (ledge !== FLOOR || !floorRest()) return [lo, hi];
   const piece = floorStretches(lo - half, hi + half).find(([p, q]) => me.x >= p + half - 1 && me.x <= q - half + 1);
   return piece ? [Math.max(lo, piece[0] + half), Math.min(hi, piece[1] - half)] : null;
@@ -231,12 +231,12 @@ export async function stepAside(g) {
 export function placeAside(me) {
   const a = me.anchor, ledge = a && baseOf(a), geo = ledge?.geom();
   if (!geo || geo.at || Math.abs(geo.y - me.y) > 2) return null;   // (a seat has one place; inside a search bar it leans below that)
-  const s = spotScale(me, { ledge }), ends = stretchOf(me, ledge, geo, s);
+  const s = spotScale(me, { ledge }), half = marginOn(me, geo, s), ends = stretchOf(me, ledge, geo, half);
   if (!ends) return null;
-  if (ledge === FLOOR) ends[1] = Math.min(ends[1], castleLeft() - marginOn(me, geo, s) - 8);
+  if (ledge === FLOOR) ends[1] = Math.min(ends[1], castleLeft() - half - 8);
   if (ends[1] < ends[0]) return null;
   // From the near end of each free stretch on, to where it shows and may stay.
-  const free = freeBeside(me)(...onScreen(me, s, ...ends), geo.y, unitOn(geo), bodyAt(me, 0, geo.y, s));
+  const free = freeBeside(me)(...restOnScreen(me, s, ...ends, half), geo.y, unitOn(geo), bodyAt(me, 0, geo.y, s));
   if (free.some(([from, to]) => from <= me.x && me.x <= to)) return null;
   let best = null;
   for (const [from, to] of free) {

@@ -115,7 +115,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     async who() {
       const ids = stack.filter(key => open.has(key) && onScreen(key)).map(key => ({ key, id: parseInt(key.slice(4), 16), pid: windows.pid, layer: 0 })), its = app.onScreen();
       const order = [...ids, ...its.filter(w => w.layer === 0)].sort((a, b) => stack.indexOf(b.key) - stack.indexOf(a.key));
-      return { front: keyboard === OWN.key ? app.pid : windows.pid, name: '', order: [...its.filter(w => w.layer), ...order] };
+      return { front: keyboard === OWN.key ? app.pid : keyboard === 'finder' ? 100 : windows.pid, name: keyboard === 'finder' ? 'Finder' : '', order: [...its.filter(w => w.layer), ...order] };
     },
     async hide() { app.hidden(); },
     async reopen() { app.command({ do: 'openSettings' }); },
@@ -199,7 +199,16 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return { from: watched.from, to: ticks(), late };
     },
     async minimize(w) { open.delete(w.key); changed(); },
-    async restore(w) { open.set(w.key, w.frame); front(w.key); changed(); return w; },
+    async restore(w) {
+      open.set(w.key, w.frame);
+      front(w.key);
+      if (system === 'macOS' && !is("the test's window never gets the keyboard")) {
+        if (is('Finder comes forward on Hide')) at(100, () => { keyboard = w.key; });
+        else keyboard = w.key;
+      }
+      changed();
+      return w;
+    },
     async savers(pid, own) {
       if (is('other programs can not be looked at')) return { open: [], saw: '', why: 'made up' };
       const behind = own !== OWN.key || is('the window for saving opens behind'), shown = system === 'macOS' ? savers.slice(0, 1) : savers;   // (there the second waits for the first)
@@ -348,8 +357,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       ...(own && !minimized && !hidden && onScreen(own) ? [{ key: own, id: parseInt(own.slice(4), 16), layer: 0 }] : []),
       ...(left && own && is('the old settings window stays there') ? [{ key: 'old', id: 2, layer: 0 }] : []),
     ].map(w => ({ ...w, pid: the.pid }));
-    const givesBack = () => { if (keyboard === OWN.key) keyboard = [...held].at(-1)?.key ?? null; };
-    the.hidden = () => { hidden = true; givesBack(); the.changed(); };
+    let previous;
+    const givesBack = () => { if (keyboard === OWN.key) keyboard = previous ?? [...held].at(-1)?.key ?? null; };
+    the.hidden = () => { hidden = true; givesBack(); if (is('Finder comes forward on Hide')) keyboard = 'finder'; the.changed(); };
     the.icon = what => {
       if (what === 'click' && !is('a click on its icon does nothing')) comeForward();
       if (what === 'quit' && is('Quit in the Dock asks nobody')) end();
@@ -362,6 +372,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     function leavesDock() {
       const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; };
       if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, () => { if (!own) givesBack(); }); } else { givesBack(); at(100, leaves); }
+      if (is('it gives the keyboard to Finder on close')) keyboard = 'finder';
     }
     the.refuseCompanions = on => { refuses = on; };
     the.refuseDrafts = on => { refusesDrafts = on; };
@@ -647,6 +658,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const drawn = () => (inView() && !dark) || is('the system goes on drawing it');
     // Asked for from the tray, with the keyboard.
     function comeForward() {
+      if (keyboard !== own) previous = keyboard;
       minimized = hidden = false;
       getsIntoDock();
       front(own);
@@ -914,6 +926,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
+        previous = keyboard;
         own = OWN.key;
         if (!is('its window opens without the keyboard')) keyboard = own;
         getsIntoDock();

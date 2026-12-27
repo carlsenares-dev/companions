@@ -698,6 +698,11 @@ text). `inside: true` keeps a companion's whole body between `x1` and `x2`, not 
 that end rather than a stretch to walk along: a companion sits right there (with `inside`, its body
 starting at `x1`), lands there when it falls onto it, and doesn't stroll along it.
 
+At either side of the viewport, a resting place leaves room for the standing drawing at its
+size there, including its skin and outfit. A stretch too narrow for the drawing keeps its
+usual choices so it can still offer a place. An idle isn't held to that: a prop may come in from
+outside the screen on purpose.
+
 `byHand: true` on a surface says that a companion covers something there (a bar of an app with text right above
 it). Nobody goes there on its own, walks over it, lands on it in a fall or gets snow on it: `discoverLedges()`
 leaves it out. Only a person puts somebody there, by letting go of it above or across it, and then it stays until

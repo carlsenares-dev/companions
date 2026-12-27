@@ -14,6 +14,7 @@ const { dress, undress, ownSet } = await import('../engine/abilities/playerarmor
 const { expedition } = await import('../engine/abilities/playerkitchen.js');
 const { moonStep, LIVES } = await import('../engine/abilities/playerarmorlives.js');
 const { hatAbove, heightOf, drawCompanion, holdIdle } = await import('../engine/companion.js');
+const { findSpots } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js');
 const { wardrobe, wornNow } = await import('../engine/outfits.js');
 const { duel } = await import('../engine/fights.js');
@@ -83,6 +84,25 @@ test('asked twice it puts it on and takes it off; without room above it leaves i
   assert.equal(twice.over, null);
   const low = await play(async g => { const ledge = g.me.anchor.ledge, geom = ledge.geom; g.me.anchor.ledge = { ...ledge, geom: () => ({ ...geom(), room: 20 * g.me.s }) }; await armor.idle(g); assert.ok(!g.me.over); });
   assert.ok(!low.over);
+});
+
+test('a player keeps its antlers on screen when it goes to either end of a window', () => {
+  for (const s of [2, 3, 6]) {
+    const stage = makeStage({ s, w: 300, windows: [{ id: 'w', x1: 0, x2: 300, rise: 60 }] });
+    try {
+      const me = stage.add(testDesign('gardener'), 'w', 150);
+      for (const over of [null, { key: 'thornarmor' }, null]) {
+        me.over = over;
+        for (const x of [0, env.W]) {
+          const [at] = findSpots(me, { only: 'edge', near: { x, y: me.y } });
+          stage.stand(me, { ...at.spot, rest: 'stand' });
+          drawCompanion(me, stage.now());
+          assert.equal(Math.abs(x - me.x), (over ? 11 : 9) * s);
+          assert.ok(me.bbox.l >= 0 && me.bbox.r <= env.W, JSON.stringify(me.bbox));
+        }
+      }
+    } finally { stage.done(); }
+  }
 });
 
 test('it needs room for its helmet, a hat takes the helmet\'s place, and other clothes take it off', () => {

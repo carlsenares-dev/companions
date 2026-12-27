@@ -404,6 +404,7 @@
   "menu.extraSharpCosts": "Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.",
   "menu.systemTitle": "Starting and full screen",
   "menu.startWindows": "Start with Windows",
+  "menu.startUnavailable": "Can’t start with Windows",
   "menu.startMac": "Open at login",
   "menu.startOn": "Companions starts when you sign in: click to switch it off",
   "menu.startOff": "Click to start Companions when you sign in",

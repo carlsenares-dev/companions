@@ -21,6 +21,7 @@ texts! {
     HIDE = "menu.frame.hide";
     SHOW = "menu.frame.show";
     START_WITH_WINDOWS = "menu.startWindows";
+    START_UNAVAILABLE = "menu.startUnavailable";
     OPEN_AT_LOGIN = "menu.startMac";
     UPDATE = "menu.tray.update";
     UPDATING = "menu.tray.updating";

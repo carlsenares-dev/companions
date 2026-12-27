@@ -114,7 +114,7 @@ export function quietNumbers({ samples, stretches, entries, regulars, system }) 
     return { round, from, to, why, shown, own };
   });
   const compared = found.filter(s => !s.why).flatMap(s => s.own), keys = compared.map(s => new Set(s.processes.map(p => p.key)));
-  const steady = p => keys.every(k => k.has(p.key)), overlays = new Set(samples.length ? overlayPages(samples, entries, system).map(p => p.key) : []);
+  const steady = p => keys.every(k => k.has(p.key)), overlays = new Set(overlayPages(samples, entries, system).map(p => p.key));
   return found.map(({ own, ...s }) => {
     if (own.length < 2) return s;
     const middle = of => median(own.map(of)), first = own[0], last = own.at(-1), ms = sum(own.slice(1), x => x.frames.ms);
@@ -142,12 +142,27 @@ export const at = t => `after ${Math.round(t / MINUTE)} min`;
 export const lasts = s => { const ms = s.to - s.from; return ms < 2 * MINUTE ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / MINUTE)} min`; };
 export const mb = bytes => `${Math.round(bytes / MB)} MB`, one = v => `${v.toFixed(1)}`;
 
-// The overlays' own page processes: those that had worked most at the first sample, before the settings window was open
-// for the first time (a system may keep an empty one ready). On macOS each web view has one of its own; WebView2 has
-// one for all pages of the app.
-function overlayPages([first], entries, system) {
-  const overlays = new Set(entries.filter(e => e.kind === 'overlay' && e.t <= first.t).map(e => e.overlay)).size;
-  return first.processes.filter(p => p.kind === 'page').sort((a, b) => b.seconds - a.seconds).slice(0, system === 'macOS' ? Math.max(1, overlays) : 1);
+// On macOS each overlay has a page process of its own. Match each new window to a new process, so a settings
+// page that stayed around can't count for a later overlay. The system doesn't name the window. At startup (before
+// settings) take the busiest pages, since there may be an empty one ready too. If several appear together later,
+// prefer the ones that keep working after that sample. Opening settings can itself take more time than an overlay.
+// WebView2 has one process for all pages of the app.
+function overlayPages(samples, entries, system) {
+  const starts = entries.filter(e => e.kind === 'overlay').sort((a, b) => a.t - b.t);
+  const windows = new Set(), seen = new Set(), pages = [], last = new Map();
+  for (const s of samples) for (const p of s.processes) if (p.kind === 'page') last.set(p.key, p.seconds);
+  let next = 0;
+  for (const { t, processes } of samples) {
+    while (starts[next]?.t <= t) windows.add(starts[next++].overlay);
+    const fresh = processes.filter(p => p.kind === 'page' && !seen.has(p.key));
+    for (const p of fresh) seen.add(p.key);
+    const count = system === 'macOS' ? Math.max(1, windows.size) : 1;
+    const later = p => t === samples[0].t ? 0 : last.get(p.key) - p.seconds;
+    fresh.sort((a, b) => later(b) - later(a) || b.seconds - a.seconds);
+    pages.push(...fresh.slice(0, count - pages.length));
+    if (system !== 'macOS' || (next === starts.length && pages.length === count)) break;
+  }
+  return pages;
 }
 
 // What is wrong with the app itself in any run of it, with samples that begin before a settings window was open:
@@ -155,7 +170,7 @@ function overlayPages([first], entries, system) {
 export function wrongWithTheApp({ samples, entries, system }) {
   const findings = [], notes = [], find = (t, what) => findings.push({ t, what });
   if (samples.length) {
-    const pages = overlayPages(samples, entries, system), watched = [...samples[0].processes.filter(p => p.kind === 'browser'), ...pages];
+    const pages = overlayPages([samples[0]], entries, system), watched = [...samples[0].processes.filter(p => p.kind === 'browser'), ...pages];
     for (const p of samples[0].processes) if (['gpu', 'network'].includes(p.kind)) {
       const gone = samples.find(s => !s.processes.some(x => x.key === p.key));
       if (gone) notes.push(`The ${p.kind} process that was there at the start is gone ${at(gone.t)}${gone.processes.some(x => x.kind === p.kind) ? ', another one is there' : ''}.`);
