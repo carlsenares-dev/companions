@@ -2134,15 +2134,16 @@ const STRIPS = [
       if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
+  togetherStrip({ id: 'overflow', title: 'One bit too many', pair: ['bit', 'byte'], foe: 'ares', S: 2, w: 190, h: 120, frames: 30,
+    about: 'Byte lights all eight cells. Bit jumps in at 255. The counter rolls over to zero and takes Ares with it.' }),
+  { ...togetherStrip({ id: 'overflow-close', title: 'One bit too many, up close', pair: ['byte', 'bit'], foe: 'ares',
+    S: 3, w: 164, h: 94, frames: 30, start: ['floor', 88],
+    about: 'This time Byte wears the paint box and Bit comes to help. One last pixel jumps back to Bit.' }),
+    rows: ds => [{ design: ds.byte, label: 'Byte and Bit', setup: me => { me.look = lookFor(ds.byte, 'paintbox'); },
+      with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.ares, start: ['floor', 44] }] }] },
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares goes down on one knee and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
-  togetherStrip({ id: 'eclipse', title: 'Eclipse', pair: ['apollo', 'artemis'], stand: 'across', foe: 'terminal',
-    S: 2, w: 208, h: 116, frames: 30,
-    about: 'Apollo raises the sun and Artemis draws the moon across it. They shoot into the ring from opposite sides. The arrows turn together and bring the eclipse down on their opponent. Each catches the other’s light.' }),
-  togetherStrip({ id: 'eclipse-close', title: 'Eclipse up close', pair: ['artemis', 'apollo'], stand: 'across', foe: 'bit',
-    S: 3, w: 168, h: 90, frames: 24, wrap: 4,
-    about: 'Artemis and Apollo bring the eclipse down on Bit.' }),
   // Two gods' big attacks (engine/fights.js: clashOfGods, abilities/godsclash.js), each pair both ways round: the second of a pair has fewer hits left and goes first.
   ...Object.keys(GODS).flatMap((a, _, all) => all.filter(b => b !== a && (CLASH_OPPONENTS.has(a) || CLASH_OPPONENTS.has(b))).map(b => [a, b])).map(([a, b]) => (
     { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
