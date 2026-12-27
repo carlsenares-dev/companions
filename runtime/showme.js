@@ -67,12 +67,12 @@ export function createShowMe(rt, source) {
   // ---------- what there is to show ----------
   function list(id) {
     const me = rt.companion(id), keys = [];
-    const add = (key, action) => keys.push(ROLES[key] ? { key, action, partner: true } : { key, action });
+    const add = (key, action, way) => keys.push({ key, action, ...(ROLES[key] && { partner: true }), ...(way && { way }) });
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
-        add(a.id, a.id);
+        add(a.id, a.id, a.group === 'travel');
         if (a.id === 'fight.duel' && ability(me.design.fight?.ultra)?.ultra) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
         continue;
       }

@@ -27,6 +27,7 @@ use super::observe::Heard;
 use super::tests::{in_page, win, with_page};
 use super::{ax, page, run_loop_for, take_stats, App, AppParts, AppWindow, Application, Apps, AppsControl, Cadence, Element, Looker, On, Rect, Snapshot, Spot, Web};
 use crate::system::spots::AppsPace;
+use crate::system::two_tabs::{COUNTS, LINES, NONE};
 
 /// A finder whose last look found a page in the window in front; the window, what holds the page, the page, and another tab's page.
 /// (No process has any of them.)
@@ -187,18 +188,7 @@ fn a_page_whose_title_never_rests_has_places_a_few_seconds_after_it_came_in_fron
     }
 }
 
-/// Fields and buttons with room above them, and at the left two links that open another tab in front.
-const LINES: &str = r#"<!doctype html><meta charset="utf-8"><title>Lines</title>
-<style>body { margin: 0; font: 24px sans-serif } main { width: 500px; margin: 140px auto }
-input, button { display: block; box-sizing: border-box; width: 500px; height: 60px; margin: 0 0 160px; border: 3px solid #333; font: inherit }
-a { position: absolute; left: 0; width: 120px; height: 60px; background: #ccc }</style>
-<a style="top: 0" href="none.html" target="_blank">None</a><a style="top: 80px" href="counts.html" target="_blank">Counts</a>
-<main><input value="One"><button>Two</button><input value="Three"><button>Four</button><input value="Five"></main>
-"#;
-const NONE: &str = r#"<!doctype html><meta charset="utf-8"><title>None</title>"#;
-/// The same lines under a title that is another one every second.
-const COUNTS: &str = "<script>let n = 0; setInterval(() => { document.title = `Lines ${++n}` }, 1000)</script>";
-/// How far down the links are.
+/// How far down the links in `LINES` are.
 const TO_NONE: i32 = 30;
 const TO_COUNTS: i32 = 110;
 

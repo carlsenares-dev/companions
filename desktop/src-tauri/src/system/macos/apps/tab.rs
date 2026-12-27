@@ -1,97 +1,23 @@
-//! Whether a window still shows the page that was found in it. A page can't be asked that itself: the browser may go on answering
-//! for one whose tab is behind, with the frames it had. The window tells it, from the top down: each of the elements that led to
-//! the page still holds the next one, or it doesn't. That is a call for each of them, and it is asked only when the window's title
-//! changed, as it does with the tab. It changes at many other times, too (a song, a clock, a count of messages), so there is a
-//! limit (`CHECKS`). Which title it is nobody asks.
+//! Whether a window still shows the page that was found in it (`system/tab.rs`: when that is asked). A page can't be asked that itself:
+//! the browser may go on answering for one whose tab is behind, with the frames it had. The window tells it, from the top down: each of
+//! the elements that led to the page still holds the next one, or it doesn't. That is a call for each of them.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use objc2_application_services::AXError;
 
-use super::super::super::spots::Allowance;
+use super::super::super::tab;
 use super::ax::{self, Element};
 
-/// A window is asked so many times one after the other, then once in two seconds (less often on battery).
-const CHECKS: (f64, f64) = (6.0, 0.5);
-/// With another page in front the window is looked at once its title has stayed the same for so long: whoever goes through the tabs
-/// gets few looks, the last of them at the tab they stay on.
-const QUIET: Duration = Duration::from_millis(1500);
-/// It waits no longer for that: the title of some pages never rests.
-const LATEST: Duration = Duration::from_secs(4);
-
-#[derive(Default)]
-pub(super) struct Tab {
-    /// The elements that led to the page: the window first, each of them held by the one before, the page last.
-    way: Vec<Element>,
-    /// The title changed, and the window wasn't asked since.
-    retitled: bool,
-    checks: Allowance,
-    /// Another page is in front.
-    behind: Option<Behind>,
-}
-
-struct Behind {
-    /// Since then nobody looked which one.
-    since: Instant,
-    /// When the title last changed.
-    titled: Instant,
-}
+/// Known by the elements that led to the page: the window first, each of them held by the one before, the page last. (Empty: the window
+/// shows none.)
+pub(super) type Tab = tab::Tab<Vec<Element>>;
 
 impl Tab {
-    /// A look at the window found its page at the end of this way (empty: it shows none).
-    pub fn found(&mut self, way: Vec<Element>) {
-        (self.way, self.behind) = (way, None);
-    }
-
-    /// The window's title changed, or may have while nobody heard it.
-    pub fn retitled(&mut self, now: Instant) {
-        self.retitled = true;
-        if let Some(b) = &mut self.behind {
-            b.titled = now;
-        }
-    }
-
-    /// The page that was found is behind another one, and which one that is the window's next look finds.
-    pub fn behind(&self) -> bool {
-        self.behind.is_some()
-    }
-
-    /// Whether that look is due.
-    pub fn look_due(&self, now: Instant) -> bool {
-        self.behind.as_ref().is_some_and(|b| now.saturating_duration_since(b.titled) >= QUIET || now.saturating_duration_since(b.since) >= LATEST)
-    }
-
-    /// It begins: it finds what the titles so far were about.
-    pub fn looking(&mut self) {
-        self.retitled &= self.behind.is_none();
-    }
-
-    /// It is over. Unless it found out (`found`), there is another one a moment later.
-    pub fn looked(&mut self, now: Instant) {
-        if let Some(b) = &mut self.behind {
-            *b = Behind { since: now, titled: now };
-        }
-    }
-
-    /// As if so much more time had passed since it noticed another page.
-    #[cfg(test)]
-    pub fn later(&mut self, by: Duration) {
-        if let Some(b) = &mut self.behind {
-            (b.since, b.titled) = (b.since - by, b.titled - by);
-        }
-    }
-
     /// Asks the window, if its title changed and the limit allows it, whether another page is in front by now. `held`: what an
     /// element holds. An error: its app didn't answer in time; it is asked again then.
     pub fn left(&mut self, slower: u32, now: Instant, held: impl FnMut(&Element) -> Result<Vec<Element>, AXError>) -> Result<bool, AXError> {
-        if !self.retitled || self.behind() || self.way.is_empty() || !self.checks.left(CHECKS, slower, now) {
-            return Ok(false);
-        }
-        self.checks.spend();
-        let there = leads(&self.way, held)?;
-        self.retitled = false;
-        self.behind = (!there).then_some(Behind { since: now, titled: now });
-        Ok(!there)
+        self.gone(slower, now, |way| leads(way, held))
     }
 }
 
@@ -109,6 +35,8 @@ fn leads(way: &[Element], mut held: impl FnMut(&Element) -> Result<Vec<Element>,
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     /// A window, what holds its page, the page, and the page of another tab. (Nobody asks these anything.)

@@ -4,7 +4,7 @@
 //! installer that isn't signed with the release key, or signed for another version, is refused.
 //! It installs at a quiet moment: nobody has used the computer for a few minutes, nothing is full
 //! screen (unless "Show over full-screen apps" keeps the companions there), the settings window is
-//! closed, the tray's Pause is off and the session isn't locked. Or at Quit, or when the user
+//! closed, nobody chose Hide everyone and the session isn't locked. Or at Quit, or when the user
 //! picks the tray's "Install update" item, which appears once it is ready. While it waits, the
 //! app goes on looking, and before it installs it is still what the feed offers (`updates.rs`).
 //! On Windows Tauri's

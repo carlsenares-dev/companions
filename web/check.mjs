@@ -1424,6 +1424,18 @@ try {
     await place.waitFor("return __went !== 'loading';", 20000);
     const went = await place.eval('return __went;');
     check(asked.join() === '1,1,loading' && went === true, 'Show me: one to a place asks for both its files at once', JSON.stringify({ asked, went }));
+    // Sent off while they load: it stays away.
+    const left = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd', 'bit'], gatherings: 'never' } });
+    await left.waitFor('return window.__started && Companions.regions().length === 2;');
+    const off = await left.eval(`const trip = Companions.showMe('clawd', 'far', { place: { on: document.body, x: 150 } });
+      Companions.setOnScreen('clawd', false);
+      const went = await trip;
+      await new Promise(r => setTimeout(r, 300));
+      return { went, on: Companions.regions().map(r => r.id) };`);
+    check(off.went === false && off.on.join() === 'bit', 'Show me: one sent off while its trip to a place loads stays away', JSON.stringify(off));
+    reportLogs(left, 'Show me: sent off before its trip');
+    await left.eval('localStorage.clear(); sessionStorage.clear();');
+    await left.close();
     reportLogs(place, 'Show me: to a place');
     await place.eval('localStorage.clear(); sessionStorage.clear();');
     await place.close();
@@ -2408,6 +2420,7 @@ try {
       while (steps < 60 && await step(false)) steps++;
       await sleep(1500);
       await page.shot(`still-${name}-${size}-back`);
+      await page.waitFor('return window.__still.samples >= 10;');      // (a page that fits on the screen has nothing to scroll, and a slow machine few looks by now)
       const w = await page.eval('window.__stillOff(); return window.__still;');
       const onScreen = (await regions(page)).length;
       check(w.samples >= 10 && !w.covering.length, `${label}: never over text, links, buttons or fields (${w.samples} samples over ${steps} scroll steps)`,

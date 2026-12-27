@@ -62,13 +62,13 @@ pub(super) struct Uia {
 
 impl Uia {
     /// On a thread with COM initialized (multithreaded apartment).
-    pub unsafe fn new() -> Option<Uia> {
-        let automation: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()?;
+    pub unsafe fn new() -> Result<Uia> {
+        let automation: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
         if let Ok(a2) = automation.cast::<IUIAutomation2>() {
             let _ = a2.SetConnectionTimeout(CALL_TIMEOUT_MS);
             let _ = a2.SetTransactionTimeout(CALL_TIMEOUT_MS);
         }
-        let one = automation.CreateCacheRequest().ok()?;
+        let one = automation.CreateCacheRequest()?;
         for p in [
             UIA_ControlTypePropertyId,
             UIA_BoundingRectanglePropertyId,
@@ -79,22 +79,22 @@ impl Uia {
             UIA_RuntimeIdPropertyId,
             UIA_FrameworkIdPropertyId,
         ] {
-            one.AddProperty(p).ok()?;
+            one.AddProperty(p)?;
         }
-        one.SetTreeScope(TreeScope_Element).ok()?;
-        one.SetTreeFilter(&automation.ControlViewCondition().ok()?).ok()?;
-        let tree = one.Clone().ok()?;
-        tree.AddProperty(UIA_IsTextPatternAvailablePropertyId).ok()?;
-        tree.AddPattern(UIA_TextPatternId).ok()?;
-        tree.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Descendants.0)).ok()?;
-        let icons = automation.CreateCacheRequest().ok()?;
-        icons.AddProperty(UIA_BoundingRectanglePropertyId).ok()?;
-        icons.AddProperty(UIA_IsOffscreenPropertyId).ok()?;
-        icons.AddProperty(UIA_RuntimeIdPropertyId).ok()?;
-        icons.SetTreeScope(TreeScope_Children).ok()?;
-        icons.SetAutomationElementMode(AutomationElementMode_None).ok()?;
-        let walker = automation.ControlViewWalker().ok()?;
-        let page = automation.CreateCacheRequest().ok()?;
+        one.SetTreeScope(TreeScope_Element)?;
+        one.SetTreeFilter(&automation.ControlViewCondition()?)?;
+        let tree = one.Clone()?;
+        tree.AddProperty(UIA_IsTextPatternAvailablePropertyId)?;
+        tree.AddPattern(UIA_TextPatternId)?;
+        tree.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Descendants.0))?;
+        let icons = automation.CreateCacheRequest()?;
+        icons.AddProperty(UIA_BoundingRectanglePropertyId)?;
+        icons.AddProperty(UIA_IsOffscreenPropertyId)?;
+        icons.AddProperty(UIA_RuntimeIdPropertyId)?;
+        icons.SetTreeScope(TreeScope_Children)?;
+        icons.SetAutomationElementMode(AutomationElementMode_None)?;
+        let walker = automation.ControlViewWalker()?;
+        let page = automation.CreateCacheRequest()?;
         for p in [
             UIA_ControlTypePropertyId,
             UIA_BoundingRectanglePropertyId,
@@ -103,19 +103,19 @@ impl Uia {
             UIA_AutomationIdPropertyId,
             UIA_RuntimeIdPropertyId,
         ] {
-            page.AddProperty(p).ok()?;
+            page.AddProperty(p)?;
         }
-        page.SetTreeScope(TreeScope_Element).ok()?;
-        page.SetTreeFilter(&automation.ControlViewCondition().ok()?).ok()?;
-        let page_with = page.Clone().ok()?;
-        page_with.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Children.0)).ok()?;
-        let onscreen = automation.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false)).ok()?;
-        let of_kind = |kind: UIA_CONTROLTYPE_ID| automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(kind.0)).ok();
+        page.SetTreeScope(TreeScope_Element)?;
+        page.SetTreeFilter(&automation.ControlViewCondition()?)?;
+        let page_with = page.Clone()?;
+        page_with.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Children.0))?;
+        let onscreen = automation.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false))?;
+        let of_kind = |kind: UIA_CONTROLTYPE_ID| automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(kind.0));
         let [link, button, split] = TAKES_IN;
-        let either = automation.CreateOrCondition(&of_kind(link)?, &automation.CreateOrCondition(&of_kind(button)?, &of_kind(split)?).ok()?).ok()?;
-        let words = automation.CreateAndCondition(&onscreen, &either).ok()?;
+        let either = automation.CreateOrCondition(&of_kind(link)?, &automation.CreateOrCondition(&of_kind(button)?, &of_kind(split)?)?)?;
+        let words = automation.CreateAndCondition(&onscreen, &either)?;
         let document = of_kind(UIA_DocumentControlTypeId)?;
-        Some(Uia { automation, tree, one, icons, walker, page, page_with, onscreen, words, document })
+        Ok(Uia { automation, tree, one, icons, walker, page, page_with, onscreen, words, document })
     }
 }
 
@@ -398,6 +398,12 @@ impl Programs {
         }
         self.by_pid.insert(pid, p.clone());
         p
+    }
+
+    /// As if a process of this program had this id.
+    #[cfg(test)]
+    pub fn made_up(&mut self, pid: u32, program: Program) {
+        self.by_pid.insert(pid, program);
     }
 
     /// Forgets programs that ended (process ids are reused).

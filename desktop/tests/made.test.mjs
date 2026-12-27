@@ -605,15 +605,20 @@ test('changed, deleted or brought back on its way to the other monitor: there is
   const answers = () => app.asked.filter(a => a.command === 'wandered');
   const monitor = () => app.cast.find(m => m.id === id).monitor;
   const change = eyes => app.settings.evaluate(`__companions.made.change('${id}', { eyes: '${eyes}' })`);
-  // Asks it to go until it walks (it can be busy). Resolves to its answer, once that is there.
+  // Asks it to go until it walks (it can be busy: it says so at once, which takes a slow computer a while). Resolves to its answer,
+  // once that is there.
   async function walks() {
     const win = app.windows[`overlay-${monitor()}`];
     for (;;) {
       const was = answers().length;
       app.wander(id);
-      await sleep(300);
-      if (answers().length === was) {
-        await win.until(`__companions.runtime.inspect.all['${id}'].moving`, 'it walks');
+      let moves = false;
+      for (const end = Date.now() + 25000; !moves && answers().length === was; await sleep(20)) {
+        if (Date.now() > end) assert.fail('it neither walked nor answered');
+        moves = await win.evaluate(`__companions.runtime.inspect.all['${id}'].moving`);
+      }
+      if (!moves) await sleep(300);
+      else if (answers().length === was) {
         return async () => {
           for (const end = Date.now() + 25000; answers().length === was; await sleep(20)) if (Date.now() > end) assert.fail('it never answered');
           return answers().at(-1).args.gone;

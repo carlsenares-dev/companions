@@ -17,7 +17,7 @@ use super::{AppWindow, Hold, On, Rect, Snapshot, Spot, SpotKind};
 // ---------- what the app tells the finder ----------
 
 /// How often spots are looked for: not at all while nobody is on screen, the session is locked
-/// or asleep, the display is off or the tray's Pause is on; slower on battery and with energy
+/// or asleep, the display is off or everyone is hidden (Hide everyone); slower on battery and with energy
 /// saver (as the pages pace their frames, `app/pacing.js`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]

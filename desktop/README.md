@@ -113,7 +113,8 @@ If the file changes outside the app while it is running, the next save leaves th
 and puts the app's pending version in a free `settings.corrupt*.json` recovery slot. A later save of the same run
 takes the place of that recovery file, unless somebody changed it. The settings
 window reports a failed save and the log gives the recovery filename. To use the external settings,
-reopen the app.
+reopen the app. Known limit: nothing removes those files, and there are five names. With all of them taken, what is changed in a run whose
+file somebody else changes is kept nowhere (the window says that it couldn't be saved): remove the old ones by hand.
 To start over, quit the app and delete the file (the first-start hint shows again). While the app runs, the next
 save writes it anew.
 
@@ -1294,7 +1295,7 @@ a thumbnail of Stage Manager's) has no places until both agree.
   only when the window in front has no page any more or it was started again; one that never tells of a page is asked
   after 5, 10 and 20 seconds more, then left until its window changes. Gecko's pages (Firefox) are never read, and have
   no switch.
-- **Another tab in front** (`tab.rs`). The browser may go on answering for the page of a tab that is behind, with the frames it had, so
+- **Another tab in front** (`system/tab.rs`, `macos/apps/tab.rs`). The browser may go on answering for the page of a tab that is behind, with the frames it had, so
   the page itself isn't what is asked. The window in front says when its title changes, as it does with the tab (`Observer::of_window`,
   registered on that window alone, while its page is read). It says only that, and nobody asks which title it is. Then the elements that
   led to the page are asked from the window down whether each still holds the next one, a call for each. If one doesn't, the
@@ -1312,6 +1313,17 @@ a thumbnail of Stage Manager's) has no places until both agree.
   that is still, ten switches in ten seconds, and a page whose title changes every second, and how long that one had no places at first. It presses
   keys, so it runs on a Mac of GitHub's only:
   `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_another_tab_in_front -f commit=<40 digits>`.
+  **On Windows** (`Looker::follow_tab` in `windows_apps/mod.rs`) it goes the same way with the same limits. The window's title is heard as
+  a WinEvent (`EVENT_OBJECT_NAMECHANGE` of the window itself, from its process alone, while it is in front and its page is read). The question is two
+  calls: which document the window's tree leads to, and whether that is the one that was read, by its runtime id. While a window is
+  left alone because it was slow nobody asks: its page's places go with the title. Between two tabs with the same title those of the one behind
+  stay until the page's regular read (10 s, on battery 20, with the energy saver 30), and longer if the browser then still says that it is on
+  screen. The live test has the same name there (the command without `-f system=macos`): Chrome and Edge, each with a profile of its own, whichever
+  is installed. It also prints which WinEvents come in the seconds after a switch and, in one more switch, UI Automation's own events. (Seen there: the places gone
+  after 0.14 to 0.17 s in both, on mains and on battery; the title changes when the window's tree has the new page already.)
+- **Known limits.** With "The Dock's icons" off, a Dock that hides by itself isn't followed. A tall picture that is cropped can leave somebody on
+  an edge until the next look. Windows hands over an app's whole tree of elements in one call, so a very large one takes a moment. Text that
+  runs from right to left gives fewer places.
 - **What Chromium tells** (seen with a hidden Chrome for Testing 159, whose own page about accessibility says what is
   on, and a hidden Electron 45). Reading its window switches nothing on. Asked, it tells of its pages within a second
   (two with its `SonomaAccessibilityActivationRefinements` on), and a page is read like WebKit's: the made-up player,
@@ -2334,7 +2346,7 @@ gh workflow run soak.yml --ref <a branch with it> -f kind=electron [-f commit=<a
 The table in the run's summary has for each part how often Electron said yes and from when on, what it told of by itself, what
 Chromium had switched on (`app.getAccessibilitySupportFeatures()`), how many places the window had and how often its page was
 read. The answer is a result, never a failure: red is only a run in which the page wasn't read, or something broke.
-Measured on 2026-12-25 with Electron 43.8.13 (Chromium 150) on macOS and on Windows: always no, with its page off, on and off
+Measured with Electron 43.8.13 (Chromium 150) on macOS and on Windows: always no, with its page off, on and off
 again. With the page on, Chromium had `nativeAPIs` and `webContents` switched on, on Windows `extendedProperties` too, and kept
 them. On Windows it was the same whether the window's own controls were asked about text or not; they no longer are.
 
@@ -2380,7 +2392,8 @@ is still and in one that keeps changing, which may cost twice as much at most.
 On Windows `cargo test --lib live_a_panel_over_the_lines_of_a_page -- --ignored --nocapture` tries the same in the browser there, with a page of its own whose
 panel opens and closes by itself, and once more with the panel over it from the start (`src-tauri/src/system/windows_apps/live.rs`); it prints what the browser says to every question. The
 window's title says which of them it is, a moment after the page has changed: what is told in the last second under the old title counts for the new one.
-Two more are in that file. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
+`live_another_tab_in_front` (`windows_apps/tab_switch.rs`) switches between two tabs (Another tab in front, above).
+Two more are in `live.rs`. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
 widgets and the snap layouts over a browser's window and prints each window that comes, with its class: none may count as a window or as full screen
 (`src-tauri/src/system/shell.rs`), and the browser stays the one in front. `live_a_browser_in_full_screen_and_out_of_it` maximizes Chrome and Edge, takes
 them to full screen and back, and prints how many places are on their bars and in the page each time. Each of the two that is installed has to
@@ -2479,7 +2492,7 @@ over after a minute and a half ends the test with its name.
   control is for the shared rules, a browser's own controls and web content; `page.rs` a web page's
   visible part, when switched on; `icons.rs`; `taskbar.rs`). When a page is read and whether a
   window counts as in front is shared (`spots::page_step`, `spots::Scroll`, `spots::join_page`,
-  `Snapshot::web`). `macos/apps/`: the same through the Accessibility
+  `Snapshot::web`), and so is when a window is asked whether another tab is in front (`tab.rs`). `macos/apps/`: the same through the Accessibility
   API (`ax.rs` the calls, `observe.rs` apps' notifications, `controls.rs` the walk and what each element is, `page.rs` web pages,
   `text.rs` lines, `icons.rs` desktop icons, `pictures.rs`, `address.rs` and `head.rs` the proportions of the pictures among them, `dock.rs` the Dock's icons).
   `macos/desktop_folder.rs`: whether the app may open the files on the desktop.
