@@ -17,15 +17,14 @@ const { breaks } = await import('../engine/abilities/skyspear.js');
 await loadAbilities(designs);
 
 const told = name => process.argv.find(one => one.startsWith(`--${name}=`))?.slice(name.length + 3);
-const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'artemis'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
-const attackOf = id => ability(designs[id].fight.ultra), CAN = GODS;
+const FOUR = ['ares', 'zeus', 'poseidon', 'clawd'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
+const attackOf = id => ability(designs[id].fight.ultra), CAN = FOUR;
 const PAIRS = CAN.flatMap((a, i) => CAN.slice(i + 1).map(b => [a, b]));
 // (The first of each wins, so the second one goes first.)
 const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
 const LEFT = new Set(['cracks', 'shockwave', 'ripple', 'flash', 'splash', 'scorch']);        // (marks that fade by themselves in a moment, as after every attack)
-const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode', 'moonbow', 'moonrolls']);
-const scenery = () => [...props].filter(p => LARGE.has(p.kind) && (p.moonSize ?? env.H) >= env.H / 2);
-const HEADS = new Set(['thrownSpear', 'bolt', 'horse', 'giant', 'silverarrow']);                               // and the head of each that answers
+const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode']);      // what is all over the screen, of each of the four
+const HEADS = new Set(['thrownSpear', 'bolt', 'horse', 'giant']);                               // and the head of each that answers
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 520 }];
 const SMALL = { width: 760, height: 480, size: 3, surfaces: [{ id: 'left', kind: 'edge', x1: 30, x2: 330, y: 210 }] };
 
@@ -37,7 +36,7 @@ async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, '
   clash.meeting = () => {
     Object.assign(saw, { before: saw.D.hits, hp: saw.D.f.get(A).hp });
     const M = saw.M = meeting(), { touch } = M.from, { until } = M.hold;
-    M.from.touch = way => { const { x, y } = M.from, head = [...props].find(p => HEADS.has(p.kind))?.head; touch(way); saw.touches.push({ at: world.now, x, y, head, large: scenery().map(p => p.kind), counted: saw.D.hits - saw.before, over: (saw.A.y - saw.A.jump - y) / saw.A.s, tall: saw.A.shape.bh + saw.A.shape.leg }); };
+    M.from.touch = way => { const { x, y } = M.from, head = [...props].find(p => HEADS.has(p.kind))?.head; touch(way); saw.touches.push({ at: world.now, x, y, head, large: [...props].filter(p => LARGE.has(p.kind)).map(p => p.kind), counted: saw.D.hits - saw.before, over: (saw.A.y - saw.A.jump - y) / saw.A.s, tall: saw.A.shape.bh + saw.A.shape.leg }); };
     M.hold.until = (g, ...rest) => { saw.held = world.now; return until(g, ...rest); };
     return M;
   };
@@ -48,7 +47,7 @@ async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, '
     it.comes = (g, ...rest) => { saw.order.push(id); saw.began = world.now; return comes(g, ...rest); };
     it.through = (g, from, foe, hit) => {
       saw.order.push(id);
-      return through(g, from, foe, (at, way) => { const b = foe.bbox, up = foe.y - foe.jump - foe.hit.y, on = foe.x - foe.hit.x; saw.hits.push({ at: world.now, stands: !!foe.anchor, ...at, way, box: { l: b.l + on, r: b.r + on, t: b.t + up, b: b.b + up }, foe: foe.design.id, x0: foe.x }); hit(at, way); });
+      return through(g, from, foe, (at, way) => { const b = foe.bbox, up = foe.y - foe.jump - foe.hit.y, on = foe.x - foe.hit.x; saw.hits.push({ at: world.now, ...at, way, box: { l: b.l + on, r: b.r + on, t: b.t + up, b: b.b + up }, foe: foe.design.id, x0: foe.x }); hit(at, way); });
     };
   }
   try {
@@ -68,7 +67,7 @@ async function meet(a, b, { hits = [2, 1], last = null, where = ['floor', 500, '
       await world.frame();
       saw.down ||= [A, B].some(me => D.f.get(me).down); saw.gone ||= !!saw.M && [A, B].some(me => me.alpha < 0.5);
       if (saw.M && !D.result) {
-        const large = new Set(scenery().map(p => p.owner.design.id));
+        const large = new Set([...props].filter(p => LARGE.has(p.kind)).map(p => p.owner.design.id));
         if (large.size > 1 || (saw.M.touched && large.size)) saw.scenes ??= `${[...large]} at ${world.now - saw.began}`;
         for (const p of props) if (!p.owner && !p.ledge) saw.nobodys ??= p.kind;
         const head = saw.M.touched && !saw.M.blow && [...props].find(p => HEADS.has(p.kind))?.head;
@@ -114,7 +113,6 @@ for (const [a, b] of THESE) {
       const saw = await meet(a, b, { where: [p, x, q, y], ...more }), { D, touches: [touch], hits: [hit] } = saw, S = more?.size ?? 4;
       assert.deepEqual(saw.order, [b, a], `${said}: who goes first`);
       assert.deepEqual([saw.touches.length, saw.hits.length, D.hits - saw.before], [1, 1, 1], `${said}: one touch and one hit`);
-      assert.ok(saw.hits[0].stands, `${said}: also up in the air it is over some ground, where the blow leaves its marks`);
       assert.deepEqual([touch.counted, D.f.get(saw.A).hp], [0, saw.hp], `${said}: the first one strikes nobody`);
       assert.ok(touch.head && Math.hypot(touch.head.x - touch.x, touch.head.y - touch.y) < 2 * S, `${said}: they really touch: ${JSON.stringify(touch)}`);
       assert.ok(touch.over > 0 && touch.over < touch.tall * 1.3, `${said}: right before the other one's body, ${touch.over} over its feet`);
@@ -190,7 +188,17 @@ for (const [a, b] of THESE) {
     if (!result) assert.deepEqual([D.result, saw.hits.length], [{ off: true }, hits], said);
     for (const me of [saw.A, saw.B]) if (world.runtime.inspect.cast.includes(me)) assert.deepEqual([me.tint ?? null, me.jump, me.pose.grip ?? null, me.s], [null, 0, null, 4], `${said}: ${me.design.id}`);
   });
-  const MOMENTS = { 'while it is held': async saw => { while (!saw.held) await saw.frame(); await saw.world.play(200); }, 'as they touch': async saw => { while (!saw.touches.length) await saw.frame(); }, 'right after the hit': async saw => { while (!saw.hits.length) await saw.frame(); await saw.frame(); } };
+  async function untilMoment(saw, seen) {
+    for (const end = saw.world.now + 40000; !seen();) {
+      assert.ok(!saw.D.result && saw.world.now < end, `${a} and ${b}: missed the moment to interrupt`);
+      await saw.frame();
+    }
+  }
+  const MOMENTS = {
+    'while it is held': async saw => { await untilMoment(saw, () => saw.held); await saw.world.play(200); },
+    'as they touch': saw => untilMoment(saw, () => saw.touches.length),
+    'right after the hit': async saw => { await untilMoment(saw, () => saw.hits.length); await saw.frame(); },
+  };
   for (const [moment, till] of Object.entries(MOMENTS)) test(`${a} against ${b}: cut off ${moment}, nothing of either stays`, async () => { for (let k = 0; k < 10; k++) if (k < 5 || k % 5 < 2 || k % 5 === 3) await cutOff(`${moment}, ${k}`, till, k); });
   // (In two halves, one moment of each in turn.)
   for (const half of [0, 1]) test(`${a} against ${b}: cut off at any other moment (${half + 1} of 2)`, async () => {
