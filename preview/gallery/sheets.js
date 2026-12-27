@@ -47,7 +47,6 @@ import wrath from '../../engine/abilities/wrath.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
-import greatpaw from '../../engine/abilities/greatpaw.js';
 import { effective } from '../../runtime/own.js';
 import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
@@ -1870,7 +1869,7 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd', bastet: 'Bastet' };
+const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
@@ -2076,7 +2075,7 @@ const STRIPS = [
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
-    about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
+    about: 'It types one word, and presses Enter. Up it goes in all colors, puts its sunglasses on, and there are a hundred little ones round it, ring after ring. They salute, and then they all come down on its opponent, or now and then on everyone on screen. Done, and ticked off. One of them is late.',
     rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
       { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
     run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
@@ -2092,16 +2091,10 @@ const STRIPS = [
     rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Bastet's last resort (abilities/greatpaw.js): on her opponent, and on everyone.
-  { ...DUEL, id: 'greatpaw', title: 'Paw of Bastet', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'],
-    about: 'When Bastet is losing a fight she yawns, stretches, sits down and lifts one small paw. And out of the top of the screen comes a cat\'s paw as high as the screen, which does whatever her small one does. She bats her opponent away and pulls it back like a toy (or now and then everyone on screen, one into the other), draws her paw far back, and slaps: once, flat, from the side, and it flies off the other side of the screen in one line, the colors of her bracelet behind it. A little later it looks round the edge and hops back in, dizzy.',
-    rows: ds => [{ design: ds.bastet, label: 'Bastet\nvs one', with: [{ design: ds.terminal, start: ['floor', 170] }] },
-      { design: ds.bastet, label: 'Bastet\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }],
-    run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
-  // Two gods' big attacks (engine/fights.js: clashOfGods, abilities/godsclash.js), each pair both ways round: the second of a pair has fewer hits left and goes first.
-  ...['ares', 'zeus', 'poseidon', 'clawd'].flatMap((a, _, all) => all.filter(b => b !== a).map(b => [a, b])).concat([['bastet', 'ares'], ['ares', 'bastet']]).map(([a, b]) => (
+  // Two gods' big attacks crash into each other (engine/fights.js: clashOfGods, abilities/godsclash.js), and how it ends: the first of a pair has more hits left.
+  ...[['ares', 'zeus'], ['zeus', 'poseidon'], ['poseidon', 'ares'], ['ares', 'clawd'], ['clawd', 'zeus'], ['clawd', 'poseidon']].map(([a, b]) => (
     { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
-      about: 'When two gods fight, neither is the stronger one. The one with fewer hits left lets its big attack loose first. Right before it lands the other one\'s goes straight through it, and on to the one that began. That one goes down on one knee.',
+      about: 'When two gods fight, neither is the stronger one. Before it is decided both let their big attacks loose at the same time, and these crash into each other. Both are thrown back and land on their feet. Whoever has taken fewer hits has won, and the other goes down on one knee.',
       rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],
       run: (g, w, [foe]) => fights.clashOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) })),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
@@ -3770,9 +3763,7 @@ async function duelIn(g, foe, fan, world) {
 // Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel.
 const knockedOut = tokens => target => {
   const g = tokens.find(t => t.me === target);
-  if (!g) return false;
-  fights.goDown(g).catch(() => {});
-  return true;
+  if (g) fights.goDown(g).catch(() => {});
 };
 // One row per attack (the first companion with it), the target close by or, for one that
 // attacks from afar, further off.

@@ -32,7 +32,7 @@
 // it's locked, unless the new one is only damaged. A file known to be of another kind takes its place, readable or not.
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
-import { MOST_MADE, isMadeId, kindOf, readKept, readTaken, writeMade } from '../engine/made-file.js';
+import { LIMITS, MOST_MADE, isMadeId, kindOf, readKept, readTaken, writeMade } from '../engine/made-file.js';
 import { follow } from './follow.js';
 
 // How many of each kind a person can add (how many files a host keeps: LIMITS in engine/made-file.js).
@@ -43,7 +43,15 @@ const NOTHING = Object.freeze({ skins: Object.freeze([]), animations: Object.fre
 
 const bindings = new WeakMap();                                // runtime -> { host, made }: asked again, the same one
 
-export function bindMade(runtime, host) {
+// Leave time for a frame, also in a window nobody sees: its animation clock stands still and its timers come once a second,
+// but messages come at once.
+const nextTurn = () => globalThis.scheduler?.yield?.() ?? new Promise(done => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); done(); };
+  port2.postMessage(null);
+});
+
+export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } = {}) {
   const before = bindings.get(runtime);
   if (before?.host === host) return before.made;
   if (before) throw new Error('These companions come from another host already.');
@@ -102,13 +110,30 @@ export function bindMade(runtime, host) {
     if (set.skins.length || set.animations.length) sets.set(id, set); else sets.delete(id);
   }
 
+  // firstFiles: each has its own wait for the reading, then for the fitting.
+  const readingFirst = new Map(), starting = new Map();
+  for (const id of first.keys()) {
+    let finish;
+    const read = new Promise(done => { finish = done; });
+    readingFirst.set(id, { read, finish });
+    starting.set(id, read.then(() => settled(id)));
+  }
+
   // Gives the runtime that companion's skins and animations as they are by its turn. (Many changes one after the other, like
   // the list at the start, are given once.)
+  let reading = false, fitting = Promise.resolve();
   function giveOwn(id) {
-    if (!giving.has(id)) giving.set(id, inTurn(id, () => {
+    if (!giving.has(id)) giving.set(id, inTurn(id, async () => {
+      if (readingFirst.has(id)) await readingFirst.get(id).read;
+      else if (reading) {
+        await store.ready;
+        // A whole set can take a turn of its own.
+        fitting = fitting.then(pause);
+        await fitting;
+      }
       giving.delete(id);
       const { skins, animations } = sets.get(id) ?? NOTHING;
-      if (!stopped) runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
+      if (!stopped) await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
     }).catch(error => console.error(error)));
     return giving.get(id);
   }
@@ -116,10 +141,46 @@ export function bindMade(runtime, host) {
   // Whatever goes wrong with one file stays with that one: the files after it are read. (Under an id that isn't one of
   // these there can't be a file of theirs.)
   const readOne = (id, text) => (isMadeId(id) ? readKept(text, { id, source: true }) : { problem: 'refused' });
+  // Release each companion as soon as its own files have been read. Fit those
+  // together, then give the lists their turns.
+  function finish(id) {
+    readingFirst.get(id).finish();
+    readingFirst.delete(id);
+  }
+  async function visit(list, hear) {
+    let length = 0, count = 0;
+    async function read(batch) {
+      for (const file of batch) {
+        if (stopped) break;
+        if (count >= 12 || length >= LIMITS.file * 2) {
+          await pause();
+          count = length = 0;
+          if (stopped) break;
+        }
+        hear(file);
+        count++;
+        length += file.text?.length ?? 0;
+      }
+    }
+    if (first.size) {
+      const rest = new Map(list.map(file => [file.id, file]));
+      for (const [id, ids] of [...first].sort((a, b) => a[1].size - b[1].size)) {
+        const batch = [];
+        for (const one of ids) if (rest.has(one)) { batch.push(rest.get(one)); rest.delete(one); }
+        await read(batch);
+        finish(id);
+      }
+      list = [...rest.values()];
+      await Promise.all(starting.values());
+      if (list.length && count) { await pause(); length = count = 0; }
+    }
+    reading = true;
+    try { await read(list); } finally { reading = false; }
+  }
   // The only way in for what the host keeps.
   const store = follow(host, ({ id, rev, text }) => {
     const was = files.get(id) ?? null, read = text === null ? {} : readOne(id, text), { problem = null } = read;
-    const kind = read.kind ?? (text === null ? null : kindOf(text));
+    const kind = read.kind ?? (problem === 'refused' || problem === 'newer' ? kindOf(text) : null);
     newest.set(id, { rev, text, kind, problem });
     let is = null;
     if (read.kind) is = { rev, text, ...read };
@@ -136,7 +197,7 @@ export function bindMade(runtime, host) {
     // (Whoever waits for this file waits until its companion has it.)
     for (const whose of changed) { const given = giveOwn(whose); inTurn(id, () => given); }
     for (const whose of changed) for (const fn of [...listeners]) try { fn(whose); } catch (error) { console.error(error); }
-  });
+  }, visit);
   const settled = id => turns.get(id) ?? Promise.resolve();
 
   // Asks the host for a change. Resolves to its rev once the runtime has been brought to what is known then (that may
@@ -146,12 +207,16 @@ export function bindMade(runtime, host) {
   }
 
   const ready = (async () => {
-    try { await store.ready; } catch (error) { noList = { id: null, problem: 'unreadable', error }; }
+    try { await store.ready; } catch (error) {
+      noList = { id: null, problem: 'unreadable', error };
+      for (const id of readingFirst.keys()) finish(id);
+    }
     await Promise.all(turns.values());
   })();
 
   const made = {
     ready,
+    first: id => starting.get(id),
     kept,                                                      // the companion that is shown: { rev, text, design, source, locked }, or null
     all: (kind = 'companion') => [...files.keys()].filter(id => files.get(id).kind === kind),
     shown: id => !stopped && !unshown.has(id),                 // whether the runtime shows what is kept
@@ -168,13 +233,13 @@ export function bindMade(runtime, host) {
     // Their files are there: remove and restore work for them too, but no host deletes one that is too long to be read. (A skin
     // of a companion somebody made that is just being deleted has a file for a moment, and is none of them.)
     problems: () => [...noList ? [noList] : [], ...[...newest].flatMap(([id, { rev, text, kind, problem }]) => {
-      if (problem && readTaken(text)) return [];
+      if (problem && kind === 'companion-skin' && readTaken(text)) return [];
       const one = { id, rev, problem: problem ?? 'not-shown', ...(kind && { kind }) };
       return problem ? [one] : unshown.has(id) ? [{ ...one, error: unshown.get(id) }] : [];
     })],
     settled,                                                   // resolves once all that was heard of it so far has reached the runtime; never rejects
     save: (id, text, on) => ask(id, host.save(id, text, on)),
-    remove: (id, on = made.rev(id)) => ask(id, host.remove(id, on)),
+    remove: (id, on = made.rev(id), together = false) => ask(id, together ? host.remove(id, on, false, true) : host.remove(id, on)),
     restore: (id, on, ...which) => ask(id, host.restore(id, on, ...which)),        // (on: what the remove resolved to, never a guess: it says which deletion)
     put: (id, design) => inTurn(id, () => put(id, design)),    // only shown, not kept yet; rejects when it can't be loaded
     stop() { stopped = true; store.stop(); bindings.delete(runtime); },

@@ -143,7 +143,10 @@ export function createDrawingMenu(ctx) {
     const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const { refused } = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    const discards = during(drafts.discard(id)).finally(() => discarding.delete(id));
+    // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
+    ctx.did?.(discards.then(answer => !answer.refused && { name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) }));
+    const { refused } = await discards;
     if (refused) {
       failed.set(id, refused.text);
       undo.say(refused.text);
@@ -153,8 +156,6 @@ export function createDrawingMenu(ctx) {
     failed.delete(id);
     ctx.deletedChanged?.();
     offerBack({ ...its, text: its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded') });
-    // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
-    ctx.did?.({ name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) });
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
   function offerBack(one) {

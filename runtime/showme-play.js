@@ -24,6 +24,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 // would hold the names of all that is in those.
 export function createPlayer(rt) {
   const { sessions, leaveOver, intoSight } = rt;
+  const latest = new WeakMap();           // a newer Show me counts even after it ends
   const waiting = new Set();              // promises waiting for a frame condition
   let snow = null;                        // the weather's code, once a Show me needed it
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
@@ -295,7 +296,7 @@ export function createPlayer(rt) {
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
-    const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
+    const newer = m => latest.get(m) > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
     if (ended() || [me, partner].some(m => m && newer(m))) return no('replaced');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
@@ -306,6 +307,7 @@ export function createPlayer(rt) {
       const older = sessions.get(m);
       if (older) Object.assign(older, { played: false, reason: 'replaced' });
       sessions.set(m, session);
+      latest.set(m, turn);
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });

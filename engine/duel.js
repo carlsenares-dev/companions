@@ -7,7 +7,7 @@ let current = null;
 // Null when there's none.
 export const duelOn = () => (current?.live() ? current : null);
 // Whom the big attack in it is about, from its beginning until all of the duel is over, also what comes once it's decided (the other one is
-// helped up): the one whose ultra it is and all it is aimed at, or two gods who settle it with theirs. Null when there's none, or none yet.
+// helped up): the one whose ultra it is and all it is aimed at, or two gods whose attacks crash into each other. Null when there's none, or none yet.
 // (For cover.js: they are in front of a host's windows meanwhile.)
 export function bigAttack() {
   const D = current;

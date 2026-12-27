@@ -690,11 +690,21 @@ test('a refused Discard says why in its line; opened again, there is no Undo for
 });
 
 // ---------- when it's drawn again ----------
-test('it’s drawn again when its skins change, not for the steps of the open one, nor for an id that is no companion’s', async t => {
+test('a change redraws the list even when the companion is gone, but steps in the editor leave it alone', async t => {
   const m = start(t);
   await settle();
   const count = does => { const was = m.page.redraws; does(); return m.page.redraws - was; };
-  assert.deepEqual([count(() => m.tell(BIT)), count(() => m.tell(A)), count(() => m.tell(BIT, { id: A, became: 'kept' }))], [1, 0, 1]);
+  assert.deepEqual([count(() => m.tell(BIT)), count(() => m.tell(BIT, { id: A, became: 'kept' }))], [1, 1]);
+  // An unfinished skin can still be in Yours, and the last one can go away.
+  let left = [begun(B, 'Fern')];
+  m.skins.whose = () => [];
+  m.skins.unfinished = () => left.map(() => ({ kind: 'companion-skin', for: A }));
+  m.skins.draftsOf = id => id === A ? left : [];
+  assert.equal(count(() => m.tell(A)), 1);
+  assert.equal(m.page.menu.theirs()[0].rows[0].name, 'Fern');
+  left = [];
+  assert.equal(count(() => m.tell(A)), 1);
+  assert.deepEqual(m.page.menu.theirs(), []);
   await opened(m);
   assert.deepEqual([count(() => m.tell(BIT, { id: NEW, became: 'kept' })), count(() => m.tell(BIT))], [0, 0]);
 });

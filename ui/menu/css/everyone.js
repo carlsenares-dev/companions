@@ -5,4 +5,6 @@ export default `
 & .line > .name { text-wrap: pretty; }
 /* (where it's narrow the slider gives way, not its name) */
 & .line > .slider { flex-shrink: 100; }
+/* (two buttons and no name: beside each other where a name would begin) */
+& .line[data-line="snow-now"] { justify-content: flex-start; flex-wrap: wrap; gap: var(--space-2); }
 `;

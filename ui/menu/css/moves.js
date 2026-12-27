@@ -4,14 +4,15 @@ export default `
 & .loading { color: var(--ink-3); }
 & .note + :is(.moves-tiles, .groups) { margin-top: var(--space-4); }
 /* (its Activity: under the tabs where there is no room beside them, and then not on their line) */
-& .aside { margin-block: var(--space-1); }
+& .aside { max-width: 100%; margin-block: max(2px, calc((var(--tabs-high) - var(--control-high)) / 2)); }
+& .aside > .value { white-space: normal; text-align: start; }              /* (and on a phone a long one gets a second line) */
 
 /* as tiles: a still picture of that very move, and its name */
 & .moves-tiles { --w: var(--move-wide); --new: var(--new-wide); --between: var(--space-2); display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
 & .moves-of { flex: 0 1 auto; display: flex; flex-direction: column; width: calc(var(--n) * (var(--w) + var(--between)) + var(--more) * (var(--new) + var(--between)) - var(--between)); max-width: 100%; }
 & .moves-of { min-width: min-content; }
 & .moves-of.all { width: 100%; min-width: 0; }
-& .moves-of h2 { margin-bottom: var(--space-1); }
+& .moves-of h2 { margin-bottom: var(--space-1); word-break: keep-all; }
 & .movetiles { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--between); }
 & .movetile { position: relative; width: var(--w); }
 & .movetile.special { width: calc(2 * var(--w) + var(--between)); }
@@ -27,7 +28,8 @@ export default `
 & .play-tile .name small { display: block; color: var(--ink-3); }
 & .movetile .check { --off: var(--plate-ink); position: absolute; inset-inline-end: 5px; top: 5px; }
 & .still ~ .name { padding-inline-start: 1px; }
-& .movetile .check.on:not(.round, :hover) > span { color: var(--check-on-plate); }
+& .movetile .check.on:not(.round, :hover) > span { --fill: var(--plate); color: var(--check-on-plate); }
+& :is(.still .ic, .movetile .check.on:not(.round, :hover) > span) { filter: var(--halo-plate); }
 & .movetile.off .film { opacity: var(--off-pale); }
 & .movetile.off .name { color: var(--ink-3); }
 & .movetile.add { width: var(--new); height: var(--move-high); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-0); --fill: var(--field); --under: var(--key-edge); color: var(--ink-2); font-size: var(--text-small); }
@@ -57,6 +59,7 @@ export default `
 & .plain .movetile.now { --frame: var(--ring); }
 & .plain .play-tile .name { flex: 1; padding-block: var(--space-0); padding-inline: var(--space-2) calc(var(--box) + var(--space-2)); font-size: var(--text-mid); }
 & .plain .movetile .check { --off: var(--ink-3); top: calc(50% - var(--box) / 2); inset-inline-end: 7px; }
+& .plain .movetile .check.on:not(.round, :hover) > span { --fill: transparent; filter: none; }
 & .plain .play-tile .name > .ic { color: var(--play); }
 & .plain .play-tile .name > .ic svg { width: var(--icon-small); height: var(--icon-small); }
 /* (what is said over a group isn't room for the tiles of the next one to grow into) */
@@ -83,11 +86,12 @@ export default `
 & .box > .grouprow > .name { width: auto; }
 & .box > .grouprow > .what { text-align: end; }
 & .box > .grouprow:hover .ic { color: var(--ink); }
-& .inside { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-6); padding-block: 0 var(--space-3); padding-inline: var(--indent) var(--space-2); }
+& .inside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-6); padding-block: 0 var(--space-3); padding-inline: var(--indent) var(--space-2); }
 & .move { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--line-low); }
 & .move.special { grid-column: 1 / -1; }
 & .inside .new { justify-self: start; align-self: center; margin-inline-start: 0; }
 & .inside .yours { grid-column: 1 / -1; }
+& .inside .play .name { min-width: 0; overflow-wrap: anywhere; }
 & .inside .naming { flex: 1; min-width: 0; margin: 0; text-align: start; }
 & .move-does { flex: none; display: flex; align-items: center; gap: var(--space-1); }
 @container menu (width < 700px) { & .inside { grid-template-columns: minmax(0, 1fr); } }
