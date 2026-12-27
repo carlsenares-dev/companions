@@ -16,6 +16,7 @@
 //   node web/build.mjs                      every companion
 //   node web/build.mjs --only clawd,chrome  a smaller build with just these
 //   node web/build.mjs --out <file>         write the script somewhere else (its folder next to it)
+//   node web/build.mjs --menu old           with the settings menu there was before (web/sheet-old.js)
 //
 // Prints the gzip size of the script, of the designs and of each companion's part. Fails on any
 // esbuild warning and when the script or designs are over their budgets.
@@ -27,7 +28,6 @@ import { LICENSES, licenses } from '../tools/licenses.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
-const EMBED_DEFINES = { 'import.meta.url': JSON.stringify('about:invalid'), __COMPANIONS_EMBED__: 'true' };
 const BUDGET = 121 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
@@ -49,6 +49,8 @@ const only = arg('--only')?.split(',').map(id => id.trim()).filter(Boolean);
 const unknown = only?.filter(id => !index.includes(id)) || [];
 if (unknown.length) { console.error(`Not in companions/index.json: ${unknown.join(', ')}`); process.exit(1); }
 const ids = only ? index.filter(id => only.includes(id)) : index;
+const menuNow = arg('--menu') ?? 'new';
+if (!['new', 'old'].includes(menuNow)) { console.error(`--menu is new or old, not ${menuNow}.`); process.exit(1); }
 const out = path.resolve(arg('--out') || path.join(WEB, 'dist/companions.min.js'));
 const partsDir = path.join(path.dirname(out), PARTS);
 if (path.basename(out).toLowerCase() === LICENSES.toLowerCase()) {
@@ -167,7 +169,7 @@ const loaders = sources => ({
 // it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
-  define: EMBED_DEFINES,
+  define: { 'import.meta.url': JSON.stringify('about:invalid') },
   plugins: [loaders({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
@@ -211,6 +213,7 @@ const partsPlugin = {
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
+    if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));
     build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
     build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {
@@ -368,7 +371,7 @@ const script = await build({
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
-  define: EMBED_DEFINES,
+  define: { 'import.meta.url': JSON.stringify('about:invalid') },
 });
 await noWarnings(script);
 
@@ -417,7 +420,7 @@ const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
 console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}), one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
-console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
+console.log(`the settings sheet and its menu${menuNow === 'old' ? ' (the one there was before)' : ''} ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the still pictures of their moves ${kB(stills.reduce((n, size) => n + size, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);

@@ -343,7 +343,7 @@ test('what was undone in there and then left can’t come back as something else
 
 // ---------- what can't be kept ----------
 const wipe = me => { const [w, h] = me.size(), all = Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => [r % 2 ? w - 1 - c : c, r])).flat(); me.click('tool:eraser'); if (me.find('tip:1')) me.click('tip:1'); me.stroke(...all); };
-test('a picture with nothing left to see stays erased, whichever way somebody leaves', async t => {
+test('a picture with nothing left to see isn’t kept, and what was good before it is, whichever way somebody leaves', async t => {
   for (const way of ['Back', 'the key Escape', 'the window that closes', 'an end without a word', 'a page that is hidden']) for (const before of ['new', 'picked']) {
     const start = before === 'new' ? walker() : given(walker(), { play: flat('idle', [ROWS]), colors: walker().colors, follows: {} }), what = `${way}, ${before}`, me = await open(t, start);
     await me.tab(); await me.row('idle');
@@ -355,12 +355,10 @@ test('a picture with nothing left to see stays erased, whichever way somebody le
     assert.equal(at(playIn(good, id), 0, [0, 0]), RED);
     wipe(me);
     await until(() => me.says().includes(words('play.no.empty', { n: 1, at: '1' })), 'the words for it');
-    const erased = me.now();
-    assert.equal(squares(playIn(erased, id), 0).length, 0, what);
-    assert.ok(alike(me.last(), erased) && isKept(erased), what);
+    assert.ok(alike(me.last(), good) && alike(me.now(), good), `${what}: the last good one stays`);
     assert.ok(me.off('use'), 'it can’t be used like that');
     await WAYS[way](me);
-    assert.deepEqual([playIn(me.last(), id), pickedIn(me.last())], [playIn(erased, id), before === 'picked' ? [id] : []], what);
+    assert.deepEqual([playIn(me.last(), id), pickedIn(me.last())], [playIn(good, id), before === 'picked' ? [id] : []], what);
     me.close();
   }
 });
@@ -1236,7 +1234,7 @@ test('in a browser: colored with the mouse, played by the companion, and still t
     return result.value;
   };
   const wait = async (js, what) => { for (const end = Date.now() + 20000; Date.now() < end; await pause(40)) if (await run(js).catch(() => false)) return; throw new Error(`never: ${what} ${JSON.stringify(page.logs.slice(-3))}`); };
-  const seenIn = `[...document.querySelectorAll('.companions-menu [data-focus]')].filter(el => el.checkVisibility({ visibilityProperty: true }))`, button = key => `${seenIn}.find(el => el.dataset.focus === ${JSON.stringify(key)})`;
+  const seenIn = `[...document.querySelectorAll('.companion-settings [data-focus]')].filter(el => el.checkVisibility({ visibilityProperty: true }))`, button = key => `${seenIn}.find(el => el.dataset.focus === ${JSON.stringify(key)})`;
   const is = (key, what = key) => wait(`!!${button(key)} && ${button(key)}.getAttribute('aria-disabled') !== 'true' && !${button(key)}.disabled`, what);
   const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const clicks = async key => {
@@ -1253,13 +1251,13 @@ test('in a browser: colored with the mouse, played by the companion, and still t
   };
   const key = async (name, code) => { for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code }); };
   const opened = async () => {
-    await wait('window.__companion?.panel && document.querySelector(".companions-menu .list")', 'the menu');
+    await wait('window.__companion?.panel && document.querySelector(".companion-settings .list")', 'the menu');
     await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }'; document.head.append(style); })()`);
   };
   const drafts = async () => (await run(`import('/engine/made-file.js').then(({ readDraft }) => window.__companion.drafts.all().length && Object.values(localStorage).map(text => text.slice(text.indexOf('{'))).map(text => { try { return readDraft(text); } catch { return null; } }).filter(one => one?.source).map(one => one.source))`)) || [];
-  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en` });
+  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en&menu=old` });
   await opened();
-  for (const one of ['makeentry', 'make:companion', 'made:color', 'start:noLegs', 'start:empty']) await clicks(one);
+  for (const one of ['makeentry', 'made:color', 'start:noLegs', 'start:empty']) await clicks(one);
   await is('grid'); await clicks(`color:${GREEN}`);
   for (let r = 5; r < 10; r++) await stroke([4, r], [5, r], [6, r], [7, r], [8, r]);
   await clicks('tab:moves'); await is('own:make');

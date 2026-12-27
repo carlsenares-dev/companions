@@ -14,14 +14,14 @@ const QUICK = 150, TYPING = 600;               // ms: what is there sooner needs
 
 // In the place of an icon that can't be had: the first letter of the app's name.
 export const letterOf = name => h('span', { class: 'app-letter', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
-// An icon on a canvas of its own, { width, height, data } as the host gives it. How large it stands there is the styles' (menu/css/make.js).
+// An icon on a canvas of its own, { width, height, data } as the host gives it. How large it stands there is the styles' (css.js).
 export function drawn({ width, height, data }) {
   const canvas = h('canvas', { width, height, 'aria-hidden': 'true' });
   canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
   return canvas;
 }
 
-// ctx: { apps: the host's (menu/menu.js), main: the element that scrolls the page, pick(app), back(), say(text) for screen readers,
+// ctx: { apps: the host's (panel.js), main: the element that scrolls the page, pick(app), back(), say(text) for screen readers,
 //   goTo(key) as in made.js, isSeen(): whether the list is what is seen now, usePicture(file) begins with a picture somebody has, or
 //   null: there is no way to }.
 export function createAppList(ctx) {

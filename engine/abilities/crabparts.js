@@ -18,7 +18,8 @@ export const inkUnit = () => Math.max(1, Math.floor(readable() * 0.45));
 
 // ---------- the tiny ones ----------
 // One as big as a third of it, in its skin, its feet at (x, y). legs, arms and eyes as in a pose.
-export const TINY = { bw: 6, bh: 3, leg: 1 };
+// (Not narrower than 8: on a block of 6 its two eyes stand right beside each other and look like one. tools/crab-tiny.test.mjs)
+export const TINY = { bw: 8, bh: 3, leg: 1 };
 export const tinyUnit = me => Math.max(1, Math.round(me.s * 0.5));
 export function drawTiny(me, now, { x, y, s = tinyUnit(me), face = 1, legs = 'stand', armL = 'side', armR = 'side', eyes = 'center', shape = TINY, alpha = 1 }) {
   if (alpha <= 0) return;

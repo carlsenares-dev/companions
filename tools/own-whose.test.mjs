@@ -86,13 +86,13 @@ for (const isNew of [false, true]) test(`of the companions somebody made, those 
     await drafts.undoDiscard(ID);
   } else {
     assert.equal(skins.list(ID).skins[0].worn, true);
-    // Its unfinished skin goes with it. What it wears stays chosen.
+    // What is unfinished of its skin stays while it's gone, and so does what it wears. Both count again when it's back.
     await skins.open(ID, { skin: id });
     const kept = skins.keep(ID, id, tinted(small(), 6, id), 'Sunset');
     await pass(800);
     await kept;
     const { rev } = await drafts.remove(ID);
-    assert.deepEqual([both(window), world.files.drafts.size, world.chosen(ID)], [[[], []], 0, id]);
+    assert.deepEqual([both(window), world.files.drafts.size, world.chosen(ID)], [[[], []], 1, id]);
     await drafts.restore(ID, rev);
   }
   const { skins: [row] } = skins.list(ID);

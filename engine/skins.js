@@ -517,7 +517,7 @@ function rising(me, now, key, every, colors, from = 0.5) {
 }
 export function skinEffects(me, now) {
   const b = me.bbox, s = me.s, kind = me.look.fx;
-  if (!b || me.alpha <= 0 || heldAt !== null || me.frozenPose) return;
+  if (!b || me.alpha <= 0 || heldAt !== null) return;
   if (kind === 'lava') rising(me, now, 'nextEmber', 380, EMBERS);
   if (kind === 'galaxy' && now > (me.nextStar || 0)) {
     me.nextStar = now + rand(700, 1400);

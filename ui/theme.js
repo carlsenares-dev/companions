@@ -1,4 +1,15 @@
-// The editor's colors and spacing. It can stand alone or inside the menu.
+// The menu's look: its colors as tokens (CSS custom properties) for Blue and Neutral, each light
+// and dark, plus Bit's blue as the one accent, and the menu's layout choices. An element with the
+// class companions-theme carries them, and everything inside it reads var(--frame), var(--acc) …:
+// the panel's root, and the host's own frame around it (the website's sheet, the desktop window's
+// page), so the whole sheet and the whole window change together.
+//
+//   data-theme   system (the computer's light or dark) | light | dark
+//   data-colors  blue (surfaces tinted towards Bit) | neutral
+//   data-density comfortable | compact
+//
+// The shades keep one order in every theme: the companion list (--frame) darkest, then the
+// companion's page (--page), then the cards on it (--card).
 
 const NEUTRAL_LIGHT = {
   frame: '#E9ECF1', page: '#F7F8FA', card: '#FFFFFF', well: '#F2F4F7', raise: '#FFFFFF',
@@ -62,10 +73,17 @@ export const THEME_CSS = [
   `${T}[data-density="compact"] { --row: 32px; --act: 36px; --gap: 10px; --pad: 14px; --radius: 13px; }`,
 ].join('\n');
 
-// Saved menu preferences. The first of each is the default.
+// The menu's look and layout, and which companions its list shows, saved as panel preferences
+// (runtime.getPreference), and what each may be. The first of each is the default.
 export const LOOK = {
   theme: ['system', 'light', 'dark'],
+  colors: ['blue', 'neutral'],
+  list: ['list', 'grid'],
+  filter: ['all', 'on'],
   density: ['comfortable', 'compact'],
+  columns: ['2', '1'],
+  // (of ui/menu/: its color, whose lists are in ui/menu/css/look.js; a companion's moves as tiles or in groups, and the plain colors as dots
+  // or as pictures)
   color: ['sky', 'lilac', 'mint', 'rose', 'peach'],
   moves: ['tiles', 'groups'],
   dots: ['dots', 'pictures'],
@@ -80,7 +98,7 @@ export function saveLook(runtime, key, value) {
   if (LOOK[key]?.includes(value)) runtime.setPreference('panel.' + key, value);
 }
 
-// Puts the look on an element (the editor's root).
+// Puts the look on an element (the panel's root, the host's frame around it).
 export function applyTheme(element, look) {
   element.classList.add('companions-theme');
   element.dataset.theme = look.theme;
