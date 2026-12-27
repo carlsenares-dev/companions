@@ -373,7 +373,11 @@ function juggle(S, me, now, strike) {
       if (own) fx.burst(one.at.x, one.at.y - one.high / 2, S.stage.s, FLASH, 3, 34, 0, 240);
     }
     if (own) {
-      if (!one.has?.()) { Object.assign(foe, { anchor: null, dest: null, moving: true }); one.has = holding(foe, me); }
+      if (!one.has?.()) {
+        strike.claim?.(foe);
+        Object.assign(foe, { anchor: null, dest: null, moving: true });
+        one.has = holding(foe, me);
+      }
       Object.assign(foe, { x: one.at.x, y: one.at.y, jump: 0, tint: now - one.shone < 70 ? one.light : null });
       if (now < S.swingAt) Object.assign(foe.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
       if (done) letGo(one);
