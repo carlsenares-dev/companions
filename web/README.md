@@ -4,16 +4,17 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (120.1 kB gzip) and
-the files of those on screen (8.4–62.9 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (91.8 kB gzip), what plays a Show
-me (6.0 kB gzip), opening them every design, for the pictures and descriptions (237.1 kB gzip), and with a companion's tab
-Moves the still pictures of its moves (20 kB for one companion on average). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (38.0 kB gzip, including
-shared parts; what is only theirs may have 30.5 kB, `tools/web-build.test.mjs`). With two that have a party or play file basketball, the code for that comes once one is due, after some ten
-minutes (10.7 kB gzip, including shared parts), the sky windows once somebody would go by them (8.1 kB gzip, including shared
-parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.8 kB gzip).
-These sizes were measured with more than a hundred companions.
+build step on your side, no account, no cookies. A page starts with the script (119.9 kB gzip) and
+the files of those on screen (8.3–70.8 kB each, including shared parts that load once). With nobody
+on screen, the settings button can load one companion's file for its face.
+
+Reaching for the settings loads the menu (92.2 kB gzip) and what plays a Show me (5.7 kB gzip).
+Opening them brings every design for the pictures and descriptions (241.1 kB gzip). The Moves tab
+loads still pictures for that companion (20 kB on average). The fights come once a duel is due,
+after an hour or two (40.4 kB gzip including shared parts). Parties and file basketball come once
+one is due, after some ten minutes (10.6 kB gzip). The sky windows come when somebody would go by
+them (8.1 kB gzip), and the code for colors a visitor chose comes with a companion that has some
+(3.9 kB gzip). These sizes were measured with 152 companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
 
@@ -164,7 +165,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
 | `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, each attack of one that has several (`'attack.hoplite.thrust'`), `'fight.duel'`, the last resort of one that has one (`'fight.ultra'`), `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
-| `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. The first one loads the code that plays them (5.3 kB gzip) and begins once it's here, unless the visitor has been at the settings, which bring it along. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
+| `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. The first one loads the code that plays them (5.7 kB gzip) and begins once it's here, unless the visitor has been at the settings, which bring it along. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
 | `party({ ms, beat })`, `party(false)` | Everybody dances, at once. Returns a promise of who did, once the last has stopped: see [A party](#a-party). |
 | `snowman(false)` | Takes away the snowman that two built (`showMe(id, 'snowman', { with, place })`): see [A snowman](#a-snowman). A promise, for when it is gone. |
 | `hold(id, on)` | `hold(id)` keeps it where it is, for a bubble over it, say: it starts nothing new of its own (it still rides along when the page scrolls) until `hold(id, false)`. Returns whether it's on hold: `false` when it isn't free. The hold ends by itself when the visitor picks it up or changes Motion, when its place goes away, when it leaves the page, and on `destroy()`; `onHold` in `regions()` then turns `false`. |
@@ -274,7 +275,7 @@ While they run, `await Companions.addDesign(design)` lists it (`designs()`, the 
 - Only a script on your page can add one; an attribute, the address or saved choices can't. Yours stay over `reset()`, `destroy()`
   and another `start()`, until the page is left. A visitor's saved looks for one are found again the next time. If a visitor put
   it on the page, it is there again only when you add it before the start.
-- The first one loads the code for it (26 kB gzip), each a small file for every move it has, and one from a player skin the 3.6 kB
+- The first one loads the code for it (37.8 kB gzip), each a small file for every move it has, and one from a player skin the 3.9 kB
   for chosen colors. A page without one loads nothing of it.
 
 ### At a point you say
@@ -352,8 +353,8 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads the code for them (5.2 kB gzip), the first `showMe` also what plays one
-(6.0 kB gzip), and the first `party` the dancing (10.7 kB gzip, including shared parts); a page without them loads nothing of it. `party(false)` while none is on does only
+The first of these calls (`place` or `party`) loads the code for them (5.0 kB gzip). The first `showMe` also loads what plays one
+(5.7 kB gzip), and the first party with someone to dance loads the dancing (10.6 kB gzip, including shared parts). `party(false)` while none is on does only
 that: call it early, and the first party doesn't wait for the files. While they load everybody goes on with what they do.
 When the dancing can't be had, the promise comes with an empty list. A visitor in Still or Hidden never loads it.
 
@@ -399,7 +400,7 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
   `Companions.snowman(false)` takes it away at once.
 - `pause()`, and a tab in the background, hold all of it, both promises too: they go on where they were, and answer, after `resume()`.
 
-The first one loads its code (50.7 kB gzip); a page that never asks loads nothing of it. When it can't be had, both answer `false`.
+The first one loads its code (54.0 kB gzip). A page that never asks loads nothing of it. When it can't be had, both answer `false`.
 
 #### The hill of a snowman
 
@@ -420,13 +421,14 @@ The companions find their places on their own. A few attributes help where the p
 
 - `data-companions-surface` on an element: its top edge is a good place to stand, even without a
   visible box.
-- `data-companions-ignore` on an element: leave it and everything inside it alone. (A control in it still gets its
-  clicks when a companion is over it.)
+- `data-companions-ignore` leaves an element and its contents alone. Changes inside it do not
+  trigger a new search for places. A change to the page's size still does, and a control in it
+  still gets its clicks when a companion is over it.
 - `data-companions-settings` on any element, also one added later: a click on it opens the
   settings.
 
 They never stand inside text fields, editors (`contenteditable`, `textarea`, CodeMirror, Monaco,
-Ace) or code blocks, and never where their body would cover text or a control. On a heading they
+Ace) or code blocks (`<pre>`, including transparent ones), and never where their body would cover text or a control. On a heading they
 stand (never sit) just above its letters, accents included; at the end of a line one sits right
 after the last word (a wide one keeps its whole body off it), never further along the empty line; a
 hat counts toward the room a companion needs. On a search
@@ -548,6 +550,8 @@ The characters belong to their owners, whatever the license of the code: [NOTICE
   - a part too big to compare between two frames: one look touches at most 30,000 nodes, about three for each
     node the page took away (a list of 3,000 rows is kept, one of 10,000 isn't);
   - an element the page changed after taking it away, before the next frame: it is compared as it is then.
+  - a copy that replaced the original while the companions were paused or hidden. They take a fresh
+    look when they return.
 
   For up to half a second, until the page is looked through again: a live element moved into another box that cuts it
   off is still cut by the old one; a block replaced by its copy whose text moves with the focus keeps its old line
@@ -596,7 +600,13 @@ The characters belong to their owners, whatever the license of the code: [NOTICE
   `data-companions-surface` for as long as the element has it) and inside an empty search field, up to
   the first click or key in it, a companion stays and takes its clicks. While they are paused or the
   tab is hidden, no companion takes a click.
-- **30 frames a second**, to be light on batteries. Moves take as long as they should.
+- **Drawing** runs at about 30 frames a second, about 10 when settled in Still on a quiet page.
+  Moves take as long as they should. Once everyone and their effects are gone, frames and page
+  observation stop until someone comes back. They also stop during `pause()`, in a hidden tab
+  and while Hidden keeps everyone out of sight.
+- **Large windows and frames** use a canvas of at most 8,192 pixels on either side and about
+  16 million pixels in all. Above that the picture may look softer. Sizes, places and clicks
+  still use the same CSS pixels.
 - **Printing:** they are not printed.
 - **One copy per page:** a second copy of the script only warns in the console.
 - **What it adds to the page:** one `<companions-overlay>` element (its shadow root holds the
@@ -607,7 +617,7 @@ The characters belong to their owners, whatever the license of the code: [NOTICE
 
 When something on a page keeps them from being drawn, they get out of its way. A start that fails takes
 away all it had put there, and `start()`'s promise says why. After a frame that fails the page gets its
-clicks where they stand, until the next good one. After 30 that failed (about a second), without as many
+clicks where they stand, until the next good one. After 30 that failed (about a second in Moving), without as many
 good ones in a row in between, they leave the page as with `destroy()`, with one line in the console that
 has the first error. They don't come back by themselves; `start()` tries again.
 
@@ -621,8 +631,10 @@ Known limits:
 - A page that replaces the DOM's own methods with others (some old libraries) can stop them the same way.
 - What is in a closed shadow root is unknown to them (a component with one counts as a control), and an
   element that came from another document can't be an opening spot (`spots`).
-- They find their places among the first 5,000 elements within two screens above and below, and 512 levels
-  of them; four hidden ones, scripts or line breaks count as one. On a larger page they know fewer places.
+- They look up to two screens above and below, visiting up to 5,000 elements and 512 levels.
+  Four hidden elements, scripts or line breaks count as one. In a long list of rows they can
+  start near the screen, assuming the rows go from top to bottom. When the walk skips rows
+  or runs out of room, they stay off the bottom edge and avoid flying through unverified space.
 - A control smaller than 16 pixels, or one a companion covers by less than that, can take a few seconds to be
   noticed, and a thinner strip may never be: until they walk on, clicks there go to the companion. Give
   controls near their places at least 16 pixels.

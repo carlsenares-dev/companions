@@ -57,6 +57,7 @@ function jsonList(text) {
 export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
   overFullScreenDefault = false, pagesOn = [] }) {
   const cache = new Map(Object.entries(values));
+  const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let runtime = null, options = null, applying = 0;
 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
@@ -106,10 +107,11 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     },
   };
 
-  // The saved size (else the app's default) and Alive, for the runtime's options at creation.
+  // The saved size and Alive, plus the system's motion preference, at creation.
   function saved() {
     const size = Number(cache.get(KEYS.size));
-    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen && cache.get(KEYS.alive) !== 'false' };
+    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen && cache.get(KEYS.alive) !== 'false',
+      reducedMotion: motion?.matches ?? false };
   }
 
   // The runtime's size and Alive are saved when they change here (the panel's buttons).
@@ -131,10 +133,14 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     runtime = rt;
     options = rt.getOptions();
     for (const id of rt.getCompanions()) noteCompanion(id);
-    return rt.on('change', change => {
+    const stop = rt.on('change', change => {
       if (change.type === 'options') noteOptions();
       else if (change.type === 'designs' && change.how === 'added') noteCompanion(change.id);
     });
+    const followMotion = () => rt.setOptions({ reducedMotion: motion.matches });
+    motion?.addEventListener('change', followMotion);
+    if (motion) followMotion(); // The system can change while the runtime is loading.
+    return () => { stop(); motion?.removeEventListener('change', followMotion); };
   }
 
   // A change from another page: kept, and applied to the runtime without being sent again.

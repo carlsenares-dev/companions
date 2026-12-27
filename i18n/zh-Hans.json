@@ -264,6 +264,7 @@
   "menu.access.change": "在系统设置中更改…",
   "menu.tray.settings": "设置…",
   "menu.tray.update": "安装更新 {version}",
+  "menu.tray.updateFailed": "无法安装更新 {version}",
   "menu.tray.updating": "正在安装更新 {version}…",
   "menu.tray.quit": "退出 Companions",
   "menu.move.ask": "将 {name} 移到“应用程序”文件夹吗？",

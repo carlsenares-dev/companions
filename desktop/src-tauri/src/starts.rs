@@ -28,6 +28,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::kept::{keep_damaged, numbered};
 use crate::settings::{may_pass, patiently, read_bounded, write_atomic};
 
 pub const FILE: &str = "starts.json";
@@ -56,17 +57,31 @@ pub struct Starts {
     before: u32,
     /// The start before this one was ended while it looked for an update.
     cut_off: bool,
+    protected: bool,
 }
 
 impl Starts {
     /// A start begins: it is counted at once. Call after the single-instance check, so a second launch
     /// that only opens the settings of the running app is no start.
     pub fn begin(dir: &Path) -> Starts {
-        let (before, cut_off) = read(dir).map_or((0, false), |note| (note.unfinished, note.repairing));
+        let (note, protected) = match read(dir) {
+            Ok(note) => (Some(note), false),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (None, false),
+            Err(e) => {
+                let aside = if e.kind() == io::ErrorKind::InvalidData {
+                    keep_damaged(dir, FILE, 5, |n| numbered("starts.corrupt", n))
+                } else {
+                    None
+                };
+                crate::complain(std::io::stderr(), format_args!("could not read {FILE}: {e}; kept as {aside:?}"));
+                (None, aside.is_none())
+            }
+        };
+        let (before, cut_off) = note.map_or((0, false), |note| (note.unfinished, note.repairing));
         // A count that can't be written can't be taken back either: it would call for a repair at every
         // start from now on.
-        let before = if write(dir, before.saturating_add(1), false).is_ok() { before } else { 0 };
-        Starts { dir: dir.to_path_buf(), before, cut_off }
+        let before = if !protected && write(dir, before.saturating_add(1), false).is_ok() { before } else { 0 };
+        Starts { dir: dir.to_path_buf(), before, cut_off, protected }
     }
 
     /// How many starts in a row before this one weren't good.
@@ -81,11 +96,16 @@ impl Starts {
 
     /// This start looks for an update now, before anything else: `restore` says that it is over.
     pub fn repairing(&self) {
-        let _ = write(&self.dir, self.before.saturating_add(1), true);
+        if !self.protected {
+            let _ = write(&self.dir, self.before.saturating_add(1), true);
+        }
     }
 
     /// This start is good, or the count starts anew: true when no count is left. More than once is fine.
     pub fn clear(&self) -> bool {
+        if self.protected {
+            return false;
+        }
         match std::fs::remove_file(self.dir.join(FILE)) {
             Ok(()) => true,
             Err(e) if e.kind() == io::ErrorKind::NotFound => true,
@@ -96,15 +116,17 @@ impl Starts {
 
     /// The count as `begin` left it, after `repairing` or a `clear` that came too early.
     pub fn restore(&self) {
-        let _ = write(&self.dir, self.before.saturating_add(1), false);
+        if !self.protected {
+            let _ = write(&self.dir, self.before.saturating_add(1), false);
+        }
     }
 }
 
-/// What the file says; nothing without a file, or with one that isn't a count.
-fn read(dir: &Path) -> Option<Note> {
+/// What the file says, or why it can't be used.
+fn read(dir: &Path) -> io::Result<Note> {
     let path = dir.join(FILE);
-    let text = patiently(|| read_bounded(&path, MAX_FILE), |read| read.as_ref().is_err_and(may_pass)).ok()?;
-    serde_json::from_str(&text).ok()
+    let text = patiently(|| read_bounded(&path, MAX_FILE), |read| read.as_ref().is_err_and(may_pass))?;
+    serde_json::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 fn write(dir: &Path, unfinished: u32, repairing: bool) -> io::Result<()> {
@@ -129,7 +151,7 @@ pub(crate) mod tests {
             Starts::begin(&self.0);
         }
         fn count(&self) -> Option<u32> {
-            read(&self.0).map(|note| note.unfinished)
+            read(&self.0).ok().map(|note| note.unfinished)
         }
     }
     impl Drop for Folder {
@@ -196,6 +218,7 @@ pub(crate) mod tests {
             std::fs::write(f.0.join(FILE), text).unwrap();
             assert!(!Starts::begin(&f.0).needs_repair(), "{text}");
             assert_eq!(f.count(), Some(1), "{text}");
+            assert_eq!(std::fs::read_to_string(f.0.join("starts.corrupt.json")).unwrap(), text);
         }
         let f = Folder::new("huge");
         std::fs::write(f.0.join(FILE), format!("{{\"unfinished\":5{}}}", " ".repeat(5000))).unwrap();

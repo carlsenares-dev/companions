@@ -49,7 +49,7 @@ impl Running {
     }
 
     pub fn install(&self, bytes: &[u8], version: &str, interactive: bool) -> io::Result<()> {
-        self.replace(version, interactive, |dir| {
+        self.replace(version, interactive, |one, other| Mac.swap(one, other), |dir| {
             let mut tar = Command::new("/usr/bin/tar").args(["-xzf", "-", "-C"]).arg(dir)
                 .stdin(Stdio::piped()).spawn()?;
             let wrote = tar.stdin.take().unwrap().write_all(bytes);
@@ -62,7 +62,13 @@ impl Running {
         })
     }
 
-    pub(super) fn replace(&self, version: &str, interactive: bool, unpack: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
+    pub(super) fn replace(
+        &self,
+        version: &str,
+        interactive: bool,
+        swap: impl Fn(&Path, &Path) -> io::Result<()>,
+        unpack: impl FnOnce(&Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         let (device, _) = self.id()?;
         let root = [Some(std::env::temp_dir()), self.path.parent().map(Path::to_owned)]
             .into_iter().flatten().find(|p| p.metadata().is_ok_and(|m| m.dev() == device))
@@ -88,31 +94,35 @@ impl Running {
                 return Err(e);
             }
         };
-        let backup = dir.join("previous");
-        let result = self.exchange(&next, id, &backup, interactive, version);
+        let result = self.exchange(&next, id, interactive, version, swap);
         // Never clean up an unidentified displaced copy, even if a restore failed.
         if folder_id(&next) == Some(id) || (result.is_ok() && self.matches(&next)) {
             let _ = fs::remove_dir_all(&next);
-        }
-        if result.is_ok() && self.matches(&backup) {
-            let _ = fs::remove_dir_all(&backup);
         }
         let _ = fs::remove_dir(&dir);
         result
     }
 
-    fn exchange(&self, next: &Path, id: (u64, u64), backup: &Path, interactive: bool, version: &str) -> io::Result<()> {
+    fn exchange(
+        &self,
+        next: &Path,
+        id: (u64, u64),
+        interactive: bool,
+        version: &str,
+        swap: impl Fn(&Path, &Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         if !self.in_place() {
             return Err(changed());
         }
-        match Mac.swap(next, &self.path) {
+        // Keep the installed path launchable throughout the exchange.
+        match swap(next, &self.path) {
             Ok(()) => {
                 if self.matches(next) && folder_id(&self.path) == Some(id) {
                     return Ok(());
                 }
                 // A change even between the last check and the system call.
                 if folder_id(&self.path) == Some(id) {
-                    Mac.swap(next, &self.path)?;
+                    swap(next, &self.path)?;
                 }
                 Err(changed())
             }
@@ -120,19 +130,7 @@ impl Running {
                 if !interactive {
                     return Err(e);
                 }
-                self.authorized(next, id, backup, version)
-            }
-            Err(e) if matches!(e.raw_os_error(), Some(libc::ENOTSUP | libc::EOPNOTSUPP | libc::ENOSYS | libc::EINVAL)) => {
-                // A volume without swaps. Both moves are exclusive, including a restore.
-                if !self.in_place() {
-                    return Err(changed());
-                }
-                Mac.put(&self.path, backup)?;
-                let put = if self.matches(backup) { Mac.put(next, &self.path) } else { Err(changed()) };
-                if put.is_err() {
-                    Mac.put(backup, &self.path)?;
-                }
-                put
+                self.authorized(next, id, version)
             }
             Err(e) => Err(e),
         }
@@ -140,7 +138,7 @@ impl Running {
 
     // Authorization can take a long time. Check both identities and versions again
     // inside the authorized operation. All paths are arguments, never script source.
-    fn authorized(&self, next: &Path, id: (u64, u64), backup: &Path, version: &str) -> io::Result<()> {
+    fn authorized(&self, next: &Path, id: (u64, u64), version: &str) -> io::Result<()> {
         const AUTHORIZE: &str = r#"on run argv
     set cmd to "/usr/bin/osascript -l JavaScript -e "
     repeat with part in argv
@@ -150,7 +148,7 @@ impl Running {
 end run"#;
         let (device, inode) = self.id()?;
         let status = Command::new("/usr/bin/osascript").arg("-e").arg(AUTHORIZE)
-            .arg(include_str!("exchange.js")).arg(&self.path).arg(next).arg(backup)
+            .arg(include_str!("exchange.js")).arg(&self.path).arg(next)
             .arg(device.to_string()).arg(inode.to_string()).arg(&self.bundle.version)
             .arg(id.1.to_string()).arg(version).arg(&self.bundle.identifier).status()?;
         if status.success() && folder_id(&self.path) == Some(id) {

@@ -503,6 +503,7 @@ export const STRINGS = {
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
   'tray.settings': 'Settings…',
   'tray.update': 'Install update {version}',
+  'tray.updateFailed': 'Update {version} could not be installed',
   'tray.updating': 'Installing update {version}…',
   'tray.quit': 'Quit Companions',
   'move.ask': 'Move {name} to your Applications folder?',

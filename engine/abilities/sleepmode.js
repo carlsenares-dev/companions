@@ -7,6 +7,7 @@ import { sitsToSleep } from '../companion.js';
 import { mixHex } from '../color.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
+import { Recent } from '../recent.js';
 import * as fx from '../particles.js';
 
 const DIM = 0.55;                 // how bright it stays, asleep (1: not dimmed at all)
@@ -17,15 +18,18 @@ const SLASHES = sprite(`
 C..C..
 `, { C: '#6A9955' }, 0, -3);
 
-// A color dimmed by `level` (0..1, in steps); a rainbow skin's colors stay as they are. (A pixel on
-// standby dims the same way: standby.js.)
-const dimmed = new Map();
+// A solid hex color dimmed by `level` (0..1, in steps). Moving skins can supply a new color
+// for each square in each frame. A pixel on standby dims the same way (standby.js).
+const dimmed = new Recent(2048);
 export function dim(color, level) {
   const step = Math.round(level * STEPS) / STEPS;
   if (color[0] !== '#' || color.length !== 7 || step <= 0) return color;
   const key = color + step;
-  if (!dimmed.has(key)) dimmed.set(key, mixHex(color, 1 - (1 - DIM) * step));
-  return dimmed.get(key);
+  const kept = dimmed.get(key);
+  if (kept !== undefined) return kept;
+  const mixed = mixHex(color, 1 - (1 - DIM) * step);
+  dimmed.set(key, mixed);
+  return mixed;
 }
 
 // Where its z's start: just above its head, a little to the side.

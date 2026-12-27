@@ -13,6 +13,19 @@ test('what is allowed counts for the settings window, and for the overlays', () 
   assert.deepEqual(windows('overlay.json'), { windows: ['overlay-*'], webviews: undefined, remote: undefined });
 });
 
+test('both pages can answer, and only overlays can report designs, drawings and first-start messages', () => {
+  const overlay = permissions('overlay.json'), settings = permissions('settings.json');
+  for (const command of ['first_frame', 'made_ready', 'first_start', 'page_alive']) {
+    const permission = `allow-${command.replaceAll('_', '-')}`;
+    assert.ok(read('build.rs').includes(`"${command}",`), command);
+    assert.ok(read('src/lib.rs').includes(`overlay::${command},`), command);
+    assert.ok(overlay.includes(permission), command);
+    assert.equal(settings.includes(permission), command === 'page_alive', command);
+  }
+  assert.ok(!overlay.includes('allow-offer-accessibility'));
+  assert.ok(settings.includes('allow-settings-flush') && !overlay.includes('allow-settings-flush'));
+});
+
 test('the settings window alone may hide everyone, and ask whether there is a newer version', () => {
   for (const [command, takes, gives] of [['set_hidden', ', on: bool', '\\(\\)'], ['check_for_updates', '', 'Found']]) {
     const permission = `allow-${command.replaceAll('_', '-')}`;

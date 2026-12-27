@@ -63,7 +63,6 @@ export function createShowMe(rt, source) {
   const plays = comesLater(source, 'no moves to show');
   let player = null;                      // what plays them, once the first is played
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
-  let turns = 0;                          // which Show me was asked for first, while something loads for one
 
   // ---------- what there is to show ----------
   function list(id) {
@@ -127,7 +126,7 @@ export function createShowMe(rt, source) {
     : key === 'skywindows' ? sky : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended } = {}) {
-    const turn = ++turns, before = new Map(rt.cast.map(m => [m, { held: m.held, member: !rt.visiting(m) }]));
+    const turn = rt.nextTurn();
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
     if (what != null && !(key === 'weather' && WEATHER_PLAYS.includes(what))) throw new Error(`Unknown play for ${key}: ${what}`);
@@ -149,13 +148,15 @@ export function createShowMe(rt, source) {
       partner = chosen;
     } else partner = partnerOf(me, key, away);
     if (ROLES[key] && !partner) return no('partner');          // a duel needs someone to fight
+    // Record the request now. Answer once the load settles, when we also know if the runtime stopped.
+    rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
     bring(partFor(key, me));
     if (partner) await rt.ready([partner]);
     const here = (await Promise.all(coming.values())).every(Boolean);
     if (!rt.started()) return no('paused');
     if (!here) return no('failed');                            // what plays it, a fight, a game or the sky windows, and they can't be had
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit });
-    return player.play({ me, partner, key, what, turn, before, puff, step, ended });
+    return player.play({ me, partner, key, what, turn, puff, step, ended });
   }
 
   return {

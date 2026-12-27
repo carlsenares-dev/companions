@@ -342,6 +342,16 @@ async function wrongly(page, answers) {
   return wrong;
 }
 
+test('Settings answers regularly with the current page number even while idle', { timeout: 60000 }, async t => {
+  const page = await open(t, 'Windows');
+  const answers = () => page.asked('page_alive').map(call => call.args);
+  await until(() => answers().length >= 2, 'two answers');
+  assert.deepEqual(answers().slice(0, 2), Array(2).fill({ page: 1, world: null }));
+  await page.win.close();
+  await page.app.openSettings();
+  await until(() => answers().some(answer => answer.page === 2), 'the new page answers');
+});
+
 test('the three answers about a newer version come through, and nothing but the question goes to the app', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS');
   await sleep(100);
@@ -350,7 +360,7 @@ test('the three answers about a newer version come through, and nothing but the 
     page.app.newer = answer;
     assert.equal(await look(page), says);
   }
-  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command));
+  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command) && command !== 'page_alive');
   assert.deepEqual(asked.map(({ from, command, args }) => [from, command, args]), Array(4).fill(['settings', 'check_for_updates', {}]));
 });
 

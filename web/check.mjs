@@ -186,6 +186,10 @@ async function key(page, key, code = key, keyCode = 27) {
 
 // ---------- page helpers (expressions evaluated in the page) ----------
 const SHADOW = "document.querySelector('companions-overlay')?.shadowRoot";
+const faceReady = `const c = ${SHADOW}.querySelector('.opener canvas');
+  return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`;
+const oneFace = requests => requests.some(u => /\/companions\/bit-[A-Z0-9]+\.js$/.test(u))
+  && !requests.some(u => /\/companions\/designs-[A-Z0-9]+\.js$/.test(u));
 const rectOf = (page, expr) => page.eval(`const r = (${expr}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom };`);
 const regions = page => page.eval('return Companions.regions();');
 // Whether two regions of a companion are on the same spot: its feet at the same height, its middle close
@@ -308,6 +312,14 @@ try {
     const seen = up ? await page.eval(`const r = ${SHADOW}.querySelector('.opener').getBoundingClientRect();
       return { on: Companions.getOptions().companions.join(), button: r.width > 0 && r.height > 0 };`) : { failed: pageErrors(page)[0]?.text };
     check(seen.on === '' && seen.button, 'bundle: with every companion\'s file missing it starts with nobody, and the settings button is there', JSON.stringify(seen));
+    check(await page.waitFor(faceReady, 3000) && oneFace(page.requests), 'bundle: if both files are missing the button loads just one face');
+    await page.close();
+  }
+  {
+    const page = await openPage('/web/test/bundle.html?manual', { startOptions: { companions: ['bit'] },
+      blocked: ['*/web/dist/companions/bit-*.js'] });
+    check(await page.waitFor(faceReady, 3000) && !page.requests.some(u => /\/companions\/designs-/.test(u)),
+      'bundle: if the missing file is the usual face, the button shows another');
     await page.close();
   }
 
@@ -374,6 +386,11 @@ try {
     check((await page.eval('return window.pageClicks.link;')) === 1, 'bundle: a click on empty page area reaches a link');
 
     // A hidden tab stops frames; showing it again continues without a jump in animation time.
+    const idle = await page.eval(`let frames = 0;
+      const off = Companions.on('frame', () => frames++);
+      await new Promise(r => setTimeout(r, 1100)); off(); return frames;`);
+    check(idle > 0 && idle <= 15, 'bundle: a settled Still page draws about ten times a second', idle);
+    await page.eval("Companions.setOptions({ motion: 'moving' });");
     await page.eval(`window.__frames = []; window.__offFrames = Companions.on('frame', t => window.__frames.push([t, performance.now()]));`);
     await sleep(400);
     await page.eval(`Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
@@ -381,6 +398,7 @@ try {
       document.dispatchEvent(new Event('visibilitychange')); window.__hiddenAt = window.__frames.length;`);
     await sleep(800);
     const whileHidden = await page.eval('return window.__frames.length - window.__hiddenAt;');
+    check(await page.eval('return ![...__test.watched.values()].some(nodes => nodes.includes(document));'), 'bundle: a hidden tab stops watching the page');
     await page.eval(`delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));`);
     await sleep(400);
     const frames = await page.eval('return { list: window.__frames, at: window.__hiddenAt };');
@@ -391,7 +409,7 @@ try {
     const gaps = frames.list.slice(frames.at + 2).map((f, i, a) => (i ? f[1] - a[i - 1][1] : null)).filter(Boolean);
     const fps = gaps.length ? 1000 / (gaps.reduce((s, g) => s + g, 0) / gaps.length) : 0;
     check(fps > 24 && fps < 36, 'bundle: draws at about 30 frames a second', `${fps.toFixed(1)} fps`);
-    await page.eval('window.__offFrames();');
+    await page.eval("window.__offFrames(); Companions.setOptions({ motion: 'still' });");
 
     // The settings sheet: from the round button, Escape closes it and focus goes back. The menu's
     // file loads when the pointer comes over the button, before the click.
@@ -537,10 +555,25 @@ try {
     const gone = await startWith(['gone', 'lost']);
     check(gone === 'clawd,chrome', "saved choices: with only companions that are gone the page's own come, as if nothing was saved", gone);
     // With everyone taken off nobody comes, and the settings button still shows its face.
-    const nobody = await startWith([]);
-    const face = await page.waitFor(`const c = ${SHADOW}.querySelector('.opener canvas');
-      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`, 3000);
+    const start = page.requests.length, nobody = await startWith([]);
+    const face = await page.waitFor(faceReady, 3000);
+    check(oneFace(page.requests.slice(start)), 'saved choices: an empty cast loads one face without the designs file');
     check(nobody === '' && face, 'saved choices: with everyone taken off nobody comes, and the settings button has its face', `on screen: "${nobody}"; face: ${face}`);
+    const parked = () => page.eval(`const f = __test.frames; await new Promise(r => setTimeout(r, 400));
+      return __test.frames === f && ![...__test.watched.values()].some(nodes => nodes.includes(document));`);
+    await sleep(300);
+    check(await parked(), 'saved choices: an empty cast requests no frames and stops watching the page');
+    check(await page.eval(`return await Promise.race([Companions.party().then(ids => ids.length === 0),
+      new Promise(r => setTimeout(() => r(false), 3000))]);`), 'a party with nobody ends without waiting for a frame');
+    await page.eval(`Companions.setOptions({ motion: 'still' });
+      window.__puff = 0; Companions.on('frame', () => { if (window.__played) __puff++; });
+      Companions.showMe('clawd', 'think').then(ok => { window.__played = ok; });`);
+    check(await page.waitFor("return Companions.regions().some(r => r.id === 'clawd');", 4000) && await page.waitFor('return window.__played;'),
+      'Show me: a visitor wakes an empty page');
+    await sleep(1500);
+    check(await page.eval('return __puff > 2;') && await parked(), 'Show me: the last puff plays before the page rests again');
+    await page.eval("await Companions.setOnScreen('bit', true);");
+    check(await page.waitFor("return Companions.regions().some(r => r.id === 'bit');", 4000), 'a new companion wakes an empty page');
     await page.eval('await Companions.reset();');
     await page.waitFor('return Companions.regions().length === 2;');
     const reset = await page.eval('return { options: Companions.getOptions(), stored: localStorage.length };');
@@ -638,6 +671,44 @@ try {
       document.querySelector('form[name=createRange]').remove(); document.querySelector('#its-own').remove();
       await Companions.start(); await new Promise(r => setTimeout(r, 600)); return !before && Companions.regions().length;`);
     check(later === 1, 'a page that breaks later: it stays away by itself, and start() works once the fault is gone');
+    await page.close();
+  }
+  {
+    // The layout viewport of a tall frame and a wide high-density screen. Only the backing pixels shrink.
+    const page = await openPage('/web/test/bundle.html', { dpr: 2 });
+    await page.waitFor('return Companions.regions().length === 2;');
+    const sizes = await page.eval(`const root = document.documentElement, stage = ${SHADOW}.querySelector('.stage'), sizes = [];
+      for (const [w, h] of [[1280, 12000], [4096, 4096], [1280, 800]]) {
+        Object.defineProperty(root, 'clientWidth', { configurable: true, value: w });
+        Object.defineProperty(root, 'clientHeight', { configurable: true, value: h });
+        window.dispatchEvent(new Event('resize'));
+        await new Promise(r => setTimeout(r, 150));
+        sizes.push([parseFloat(stage.style.width), parseFloat(stage.style.height), stage.width, stage.height]);
+      }
+      return sizes;`);
+    check(sizes.map(s => s.join()).join('|') === '1280,12000,874,8192|4096,4096,4000,4000|1280,800,2560,1600',
+      'canvas: large frames stay within the pixel and side limits and ordinary ones use full density', JSON.stringify(sizes));
+    reportLogs(page, 'canvas sizes');
+    await page.close();
+  }
+  {
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor(`return !!${SHADOW}.querySelector('.target');`);
+    const free = await page.eval(`const root = ${SHADOW}, canvas = root.querySelector('.stage');
+      const before = !!root.querySelector('.target');
+      canvas.dispatchEvent(new Event('contextlost'));
+      return before && !root.querySelector('.target') && !Companions.regions().length;`);
+    check(free && await page.waitFor(`return !!${SHADOW}.querySelector('.target');`), 'canvas: context loss immediately releases clicks until a good frame');
+    await page.eval(`const root = ${SHADOW}, ctx = root.querySelector('.stage').getContext('2d');
+      window.__failed = null;
+      Companions.on('hitRegions', hits => { __failed ??= !hits.length && !root.querySelector('.target') && !!root.host.isConnected; });
+      ctx.clearRect = () => { throw new Error('Cannot paint'); };`);
+    check(await page.waitFor('return __failed;', 1000), 'canvas: the first failed draw releases every target');
+    const left = await page.waitFor("return !document.querySelector('companions-overlay');", 5000);
+    check(left && ourLines(page).some(l => /have left/.test(l.text) && /Cannot paint/.test(l.text)),
+      'canvas: persistent drawing failure ends the run and reports the cause');
+    check(left && await page.eval('await Companions.start(); return true;') && await page.waitFor('return Companions.regions().length === 2;'),
+      'canvas: a new start works after a persistent failure');
     await page.close();
   }
   {
@@ -891,7 +962,12 @@ try {
       return { kept, free, own: own ? sec() : null };`);
     check(next.kept && next.free !== null && next.own !== null, 'page API: hold(id, false) lets it carry on',
       `on hold until then ${next.kept}, free after ${next.free} s, something of its own after ${next.own} s`);
-    // It lets go by itself: picked up, taken off the page, destroy().
+    // It lets go by itself: a change of motion, picked up, taken off the page, destroy().
+    await free();
+    const beforeStill = await page.eval("const held = Companions.hold('clawd'); Companions.setOptions({ motion: 'still' }); return held;");
+    await free();
+    check(beforeStill && !await onHold(), 'page API: changing motion ends the page hold');
+    await page.eval("Companions.setOptions({ motion: 'moving' });");
     await free();
     await page.eval("Companions.hold('clawd');");
     const me = (await regions(page)).find(r => r.id === 'clawd');
@@ -1655,6 +1731,23 @@ try {
     await page.close();
   }
 
+  for (const reducedMotion of [false, true]) {
+    const page = await openPage('/web/test/bundle.html?manual', { reducedMotion, startOptions: { companions: ['clawd'] },
+      parsed: `const rows = Array.from({ length: 10000 }, () => {
+        const row = document.createElement('div');
+        row.style.whiteSpace = 'nowrap'; row.style.overflow = 'hidden';
+        row.textContent = 'Full width text '.repeat(30);
+        return row;
+      });
+      document.body.replaceChildren(...rows);
+      rows[8000].scrollIntoView({ block: 'center' });` });
+    const started = await page.waitFor('return window.__started && scrollY > 10000;');
+    await sleep(2500);
+    check(started && await page.eval('return Companions.regions().length === 0 && Companions.getOptions().companions.length === 1;'),
+      `row 8000: no companion settles over full-width text in ${reducedMotion ? 'Still' : 'Moving'}`);
+    await page.close();
+  }
+
   // ---------- Still on pages like real sites: on the page's spots, over nothing, moving only with the page ----------
   // A visitor who asks for reduced motion: Still from the start. They scroll through the page and back
   // in steps, pausing between them (companions whose spot left come back then). Every frame, each
@@ -1762,12 +1855,14 @@ try {
       const button = !!${SHADOW}.querySelector('.opener');
       await new Promise(r => setTimeout(r, 200));
       Companions.pause(); const f = window.__test.frames; await new Promise(r => setTimeout(r, 400)); const paused = window.__test.frames - f;
+      const watching = [...__test.watched.values()].some(nodes => nodes.includes(document));
       Companions.resume(); await new Promise(r => setTimeout(r, 300)); const resumed = window.__test.frames - f - paused;
-      return { button, paused, resumed, companions: Companions.getOptions().companions.join() };`);
+      return { button, paused, watching, resumed, companions: Companions.getOptions().companions.join() };`);
     const unknown = page.logs.filter(l => l.level === 'warning' && /nobody/.test(l.text)).length;
     check(own.companions === 'clawd' && unknown === 1, 'source: an unknown companion id is ignored with one warning', `${own.companions}, ${unknown} warnings`);
     check(!own.button, 'source: settingsButton: false leaves the button out');
     check(own.paused === 0 && own.resumed > 3, 'source: pause() stops the frames and resume() continues them', JSON.stringify(own));
+    check(!own.watching, 'source: pause() stops watching the page');
     check(!(await page.eval('return window.__test.violations;')).length, 'source: no CSP violations');
     // One drawn with care (engine/careful.js) looks the same from the build, whose script goes without that code: squeezed
     // and stretched, where the care shows, by the engine the page runs (the build's own modules, or the source's).

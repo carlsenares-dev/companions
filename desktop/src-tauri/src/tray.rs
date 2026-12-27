@@ -49,6 +49,7 @@ pub struct Tray {
     /// "Install update" and the separator under it, while an update waits.
     update: Mutex<Option<(MenuItem<Wry>, PredefinedMenuItem<Wry>)>>,
     shown: Mutex<Shown>,
+    retry: Mutex<Option<MenuItem<Wry>>>,
 }
 
 /// An item with a text of its own.
@@ -130,9 +131,39 @@ pub fn write_again(app: &AppHandle) {
             let _ = tray.autostart.set_checked(now.start.on);
             let _ = tray.autostart.set_enabled(!now.start.blocked);
         }
+        let retry = tray.retry.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(item) = retry {
+            let _ = item.set_text(now.language.say(texts::RETRY, &[]));
+        }
         #[cfg(target_os = "macos")]
         crate::macos::menu::write(&writing, now.language);
     });
+}
+
+pub(crate) fn offers_retry(app: &AppHandle) -> bool {
+    app.try_state::<Tray>().is_some_and(|tray| tray.retry.lock().unwrap_or_else(|e| e.into_inner()).is_some())
+}
+
+/// On the main thread. A stopped renderer can be tried again without restarting the other windows.
+pub(crate) fn offer_retry(app: &AppHandle, offer: bool) {
+    let Some(tray) = app.try_state::<Tray>() else { return };
+    let current = tray.retry.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    match (current, offer) {
+        (None, true) => {
+            let text = Now::of(app).language.say(texts::RETRY, &[]);
+            if let Ok(item) = MenuItem::with_id(app, "retry", text, true, None::<&str>) {
+                if tray.menu.insert(&item, 0).is_ok() {
+                    *tray.retry.lock().unwrap_or_else(|e| e.into_inner()) = Some(item);
+                }
+            }
+        }
+        (Some(item), false) => {
+            if tray.menu.remove(&item).is_ok() {
+                *tray.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+        }
+        _ => {}
+    }
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -144,7 +175,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let autostart = CheckMenuItem::with_id(app, "autostart", text(Item::Autostart), !now.start.blocked, on, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, text(Item::Quit), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&settings, &hide, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
-    app.manage(Tray { menu: menu.clone(), settings, hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing) });
+    app.manage(Tray { menu: menu.clone(), settings, hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing), retry: Mutex::new(None) });
     // "Companions", or for a copy that isn't installed, that it is a development copy.
     let tooltip = app.state::<Identity>().name().to_string();
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "tray", "tooltip": tooltip }));
@@ -162,6 +193,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "settings" => panel::open(app),
+            "retry" => app.state::<Overlays>().retry_pages(),
             "hide" => {
                 // What the item says at the click is the wish. Off the UI thread: it talks to every overlay
                 // and waits for their windows.

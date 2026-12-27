@@ -156,6 +156,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
             apps.pointer(last, pointer_at);
         }
         if pace.due(now) {
+            let refresh = options.control.take_refresh();
             let mut snap = snapshot();
             keep_widgets(&mut snap, &options.control);
             if let Some(apps) = &apps {
@@ -165,7 +166,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
             // Only windows, widgets, taskbars and the like speed the pace up, not spots, nor what lies over the windows.
             let moved = last.as_ref().is_none_or(|l| !same_windows(l, &snap));
             pace.looked(now, moved);
-            if last.as_ref().is_none_or(|l| over.tells(l, &snap, now)) {
+            if refresh || last.as_ref().is_none_or(|l| over.tells(l, &snap, now)) {
                 on_change(&snap);
                 last = Some(snap);
             }

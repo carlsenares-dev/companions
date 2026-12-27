@@ -103,38 +103,41 @@ struct Loaded {
 }
 
 /// A key at the top level of a text, with its quotes, and its value: both exactly as they are written there.
-struct Member<'a> {
-    key: &'a str,
-    value: &'a str,
+pub(crate) struct Member<'a> {
+    pub(crate) key: &'a str,
+    pub(crate) value: &'a RawValue,
 }
 
 /// The top level of a text that is a JSON object. The values are only passed over, however deep they are.
-struct Members<'a>(Vec<Member<'a>>);
+pub(crate) struct Members<'a, const LIMIT: usize>(pub(crate) Vec<Member<'a>>);
 
-impl<'de> Deserialize<'de> for Members<'de> {
+impl<'de, const LIMIT: usize> Deserialize<'de> for Members<'de, LIMIT> {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        struct Each;
-        impl<'de> Visitor<'de> for Each {
-            type Value = Members<'de>;
+        struct Each<const LIMIT: usize>;
+        impl<'de, const LIMIT: usize> Visitor<'de> for Each<LIMIT> {
+            type Value = Members<'de, LIMIT>;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str("a JSON object")
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut members = Vec::new();
-                while let Some((key, value)) = map.next_entry::<&RawValue, &RawValue>()? {
-                    members.push(Member { key: key.get(), value: value.get() });
+                while let Some(key) = map.next_key::<&RawValue>()? {
+                    if members.len() == LIMIT {
+                        return Err(serde::de::Error::custom("too many object members"));
+                    }
+                    members.push(Member { key: key.get(), value: map.next_value()? });
                 }
                 Ok(Members(members))
             }
         }
-        from.deserialize_map(Each)
+        from.deserialize_map(Each::<LIMIT>)
     }
 }
 
 /// The one test for every text, from a page or from a file: from the outside in, and no further than its format and
 /// its version.
 fn examine(text: &str) -> Content<Loaded> {
-    let members = match serde_json::from_str(text) {
+    let members = match serde_json::from_str::<Members<'_, { usize::MAX }>>(text) {
         Ok(Members(members)) => members,
         Err(e) => return Content::Damaged(format!("not a JSON object: {e}")),
     };
@@ -146,7 +149,7 @@ fn examine(text: &str) -> Content<Loaded> {
             return Content::Damaged("one of its keys is there twice".into());
         }
     }
-    let value = |name: &str| places.get(name).map(|&place| members[place].value);
+    let value = |name: &str| places.get(name).map(|&place| members[place].value.get());
     let format = value("format").and_then(|json| serde_json::from_str::<String>(json).ok()).filter(|name| is_format(name));
     let Some(format) = format else { return Content::Damaged("it doesn't say its format".into()) };
     let Some(version) = value("version").and_then(whole_from_one) else {
@@ -179,9 +182,9 @@ fn without(text: &str, members: &[Member<'_>], place: usize) -> String {
     let end = |part: &str| start(part) + part.len();
     let Member { key, value } = members[place];
     let (from, to) = match (place.checked_sub(1), members.get(place + 1)) {
-        (Some(before), _) => (end(members[before].value), end(value)),
+        (Some(before), _) => (end(members[before].value.get()), end(value.get())),
         (None, Some(after)) => (start(key), start(after.key)),
-        (None, None) => (start(key), end(value)),
+        (None, None) => (start(key), end(value.get())),
     };
     [&text[..from], &text[to..]].concat()
 }
@@ -1237,12 +1240,14 @@ mod tests {
         assert_eq!(refused.now, Some(Now::Companion(kept(A, made.now(A).rev, Some(&text("{}", ""))))), "with what is kept now");
         assert!(made.has(A) && config.at(&file(A)).exists());
         assert_eq!(overlays.cast(), ["bit", A]);
-        // The same for one that is only taken off: who is on screen now comes with the refusal.
+        // A refusal returns the live list. With no pages the selection only changes in the cast.
         let refused = panel::put_on_screen(&parts, "bit", false, None).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A] }));
+        assert_eq!(overlays.cast(), [A]);
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
         let refused = panel::put_on_screen(&parts, "bit", true, None).unwrap_err();
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A, "bit"] }));
+        assert_eq!(overlays.cast(), [A, "bit"]);
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
         // One that wasn't on screen has nothing to save there.
         super::delete(&parts, B, made.now(B).rev).unwrap();
         super::restore(&parts, B, made.now(B).rev).unwrap();

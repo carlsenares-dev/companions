@@ -37,7 +37,7 @@ use tauri::{AppHandle, Manager};
 use crate::overlay::Overlays;
 use crate::panel::Panel;
 use crate::settings::{Settings, MAX_VALUE};
-use crate::system::{self, app_key, AppWindow, Engine, On, Snapshot, SpotRules};
+use crate::system::{self, app_key, AppsPace, AppWindow, Engine, On, Snapshot, SpotRules};
 
 pub const ICONS: &str = "desktop.places.icons";
 pub const TASKBAR: &str = "desktop.places.taskbar";
@@ -228,8 +228,8 @@ impl Places {
     /// A snapshot from the watcher: apps whose windows have spots, and an app that shows web
     /// content whose window is in front, go to the front of the list when they weren't seen
     /// lately; the list is saved and shown at once in an open settings window.
-    pub fn saw(&self, app: &AppHandle, snapshot: &Snapshot) {
-        let now = apps_in(snapshot);
+    pub fn saw(&self, app: &AppHandle, snapshot: &Snapshot, pace: AppsPace) {
+        let now = apps_in(snapshot, pace);
         if now.is_empty() {
             return;
         }
@@ -291,7 +291,11 @@ impl Present<'_> {
 /// The apps present, front window first: those whose windows have spots (one spot each, to name
 /// it), and the app of the window in front when it shows web content (its page may be switched
 /// off, so it has no spots). Each with what its windows in the snapshot show of the web.
-fn apps_in(snapshot: &Snapshot) -> Vec<Present<'_>> {
+fn apps_in(snapshot: &Snapshot, pace: AppsPace) -> Vec<Present<'_>> {
+    // Cached spots still travel with their windows during a pause. Leave the recent list alone.
+    if pace == AppsPace::Off {
+        return Vec::new();
+    }
     let mut out: Vec<Present> = Vec::new();
     for w in &snapshot.windows {
         let spot = snapshot.spots.iter().find(|s| s.on == On::Window(w.id));
@@ -470,7 +474,7 @@ mod tests {
             ],
             ..Snapshot::default()
         };
-        let found: Vec<(String, u64)> = apps_in(&snapshot).into_iter().map(|p| (p.key, p.window.id)).collect();
+        let found: Vec<(String, u64)> = apps_in(&snapshot, AppsPace::Mains).into_iter().map(|p| (p.key, p.window.id)).collect();
         assert_eq!(found, [("notepad.exe".to_string(), 1), ("chrome.exe".to_string(), 2)]);
     }
 
@@ -504,12 +508,13 @@ mod tests {
             web: vec![web(1, "Discord.exe", false), web(2, "chrome.exe", false), web(3, "chrome.exe", true)],
             ..Snapshot::default()
         };
-        let found = |s: &Snapshot| apps_in(s).into_iter().map(|p| (p.key, p.name.to_string(), p.web)).collect::<Vec<_>>();
+        let found = |s: &Snapshot| apps_in(s, AppsPace::Saver).into_iter().map(|p| (p.key, p.name.to_string(), p.web)).collect::<Vec<_>>();
         // Not in front: only Chrome, which has spots, and is a browser.
         assert_eq!(found(&snapshot), [("chrome.exe".to_string(), "Google Chrome".to_string(), Some(Web::Browser))]);
         // Discord in front (as the finder says: the foreground window): listed too, as a page,
         // before Chrome.
         snapshot.web[0].front = true;
+        assert!(apps_in(&snapshot, AppsPace::Off).is_empty(), "cached spots and web windows while paused");
         let now = found(&snapshot);
         assert_eq!(now[0], ("discord.exe".to_string(), "Discord".to_string(), Some(Web::Page)));
         assert_eq!(now.len(), 2);

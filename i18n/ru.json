@@ -264,6 +264,7 @@
   "menu.access.change": "Изменить в Системных настройках…",
   "menu.tray.settings": "Настройки…",
   "menu.tray.update": "Установить обновление {version}",
+  "menu.tray.updateFailed": "Не удалось установить обновление {version}",
   "menu.tray.updating": "Обновление {version} устанавливается…",
   "menu.tray.quit": "Завершить Companions",
   "menu.move.ask": "Переместить {name} в папку «Программы»?",

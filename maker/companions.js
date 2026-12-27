@@ -28,7 +28,7 @@ import { skinsFor } from '../engine/skins.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
-import { openSkin, reopenSkin } from './skin/index.js';
+import { openSkin, reopenSkin, SKIN_MACOS } from './skin/index.js';
 import { begun } from './source.js';
 
 const GROUP = 'Yours';
@@ -40,7 +40,8 @@ const isDrawn = design => design.plan === undefined;           // not made from 
 // those for any companion (made.no.<code>). One that has neither: `otherwise`.
 export function refuse(code, otherwise = 'failed', words = 'made.no.') {
   const at = one => [words + one, `made.no.${one}`].find(key => Object.hasOwn(STRINGS, key)), c = at(code) ? code : otherwise;
-  return { refused: { code: c, text: t(at(c)) } };
+  const text = t(at(c));
+  return { refused: { code: c, text: c === 'too-old' ? `${text} (${SKIN_MACOS})` : text } };
 }
 const codeOf = error => error?.code;
 const NOT_SAVED_AS = ['gone', 'newer', 'no-space', 'no-rights', 'place-gone', 'bad-place'];   // why one isn't saved as a file, as far as it has words of its own
@@ -256,7 +257,7 @@ export function createMade({ runtime, host }) {
       if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
       const opened = await reopenSkin(source, { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms });
-      return opened.design ? { name, ...opened } : refuse('no-picture');
+      return opened.design ? { name, ...opened } : refuse(opened.refused?.code === 'too-old' ? 'too-old' : 'no-picture');
     });
   }
   // Another file for the same companion. Where the eyes were and how wide the arms belonged to the old picture.

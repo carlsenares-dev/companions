@@ -37,7 +37,7 @@
 //!   the time since the last one. `None` where the system only knows of input as a whole (Windows).
 //! - `power() -> Power`: on battery, battery saver on.
 //! - `watch_session(on_event) -> SessionWatcher`: calls `on_event(SessionEvent)` on its own
-//!   thread when the session is locked or unlocked, when the computer goes to sleep or wakes
+//!   thread when the session locks, unlocks, disconnects or returns, when the computer sleeps or wakes
 //!   (hibernation included), when the power changes (`Power`: the source, battery or energy
 //!   saver; once right away with the current state) and when the display goes off or on.
 //!   Dropping the `SessionWatcher` stops it.
@@ -167,6 +167,8 @@ mod covered;
 #[cfg(test)]
 mod f11;
 #[cfg(test)]
+mod windows_outside;
+#[cfg(test)]
 mod follow;
 pub mod installed;
 #[cfg(any(windows, test))]
@@ -290,9 +292,8 @@ pub struct Snapshot {
     /// The foreground window's id whatever it is (also a tool window, a menu or the taskbar),
     /// so every change of focus gives a new snapshot. The app keeps its overlays on top with it.
     pub active: Option<u64>,
-    /// Ids of monitors where something fills the whole screen (a video, a game, a slide show):
-    /// the focused window there, or on a monitor without the focus a full-screen window that is
-    /// still in front. A heuristic; the app pauses the companions on these monitors.
+    /// Monitors with a full-screen window (even behind small windows), or every monitor in
+    /// Windows presentation mode. The overlays follow the user's full-screen setting.
     pub fullscreen: Vec<String>,
     /// Places inside apps, on desktop icons and on taskbars (`WatchOptions::apps`), as
     /// `spots::choose` keeps them. Only spots on windows and taskbars of this snapshot.
@@ -508,6 +509,9 @@ pub enum SpotKind {
 pub enum SessionEvent {
     Locked,
     Unlocked,
+    /// Another user has the console, or the remote session disconnected, independently of locking.
+    Inactive,
+    Active,
     /// Going to sleep or hibernating.
     Suspended,
     /// Back from sleep or hibernation (may come twice for one wake).
@@ -517,6 +521,19 @@ pub enum SessionEvent {
     /// The session's display went off (dimmed counts as on).
     DisplayOff,
     DisplayOn,
+}
+
+/// Reconcile known session facts without clearing an unknown one. Set new pauses before releasing old ones.
+fn session_status(active: Option<bool>, locked: Option<bool>, mut tell: impl FnMut(SessionEvent)) {
+    if active == Some(false) {
+        tell(SessionEvent::Inactive);
+    }
+    if let Some(locked) = locked {
+        tell(if locked { SessionEvent::Locked } else { SessionEvent::Unlocked });
+    }
+    if active == Some(true) {
+        tell(SessionEvent::Active);
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
