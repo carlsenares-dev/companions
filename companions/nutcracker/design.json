@@ -92,6 +92,7 @@
   },
   "moves": {
     "walk": "toymarch",
+    "travel": ["toycannon"],
     "attack": "walnutshot",
     "sleep": "sentrynap",
     "idle": ["walnut", "mouseking"],

@@ -37,7 +37,7 @@
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
 import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
-import { ability, readyUltras } from '../engine/abilities.js';
+import { ability } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
@@ -68,13 +68,13 @@ export function createShowMe(rt, source) {
   // ---------- what there is to show ----------
   function list(id) {
     const me = rt.companion(id), keys = [];
-    const add = (key, action) => keys.push(ROLES[key] ? { key, action, partner: true } : { key, action });
+    const add = (key, action, way) => keys.push({ key, action, ...(ROLES[key] && { partner: true }), ...(way && { way }) });
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
-        add(a.id, a.id);
-        if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        add(a.id, a.id, a.group === 'travel');
+        if (a.id === 'fight.duel' && ability(me.design.fight?.ultra)?.ultra) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');

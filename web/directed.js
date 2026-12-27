@@ -60,22 +60,37 @@ export async function putAt(page, id, place, newest) {
   });
 }
 
-// There by one of its ways to travel, as a Show me. True once it has arrived.
-export async function goTo(page, id, way, { place, ...options }) {
+// Whether it is at that very point now. (While it was on its way its place can have become shorter, by something that lies over
+// it: then it comes down elsewhere on it.)
+const NEAR = 2;                                          // so many CSS pixels off still count
+const isAt = (page, me, { el, x }) => page.world.startIds(el).includes(me.anchor?.ledge.id) && Math.abs((spotPoint(me, me.anchor)?.x ?? Infinity) - boxOf(el).left - x) <= NEAR;
+
+// There by one of its ways to travel, or by whichever it would take itself (`way` is 'far'), as a Show me. True once it has
+// arrived; false as soon as it won't: its place is gone, it was picked up or sent off, or something newer was asked of it.
+// `was`: whether it was on the page when this was asked for, before anything loaded (one sent off since stays away).
+export async function goTo(page, id, way, { place, ...options }, was = false) {
   const { runtime } = page, there = wanted(place);
   if (way === 'snowman') return twoBuild(page, id, there, options);
   await runtime.ready([id]);
   const me = runtime.inspect.all[id];
-  if (!me) return false;
-  if (!Object.hasOwn(WAYS, way) && !ownTravel(me.design).includes(way)) throw new Error(`"${way}" isn't one of its ways to travel: only those go to a place.`);
-  let arrived = false;
-  await page.showMe(id, way, { ...options, async step(g) {
-    const spot = spotAt(page, me, there);
-    if (!spot || (way === 'parachute' && spotPoint(me, spot).y < me.y + 4 * me.s)) return;   // (one of those only goes down)
-    await travelTo(spot, g, way);
-    arrived = me.anchor === spot;
-  } });
-  return arrived;
+  if (!me || (was && !cast.includes(me))) return false;
+  const isAny = way === 'far';
+  if (!isAny && !Object.hasOwn(WAYS, way) && !ownTravel(me.design).includes(way)) throw new Error(`"${way}" isn't one of its ways to travel: only those go to a place.`);
+  let arrived = false, isOver = false;
+  return new Promise((resolve, reject) => {
+    const off = [], over = (tell, value) => { isOver = true; for (const end of off) end(); tell(value); }, ends = () => over(resolve, arrived);
+    // (Heard of at once, not in the next frame: none comes while the page is out of sight. A visitor that has arrived leaves again by itself.)
+    off.push(runtime.on('destroy', ends), runtime.on('change', c => { if ((c.type === 'onScreen' || c.type === 'visit') && c.id === id && !c.on) ends(); }),
+      runtime.on('frame', () => { if (me.held || (arrived && me.riding)) ends(); }));   // (its place left the screen right after: it goes with it, for as long as that takes)
+    page.showMe(id, way, { ...options, ended: () => isOver, async step(g) {
+      try {
+        const spot = spotAt(page, me, there);
+        if (!spot || (way === 'parachute' && spotPoint(me, spot).y < me.y + 4 * me.s)) return;   // (one of those only goes down)
+        await travelTo(spot, g, isAny ? undefined : way);
+        arrived = isAt(page, me, there);                       // (whatever has become of `spot`: a surface can be given anew while it lands)
+      } finally { if (!arrived) ends(); }
+    } }).then(ends, e => over(reject, e));
+  });
 }
 
 // ---------- a snowman ----------

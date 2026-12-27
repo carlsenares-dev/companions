@@ -602,8 +602,9 @@ function install() {
     // With { place } it goes to that point by one of its ways to travel (true once it's there).
     showMe(id, key, options) {
       if (!options?.place) return need().showMe(id, key, options);
-      current?.runtime.showMe.bring();                       // (beside the part for the place, not after it)
-      return loadDirected().then(m => m.goTo(need(), id, key, options));
+      const page = current, was = !!page?.runtime.inspect.cast.some(me => me.design.id === id);
+      page?.runtime.showMe.bring();                          // (beside the part for the place, not after it)
+      return loadDirected().then(m => (page && page !== current ? false : m.goTo(need(), id, key, options, was)));
     },
   };
 

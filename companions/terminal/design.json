@@ -34,13 +34,6 @@
     "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol"],
     "travel": ["lettertrain"]
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "skins": {
     "black": {
       "off": true
