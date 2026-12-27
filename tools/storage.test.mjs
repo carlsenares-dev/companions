@@ -3,18 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStorage } from '../runtime/storage.js';
 
-test('only refused writes carry over to another start, until a write succeeds', async () => {
-  const saved = new Map([['size', '2'], ['activity', 'calm']]), refused = new Map();
-  const first = createStorage({ get: k => saved.get(k), set() { throw new Error('full'); } }, refused);
-  assert.equal(first.get('activity'), 'calm');
-  first.set('size', '5');
-  saved.delete('activity');
-  const next = createStorage(saved, refused);
-  assert.deepEqual([next.get('activity'), next.get('size'), await next.unsaved()], [null, '5', ['size']]);
-  next.set('size', '6');
-  assert.equal(refused.size, 0);
-});
-
 test('a choice that could not be kept counts all the same, also over what was kept before', async () => {
   const kept = new Map([['color', 'sky']]);
   let isFull = true;

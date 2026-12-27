@@ -4,7 +4,7 @@
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { clockNow, later } from './clock.js';
-import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
+import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
 import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
@@ -35,7 +35,6 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // companion somewhere without a trip (the website's Still).
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
-// With lean: false the host excludes walls up front, before any are looked for.
 export function chooseSpot(me, options = {}) {
   const { near = null } = options, list = roomiest(findSpots(me, options));
   if (near) {
@@ -49,7 +48,7 @@ const anyOf = list => weighted(list, c => c.w)?.spot ?? null;
 export const roomiest = list => { const free = list.filter(c => !c.tight); return free.length ? free : list; };
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y, tight }: `w`
 // how much it likes it, `tight` where it would be close to another one), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true } = {}) {
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart } = {}) {
   const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   const besides = freeBeside(me, { least: apart });
   for (const l of only === 'lean' ? [] : ledges) {
@@ -62,14 +61,14 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (l === FLOOR) { lo = Math.max(lo, 10 * s); hi = Math.min(hi, castleLeft() - half - 8); }
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     const seat = seatX(me, g, own);
-    if (seat !== null) lo = hi = seat;
+    if (seat !== null) lo = hi = clamp(seat, ...restOnScreen(me, own, lo, hi, half, true));
     const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides });
     if (!at) continue;
     const rest = l === FLOOR || airborne(me.design) ? 'stand' : l.kind === 'text' ? 'sit'
       : l.id.endsWith(':top') ? (chance(0.6) ? 'sit' : 'stand') : chance(0.18) && can(me, 'lounge') ? 'lounge' : 'sit';
     cands.push({ spot: { ledge: l, dx: at.x - g.x1, rest }, w: l.weight, y: g.y, ...at });
   }
-  const walls = only === 'lean' || (!only && lean && can(me, 'lean')) ? discoverWalls(ledges, wins) : [];
+  const walls = only === 'lean' || (!only && can(me, 'lean')) ? discoverWalls(ledges, wins) : [];
   for (const w of walls) {
     if (!filter(w.base) || !filter(w)) continue;
     const spot = { ledge: w.inside || w, rest: 'lean', wallSide: w.wallSide, base: w.base };
@@ -271,9 +270,7 @@ export async function happyHop(g, hops = 2) {
 export async function clicked(g) {
   const me = g.me, s = me.s, p = me.pose, eyes = p.eyes;
   p.eyes = 'closed';
-  for (let k = 0; k < 3; k++) later(() => {
-    if (isCurrent(g)) fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s);
-  }, k * 160);
+  for (let k = 0; k < 3; k++) later(() => fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s), k * 160);
   await happyHop(g, me.pose.sit ? 1 : 2);
   p.eyes = eyes === 'closed' ? 'closed' : 'center';
 }
@@ -301,14 +298,9 @@ export async function think(g) {
 }
 
 // ---------- furniture it pulls out: the deck chair and the bed ----------
-// The seat exists only while its prop is on stage and still on the floor.
+// Each is a prop on the floor plus a one-point "ledge" to sit or lie on.
 export const furnitureLedge = (me, key, row, dx = 0) => ({ id: `${key}:${me.design.id}`, kind: key, win: null, weight: 0,
-  geom() {
-    const f = me[key];
-    if (!f || !props.has(f) || f.y !== floorY() || f.y > env.H) return null;
-    const x = f.x + dx * f.s, y = f.y + row * f.s;
-    return x >= 0 && x <= env.W && y >= 0 ? { x1: x, x2: x, y, s: f.s } : null;
-  } });
+  geom: () => { const f = me[key]; return f ? { x1: f.x + dx * f.s, x2: f.x + dx * f.s, y: f.y + row * f.s, s: f.s } : null; } });
 
 // A floor spot with room for a piece of furniture `w` crab pixels wide beside it. Where the floor lies
 // over content, only in a stretch with nothing under it (floor.rest); null when there is none.
@@ -383,9 +375,9 @@ export async function sleep(g, awake, how) {
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
 async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
-  const me = g.me, p = me.pose, s = me.s, t0 = clockNow();
+  const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;
   let nightcap = !own;
-  if (nightcap) me.restoreHead = me.outfit.head;
+  if (nightcap) me.restoreHead = keepHead;            // put back if the nap is interrupted
   // A big yawn and a stretch.
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
   await wait(800, g);
@@ -406,7 +398,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
       fx.star(me.x + 3 * s, me.y - 8 * s, 400);
       await wait(300, g);
       p.capDown = true; await wait(350, g);
-    } else restoreHead(me);
+    } else delete me.restoreHead;
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
@@ -439,17 +431,10 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   Object.assign(p, { sit: false, legs: 'stand', armL: 'up', armR: 'up' }); setShape(me, 'tall');
   await wait(560, g);
   p.armR = 'up'; await wait(200, g);
-  if (nightcap) restoreHead(me);
+  if (nightcap) { me.outfit = { ...me.outfit, head: keepHead }; delete me.restoreHead; }
   fx.puff(me.x, Math.min(me.y - 7 * s, topOf(me) + 3 * s), s);   // by its head, on a tall one too
   if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   await lookAround(g);
-}
-
-// A choice made while it wore something else belongs to it, too.
-export function restoreHead(me) {
-  if (!('restoreHead' in me)) return;
-  me.outfit = { ...me.outfit, head: me.restoreHead };
-  delete me.restoreHead;
 }
 
 async function getIntoBed(g) {
@@ -782,7 +767,7 @@ export async function aliveLoop(g, state) {
   let after = 1, left = null;                        // how much longer it rests after what it just did; what is left of a rest it broke off
   // (Between two turns a frame passes, whatever they did: a rest can be over at once, a trip refused, a thing to do
   // not possible where it is, and turns that take no time stop the whole page.)
-  for (; state.alive(); await tick(g)) {
+  for (; state.alive() && !state.chatOpen(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
     // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
     if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; await wait(rand(4000, 9000) * activityOf(me).rest, g); await hooks.comeDown(g); continue; }

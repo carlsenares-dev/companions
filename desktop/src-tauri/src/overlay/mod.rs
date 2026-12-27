@@ -2593,7 +2593,7 @@ mod tests {
             let shared = &host.shared;
             let icon = Spot {
                 id: "icon".into(), on: On::Desktop, kind: SpotKind::Edge, x1: 100, x2: 200, y: 200,
-                room: None, bar: None, line: None, at_left: false, stand_only: false, by_hand: false, hold: Default::default(),
+                room: None, bar: None, line: None, stand_only: false, by_hand: false, hold: Default::default(),
                 weight: 1.0, app: String::new(), app_name: String::new(),
             };
             let text = Spot {

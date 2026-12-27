@@ -154,7 +154,6 @@ pub(super) fn icon_spots(icons: &[(u64, Rect)], aspect: impl Fn(u64) -> Option<f
                 room: None,
                 bar: None,
                 line: None,
-                at_left: false,
                 stand_only: false,
                 by_hand: false,
                 hold: Hold::No,

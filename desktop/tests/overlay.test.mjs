@@ -71,10 +71,10 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     }
     const send = event => evaluate(`bridge.send(${JSON.stringify(event)})`);
     // `but`: an error the test made itself.
-    const clean = async (but = null, debugErrors = []) => {
+    const clean = async (but = null, debugErrors = 0) => {
       const others = list => list.filter(e => !but || !JSON.stringify(e).includes(but));
       assert.deepEqual(await evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').map(c => c.args.entry)`),
-        debugErrors.map(message => ({ kind: 'error', source: 'overlay', message })));
+        Array.from({ length: debugErrors }, () => ({ kind: 'error', source: 'overlay' })));
       assert.deepEqual(others(page.logs.filter(l => l.level === 'error')), []);
       await page.close();
     };
@@ -98,10 +98,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       { language: 'en', 'desktop.apps.seen': JSON.stringify([{ app: 'pen', name: 'Pen', file }]) });
     const entries = `bridge.calls.filter(c => c.command === 'debug_log').map(c => c.args.entry)`;
     await p.until(`${entries}.some(e => e.kind === 'where' && e.companions.some(c => c.id === '${id}'))`);
-    await p.until(`${entries}.some(e => e.kind === 'started')`);
-    const logged = await p.evaluate(entries);
-    assert.equal(logged.find(e => e.kind === 'started').companions, 1);
-    const output = JSON.stringify(logged);
+    const output = JSON.stringify(await p.evaluate(entries));
     for (const secret of [file, name, drawing]) assert.ok(!output.includes(secret), secret);
     await p.clean();
   });
@@ -146,7 +143,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.send({ type: 'madeSaved', id, rev: 2, text });
     await p.until(`${reports}.length === 2`);
     assert.deepEqual((await p.evaluate(reports))[1], { page: 4, files: [{ id, rev: 2, ready: true }] });
-    await p.clean(id, ['invalid-design']);
+    await p.clean(id);
   });
 
   await t.test('the overlay reports an unusable design and its usable replacement', async () => {
@@ -165,7 +162,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.deepEqual(await p.evaluate('rt.inspect.cast.map(c => c.design.id)'), ['bit']);
     await p.send({ type: 'appear', id });
     await p.until(`rt.inspect.cast.some(c => c.design.id === '${id}' && c.bbox)`);
-    await p.clean(id, ['invalid-design']);
+    await p.clean(id, 1);
   });
 
   await t.test('abilities load the other designs they draw without bringing those companions on screen', async () => {
@@ -488,6 +485,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.equal(await p.evaluate(`bridge.calls.find(c => c.args?.entry?.kind === 'shown').args.entry.reason`), 'error');
     await p.send({ type: 'appear', id: 'chrome' });
     await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome')`);
-    await p.clean(null, ['load-failed']);
+    assert.equal(await p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').length`), 1);
+    await p.evaluate(`bridge.calls = bridge.calls.filter(c => c.command !== 'debug_log' || c.args.entry.kind !== 'error')`);
+    await p.clean();
   });
 });

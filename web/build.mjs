@@ -78,9 +78,6 @@ export const WEATHER_GONE = {};`,
   // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
   'runtime/shake': WITHOUT_SHAKE,
-  // No transfers between monitors. Exact placements enter at their spot. A visiting companion's
-  // walk off the side belongs to the Show me player (COPIED).
-  'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver;',
   'engine/thrown': 'export const tumble = async () => {};',
   'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
@@ -154,9 +151,6 @@ addPart('directed', "export * from './web/directed.js';");
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
 // engine/paint.js and skywindows.js, for what is LEFT_OUT and for the table of reaches.
-// Both passes see the same runtime. The website has no editor or monitor
-// transfers, and only needs the jetpack the companions actually use.
-const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
@@ -175,7 +169,7 @@ const loaders = sources => ({
 // it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
-  define: scriptDefines,
+  define: { 'import.meta.url': JSON.stringify('about:invalid') },
   plugins: [loaders({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
@@ -193,24 +187,15 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own: one engine, one state. Each such import becomes a small module that takes the script's
 // own module (it lists them on globalThis under SHARED).
 const SHARED = 'companions.modules';
-// Stateless helpers that the script needs little or none of. The parts can keep just the exports they use.
-const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'runtime/edges.js']);
+// Except these: a few functions without a state of their own, which only the made companions' part uses, or the menu. A copy
+// in it is smaller than their names in the script.
+const COPIED = new Set(['engine/clickable.js', 'engine/play-pictures.js', 'engine/weather-options.js']);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
 const WITHOUT_SNOW = `export const isSnowy = () => false;
 export { nothing as snowUnder, nothing as pinned, nothing as flakeFalls, nothing as snowOn, nothing as lumpPx, nothing as onHead };
 const nothing = () => null;`;
-const shared = new Map();                        // the engine's modules the parts use, relative to ROOT, and their exports
-// The script and desktop hosts use these themselves. Leaving them out of both sides of
-// the table lets esbuild drop their code where unused and flag any new import in a part.
-const PRIVATE = {
-  'engine/travel.js': 'jetpackOldTo',
-  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine viewport wallOf windowOf zOfLedge',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing goesByHand hatAbove ledgesFor seatX',
-  'engine/abilities.js': 'BUILT_IN forgetDesign importMoves loadAbilities loadWanted',
-};
+const shared = new Set();                        // the engine's modules the parts use, relative to ROOT
 async function exportsOf(file) {
   const r = await esbuild.build({ entryPoints: [file], bundle: false, write: false, metafile: true, format: 'esm', logLevel: 'silent' });
   return Object.values(r.metafile.outputs)[0].exports;
@@ -238,12 +223,11 @@ const partsPlugin = {
       const rel = relative(file), no = notYours(a);
       if (no) return no;
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
+      shared.add(rel);
       return { path: rel, namespace: 'shared' };
     });
     build.onLoad({ filter: /.*/, namespace: 'shared' }, async a => {
-      const skip = PRIVATE[a.path]?.split(' ');
-      const names = (await exportsOf(path.join(ROOT, a.path))).filter(n => !skip?.includes(n)), plain = names.filter(n => n !== 'default');
-      shared.set(a.path, names);
+      const names = await exportsOf(path.join(ROOT, a.path)), plain = names.filter(n => n !== 'default');
       return {
         loader: 'js',
         contents: [
@@ -311,14 +295,7 @@ const table = rows => rows.map(row => {
 }).join(';');
 const catalog = table(ids.map(id => [id, designs[id].name, groups.indexOf(designs[id].group || 'Others'), lettersOf(id)]));
 const others = table(Object.keys(files).filter(name => !ids.includes(name)).map(name => [name, lettersOf(name)]));
-const modules = [...shared.keys()].sort();
-// The files take the same objects and functions for the whole run. Only modules with
-// changing exports (and those replaced in the script) need a module namespace.
-function sharedEntry(rel, i) {
-  const live = ['engine/stage.js', 'engine/block-shape.js'].includes(rel) || Object.hasOwn(LEFT_OUT, rel.slice(0, -3));
-  const value = live ? 'm' + i : '{' + shared.get(rel).map(name => `${name}:m${i}.${name}`).join(',') + '}';
-  return JSON.stringify(rel) + ':' + value;
-}
+const modules = [...shared].sort();
 const registry = [
   '// Generated by web/build.mjs: every companion in this build, and where its file is.',
   "import { registerAbilities, registerDesigns } from '../engine/abilities.js';",
@@ -326,7 +303,7 @@ const registry = [
   `import { takeCare } from '../${CARE}';`,
   ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('../' + rel)};`),
   // (??=: a second copy of the script on the page doesn't run, so the files go on taking the first one's.)
-  `globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map(sharedEntry).join(', ')} };`,
+  `globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map((rel, i) => `${JSON.stringify(rel)}: m${i}`).join(', ')} };`,
   `const GROUPS = ${JSON.stringify(groups)}, FILES = {}, file = (name, letters) => { FILES[name] = name + '-' + letters + '.js'; };`,
   `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
@@ -394,7 +371,7 @@ const script = await build({
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
-  define: scriptDefines,
+  define: { 'import.meta.url': JSON.stringify('about:invalid') },
 });
 await noWarnings(script);
 

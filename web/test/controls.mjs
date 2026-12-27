@@ -162,18 +162,14 @@ const PAGE_TOOLS = `(() => {
   // ---------- pages on which the walk alone misses something ----------
   const footer = () => { const e = control('button', { left: '500px', top: 'auto', bottom: '10px', width: '200px', height: '40px', position: 'fixed' }); return e; };
   const flow = (...unseen) => () => { D.body.append(...unseen.map(f => f()), el('footer', { position: 'relative', height: '1500px' })); const b = control('button', { left: '500px', bottom: '10px', width: '200px', height: '40px' }); D.body.lastChild.append(b); return () => b.scrollIntoView({ block: 'end' }); };
-  const TRUNCATED = {
+  const FINDINGS = {
     ...Object.fromEntries(Object.entries(UNSEEN).map(([name, make]) => ['a button after ' + name, flow(make)])),
     'a button after 60,000 line breaks in one text': flow(() => el('p', { fontSize: '1px', lineHeight: 0.01 }, el('span', {}, many(60000, () => el('br')), 'words'))),
-  };
-  const FINDINGS = {
-    ...TRUNCATED,
-    'a button after a short list': flow(() => el('div', {}, many(10, i => el('div', {}, 'Row ' + i)))),
     'a fixed button in a header that has scrolled away': () => { D.body.append(el('header', { height: '80px', position: 'absolute', top: 0 }, footer()), el('div', { height: '6000px' })); scrollTo(0, 5000); },
     'a button that sticks up out of a box far below': () => { D.body.append(el('div', { height: '6000px' }), el('section', { position: 'relative', height: '200px' }, control('button', { left: '500px', top: '-3300px', width: '200px', height: '500px' }))); scrollTo(0, 2200); },
   };
 
-  Object.assign(T, { el, set, many, component, control, controls, controlAt, coversControl, watch, byChance, FINDINGS, TRUNCATED, KINDS });
+  Object.assign(T, { el, set, many, component, control, controls, controlAt, coversControl, watch, byChance, FINDINGS, KINDS });
 })()`;
 
 const { base, close: closeServer } = await serve({ csp: "default-src 'self' 'unsafe-inline'; frame-src 'self' about:",
@@ -278,12 +274,11 @@ async function findings() {
         const { createPageWorld } = await import('/web/page-world.js'), world = createPageWorld({});
         // (What isn't drawn yet has another height: the page has to be scrolled there more than once.)
         for (let i = 0; i < 8; i++) { show?.(); await T.run(400, () => { world.snapshot(); }); }
-        const { floor, air } = world.snapshot(), over = floor.rest.filter(([a, b]) => { for (let x = a + 1; x < b; x += 4) if (T.controlAt(x, floor.y - 12)) return true; return false; });
+        const { floor } = world.snapshot(), over = floor.rest.filter(([a, b]) => { for (let x = a + 1; x < b; x += 4) if (T.controlAt(x, floor.y - 12)) return true; return false; });
         let there = 0; for (let x = 0; x < innerWidth; x += 4) if (T.controlAt(x, floor.y - 12)) there++;
-        return { over, there, air, long: Object.hasOwn(T.TRUNCATED, name), truncated: world.stats().truncated, rest: floor.rest.map(p => p.map(Math.round)) };
+        return { over, there, rest: floor.rest.map(p => p.map(Math.round)) };
       }, name);
-      const space = r.long ? r.truncated && r.air === false && !r.rest.length : !r.truncated && r.air && r.rest.length;
-      say(r.there > 10 && !r.over.length && space, `findings: ${name}: the floor over it isn't offered`, JSON.stringify(r));
+      say(r.there > 10 && !r.over.length && r.rest.length, `findings: ${name}: the floor over it isn't offered`, `${r.there * 4} px of it, floor ${JSON.stringify(r.rest)}`);
     } finally { await page.close(); }
   }
   const page = await open();

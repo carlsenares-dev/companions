@@ -440,18 +440,6 @@ mod tests {
         assert!(spots[0].stand_only);
         // The address field: its box's top.
         assert_eq!((spots[1].y, spots[1].x1, spots[1].x2, spots[1].weight), (108, 404, 796, WEIGHT_FIELD));
-
-        let sum = WINDOW.left + WINDOW.right;
-        let mut mirrored = els;
-        for el in &mut mirrored {
-            el.rect = el.rect.map(|r| Rect::new(sum - r.right, r.top, sum - r.left, r.bottom));
-        }
-        let other = field_spots(&mirrored, &WINDOW);
-        assert_eq!(other.len(), spots.len());
-        for (left, right) in other.iter().zip(&spots) {
-            assert_eq!((left.y, left.x1, left.x2, left.weight, left.stand_only),
-                (right.y, sum - right.x2, sum - right.x1, right.weight, right.stand_only));
-        }
     }
 
     #[test]

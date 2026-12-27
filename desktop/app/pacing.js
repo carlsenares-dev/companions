@@ -148,14 +148,6 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
       if (me.held) { ceiling = 'fast'; raise('fast', 'held'); }
       if (me.moving) raise('active', 'moving');
       if (animated(me)) raise('active', 'animated');
-      // A play advances after the drawing callbacks. Show the new picture at
-      // the next allowed frame, and wake for its end without rounding to a beat.
-      if (Number.isFinite(me.nextPicture)) {
-        is.nextPicture = me.nextPicture;
-        // Computing the same deadline from elapsed time can round either way.
-        const same = was && Math.abs(was.nextPicture - me.nextPicture) < 0.001;
-        dueAt = Math.min(dueAt, t + (same ? Math.max(0, me.nextPicture + PAST - at) : 0));
-      } else if (was?.nextPicture !== undefined) dueAt = Math.min(dueAt, t);
       // Eyes closed: open them when the blink ends.
       if (me.pose?.blink && Number.isFinite(me.nextBlink)) dueAt = Math.min(dueAt, t + Math.max(0, me.nextBlink + BLINK_MS + 1 - at));
       if (!was) { changed('active', 'arrived'); continue; }

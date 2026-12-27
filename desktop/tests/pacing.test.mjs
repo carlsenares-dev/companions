@@ -189,25 +189,6 @@ test('one change is a glance, one after another is an animation: active from the
   assert.equal(w.at(1100 + ALONE_MS), 'drift', 'and the next one is alone again');
 });
 
-test('a picture set after drawing is due immediately and its end keeps its own time between beats', () => {
-  const me = companion(), w = watching([me], [], () => null, 500);
-  w.at(0); w.at(1000);
-  me.nextPicture = 1250;
-  w.at(1500);
-  assert.equal(w.level.due(), 1500);
-  me.nextPicture += 1e-10;
-  w.at(1520);
-  assert.ok(w.level.due() > 1750 && w.level.due() < 1752);
-  me.nextPicture = 1500;
-  w.at(1760);
-  assert.equal(w.level.due(), 1760);
-  me.nextPicture = Infinity;
-  w.at(2010);
-  assert.equal(w.level.due(), 2010);
-  w.at(2030);
-  assert.equal(w.level.due(), Infinity);
-});
-
 test('a blink is two frames: its eyes close with a beat, and open again when it ends', () => {
   const me = companion({ nextBlink: 1990 });
   const w = watching([me], [], () => null, 500);

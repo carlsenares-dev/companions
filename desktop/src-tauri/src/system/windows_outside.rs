@@ -1,5 +1,5 @@
 use super::f11::{monitor_of, stuck, wrong, Sight};
-use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
+use super::shell::{full_screen_behind_focus, in_front, looks_full_screen, whose, Whose};
 use super::{AppWindow, Edge, Monitor, Rect, Taskbar};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -122,26 +122,13 @@ fn shell_focus_preserves_the_last_app_even_among_windows_kept_on_top() {
         assert_eq!(front(before, other, 0, Whose::App), Some(other), "{case}");
         assert_eq!(front(before, 60, other, Whose::App), Some(other), "{case}");
         assert_eq!(front(before, other, before, Whose::App), Some(other), "{case}");
-        // Clicking the desktop itself takes focus away from the app.
-        for previous in [before, 0, 90] {
-            assert_eq!(front(previous, 50, 0, Whose::Desktop), None, "{case} {previous}");
-        }
-        for kind in [Whose::Taskbar, Whose::PopUp] {
+        for kind in [Whose::Taskbar, Whose::PopUp, Whose::Desktop] {
             assert_eq!(front(before, 50, 0, kind), Some(before), "{case} {kind:?}");
             for missing in [0, 90] {
                 assert_eq!(front(missing, 50, 0, kind), fallback, "{case} {kind:?} {missing}");
             }
         }
     }
-}
-
-fn focused(m: &Monitor, bounds: Rect, captioned: bool, state: Notification) -> bool {
-    let focus = Focus { monitor: &m.id, bounds, captioned };
-    full_screen(m, state, Some(&focus), &[], &[], &[])
-}
-
-fn behind(m: &Monitor, windows: &[AppWindow], captions: &[bool], bars: &[Taskbar]) -> bool {
-    full_screen(m, Notification::Other, None, windows, captions, bars)
 }
 
 fn monitor(id: &str, bounds: Rect, scale: f64) -> Monitor {
@@ -206,10 +193,10 @@ fn a_video_on_a_monitor_without_a_taskbar_survives_focus_on_the_other_monitor() 
     let side = monitor("second", rect(-1600, -200, 0, 700), 1.25);
     let bars = [taskbar(&mut main, Edge::Bottom, 4, false)];
     let windows = [app(10, 3, main.work), app(20, 2, side.bounds)];
-    assert!(behind(&side, &windows, &[true, false], &bars));
-    assert!(!behind(&main, &windows, &[true, false], &bars));
-    assert!(!behind(&side, &windows[..1], &[true], &bars));
-    assert!(!behind(&side, &windows, &[true, true], &bars));
+    assert!(full_screen_behind_focus(&side, &windows, &[true, false], &bars));
+    assert!(!full_screen_behind_focus(&main, &windows, &[true, false], &bars));
+    assert!(!full_screen_behind_focus(&side, &windows[..1], &[true], &bars));
+    assert!(!full_screen_behind_focus(&side, &windows, &[true, true], &bars));
 }
 
 #[test]
@@ -226,8 +213,8 @@ fn the_other_monitors_taskbar_cannot_end_a_video_behind_alt_tab() {
         let pinned = [true, false, false];
         let captions = [false, true, false];
         assert_eq!(in_front(&windows, &pinned, 20, 50, 0, Whose::PopUp), Some(20));
-        assert!(behind(&side, &windows, &captions, &bars), "{side:?} {bars:?}");
-        assert!(!behind(&main, &windows, &captions, &bars), "{main:?} {bars:?}");
+        assert!(full_screen_behind_focus(&side, &windows, &captions, &bars), "{side:?} {bars:?}");
+        assert!(!full_screen_behind_focus(&main, &windows, &captions, &bars), "{main:?} {bars:?}");
     }
 }
 
@@ -238,9 +225,9 @@ fn a_small_player_over_a_game_does_not_end_full_screen_but_a_maximized_app_does(
     let player = app(20, 3, rect(1200, 600, 1580, 880));
     let browser = app(30, 2, screen.bounds);
     let mut windows = vec![player, game];
-    assert!(behind(&screen, &windows, &[false, false], &[]));
+    assert!(full_screen_behind_focus(&screen, &windows, &[false, false], &[]));
     windows.insert(1, browser);
-    assert!(!behind(&screen, &windows, &[false, true, false], &[]));
+    assert!(!full_screen_behind_focus(&screen, &windows, &[false, true, false], &[]));
 }
 
 #[test]
@@ -249,9 +236,9 @@ fn a_title_bar_needs_explicit_confirmation_and_even_then_the_window_must_fill_th
     for _ in 0..400 {
         let (screen, _) = scaled_screen(&mut draw);
         let b = screen.bounds;
-        assert!(focused(&screen, b, false, Notification::Other));
-        assert!(focused(&screen, b, true, Notification::Busy));
-        assert!(!focused(&screen, b, true, Notification::Other));
+        assert!(looks_full_screen(&b, &b, false, || false));
+        assert!(looks_full_screen(&b, &b, true, || true));
+        assert!(!looks_full_screen(&b, &b, true, || false));
         let gap = 30 + draw.below(100) as i32;
         for w in [
             Rect { left: b.left + gap, right: b.right + gap, ..b },
@@ -260,8 +247,8 @@ fn a_title_bar_needs_explicit_confirmation_and_even_then_the_window_must_fill_th
             Rect { bottom: b.bottom - gap, top: b.top - gap, ..b },
         ] {
             for captioned in [true, false] {
-                assert!(!focused(&screen, w, captioned, Notification::Busy), "{b:?} {w:?} {captioned}");
-                assert!(!behind(&screen, &[app(10, 1, w)], &[captioned], &[]), "{b:?} {w:?}");
+                assert!(!looks_full_screen(&w, &b, captioned, || true), "{b:?} {w:?} {captioned}");
+                assert!(!full_screen_behind_focus(&screen, &[app(10, 1, w)], &[captioned], &[]), "{b:?} {w:?}");
             }
         }
     }
@@ -272,8 +259,8 @@ fn rounding_at_fractional_scales_keeps_borderless_video_full_screen() {
     let mut draw = Draw(400);
     for _ in 0..400 {
         let (screen, video) = scaled_screen(&mut draw);
-        assert!(focused(&screen, video, false, Notification::Other), "{screen:?} {video:?}");
-        assert!(behind(&screen, &[app(10, 1, video)], &[false], &[]), "{screen:?} {video:?}");
+        assert!(looks_full_screen(&video, &screen.bounds, false, || false), "{screen:?} {video:?}");
+        assert!(full_screen_behind_focus(&screen, &[app(10, 1, video)], &[false], &[]), "{screen:?} {video:?}");
     }
 }
 
@@ -285,8 +272,8 @@ fn a_borderless_game_can_extend_a_few_points_past_the_monitor() {
         let b = screen.bounds;
         let margin = ((1 + draw.below(5)) as f64 * screen.scale).round() as i32;
         let game = rect(b.left - margin, b.top - margin, b.right + margin, b.bottom + margin);
-        assert!(focused(&screen, game, false, Notification::Other), "{screen:?} {game:?}");
-        assert!(behind(&screen, &[app(10, 1, game)], &[false], &[]), "{screen:?} {game:?}");
+        assert!(looks_full_screen(&game, &b, false, || false), "{screen:?} {game:?}");
+        assert!(full_screen_behind_focus(&screen, &[app(10, 1, game)], &[false], &[]), "{screen:?} {game:?}");
     }
 }
 
@@ -300,8 +287,8 @@ fn a_maximized_window_keeps_its_title_bar_with_a_visible_hidden_or_absent_taskba
         let check = |m: &Monitor, r: Rect, bars: &[Taskbar]| {
             let larger = rect(r.left - margin, r.top - margin, r.right + margin, r.bottom + margin);
             for w in [r, larger] {
-                assert!(!focused(m, w, true, Notification::Other), "{m:?} {w:?}");
-                assert!(!behind(m, &[app(10, 2, w)], &[true], bars), "{m:?} {w:?}");
+                assert!(!looks_full_screen(&w, &m.bounds, true, || false), "{m:?} {w:?}");
+                assert!(!full_screen_behind_focus(m, &[app(10, 2, w)], &[true], bars), "{m:?} {w:?}");
             }
         };
         check(&screen, rounded, &[]);
@@ -323,7 +310,7 @@ fn a_small_window_can_cover_a_video_but_half_a_screen_or_a_taskbar_in_front_cann
         let half = (b.right - b.left + 1) / 2;
         let mut cover = app(20, 4, Rect { right: b.left + half - 1, ..b });
         let full = |w: &AppWindow, bar: &Taskbar| {
-            behind(&screen, &[w.clone(), video.clone()], &[true, false], std::slice::from_ref(bar))
+            full_screen_behind_focus(&screen, &[w.clone(), video.clone()], &[true, false], std::slice::from_ref(bar))
         };
         assert!(full(&cover, &bar), "{screen:?} {cover:?}");
         cover.bounds.right += 1;

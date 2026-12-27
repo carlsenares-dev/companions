@@ -58,11 +58,7 @@ const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch((
 // (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
 // refused, which is no error: `overlay_index` in overlay/mod.rs.)
 const gone = `${config.label} is not an overlay`;
-const report = (error, message) => {
-  if (error === gone) return;
-  if (debug) debug({ kind: 'error', source: 'overlay', ...(message && { message }) });
-  else console.error(error);
-};
+const report = error => { if (error !== gone) { if (debug) debug({ kind: 'error', source: 'overlay' }); else console.error(error); } };
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 // For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
@@ -180,7 +176,7 @@ const motion = createMotion({
 });
 const level = timing ? timing.timed('pacing', motion) : motion;
 const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: motion.ceiling,
-  mode: config.power, cap: config.debug.fps || Infinity, onError: error => report(error, 'pacing-failed') });
+  mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
 // ... and the next frame comes at once for a canvas with other pixels (sharpen, above).
@@ -237,7 +233,7 @@ const made = bindMade(runtime, {
 });
 const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
 await made.ready;
-for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
+for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
 function reportMade(files) {
   if (!config.reportMade || !files.length) return;
   invoke('made_ready', { page: config.page, files: files.map(({ id, rev }) => ({ id, rev, ready: runtime.isReady(id) })) }).catch(report);
@@ -464,7 +460,7 @@ async function hostEvent(event) {
       await runtime.ready(about);
     } catch (e) {
       if (event.type === 'showMe') shown(event);
-      return report(e, 'load-failed');
+      throw e;
     }
   }
   switch (event.type) {

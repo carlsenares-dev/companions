@@ -29,7 +29,6 @@ fn spot(id: &str, on: On, x1: i32, y: i32, app: &str) -> Spot {
         room: Some(100),
         bar: None,
         line: None,
-        at_left: false,
         stand_only: true,
         by_hand: false,
         hold: Hold::No,

@@ -872,7 +872,6 @@ fn icon(x1: i32, x2: i32, y: i32) -> Spot {
         room: None,
         bar: None,
         line: None,
-        at_left: false,
         stand_only: false,
         by_hand: false,
         hold: crate::system::Hold::No,

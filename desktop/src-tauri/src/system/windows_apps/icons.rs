@@ -50,7 +50,6 @@ pub(super) fn spots_of(cells: &[(i32, Rect)], windows: &[AppWindow], always: boo
                 room: None,
                 bar: None,
                 line: None,
-                at_left: false,
                 stand_only: false,
                 by_hand: false,
                 hold: Hold::No,

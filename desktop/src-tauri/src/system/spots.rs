@@ -744,63 +744,51 @@ pub fn scrolled(old: &[Rect], new: &[Rect]) -> bool {
     same * 2 < new.len().min(old.len())
 }
 
-/// Whether (nearly) every line reaches the same two sides: a terminal reports its rows whole,
+/// Whether (nearly) every line reaches the same right side: a terminal reports its rows whole,
 /// spaces included, so where the text ends can't be told from rectangles.
 pub fn full_rows(lines: &[Rect], doc: &Rect) -> bool {
     if lines.len() < 3 {
         return false;
     }
-    let left = lines.iter().map(|l| l.left).min().unwrap_or(doc.left);
     let right = lines.iter().map(|l| l.right).max().unwrap_or(doc.right);
     let near = (doc.width() / 40).max(4);
-    if left > doc.left + near || right < doc.right - near {
-        return false;
-    }
-    lines.iter().filter(|l| l.left <= left + near && l.right >= right - near).count() * 5 >= lines.len() * 4
+    lines.iter().filter(|l| l.right >= right - near).count() * 5 >= lines.len() * 4
 }
 
-/// Seats beside the ends of lines, where a companion's body covers no other line and its
+/// Seats right after the end of lines, where a companion's body covers no other line and its
 /// head stays inside the document. `s`: desktop units per pixel of a companion at its default
 /// size (the size there follows the line's height). Ids: `d<doc>g<generation>l<line>`.
 pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generation: u32, app: (&str, &str)) -> Vec<Spot> {
     let unit = s / super::DEFAULT_SIZE;
     let mut out = Vec::new();
-    for (i, &q) in lines.iter().enumerate() {
+    for (i, q) in lines.iter().enumerate() {
         let h = q.height() as f64;
         let ls = (h / LINE_PER_SCALE).round().clamp(2.0, 8.0) * unit;
-        // The aligned end is nearer the document margin. Leave the seat at the other end.
-        let at_left = q.left - doc.left > doc.right - q.right;
-        let along = |r: Rect| {
-            if at_left { Rect::new(-r.right, r.top, -r.left, r.bottom) } else { r }
-        };
-        let clip = along(*doc);
-        let end = along(q).right + (3.0 * unit).round() as i32;
-        let x2 = (end + (SEAT * ls).floor() as i32).min(clip.right - 2);
+        let end = q.right + (3.0 * unit).round() as i32;
+        let x2 = (end as f64 + SEAT * ls).min(doc.right as f64 - 2.0) as i32;
         let y = (q.bottom as f64 - h * 0.24).round() as i32;
         if ((x2 - end) as f64) < MIN_SPAN * ls {
             continue;
         }
-        let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| along(*r)).collect();
-        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, &clip) else { continue };
+        let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| *r).collect();
+        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, doc) else { continue };
         if a > end + 1 {
-            continue; // something beside the line's end
+            continue; // something right after the line's end
         }
         let room = room.min(y - doc.top);
         if (room as f64) < MIN_BODY * ls {
             continue;
         }
-        let (x1, x2) = if at_left { (-b, -a) } else { (a, b) };
         out.push(Spot {
             id: format!("d{doc_index}g{generation}l{i}"),
             on: On::Desktop, // the finder sets what it is on
             kind: SpotKind::Line,
-            x1,
-            x2,
+            x1: a,
+            x2: b,
             y,
             room: Some(room),
             bar: None,
             line: Some(q.height()),
-            at_left,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -1774,7 +1762,6 @@ fn edge(id: String, x1: i32, x2: i32, y: i32, room: i32, stand_only: bool, weigh
         room: Some(room),
         bar: None,
         line: None,
-        at_left: false,
         stand_only,
         by_hand: false,
         hold: Hold::No,
@@ -1799,7 +1786,6 @@ mod tests {
             room: None,
             bar: None,
             line: None,
-            at_left: false,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -1944,9 +1930,6 @@ mod tests {
         // A terminal's rows are all as wide as the window.
         let rows: Vec<Rect> = (0..10).map(|k| Rect::new(10, k * 19, 790, k * 19 + 19)).collect();
         assert!(full_rows(&rows, &doc) && !full_rows(&typed, &doc));
-        let short_right: Vec<Rect> = rows.iter().map(|r| Rect::new(600, r.top, r.right, r.bottom)).collect();
-        let short_left: Vec<Rect> = short_right.iter().map(|r| Rect::new(800 - r.right, r.top, 800 - r.left, r.bottom)).collect();
-        assert!(!full_rows(&short_right, &doc) && !full_rows(&short_left, &doc));
     }
 
     #[test]
@@ -1964,25 +1947,6 @@ mod tests {
         let s = seats.iter().find(|s| s.id == "d0g3l1").unwrap();
         assert_eq!((s.kind, s.line, s.app.as_str()), (SpotKind::Line, Some(19), "n.exe"));
         assert!(s.room.unwrap() >= (MIN_BODY * 3.0) as i32);
-
-        let mirrored = lines.map(|r| Rect::new(800 - r.right, r.top, 800 - r.left, r.bottom));
-        assert!(!full_rows(&lines, &doc));
-        assert!(!full_rows(&mirrored, &doc));
-        let left = line_seats(&mirrored, &doc, 5.0, 0, 3, ("n.exe", "N"));
-        assert_eq!(left.len(), seats.len());
-        for (rtl, ltr) in left.iter().zip(&seats) {
-            assert_eq!((&rtl.id, rtl.x1, rtl.x2, rtl.y, rtl.room, rtl.at_left),
-                (&ltr.id, 800 - ltr.x2, 800 - ltr.x1, ltr.y, ltr.room, true));
-        }
-    }
-
-    #[test]
-    fn lines_with_different_alignment_can_have_seats_in_the_same_document() {
-        let doc = Rect::new(100, 100, 900, 600);
-        let lines = [Rect::new(120, 200, 400, 220), Rect::new(700, 260, 880, 280)];
-        let seats = line_seats(&lines, &doc, 5.0, 0, 0, ("app", "App"));
-        let places: Vec<_> = seats.iter().map(|s| (s.x1, s.x2, s.at_left)).collect();
-        assert_eq!(places, [(403, 547, false), (553, 697, true)]);
     }
 
     // ---------- boxes and edges inside a window ----------
