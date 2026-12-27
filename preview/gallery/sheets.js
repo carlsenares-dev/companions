@@ -2134,6 +2134,9 @@ const STRIPS = [
       if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
+  ...[2, 3].map(S => togetherStrip({ id: S === 2 ? 'overflow' : 'overflow-close', title: 'One bit too many',
+    pair: S === 2 ? ['bit', 'byte'] : ['byte', 'bit'], foe: 'ares', S, w: S === 2 ? 190 : 152, h: S === 2 ? 120 : 86, frames: 30,
+    about: 'Byte lights all eight cells. Bit jumps in at 255. The counter rolls over to zero and takes Ares with it.' })),
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares goes down on one knee and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
