@@ -61,7 +61,6 @@ import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
-import { withCompanion } from './drafts-with-companion.js';
 import { missingIn, withSkins } from './source.js';
 
 const WAIT = 800;                                              // ms: a change is sent this long after it at the latest
@@ -113,15 +112,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
 
   const store = follow(host.drafts, ({ id, rev, text }) => {
     const read = text === null ? {} : readDraft(text), isOther = text !== null && !read.problem && read.kind !== kind, had = files.has(id);
-    const w = work.get(id);
-    if (files.get(id)?.withCompanion && w && !w.unsent) {
-      // An open skin stays with its draft on the way out and back.
-      if (kind && text !== null && w.base?.text === text) w.base = { rev, text };
-      else if (!kind || text !== null) work.delete(id);
-    }
     left.delete(id);
     // (Its number isn't known here, so nothing can be saved in its place.)
-    if (isOther) { others.set(id, { id, rev, text, ...read }); files.delete(id); if (had) tell(id); return; }
+    if (isOther) { others.set(id, { id, rev, text }); files.delete(id); if (had) tell(id); return; }
     others.delete(id);
     files.set(id, { rev, text, ...read, locked: !!(read.locked || read.problem) });
     if (read.source && !work.has(id)) made.learn?.(id, read.source);
@@ -143,8 +136,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // keep it for an undo. The undo of a discard before it is over then, but not that of a deletion.
   const clear = (id, rev) => store.ask(host.drafts.remove(id, rev, true)).then(gone => { taken.delete(id); return gone; }, () => null);
 
-  const live = () => [...others.values(), ...[...files].filter(([, file]) => file.text !== null).map(([id, file]) => ({ id, ...file }))];
-  const group = !kind && host.drafts.deleted && made.isMade && withCompanion({ host, made, ask: store.ask, live });
   const ready = (async () => {
     await made.ready;
     try {
@@ -152,7 +143,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       for (const { id, problem } of found) if (id && problem !== 'damaged' && !files.has(id)) left.add(id);
       problems = found.filter(({ id }) => !left.has(id));
     } catch (error) { problems = [{ id: null, problem: 'unreadable', error }]; }
-    if (group && made.hasDrawings?.()) await group.recover();
     for (const id of files.keys()) if (there(id) && !isLocked(id) && saysNothingNew(id, there(id))) clear(id, there(id).rev);   // (when it can't be done, at the next start)
     for (const id of new Set([...left, ...problems.map(one => one.id)])) tell(id);   // (no change ever comes of these)
   })();
@@ -229,8 +219,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // Asks the host to keep this text: { rev } when it does, else { code, now }.
   async function put(id, text, on) {
     if (isTooLong(text)) return { code: 'too-big' };
-    const read = readDraft(text);
-    if (!read.source || read.locked || read.kind !== kind || read.withCompanion) return { code: 'not-saved' };
     try { return { rev: (await store.ask(host.drafts.save(id, text, on))).rev }; } catch (error) {
       if (!error?.code) console.error(error);
       return error?.now?.text === text ? { rev: error.now.rev } : { code: error?.code, now: error?.now };   // (it's there: only the answer was lost)
@@ -252,15 +240,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     return from ? { ...asNewIn(w, from, 'made.draft.backAsNew'), rev } : { id, became: 'kept', rev };
   }
 
-  // The next stroke can come before the companion is back. Bring back only the very draft it took along.
-  async function resume(w, rev) {
-    const list = await host.drafts.deleted?.(), gone = list?.all.find(one => one.id === w.id && one.rev === rev);
-    if (files.get(w.id)?.rev > rev) return true;               // (back already: try the save again)
-    if (!gone || !readDraft(gone.text).withCompanion || !isSameWork(gone.text, w.base.text)) return false;
-    const back = await store.ask(host.drafts.restore(w.id, rev, gone.which));
-    w.base = { rev: back.rev, text: back.text };
-    return true;
-  }
   async function save(w, { source, name }) {
     await ready;
     if (!w.base) begin(w);
@@ -273,9 +252,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (there(w.id)?.text === text && files.get(w.id).rev === w.base.rev) return kept(w, w.base.rev, text);
       const { rev, code, now } = await put(w.id, text, w.base.rev);
       if (rev) { w.tried.clear(); return kept(w, rev, text); }
-      if (kind && code === 'changed' && now?.text === null && w.base.text) {
-        try { if (await resume(w, now.rev)) continue; } catch (error) { return refused(w, error?.code); }
-      }
       // What is there now is what this drawing was painted on, or this page's own (an answer to it never came), or
       // there is nothing, and what went had nothing to lose: it goes on from there. Anything else is somebody's work.
       const own = now?.rev > w.base.rev && (now.text === w.base.text || w.tried.has(now.text) || isSameWork(now.text, w.base.text) || (now.text === null && saysNothingNew(w.id, readDraft(w.base.text))));
@@ -449,7 +425,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // (It can look like this all the same, when its old look couldn't be saved again: the next try goes on from there.)
     const its = used();
     if (isHere(draft)) w.was = its;
-    if (done.refused?.code === 'not-picked') return { id: draft, became: 'refused', refused: done.refused };
     if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', done.refused.code === 'too-big' ? 'made.draft.no.' : 'made.draft.use.') };
 
     await w.sending;
@@ -550,7 +525,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
 
   // Takes the draft away, with what this page holds of it. "discard" takes the one that is open here, or with none open the
   // one the list shows; "remove" takes any. Resolves to what went, for `taken`, or to the code for why not.
-  async function take(id, by, asked) {
+  async function take(id, by) {
     let w = work.get(id);
     const isOthers = () => !!there(id) && there(id).rev !== w.base?.rev;   // this page has only heard of it, not read it
     function no(why) {
@@ -560,26 +535,17 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     }
     if (w?.unsent && isOthers()) await send(w);                // (then its work goes on as new, as with any save)
     if (w) await pause(w);
-    if (asked && version(id) !== asked.draft) return no('changed');
     if (w && (w.id !== id || isOthers())) {
       no();
       if (by === 'discard' || work.has(id)) return 'changed';
       w = null;
     }
-    let file = there(id);
-    // A stop while bringing it back left the mark. A separate discard mustn't go with the companion.
-    if (file?.withCompanion) {
-      const text = writeDraft({ ...file, withCompanion: false }), { rev } = await put(id, text, file.rev);
-      if (!rev) return no('not-deleted');
-      if (w) w.base = { rev, text };
-      file = there(id);
-    }
+    const file = there(id);
     let gone = null;
     if (!file && !w?.unsent) return no('gone');
-    const its = w ?? begin(blank(id), file), state = its.state;
+    const its = w ?? begin(blank(id), file);
     if (file) {
-      try { gone = await store.ask(host.drafts.remove(id, by === 'discard' || asked ? file.rev : undefined)); } catch (error) {
-        if (asked && error?.code === 'changed') return no('changed');
+      try { gone = await store.ask(host.drafts.remove(id, by === 'discard' ? file.rev : undefined)); } catch (error) {
         // (Another program wrote over the file this page's drawing was in, so the host has it no more: it isn't kept.)
         if (by === 'remove' && error?.code === 'changed' && w?.base?.text && there(id) && mark(there(id).source) !== mark(w.state.source)) w.unsent = true;
         if (there(id)) return no(error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
@@ -588,7 +554,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // (From here to the answer nothing can fail: what this page holds is either in `work` or in that answer.)
     const on = file ? gone?.rev ?? files.get(id)?.rev ?? file.rev : undefined;
     if (file) its.base = { rev: on, text: file.text };
-    if (asked && its.state !== state) return no('changed');
     if (w) work.delete(id);
     for (const resolve of its.waiting.splice(0)) resolve({ id, became: 'discarded' });
     return { id, w: its, on, which: gone?.which, had: !!gone };
@@ -649,8 +614,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   });
   const undoDiscard = id => inTurn(id, async () => (taken.get(id)?.w ? bringBack(taken.get(id)) : refuse('gone')));
 
-  // A companion and its draft, for the menu's Delete and its undo (made.remove and made.restore). A lone draft goes first
-  // and comes first. With unfinished skins, too, drafts-with-companion.js brings them all back. A locked draft stays.
+  // A companion and its draft, for the menu's Delete and its undo (made.remove and made.restore). The draft goes first
+  // and comes first, so a stop in between leaves something that can be seen. A locked draft stays.
   // rev: the number of the companion's deletion, as remove gave it; without it, that of the last one here.
   // In an answer of these and of restoreDeleted there can be
   //   draft { code, text }: why the draft couldn't come back, when the companion is there. restore tries it again
@@ -681,66 +646,29 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       }
     } finally { for (const w of works) returning.delete(w); }
     const answer = await back(), [first, ...others] = asNew;
-    if (group && answer.id) why = await group.recover(id) ?? why;
     return { ...answer, ...(why && answer.id && { draft: why }), ...(first && { beside: others.length ? { ...first, text: t('made.draft.backBesideAll', { names: asNew.map(({ id: at }) => nameOf(at)).join(', ') }), others: others.map(({ id: at, from }) => ({ id: at, from })) } : first }) };
   }
   const nameOf = id => all({ every: true }).find(one => one.id === id)?.name ?? made.unnamed?.() ?? t('made.myDrawing');
 
-  // A step still waiting to be written counts as another version too.
-  const version = id => work.get(id)?.unsent ? work.get(id).state : files.get(id)?.rev ?? 0;
-  if (!kind) made.watchDrafts?.(version);
-
-  // Keep the last stroke before taking the files. A refused save leaves the whole group here.
-  const pending = id => [...work.values()].filter(w => w.unsent && (kind ? w.state.source.for === id : w.id === id));
-  async function removeTogether(id, on) {
-    const children = () => [...others.values()].filter(file => file.source?.for === id);
-    const managers = [...kinds.values()];
-    const waiting = () => managers.some(one => one.pendingFor(id));
-    if (!children().length && !waiting()) return null;
-    const rev = made.get(id)?.rev;
-    if (!rev) return refuse('gone');
-    await Promise.all([...pending(id).map(send), ...managers.map(one => one.sendFor(id))]);
-    if (pending(id).length || waiting()) return refuse('not-deleted');
-    const drawing = there(id), together = children();
-    if (on && typeof on.draft === 'number' && version(id) !== on.draft) return refuse('changed');
-    if (drawing && !drawing.locked) together.push({ id, ...drawing });
-    if (together.some(file => file.locked)) return refuse('locked');
-    const answer = await group.remove(id, together, async () => {
-      await host.drafts.list();
-      if (children().length || waiting() || pending(id).length || (there(id) && !isLocked(id))) return refuse('changed');
-      return made.remove(id, { rev: on?.rev ?? rev, draft: version(id), together: true });
-    });
-    if (answer.id) remember(id, answer.rev, []);
-    return answer;
-  }
-
   // All drafts of that owner go: a skin can have several, since each window can have begun one. The one that was asked for goes last
   // and comes back first. So it stays with the owner, also by a row of the list, where the newest is the one that went with it.
-  const remove = (id, on) => inTurn(id, async () => {
-    if (on || group) {
-      await host.drafts.list();                              // (another tab may have begun one)
-      if (on && (made.get(id)?.rev !== on.rev || version(id) !== on.draft)) return refuse('changed');
-      const answer = group && await removeTogether(id, on);
-      if (answer) return answer;
-    }
+  const remove = id => inTurn(id, async () => {
     const owner = ownerOf(id), asked = new Set(), gone = [];
     const next = () => [...work.keys(), ...files.keys()].find(one => one !== id && !asked.has(one) && isKept(one) && ownerOf(one) === owner) ?? (asked.has(id) ? null : id);
     let why = null;
     for (let at; !why && (at = next());) {
       asked.add(at);
-      const away = () => (isLocked(at) ? 'gone' : take(at, 'remove', on));
+      const away = () => (isLocked(at) ? 'gone' : take(at, 'remove'));
       let one = await away();
       // (The host has just found another one there. That one goes too, and what this page still had goes on beside it.)
-      if (one === 'changed' && !on) one = await away();
+      if (one === 'changed') one = await away();
       if (typeof one !== 'string') gone.unshift(one); else if (one !== 'gone') why = one;
     }
     // What should be back since an earlier try and isn't goes with this deletion. (Of these drafts themselves the host may have
     // had none to delete now, but then: that is what they're painted on.)
     const late = (wentWith(owner, undefined) ?? []).filter(it => it.w), again = one => late.find(it => it.w === one.w);
     const mine = gone.map(one => { const it = again(one); return it && it.on === one.w.base?.rev ? it : one; });
-    const went = [...mine, ...late.filter(it => !gone.some(one => one.w === it.w))];
-    const answer = why ? refuse(why === 'changed' && on ? 'changed' : 'not-deleted')
-      : await made.remove(id, on && { rev: on.rev, draft: gone.length ? gone[0].on ?? files.get(id)?.rev ?? 0 : on.draft });
+    const went = [...mine, ...late.filter(it => !gone.some(one => one.w === it.w))], answer = why ? refuse('not-deleted') : await made.remove(id);
     if (answer.id) {
       remember(owner, answer.rev, went);
       taken.delete(`${owner} undefined`);
@@ -765,7 +693,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // its own: rev and design null, and source for its picture. A list that can't be read leaves the other one as it is.
   // A row that isn't a companion's or a drawing's says so: kind ("companion-skin", …) and `for`; its draft has an
   // id, too, its own. (Of the unfinished ones of a kind only when this page keeps those: forKind.)
-  function addDeleted(rows, { id, rev, which, text, at: when }, file, grouped) {
+  function addDeleted(rows, { id, rev, which, text, at: when }, file) {
     if (!isMadeId(id) || file.problem || file.locked || there(id) || isLocked(id) || work.get(id)?.unsent) return;
     const read = made.asNow?.(id, file) ?? file, { source } = read, whose = kind && { kind: format, for: source.for, id: source.id }, at = Number.isFinite(when) ? when : null;
     if (!work.has(id)) made.learn?.(id, source);
@@ -773,7 +701,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // known of a deletion here. Of any other it's the newest that went at about the same time: the hosts give that first. The
     // number 0 is any deletion before the start.)
     function isIts(one) {
-      if (grouped?.has(one.id)) return false;
       const went = one.rev === 0 ? null : wentWith(ownerOf(standIn(one)), one.rev);
       return went ? went.some(it => it.had && it.id === id && it.on === rev && it.which === which) : Math.abs(one.at - at) <= TOGETHER;
     }
@@ -798,16 +725,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const [ones, drafts] = await Promise.all([listed(() => made.deleted?.(), 'companions'), listed(() => host.drafts.deleted?.(), 'drafts')]);
     if (!ones && !drafts) return null;
     const rows = (ones?.rows ?? []).filter(isMissing).map(row => ({ ...row, draft: null }));
-    const grouped = new Set(), separate = [];
-    for (const one of drafts?.all ?? []) {
-      const read = readDraft(one?.text);
-      if (read.problem) continue;
-      const owner = read.kind ? read.source?.for : one.id;
-      if (read.withCompanion && !made.isMade(owner)) grouped.add(owner);
-      else separate.push([one, read]);
-    }
-    for (const [one, read] of separate) try {
-      if (read.kind === kind) addDeleted(rows, one, read, grouped); else kinds.get(read.kind)?.addDeleted(rows, one, read);
+    for (const one of drafts?.all ?? []) try {
+      const read = readDraft(one.text);
+      if (read.kind === kind) addDeleted(rows, one, read); else kinds.get(read.kind)?.addDeleted(rows, one, read);
     } catch (error) { console.error(error); }
     return { rows: rows.sort((a, b) => b.at - a.at), more: !!(ones?.more || drafts?.more), days: ones?.days ?? null };
   }
@@ -875,7 +795,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
 
   return {
     ready, open, keep, undone, use, discard, undoDiscard, remove, restore, deleted, restoreDeleted, all, unfinished, unsent, forKind, addDeleted, holding, changeSkins,
-    isKept, pendingFor: id => pending(id).length > 0, sendFor: id => Promise.all(pending(id).map(send)),
+    isKept,
     isHere: id => !!there(id) || work.has(id),                 // the same, or this page has it open
     wasHere: id => files.has(id) || work.has(id),              // the same, or there was
     isEarlier: id => !!work.get(id)?.isEarlier,                // whether this page has it open, and it was there before that

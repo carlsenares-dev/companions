@@ -80,8 +80,8 @@ try {
   for (const line of about) console.log(line);
   ({ broke } = await tryPresses({ helpers, screen, only, tries, limit: LAST - (Date.now() - STARTED), clock: { now: Date.now, sleep }, tell: text => console.log(text),
     larger: system === 'Windows' && lentOut() ? larger : null,
-    startApp: () => startApp({ program: run.program, folder, flags: 'log,awake,freeze', env: { COMPANIONS_DEBUG_COMPANIONS: 'bit', COMPANIONS_DEBUG_APPS: '0' },
-      settings: { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'snow', 'companion.bit': JSON.stringify({ activity: 'still' }) } }) }));
+    startApp: () => startApp({ program: run.program, folder, env: { COMPANIONS_DEBUG_COMPANIONS: 'bit', COMPANIONS_DEBUG_APPS: '0' },
+      settings: { 'desktop.hinted': '1', 'desktop.axOffered': 'again', 'desktop.alive': 'false', language: 'en', weather: 'snow', 'companion.bit': JSON.stringify({ activity: 'still' }) } }) }));
 } catch (e) { broke = e.stack || String(e); } finally { for (const helper of Object.values(helpers)) await helper.quit().catch(() => {}); }
 clearTimeout(watch);
 finish(broke);

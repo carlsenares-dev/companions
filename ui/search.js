@@ -1,24 +1,6 @@
 // The list's search. Many companions have invented names, so a person may only know what one is:
-// what it is, its group, its description and the names of its own skins are searched too, in the menu's language and in English.
-import { about, companionName, groupInEnglish, groupName, groupOf, kindName, ownSkinNames } from './content.js';
-import { t } from './strings.js';
-
-// Only a change of what was typed starts the wait. Read the latest count when it ends.
-export function afterTyping(say, last = '') {
-  let timer = 0, words;
-  const end = () => clearTimeout(timer);
-  return {
-    show(query, read) {
-      words = read;
-      if (query === last) return;
-      last = query;
-      end();
-      timer = setTimeout(() => { const text = words(); if (text) say(text); }, 600);
-    },
-    end,
-  };
-}
-export const foundWords = (n, none = t('add.none')) => n ? t('editor.ours.found', { n }) : none;
+// what it is, its group and its description are searched too, in the menu's language and in English.
+import { about, companionName, groupInEnglish, groupName, groupOf, kindName } from './content.js';
 
 const plain = text => text.replace(/\u00AD/g, '').toLowerCase();   // (names have soft hyphens)
 const LETTER = /[\p{L}\p{N}]/u, UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -32,8 +14,6 @@ function hasWord(text, start) {
   return false;
 }
 
-export { hasWord, plain, UNSPACED };
-
 // Whether a name has a query in it.
 export const isIn = (name, query) => plain(name).includes(plain(query.trim()));
 
@@ -46,9 +26,9 @@ export function search(companions, query) {
   const starts = q.split(/\s+/), inAbout = q.length > 1 || UNSPACED.test(q);
   for (const me of companions) {
     const { design } = me, group = groupOf(design);
-    const names = [companionName(design), design.name], kinds = [kindName(design), design.kind ?? ''], groups = [groupName(group), groupInEnglish(group)], abouts = [about(design), design.about ?? ''], skins = ownSkinNames(design);
+    const names = [companionName(design), design.name], kinds = [kindName(design), design.kind ?? ''], groups = [groupName(group), groupInEnglish(group)], abouts = [about(design), design.about ?? ''];
     if ([...names, design.id].some(name => plain(name).includes(q)) || [...kinds, ...groups].some(what => hasWord(plain(what), q))) named.push(me);
-    else if (inAbout && names.some((name, i) => { const all = plain([name, kinds[i], groups[i], abouts[i], ...skins.map(names => names[i])].join(' ')); return starts.every(start => hasWord(all, start)); })) described.push(me);
+    else if (inAbout && names.some((name, i) => { const all = plain([name, kinds[i], groups[i], abouts[i]].join(' ')); return starts.every(start => hasWord(all, start)); })) described.push(me);
   }
   return { named, described };
 }

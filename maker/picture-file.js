@@ -5,6 +5,7 @@
 //
 // What kind of picture it is and how large is read from its bytes here, before anything decodes it: a small file can
 // say it's 60,000 pixels wide, and a decoder makes room for all of them. Then the browser decodes it. Nothing leaves the page.
+// (A player skin is a PNG with the size of one, isSkinSize in skin/file.js: who opens a file asks that first, with checkPicture.)
 
 const MB = 1024 * 1024;
 export const LIMITS = { bytes: 20 * MB, pixels: 24e6, side: 10000, wait: 10000 };   // 24 million pixels are 96 MB decoded; wait in milliseconds
