@@ -548,7 +548,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       try { gone = await store.ask(host.drafts.remove(id, by === 'discard' ? file.rev : undefined)); } catch (error) {
         // (Another program wrote over the file this page's drawing was in, so the host has it no more: it isn't kept.)
         if (by === 'remove' && error?.code === 'changed' && w?.base?.text && there(id) && mark(there(id).source) !== mark(w.state.source)) w.unsent = true;
-        if (there(id)) return no(error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
+        if (there(id)) return no(error?.noRoom ? 'no-room' : error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
       }
     }
     // (From here to the answer nothing can fail: what this page holds is either in `work` or in that answer.)
@@ -605,8 +605,42 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     return send(w);
   }
 
+  // No room for Undo in the browser. Ask about just what is here now, after putting back any drafts.
+  function offer(id, withOwner) {
+    const failed = refuse('not-deleted'), owner = ownerOf(id), kept = withOwner ? made.forDeletion?.(id) : null;
+    if (!host.removeForGood || (withOwner && !kept)) return failed;
+    const ids = () => withOwner ? [...new Set([...files.keys(), ...work.keys()])].filter(at => isKept(at) && !isLocked(at) && ownerOf(at) === owner) : [id];
+    const drafts = ids().map(at => ({ id: at, rev: there(at)?.rev, w: work.get(at), state: work.get(at)?.state }));
+    const saved = drafts.filter(one => one.rev !== undefined).map(({ id, rev }) => ({ id, rev }));
+    const unchanged = () => ownerOf(id) === owner && ids().length === drafts.length && drafts.every(({ id: at, rev, w, state }) =>
+      ownerOf(at) === owner && there(at)?.rev === rev && work.get(at) === w && w?.state === state && !w?.sending);
+    const forGood = () => inTurn(id, async () => {
+      if (!unchanged()) return refuse('changed');
+      for (const { w } of drafts) if (w) pause(w);
+      let gone = false;
+      try {
+        await host.removeForGood(saved, kept?.id ? kept : null, unchanged);
+        gone = true;
+        await kept?.without?.();                              // a skin in a drawing
+        await kept?.settled?.();
+        const answer = { id, permanent: true };
+        return made.named?.(answer) ?? answer;
+      } catch (error) {
+        return error?.code === 'changed' ? refuse('changed') : failed;
+      } finally {
+        for (const { id: at, w, state } of drafts) {
+          if (!w) continue;
+          if (!gone || w.state !== state) { goOn(w); continue; }
+          work.delete(at);
+          for (const resolve of w.waiting.splice(0)) resolve({ id: at, became: 'discarded' });
+        }
+      }
+    });
+    return { ...failed, forGood };
+  }
   const discard = id => inTurn(id, async () => {
     const one = isLocked(id) ? 'locked' : await take(id, 'discard');
+    if (one === 'no-room') return offer(id, false);
     // (What the host says about it is about deleting. The words for a save would be wrong here.)
     if (typeof one === 'string') return refuse(['locked', 'gone', 'changed'].includes(one) ? one : 'not-deleted');
     taken.set(id, one);
@@ -676,7 +710,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     }
     let no = null;
     for (const one of mine) no = (await bringBack(one, undefined, id)).refused ?? no;
-    if (!no) return answer;
+    if (!no) return why === 'no-room' || answer.noRoom ? offer(id, true) : answer;
     remember(owner, undefined, went.filter(({ w }) => w));
     return { ...answer, draft: no };
   });
@@ -787,7 +821,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   function forKind(its, kept) {
     if (kinds.has(its)) throw new Error(`The drafts of this kind are kept already: ${its}.`);
     const list = async () => ({ ...await store.ready, files: [...others.values()], problems: [] });
-    const one = createDrafts({ host: { drafts: { ...host.drafts, list } }, made: kept, wait, again, kind: its });
+    const one = createDrafts({ host: { removeForGood: host.removeForGood, drafts: { ...host.drafts, list } }, made: kept, wait, again, kind: its });
     kinds.set(its, one);
     if (stopped) one.stop();
     return one;

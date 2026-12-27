@@ -18,13 +18,13 @@
 // would take away: it isn't deleted ("newer"), as in the app.
 //
 // What was deleted stays in its entry, for an undo and the list: "-8 1700000000000 { ... }", the number of the deletion, when
-// that was and the text. So a delete and an undo are one write each, and neither needs room of its own. The newest ones
+// that was and the text. A delete needs room for the time, an undo gives it back. The newest ones
 // of each kind keep their text (MOST_LISTED), as long as there is room: a save that finds none takes the texts of those
 // that were deleted longest ago. (Of both kinds, so both have one lock.)
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
-import { LIMITS, bytesIn, isMadeId, MAX_FILE, MOST_MADE, readDraft, readKept } from '../engine/made-file.js';
+import { LIMITS, bytesIn, isMadeId, MAX_FILE, MOST_MADE, readDraft, readKept, readTaken } from '../engine/made-file.js';
 
 const MOST_LISTED = { count: 50, bytes: 4 * 1024 * 1024 };     // of the deleted ones in one answer
 const KEYS = { made: 'made.', drafts: 'draft.' };
@@ -42,20 +42,25 @@ function read(entry) {
   return { rev: Number(rev), text, was: gone ? { text: before, at: Number(at) } : null };
 }
 
+// A skin's or animation's draft has an id of its own.
+const ownerOf = (id, text) => readDraft(text).source?.id ?? id;
 // The keys of what was deleted and still has its text, of these kinds, the longest ago first.
-function goneIn(storage, kinds = Object.values(KEYS)) {
+function goneIn(storage, kinds = Object.values(KEYS), spare = null) {
   const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(key => kinds.some(kind => key?.startsWith(kind) && isMadeId(key.slice(kind.length))));
-  return keys.map(key => [key, read(storage.getItem(key) ?? '')]).filter(([, { was }]) => was).sort(([, a], [, b]) => a.was.at - b.was.at || a.rev - b.rev).map(([key]) => key);
+  return keys.map(key => [key, read(storage.getItem(key) ?? '')]).filter(([, { was }]) => was)
+    .sort(([, a], [, b]) => a.was.at - b.was.at || a.rev - b.rev)
+    .filter(([key, { was }]) => !spare || !key.startsWith(KEYS.drafts) || ownerOf(key.slice(KEYS.drafts.length), was.text) !== spare).map(([key]) => key);
 }
 const withoutText = (storage, key) => storage.setItem(key, write({ ...read(storage.getItem(key)), was: null }));
+const quota = error => /quota/i.test(error?.name);
 // Writes an entry, where the storage is full in the place of what was deleted longest ago. When that isn't enough either,
-// that stays.
-function put(storage, key, entry) {
+// that stays. A companion's deletion must leave room for the draft that went with it.
+function put(storage, key, entry, spare) {
   const out = [];
   for (;;) {
     try { return storage.setItem(key, entry); } catch (error) {
       try {
-        const oldest = /quota/i.test(error?.name) ? goneIn(storage).find(one => one !== key) : undefined, was = oldest && storage.getItem(oldest);
+        const oldest = quota(error) ? goneIn(storage, undefined, spare()).find(one => one !== key) : undefined, was = oldest && storage.getItem(oldest);
         if (!oldest) throw error;
         withoutText(storage, oldest);
         out.push([oldest, was]);
@@ -73,11 +78,23 @@ const inDraft = text => { const { problem, locked } = readDraft(text); return pr
 const inKept = text => { const { problem = null } = readKept(text); return problem === 'refused' ? null : problem; };
 
 export function createKept({ setOnScreen, storage = null, page = null, locks = null }) {
+  const made = createStore({ key: KEYS.made, storage, page, locks, limits: LIMITS });
+  const drafts = createStore({ key: KEYS.drafts, storage, page, locks, wrongIn: inDraft, anyChange: true,
+    limits: { file: MAX_FILE, count: MOST_MADE, together: Infinity } });
+  // Only after a second press. Check all the numbers under one lock before taking anything away.
+  // If the page ends between writes, the companion is still there.
+  const removeForGood = (files, owner, unchanged = () => true) => made.inTurn(() => {
+    drafts.catchUp();
+    if (owner) made.checkRemoval(owner.id, owner.rev);
+    for (const { id, rev } of files) drafts.checkRemoval(id, rev);
+    if (!unchanged()) throw Object.assign(new Error('The drafts have changed.'), { code: 'changed' });
+    for (const { id } of files) drafts.erase(id);
+    if (owner) made.erase(owner.id);
+  });
   return {
-    ...createStore({ key: KEYS.made, storage, page, locks, limits: LIMITS }),
+    ...made.store, removeForGood,
     setOnScreen: async (id, on) => { await setOnScreen(id, on); },
-    drafts: createStore({ key: KEYS.drafts, storage, page, locks, wrongIn: inDraft, anyChange: true,
-      limits: { file: MAX_FILE, count: MOST_MADE, together: Infinity } }),
+    drafts: drafts.store,
   };
 }
 
@@ -101,12 +118,17 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     for (const fn of [...listeners]) fn(now(id));
     return now(id);
   }
-  // was: { text, at } of one that is deleted. Without room for that it's only here until the page is loaded again.
+  // was: { text, at } of one that is deleted.
   function keep(id, text, was = null) {
     const file = { rev: last + 1, text, was };
+    function spare() {
+      if (wrongIn) return was && ownerOf(id, was.text);
+      return readTaken(was?.text ?? text)?.skin.id ?? (was && id);
+    }
     if (storage) try {
-      try { put(storage, KEY + id, write(file)); } catch (error) { if (!was) throw error; storage.setItem(KEY + id, write({ ...file, was: null })); }
-    } catch (error) { throw no('write-failed', String(error), id); }   // (it's full)
+      if (text === null && !was) storage.setItem(KEY + id, write(file));
+      else put(storage, KEY + id, write(file), spare);
+    } catch (error) { throw Object.assign(no('write-failed', String(error), id), { noRoom: quota(error) }); }
     last = file.rev;                                           // (only now: a number that was never kept isn't one)
     unwritten.delete(id);
     return tell(id, file);
@@ -179,7 +201,15 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       if (storageArea === storage && (key === null || idIn(key))) inTurn(() => {}).catch(error => console.error(error));
     });
   }
-  return {
+  function checkRemoval(id, on) {
+    mayChange(id);
+    buildsOn(id, on);
+    const { text } = now(id);
+    if (text === null) throw no('not-found', `There is no ${id}.`, id);
+    if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
+    return text;
+  }
+  const store = {
     list: () => inTurn(() => ({ rev: last, files: there(), ...(wrongIn && { problems: [...damaged].map(([file, id]) => ({ id, problem: 'damaged', file })) }) })),
     save: (id, text, on) => inTurn(() => {
       if (bytesIn(text) > limits.file) throw no('too-big', `It is longer than ${limits.file} bytes.`);
@@ -192,11 +222,7 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     }),
     // used: what is in it was kept elsewhere, so its text goes.
     remove: (id, on, used = false) => inTurn(() => {
-      mayChange(id);
-      buildsOnAny(id, on);
-      const { text } = now(id);
-      if (text === null) throw no('not-found', `There is no ${id}.`, id);
-      if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
+      const text = checkRemoval(id, anyChange && on === undefined ? now(id).rev : on);
       const gone = keep(id, null, used ? null : { text, at: Date.now() });
       if (storage) for (const key of goneIn(storage, [KEY]).slice(0, -MOST_LISTED.count)) withoutText(storage, key);
       return gone;
@@ -221,4 +247,5 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     }),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
+  return { store, inTurn, catchUp, checkRemoval, erase: id => keep(id, null) };
 }

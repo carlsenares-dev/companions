@@ -69,17 +69,20 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // Everyone goes for a while, or comes back.
     hide: () => turn(t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
     // A switch in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when it's gone.
-    setRow: (now, on) => turn(now().label, () => now()?.on, to => now().set(to), on),
+    setRow(now, on) {
+      const { label, temporary } = now();
+      return turn(label, () => now()?.on, to => now().set(to), on, temporary);
+    },
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
   };
   // Something at the host that is on or off. It can take its time, so there is an Undo once it's really so.
-  async function turn(name, now, set, on) {
+  async function turn(name, now, set, on, temporary = false) {
     const was = now(), to = async next => { await set(next); return now() === next; };
     let isDone = false;
     try { isDone = await to(on); } catch (error) { console.error(error); }
-    if (isDone) does.did({ name, back: () => to(was), again: () => to(on), untouched: isBack => now() === (isBack ? was : on) });
+    if (isDone) does.did({ name, temporary, back: () => to(was), again: () => to(on), untouched: isBack => now() === (isBack ? was : on) });
     else say(t('made.no.failed'));
     redraw();
   }

@@ -8,6 +8,7 @@ import { h, noteOf } from './dom.js';
 import { answerRow, makePage, problemRows, question } from './made-page.js';
 import { cardFacts, madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
+import { askForGood } from './for-good.js';
 
 const MOST_FILES = 10;                       // at once
 const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
@@ -183,7 +184,7 @@ export function createMadeMenu(ctx) {
     if (how !== 'replace') return takeIn(answer, { how });
     const { id, was: { name } } = answer, row = await takeIn(answer, { how: 'both', like: id });
     if (row.refused) return row;
-    const { rev, refused } = await takeAway(id, name);
+    const { rev, refused } = await takeAway(id, name, { replacing: true });
     return refused?.code === 'gone' ? row : { ...row, replaced: { id, rev, name, stays: refused?.text } };   // (gone: somebody else was faster)
   });
   function dismiss(answer) {
@@ -335,25 +336,28 @@ export function createMadeMenu(ctx) {
     } });
   // Deleted at once, with an Undo where it stood in the list. Each has its own, whatever becomes of the others.
   const removing = new Set();                // ids: being deleted here
-  async function takeAway(id, name, isHere = false) {
+  async function takeAway(id, name, { isHere = false, replacing = false }) {
     const wasOn = isOn(id);
     removing.add(id);
-    const answer = await made.remove(id);
+    // Replacing one with a file never deletes it for good.
+    const request = made.remove(id), answer = await (replacing ? request : askForGood(request, name));
     removing.delete(id);
+    if (answer.cancelled) return answer;
     if (!answer.refused) {
-      offerBack({ id, rev: answer.rev, name, wasOn, isHere, failed: null });
+      offerBack({ id, rev: answer.rev, name, wasOn, isHere, failed: null, over: answer.permanent });
       bin.load();
     } else if (answer.draft) tellDraft(id, answer);
     return answer;
   }
   // isHere: it's deleted on "Make your own", and its Undo stands there.
   const remove = during(async (id, byKey, isHere = false) => {
-    const name = nameOf(id), isStill = ctx.held?.(), answer = await takeAway(id, name, isHere), isMoved = isStill?.() === false;
+    const name = nameOf(id), isStill = ctx.held?.(), answer = await takeAway(id, name, { isHere }), isMoved = isStill?.() === false;
+    if (answer.cancelled) return;
     if (answer.refused) { if (isHere) tellOf(id, answer.refused.text); else changed(id, answer); return; }
     // (What fails is said in its row. There is no Redo of this: menu/history.js.)
-    ctx.did?.({ name: t('frame.delete', { name }), back: () => bringBack(id), untouched: () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over });
+    if (!answer.permanent) ctx.did?.({ name: t('frame.delete', { name }), back: () => bringBack(id), untouched: () => !all[id] && state.deleted.has(id) && !state.deleted.get(id).over });
     ctx.leavePage(id);                       // (to the row with Undo)
-    if (byKey && !isMoved) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
+    if (byKey && !isMoved && !answer.permanent) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
   });
   function offerBack(gone) {
     const { id, name, failed, over } = gone;

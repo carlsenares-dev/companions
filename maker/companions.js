@@ -409,6 +409,7 @@ export function createMade({ runtime, host }) {
       const wasOn = belongsOnScreen(id), { text } = files.now(id);
       let rev;
       try { rev = await files.remove(id); } catch (error) {
+        if (error?.noRoom) return { ...refuse('not-deleted'), noRoom: true };
         console.error(error);
         if (files.kept(id)) return refuse('not-deleted');
         if (files.now(id).text !== null) return refuse('gone');
@@ -495,6 +496,7 @@ export function createMade({ runtime, host }) {
   return {
     ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
     addDrawn, changeDrawn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile,
+    forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here
     problems: files.problems,
