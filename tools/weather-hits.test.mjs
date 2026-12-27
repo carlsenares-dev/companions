@@ -179,17 +179,21 @@ test('next to one end, hit towards the other: it stays up', async () => {
   await ends(me);
   assert.equal(me.anchor.ledge.id, 'shelf');
 });
-test('where the floor or the screen ends nobody falls off', async () => {
+for (const dir of [1, -1]) test(`where the floor or the screen ends nobody falls off (${dir > 0 ? 'right' : 'left'})`, async () => {
   const wide = { ...SHELF, x1: 0, x2: 1200 };
   await screen({ surfaces: [wide] });
   const me = w.me('bit');
   for (const on of ['floor', 'shelf']) {
-    w.place('bit', on, 1160);
+    const x = dir > 0 ? 1160 : 40;
+    w.place('bit', on, x);
     await live.step(200);                                  // (so long that it can be hit again)
-    w.throwAt('bit', BIG);
+    assert.equal(w.throwAt('bit', BIG, { dir }), 'stop');
     const { fell } = await watch(me, 60);
     assert.equal(fell, false, on);
+    assert.equal(me.x, x, on);
     await ends(me); asEver(me);
+    await live.step(24);                                  // another visibility check
+    assert.equal(me.anchor?.ledge.id, on);
   }
 });
 test('a host can make the floor narrower than the screen: nobody falls off that either', async () => {

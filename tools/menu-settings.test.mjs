@@ -9,11 +9,29 @@ const { createPlace } = await import('../ui/menu/place.js'), { createHistory } =
 const { settings } = await import('../ui/menu/pages/settings.js'), { clicks, clicksSay } = await import('../ui/menu/pages/clicks.js'), { hostRows, versionRow } = await import('../ui/menu/host-rows.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { LANGUAGES, setLanguage } = await import('../engine/i18n.js');
 const { LOOK, readLook } = await import('../ui/theme.js'), { SOURCE_URL } = await import('../ui/source-code.js'), { STRINGS } = await import('../ui/strings.js');
+const { loadSettings } = await import('../runtime/storage.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const IDS = read('companions/index.json'), DESIGNS = Object.fromEntries(IDS.map(id => [id, read(`companions/${id}/design.json`)])), MINE = 'my-000000000001';
 const person = design => { const me = makeCompanion(design, 4); applySettings(me, {}); return me; };
 const EVERYBODY = Object.fromEntries(IDS.map(id => [id, person(DESIGNS[id])])), some = (...ids) => Object.fromEntries(ids.map(id => [id, EVERYBODY[id]]));
+
+test('malformed preferences fall back independently of valid choices', () => {
+  const bad = { toString: false };
+  for (const [preferences, expected] of [
+    [{ size: bad, activity: 'calm', parachute: { pattern: 'dots' } }, [0, 'calm', 'dots']],
+    [{ size: '1', activity: bad, parachute: { pattern: 'dots' } }, [1, null, 'dots']],
+    [{ size: -1, activity: 'calm', parachute: { pattern: bad } }, [-1, 'calm', 'plain']],
+    [{ size: [1], activity: ['calm'], parachute: { pattern: 'constructor' } }, [0, null, 'plain']],
+  ]) {
+    const saved = new Map([['companion.bit', JSON.stringify(preferences)], ['companion.clawd', '{"size":2}']]);
+    const bit = person(DESIGNS.bit), clawd = person(DESIGNS.clawd);
+    applySettings(bit, loadSettings(saved, 'bit'));
+    applySettings(clawd, loadSettings(saved, 'clawd'));
+    assert.deepEqual([bit.size, bit.activity, bit.parachute.pattern], expected);
+    assert.equal(clawd.size, 2);
+  }
+});
 const later = () => { let settle; const promise = new Promise((done, fail) => { settle = { done, fail }; }); return { promise, ...settle }; }, settled = () => new Promise(done => setImmediate(done));
 
 // Who opens the menu, as a host keeps it: one rule, and those that are set otherwise. writes: how much was asked of it.

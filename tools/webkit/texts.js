@@ -23,6 +23,15 @@ export async function until(done, what, most = 8000) {
   for (const start = performance.now(); performance.now() - start < most; await wait(10)) if (done()) { await frames(); return; }
   throw new Error(`${what} didn't happen`);
 }
+// What the app refuses because the check asked for it stands in the page's log exactly once, by its code (settings.js: app.fail). Called
+// before; what it gives is called once that is there, and takes it out: every other error counts at the end.
+export function expectRefusal(code) {
+  const { errors } = window.app, at = errors.length;
+  return () => {
+    if (errors[at] !== code) throw new Error(`expected ${code}, got ${errors[at]}`);
+    errors.splice(at, 1);
+  };
+}
 
 // ---------- the languages' texts ----------
 export const plain = text => text.replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim();   // (names have soft hyphens)

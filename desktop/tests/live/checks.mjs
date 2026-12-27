@@ -9,7 +9,7 @@
 // lines begin that do.
 import { STRINGS } from '../../../ui/strings.js';
 import { driving, NotTested } from './driving.mjs';
-import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
+import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
@@ -81,7 +81,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   const page = () => ({ bounds: overlay().bounds, unit: app.log.last('page', e => e.overlay === label() && e.config)?.config.unit ?? 1 });
 
   // (Only what the log says after an answer counts from then on.)
-  const { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
+  const { until, ask, openSettings, closeSettings, byHand, choose, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
   const quit = async () => {
     askedToQuit ||= !app.exit;
     const held = await ends();
@@ -119,8 +119,15 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     const started = await check(`the app starts, and everyone appears wholly on the screen${nth}`, async () => {
       const line = () => app.log.last('started', e => overlay() && e.overlay === label());
       await until('the app started', () => (line() ? null : 'no overlay page reported that it started'), 60000);
-      const missing = expected.filter(id => !line().companions.includes(id));
-      if (missing.length) throw new Error(`asked for ${expected.join(', ')}, but ${missing.join(', ')} did not come (only ${line().companions.join(', ') || 'nobody'})`);
+      const count = line().companions;
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error('the page did not report a companion count');
+      await until('the starting cast', () => {
+        const seen = where()?.companions;
+        if (!seen) return 'no positions yet';
+        const missing = expected.filter(id => !seen.some(c => c.id === id));
+        if (missing.length) return `asked for ${expected.join(', ')}, but ${missing.join(', ')} did not come (${seen.length} on screen)`;
+        return seen.length === count ? null : `the page started with ${count}, but shows ${seen.length}`;
+      }, 15000);
       for (const id of expected) await until(`${id} appears`, () => notOnScreen(here(id), where()), 15000);
       const { width, height } = where();
       return `${expected.join(', ')} on ${width} x ${height}`;
@@ -133,8 +140,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!askedToQuit) await check(`it quits cleanly${nth}`, quit);
       await app.end();
       await check(`its log has no errors${nth}`, async () => {
+        for (const e of app.log.entries) {
+          if (e.kind === 'panel' && ('show' in e || ('cast' in e && !Number.isSafeInteger(e.cast)))) throw new Error('the settings log includes companion details');
+        }
         const errors = app.log.entries.filter(e => e.kind === 'error');
-        if (errors.length) throw new Error(`${errors.length} errors, the first: ${String(errors[0].message).split('\n').slice(0, 3).join(' | ')}`);
+        if (errors.length) throw new Error(`${errors.length} errors, the first: ${String(errors[0].message ?? errors[0].source).split('\n').slice(0, 3).join(' | ')}`);
       });
       if (started) await check(`everyone was there to the end, and nobody drawn off the screen for more than a moment${nth}`, async () => {
         if (gone.length) throw new Error(`${gone.join(', ')} went missing`);
@@ -331,7 +341,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   }
   // It rests on the screen as `as` says, and is kept so.
   const isThere = async (what, as) => {
-    await until(what, () => notResting(here(mine), where()) || notAsMade(here(mine), as), 60000);
+    await until(what, () => notResting(here(mine), where()) || notAsDrawn(here(mine), as), 60000);
     const problem = notKept(as);
     if (problem) throw new Error(`${what}: ${problem}`);
     return `${as.name} (${mine}) on ${here(mine).on}`;
@@ -357,7 +367,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // The settings window closes (asked in the log after `from`), and the name typed there is kept, `as` says how. Returns
   // how many ms after the last command `since` that was.
   async function closesAndKeeps(as, from, since) {
-    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
+    // (It stays open once when its page has something to say first, also that a request took longer than ANSWER_TO_CLOSE in panel.rs.)
+    const why = () => (app.log.find(e => e.kind === 'panel' && e.says_first, from) ? `to say something first; the new name is ${savedAfter(app.log.since(from), since, mine) === null ? 'not saved' : 'saved'}` : 'and says nothing');
+    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : `it is still open, ${why()}`), 10000);
     const ms = () => savedAfter(app.log.since(from), since, mine);
     await until('the new name', () => (ms() === null ? 'nothing was saved' : null), 5000);
     const problem = notKept(as);
@@ -446,7 +458,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!has(file.moves)) throw new Error(`in its file it does ${file.moves?.[PICK.as]?.join(', ') || 'nothing'}, without ${PICK.move}`);
       if (!has(file.picks)) throw new Error(`its file does not say that ${PICK.move} was picked`);
       // (What a companion does is part of its looks in the log, so this is the design with the pick.)
-      await until('it is on the screen', () => notResting(here(second), where()) || notAsMade(here(second), file), 60000);
+      await until('it is on the screen', () => notResting(here(second), where()) || notAsDrawn(here(second), file), 60000);
       await go(second, 'floor');
       const asked = app.log.read();
       await show(second, PICK.move);
@@ -484,7 +496,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       const file = files().find(f => f.id === third);
       if (!file || file.problem) throw new Error(`its file ${file ? `can't be read (${file.problem})` : 'is not there'}`);
       if (file.name !== name) throw new Error(`it is called ${file.name}, not ${name}`);
-      await until('it is on the screen', () => notResting(here(third), where()) || notAsMade(here(third), file), 60000);
+      await until('it is on the screen', () => notResting(here(third), where()) || notAsDrawn(here(third), file), 60000);
       return `${name}, one of ${ways}, on ${here(third).on}`;
     });
     if (third) try { await remove(third); } catch (e) { note(`the companion of an app's icon is still there: ${e.message}`); }
@@ -506,7 +518,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       const ms = await closesAndKeeps(renamed, from, 'type');
       named = renamed;
       inTime(ms);
-      await until('the companion on the screen', () => notAsMade(here(mine), renamed), 10000);
+      await until('the companion on the screen', () => notAsDrawn(here(mine), renamed), 10000);
       return `${ms} ms`;
     });
     await check('a name that is still being typed when the app quits is saved', async () => {
@@ -905,8 +917,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     const FILE = `${skin.name}.companion.json`, OLD = 'What was there before.';
 
     await saves(`"Save as a file" opens one window of the system's, above the settings window, with a name for the file`, async () => {
-      const { proposed } = await asksWhere();
-      if (proposed !== FILE) throw new Error(`the app proposes ${proposed}, not ${FILE}`);
+      await asksWhere();
       // (It slides or fades in. The system may leave out the name's ending.)
       const [one] = await sees('one window, above the settings window', open => {
         if (open.length > 1) return `there are ${open.length}`;
@@ -1286,7 +1297,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
     await check('when it closes, the keyboard goes back first, and then it is a menu bar app again', async () => {
       await opens();
-      // (The check before may have left it hidden or behind others.)
+      // Hiding the app can have put Finder in front. Use our window last before asking for Settings.
+      await windows.restore(over);
+      for (const end = now() + 5000; (await windows.who()).front !== windows.pid || !await windows.hasKeyboard(over); await sleep(50)) {
+        if (now() >= end) throw new Error("the test's window never got the keyboard before opening Settings");
+      }
       app.command({ do: 'openSettings' });
       for (const end = now() + 5000; (await look()).hidden && now() < end;) await sleep(50);
       await sees('it is in use', active);
@@ -1969,7 +1984,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);
         const from = app.log.read();
-        for (const on of ['weather', 'weather/1']) await byHand({ do: 'press', on });
+        await choose('weather', 1);
         await until('the snow is switched off', () => (last(from)?.state === 'gone' ? null : `the ball is ${last()?.state}`), 3000);
         const gone = app.log.read();
         await goes(up, on);

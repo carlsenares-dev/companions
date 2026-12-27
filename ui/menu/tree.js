@@ -60,7 +60,7 @@ function dress(node, tree, was, now) {
   }
   if (!('svg' in props)) fill(node, tree.children, now);
   for (const name of ['value', 'checked']) if (name in props) setTo(node, name, props[name], now);
-  if (props.paint && props.mark !== was.mark) props.paint(node);
+  if (props.paint && props.mark !== was.mark) props.paint(node, now.pictures);
 }
 // What is in a field is a person's as well. While they hold a slider it stays under their finger, and what they write stays until the page
 // itself wants something else there: something else than was put there last, since while a hand was on it nothing was.
@@ -127,10 +127,11 @@ function place(parent, nodes, now) {
   });
 }
 
-const NOBODY = { facts: [], isHeld: () => false, isTypedIn: () => false, isInUse: () => false };
+const NOBODY = { facts: [], pictures: { watch() {} }, isHeld: () => false, isTypedIn: () => false, isInUse: () => false };
 // Draws these trees as what is in `root`, which is nobody else's. Gives whether a part waits until somebody lets go of it: it has to be
 // drawn again then.
 //   facts               what every part is made from, besides its own (the language, whether pictures were lost)
+//   pictures            who paints the small pictures once they come into view (createPictures in pics.js). Without: they stay empty
 //   isHeld(node)        a finger or the mouse is down in there
 //   isTypedIn(node)     somebody is writing or picking in one of its fields
 //   isInUse(node)       it has the pointer or the keyboard's focus in it
