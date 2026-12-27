@@ -480,6 +480,8 @@ export const STRINGS = {
   'weather.bottomOn': 'Snow also settles at the bottom of the screen: click to switch it off',
   'weather.bottomOff': 'Click so that snow also settles at the bottom of the screen',
   'weather.bottomAbout': 'Without it, snow only settles on windows and companions.',
+  'weather.overFull': 'Snow over full-screen windows',
+  'weather.overFullAbout': 'It also falls in front of a window that covers the whole screen, like a film or a game.',
   'weather.balls': 'Snowballs to throw',
   'weather.ballsOn': 'There are snowballs to throw: click to switch them off',
   'weather.ballsOff': 'Click so that there are snowballs to throw',

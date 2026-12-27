@@ -455,6 +455,8 @@
   "menu.weather.bottomOn": "Snow also settles at the bottom of the screen: click to switch it off",
   "menu.weather.bottomOff": "Click so that snow also settles at the bottom of the screen",
   "menu.weather.bottomAbout": "Without it, snow only settles on windows and companions.",
+  "menu.weather.overFull": "Snow over full-screen windows",
+  "menu.weather.overFullAbout": "It also falls in front of a window that covers the whole screen, like a film or a game.",
   "menu.weather.balls": "Snowballs to throw",
   "menu.weather.ballsOn": "There are snowballs to throw: click to switch them off",
   "menu.weather.ballsOff": "Click so that there are snowballs to throw",

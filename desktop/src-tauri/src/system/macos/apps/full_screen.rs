@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::{AXError, AXValue, AXValueType};
 use objc2_core_foundation::{CFBoolean, CFString, CFType, CGPoint, CGSize};
-use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButton};
+use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation, CGEventType, CGMouseButton};
 
 use super::super::super::{to_world_in, AppWindow, On, Rect, Snapshot};
 use super::super::list::{self, Listed};
@@ -85,7 +85,7 @@ fn is_full(snap: &Snapshot) -> bool {
 }
 
 /// What the window list has of the app, and the menu bar's own windows, front to back.
-fn rows(pid: u32, listed: &[Listed]) -> Vec<String> {
+pub(super) fn rows(pid: u32, listed: &[Listed]) -> Vec<String> {
     let ours = |w: &&Listed| w.pid == pid || w.layer == MENU_BAR_LAYER;
     let row = |w: &Listed| {
         let whose = if w.pid == pid { "its" } else { "the menu bar's" };
@@ -199,6 +199,8 @@ pub(super) fn press(x: f64, y: f64) {
     point(x, y);
     for kind in [CGEventType::LeftMouseDown, CGEventType::LeftMouseUp] {
         let event = CGEvent::new_mouse_event(None, kind, CGPoint { x, y }, CGMouseButton::Left);
+        // (Whatever keys were sent before, none is held down.)
+        CGEvent::set_flags(event.as_deref(), CGEventFlags::empty());
         CGEvent::post(CGEventTapLocation::HIDEventTap, event.as_deref());
         std::thread::sleep(Duration::from_millis(60));
     }

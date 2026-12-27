@@ -301,16 +301,16 @@ test('a shower that comes by itself adds the row on the clock, keeps it while sn
   await does.undo();
   assert.deepEqual([now().weather.kind, now().weather.started, now().weather.ended, on('weather.stop')], ['snow', 0, wall, undefined]);
 });
-test('more about the snow: how it piles up, the bottom of the screen, snowballs, each with its Undo', async t => {
+test('more about the snow: how it piles up, the bottom of the screen, full-screen windows, snowballs, each with its Undo', async t => {
   const { choose, place, press, now, does, on } = await begin(t);
   choose('weather', 'Rarely');
   place.fold('weather.fold', true);
-  const { started, piles, bottom, balls } = now().weather;
+  const { started, piles, bottom, overFull, balls } = now().weather;
   choose('weather.piles', piles === 'fast' ? 'Slowly' : 'Fast');
-  press('weather.bottom'); press('weather.balls');
-  assert.deepEqual([now().weather.piles !== piles, now().weather.bottom, now().weather.balls, isOn(on('weather.balls'))], [true, !bottom, !balls, !balls]);
-  for (let i = 0; i < 3; i++) await does.undo();
-  assert.deepEqual(now().weather, { ...now().weather, piles, bottom, balls, started, kind: 'snow' });
+  press('weather.bottom'); press('weather.overFull'); press('weather.balls');
+  assert.deepEqual([now().weather.piles !== piles, now().weather.bottom, now().weather.overFull, now().weather.balls, isOn(on('weather.balls'))], [true, !bottom, !overFull, !balls, !balls]);
+  for (let i = 0; i < 4; i++) await does.undo();
+  assert.deepEqual(now().weather, { ...now().weather, piles, bottom, overFull, balls, started, kind: 'snow' });
 });
 
 // ---------- the rows only a host has ----------

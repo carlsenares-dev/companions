@@ -61,6 +61,7 @@ use ::windows::Win32::UI::Accessibility::{
 use super::covered::Cover;
 use super::lines::{self, Lines};
 use super::long::Cut;
+use super::programs;
 use super::spots::{
     backoff, choose, join_page, page_step, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
@@ -74,6 +75,25 @@ pub fn program_file(w: &AppWindow) -> Option<String> {
     // SAFETY: read-only queries on a window handle and a process id.
     let path = unsafe { image_path(app_pid(w)) };
     (!path.is_empty()).then_some(path)
+}
+
+/// The processes of this computer, as `programs.rs` asks about them.
+pub struct Processes;
+
+impl programs::Ask for Processes {
+    fn is_frame(&self, w: &AppWindow) -> bool {
+        uia::is_frame(w)
+    }
+
+    fn inside(&mut self, w: &AppWindow) -> Option<u32> {
+        // SAFETY: read-only queries on a window handle (they fail harmlessly if it's gone).
+        unsafe { uia::inside(w) }
+    }
+
+    fn program(&mut self, pid: u32) -> Option<programs::Program> {
+        // SAFETY: read-only queries on a process id and its file.
+        unsafe { uia::program_of(pid) }.map(|(app, name)| programs::Program { app, name })
+    }
 }
 
 /// The thread wakes at least this often to see what is due (less often while it may not look).
@@ -708,14 +728,15 @@ impl Looker {
         let in_budget = || started.elapsed() < BUDGET;
         let rules = self.rules.clone();
 
-        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.apps {
+        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.inside() {
             self.out_of_reach = 0;
             // Windows of programs switched off are passed over by their process alone (no UI
-            // Automation), and leave their turn to the others.
+            // Automation), and leave their turn to the others. (A frame that nothing is in yet is
+            // barred: its program could be one of them.)
             let mut off: HashSet<u64> = HashSet::new();
             if rules.some_apps_off() {
                 for w in &snapshot.windows {
-                    if !rules.app_on(&self.programs.of_window(w).exe) {
+                    if snapshot.barred.contains(&w.id) || !rules.app_on(&self.programs.of_window(w).exe) {
                         off.insert(w.id);
                     }
                 }

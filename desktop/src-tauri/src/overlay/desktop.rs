@@ -46,7 +46,7 @@ pub struct Running {
 /// watchers and the once-a-second tick. Call once, from `setup`.
 pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
     let shared = Arc::clone(&app.state::<Overlays>().shared);
-    let first = system::snapshot();
+    let first = system::first_look(&shared.apps.rules());
     {
         let mut st = shared.lock();
         let first = match st.split {

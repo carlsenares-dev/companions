@@ -272,7 +272,7 @@ fn only_this_persons_old_folders_of_updates_are_swept() {
     fs::write(dir.0.join(".companions-update-afile1"), "").unwrap();
     symlink(dir.0.join(left), dir.0.join(".companions-update-alink1")).unwrap();
     let before = children(&dir.0).len();
-    let hours = |hours| std::time::SystemTime::now() + std::time::Duration::from_secs(hours * 3600);
+    let hours = |hours: u64| std::time::SystemTime::now() + std::time::Duration::from_secs(hours * 3600);
 
     assert!(super::updating::sweep(&dir.0, hours(23)).is_empty(), "somebody may still be at it");
     assert_eq!(children(&dir.0).len(), before);

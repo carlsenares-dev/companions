@@ -72,7 +72,7 @@ const CARE = 'engine/careful.js';
 // What no website has, and the script something in its place that answers the runtime.
 const LEFT_OUT = {
   // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for.
-  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false }),
+  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, overFull: false }),
   set() {}, begins: () => 0, adds: () => null, stops: () => null, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
 export const WEATHER_GONE = {};`,
   'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, wheel() {}, any: () => false });',
@@ -214,7 +214,7 @@ const PRIVATE = {
   'engine/travel.js': 'jetpackOldTo jetpackTo parachuteTo hookTo wormholeTo fallOn placeGone tooHighUp catches PULL goesTo touchDown',
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
   'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale coversAll discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
   'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy',
   'engine/core.js': 'faultOf startRun',

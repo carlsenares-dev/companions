@@ -203,7 +203,7 @@ mod tests {
     fn what_a_turn_had_no_time_for_is_read_in_the_next_and_what_is_known_stays() {
         let mut lines = Lines::default();
         lines.begin(6);
-        for k in 0..6 {
+        for k in 0..6usize {
             assert!(lines.pending());
             one_more(&mut lines, |i, _| Ok(line(i)));
             // Lines 0, 2 and 4 have a place, each once the line under it is known.

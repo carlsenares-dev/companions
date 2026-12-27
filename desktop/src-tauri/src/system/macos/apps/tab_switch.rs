@@ -7,22 +7,25 @@
 //! browser notifies of. Then the calls of the finder in 10 s with a page that is still, ten switches in ten seconds, and a title
 //! that changes every second.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::path::Path;
 use std::ptr::NonNull;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use objc2_application_services::{AXError, AXObserver, AXUIElement};
-use objc2_core_foundation::{kCFRunLoopDefaultMode, CFRetained, CFRunLoop, CFString};
+use objc2_application_services::{AXError, AXObserver, AXUIElement, AXValueType};
+use objc2_core_foundation::{kCFRunLoopDefaultMode, CFRetained, CFRunLoop, CFString, CGPoint, CGSize};
 use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation};
 
-use super::ax::Name;
+use super::answers::{elements, kind};
+use super::ax::{a_value, Answering, Name, Program};
 use super::controls::{Depth, El, Read, Turn, Walk};
-use super::full_screen::{begin, element, first_window, of, press, seen_now, through_browsers, Browser};
+use super::full_screen::{begin, element, first_window, of, press, rows, seen_now, through_browsers, Browser};
 use super::observe::Heard;
-use super::tests::{in_page, with_page};
-use super::{ax, page, run_loop_for, take_stats, AppParts, AppWindow, Application, Apps, AppsControl, Cadence, Element, Looker, On, Rect, Snapshot, Spot, Web};
+use super::tests::{in_page, win, with_page};
+use super::{ax, page, run_loop_for, take_stats, App, AppParts, AppWindow, Application, Apps, AppsControl, Cadence, Element, Looker, On, Rect, Snapshot, Spot, Web};
 use crate::system::spots::AppsPace;
 
 /// A finder whose last look found a page in the window in front; the window, what holds the page, the page, and another tab's page.
@@ -83,6 +86,105 @@ fn a_page_has_no_places_while_its_app_is_left_alone_and_a_title_from_then_counts
     looker.apps.get_mut(&11).unwrap().rest_until = None;
     looker.follow_tab(Some(5), &[], |of| Ok(vec![if *of == holder { other.clone() } else { holder.clone() }]));
     assert!(looker.seen[&5].page.is_none() && looker.seen[&5].tab.behind());
+}
+
+/// Where the made-up browser has a place: on its address field, on the second page's picture, on the first one's, and on a field of its
+/// own that lies over the page.
+const LINES_OF: [i32; 4] = [151, 300, 400, 600];
+
+/// Which of these there are now.
+fn lines(looker: &Looker) -> [bool; 4] {
+    LINES_OF.map(|y| looker.seen[&5].controls.iter().any(|s| s.y == y))
+}
+
+/// A finder that has read the window of a made-up browser with its first page in front, and which page is.
+fn browser() -> (Answering, Rc<Cell<usize>>, Looker, Snapshot) {
+    let (window, page) = (Rect::new(100, 100, 1100, 800), Rect::new(100, 190, 1100, 800));
+    let its: Vec<(Element, &'static str, Rect)> = [
+        ("AXWindow", window),
+        ("AXToolbar", Rect::new(100, 140, 1100, 190)),
+        ("AXTextField", Rect::new(300, LINES_OF[0], 900, 179)),
+        ("AXGroup", page),
+        ("AXTextField", Rect::new(150, LINES_OF[3], 450, 630)),
+        ("AXWebArea", page),
+        ("AXWebArea", page),
+        ("AXImage", Rect::new(300, LINES_OF[2], 700, 580)),
+        ("AXImage", Rect::new(300, LINES_OF[1], 700, 480)),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(k, (role, at))| (ax::some_element(i32::MAX as u32 - 1 - k as u32), role, at))
+    .collect();
+    let (top, front) = (its[0].0.clone(), Rc::new(Cell::new(0)));
+    let shown = Rc::clone(&front);
+    let answering = Answering::with(move |el: &AXUIElement, name, _| {
+        let k = its.iter().position(|(e, ..)| **e == *el).ok_or(AXError::InvalidUIElement)?;
+        let holds = |which: &[usize]| elements(&which.iter().map(|&i| its[i].0.clone()).collect::<Vec<_>>());
+        let (role, at) = (its[k].1, its[k].2);
+        match name {
+            Name::Role => kind(role),
+            Name::Position => Ok(a_value(AXValueType::CGPoint, CGPoint { x: at.left as f64, y: at.top as f64 })),
+            Name::Size => Ok(a_value(AXValueType::CGSize, CGSize { width: at.width() as f64, height: at.height() as f64 })),
+            Name::Children if k == 0 => holds(&[1, 3, 4]),
+            Name::Children if k == 1 => holds(&[2]),
+            Name::Children if k == 3 => holds(&[5 + shown.get()]),
+            Name::ElementsForSearch => holds(&[k + 2]),
+            _ => Err(AXError::NoValue),
+        }
+    });
+    let program = Program { bundle: "com.example.browser".into(), name: "Browser".into(), ..Program::default() };
+    let mut looker = Looker::new(AppParts { desktop: false, taskbar: false, text: false, ..AppParts::ALL }, AppsControl::default());
+    let app = App {
+        web: Web::Chromium { browser: true },
+        element: Application::new(i32::MAX as u32),
+        windows: HashMap::from([(5, top)]),
+        titles: Some((5, None)), // (no real app is to be heard)
+        ..App::new(11, program.clone())
+    };
+    looker.apps.insert(11, app);
+    looker.programs.insert(11, program);
+    let snap = Snapshot { windows: vec![AppWindow { id: 5, pid: 11, ..win(5, 1, window) }], foreground: Some(5), ..Snapshot::default() };
+    // (A window may have to hold still for one before it is looked at.)
+    for _ in 0..2 {
+        looker.pass(&snap, &[], &Cadence::at(AppsPace::Mains).unwrap());
+    }
+    assert_eq!((lines(&looker), looker.stats.looks, looker.stats.pages), ([true, false, true, true], 1, 1));
+    (answering, front, looker, snap)
+}
+
+#[test]
+fn whatever_lies_within_the_frame_of_a_page_goes_with_it_and_the_toolbar_stays() {
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    for rests in [false, true] {
+        let (_answering, front, mut looker, snap) = browser();
+        if rests {
+            looker.apps.get_mut(&11).unwrap().strike();
+        } else {
+            front.set(1);
+        }
+        looker.pass(&snap, &[(11, Heard::Title)], &cadence);
+        assert_eq!((lines(&looker), looker.stats.looks), ([true, false, false, false], 1), "its app is left alone: {rests}");
+    }
+}
+
+#[test]
+fn a_page_whose_title_never_rests_has_places_a_few_seconds_after_it_came_in_front() {
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    let (_answering, front, mut looker, snap) = browser();
+    // Every second another title, from the switch on.
+    let second = |looker: &mut Looker| {
+        looker.seen.get_mut(&5).unwrap().tab.later(Duration::from_secs(1));
+        looker.pass(&snap, &[(11, Heard::Title)], &cadence);
+        (lines(looker), looker.stats.looks)
+    };
+    front.set(1);
+    for k in 0..4 {
+        assert_eq!(second(&mut looker), ([true, false, false, false], 1), "{k} s");
+    }
+    // The other page's now, and they stay.
+    for k in 4..9 {
+        assert_eq!(second(&mut looker), ([true, true, false, true], 2), "{k} s");
+    }
 }
 
 /// Fields and buttons with room above them, and at the left two links that open another tab in front.
@@ -206,15 +308,40 @@ fn listen(pid: u32) -> CFRetained<AXObserver> {
 
 // ---------- the switch ----------
 
-/// Control and Tab: the next tab, in both browsers.
+/// Control and Tab: the next tab, in both browsers. (Control as a key of its own, let go of at the end, so that no press after
+/// it counts as one with Control held down, which opens a menu.)
 fn next_tab() {
     const TAB: u16 = 48;
-    for down in [true, false] {
-        let event = CGEvent::new_keyboard_event(None, TAB, down);
-        CGEvent::set_flags(event.as_deref(), CGEventFlags::MaskControl);
+    const CONTROL: u16 = 59;
+    for (key, down, flags) in [
+        (CONTROL, true, CGEventFlags::MaskControl),
+        (TAB, true, CGEventFlags::MaskControl),
+        (TAB, false, CGEventFlags::MaskControl),
+        (CONTROL, false, CGEventFlags::empty()),
+    ] {
+        let event = CGEvent::new_keyboard_event(None, key, down);
+        CGEvent::set_flags(event.as_deref(), flags);
         CGEvent::post(CGEventTapLocation::HIDEventTap, event.as_deref());
-        std::thread::sleep(Duration::from_millis(30));
+        std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Presses the link so far down in this page. Whether another tab opens in this window; if not, it prints what there is instead.
+fn opened(finder: &Finder, page: &Shown, down: i32) -> bool {
+    let (x, y) = (page.view.left + 60, page.view.top + down);
+    press(x as f64, y as f64);
+    if finder.once(20, |s| s.area != page.area).is_some() {
+        return true;
+    }
+    println!("  pressed at {x}, {y}, where {:?} is; the app has {:#?}", at(finder.pid, x, y), rows(finder.pid, &seen_now(finder.pid).0));
+    false
+}
+
+/// What kind of element the app has at a point, and its frame.
+fn at(pid: u32, x: i32, y: i32) -> Option<(String, String)> {
+    let el = Application::new(pid).at(x, y).ok()??;
+    let role = ax::attrs(&el, &[Name::Role]).ok()?;
+    Some((ax::string(role[0].as_deref()), says(&el)))
 }
 
 /// Switches from this page to the next tab. After how many ms no place in it was told any more; None: some were to the end.
@@ -224,20 +351,22 @@ fn switched(finder: &Finder, page: &Shown) -> Option<u128> {
     let (start, mut last, mut another, mut gone) = (Instant::now(), None, None, None);
     next_tab();
     while start.elapsed() < WATCHED {
-        let places = finder.places(&page.view).len();
+        // (Which ones: how low, and from where to where.)
+        let mut places: Vec<(i32, i32, i32, bool)> = finder.places(&page.view).iter().map(|s| (s.y, s.x1, s.x2, s.by_hand)).collect();
+        places.sort();
         let ms = start.elapsed().as_millis();
         let inside: Vec<String> = page.inside.iter().map(says).collect();
         let tells = ax::on_screen(&page.area, 100).map(|els| els.len()).map_err(|e| e.0);
         let now = (places, says(&page.area), inside, tells);
         if last.as_ref() != Some(&now) {
-            println!("  {ms:>5} ms: {} places told; the page behind says {}, what was in it {:?}, elements on screen {:?}", now.0, now.1, now.2, now.3);
+            println!("  {ms:>5} ms: {} places told, {:?}; the page behind says {}, what was in it {:?}, elements on screen {:?}", now.0.len(), now.0, now.1, now.2, now.3);
             last = Some(now);
         }
         if another.is_none() && shown(finder.pid, finder.window).is_some_and(|s| s.area != page.area) {
             another = Some(start.elapsed().as_millis());
             println!("  {:>5} ms: the window shows another page", start.elapsed().as_millis());
         }
-        gone = if places > 0 { None } else { gone.or(Some(ms)) };
+        gone = if last.as_ref().is_some_and(|l| l.0.is_empty()) { gone.or(Some(ms)) } else { None };
         if gone.is_some_and(|g| ms >= g + NONE_FOR) {
             break;
         }
@@ -291,8 +420,7 @@ fn tried(browser: &Browser, page: &Path, wrong: &mut Vec<String>) {
 
     let Some(lines) = finder.once(40, has_places) else { return fail("the page has no places".into()) };
     println!("  a look at the window takes {} calls; {} elements hold its page", lines.calls, lines.holders);
-    press((lines.view.left + 60) as f64, (lines.view.top + TO_NONE) as f64);
-    if finder.once(20, |s| s.area != lines.area).is_none() {
+    if !opened(&finder, &lines, TO_NONE) {
         return fail("no other tab opens in this window".into());
     }
     for pace in [AppsPace::Mains, AppsPace::Battery] {
@@ -322,10 +450,14 @@ fn tried(browser: &Browser, page: &Path, wrong: &mut Vec<String>) {
             next_tab();
         }
     });
-    press((lines.view.left + 60) as f64, (lines.view.top + TO_COUNTS) as f64);
-    if finder.once(20, |s| s.area != lines.area && has_places(s)).is_none() {
+    if !opened(&finder, &lines, TO_COUNTS) {
+        return fail("no other tab opens in this window after the switches".into());
+    }
+    let start = Instant::now();
+    if finder.once(20, has_places).is_none() {
         return fail("the page whose title counts has no places".into());
     }
+    println!("\n  the page whose title counts has places {} ms after it was in front", start.elapsed().as_millis());
     costs(&finder, "its title changes every second", 31, |_| {});
 }
 

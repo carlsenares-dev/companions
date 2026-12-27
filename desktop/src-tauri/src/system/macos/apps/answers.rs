@@ -13,13 +13,13 @@ use super::*;
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
 
-type Answer = Result<CFRetained<CFType>, AXError>;
+pub(super) type Answer = Result<CFRetained<CFType>, AXError>;
 
-fn kind(s: &'static str) -> Answer {
+pub(super) fn kind(s: &'static str) -> Answer {
     Ok(CFString::from_static_str(s).into())
 }
 
-fn elements(of: &[Element]) -> Answer {
+pub(super) fn elements(of: &[Element]) -> Answer {
     let array = CFArray::from_retained_objects(of);
     Ok(array.as_opaque().retain().into())
 }

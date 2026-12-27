@@ -739,6 +739,7 @@ try {
     check(rests && clear && await page.waitFor('return __bought === 1;', 1000),
       `opener: a button of the page that comes under it ${typing ? 'while somebody types on a phone' : 'with nobody on the page'} gets the first ${typing ? 'tap' : 'click'}`);
     reportLogs(page, 'opener, nobody seen');
+    await page.eval('localStorage.clear();');                 // (who is on the page is remembered, for the pages after this one, too)
     await page.close();
   }
   // Whoever is on the floor isn't disturbed when the button changes its corner: the floor's ends stay where they are.
@@ -797,9 +798,10 @@ try {
   }
   {
     // Something of the body's own that moves what is fixed in it: they can't be where they belong once the page scrolls.
+    // (flow-root: the body begins at the very top, not where the margin of what is in it ends.)
     const page = await openPage('/web/test/spots.html');
     await page.waitFor('return !!window.Companions;');
-    await page.eval("document.body.style.filter = 'grayscale(.1)'; await Companions.start({ companions: ['bit'] });");
+    await page.eval("Object.assign(document.body.style, { filter: 'grayscale(.1)', display: 'flow-root' }); await Companions.start({ companions: ['bit'] });");
     const up = `const s = ${SHADOW}; return s.querySelector('.target')?.getClientRects().length && !s.querySelector('.opener').hidden;`;
     const said = () => page.logs.filter(l => l.level === 'warning' && /body.*`mount`/.test(l.text)).length;
     const there = await page.waitFor(up);

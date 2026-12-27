@@ -37,11 +37,12 @@ const el = (tag, className) => Object.assign(document.createElement(tag), classN
 
 export function createOverlay({ nonce, mount, body, button = true, nameOf = id => id, activate, onOpen = () => {}, warn = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
-  // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them).
-  for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'], ['overflow', 'clip']]) {
-    host.style.setProperty(name, value, 'important');
-  }
-  // (Only this can be changed, by a script or an animation of the page: see `placed`. What a page's own rules say about everything in its body still doesn't count.)
+  // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them). All but `translate`, which a
+  // script or an animation of the page can change (see `placed`; what its rules say about everything in its body doesn't count):
+  // so each by its name, as an `all` that is important would hold `translate`, too.
+  const OWN = { position: 'fixed', inset: '0', 'z-index': '2147483000', 'pointer-events': 'none', overflow: 'clip' };
+  host.style.cssText = [...getComputedStyle(document.documentElement)].filter(name => !/^(translate|direction|unicode-bidi|--.*|inset.*|overflow-[xybi].*)$/.test(name)).map(name => `${name}: initial !important`).join('; ');
+  for (const [name, value] of Object.entries(OWN)) host.style.setProperty(name, value, 'important');
   host.style.setProperty('translate', 'none');
   const root = host.attachShadow({ mode: 'open' });
   const removeStyles = addStyles(root, CSS, { nonce });

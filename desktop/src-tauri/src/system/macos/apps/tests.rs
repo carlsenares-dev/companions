@@ -9,7 +9,7 @@ use crate::system::{Desktop, Edge, Hold, InParts, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
 
-fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
+pub(super) fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
     AppWindow { id, pid: id as u32, owner: "App".into(), class: String::new(), bounds, z, in_parts: None }
 }
 

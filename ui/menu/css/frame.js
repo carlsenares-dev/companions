@@ -96,11 +96,12 @@ export default `
 }
 
 /* ---------- what the menu stands in ---------- */
-.companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }
+/* (clip: nothing in it can push it aside, as what is brought into sight does with a hidden overflow; an older browser takes that) */
+.companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; overflow: clip; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }
 .companions-menu[hidden], .companions-menu .editing[hidden] { display: none; }
 .companions-menu > .menu { position: relative; height: 100%; container: menu / size; -webkit-user-select: none; user-select: none; }
 .companions-menu input { -webkit-user-select: text; user-select: text; }   /* (without it nobody can type in WebKit) */
-.companions-menu > .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.companions-menu > .said { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* From right to left what moves or points along a line does it the other way. (Two rules: an older browser that doesn't know the second leaves it out alone.) */
 [dir="rtl"] & { --dir: -1; --to: to left; }
 &:dir(rtl) { --dir: -1; --to: to left; }

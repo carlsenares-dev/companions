@@ -25,6 +25,7 @@ export function createOverTop() {
       // (By what the last look saw: while everybody rests there may have been none for long.)
       for (const [id, since] of full) if (clockNow() - since > STAYS) { known.delete(id); known.add(id); }
       while (known.size > KNOWN) known.delete(known.values().next().value);
+      // (Not `coversAll`: a zoomed window begins below the menu bar and has its top edge there, so nobody has to climb over anything.)
       const all = ceiling() === null ? [] : windowList().filter(w => w.fullscreen || (w.l <= 0 && w.t <= 0 && w.r >= env.W && w.b >= env.H));
       nowFull = all.find(w => !full.has(w.id) && !known.has(w.id));
       full = new Map(all.map(w => [w.id, full.get(w.id) ?? clockNow()]));

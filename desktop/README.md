@@ -80,7 +80,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
 those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` are the menu's before it, and an old
 `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
@@ -92,11 +92,12 @@ once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy 
 On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
 `desktop.clickOpens` for all (`all` or `none`), else the companions of the first start (switches are `true` or `false`, set
 once the switch is used; an empty one is no choice), and where companions go: `desktop.places.icons`,
-`desktop.places.taskbar`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off), `desktop.apps.off` (the
-apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
+`desktop.places.taskbar`, `desktop.places.windows`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off),
+`desktop.apps.off` (the apps whose inside is switched off, a JSON list of program names in lower case), `desktop.apps.windowsOff`
+(those whose windows are, a list like it), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
-companions have been in, and apps that show web content once their window was in front, `{ "app",
-"name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
+that had a window on screen, `{ "app", "name", "file", "web", "engine" }` with `web` `"page"` or `"browser"` for those
+that show web content, and `engine` `"webkit"` where it isn't Chromium's; written by the app only; see
 What companions stand on). A damaged file is kept as `settings.corrupt.json` (then `settings.corrupt-2.json` through
 `settings.corrupt-5.json`, using the first free name) and the app starts
 from the defaults, or with those settings that can still be read. The settings window says so, with the file's name.
@@ -620,6 +621,8 @@ Known limits of what is kept:
   (along the bottom edge of the screen and at places inside the app; its top has no room for them:
   Always in sight, below). Off, full screen hides and pauses them, as on Windows. A change applies at once. On, full screen also doesn't hold back
   an update's quiet moment (the companions are on screen anyway). Windows has no such switch yet.
+  Snow falls in front of such an app, and of a zoomed window, only with the weather's own switch, "Snow over full-screen windows"
+  (`overFull` in `runtime/README.md`, Weather).
 - **Icons and text** (`macos/accessibility.rs`, `app/access.js`, `app/offer.js`). Desktop icons,
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
@@ -1047,7 +1050,7 @@ trusts room above an edge up to the nearest box, row of the layout or holder it 
 **The app's own settings window** is a window like any other: they stand on its top, and when it
 closes they fall. It opens with room for them above it, on a small screen a little less high for
 that (`ABOVE` in `panel.rs`). It is never looked into, so its top is its only place, and it isn't in
-the list of apps under Where companions go. The overlays themselves never count.
+the list of apps under Where companions go. It stays a place whatever is switched off there. The overlays themselves never count.
 
 **Dropped by hand.** A companion goes to what is nearest to its feet (`fallDown` in
 `engine/travel.js`). Let go above a window's top, it falls onto it. Let go with the edge across its
@@ -1110,23 +1113,35 @@ and out over the side of the screen, until its place isn't on the screen any mor
 **Where companions go** (in the settings window, all on until switched off): **Desktop icons** (on a Mac **Desktop
 icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Also where
 they cover something** (the lines by hand, above), and under them a
-switch for every app companions have been in, by its name and with its icon, most recently seen
-first. The list remembers apps after they close, so an app can be switched off before it opens
-again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off
+switch for every app that had a window on screen, by its name and with its icon, most recently seen
+first, also for one with no place inside. The list remembers apps after they close, so an app can be switched off before it opens
+again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off (its inside or its windows)
 and every app whose page somebody switched on or off. An app is told by its program (`notepad.exe`, without case;
 on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
 go together; the ends of lines of text have no switch of their own (the apps that have them, Notepad
 and Word, are mostly text). What is switched off is not read at all: an app's windows are passed
 over before any accessibility call, the desktop's icons and the taskbar likewise, and with
-everything off the app reads nothing. A switch applies at once on every monitor: spots that were
+everything off nothing inside any app is read. A switch applies at once on every monitor: spots that were
 switched off are gone from the next look (about 10 to 80 ms; companions standing there fall or hop
 off), and what was switched on is looked at again within a fraction of a second (`places.rs`,
 `system/spots.rs` `SpotRules`). On a Mac every one of these places but the widgets needs the Accessibility
 permission, so until it is given the section is only the switch for icons and widgets and the row that asks for
-the permission (On macOS, Icons and text, above); the other switches and the apps show once it is given.
+the permission (On macOS, Icons and text, above); the other switches and the apps show once it is given. The list itself is
+kept without it.
 
-**Pages, app by app.** An app that shows web content is listed once its window was in front, even
-before companions have been in it, with a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
+**Whole windows** have rules of their own beside those for their inside: `desktop.places.windows` for all of them (on unless it is
+exactly `false`) and `desktop.apps.windowsOff` for the apps in it. A window that is off by either still hides what is behind it, but
+nothing about it is a place: its top and every spot in it, those by hand too, are left out of the world, and its occluder says
+`walkable: false` (`runtime/README.md`, World provider). The desktop's icons and widgets, the taskbar and the Dock aren't windows here
+and follow their own switches, and what was chosen for an app's inside is kept and counts again once its windows are on.
+The watcher asks for the program of every window (`system/programs.rs`): on a Mac its bundle id, or the executable's name where it has
+none, on Windows the executable's name, for a store app that of the program inside its frame. That needs no permission, and a
+window's title plays no part in it. A process is asked once, for as long as it has a window on screen; one that can't be named is asked
+again after 5 seconds, then more and more rarely (every 2 minutes at most), and while any app's windows are off its own aren't used either, as it may
+be that app. A changed rule has the watcher look again at once, also when nothing on the screen moves.
+
+**Pages, app by app.** An app that shows web content has, from when its window was looked into, also
+a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
 chose for an app stays, on or off), and the line "Reading its page makes it use more memory and processor time until you restart it: a little,
 or a lot if the page is huge." An app that is only its page (Discord, Teams) has that one switch; a browser keeps its own
 switch for its toolbar (its address bar works as before with its pages off) and gets a second one,
@@ -1282,17 +1297,20 @@ a thumbnail of Stage Manager's) has no places until both agree.
 - **Another tab in front** (`tab.rs`). The browser may go on answering for the page of a tab that is behind, with the frames it had, so
   the page itself isn't what is asked. The window in front says when its title changes, as it does with the tab (`Observer::of_window`,
   registered on that window alone, while its page is read). It says only that, and nobody asks which title it is. Then the elements that
-  led to the page are asked from the window down whether each still holds the next one, a call for each. If one doesn't, the page's
-  places go at once, whoever is on them falls or goes on as when a window closes, and the page behind is asked nothing more. The window
-  is looked at once, 1.5 s after the last title, so going through ten tabs takes one look. A title that changes all the time (a clock, a
+  led to the page are asked from the window down whether each still holds the next one, a call for each. If one doesn't, the
+  places in the page's frame go at once, also those on what the browser itself lays over the page (a bubble with a link's
+  address, say), and the toolbar's stay. Whoever is on one that goes falls or goes on as when a window closes, and the page
+  behind is asked nothing more. The window is looked at for the page that is there now 1.5 s after the last title, or 4 s after it was
+  noticed when the title doesn't rest that long, so ten tabs in ten seconds take two looks. A title that changes all the time (a clock, a
   count of messages) costs that question six times at once and then every 2 seconds, on battery every 4 and with the energy saver every
   6, and no look as long as the page is the same. In a window that comes in front it is asked once, for what changed before. Known
   limits: between two tabs with the same title nothing is said, so the places of the one behind stay until the window's regular look
   (6 s, on battery 12, with the energy saver 18); and with the six questions used up a tab is noticed that much later.
   `live_another_tab_in_front` switches between two tabs of our own in Chrome and in Safari with the keyboard, on the mains and on
-  battery. It prints the places told before and every tenth of a second after, what the page behind answers meanwhile and what the
+  battery. It prints which places are told before and every tenth of a second after, what the page behind answers meanwhile and what the
   browser says by itself, and fails when places are told a second after the switch. Then it prints the finder's calls in 10 s with a page
-  that is still, ten switches in ten seconds, and a title that changes every second. It presses keys, so it runs on a Mac of GitHub's only:
+  that is still, ten switches in ten seconds, and a page whose title changes every second, and how long that one had no places at first. It presses
+  keys, so it runs on a Mac of GitHub's only:
   `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_another_tab_in_front -f commit=<40 digits>`.
 - **What Chromium tells** (seen with a hidden Chrome for Testing 159, whose own page about accessibility says what is
   on, and a hidden Electron 45). Reading its window switches nothing on. Asked, it tells of its pages within a second
@@ -1330,7 +1348,7 @@ a thumbnail of Stage Manager's) has no places until both agree.
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
 - **When.** As on Windows: the foreground window first, less often on battery, nothing at all
   while nobody is on screen or everything is paused, and an app that doesn't answer within a
-  quarter of a second is left alone for a while; its page has no places as long, since nobody sees it scroll or go. Apps whose text is read say when it changes
+  quarter of a second is left alone for a while; there are no places in its page's frame as long, since nobody sees it scroll or go. Apps whose text is read say when it changes
   (typing, scrolling), and it is read again within 100 ms; otherwise the foreground window's text
   gets a glance (two calls) every quarter of a second. The frame of a Dock that hides itself is looked at every 50 ms while the
   pointer is near its side of a screen (as deep as the Dock, and 40 points more) and until it is away again, also on battery, and first
@@ -2454,7 +2472,8 @@ over after a minute and a half ends the test with its name.
   (`choose`), which windows are looked into (`order`), how often they are looked for, where a
   companion fits, and what in a window can be stood on (`window_spots`: boxes and every other free
   edge, from a window's elements as `Part`s with a `Role`), shared by every system. `lines.rs`: the lines of a window's text
-  views, over as many passes as they take. `widgets.rs`: where to stand on
+  views, over as many passes as they take. `programs.rs`: which program each window is of, and
+  which windows nobody may use. `widgets.rs`: where to stand on
   the desktop's widgets. `windows_apps/`:
   finding them through UI Automation on a thread of its own (`uia.rs`; `controls.rs` what each
   control is for the shared rules, a browser's own controls and web content; `page.rs` a web page's
@@ -2466,8 +2485,8 @@ over after a minute and a half ends the test with its name.
   `macos/desktop_folder.rs`: whether the app may open the files on the desktop.
 - `src-tauri/src/cast.rs`: who is on screen and on which monitor, saving it, neighbours and
   wandering (pure, tested).
-- `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the pages switched
-  on among them), and the list of apps companions have been in and apps that show web content
+- `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the windows switched
+  off and the pages switched on among them), and the list of apps that had a window on screen
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
 - `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.

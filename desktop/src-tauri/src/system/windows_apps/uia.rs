@@ -342,16 +342,32 @@ pub(super) struct Programs {
     elevated_self: Option<bool>,
 }
 
-/// The process of the program a window belongs to: the app inside a frame host (Settings and
-/// other store apps), else the window's own.
+/// Whether a window is only the frame that a frame host puts around an app's (Settings and other store apps).
+pub(super) fn is_frame(w: &AppWindow) -> bool {
+    w.owner.eq_ignore_ascii_case("ApplicationFrameHost.exe")
+}
+
+/// The process of the app in such a frame, once its window is there.
+pub(super) unsafe fn inside(w: &AppWindow) -> Option<u32> {
+    let core = wide("Windows.UI.Core.CoreWindow");
+    let inner = FindWindowExW(Some(hwnd(w.id)), None, PCWSTR(core.as_ptr()), PCWSTR::null()).ok()?;
+    Some(pid_of(inner)).filter(|pid| *pid != 0)
+}
+
+/// The process of the program a window belongs to: the app inside a frame host, else the window's own.
 pub(super) unsafe fn app_pid(w: &AppWindow) -> u32 {
-    if w.owner.eq_ignore_ascii_case("ApplicationFrameHost.exe") {
-        let core = wide("Windows.UI.Core.CoreWindow");
-        if let Ok(inner) = FindWindowExW(Some(hwnd(w.id)), None, PCWSTR(core.as_ptr()), PCWSTR::null()) {
-            return pid_of(inner);
-        }
-    }
-    w.pid
+    let inner = if is_frame(w) { inside(w) } else { None };
+    inner.unwrap_or(w.pid)
+}
+
+/// A process's program, its executable's file name and its name for people; `None` when it can't be asked. The name is only read
+/// from a file on this computer's own disks: the window watcher asks this, which can't wait for a network share.
+pub(super) unsafe fn program_of(pid: u32) -> Option<(String, String)> {
+    let path = image_path(pid);
+    let exe = file_name(&path);
+    let here = super::exe_icon::is_here(&path);
+    let name = people_name(exe, |field| if here { version_string(&path, field) } else { None });
+    (!exe.is_empty()).then(|| (exe.to_string(), name))
 }
 
 impl Programs {
@@ -365,7 +381,7 @@ impl Programs {
             return p.clone();
         }
         let path = image_path(pid);
-        let exe = path.rsplit('\\').next().unwrap_or_default().to_string();
+        let exe = file_name(&path).to_string();
         let name = match self.names.get(&path) {
             Some(n) => n.clone(),
             None => {
@@ -406,6 +422,10 @@ unsafe fn elevated(process: HANDLE) -> Option<bool> {
     let got = GetTokenInformation(token, TokenElevation, Some(&mut e as *mut _ as *mut c_void), size_of::<TOKEN_ELEVATION>() as u32, &mut len);
     let _ = CloseHandle(token);
     got.ok().map(|_| e.TokenIsElevated != 0)
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit('\\').next().unwrap_or_default()
 }
 
 /// The full path of a process's executable; empty when it can't be asked.

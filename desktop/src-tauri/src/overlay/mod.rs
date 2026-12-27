@@ -1243,11 +1243,14 @@ impl Overlays {
         Ok(())
     }
 
-    /// The user's switches for where companions go (`places::rules`): the finder follows them at
-    /// once, and every snapshot from then on (so every overlay's world) keeps only what they
-    /// allow. Set at start, before the watcher, and whenever one of them changes.
+    /// The user's switches for where companions go (`places::rules`): the finder and the watcher
+    /// follow them at once, and every snapshot from then on (so every overlay's world) keeps only
+    /// what they allow. Set at start, before the watcher, and whenever one of them changes.
     pub fn set_places(&self, rules: SpotRules) {
-        let logged = json!({ "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "apps": rules.apps, "by_hand": rules.by_hand });
+        let logged = json!({
+            "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
+            "by_hand": rules.by_hand,
+        });
         if self.shared.apps.set_rules(rules) {
             self.shared.log(logged);
         }
@@ -2429,7 +2432,7 @@ mod tests {
         config.log = Some(log);
         let overlays = Overlays::new(config);
         let app = "example-private-editor";
-        overlays.set_places(SpotRules::new(true, true, true, [app]));
+        overlays.set_places(SpotRules::new(true, true, true, [app]).with_windows_off([app]));
         let world = World {
             viewport: crate::system::Viewport { width: 1000.0, height: 800.0, dpr: 1.0 },
             ceiling: 0.0,
@@ -2650,6 +2653,37 @@ mod tests {
                 assert_eq!(shared.lock().overlays[0].world, config.world);
                 assert_eq!(only(&heard, &["pause", "resume", "world"]).iter().map(|e| e["type"].clone()).collect::<Vec<_>>(),
                     [json!("pause"), json!("resume")]);
+            }
+        });
+    }
+
+    #[test]
+    fn every_page_hears_at_once_that_a_window_is_switched_off_though_nothing_moved() {
+        with_two_overlays("barred", |parts| {
+            use crate::system::AppWindow;
+            let shared = &parts.overlays.shared;
+            // Across both monitors.
+            let window = AppWindow {
+                id: 1, pid: 1, owner: String::new(), class: String::new(),
+                bounds: Rect::new(1500, 100, 2500, 600), z: 1, in_parts: None,
+            };
+            let on = Snapshot { monitors: shared.lock().monitors.clone(), windows: vec![window], ..Snapshot::default() };
+            let off = Snapshot { barred: vec![1], ..on.clone() };
+            let publish = |snapshot: &Snapshot| assert!(!desktop::update(shared, snapshot.clone()).rebuild);
+            publish(&on);
+            let pages = ["overlay-0", "overlay-1"].map(|label| (label, attached(parts, label)));
+            for (n, (snapshot, tops)) in [(&off, 0), (&on, 1)].into_iter().enumerate() {
+                publish(snapshot);
+                publish(snapshot); // the next look, with nothing new in it
+                for (label, (config, heard)) in &pages {
+                    let worlds = only(heard, &["world"]);
+                    assert_eq!(worlds.len(), n + 1, "{label}");
+                    let world = &worlds[n]["world"];
+                    assert_eq!(world["surfaces"].as_array().unwrap().len(), tops);
+                    assert_eq!(world["occluders"].as_array().unwrap().len(), 1, "it hides what is behind it either way");
+                    assert_eq!(world["occluders"][0]["walkable"], if tops == 0 { json!(false) } else { Value::Null });
+                    answered(shared, label, config.page, Some(n as u64 + 1), Instant::now()).unwrap();
+                }
             }
         });
     }

@@ -299,7 +299,7 @@ function fieldAt(kind, ledge, x) {
   const reach = px => Math.min(REACH, Math.floor(px / S)) * S, x1 = x - reach(x - q.x1), x2 = x + reach(q.x2 - x);
   if (!(x > x1 && x < x2)) return null;
   const field = createField(kind, S, W, H, 0), edge = { id: ledge.id, ownerId: owner, kind: 'edge', x1, x2, y: q.y, room: q.room }, window = { id: owner, z: 0, l: x1, t: q.y, r: x2, b: q.y + S };
-  sync(field, { windowList: () => [window], surfacesNow: () => ({ surfaces: [edge], floor: { x1: 0, x2: W, y: H } }), ceiling: () => 0, floorRest: () => null, FLOOR: world.FLOOR, showsAt: (_, px, py) => world.showsAt(ledge, px, py) }, 0, true);
+  sync(field, { windowList: () => [window], coversAll: () => false, surfacesNow: () => ({ surfaces: [edge], floor: { x1: 0, x2: W, y: H } }), ceiling: () => 0, floorRest: () => null, FLOOR: world.FLOOR, showsAt: (_, px, py) => world.showsAt(ledge, px, py) }, 0, true);
   field.heaps.delete('floor');
   return field;
 }

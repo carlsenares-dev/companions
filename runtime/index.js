@@ -1244,7 +1244,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           me.s = scaleOf(me);
           me.evil = null;
           if (puff) fx.puff(me.x, me.y - 4 * me.s, me.s);
-        } catch (e) { report(e); }
+        } catch (e) { if (!failed) report(e); }              // (the error it goes for has been reported)
         me.running?.then(() => { if (!cast.includes(me)) { clearAction(me); me.s = scaleOf(me); } }).catch(() => {});   // what its last run still put out as it ended (it's gone: an error in that harms nobody, and what made it go has been reported)
       } else if (quiet) {
         cast.push(me); me.atHome = false;                      // the host command places it
