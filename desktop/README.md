@@ -87,6 +87,10 @@ If a file is there but can't be read, for example because another program holds 
 again for 0.6 seconds. Then it uses defaults and saves nothing until it starts again and reads the file.
 The same holds for a damaged file that can't be kept. (A file that can never be read, since its rights
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
+If the file changes outside the app while it is running, the next save leaves that file in place
+and puts the app's pending version in a free `settings.corrupt*.json` recovery slot. The settings
+window reports a failed save and the log gives the recovery filename. To use the external settings,
+reopen the app.
 Delete the file to start over (the first-start hint shows again).
 
 **What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with

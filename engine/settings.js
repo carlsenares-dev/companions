@@ -100,10 +100,11 @@ export function applySettings(me, s = {}) {
   if ('restoreHead' in me) { me.restoreHead = outfit.head; outfit.head = me.outfit.head; }   // asleep: the nightcap stays on
   if (outfit.body !== me.outfit.body) me.over = null;                // other clothes chosen: what it had put on itself comes off
   me.outfit = outfit;
-  me.size = String(s.size) in SIZES ? Number(s.size) : 0;
+  const size = s.size, activity = s.activity;
+  me.size = (typeof size === 'number' || typeof size === 'string') && Object.hasOwn(SIZES, size) ? Number(size) : 0;
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
-  me.chosen.activity = Object.hasOwn(OWN_LEVELS, s.activity) ? s.activity : null;
-  me.parachute = { color: worn.chute, pattern: CHUTE_PATTERNS[pattern] ? pattern : 'plain' };
+  me.chosen.activity = typeof activity === 'string' && Object.hasOwn(OWN_LEVELS, activity) ? activity : null;
+  me.parachute = { color: worn.chute, pattern: typeof pattern === 'string' && Object.hasOwn(CHUTE_PATTERNS, pattern) ? pattern : 'plain' };
   if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
   // Only choices that differ from the defaults are kept, so a later change of a default still reaches it. (And what is off of

@@ -365,7 +365,7 @@ impl Config {
                 Some(path) => match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                     Ok(file) => Box::new(file),
                     Err(e) => {
-                        crate::complain(std::io::stderr(), format_args!("cannot open debug log {path}: {e}; logging to stdout"));
+                        crate::complain(std::io::stderr(), format_args!("cannot open debug log: {e}; logging to stdout"));
                         Box::new(std::io::stdout())
                     }
                 },
@@ -1242,7 +1242,7 @@ impl Overlays {
     /// once, and every snapshot from then on (so every overlay's world) keeps only what they
     /// allow. Set at start, before the watcher, and whenever one of them changes.
     pub fn set_places(&self, rules: SpotRules) {
-        let logged = json!({ "kind": "places", "rules": rules });
+        let logged = json!({ "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "apps": rules.apps, "by_hand": rules.by_hand });
         if self.shared.apps.set_rules(rules) {
             self.shared.log(logged);
         }
@@ -1530,6 +1530,20 @@ impl Shared {
             map.insert("qpc".into(), json!(platform::timestamp()));
         }
         let _ = log.send(Logged::Line(entry.to_string()));
+    }
+
+    fn log_world(&self, label: &str, world: &World) {
+        if self.logging() {
+            let Ok(mut world) = serde_json::to_value(world) else { return };
+            if let Some(surfaces) = world["surfaces"].as_array_mut() {
+                for surface in surfaces {
+                    if let Some(surface) = surface.as_object_mut() {
+                        surface.remove("app");
+                    }
+                }
+            }
+            self.log(json!({ "kind": "world", "overlay": label, "world": world }));
+        }
     }
 
     /// Webviews with nothing to show (paused, hidden by full screen, nobody on the monitor) are
@@ -1973,12 +1987,12 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, measure: shared.config.measure, fps: shared.config.fps },
     };
     shared.log(json!({
-        "kind": "attach", "overlay": config.label, "companions": config.companions, "paused": config.paused,
+        "kind": "attach", "overlay": config.label, "companions": config.companions.len(), "paused": config.paused,
         "settings": config.store.len(), "hint": config.hint.is_some(), "offer": config.offer,
     }));
     // The world the page starts with (later ones are logged as they are sent).
     if let Some(world) = &config.world {
-        shared.log(json!({ "kind": "world", "overlay": config.label, "world": world }));
+        shared.log_world(&config.label, world);
     }
     shared.sync_apps(&st);
     Ok(config)
@@ -2246,7 +2260,7 @@ fn page_failed(parts: &Parts<'_>, label: &str, id: &str, text: &str, last: bool)
     let i = overlay_index(&st, label)?;
     let State { overlays, cast, hand, .. } = &mut *st;
     let member = cast.get_mut(id).filter(|m| m.monitor == overlays[i].monitor.id);
-    shared.log(json!({ "kind": "failed", "overlay": label, "id": id, "text": text, "last": last, "counts": member.is_some() }));
+    shared.log(json!({ "kind": "failed", "overlay": label, "id": id, "last": last, "counts": member.is_some() }));
     let Some(m) = member else { return Ok(()) };
     let failure = Failure { text: text.chars().take(MOST_TEXT).collect(), last };
     m.failed = Some(failure.clone());
@@ -2389,6 +2403,39 @@ mod tests {
         }
         finish_log(&log);
         assert_eq!(written.lock().unwrap().lines().last(), Some("line 19"));
+    }
+
+    #[test]
+    fn place_and_world_logs_omit_program_identifiers() {
+        let (log, received) = mpsc::channel();
+        let mut config = Config::from_env();
+        config.log = Some(log);
+        let overlays = Overlays::new(config);
+        let app = "example-private-editor";
+        overlays.set_places(SpotRules::new(true, true, true, [app]));
+        let world = World {
+            viewport: crate::system::Viewport { width: 1000.0, height: 800.0, dpr: 1.0 },
+            ceiling: 0.0,
+            floor: crate::system::Floor { x1: 0.0, x2: 1000.0, y: 800.0, z: 1, weight: 0.4 },
+            surfaces: vec![crate::system::Surface {
+                id: "win:1:spot".into(), owner_id: "win:1".into(), kind: "edge", x1: 100.0, x2: 500.0, y: 300.0,
+                weight: 2.0, from: None, to: None, edge: None, scale: None, room: None, sit: None, inside: None,
+                at: None, pill: None, wall_side: None, by_hand: false, near: None, app: Some(app.into()), slide: None,
+            }],
+            occluders: Vec::new(), over: Vec::new(), by_hand: false,
+        };
+        overlays.shared.log_world("overlay-0", &world);
+        let lines: Vec<Value> = received.try_iter().filter_map(|line| match line {
+            Logged::Line(line) => {
+                assert!(!line.contains(app));
+                Some(serde_json::from_str(&line).unwrap())
+            }
+            Logged::Finish(_) => None,
+        }).collect();
+        assert!(lines.iter().any(|e| e["kind"] == "places"));
+        let line = lines.iter().find(|e| e["kind"] == "world").unwrap();
+        assert_eq!(line["world"]["surfaces"][0]["id"], "win:1:spot");
+        assert!(line["world"]["surfaces"][0].get("app").is_none());
     }
 
     #[test]

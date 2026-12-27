@@ -311,14 +311,14 @@ test('a line comes at once on a change, a few a second on the way, one a second 
   assert.equal(sent.length, before + 2, 'no frames, still one a second');
   assert.equal(companionIn(sent.at(-1), 'bit').outside, 20);
 });
-test('of one a person made it says the name and the looks too, at once when they change', () => {
-  const sent = [], about = { name: 'Nova', looks: 'a1' };
+test('of one a person made it says when the drawing fingerprint changes', () => {
+  const sent = [], about = { looks: 'a1' };
   const reporter = createReporter({ cast: () => [me()], view: () => ({ ...SCREEN, paused: false }), send: line => sent.push(line), about: () => ({ ...about }) });
   reporter.frame(0);
-  about.name = 'Ada';
+  about.looks = 'b2';
   reporter.frame(10);
   reporter.frame(20);
-  assert.deepEqual(sent.map(line => notAsMade(line.companions[0], { name: 'Ada', looks: 'a1' })), ['its name is Nova, not Ada', null]);
+  assert.deepEqual(sent.map(line => notAsMade(line.companions[0], { looks: 'b2' })), ['it looks different (a1, not b2)', null]);
 });
 
 // ---------- who takes part ----------

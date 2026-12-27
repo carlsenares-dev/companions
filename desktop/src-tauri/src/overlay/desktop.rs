@@ -441,7 +441,7 @@ pub(super) fn update(shared: &Shared, snapshot: Snapshot) -> Changes {
             if o.events.is_some() {
                 if let Some(world) = world_for(o, &snapshot).filter(|w| o.world.as_ref() != Some(w)) {
                     if shared.logging() {
-                        shared.log(json!({ "kind": "world", "overlay": o.label, "world": world }));
+                        shared.log_world(&o.label, &world);
                     }
                     let look = dragged.map(|(id, bounds)| look_at(o, id, bounds, at));
                     o.new_world(world, look);

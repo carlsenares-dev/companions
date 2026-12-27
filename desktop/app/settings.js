@@ -73,9 +73,7 @@ const events = new Channel();
 events.onmessage = event => (onEvent ? onEvent(event) : waiting.push(event));
 const config = await invoke('settings_attach', { events });
 const debug = config.debug ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-// (What the app refuses about a companion is { code, message }.)
-const inWords = error => String(error?.stack || (error?.code ? `${error.code}: ${error.message}` : error));
-const report = error => (debug ? debug({ kind: 'error', message: inWords(error) }) : console.error(error));
+const report = error => (debug ? debug({ kind: 'error', source: 'settings', message: error?.code === 'write-failed' ? 'write-failed' : 'Settings command failed' }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 
@@ -213,6 +211,8 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
+const iconQueue = [];
+let loadingIcons = 0;
 keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
@@ -220,15 +220,33 @@ function appIcon(app, name) {
   const letter = h('span', { class: 'appicon letter', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
   icons.set(key, letter);
   const size = Math.min(64, Math.max(16, Math.round(ICON_SIZE * devicePixelRatio)));
-  invoke('app_icon', { app, size }).then(raw => {
+  iconQueue.push({ app, size, key, letter });
+  loadIcons();
+  return letter;
+}
+
+function loadIcons() {
+  while (loadingIcons < 4 && iconQueue.length) {
+    const { app, size, key, letter } = iconQueue.shift();
+    if (icons.get(key) !== letter) continue;
+    loadingIcons++;
+    loadIcon(app, size, key, letter).finally(() => {
+      loadingIcons--;
+      loadIcons();
+    });
+  }
+}
+
+async function loadIcon(app, size, key, letter) {
+  try {
+    const raw = await invoke('app_icon', { app, size });
     const bytes = new Uint8ClampedArray(raw);
-    if (bytes.length !== size * size * 4) return;
+    if (icons.get(key) !== letter || bytes.length !== size * size * 4) return;
     const canvas = h('canvas', { class: 'appicon', 'aria-hidden': 'true', width: size, height: size });
     canvas.getContext('2d').putImageData(new ImageData(bytes, size, size), 0, 0);
     icons.set(key, canvas);
     panel.refresh();
-  }, () => { /* no icon known: the letter stays */ });
-  return letter;
+  } catch { /* no icon known: the letter stays */ }
 }
 
 // An app's row: its switch with its icon and name; an app that shows only its page has that one

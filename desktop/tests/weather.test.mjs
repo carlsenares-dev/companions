@@ -222,7 +222,7 @@ test('a weather that can not be loaded costs nobody anything', { timeout: 120000
     for (const end = Date.now() + 5000; Date.now() < end && !about(); await sleep(20)) { /* it's on its way */ }
     await win.evaluate(`new Promise(done => { let frames = 0; const off = __companions.runtime.on('frame', () => { if (++frames === 5) { off(); done(); } }); __companions.pacer.boost(500); })`);
     assert.equal(about(), 1, `${win.label}: reported once`);
-    assert.equal(app.logged.filter(e => e.overlay === win.label && e.kind === 'error' && e.message.startsWith('The weather ended: ')).length, 1, 'the log says it');
+    assert.equal(app.logged.filter(e => e.overlay === win.label && e.kind === 'error' && e.source === 'weather').length, 1, 'the log says it');
     assert.ok(await win.evaluate('__companions.runtime.inspect.cast.length === 1 && __companions.runtime.inspect.cast.every(c => c.bbox)'));
     await level(win, 'still');
   }

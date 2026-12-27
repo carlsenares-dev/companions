@@ -891,7 +891,12 @@ try {
       return { kept, free, own: own ? sec() : null };`);
     check(next.kept && next.free !== null && next.own !== null, 'page API: hold(id, false) lets it carry on',
       `on hold until then ${next.kept}, free after ${next.free} s, something of its own after ${next.own} s`);
-    // It lets go by itself: picked up, taken off the page, destroy().
+    // It lets go by itself: a change of motion, picked up, taken off the page, destroy().
+    await free();
+    const beforeStill = await page.eval("const held = Companions.hold('clawd'); Companions.setOptions({ motion: 'still' }); return held;");
+    await free();
+    check(beforeStill && !await onHold(), 'page API: changing motion ends the page hold');
+    await page.eval("Companions.setOptions({ motion: 'moving' });");
     await free();
     await page.eval("Companions.hold('clawd');");
     const me = (await regions(page)).find(r => r.id === 'clawd');

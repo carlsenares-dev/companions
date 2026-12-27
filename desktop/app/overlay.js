@@ -58,7 +58,7 @@ const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch((
 // (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
 // refused, which is no error: `overlay_index` in overlay/mod.rs.)
 const gone = `${config.label} is not an overlay`;
-const report = error => { if (error !== gone) { if (debug) debug({ kind: 'error', message: String(error?.stack || error) }); else console.error(error); } };
+const report = error => { if (error !== gone) { if (debug) debug({ kind: 'error', source: 'overlay' }); else console.error(error); } };
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 // For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
@@ -66,7 +66,7 @@ const timing = debug && config.debug.measure ? createTiming() : null;
 if (config.world) timing?.startsWithWorld();
 // The debug log says once a minute how much there is of what the page keeps to draw with (kept.js, only loaded for that).
 const { countCanvases, oldestMarker } = debug ? await import('./kept.js') : {}, canvases = countCanvases?.(), marker = oldestMarker?.();
-debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { ...config, world: undefined } });
+debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { unit: config.unit, debug: { fps: config.debug.fps } } });
 
 // The host makes this page's CSS pixels the monitor's device pixels (its webview draws at scale
 // 1), sends the world in them, and the runtime's sizes become whole device pixels (pixelScale:
@@ -409,7 +409,7 @@ runtime.on('change', change => {
     hand.lost(change.id);
     invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
   }
-  if (change.type === 'weather-failed') debug?.({ kind: 'error', message: `The weather ended: ${change.text}` });   // (the runtime put it in the console)
+  if (change.type === 'weather-failed') debug?.({ kind: 'error', source: 'weather' });
   // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
   if (change.type === 'designs') hand.lost(change.id);
 });
@@ -554,7 +554,7 @@ onHostEvent = event => {
 if (debug) {
   const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
     view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }),
-    about: ({ design }) => (isMadeId(design.id) ? { name: design.name, looks: looksOf(design, writeMade) } : null) });
+    about: ({ design }) => (isMadeId(design.id) ? { looks: looksOf(design, writeMade) } : null) });
   const balls = createBallReporter({ ball: () => hooks.weather?.ball?.(), unit: () => env.S, send: debug });
   if (!timing) runtime.on('frame', () => { reporter.frame(performance.now()); balls.frame(performance.now()); });
   setInterval(() => reporter.beat(performance.now()), 1000);
@@ -609,5 +609,5 @@ async function alive() {
   setTimeout(alive, 1000);
 }
 alive();
-debug?.({ kind: 'started', companions: config.companions, designs: Object.keys(designs).length,
+debug?.({ kind: 'started', companions: config.companions.length, designs: Object.keys(designs).length,
   ms: { designs: Math.round(loaded - loading), runtime: Math.round(created - loaded), page: Math.round(created) } });

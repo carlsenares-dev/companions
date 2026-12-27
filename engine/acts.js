@@ -61,7 +61,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (l === FLOOR) { lo = Math.max(lo, 10 * s); hi = Math.min(hi, castleLeft() - half - 8); }
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     const seat = seatX(me, g, own);
-    if (seat !== null) lo = hi = clamp(seat, ...restOnScreen(me, own, lo, hi, half, true));
+    if (seat !== null) lo = hi = seat;
     const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides });
     if (!at) continue;
     const rest = l === FLOOR || airborne(me.design) ? 'stand' : l.kind === 'text' ? 'sit'
@@ -298,9 +298,14 @@ export async function think(g) {
 }
 
 // ---------- furniture it pulls out: the deck chair and the bed ----------
-// Each is a prop on the floor plus a one-point "ledge" to sit or lie on.
+// The seat exists only while its prop is on stage and still on the floor.
 export const furnitureLedge = (me, key, row, dx = 0) => ({ id: `${key}:${me.design.id}`, kind: key, win: null, weight: 0,
-  geom: () => { const f = me[key]; return f ? { x1: f.x + dx * f.s, x2: f.x + dx * f.s, y: f.y + row * f.s, s: f.s } : null; } });
+  geom() {
+    const f = me[key];
+    if (!f || !props.has(f) || f.y !== floorY() || f.y > env.H) return null;
+    const x = f.x + dx * f.s, y = f.y + row * f.s;
+    return x >= 0 && x <= env.W && y >= 0 ? { x1: x, x2: x, y, s: f.s } : null;
+  } });
 
 // A floor spot with room for a piece of furniture `w` crab pixels wide beside it. Where the floor lies
 // over content, only in a stretch with nothing under it (floor.rest); null when there is none.
@@ -375,9 +380,9 @@ export async function sleep(g, awake, how) {
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
 async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
-  const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;
+  const me = g.me, p = me.pose, s = me.s, t0 = clockNow();
   let nightcap = !own;
-  if (nightcap) me.restoreHead = keepHead;            // put back if the nap is interrupted
+  if (nightcap) me.restoreHead = me.outfit.head;
   // A big yawn and a stretch.
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
   await wait(800, g);
@@ -398,7 +403,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
       fx.star(me.x + 3 * s, me.y - 8 * s, 400);
       await wait(300, g);
       p.capDown = true; await wait(350, g);
-    } else delete me.restoreHead;
+    } else restoreHead(me);
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
@@ -431,10 +436,17 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   Object.assign(p, { sit: false, legs: 'stand', armL: 'up', armR: 'up' }); setShape(me, 'tall');
   await wait(560, g);
   p.armR = 'up'; await wait(200, g);
-  if (nightcap) { me.outfit = { ...me.outfit, head: keepHead }; delete me.restoreHead; }
+  if (nightcap) restoreHead(me);
   fx.puff(me.x, Math.min(me.y - 7 * s, topOf(me) + 3 * s), s);   // by its head, on a tall one too
   if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   await lookAround(g);
+}
+
+// A choice made while it wore something else belongs to it, too.
+export function restoreHead(me) {
+  if (!('restoreHead' in me)) return;
+  me.outfit = { ...me.outfit, head: me.restoreHead };
+  delete me.restoreHead;
 }
 
 async function getIntoBed(g) {
@@ -767,7 +779,7 @@ export async function aliveLoop(g, state) {
   let after = 1, left = null;                        // how much longer it rests after what it just did; what is left of a rest it broke off
   // (Between two turns a frame passes, whatever they did: a rest can be over at once, a trip refused, a thing to do
   // not possible where it is, and turns that take no time stop the whole page.)
-  for (; state.alive() && !state.chatOpen(); await tick(g)) {
+  for (; state.alive(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
     // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
     if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; await wait(rand(4000, 9000) * activityOf(me).rest, g); await hooks.comeDown(g); continue; }

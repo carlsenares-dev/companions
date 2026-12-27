@@ -259,7 +259,7 @@ pub fn run() {
             let companions = Companions::of(handle);
             let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
             overlays.logger()(json!({
-                "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
+                "kind": "settings", "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen.len(),
                 "identity": handle.state::<Identity>().describe(),
             }));
             if opened.fresh {

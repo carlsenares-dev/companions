@@ -36,14 +36,6 @@ impl Launcher {
         }
     }
 
-    pub fn get_app_name(&self) -> &str {
-        &self.name
-    }
-
-    pub fn get_app_path(&self) -> &str {
-        &self.command
-    }
-
     fn read(&self, key: &HSTRING, kind: REG_ROUTINE_FLAGS, buffer: &mut [u8]) -> Result<Option<usize>, String> {
         let mut size = buffer.len() as u32;
         // SAFETY: the two strings live through the call and size is the writable byte count.

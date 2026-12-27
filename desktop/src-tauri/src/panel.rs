@@ -1058,7 +1058,7 @@ pub async fn settings_attach(
     config.drafts = drafts.whole();
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
-        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
+        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": { "on": config.start_with_windows, "blocked": config.start_blocked }, "show": config.show,
         "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
@@ -1282,7 +1282,13 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
         return Err(format!("no file known for {app}"));
     }
     let size = size.clamp(16, 256);
-    crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
+    seen_icon(move || crate::system::app_icon(&file, size)).await?
+        .map(tauri::ipc::Response::new).ok_or_else(|| "no icon".into())
+}
+
+async fn seen_icon<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    static ICONS: crate::installed::Lookups<4> = crate::installed::Lookups::new();
+    ICONS.run(work).await
 }
 
 #[cfg(test)]

@@ -727,7 +727,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (asking && !is('a second press opens a second window')) return;
       asking++;
       const name = `${is('it proposes another name') ? 'companion' : disk.made.get(id).name}.companion.json`;
-      say({ kind: 'save_as', proposed: name, asks: true });
+      say({ kind: 'save_as', asks: true });
       if (is('the window for saving never comes')) return;
       const one = { name, place: null, asks: null, chosen(place) {
         asking--;

@@ -1,14 +1,14 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
-import { env, clamp, rand, pick, Cancelled, frame, startRun, tick } from '../engine/core.js';
+import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
-import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, followRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { alongEdge, comesAndGoes } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
-import { clickBoxes, takesClick } from '../engine/clickable.js';
+import { clickBoxes, insideBoxes, takesClick } from '../engine/clickable.js';
 import { boxesLeft, coveredAt, cut, cutOff, drawnIn, hiding, leavesAll, lookBehind, unseen } from '../engine/cover.js';
 import * as fx from '../engine/particles.js';
 import { shows, look } from '../engine/lost.js';
@@ -137,6 +137,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         goBy(me, { ...now, activity: STILL });
       } else goBy(me, now);
     }
+    const runs = new WeakMap();                               // request order and run generations, private to this runtime
     const add = (id, base) => {
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
@@ -155,6 +156,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // (Which of the animations play is one of its settings.)
       const settings = loadSettings(store, id, defaults), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
       applySettings(me, settings); behavior(me);
+      runs.set(me, {});
       all[id] = me;                                            // only once all of it worked
       ownFiles.keep(id, laid);
       registerDesigns({ [id]: design });
@@ -225,7 +227,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!events.has(name)) events.set(name, new Set());
       events.get(name).add(fn); return () => events.get(name)?.delete(fn);
     };
-    let alive = options.alive ?? true, chatOpen = false, lastInput = clockNow(), lastKey = 0;
+    let alive = options.alive ?? true, chatOpen = false, lastInput = clockNow();
     const state = {
       alive: () => alive,
       chatOpen: () => chatOpen,
@@ -233,9 +235,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Sleepers wake on a click, a key, or a lot of mouse movement; small nudges don't wake them.
       wakeUp: me => {
         if (me.wakeRequest) { me.wakeRequest = false; return true; }
-        const now = clockNow();
-        if (now - lastKey < 500) return true;
-        return travelled(2000, now) > 600;
+        return travelled(2000) > 600;
       },
     };
 
@@ -269,9 +269,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const here = under(me);
         arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
       }
-      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false; me.aside = false;
+      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
-      if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
+      acts.restoreHead(me);
       if (hanging && spotPoint(me, me.anchor)) { Object.assign(me, { bob: 0, think: false, typing: false }); return; }
       letGo(me);                                   // hanging by its feet: a new action never starts there
       if (me.anchor && !spotPoint(me, me.anchor)) me.anchor = null;
@@ -293,17 +293,36 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       && under(me).g.y - me.y > 2;
 
     const mainBusy = me => busy.has(me);
+    // Requests outlive the runs they start. A late download must also yield to a command
+    // that has already finished, or to somebody picked up and put down again.
+    let turns = 0;
+    const nextTurn = () => ++turns;
+    function request(members, turn = nextTurn()) {
+      if (members.some(me => runs.get(me).requested > turn)) return false;
+      for (const me of members) runs.get(me).requested = turn;
+      return true;
+    }
+    // Alive governs the life after a command, even when it changes in the middle of one.
+    const explicit = me => runs.get(me).explicit === me.gen;
+    function command(members, begin, turn) {
+      if (!request(members, turn) || begin() === false) return;
+      for (const me of members) runs.get(me).explicit = me.gen;
+    }
     // After an action: its own life (aliveLoop), or staying where it is (stayLoop) at Still, while
     // a Show me holds it or while it's only visiting; a visitor whose Show me is over goes again.
     async function thenLive(me, g) {
+      const current = runs.get(me);
+      current.explicit = current.hunt = null;
       if (destroyed || !cast.includes(me)) { me.idle = true; return; }
+      keepsSize(me);
       if (visitors.has(me) && !showMe.of(me)) { await showMe.leave(g); return; }
-      if (!alive || mainBusy(me)) me.idle = true;
+      while (mainBusy(me)) await tick(g);
+      if (!alive) me.idle = true;
       else if (own(me) && !showMe.of(me)) await acts.aliveLoop(g, state);
       else await acts.stayLoop(g);
     }
 
-    // A new run starts once the run it interrupts has stopped (at its next frame) and cleaned up, so
+    // A new run starts once the run it interrupts has stopped and cleaned up, so
     // that run's cleanup (putting its pose back, say) can't undo the new one. It never waits long:
     // a run stuck on something other than frames is left behind after a moment.
     const STOP_WAIT = 250;
@@ -327,10 +346,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         await before;
         if (g.n !== me.gen) return;                            // replaced again while it waited
         if (destroyed || !cast.includes(me)) return;
+        runs.get(me).acting = g;
         try {
           strikes.putBack(me, g.n);
           if ((!settling || settling() === false) && comesDown(me, snap)) await fallDown(g);
-          await action(g);
+          if (g.n === me.gen) await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
         catch (e) { runFailed(g, e); }
@@ -341,9 +361,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // away) while it was on its way somewhere, moved by hand off its spot, or up in the air (on its friend's
     // head), it stops where it is or comes down: no jump to the far end, to the ground, or back to where it
     // began. Asked twice (the group's end, then the Show me's), it's stopping already.
-    const stopping = new WeakMap();                            // companion -> the run it stops in
     function goOn(me) {
-      if (!me.idle && stopping.get(me) === me.gen) return;
+      if (!me.idle && runs.get(me).stopping === me.gen) return;
       const pt = me.anchor && spotPoint(me, me.anchor);
       const feet = me.y - me.jump, below = under(me, { feet });
       const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
@@ -352,13 +371,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
       me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
-      stopping.set(me, me.gen);
+      runs.get(me).stopping = me.gen;
     }
 
     // Companions doing something together. If one gets interrupted (picked up, say), the others
     // go back to their own lives. Their run tokens say so (g.together), so an ability can tell it's
     // part of something bigger and doesn't start a game of its own.
     const groups = new WeakMap();                              // companion -> the run tokens of its last group
+    let duelPair = null;                                       // from the request through the fighters' preparations
     const inGroup = me => !!groups.get(me)?.some(g => g.me === me && g.n === me.gen);
     function runGroup(members, script) {
       if (destroyed) return;
@@ -366,13 +386,19 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const me of members) { me.idle = false; groups.set(me, gs); }
       const group = (async () => {
         await before;
-        const release = () => gs.forEach((g, i) => { if (members[i].gen === g.n) goOn(members[i]); });
+        const release = () => {
+          if (duelPair === gs) duelPair = null;
+          for (const g of gs) if (g.me.gen === g.n) goOn(g.me);
+        };
         const left = () => gs.some(g => g.n !== g.me.gen);     // one was given something else meanwhile
         if (left()) { release(); return; }
         try {
           // (Whoever is up in the air comes down before it begins, and the others wait for it.)
-          const falling = gs.filter(({ me }) => { strikes.putBack(me, me.gen); return theirs(comesDown)(me); });
-          await Promise.all(falling.map(g => theirs(() => fallDown(g))(g.me)));
+          for (const g of gs) runs.get(g.me).acting = g;
+          await asOne(tokens => {
+            const falling = tokens.filter(({ me }) => { strikes.putBack(me, me.gen); return theirs(comesDown)(me); });
+            return Promise.all(falling.map(g => theirs(() => fallDown(g))(g.me)));
+          })(gs);
           for (const me of members) me.ranAt = null;
           if (!left()) await script(gs);
         }
@@ -482,6 +508,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Show me (showme.js): what it needs of the runtime. A visitor comes on screen like a newcomer
     // but isn't a member: the menu's On screen, the saved list and the host's list stay as they were.
     const showMe = createShowMe({
+      nextTurn, request, explicit, canDuel, runDuel,
       all, cast, companion, ready, fights, together, weather: loadWeather && weather.code, letItSnow: weather.show, joins, free, emit, barred, leaveOver, intoSight,
       order: () => listed.map(c => c.id).filter(id => !barred(id)),
       known: id => known.has(id),
@@ -494,8 +521,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       turnEvil: me => turnEvil(me),
       visit: me => updateOnScreen(me, true, { visit: true }),
       visiting: me => visitors.has(me),
-      dismiss: (me, { puff = false } = {}) => { if (visitors.has(me)) updateOnScreen(me, false, { quiet: !puff }); },
+      dismiss: (me, { puff = false } = {}) => { if (visitors.has(me)) updateOnScreen(me, false, { visit: true, quiet: !puff }); },
     }, showMeFrom);
+    const keepsGoing = me => me.held || explicit(me) || visitors.has(me) || !!showMe.of(me)
+      || (inGroup(me) && groups.get(me).some(g => isCurrent(g) && showMe.of(g.me)));
 
     // The party: the host sets it up; when the beat drops, everyone who joins parties dances along.
     // Sleepers wake up to the music and join once they're up, and so does anyone who comes free later.
@@ -522,16 +551,31 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     // Fights (fights.js): two that fight have a duel. One turned evil goes after the others one by one:
     // those that fight have a duel with it, the rest run away. Both only begin once the fights are here (runtime/fights.js).
-    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB));
+    // One duel at a time, including an ultra shown on its own. Asking one of its fighters
+    // for a new duel interrupts the old one in the usual way.
+    function canDuel(A, B) {
+      const pair = duelOn()?.fighters ?? (duelPair?.every(isCurrent) && duelPair.map(g => g.me));
+      return !pair || pair.includes(A) || pair.includes(B);
+    }
+    function runDuel(A, B, script) {
+      if (!canDuel(A, B)) return false;
+      runPair(A, B, script);
+      duelPair = groups.get(A);
+    }
+    const startDuel = (A, B) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB));
     const turnEvil = me => run(me, async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
     // A host's command may come before the code for it (the fights, or what they play together): then it begins once that is
     // here, if all it's for are still there for it: on screen, not in the hand or asleep since, nor doing something else that
     // was asked of them since.
     const onceHere = (part, begin) => (...members) => {
-      if (part.code) { begin(...members); return; }
+      const turn = nextTurn(), start = () => command(members, () => begin(...members), turn);
+      if (part.code) { start(); return; }
+      request(members, turn);
       const were = members.map(({ gen, sleeping }) => ({ gen, sleeping }));
       const goesOn = (me, was) => cast.includes(me) && (me.gen === was.gen || me.idle || me.living === me.gen) && (!me.sleeping || was.sleeping);
-      part.bring().then(here => { if (here && members.every((me, i) => goesOn(me, were[i]))) begin(...members); });
+      part.bring().then(here => {
+        if (here && !destroyed && members.every((me, i) => goesOn(me, were[i]))) start();
+      });
     };
     // For a host's own dances: engine/together.js, or null when it can't be had.
     const bringTogether = () => together.bring().then(() => together.code);
@@ -559,10 +603,18 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const shared = (others, script, alone) => (alone || others.length > 1 ? ledBy : asOne)(script);
     acts.hooks.intoSight = intoSight;
     acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
+    function recruit(me, others, script, alone) {
+      // Another run may already own the asker while this one's continuation is queued in the same frame.
+      const asker = runs.get(me)?.acting;
+      if (!asker || !isCurrent(asker) || !cast.includes(me)) return false;
+      const requested = explicit(me), members = [me, ...others];
+      runGroup(members, shared(others, script, alone));
+      if (requested) for (const member of members) runs.get(member).explicit = member.gen;
+      return true;
+    }
     acts.hooks.playWith = (me, others, script, { alone = false } = {}) => {
       if (!others.length || unseen(me) || !others.every(o => joins(o, me))) return false;
-      runGroup([me, ...others], shared(others, script, alone));
-      return true;
+      return recruit(me, others, script, alone);
     };
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable, not in a duel and not just hit by something. True when it starts.
@@ -570,8 +622,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const duel = duelOn(), ok = o => reachable(o) && !unseen(o) && !duel?.fighters.includes(o) && !strikes.reacts(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
-      runGroup([me, ...others], shared(others, script, alone));
-      return true;
+      return recruit(me, others, script, alone);
     };
 
     // A host can place companions itself where the runtime would move them on its own (options.place):
@@ -690,10 +741,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me.held || me.atHome) { me.win = null; return; }
       fallOn(me, now, !options.ride);                          // (a page scrolls under a trip: that is no window coming under it)
       keepsGoal(me);
+      const atRest = me.anchor && !me.moving && (me.sleeping || (me.idle && me.atIt !== me.gen));
+      const seatGone = atRest && !followRest(me);
       keepsLine(me, was);
-      if (me.idle && me.anchor && !me.moving && !me.sleeping && me.atIt !== me.gen) toNewName(me);   // (in the middle of nothing)
+      if (atRest && !me.sleeping) toNewName(me);               // (in the middle of nothing)
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
-      const pt = resting ? spotPoint(me, newName(me.anchor)) : null, slips = hang && pt ? Math.hypot(pt.x - me.x, pt.y - me.y) : 0;
+      const pt = resting && !seatGone ? spotPoint(me, newName(me.anchor)) : null, slips = hang && pt ? Math.hypot(pt.x - me.x, pt.y - me.y) : 0;
       // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
       // is gone: its move ends there, resting or not, and never goes on to read where a closed window is. And so it
       // does, awake or asleep, once that is too high up: from as high as all of it shows (over-top.js). Hanging
@@ -732,8 +785,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           me.lost = hidden || 'covered';           // covered by something it would lie over, or no room left above: it moves somewhere visible
           // (Without a life of its own just now it moves here: Alive off, at Still, a Show me, a visit; up in
           // the air it always does.)
-          if (me.idle && air) { me.lost = false; run(me, g => acts.moveOn(g, true)); }
-          else if (me.idle && (!alive || !own(me) || showMe.of(me))) { me.lost = false; run(me, async g => { if (!await intoSight(g)) await travelTo(acts.spots.near(me) || acts.spots.far(me), g); }); }
+          if (me.idle && (air || !alive || !own(me) || showMe.of(me))) { me.lost = false; run(me, g => acts.moveOn(g, true)); }
         } else if (me.lost === 'covered') me.lost = false;       // (the window went away in time)
       }
       // Where it may not stay it moves on, also from the middle of something it does by itself, but not out of a nap, a
@@ -859,6 +911,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const dt = Math.min(1000, now - (clocks.last ?? now));
       clocks.last = now;
       const P = partyOn();
+      // Usually the next hunt ends a spell with a shake of the head. It may never
+      // get a turn (in the hand, at Still, behind a window, or while others play).
+      for (const me of cast) if (me.evil) {
+        const shown = showMe.of(me);
+        const blocked = P || chatOpen || duelOn() || !free(me) || (!own(me) && !shown);
+        if ((!shown && (!alive || keepsStill(me))) || (now > me.evil.until && blocked && runs.get(me).hunt !== me.gen)) me.evil = null;
+      }
       if (P) { hadTurn('party'); for (const me of cast) if (me !== P.host && free(me) && joinsParty(me)) joinParty(me, P); return; }
       if (fightDirector(now, dt)) return;                      // a duel, or an evil one about: no games meanwhile
       if (!alive || chatOpen) return;
@@ -886,15 +945,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const clocks = { fight: 0, evil: 0, fightDue: minutes(FIGHT_EVERY), evilDue: minutes(EVIL_EVERY),
       play: 0, playDue: minutes(PLAY_FIRST), played: null, tried: false, last: null };   // (played: what there was last, 'party' or 'ball'; tried: a party since then came to nothing)
     function fightDirector(now, dt) {
-      // Switched off, an evil one is itself again at once, unless a Show me turned it: that plays out.
-      if (!alive) for (const me of cast) if (me.evil && !showMe.of(me)) me.evil = null;
       const evil = cast.filter(me => me.evil);
       if (!alive && !evil.length) return false;
       const D = duelOn();
       if (D) { if (alive) for (const me of cast) if (joins(me) && !D.fighters.includes(me)) run(me, g => fights.code.watch(g, D)); return true; }
+      if (duelPair?.every(isCurrent)) return true;
       if (chatOpen) return evil.length > 0;
       for (const E of evil) {
-        if (free(E) && (own(E) || showMe.of(E))) run(E, g => fights.code.hunt(g, { victims: cast.filter(o => o !== E && joins(o, E)), ...hunting }));
+        if (free(E) && (own(E) || showMe.of(E))) {
+          run(E, g => fights.code.hunt(g, { victims: cast.filter(o => o !== E && joins(o, E)), ...hunting }));
+          runs.get(E).hunt = E.gen;
+        }
         if (!alive) continue;
         for (const me of cast) {
           if (me === E || me === E.evil?.target || !joins(me) || now < (me.waryAt || 0)) continue;
@@ -934,13 +995,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
 
     // Who takes a click at a point: the front one of which something can be seen there (clickable.js), and no window over it.
-    const clickableNow = me => me.hit?.parts.length > 0 && me.alpha >= 0.5 && !me.atHome;
+    // A pointer can move into a play between frames. Give the host and press() the same answer.
+    const clickableNow = me => {
+      if (!me.hit?.parts.length || me.alpha < 0.5 || me.atHome) return false;
+      const p = me.playingPointer && pointerAt();
+      return !p?.hover || !insideBoxes(clickBoxes(me.hit), p);
+    };
     const hit = pt => backToFront().reverse().find(me => clickableNow(me) && takesClick(me.hit, pt.x, pt.y) && !coveredAt(me, pt.x, pt.y)) ?? null;
 
     // Picks one up: a press on it, or the host's hold (`dragging` from the start). It's a drag once the pointer has moved
     // a little, else a click.
     function pickUp(me, pointerId, { x, y }, dragging = false) {
-      const ptr = { x, y, down: true }, drag = () => run(me, g => acts.dragged(g, ptr, land), { snap: false });
+      const ptr = { x, y, down: true }, drag = () => {
+        me.held = true;                                        // follow must leave it alone even before dragged starts
+        command([me], () => run(me, g => acts.dragged(g, ptr, land), { snap: false }));
+      };
       const move = p => {
         Object.assign(ptr, { x: p.x, y: p.y });
         if (!dragging && Math.hypot(p.x - x, p.y - y) > 5) { dragging = true; drag(); }
@@ -951,8 +1020,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           ptr.down = false;
           if (dragging) return;
           emit('click', { id: me.design.id });
-          if (me.sleeping) me.wakeRequest = true;
-          else run(me, g => acts.clicked(g));
+          if (me.sleeping) { request([me]); me.wakeRequest = true; }
+          else command([me], () => run(me, g => acts.clicked(g)));
         },
         cancel() { ptr.down = false; },
       }, { x, y });
@@ -985,7 +1054,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function answer(e, now, did) {
       if (e.type === 'idle') { lastInput = now - e.ms; return; }
       if (e.type === 'out') { things.pointerAt(null); return; }   // it left this screen: no input
-      if (e.type === 'key') lastKey = now;
+      if (e.type === 'key') for (const me of cast) if (me.sleeping) me.wakeRequest = true;
       const pt = { x: e.x, y: e.y };
       // (A move without a button down, and something is still in that pointer's hand: its release never got here.)
       if (e.type === 'move') { things.pointerAt(pt); if (e.pressed === false) gesture.finish(e.pointerId, 'cancel'); else gesture.move(e.pointerId, pt); }
@@ -1014,7 +1083,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // One that isn't here yet comes on screen once it has loaded (a promise), unless it was taken off
     // again meanwhile: the latest call for a companion wins.
     const wanted = new Map();
-    function setOnScreen(id, on) {
+    function setOnScreen(id, on, quiet = false) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
@@ -1027,7 +1096,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && known.has(id) && !withMoves.has(id)) {
         return ready([id]).then(() => { if (!destroyed && wanted.get(id) === true) updateOnScreen(companion(id), true); });
       }
-      return updateOnScreen(companion(id), on);
+      return updateOnScreen(companion(id), on, { quiet });
     }
     // Where a newcomer appears: on the floor, or with `startOn: 'surfaces'` on one of the world's
     // surfaces, chosen like any trip (where it fits and showMe, away from the others; not leaning),
@@ -1128,9 +1197,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
+        if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me);
         endGroup(me);
-        me.gen++;                                              // stops whatever it was doing
+        startRun(me);                                          // stops whatever it was doing
         gesture.take(me); shake.clear(me);
         strikes.putBack(me);
         try {
@@ -1146,8 +1216,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const initial = initializing ? options.initialSpots?.[me.design.id] : null;
         const opening = initial ? openingFor(me, initial) : null;
         me.anchor = null; me.atHome = false;
-        if (!opening && place(me, 'new')) snapShape(me);       // the host put it somewhere (no puff, no hop)
-        else {
+        const before = me.gen;
+        if (!opening && place(me, 'new')) {
+          snapShape(me);
+          if (me.gen === before) {
+            if (initializing) me.openingPlaced = true;
+            else run(me, async () => {});
+          }
+        } else {
           const spot = opening || newcomerSpot(me) || { ledge: FLOOR, dx: rand(20 * env.S, castleLeft() - 20 * env.S), rest: 'stand' };
           arrive(me, spot); snapShape(me);
           if (opening && options.checkInitialSpots) me.openingPlaced = true;
@@ -1297,6 +1373,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       paint.apply(me, { ...old, ...settings,
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
         does: settings.does ?? old.does });
+      if (me.size !== old.size) me.resized = me.gen;
       // (What is chosen counts at once: what a page wanted there is over, and stays so for the rest. For what has no switch nobody
       // chose anything, whatever was saved for it once: there the page's wish stays.)
       if (now) {
@@ -1317,9 +1394,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function settleActivity(me, wasStill) {
       // Still (activity.js) applies at once: it stops where it is (an evil spell ends with it); back
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
-      if (keepsStill(me) !== wasStill && cast.includes(me) && !showMe.of(me)) {
-        if (wasStill ? me.idle : !me.held) { if (!wasStill) me.evil = null; run(me, async () => {}); }
-      }
+      if (keepsStill(me) === wasStill || !cast.includes(me)) return;
+      if (!wasStill && (!showMe.of(me) || me.held)) me.evil = null;
+      if (!showMe.of(me) && (wasStill ? me.idle : !me.held)) run(me, async () => {});
     }
     // For now it goes by this level and these switches, whatever was chosen for it; null: by what was chosen again. Nothing
     // of it is saved, or among its settings. One that isn't here yet has it from the start.
@@ -1370,7 +1447,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;
-        for (const me of cast) run(me, async () => {});
+        for (const me of cast) if (!keepsGoing(me)) run(me, async () => {});
       }
       if (Array.isArray(next.companions)) {
         const list = next.companions.filter(id => known.has(id));
@@ -1439,14 +1516,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (destroyed || !started || !SIDES.has(side) || !freeToGo(me)) return Promise.resolve(null);
       let finish;
       const result = new Promise(resolve => { finish = resolve; });
-      run(me, async g => {
+      command([me], () => run(me, async g => {
         try {
           await leaveOver(g, side);
+          if (g.n !== me.gen) return;
           const at = { x: me.x, y: me.y };
-          updateOnScreen(me, false, { quiet: true });
+          remove(id);
           finish(at);
         } finally { finish(null); }
-      });
+      }));
       me.running.then(() => finish(null));                     // replaced before it began
       return result;
     }
@@ -1459,7 +1537,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return false;                    // it failed too often
       placeOutside(me, side, at);
-      run(me, g => comeIn(g, side), { snap: false });
+      command([me], () => run(me, g => comeIn(g, side), { snap: false }));
       return true;
     }
     // On screen held at (x, y) by the pointer `pointerId`, as if picked up there (dragged in
@@ -1474,7 +1552,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // On screen let go at (x, y), as if it had been held there until now.
     function drop(id, { x, y }) {
       const me = hangAt(id, x, y);
-      if (me) run(me, land, { snap: false });
+      if (me) command([me], () => run(me, land, { snap: false }));
       return !!me;
     }
     // Hanging below that point, as in the hand (acts.js: dragged). Whatever was in the hand is let go: the app has moved this one already.
@@ -1491,7 +1569,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Off screen at once without a trace (handed to another runtime).
     function remove(id) {
       if (destroyed) return;
-      updateOnScreen(companion(id), false, { quiet: true });
+      setOnScreen(id, false, true);
     }
     function setBusy(me, on) {
       if (on) busy.add(me); else busy.delete(me);
@@ -1526,20 +1604,24 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     function destroy() { return disposal ??= dispose(); }
     async function dispose() {
-      stop(); destroyed = true; alive = false;
-      showsNoMore();
-      showMe.dispose(); lang.reset();
-      for (const me of Object.values(all)) { me.gen++; me.evil = null; }
-      scheduler.flush();
-      await Promise.all(Object.values(all).map(stopped));
-      for (const me of Object.values(all)) strikes.putBack(me);
-      weather.destroy();
-      props.clear(); fx.clear(); cast.length = 0;
-      for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
-      env.ctx.clearRect(0, 0, env.W, env.H);
-      emit('hitRegions', []); emit('destroy'); events.clear();
-      scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
-      if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
+      try {
+        stop(); destroyed = true; alive = false;
+        showsNoMore();
+        showMe.dispose(); lang.reset();
+        for (const me of Object.values(all)) { startRun(me); me.evil = null; }
+        scheduler.flush();
+        await Promise.all(Object.values(all).map(stopped));
+        for (const me of Object.values(all)) strikes.putBack(me);
+        weather.destroy();
+        try { env.ctx.clearRect(0, 0, env.W, env.H); } catch (e) { report(e); }
+      } finally {
+        destroyed = true;
+        props.clear(); fx.clear(); cast.length = 0;
+        for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
+        emit('hitRegions', []); emit('destroy');
+        events.clear(); scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
+        if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
+      }
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
     function startShower({ ago = 0 } = {}) { if (weather.on()) setOptions({ weather: { started: weather.begins(ago) } }); }
@@ -1555,11 +1637,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil), bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow, stopSnow },
+      commands: {
+        run: (me, action, options) => command([me], () => run(me, action, options)),
+        runPair: (A, B, script) => command([A, B], () => runPair(A, B, script)),
+        runGroup: (members, script) => command(members, () => runGroup(members, script)),
+        startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil),
+        bringTogether, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower, moreSnow, stopSnow },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
-      inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(),
+      inspect: { all, cast, state, clocks, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(),
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {

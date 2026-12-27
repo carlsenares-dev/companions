@@ -317,18 +317,23 @@ async fn ask(window: WebviewWindow, name: String) -> Option<PathBuf> {
     let app = window.app_handle().clone();
     // In a test on a computer somebody uses nothing is asked.
     let asks = !app.state::<Overlays>().stays_behind();
-    app.state::<Overlays>().logger()(json!({ "kind": "save_as", "proposed": name, "asks": asks }));
-    if !asks {
-        return None;
-    }
-    let (opened, mut opens) = tauri::async_runtime::channel(1);
-    // macOS wants it opened on the main thread, which goes on at once: the answer comes later.
-    app.run_on_main_thread(move || {
-        let _ = opened.try_send(rfd::AsyncFileDialog::new().set_parent(&window).add_filter("JSON", &["json"]).set_file_name(name).save_file());
-    })
-    .ok()?;
-    let chosen = opens.recv().await?.await?;
-    Some(chosen.path().to_path_buf())
+    let log = app.state::<Overlays>().logger();
+    ask_where(asks, name, &*log, |name| async move {
+        let (opened, mut opens) = tauri::async_runtime::channel(1);
+        // macOS wants it opened on the main thread, which goes on at once: the answer comes later.
+        app.run_on_main_thread(move || {
+            let _ = opened.try_send(rfd::AsyncFileDialog::new().set_parent(&window).add_filter("JSON", &["json"]).set_file_name(name).save_file());
+        }).ok()?;
+        let chosen = opens.recv().await?.await?;
+        Some(chosen.path().to_path_buf())
+    }).await
+}
+
+async fn ask_where<Chosen: Future<Output = Option<PathBuf>>>(
+    asks: bool, name: String, log: impl FnOnce(serde_json::Value), choose: impl FnOnce(String) -> Chosen,
+) -> Option<PathBuf> {
+    log(json!({ "kind": "save_as", "asks": asks }));
+    if asks { choose(name).await } else { None }
 }
 
 /// Saves what is kept under `id` as a file where the person says: `"saved"`, or `"closed"` when they chose no place.
@@ -338,7 +343,7 @@ pub async fn save_as_file(window: WebviewWindow, id: String) -> Result<Done, Ref
     let saves = app.state::<SaveAs>();
     let answer = save_as(&saves, on_disk(app.clone(), move |parts| copy_of(parts, &id)), |name| ask(window, name)).await;
     let error = answer.as_ref().err();
-    app.state::<Overlays>().logger()(json!({ "kind": "save_as", "done": answer.as_ref().ok(), "code": error.map(|e| e.code), "error": error.map(|e| &e.message) }));
+    app.state::<Overlays>().logger()(json!({ "kind": "save_as", "done": answer.as_ref().ok(), "code": error.map(|e| e.code) }));
     answer
 }
 
@@ -394,6 +399,19 @@ mod tests {
     }
 
     // ---------- the name ----------
+
+    #[test]
+    fn the_export_name_goes_to_the_picker_and_stays_out_of_the_log() {
+        let name = "Private drawing.companion.json";
+        let mut lines = Vec::new();
+        let chosen = tauri::async_runtime::block_on(ask_where(true, name.into(), |entry| lines.push(entry), |suggested| async move {
+            assert_eq!(suggested, name);
+            Some(PathBuf::from("chosen.json"))
+        }));
+        assert_eq!(chosen, Some(PathBuf::from("chosen.json")));
+        assert_eq!(lines, [json!({ "kind": "save_as", "asks": true })]);
+        assert!(!serde_json::to_string(&lines).unwrap().contains(name));
+    }
 
     #[test]
     fn a_proposed_name_is_one_that_windows_and_macos_take() {

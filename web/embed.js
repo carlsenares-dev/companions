@@ -291,6 +291,7 @@ function install() {
       if (!MOTIONS.includes(next)) throw new Error(`motion is one of ${MOTIONS.join(', ')}.`);
       if (next === motion) return;
       motion = next;
+      kept.clear();                                     // changing Motion releases the page's holds
       visit.set('motion', next);
       for (const show of showing) if (!show.begun) showing.delete(show);   // still loading: this is the newer wish
       motionHolds();

@@ -16,7 +16,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   t.after(() => browser.close());
 
   // `lost`: their design files can't be had, until the test clears bridge.lost. `debug`: more of its debug switches.
-  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3, files = [], primary = true) {
+  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3, files = [], primary = true, store = { language: 'en' }) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -55,7 +55,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
             for (const message of ${JSON.stringify(early)}) (Array.isArray(message) ? fromApp : bridge.send)(message);
             return { label: 'overlay-3', page: ${number}, reportFirstFrame: true, stretch: 0, companions: ${JSON.stringify(companions)},
               made: ${JSON.stringify({ rev: Math.max(0, ...files.map(file => file.rev)), files })}, reportMade: ${primary}, width: 1200, height: 800,
-              debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
+              debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: ${JSON.stringify(store)}, power: 'mains', paused: false };
           }
           return false;
         }
@@ -71,9 +71,10 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     }
     const send = event => evaluate(`bridge.send(${JSON.stringify(event)})`);
     // `but`: an error the test made itself.
-    const clean = async (but = null) => {
+    const clean = async (but = null, debugErrors = 0) => {
       const others = list => list.filter(e => !but || !JSON.stringify(e).includes(but));
-      assert.deepEqual(others(await evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error')`)), []);
+      assert.deepEqual(await evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').map(c => c.args.entry)`),
+        Array.from({ length: debugErrors }, () => ({ kind: 'error', source: 'overlay' })));
       assert.deepEqual(others(page.logs.filter(l => l.level === 'error')), []);
       await page.close();
     };
@@ -84,6 +85,21 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   await t.test('an empty monitor answers even without drawing a companion', async () => {
     const p = await overlay([]);
     await p.until("bridge.calls.filter(c => c.command === 'page_alive' && c.args.page === 3).length >= 2");
+    await p.clean();
+  });
+
+  await t.test('debug output omits program paths, companion names and drawing text', async () => {
+    const id = 'my-corners00001';
+    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/tests/live/corners.json'), 'utf8'));
+    const file = 'SamplePrograms/PrivatePen.app', name = 'Private companion name', drawing = 'Private drawing description';
+    data.design.name = name;
+    data.design.description = drawing;
+    const p = await overlay([id], [], [], {}, 3, [{ id, rev: 1, text: JSON.stringify(data) }], true,
+      { language: 'en', 'desktop.apps.seen': JSON.stringify([{ app: 'pen', name: 'Pen', file }]) });
+    const entries = `bridge.calls.filter(c => c.command === 'debug_log').map(c => c.args.entry)`;
+    await p.until(`${entries}.some(e => e.kind === 'where' && e.companions.some(c => c.id === '${id}'))`);
+    const output = JSON.stringify(await p.evaluate(entries));
+    for (const secret of [file, name, drawing]) assert.ok(!output.includes(secret), secret);
     await p.clean();
   });
 
@@ -146,7 +162,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.deepEqual(await p.evaluate('rt.inspect.cast.map(c => c.design.id)'), ['bit']);
     await p.send({ type: 'appear', id });
     await p.until(`rt.inspect.cast.some(c => c.design.id === '${id}' && c.bbox)`);
-    await p.clean(id);
+    await p.clean(id, 1);
   });
 
   await t.test('abilities load the other designs they draw without bringing those companions on screen', async () => {
@@ -369,12 +385,14 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       await p.evaluate(`bridge.refused.set('set_hit_regions', ${JSON.stringify(why)}); window.said = ${said}`);
       await p.until(`${said} > window.said + 1`);
     };
-    const errors = () => p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').map(c => c.args.entry.message)`);
+    const errors = () => p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').map(c => c.args.entry)`);
     await refused('overlay-3 is not an overlay');
     assert.deepEqual(await errors(), []);
     await refused('overlay-30 is not an overlay');
-    assert.deepEqual([...new Set(await errors())], ['overlay-30 is not an overlay']);
-    await p.clean('overlay-30 is not an overlay');
+    assert.ok((await errors()).length > 0);
+    for (const entry of await errors()) assert.deepEqual(entry, { kind: 'error', source: 'overlay' });
+    await p.evaluate(`bridge.calls = bridge.calls.filter(c => c.command !== 'debug_log' || c.args.entry.kind !== 'error')`);
+    await p.clean();
   });
 
   await t.test('the debug log says how many canvases the page keeps and who made them; without it nothing is counted', async () => {

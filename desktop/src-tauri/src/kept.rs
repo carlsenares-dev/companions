@@ -47,7 +47,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::panel::OnScreen;
-use crate::settings::{patiently, read_bounded, write_atomic, Log};
+use crate::settings::{open_regular, patiently, read_bounded, read_bounded_bytes, write_atomic, write_new_atomic_bytes, Log};
 
 /// The folder in it for deleted files.
 pub(crate) const DELETED: &str = "deleted";
@@ -416,10 +416,14 @@ fn look<F: File>(path: &Path, room: u64) -> Found<F> {
     let most = F::LIMITS.file.min(room);
     let never = |why: &str| Found::Unreadable { why: why.into(), for_now: false, bytes: 0 };
     let not_now = |e: io::Error, bytes| Found::Unreadable { why: e.to_string(), for_now: true, bytes };
-    let length = match fs::metadata(path) {
-        Ok(about) if !about.is_file() => return never("not a file"),
-        Ok(about) => about.len(),
+    let file = match open_regular(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::InvalidInput => return never("not a file"),
         Err(e) if e.kind() == io::ErrorKind::NotFound => return if is_free(path) { Found::Nothing } else { never("a link to nothing") },
+        Err(e) => return not_now(e, 0),
+    };
+    let length = match file.metadata() {
+        Ok(about) => about.len(),
         Err(e) => return not_now(e, 0),
     };
     if length > most {
@@ -427,7 +431,7 @@ fn look<F: File>(path: &Path, room: u64) -> Found<F> {
     }
     // (It can have grown since: one byte more than it may have is enough to know.)
     let mut bytes = Vec::new();
-    if let Err(e) = fs::File::open(path).and_then(|file| file.take(most + 1).read_to_end(&mut bytes)) {
+    if let Err(e) = file.take(most + 1).read_to_end(&mut bytes) {
         return not_now(e, length);
     }
     let length = bytes.len() as u64;
@@ -499,7 +503,18 @@ pub(crate) fn is_free(path: &Path) -> bool {
 }
 
 fn set_time(path: &Path, at: SystemTime) -> io::Result<()> {
-    fs::File::options().write(true).open(path)?.set_modified(at)
+    let mut options = fs::File::options();
+    options.write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    file.set_modified(at)
 }
 
 /// Moves a damaged file out of the way, never over one kept before; returns its new name, or none
@@ -516,22 +531,26 @@ pub(crate) fn numbered(stem: &str, n: usize) -> String {
 /// during the move is safe: hard_link never replaces it. If that fails, leave the original.
 pub(crate) fn keep_damaged(dir: &Path, file: &str, limit: usize, name: impl Fn(usize) -> String) -> Option<String> {
     let from = dir.join(file);
+    let kept = link_recovery(&from, dir, limit, name).ok()?;
+    fs::remove_file(from).ok()?;
+    Some(kept)
+}
+
+/// Publish a complete file under the first unused recovery name.
+pub(crate) fn link_recovery(from: &Path, dir: &Path, limit: usize, name: impl Fn(usize) -> String) -> io::Result<String> {
     for n in 1..=limit {
         let name = name(n);
         let to = dir.join(&name);
         if !is_free(&to) {
             continue;
         }
-        match fs::hard_link(&from, &to) {
-            Ok(()) => {
-                fs::remove_file(&from).ok()?;
-                return Some(name);
-            }
+        match fs::hard_link(from, &to) {
+            Ok(()) => return Ok(name),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(_) => return None,
+            Err(e) => return Err(e),
         }
     }
-    None
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "all recovery names are in use"))
 }
 
 /// That a start found a deleted file too old: the file's time then, and what the clock said, in ms since 1970.
@@ -555,8 +574,12 @@ impl Note {
 fn clear_deleted<F: File>(dir: &Path, now: SystemTime, log: &Log) -> Vec<String> {
     let (deleted, Ok(all)) = (dir.join(DELETED), deleted_in(dir)) else { return Vec::new() };
     // (Notes that can't be read are none.)
-    let noted: BTreeMap<String, Note> =
-        read_bounded(&deleted.join(NOTES), MAX_NOTES).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    let read = read_bounded(&deleted.join(NOTES), MAX_NOTES);
+    let can_write = read.as_ref().err().is_none_or(|e| e.kind() == io::ErrorKind::NotFound);
+    if !can_write {
+        log(json!({ "kind": F::LOG, "problem": "the age notes could not be read" }));
+    }
+    let noted: BTreeMap<String, Note> = read.ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
     let (mut notes, mut cleared) = (BTreeMap::new(), BTreeSet::new());
     for one in &all {
         let (name, path) = (one.file(), deleted.join(one.file()));
@@ -572,7 +595,7 @@ fn clear_deleted<F: File>(dir: &Path, now: SystemTime, log: &Log) -> Vec<String>
             notes.insert(name, note.unwrap_or(Note { at: ms(at), noted: ms(now) }));
         }
     }
-    if notes != noted {
+    if notes != noted && can_write {
         write_notes::<F>(&deleted, &notes, log);
     }
     for of_one in all.chunk_by(|a, b| a.id == b.id) {
@@ -678,20 +701,20 @@ fn load<F: File>(dir: &Path, log: &Log) -> Files<F> {
     };
     let mut found = look_at_all(dir, &ids[..ids.len().min(F::LIMITS.count)]).into_iter();
     for id in &ids {
-        let (problem, file, why) = match found.next() {
-            None => (Trouble::TooMany, id.file(), None),
+        let (problem, file) = match found.next() {
+            None => (Trouble::TooMany, id.file()),
             Some(Found::Good(file)) => {
                 files.changed(id);
                 files.loaded.insert(id.0.clone(), file);
                 continue;
             }
             Some(Found::Nothing) => continue, // gone since the folder was read
-            Some(Found::Newer(_)) => (Trouble::Newer, id.file(), None),
-            Some(Found::TooLong(bytes)) => (if bytes > F::LIMITS.file { Trouble::TooBig } else { Trouble::TooMuch }, id.file(), None),
-            Some(Found::Damaged(why)) => (Trouble::Damaged, set_aside(dir, id).unwrap_or_else(|| id.file()), Some(why)),
-            Some(Found::Unreadable { why, .. }) => (Trouble::Unreadable, id.file(), Some(why)),
+            Some(Found::Newer(_)) => (Trouble::Newer, id.file()),
+            Some(Found::TooLong(bytes)) => (if bytes > F::LIMITS.file { Trouble::TooBig } else { Trouble::TooMuch }, id.file()),
+            Some(Found::Damaged(_)) => (Trouble::Damaged, set_aside(dir, id).unwrap_or_else(|| id.file())),
+            Some(Found::Unreadable { .. }) => (Trouble::Unreadable, id.file()),
         };
-        log(json!({ "kind": F::LOG, "problem": problem, "id": id.0, "file": file, "error": why }));
+        log(json!({ "kind": F::LOG, "problem": problem, "id": id.0, "file": file }));
         files.problems.push(Problem { id: id.0.clone(), problem, file });
     }
     files
@@ -855,7 +878,7 @@ impl<F: File> Store<F> {
     /// The file that is at its place goes out of the way, as a damaged one.
     fn keep_aside(&self, id: &Id, why: &str) -> Result<(), Refused> {
         let file = set_aside(&self.dir, id);
-        (self.log)(json!({ "kind": F::LOG, "problem": Trouble::Damaged, "id": id.0, "file": file, "error": why }));
+        (self.log)(json!({ "kind": F::LOG, "problem": Trouble::Damaged, "id": id.0, "file": file }));
         match file {
             Some(_) => Ok(()),
             None => Err(refused(Code::WriteFailed, "the damaged file that is there can't be kept aside")),
@@ -908,19 +931,27 @@ impl<F: File> Store<F> {
                 })?;
                 Ok(written.which)
             }
-            (Found::Good(_) | Found::Damaged(_), _) => self.move_to_deleted(id),
+            (Found::Good(file), _) => self.move_to_deleted(id, Some(file.text())),
+            (Found::Damaged(_), _) => self.move_to_deleted(id, None),
         }
     }
 
-    /// The name for one that is deleted `now`, which nothing there has: its number is higher than all that are there and
-    /// all that were given since the app started, whatever the clock says.
+    /// The new name keeps chronological order even when the clock goes back.
+    /// If the folder has reached the last number, only this id's order matters.
     fn next_deleted(&self, id: &Id, now: SystemTime) -> Result<DeletedFile, Refused> {
         let there = deleted_in(&self.dir).map_err(|e| self.failed(id, &e.to_string()))?;
-        let numbers = there.iter().filter_map(|one| match one.which {
+        let number = |one: &DeletedFile| match one.which {
             Which::Number(number) => Some(number),
             Which::Unnumbered => None,
-        });
-        let highest = numbers.max().unwrap_or(0).max(self.files().last_deletion);
+        };
+        let last = self.files().last_deletion;
+        let highest = there.iter().filter_map(number).max().unwrap_or(0).max(last);
+        let highest = if highest == HIGHEST {
+            there.iter().filter(|one| &one.id == id).filter_map(number).max().unwrap_or(0)
+                .max(if last < HIGHEST { last } else { 0 })
+        } else {
+            highest
+        };
         for number in ms(now).max(highest + 1)..=HIGHEST {
             let next = DeletedFile { id: id.clone(), which: Which::Number(number) };
             match fs::symlink_metadata(self.dir.join(DELETED).join(next.file())) {
@@ -936,10 +967,31 @@ impl<F: File> Store<F> {
         Err(self.failed(id, "there is no higher number for a deleted file"))
     }
 
-    fn move_to_deleted(&self, id: &Id) -> Result<Which, Refused> {
+    fn move_to_deleted(&self, id: &Id, text: Option<&str>) -> Result<Which, Refused> {
         let now = (self.clock)();
         let next = self.next_deleted(id, now)?;
         let (from, deleted) = (self.dir.join(id.file()), self.dir.join(DELETED));
+        let about = fs::symlink_metadata(&from).map_err(|e| self.failed(id, &e.to_string()))?;
+        if about.file_type().is_symlink() {
+            let result = (|| {
+                let target = fs::read_link(&from)?;
+                let bytes = read_bounded_bytes(&from, F::LIMITS.file)?;
+                if text.is_some_and(|text| text.as_bytes() != bytes.as_slice()) {
+                    return Err(io::Error::other("the linked file changed while it was being deleted"));
+                }
+                let name = next.file();
+                write_new_atomic_bytes(&deleted, &name, &bytes)?;
+                let _ = set_time(&deleted.join(&name), now);
+                if fs::read_link(&from)? != target {
+                    return Err(io::Error::other("the link changed while it was being deleted"));
+                }
+                fs::remove_file(&from)
+            })();
+            return result.map(|()| next.which).map_err(|e| self.failed(id, &e.to_string()));
+        }
+        if !about.is_file() {
+            return Err(self.failed(id, "not a regular file"));
+        }
         // Its 30 days count from now, not from when it was last saved.
         let moved = set_time(&from, now).and_then(|()| fs::create_dir_all(&deleted)).and_then(|()| fs::rename(&from, deleted.join(next.file())));
         moved.map(|()| next.which).map_err(|e| self.failed(id, &e.to_string()))
@@ -1131,7 +1183,7 @@ impl<F: File> Store<F> {
     }
 
     fn failed(&self, id: &Id, why: &str) -> Refused {
-        (self.log)(json!({ "kind": F::LOG, "problem": "not done", "id": id.0, "error": why }));
+        (self.log)(json!({ "kind": F::LOG, "problem": "not done", "id": id.0 }));
         refused(Code::WriteFailed, why)
     }
 }

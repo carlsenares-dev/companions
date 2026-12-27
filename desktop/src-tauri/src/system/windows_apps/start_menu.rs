@@ -122,8 +122,12 @@ unsafe fn taken(text: PWSTR) -> String {
 /// share. What is no place (a file's name alone, which Windows looks for in its own folders) may be.
 fn may_be_looked_at(place: &str) -> bool {
     let place = expanded(place.trim_matches([' ', '"']));
+    !is_place(&place) || local_path(Path::new(&place))
+}
+
+pub(super) fn local_path(path: &Path) -> bool {
     let here = |at: &Path| is_on_this_computer(&at.to_string_lossy(), is_share);
-    !is_place(&place) || (here(Path::new(&place)) && without_links(Path::new(&place), here, |at| fs::read_link(at).ok()).is_some())
+    here(path) && without_links(path, here, |at| fs::read_link(at).ok()).is_some()
 }
 
 /// Whether this drive's letter stands for a network share, as far as Windows can say. It knows that without asking the server.

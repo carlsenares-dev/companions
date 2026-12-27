@@ -116,7 +116,7 @@ export function createStill({ on, ride = false }) {
     enter() {
       for (const me of cast) me.babies.length = 0;
       const riding = me => ride && (me.riding || [me.anchor, me.dest].some(a => a && baseOf(a).geom()?.riding));
-      placeAll(cast.filter(me => !away.has(me) && !riding(me) && !fine(me)));
+      placeAll(cast.filter(me => !away.has(me) && !runtime.inspect.keepsGoing(me) && !riding(me) && !fine(me)));
       if (ride) for (const me of cast) if (away.has(me)) keepHidden(me);
     },
     // Still ends: whoever is waiting appears at a spot (on the floor if there is none; Moving lets it

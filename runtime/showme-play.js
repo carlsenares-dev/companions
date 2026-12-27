@@ -13,7 +13,7 @@ import { travelTo, fallDown, baseOf, spotUnder, generalWay, wormholeEnds } from 
 import * as acts from '../engine/acts.js';
 import { keepsStill } from '../engine/activity.js';
 import { partyOn } from '../engine/party.js';
-import { play as playWithPointer } from '../engine/pointer.js';
+import { asOne, play as playWithPointer } from '../engine/pointer.js';
 import { canWander } from '../engine/wander.js';
 
 const PARTNER_WAIT = 6000;                // ms a friend has to get ready for an own thing done with it (one walking in needs a few seconds)
@@ -226,12 +226,15 @@ export function createPlayer(rt) {
   // Starts it: its runs (the runtime's), with the partner where it has one. `own`: the host's own version of a move that one
   // does alone.
   function start(me, key, partner, own) {
-    const both = script => async (gA, gB) => { await Promise.all([out(gA), out(gB)]); await script(gA, gB); };
+    const both = script => async (gA, gB) => {
+      await asOne(tokens => Promise.all(tokens.map(out)))([gA, gB]);
+      if (isCurrent(gA) && isCurrent(gB)) await script(gA, gB);
+    };
     switch (key) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
-      case 'fight.ultra': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB)));
+      case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
+      case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
@@ -284,8 +287,8 @@ export function createPlayer(rt) {
   // Whether one that was named for the snow plays along: who plays in it and joins in with others, wherever it is.
   const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
   // One that is asked for, once everything it needs is here (showme.js): { me, partner (its id, or null), key, what (the
-  // snow's), turn, before, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
-  async function play({ me, partner: partnerId, key, what = null, turn, before, puff = false, step = null, ended = () => false }) {
+  // snow's), turn, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
+  async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false }) {
     const { id } = me.design;
     if (key === 'weather') {
       snow ??= await rt.weather();
@@ -295,22 +298,25 @@ export function createPlayer(rt) {
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
-    const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
-    if (ended() || [me, partner].some(m => m && newer(m))) return no('replaced');
+    const members = new Set([me, partner].filter(Boolean));
+    if (ended() || !rt.request([...members], turn)) return no('replaced');
+    if ((key === 'fight.duel' || key === 'fight.ultra') && !rt.canDuel(me, partner)) return no('partner');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)
     const asked = key === 'weather' && !!(partner || what);
-    const session = { me, key, partner, what, asked, turn, members: new Set([me, partner].filter(Boolean)), played: !what, reason: what ? 'nothing' : null };
+    const session = { me, key, partner, what, asked, members, played: !what, reason: what ? 'nothing' : null };
     for (const m of session.members) {
       const older = sessions.get(m);
+      if (older?.key === 'fight.evil') m.evil = null;
       if (older) Object.assign(older, { played: false, reason: 'replaced' });
       sessions.set(m, session);
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
     session.snows = key === 'weather' ? rt.letItSnow() : null;
-    try { start(me, key, partner, step); await frameUntil(over(session), LONGEST); } finally { session.snows?.over(); }
+    let finished;
+    try { start(me, key, partner, step); finished = await frameUntil(over(session), LONGEST); } finally { session.snows?.over(); }
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.
     const alone = broken(session);
@@ -318,8 +324,10 @@ export function createPlayer(rt) {
       if (sessions.get(m) !== session) continue;
       sessions.delete(m);
       if (rt.destroyed() || !rt.cast.includes(m)) continue;
+      if (m.held || rt.explicit(m)) continue;
+      if (!finished && key === 'fight.evil') m.evil = null;
       if (puff && rt.visiting(m)) rt.dismiss(m, { puff: true });
-      else if (m.idle || (alone && !m.held)) rt.goOn(m);          // (on its way somewhere: it stops where it is)
+      else if (!finished || m.idle || alone) rt.goOn(m);        // (on its way somewhere: it stops where it is)
     }
     rt.emit('showMe', { id, key, playing: false });
     if (session.failed) return no('failed');                   // an error in one of them ended it (index.js, fail)
@@ -332,7 +340,7 @@ export function createPlayer(rt) {
     return new Promise(resolve => {
       if (cond()) { resolve(true); return; }
       const t0 = clockNow(), w = {
-        check(now) { if (cond()) w.done(true); else if (now - t0 > ms) w.done(false); },
+        check(now) { if (cond()) w.done(true); else if (now - t0 >= ms) w.done(false); },
         done(value) { waiting.delete(w); resolve(value); },
       };
       waiting.add(w);
@@ -344,7 +352,7 @@ export function createPlayer(rt) {
   async function leave(g) {
     const me = g.me;
     if (!me.atHome) await leaveOver(g, me.x < env.W / 2 ? 'left' : 'right');
-    rt.dismiss(me);
+    if (isCurrent(g)) rt.dismiss(me);
   }
 
   return {

@@ -21,7 +21,6 @@ mod windows;
 use self::windows::Launcher;
 #[cfg(not(windows))]
 use auto_launch::{AutoLaunch as Launcher, AutoLaunchBuilder};
-use serde_json::json;
 use tauri::AppHandle;
 #[cfg(not(target_os = "macos"))]
 use tauri::Manager;
@@ -65,14 +64,6 @@ impl Autostart {
         let done = if on { launcher.enable() } else { launcher.disable() };
         done.map_err(|e| e.to_string())?;
         Ok(self.status().on)
-    }
-
-    /// For the debug log: where it points.
-    pub fn describe(&self) -> serde_json::Value {
-        match &self.launcher {
-            Ok(l) => json!({ "name": l.get_app_name(), "path": l.get_app_path(), "on": self.status().on }),
-            Err(e) => json!({ "error": e }),
-        }
     }
 }
 

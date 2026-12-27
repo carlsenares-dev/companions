@@ -1132,7 +1132,7 @@ impl Looker {
                     })
                 });
                 serde_json::json!({
-                    "app": s.app.exe, "name": s.app.name, "controls": s.controls.len(),
+                    "controls": s.controls.len(),
                     "edges": s.controls.iter().filter(|c| c.id.starts_with("edge")).count(), "lines": s.lines.len(),
                     "docs": s.docs.len(), "resting": s.rest_until.is_some_and(|t| t > now), "strikes": s.strikes,
                     "browser_closed": s.closed, "web": s.web.map(|w| format!("{w:?}").to_lowercase()), "off": s.off, "calls": calls,
@@ -1142,7 +1142,7 @@ impl Looker {
             .collect();
         let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
         let entry = serde_json::json!({
-            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "rules": self.rules,
+            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(),
             "calls": self.stats.calls, "desktop_calls": self.stats.desktop_calls, "taskbar_calls": self.stats.taskbar_calls,
             "reads": self.stats.reads, "failures": self.stats.failures, "uia_ms": ms(self.stats.uia),
             "slowest_ms": ms(self.stats.slowest), "desktop": self.desktop.len(), "taskbars": self.taskbars.len(),

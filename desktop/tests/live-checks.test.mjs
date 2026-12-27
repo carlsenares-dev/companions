@@ -548,7 +548,7 @@ test('saving as a file: three starts, each check says what it saw, and nothing o
 test('each thing that can go wrong with saving fails its own check, and leaves nothing open', async () => {
   for (const [wrong, why, ...failed] of [
     ['the window for saving opens behind', /the settings window is in front of it$/, OPENS],
-    ['it proposes another name', /the app proposes companion\.companion\.json, not Nova\.companion\.json/, OPENS],
+    ['it proposes another name', /its name for the file is "companion\.companion\.json"/, OPENS],
     ['it writes other bytes', /has another text, (\d+) bytes and not \1, and differs from byte 9 on/, EMPTY, TAKEN],
     ['something half written stays beside it', /the folder has \.companions-1-1\.tmp, companions-live-test\.companion\.json, not just companions-live-test\.companion\.json$/, EMPTY, TAKEN, CLOSES],
     ['the page does not say that it is saved', /the page does not say "Saved as a file"/, EMPTY],
