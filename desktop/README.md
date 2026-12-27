@@ -1630,25 +1630,28 @@ settings below; then each one goes like this:
    `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
    fails if they disagree). Commit, and get it onto `main`. A version with a hyphen (`0.2.0-rc.1`)
    becomes a prerelease: installed copies don't update to it.
-3. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
+3. **Test.** Run all tests on that commit by hand (Actions > Test > Run workflow, on `main`) and wait until they have passed:
+   without that the release stops at once. (A push tests only what it changed.)
+4. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
    Release desktop app > Run workflow, "trial" not ticked); publishing then makes the tag.
-4. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
+5. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
    deployments > `release` > Approve and deploy. Look first whether it is the run you started, on
    the commit you meant. This is the only moment the updater's key is used. (Other runs wait until
    this one is done, or its approval refused.)
-5. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
+6. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
    disk image, the `.app.tar.gz` Macs update from, the signatures (`.sig`) of the installer and of that
    one, and `latest.json`. It has checked them as an installed copy will. Install the first two.
-6. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
+7. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
    within a few hours, at their next quiet moment. A published release is never changed: what is wrong
    with it is put right by the next version.
 
 What the jobs do, one after the other:
 
 - **check** stops a run whose tag isn't the app's version, whose commit isn't on `main`, whose version
-  has a tag on another commit or a published release, a secret or an environment that isn't kept as below
-  (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
-- **build** runs `npm test` and builds on Windows and macOS, unsigned. `scripts/release-build.mjs`
+  has a tag on another commit or a published release, for which not all tests have passed, or a secret or an environment
+  that isn't kept as below (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
+- **build** runs `npm run test:build` (what the build itself needs, and the native tests on that system) and builds on
+  Windows and macOS, unsigned. `scripts/release-build.mjs`
   extracts `companions.exe` with 7-Zip and compares it with the build, allowing only
   [Tauri's NSIS marker change](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.4/crates/tauri-bundler/src/bundle.rs#L35-L90).
   It checks the Windows product versions and compares both Mac slices with their separate builds.

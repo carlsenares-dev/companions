@@ -94,9 +94,12 @@ export const protectedEnvironment = ({ policies = [MAIN, TAGS], reviewers = 1, b
  * `releases` are there already. `spoil(request, answer)` may throw for a request or change its answer.
  * `asked` has every request, `releases` what there is afterwards.
  */
+/** A run of the workflow Test: by default all of it, by hand on main, passed. */
+export const testRun = (how = {}) => ({ head_sha: SHA, head_branch: 'main', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', html_url: 'https://github.com/the-tests', ...how });
+
 export function fakeGitHub({
   repo = REPO, tags = {}, comparison = 'identical', releases = [], environments = { release: protectedEnvironment(), 'release-apple': protectedEnvironment({ reviewers: 0 }) },
-  spoil = (_request, answer) => answer,
+  runs = [testRun()], spoil = (_request, answer) => answer,
 } = {}) {
   const asked = [];
   const files = new Map();
@@ -123,6 +126,8 @@ export function fakeGitHub({
     }
     if ((found = /^git\/tags\/tag of (.*)$/.exec(what))) return { object: { type: 'commit', sha: found[1] } };
     if (/^compare\/main\.\.\./.test(what)) return { status: comparison };
+    // (Whatever is asked for, all of them come: the script looks for itself.)
+    if (what === 'actions/workflows/test.yml/runs') return { total_count: runs.length, workflow_runs: runs };
     if ((found = /^environments\/([\w-]+)(\/deployment-branch-policies)?$/.exec(what))) {
       const environment = environments[found[1]] ?? missing();
       return found[2] ? { branch_policies: environment.policies } : environment;

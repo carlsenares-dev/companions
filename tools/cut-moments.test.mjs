@@ -61,6 +61,8 @@ const CASES = [
   ['hermit-crab', 'nap', 'picked', [620], 2, 'before its light is out'],
   ['ahuizotl', 'nap', 'clicked', [1500, 9000], 1, 'he holds his own hand, which is his tail again'],
   ['ahuizotl', 'nap', 'picked', [9000], 1, 'he holds his own hand, which is his tail again'],
+  ['lull', 'nap', 'clicked', [12100, 12600, 13450], 28, 'its light comes on again as it wakes'],
+  ['lull', 'nap', 'picked', [12300, 13400], 28, 'its light comes on again as it wakes'],
 ];
 const REMEMBERS = /^robot\.swapParts: /;       // (its battery and wheel, after any move)
 

@@ -56,6 +56,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read # whether the commit's tests passed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -212,7 +213,8 @@ jobs:
         run: node scripts/release-files.mjs take trial-config trial
 
       - run: npm ci
-      - run: npm test
+      # (What belongs to the build and to the system it runs on. All the rest passed for this commit before: the first job looks.)
+      - run: npm run test:build
       # Nothing is signed here, so nothing here needs a key.
       - name: Build
         env:

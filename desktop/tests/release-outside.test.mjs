@@ -739,6 +739,13 @@ export function fakeGh() {
       output({ name: 'main', ref: 'refs/heads/main', commit: object(commit), object: object(commit) });
       return;
     }
+    if (route === 'actions/workflows/test.yml/runs') {
+      // Every commit asked for has all of its tests passed, unless the state says otherwise.
+      const wanted = Object.fromEntries(endpoint.searchParams);
+      output({ workflow_runs: state.untested ? [] : [{ head_sha: wanted.head_sha, head_branch: wanted.branch, event: wanted.event,
+        status: 'completed', conclusion: 'success', html_url: 'https://github.com/' + repo + '/actions/runs/1' }] });
+      return;
+    }
     const comparison = /^compare\/(.+?)\.\.\.(.+)$/.exec(route);
     if (comparison) {
       const [, base, head] = comparison.map(part => part.replace(/^refs\/heads\//, ''));

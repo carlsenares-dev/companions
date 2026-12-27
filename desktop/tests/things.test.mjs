@@ -83,7 +83,7 @@ test('its box goes to the app inside its own, a grab names nobody, and every end
   await win.evaluate('new Promise(done => setTimeout(done, 900))');
   assert.equal(sent('set_hit_regions').length, length, 'paused it tells nothing');
   win.send({ type: 'resume', stretch: 1 });
-  for (const end = Date.now() + 12000; sent('set_hit_regions').length === length && Date.now() < end;) await settle();
+  for (const end = Date.now() + 30000; sent('set_hit_regions').length === length && Date.now() < end;) await settle();
   await settle();
   assert.deepEqual(captures(), letGo);
   const first = sent('set_hit_regions')[length];

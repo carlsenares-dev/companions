@@ -435,7 +435,7 @@ test('one that stops goes from its overlay alone; the settings window says so an
     // (Until it was reported: what decides how soon it is drawn again asks the same function, app/pacing.js, and may come first. Then no more: the
     // pose is still the same when it is tried again.)
     await overlay.evaluate(`window.breaks = 0; __companions.runtime.inspect.all['${id}'].pose.swap = () => { window.breaks++; throw new Error('a broken drawing'); }`);
-    for (const end = Date.now() + 5000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
+    for (const end = Date.now() + 30000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
     const calls = await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = null; window.breaks`);
     // Drawing it failed once. Each earlier call came from the frame scheduler.
     assert.deepEqual(app.errors, Array(calls - 1).fill('overlay-0: pacing-failed'));

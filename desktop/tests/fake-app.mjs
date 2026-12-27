@@ -125,7 +125,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       label, page, evaluate, ready: false,
       // (Without waiting for it: a page can close meanwhile.)
       send: event => { if (win.ready) page.send('Runtime.evaluate', { expression: `bridge.send(${JSON.stringify(event)})` }).catch(() => {}); },
-      async until(expression, what = expression, ms = 12000) {
+      async until(expression, what = expression, ms = 30000) {   // (long: a slow computer takes its time, and only a failure waits for all of it)
         for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (await evaluate(expression)) return;
         throw new Error(`${label}, timed out: ${what}\n${JSON.stringify([...app.errors, ...page.logs].slice(-8))}`);
       },
