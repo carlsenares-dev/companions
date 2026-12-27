@@ -21,7 +21,7 @@
 //                                   True when there was one, also a finger that hadn't colored anything yet
 //   grid.over                       an element as large as the drawing and over it, for what else belongs there
 //   grid.reveal()                   scrolls to it when it's out of sight
-//   grid.say(text), grid.focus(), grid.destroy()
+//   grid.focus(), grid.destroy()
 //
 // on: down(place, grip), move(places), up()   one press, from its beginning to its end. grip: { id, way } when it began on a mark
 //                                   that can be taken hold of; way: the sides it's held by, [-1 | 0 | 1, -1 | 0 | 1], null: all of it
@@ -30,7 +30,6 @@
 //                                   lost, or the grid has another size or place than when it was last told about
 //     free()                        no pointer is held any more, whatever came of it
 //     pick(square)                  a right click or a long press: the color there, and nothing is drawn
-//     canPick()                     false while a long press is for something else
 //     press(square)                 Space or Enter on the square the keyboard is on
 //     settle()                      Space or Enter while a pointer is held: done, as if it had been let go
 //     over(square)                  a mouse or a pen is over another square than before, also while it's held; null: it isn't on
@@ -46,7 +45,6 @@
 //
 // The canvas has the drawing and its thin lines, one screen pixel to one of its own. What moves about on it (the square
 // under the pointer, frames, the middle) are elements over it, so moving them draws nothing again.
-import { GRID_LINE } from '../../ui/menu/css/look.js';
 import { h } from '../../ui/dom.js';
 import { whenLost } from '../../ui/lost.js';
 import { icon } from './icons.js';
@@ -55,6 +53,7 @@ import { mirrorColumn, tipAt } from './tools.js';
 const LEAST = 6, MOST = 64;                                    // CSS pixels a square is wide
 const LINES = 8;                                               // ... from which on there are lines between them
 const LONG_PRESS = 450, STILL = 8;                             // ms a finger rests on a square, and how far it may move
+const LINE = 'rgba(122, 136, 152, .32)';                       // seen on every color, light or dark
 const FAINT = 0.3;                                             // how much is seen of what is there only to go by
 const REACH = { mouse: 6, touch: 14 }, HAT = { mouse: 5, touch: 12 }, DOT = 8;   // CSS pixels around an edge, the hat's line and a dot that belong to them
 const BESIDE = 0.3, POINT = 0.5;                               // ... but never more of a square than that, around the ends of a line and the corners of a frame a little more
@@ -140,7 +139,7 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     if (color) { pen.fillStyle = color; pen.fillRect(x, y, k, k); }
     if (faint) { pen.globalAlpha = FAINT; pen.fillStyle = faint; pen.fillRect(x, y, k, k); pen.globalAlpha = 1; }
     if (thin) {
-      pen.fillStyle = GRID_LINE;
+      pen.fillStyle = LINE;
       if (c) pen.fillRect(x, y, thin, k);
       if (r) pen.fillRect(x + (c ? thin : 0), y, k, thin);
     }
@@ -304,9 +303,8 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     under = finger ? null : p;
     hover();
     if (press.only) return;
-    if (finger && !press.grip) {
-      if (tell('canPick') !== false) press.timer = setTimeout(() => end(isElsewhere(paper.getBoundingClientRect()) ? 'leave' : 'rested'), LONG_PRESS);
-    } else begin(p);
+    if (finger && !press.grip) press.timer = setTimeout(() => end('rested'), LONG_PRESS);
+    else begin(p);
   }
   function onMove(e) {
     if (!press || e.pointerId !== press.id) {
@@ -355,17 +353,15 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     say();
   }
   function onFocus() { if (!drawing) return; if (paper.matches(':focus-visible')) showCursor(); else say(); }
-  const reveal = () => place.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey || !drawing) return;
     const way = ARROWS[e.key];
-    if (way || e.key === ' ' || e.key === 'Enter') reveal();
     if (way) {
       e.preventDefault();
       if (press || tell('arrow', way, e)) return;
       if (!cursor.hidden) at = at.map((v, i) => Math.min([width, height][i] - 1, Math.max(0, v + way[i])));   // (the first press only shows where it is)
-      tell('cursor', at);
       showCursor();
+      tell('cursor', at);
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (press) { tell('settle'); return; }
@@ -379,7 +375,6 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
   watchDensity();
   return {
     show, hold,
-    say(text) { said.textContent = text; },
     pen(next) { brush = { ...brush, ...next }; placeAll(); },
     select(box) { selected = box; placeAll(); },
     outline(list) { outlines = list; placeAll(); },
@@ -387,8 +382,8 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     tapping(isOn) { taps = isOn; placeAll(); },
     busy: () => !!press,
     release() { const was = !!press; end(null); return was; },
-    focus() { paper.focus({ preventScroll: true }); reveal(); },
-    reveal,
+    focus: () => paper.focus({ preventScroll: true }),
+    reveal: () => place.scrollIntoView({ block: 'nearest' }),
     over,
     destroy() {
       unheard();

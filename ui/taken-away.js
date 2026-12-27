@@ -5,7 +5,6 @@
 // `one` is a thing as those two have it: { for, id, name, … }. Its buttons are called (data-focus) `${ctx.button}:undo:…`, `:again:…`,
 // `:delete:…` and `:discard:…`, and behind that what ctx.key(one) says.
 import { t } from './strings.js';
-import { askForGood } from './for-good.js';
 
 // ctx: { button, key(one), things (maker/own-skins.js or maker/own-animations.js), visits (the menu's one, from drawing.js), undo (undo.js),
 //   redraw(), focus(key, …), deletedChanged(), sees(id) and did(change) as those two have them,
@@ -80,10 +79,9 @@ export function createTakenAway(ctx) {
   function goesWithUndo(one, { name, from, text, back, isAway }) {
     let isLost = false;
     leaves(one, from, text, back, isAway);
-    return { name, untouched: () => ctx.hasPage(one.for) && !isLost && isAway(),
-      async back() { const how = await bringBack(one, from, back, isAway); isLost = how === 'lost'; return !isLost && how; } };
+    ctx.did?.({ name, untouched: () => ctx.hasPage(one.for) && !isLost && isAway(),
+      async back() { const how = await bringBack(one, from, back, isAway); isLost = how === 'lost'; return !isLost && how; } });
   }
-  const withUndo = job => once((...args) => { const work = job(...args); ctx.did?.(work); return work; });
   // What didn't come back as it was (`draft`, that its unfinished changes didn't, is for isHalf). Gives whether there was something of that to say.
   function tellRest(one, { beside, became, text, refused }) {
     const words = [beside?.text, became === 'as-new' && text, refused?.text].filter(Boolean);
@@ -103,9 +101,8 @@ export function createTakenAway(ctx) {
   // ---------- deleting ----------
   const restore = (one, rev) => (rev === undefined ? things.restore(one.for, one.id) : things.restore(one.for, one.id, rev));
   // (What it's chosen for stays as it is, so it's there again as soon as it's back.)
-  const remove = withUndo(async (one, byKey) => {
-    const answer = await during(askForGood(things.remove(one.for, one.id), one.name)), { rev, refused } = answer, no = refused && whyNot(one, answer);
-    if (answer.cancelled) return;
+  const remove = once(async (one, byKey) => {
+    const answer = await during(things.remove(one.for, one.id)), { rev, refused } = answer, no = refused && whyNot(one, answer);
     if (refused && ctx.asks?.(one, answer)) return;
     if (refused?.code === 'gone') { goes(one, 'delete', no); return; }
     if (refused) { ctx.fail(one, refused.text, no); return; }
@@ -113,10 +110,8 @@ export function createTakenAway(ctx) {
     isWhole(one);                            // (what a deletion that failed has cost it goes with this one)
     undo.drop(called(one, 'discard'));       // (what comes back with this one is what it had last)
     ctx.deletedChanged?.();
-    if (answer.permanent) { goes(one, 'delete'); return; }
-    const step = goesWithUndo(one, { name: t('frame.delete', { name: one.name }), from: called(one, 'delete'), text: t('made.deleted', { name: one.name }), back, isAway: () => !ctx.isKept(one) });
+    goesWithUndo(one, { name: t('frame.delete', { name: one.name }), from: called(one, 'delete'), text: t('made.deleted', { name: one.name }), back, isAway: () => !ctx.isKept(one) });
     afterwards(one, byKey);
-    return step;
   });
   // Where there is no room for one more among the deleted ones: without an Undo. was: what there was of it when somebody was asked (asItIs of
   // the things): when that has changed since, nothing is deleted. Gives whether it's gone.
@@ -148,18 +143,14 @@ export function createTakenAway(ctx) {
 
   // ---------- discarding ----------
   // isNew: it was never used, so with its unfinished changes all of it goes.
-  const discard = withUndo(async (one, isNew, byKey) => {
-    const { refused, cancelled, permanent } = await during(askForGood(things.discard(one.for, one.id), one.name, !isNew));
-    if (cancelled) return;
+  const discard = once(async (one, isNew, byKey) => {
+    const { refused } = await during(things.discard(one.for, one.id));
     if (refused?.code === 'gone' && isNew) { goes(one, 'discard', refused.text); return; }
     if (refused) { ctx.fail(one, refused.text, refused.text); return; }
     ctx.deletedChanged?.();
-    const text = isNew ? t('made.discarded', { name: one.name }) : t('made.changesDiscarded');
-    if (permanent) { leaves(one, called(one, 'discard'), text, null, () => !ctx.find(one)?.draft); redraw(); ctx.focus(...ctx.afterIt(one)); return; }
-    const step = goesWithUndo(one, { name: t('made.discardOne', { name: one.name }), from: called(one, 'discard'), text,
+    goesWithUndo(one, { name: t('made.discardOne', { name: one.name }), from: called(one, 'discard'), text: isNew ? t('made.discarded', { name: one.name }) : t('made.changesDiscarded'),
       back: () => things.undoDiscard(one.for, one.id), isAway: () => { const is = ctx.find(one); return isNew ? !is : !!is && !is.draft; } });
     afterwards(one, byKey);
-    return step;
   });
 
   const awayOf = id => [...gone.values()].flatMap(one => {

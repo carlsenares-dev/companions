@@ -8,7 +8,7 @@ repository over HTTP and import the ES modules; fetching design JSON does not wo
 import { createRuntime } from './runtime/index.js';
 import { createBrowserInput } from './runtime/input.js';
 import { loadDesigns } from './engine/designs.js';
-import { mountSettings } from './ui/menu.js';
+import { mountSettings } from './ui/panel.js';
 
 const runtime = await createRuntime({
   canvas,
@@ -54,8 +54,8 @@ earliest, or for the next Show me or command. `runtime/fights.js` is where the r
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
 When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
-10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
-settles this once at the start and plays out normally until the last exchange. A god that needs
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
+is the result picked at the start, unless someone can help in the last exchange. A god that needs
 to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
 ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
 an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
@@ -63,11 +63,26 @@ designs with a loaded ultra. An ordinary opponent with an ultra of its own, such
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
 
-Two gods whose ultras can meet (`meets` in the ability; also a god and Clawd) fight as equals. Once a duel, when either
-is about to lose or to finish it, or when time is up, both let their ultras loose at the same moment, and these crash
-into each other between the two (`clashOfGods` in `engine/fights.js`, the crash itself in `engine/abilities/godsclash.js`).
-Whoever has more hits left then has won; with as many, whoever landed the last blow; if nobody landed any, it's a draw
-and both bow. The one that lost goes down on one knee, and nobody pops but an evil one that lost, which is itself again.
+At the first blow that would beat either fighter, or when time runs out, a friend may
+come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
+two, three or at least four consecutive god wins. The nearest available friend
+(`engine/friends.js`) with a way behind the god goes first. From three wins on,
+a spectator can step in if no friend can reach the fight. With help, each fighter has
+an even chance. The same roll at the start decides all three questions. The helper
+uses its own run. Interrupting it leaves the two fighters to finish with that result.
+They both stop if either fighter leaves before the result.
+
+Ares can also protect Aphrodite from a finishing blow, even against a god.
+When he can reach her, she wins. This rescue ignores the count and leaves it unchanged.
+
+Two gods whose ultras can meet (`meets`, `comes` and `through` in the ability; also a god and Clawd) fight as equals. Once a
+duel, when either is about to lose or to finish it, or when time is up, it is settled by their ultras, one after the other
+(`clashOfGods` in `engine/fights.js`; what the two share is in `engine/abilities/godsclash.js`). Whoever has more hits left wins;
+with as many, whoever landed the last blow, else the first of the two. The one that is going to lose goes first: its attack
+comes at the other (`comes`) and is held right before it, until the other's own goes through it there (`through`). The first
+one goes to pieces, all that is large of it in that same frame, and the second one flies on to whoever began and hits, once.
+An ability brings these two for itself, never for a pair, so any two of them can meet. The one that lost goes down on one
+knee before the other, which stands in a small glow, and nobody pops but an evil one that lost, after that: it is itself again.
 Nobody who watches is struck.
 
 Known limits of a duel:
@@ -301,9 +316,10 @@ different origins. The preview listens on its scene, so empty areas still reach 
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
-  `panel.theme` (`system`, `light`, `dark`), `panel.density` (`comfortable`, `compact`),
+  `panel.theme` (`system`, `light`, `dark`) and `panel.density` (`comfortable`, `compact`); of the new menu
   `panel.color` (`sky`, `lilac`, `mint`, `rose`, `peach`), `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
-  `ui/menu/README.md` says when they are written). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
+  `ui/menu/README.md` says when they are written); of the one before `panel.colors` (`blue`, `neutral`), `panel.list`
+  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen) and `panel.columns` (`2`, `1`).
 
 ### Companions that come and go
 
@@ -377,19 +393,17 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
-- `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
+- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
   `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
-- `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
-  `events: { pointer: false }` switches off spontaneous pointer play for everyone.
+  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
-  the order idle, dance and travel, followed by those that are off.
+- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
+  dances that are on, then what is switched off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -415,9 +429,9 @@ empty for one nobody has made anything for (on the website always). It throws fo
 - Settings aren't saved by it.
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
-hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
-files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
+enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
+say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
@@ -635,7 +649,11 @@ Settings load before `start()` whether a panel is mounted or not. Existing keys 
 `activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
 key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
-old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
+against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
+Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
@@ -776,7 +794,7 @@ is on is then in front of the companion, too (`engine/cover.js`):
   off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
   hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
 - **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
-- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' crashing into each other) until that duel is over, everybody it is about
+- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' that settle it) until that duel is over, everybody it is about
   and all they have on the screen is in front of all windows. After it each of them goes back behind a window only once clear of it, and moves on to where it can be
   seen. Clicks there are the window's all the while. `attacksInFront: false` in the world switches this off, also in the middle of one.
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
@@ -1426,15 +1444,123 @@ much comes down and where, and the other `tools/weather-*.test.mjs` one part eac
 
 ## The settings menu
 
-Import `mountSettings` from `ui/menu.js`. Give it `{ root, runtime }` and any host options. The root can be an element or
-a ShadowRoot. [The menu](../ui/menu/README.md) describes the pages, the host’s rows, the big picture and the editors.
+There are two, and a host names the one it shows in the line that imports it: `ui/menu-new.js` is the new one, `ui/menu-old.js` the one
+before. Each gives its `mountSettings(options)`, and brings nothing of the other. The new one is described in
+[`ui/menu/README.md`](../ui/menu/README.md), with what a host can give it. `root`, `runtime`, `nonce`, `themeRoot`, `notices`, `showMe`, `putOnScreen`,
+`rows`, `openSource`, `made`, `drawing`, `apps`, `appIcons` and `dropOn` are the same for both, so a host can hand over what either of them
+wants. This is the one before:
 
+`mountSettings(options)` (`ui/panel.js`) is the whole menu: the top bar (everyone's
+size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
+and description, On screen, size and behavior, looks, and every action as a switch with its Show me
+buttons, in six groups, with buttons for its sections that stay at the top) or the host's App
+settings page. It is plain modules in `ui/` (`panel.js` mounts and draws; `roster.js`,
+`companion-page.js`, `looks.js`, `actions.js`, `app-page.js`, `sections.js`, `undo.js` are its
+parts; `search.js` finds companions by name, then by their description; `css.js` and `theme.js` are
+its styles and colors, `strings.js` and `content.js` its texts, `size.js` the steps of everyone's size). Its options, all but `root` and
+`runtime` optional:
+
+- `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
+- `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
+  or `{ played, reason }`); by default `runtime.showMe.play`. The desktop app passes one that asks the overlay with the companion.
+- `putOnScreen(id, on)`: puts one of the app's own companions on screen or takes it off (a promise); by
+  default the runtime does. For a host whose companions live in other pages (the desktop app). The person's
+  own go through `made`.
+- `notices()`: what the host has to say about the whole menu, `[{ text, close() }]`, above the page. Without
+  `close` a notice has no OK and stays for as long as the host lists it. The host calls `refresh()` when
+  they change.
+- `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
+  every companion's page under On screen (`label` a string or a function, so it follows the
+  language): the desktop app's "Clicking it opens the settings".
+- `openSource()`: opens the page with the code (`SOURCE_URL` in `ui/source-code.js`) in a host whose page can't open a
+  link, like the desktop app's window. The row with it ends App settings in every host: the license asks for it.
+- `appSections: [{ key, icon, title, build(), short() }]`: the host's parts of its App settings page, each a
+  card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
+  `title` a string or a function. `short()`, if there is one, is a name for the line under App settings in the list. Without any, that page is "Look and language" with only those two.
+  The desktop app's are where companions go, starting with the system and its licenses.
+- `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
+  buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
+  `games`, `dance`): the preview's chat with Clawd.
+- `brand` (true): the app's name and Bit in the top bar; `pause` (true): Alive and Pause there.
+  The website's sheet has both in its own head instead.
+- `themeRoot`: an element that takes the menu's colors too (`ui/theme.js`: the `companions-theme`
+  class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
+  dialog, the desktop window's page.
+- `made`: the person's own companions, from `createMade({ runtime, host })` (`maker/companions.js`). The list
+  gets "Make your own" under App settings, with a page that takes the file of a player skin, and the page of
+  each one gets a card with its name, eyes, arms, another file and Delete. Files can be dropped anywhere on
+  the menu, or on `dropOn`, an element around it, which has `data-dropping` while files are held over it (the
+  preview gives the whole page). A picture that is dropped while the editor asks what it will be is begun with there, unless it's
+  a player skin; on the editor's page for a picture, every picture that is dropped is for that page. Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
+  `made-card.js`, `eyes.js` and `files.js`; nothing in `ui/` imports from `maker/`.)
+- `drawing`, beside `made`: `{ menu, drafts, open, check, build, copy }`, with which a person can color a companion in the menu:
+  `menu` is `createDrawingMenu` (`ui/drawing.js`: the host brings it, so that a page without the editor doesn't load it), `drafts` from `createDrafts` (`maker/drafts.js`), `open` is `createEditor` (`maker/editor/editor.js`), `check`
+  `checkDesign` (`maker/stage-check.js`) and `build` `maker/plans/free.js`'s, for the pictures of those that aren't
+  finished. `copy: { of, offered }` (`maker/copy.js`'s `copyOf`, `canCopy` in `maker/editor/from-companion.js`) puts a button at the end of
+  the page of each of ours, which begins a new one with a copy of it; without it that button isn't there. "Make your own" gets a card for it, the page of each one that was colored an Edit, and the list the ones
+  that aren't finished. The editor stands over the list and the page, below the top bar, and is left with Back or
+  Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
+  stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
+  and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
+  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
+  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
+  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
+  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
+  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
+  `animations: { menu, animations, open }` is for a person's own animations, which only the new menu (`ui/menu/`) shows, on the tab Moves of each of ours:
+  `menu` is `createOwnMoves` (`ui/menu/own-moves.js`), `animations` from `createAnimations` (`maker/own-animations.js`), and `open` is `createPlayEditor`
+  (`maker/editor/play-editor.js`).
+- `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
+  card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
+  or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:
+  `list()` gives `[{ id, name, category }]` by name, `picture(id, size)` an app's icon at that many pixels a side, up to 256, as
+  `{ width, height, data }` (it rejects when there is none), and `named(fileName)` the app of the list that a dropped file stands for, or
+  null: one that is dropped alone opens its three. `appIcons` is `{ menu, read }`: `createIconsMenu` (`ui/app-icons.js`: the host brings it, like
+  `ui/drawing.js`) and `readIcon` (`maker/app-icon/reader.js`). The page asks for the list each time it's opened, for the
+  small icons when they come into view, and waits for nothing forever. It keeps and logs neither names nor icons; only
+  the companion that was made has the app's name. Such a companion isn't saved as a file (`maker/README.md`). The desktop app gives both (`desktop/app/installed.js`).
+- `nonce`: for the `<style>` element, below.
+
+It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
+or a person chooses another.
+
+A change of many switches at once (a group's All on and All off, Reset what it does) offers Undo
+beside its button for ten seconds or until the next change (`ui/undo.js`). It writes nothing when
+another tab of the site has changed that companion since.
+
+It returns `show()`, `hide()` (shown again it's the menu, also when somebody was coloring), `destroy()`,
+`choose(id)` (that companion's page), `openApp(section)`
+(the App settings page, scrolled to that card), `openMake()` (the page "Make your own", as a click on it in the
+list; without `made` nothing happens), `openMake({ draw: true })` (on into the editor with a new companion, as a click on
+"Start coloring" there; whatever is open is left as with any other way out, and without `drawing` it stays on the page), `refresh()` (draws again; for a host whose own
+parts changed), `takeFiles(files)` (as if they had been dropped on it: for files that came before it was
+there), `stopped(id, { last })` (one of them stopped with an error in another page of the host: its page says
+so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
+`finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
+stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
+never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
+nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
+resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
+is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
+on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
+once, and redraws in the new language when the `language` option changes.
+
+Its texts go through `tr(key, english, vars)` (`engine/i18n.js`): the menu's under `menu.<key>`
+with the English in `ui/strings.js`, and the names and descriptions of companions, groups,
+actions, skins, outfits, patterns, levels and sizes under the keys `ui/content.js` lists. A
+language's table is `i18n/<code>.json`. Pictures are drawn by the engine as they come into view.
+
+In a ShadowRoot or directly in the document the styles go in a constructable stylesheet, which a
+strict Content-Security-Policy allows (`ui/styles.js`); in a root that isn't in a document yet they
+go in a `<style>` element (`mountSettings({ ..., nonce })` gives it a nonce). Its markup has no
+inline style attributes; colors and sizes it sets from code go through the element's `style`
+object, which a strict policy allows.
 
 ## Checks
 
 ```sh
 node tools/gallery.mjs --check            # once node tools/gallery.mjs has drawn gallery/
-node tools/livecheck.mjs 20000 contract
+node tools/livecheck.mjs 20000 contract   # and contract old: with the settings menu before the new one
 node tools/livecheck.mjs 180000 natural
 node tools/livecheck.mjs 240000 exercise
 ```
@@ -1447,8 +1573,10 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs a script for each page (`tools/webkit/page-….js`). `lost` checks that pictures come back after the process
-that draws them ends. `work` fails when a click draws or makes more
+websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
+`colors`, `made`, `drawing`, `skins` and `apps` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
+row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
+stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
 change the color of just what was clicked, with the mouse, by touch and with the keyboard (`menu-colors.js`), `made`, on the preview, when a skin's
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
@@ -1461,9 +1589,9 @@ still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
-lies over something, breaks, or isn't translated (`texts.js`). `window-texts.js` also finds out from the
-files of the app's window which texts they can show, and fails for one that nobody looked at. The page draws those scroll bars
-itself, so the answer doesn't depend on the computer. `--languages de,ja` looks at these only, while you mend something there.
+lies over something, breaks, or isn't translated (`menu-texts.js`). Coloring a companion, with its drafts and the
+editor, is looked at in each language that has the texts for it. The page draws those scroll bars itself, so the
+answer doesn't depend on the computer.
 `--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had

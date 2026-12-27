@@ -4,7 +4,7 @@
 //
 //   guardPlays(fault)     fault(me, play, error) → whether that one rests from now on: then it is out of me.design. What it
 //                         says no to goes on being an error of the companion, as for one that somebody made themselves
-//   guardNamedPlays(design)    the same for those that are moves of their own names (withPlays in plays.js). Asked again after each
+//   guardIdles(design)    the same for those that are moves of their own names (withPlays in plays.js). Asked again after each
 //                         withPlays
 //
 // What the companion does then:
@@ -51,11 +51,6 @@ const first = (me, is) => me.design.plays?.find(is);          // (its file can b
 
 bringPlayer({
   ...player,
-  hopIn: (play, g, arc) => player.hopIn(play, g, arc, fault),
-  pointerIn: (play, g, options) => player.pointerIn(play, g, options, fault),
-  winIn: (play, g, face) => player.winIn(play, g, face, fault),
-  loseIn: (play, g, face) => player.loseIn(play, g, face, fault),
-  dazedIn: (play, me, face) => player.dazedIn(play, me, face, fault),
   playNow: (me, as) => safely(me, first(me, play => play.as === as), () => player.playNow(me, as)),
   playOf: (me, name) => safely(me, first(me, play => playName(me.design, play) === name), () => player.playOf(me, name)),
   // (Without room it isn't picked: idle-room.js. What asks for edgesSeen sees to an error itself: reachOf in companion.js.)
@@ -113,14 +108,11 @@ bringPlayer({
 });
 
 const guarded = new WeakSet();
-export function guardNamedPlays(design) {
+export function guardIdles(design) {
   for (const { as, id } of design.plays ?? []) {
     const name = playName(design, { id }), its = isSwitched(as) ? ability(name) : null;
     if (!its || guarded.has(its)) continue;
-    const safe = its.travel ? {
-      ...its, travel: (spot, g, from) => its.travel(spot, g, from, fault),
-      goes: (me, spot, from) => safely(me, first(me, play => play.id === id), () => its.goes(me, spot, from), false),
-    } : { ...its, idle: async g => {
+    const safe = { ...its, idle: async g => {
       if (!await inRun(g, first(g.me, play => play.id === id), () => its.idle(g))) turnBack(g.me);
     } };
     guarded.add(safe);

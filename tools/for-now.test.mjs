@@ -83,3 +83,43 @@ test('what is no level and no switch counts as nothing wanted there; a companion
   }
   assert.throws(() => runtime.forNow('nobody', { activity: 'still' }), /Unknown companion: nobody/);
 }));
+
+test('the menu shows what the person chose, and a click there counts at once', () => page(async ({ runtime }, me) => {
+  // (Only as much of a page as the menu's cards need: every element remembers what it is made of.)
+  class Node extends EventTarget {
+    constructor(tag) { super(); Object.assign(this, { tag, nodeType: 1, children: [], attributes: {} }); }
+    append(...nodes) { this.children.push(...nodes); }
+    setAttribute(key, value) { this.attributes[key] = value; }
+    set className(names) { this.names = names.split(' '); }
+    get classList() { return { add: name => this.names.push(name) }; }
+    all() { return [this, ...this.children.flatMap(node => node.all?.() ?? [])]; }
+  }
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) };
+  try {
+    const { actionCards, menuOf, countOn } = await import('../ui/actions.js'), menu = menuOf(me, []);
+    const ctx = { columns: 2, rerender() {}, undo: () => null, setDoes: edit => { const does = { ...runtime.getCompanion('bit').does }; edit(does); runtime.setCompanion('bit', { does }); } };
+    const drawn = () => actionCards(ctx, me, menu).flatMap(card => card.all()), counts = () => menu.map(group => countOn(me, group));
+    const toggle = id => drawn().find(node => node.attributes['data-focus'] === `does:${id}`), isOn = id => toggle(id).attributes['aria-checked'];
+    const seen = () => [isOn('think'), isOn('chair'), drawn().some(node => node.names?.includes('still-note')), counts()];
+    const own = seen();
+    assert.deepEqual(own.slice(0, 3), ['false', 'true', false]);
+    runtime.forNow('bit', { activity: 'still', does: { think: true, chair: false } });
+    assert.deepEqual([keepsStill(me), can(me, 'think'), can(me, 'chair')], [true, true, false]);
+    assert.deepEqual(seen(), own);
+    toggle('chair').dispatchEvent(new Event('click'));
+    assert.deepEqual([isOn('chair'), can(me, 'chair'), runtime.getCompanion('bit').does], ['false', false, { think: false, chair: false }]);
+    toggle('chair').dispatchEvent(new Event('click'));
+    toggle('think').dispatchEvent(new Event('click'));
+    assert.deepEqual([isOn('chair'), can(me, 'chair'), isOn('think'), can(me, 'think'), runtime.getCompanion('bit').does], ['true', true, 'true', true, {}]);
+    // On for everyone: switched off here and on again, it has no choice of its own any more and goes by everyone's.
+    const throws = () => [isOn('party.host'), runtime.getCompanion('bit').does];
+    assert.deepEqual(throws(), ['false', {}]);
+    runtime.setOptions({ events: { parties: true } });
+    assert.deepEqual(throws(), ['true', {}]);
+    toggle('party.host').dispatchEvent(new Event('click'));
+    assert.deepEqual(throws(), ['false', { 'party.host': false }]);
+    toggle('party.host').dispatchEvent(new Event('click'));
+    assert.deepEqual(throws(), ['true', {}]);
+  } finally { if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document; }
+}));
