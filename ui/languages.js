@@ -1,4 +1,5 @@
-// Languages for the website's sheet (languageList) and Settings (languagesOf).
+// The languages the menu can be in, for whoever lets somebody choose one: today's App settings, the globe in the website's sheet
+// (languageList) and the page Settings of ui/menu/ (languagesOf).
 import { LANGUAGES, language } from '../engine/i18n.js';
 import { t } from './strings.js';
 import { h } from './dom.js';

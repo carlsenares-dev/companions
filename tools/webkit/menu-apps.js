@@ -3,7 +3,7 @@
 // drops one, with the mouse and with the keyboard alone, in windows of every size and from right to left. What the page does
 // when an answer is late or never comes is in tools/app-icons-menu.test.mjs.
 // Returns a JSON list of { what, saw, ok }.
-const { STRINGS } = await import('/ui/strings.js'), { mountSettings } = await import('/ui/menu.js'), { createIconsMenu } = await import('/ui/app-icons.js'), { readIcon } = await import('/maker/app-icon/reader.js');
+const { STRINGS } = await import('/ui/strings.js'), { isNew, mountSettings } = await import('/preview/menu-here.js'), { createIconsMenu } = await import('/ui/app-icons.js'), { readIcon } = await import('/maker/app-icon/reader.js');
 const { createDrawingMenu } = await import('/ui/drawing.js'), { createEditor } = await import('/maker/editor/editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { build } = await import('/maker/plans/free.js');
 const { encodePng } = await import('/maker/skin/index.js'), { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js');
 const results = [], errors = [];
@@ -36,7 +36,7 @@ const panel = mountSettings({ root, runtime, made, apps, appIcons: { menu: creat
   drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build } });
 const one = selector => root.querySelector(selector), all = selector => [...root.querySelectorAll(selector)], box = el => el.getBoundingClientRect();
 const on = key => all(`[data-focus="${CSS.escape(key)}"]`).find(el => el.getClientRects().length) ?? null;
-let main;                                      // what scrolls on the apps page
+let main = one('.main');                      // what scrolls. (The new menu has a place of its own for this page.)
 const focus = () => (root.contains(document.activeElement) ? document.activeElement.dataset.focus ?? '' : '');
 const isSeen = el => { const at = box(el), view = box(main); return at.height > 0 && at.bottom > view.top && at.top < view.bottom; };
 const isWhole = el => { const at = box(el), view = box(main); return at.width > 0 && at.top >= view.top && at.bottom <= view.bottom && at.left >= view.left && at.right <= view.right; };
@@ -66,8 +66,8 @@ const isDone = tile => !!tile.querySelector('.tile-pic').firstChild, theirIcons 
 const ways = () => all('.app-one [role="radio"]'), chosen = () => ways().findIndex(way => way.getAttribute('aria-checked') === 'true');
 const idOf = name => APPS.find(app => app.name === name).id, keyOf = name => `apps:app:${idOf(name)}`;
 const settled = () => pause(450);                              // (what comes right after a click takes none: SETTLES in app-icons.js)
-async function toMake(press = click) { panel.openMake(); await pause(60); await press('make:companion'); }      // (there it's one page further)
-async function toList(press = click) { await toMake(press); await press('made:app'); main = one('.page > .apps'); await until(() => tiles().length === APPS.length, 'the apps'); await settled(); }
+async function toMake(press = click) { panel.openMake(); await pause(60); if (isNew) await press('make:companion'); }      // (there it's one page further)
+async function toList(press = click) { await toMake(press); await press('made:app'); main = one(isNew ? '.page > .apps' : '.main'); await until(() => tiles().length === APPS.length, 'the apps'); await settled(); }
 const itsCharacters = () => until(() => ways().length && !isOff(on('apps:use')), 'its characters');
 const sideways = () => main.scrollWidth - main.clientWidth;
 const kept = new Set(Object.keys(runtime.inspect.all)), added = () => Object.keys(runtime.inspect.all).filter(id => !kept.has(id));
@@ -166,7 +166,7 @@ await part('using it', async () => {
   await itsCharacters();
   await settled();
   await click('apps:use');
-  await until(() => (focus().startsWith('onscreen:my-')), 'its page');
+  await until(() => (isNew ? focus().startsWith('onscreen:my-') : focus() === 'hero:onScreen'), 'its page');
   const [id, ...more] = added();
   check('“Use it” brings it on screen and opens its page, with the keyboard on its switch', `${one('.page h1').textContent}; ${runtime.getOptions().companions.includes(id)}`, id && !more.length && one('.page h1').textContent === name && runtime.getOptions().companions.includes(id));
   check('one that was made of an app’s icon can’t be saved as a file', [made.isFromIcon(id), !on('made:save')], made.isFromIcon(id) && !on('made:save') && one('.page').textContent.includes(STRINGS['made.saveIcon']));
@@ -190,9 +190,12 @@ await part('coloring it first', async () => {
   const [{ id }] = drafts.all();
   await click('back');
   await until(() => !one('.companion-maker'), 'the way back');
-  check('with something colored Back leads to the same three as well, with the same one chosen', `${ways().length}; ${chosen()}; ${focus()}`, ways().length === 3 && chosen() === 1 && focus() === 'apps:change');
-  await click('apps:other');
-  check('and the search is as it was', on('apps:find')?.value, on('apps:find')?.value === name);
+  if (isNew) check('with something colored Back leads to the same three as well, with the same one chosen', `${ways().length}; ${chosen()}; ${focus()}`, ways().length === 3 && chosen() === 1 && focus() === 'apps:change');
+  else check('with something colored Back leads to “Make your own”, where it’s listed', focus(), focus() === `continue:${id}` && !one('.app-in'));
+  if (isNew) {
+    await click('apps:other');
+    check('and the search is as it was', on('apps:find')?.value, on('apps:find')?.value === name);
+  }
   await drafts.discard(id);
 });
 
@@ -219,7 +222,8 @@ await part('a dropped app', async () => {
 await part('with the keyboard alone', async () => {
   await toList(async name => { on(name).focus(); await key('Enter'); });
   const stops = [...one('.app-list').querySelectorAll('button, input')].filter(el => el.tabIndex >= 0 && el.getClientRects().length).map(el => el.dataset.focus);
-  check('the Tab key goes to Back, the search and one tile', stops, stops.join() === [...[], 'apps:find', `apps:app:${APPS[0].id}`].join() && (!!on('back')));
+  // (On the new menu Back is in the page's head.)
+  check('the Tab key goes to Back, the search and one tile', stops, stops.join() === [...isNew ? [] : ['apps:back'], 'apps:find', `apps:app:${APPS[0].id}`].join() && (!isNew || !!on('back')));
   await key('ArrowDown');
   const [first] = tiles(), at = () => document.activeElement.closest('.tile');
   check('the arrow down goes from the search to the first', nameOf(at()), at() === first);
@@ -261,9 +265,9 @@ await part('a window that gets narrower', async () => {
   check('the three stay in their card when the window gets narrower while they are there', `${before}; ${after.join('; ')}`, after.every(([, isIn, tooWide]) => isIn && tooWide <= 0));
 });
 await part('the list of companions on a phone', async () => {
-  for (let n = 0; n < 4 && (!n || !on('makeentry')); n++) { one('.back').click(); await pause(80); }     // (the menu goes one page back at a time)
+  for (let n = 0; n < 4 && (!n || (isNew && !on('makeentry'))); n++) { one('.back').click(); await pause(80); }     // (the new menu goes one page back at a time)
   await click('makeentry');
-  const first = on('make:companion');
+  const first = on(isNew ? 'make:companion' : 'made:app');
   check('from the list of companions “Make your own” is its first page again', [!!first, !!one('.app-in')], first && !one('.app-in'));
 });
 

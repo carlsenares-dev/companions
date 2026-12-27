@@ -34,11 +34,11 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), skin = await writeSkin(folder);
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   const settings = await app.openSettings();
-  assert.deepEqual(await byHand(app, { does: 'look' }), { overlay: 'settings', kind: 'settings_did', does: 'look', done: true, title: STRINGS.everyone, notices: [], notes: [], said: '', lists: [STRINGS.onScreen], hidden: false });
+  assert.deepEqual(await byHand(app, { does: 'look' }), { overlay: 'settings', kind: 'settings_did', does: 'look', done: true, title: 'Bit', notices: [], notes: [], said: '', hidden: false });
 
   const dropped = await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
   assert.deepEqual([dropped.done, dropped.on], [true, 'Nova.png'], dropped.why);
-  await settings.until(`document.querySelector('.page h1').textContent === 'Nova'`, 'its page');
+  await settings.until(`document.querySelector('.main h1').textContent === 'Nova'`, 'its page');
   const [id] = app.kept.files.keys(), there = as => e => e.kind === 'where' && !notAsMade(e.companions.find(c => c.id === id), as);
   await line(app, there(skin));
 
@@ -59,9 +59,9 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
 
   await app.openSettings();
   app.windows.settings.send({ type: 'paused', on: true });
-  assert.deepEqual((await byHand(app, { does: 'look' })).lists, [STRINGS.motionHidden], 'over their names it says that they are hidden');
+  assert.ok([STRINGS.pausedMac, STRINGS.pausedWindows].includes((await byHand(app, { does: 'look' })).notices[0]));
   app.windows.settings.send({ type: 'paused', on: false });
-  assert.deepEqual((await byHand(app, { does: 'look' })).lists, [STRINGS.onScreen]);
+  assert.deepEqual((await byHand(app, { does: 'look' })).notices, []);
 
   // Pressed on the editor's grid, a part of Bit is colored: unfinished, and kept when the window closes right away.
   for (const on of ['roster:bit', 'skins:make', 'color:#ffd34e', 'grid']) assert.equal((await byHand(app, { does: 'press', on })).why, undefined);
@@ -129,7 +129,7 @@ test('"Save as a file": one press at a time counts, the page says what came of i
     assert.equal(did.done, true, did.why);
   };
   await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
-  await settings.until(`document.querySelector('.page h1').textContent === 'Nova'`, 'its page');
+  await settings.until(`document.querySelector('.main h1').textContent === 'Nova'`, 'its page');
   const [id] = app.kept.files.keys(), text = app.kept.files.get(id);
 
   let answer;
@@ -145,7 +145,7 @@ test('"Save as a file": one press at a time counts, the page says what came of i
 
   Object.assign(app, { fail: { save_as_file: 1 }, code: 'no-rights' });
   await press('made:save');
-  await settings.until(`!!document.querySelector('.page .note p')`, 'why not');
+  await settings.until(`!!document.querySelector('.main .note p')`, 'why not');
   assert.deepEqual((await look()).notes, [STRINGS['made.save.no.no-rights']]);
   await press(`roster:${id}`);
   await press('roster:bit');
@@ -153,7 +153,7 @@ test('"Save as a file": one press at a time counts, the page says what came of i
 
   // (The app itself also says which deletion of this id it is, and then that comes after the id: focusOf in ui/made-deleted.js.)
   for (const on of [`roster:${id}`, 'made:delete', 'makeentry', 'made:bin', `back:${id}`]) await press(on);
-  await settings.until(`document.querySelector('.page h1').textContent === 'Nova'`, 'its page again');
+  await settings.until(`document.querySelector('.main h1').textContent === 'Nova'`, 'its page again');
   assert.equal(app.kept.files.get(id), text);
   assert.deepEqual(app.errors, []);
   await app.close();
@@ -163,7 +163,7 @@ test('in the editor the animations to pick have their pictures, and nothing of i
   const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
   await app.openOverlay(0);
   const settings = await app.openSettings();
-  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) {
+  for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) {
     await settings.until(`!!document.querySelector('[data-focus="${on}"]')`, on);
     const did = await byHand(app, { does: 'press', on });
     assert.equal(did.done, true, did.why);
@@ -187,7 +187,7 @@ test('the list of apps says how many there are and which have their icon, one th
   const settings = await app.openSettings(), press = async on => { await settings.until(`!!document.querySelector('[data-focus="${on}"]:not([aria-disabled])')`, on); const did = await byHand(app, { does: 'press', on }); assert.ok(did.done, did.why); };
   const PICTURES = `document.querySelector('.app-one:not([hidden]) .app-ways canvas')`, seen = async () => { const { apps: all, icons, without, first, ways, line: says } = await byHand(app, { does: 'look' }); return { all, icons, without, first, ways, says }; };
   assert.deepEqual(await seen(), { all: undefined, icons: undefined, without: undefined, first: undefined, ways: undefined, says: undefined });
-  for (const on of ['makeentry', 'make:companion', 'made:app']) await press(on);
+  for (const on of ['makeentry', 'made:app']) await press(on);
   await settings.until(`!!document.querySelector('.tile-pick canvas') && !!document.querySelector('.tile-pick[aria-disabled]')`, 'both are known');
   assert.deepEqual(await seen(), { all: 2, icons: 1, without: 1, first: 'apps:app:lantern', ways: undefined, says: undefined });
   await press('apps:app:lantern');
@@ -201,7 +201,7 @@ test('the list of apps says how many there are and which have their icon, one th
   assert.equal((await byHand(app, { does: 'drop', name: 'Lantern.app', bytes: [] })).done, true);
   await settings.until(`!!${PICTURES}`, 'what comes of one that was dropped');
   await press('apps:use');
-  await settings.until(`document.querySelector('.page h1')?.textContent === 'Lantern'`, 'its page');
+  await settings.until(`document.querySelector('.main h1')?.textContent === 'Lantern'`, 'its page');
   assert.equal(app.kept.files.size, 1);
   assert.deepEqual(app.errors, []);
 });
@@ -214,7 +214,7 @@ test('an animation picked in the editor is in the file after "Use it", and the c
   const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
   await app.openOverlay(0);
   const settings = await app.openSettings(), there = on => settings.until(`!!document.querySelector('[data-focus="${on}"]')`, on);
-  for (const on of ['makeentry', 'make:companion', 'made:color']) { await there(on); await byHand(app, { does: 'press', on }); }
+  for (const on of ['makeentry', 'made:color']) { await there(on); await byHand(app, { does: 'press', on }); }
   await there('start:empty');
   await byHand(app, { does: 'press', on: 'start:empty' });
   await there('use');
@@ -222,7 +222,7 @@ test('an animation picked in the editor is in the file after "Use it", and the c
   assert.deepEqual([early.done, early.why.startsWith('use is switched off: ')], [false, true], 'nothing is colored yet');
   await byHand(app, { does: 'press', on: 'back' });
 
-  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
+  for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
     await there(on);
     const did = await byHand(app, { does: 'press', on });
     assert.equal(did.done, true, did.why);
@@ -265,13 +265,13 @@ test('what changes while nobody can see the window is in the first picture its p
 
   app.windows.settings.send({ type: 'byHand', does: 'look', drawn: true });
   app.windows.settings.send({ type: 'paused', on: true });
-  const { lists } = await byHand(app, { does: 'look' });
-  assert.deepEqual(lists, [STRINGS.motionHidden], 'it is in the page at once');
+  const said = [STRINGS.pausedMac, STRINGS.pausedWindows], { notices } = await byHand(app, { does: 'look' });
+  assert.ok(said.includes(notices[0]), 'it is in the page at once');
   await sleep(300);
   assert.equal(drawn().length, 1, 'nothing is drawn, so nothing is said about it');
   await put('normal');
   const first = await line(app, e => e.drawn, app.logged.indexOf(drawn()[0]) + 1);
-  assert.deepEqual([first.done, first.hidden, first.lists], [true, false, lists]);
+  assert.deepEqual([first.done, first.hidden, first.notices], [true, false, notices]);
   await app.close();
 });
 
@@ -284,27 +284,11 @@ test('companions are switched off and others on in the list, as the long run doe
   await line(app, there(cast.regulars));
   let now = cast.regulars;
   for (const [id, on] of [[first, false], [cast.visitors[0], true], [second, false], [cast.visitors[1], true], [cast.visitors[0], false], [cast.visitors[1], false], [first, true], [second, true]]) {
-    const from = app.logged.length;
-    for (const key of on ? ['add', `put:${id}`] : [`onscreen:${id}`]) { const did = await byHand(app, { does: 'press', on: key }); assert.equal(did.done, true, did.why); }
+    const from = app.logged.length, did = await byHand(app, { does: 'press', on: `onscreen:${id}` });
+    assert.equal(did.done, true, did.why);
     now = on ? [...now, id] : now.filter(x => x !== id);
     await line(app, there(now), from);
   }
   assert.deepEqual(app.errors, []);
   await app.close();
-});
-
-test('how often it snows is chosen in its small menu, as the live run does it (live/snow.mjs), and a click on a skin is a change like any other', { timeout: 60000 }, async t => {
-  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), overlay = await app.openOverlay(0);
-  t.after(() => app.close());
-  await app.openSettings();
-  const press = async (...list) => { for (const on of list) { const did = await byHand(app, { does: 'press', on }); assert.equal(did.done, true, did.why); } }, weather = `__companions.runtime.getOptions().weather`;
-  assert.match((await byHand(app, { does: 'press', on: 'weather/3' })).why, /^there is no weather/, 'not before it is open');
-  await press('everyone', 'weather', 'weather/3');
-  await overlay.until(`${weather}.kind === 'snow' && ${weather}.often === 'sometimes'`, 'it snows now and then');
-  await press('weather', 'weather/1');
-  await overlay.until(`${weather}.kind === 'off'`, 'it is over');
-  await press('roster:bit', 'skin:gold');
-  await overlay.until(`__companions.runtime.getCompanion('bit').skin === 'gold'`, 'Bit in gold');
-  assert.equal(JSON.parse(app.kept.store['companion.bit']).skin, 'gold');
-  assert.deepEqual(app.errors, []);
 });

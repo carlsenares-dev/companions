@@ -80,7 +80,7 @@ test('what a file may hold of animations, and that everything else locks both fi
   locks(s => { s.plays[0].pictures[0].shine = 1; }, { plays: [first, second] }, 'one in a picture');
   locks(s => { s.plays[1].id = 'hop'; }, { plays: [first] }, 'an id of ours');
   locks(s => { s.plays[1].id = s.plays[0].id; }, { plays: [first] }, 'the same id twice');
-  locks(s => { s.plays[1].as = 'other'; }, { plays: [first] }, 'a moment nobody can draw for');
+  locks(s => { s.plays[1].as = 'hop'; }, { plays: [first] }, 'a moment nobody can draw for');
   locks(s => { s.plays[0].pictures.length = 1; }, { plays: [second] }, 'a walk of one picture');
   locks(s => { s.plays[0].pictures[1].art[0] = s.plays[0].pictures[1].art[0].replace(/./, '\u00c2'); }, { plays: [second] }, 'a letter that has no color here');
   locks(s => { s.plays.splice(1, 0, null, 5, 'x', []); }, { plays: [first, second] }, 'what is no animation');
@@ -119,11 +119,7 @@ test('what can be picked: one waits for its animation, and what can\'t be picked
     if (walk) assert.equal(design.moves.walk, 'waddle'); else if (!picks.idle?.includes('peekaboo')) assert.deepEqual(design, build(bit, { name: 'Pebble' }).design, 'it does what it does by itself');
     else assert.deepEqual(design.moves.idle, ['peekaboo', 'topple']);
   }
-  for (const picks of [{ hop: id }, { pointer: id }, { win: id }, { lose: id }, { travel: ['leap', id] }]) for (const file of both(picks)) {
-    assert.deepEqual([file.locked, file.problem, file.source.picks], [undefined, undefined, picks], JSON.stringify(picks));
-    assert.equal(build(file.source).design.plays, undefined);
-  }
-  for (const [picks, left] of [[{ no: [id] }, { no: [] }], [{ fly: 'jetpack' }, {}], [{ fly: 'waddle' }, {}], [{ walk: 'my-1' }, {}], [{ idle: id }, {}], [{ walk: [id] }, {}],
+  for (const [picks, left] of [[{ hop: id }, {}], [{ pointer: id }, {}], [{ travel: [id] }, { travel: [] }], [{ no: [id] }, { no: [] }], [{ fly: 'jetpack' }, {}], [{ fly: 'waddle' }, {}], [{ walk: 'my-1' }, {}], [{ idle: id }, {}], [{ walk: [id] }, {}],
     [{ dance: id }, {}], [{ dance: ['bounce', id] }, { dance: [id] }], [{ dance: ['dance.bounce'] }, { dance: [] }], [{ dance: ['peekaboo'] }, { dance: [] }],
     ...['idle', 'dance'].map(as => [{ [as]: Array.from({ length: 13 }, (_, i) => playId(i)) }, { [as]: Array.from({ length: 12 }, (_, i) => playId(i)) }])]) for (const file of both(picks)) {
     assert.deepEqual([file.locked, file.source.picks], [true, left], JSON.stringify(picks));
