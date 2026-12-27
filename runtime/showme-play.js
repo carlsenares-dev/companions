@@ -292,7 +292,7 @@ export function createPlayer(rt) {
   async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false }) {
     const { id } = me.design;
     if (key === 'weather') {
-      snow ??= await rt.weather();
+      snow ??= await rt.file(rt.weather());
       if (!rt.started()) return no('paused');
       if (!snow) return no('failed');
     }

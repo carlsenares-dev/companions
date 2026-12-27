@@ -876,7 +876,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // When the browser has lost its pictures (engine/lost.js): on a fresh canvas, as in WebKit this one goes on without its
     // settings (smoothing, the color last used), and at once, as no next frame comes while everything is paused.
     const drawAgain = () => { if (everStarted && !destroyed) { canvas.width = 0; resizeCanvas(); draw(clockNow()); } };
-    const showsNoMore = shows(drawAgain);
     const drawBehind = now => weather.draw('drawBehind', now);
     // The order they're drawn in: as they came, and the host's topCompanion in front of all.
     const backToFront = () => [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion));
@@ -1022,6 +1021,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
     const hit = pt => backToFront().reverse().find(me => clickableNow(me) && takesClick(me.hit, pt.x, pt.y) && !coveredAt(me, pt.x, pt.y)) ?? null;
 
+    function activate(me) {
+      emit('click', { id: me.design.id });
+      if (me.sleeping) { request([me]); me.wakeRequest = true; }
+      else command([me], () => run(me, g => acts.clicked(g)));
+    }
+
     // Picks one up: a press on it, or the host's hold (`dragging` from the start). It's a drag once the pointer has moved
     // a little, else a click.
     function pickUp(me, pointerId, { x, y }, dragging = false) {
@@ -1038,9 +1043,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           move(p);                                   // (a host can say the release before the last moves were heard)
           ptr.down = false;
           if (dragging) return;
-          emit('click', { id: me.design.id });
-          if (me.sleeping) { request([me]); me.wakeRequest = true; }
-          else command([me], () => run(me, g => acts.clicked(g)));
+          activate(me);
         },
         cancel() { ptr.down = false; },
       }, { x, y });
@@ -1169,14 +1172,19 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const id of here) if (!list.includes(id)) placeIn(list, id);
       return list;
     }
-    function saveOnScreen() { savedList = listToSave(); store.set('onScreen', JSON.stringify(savedList)); }
+    // A browser host can share these records with other tabs. Tell it which member
+    // changed, or what the person edited, before writing the record.
+    function saveChoice(key, next, before) {
+      store.set(key, JSON.stringify(storage?.mergeChoices?.(key, next, before) ?? next));
+    }
+    function saveOnScreen(id) { savedList = listToSave(); saveChoice('onScreen', savedList, id); }
     function keepSaved(me) {
       const id = me.design.id;
       if (visitors.has(me)) return;
       if (!savedList.includes(id)) savedList = listToSave();
       kept.add(id);
     }
-    const dropKept = id => { if (kept.delete(id)) saveOnScreen(); };
+    const dropKept = id => { if (kept.delete(id)) saveOnScreen(id); };
     const storedList = () => {                                 // as the host's storage has it; null: none
       try {
         const list = JSON.parse(store.get('onScreen', 'null'));
@@ -1204,7 +1212,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function changeOnScreen(me, on, { quiet = false, visit = false, failed = false, swap = false, removed = false } = {}) {
       if (on && !visit && visitors.has(me)) {
         visitors.delete(me); kept.delete(me.design.id);
-        if (!initializing) saveOnScreen();
+        if (!initializing) saveOnScreen(me.design.id);
         emit('change', { type: 'onScreen', id: me.design.id, on: true });
         // From waiting (or walking off: it's back on the floor at once) to a life of its own.
         if (!showMe.of(me) && !me.held) run(me, async () => {});
@@ -1258,7 +1266,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (failed) return;
       kept.delete(me.design.id);
-      if (!initializing && !removed) saveOnScreen();
+      if (!initializing && !removed) saveOnScreen(me.design.id);
       emit('change', { type: 'onScreen', id: me.design.id, on });
     }
 
@@ -1406,7 +1414,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         for (const action of Object.keys(now.does)) if (hasSwitch(action) && does[action] !== old.does[action]) delete now.does[action];
       }
       behavior(me, now);
-      store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
+      saveChoice('companion.' + me.design.id, settingsOf(me), old);
       goesBy(me, wasStill);
       emit('change', { type: 'companion', id: me.design.id });
     }
@@ -1466,8 +1474,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
       if (typeof next.events === 'object' && next.events) {
+        const before = forAll.events;
         forAll.events = cleanEvents(next.events);
-        store.set('events', JSON.stringify(forAll.events));
+        saveChoice('events', forAll.events, before);
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;
@@ -1661,6 +1670,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function moreSnow() { const next = weather.adds(); if (next) setOptions({ weather: next }); return next !== null; }
     // "Stop snow": clear this snowfall on every page, leaving the choice to snow again as it is.
     function stopSnow() { const next = weather.stops(); if (next) setOptions({ weather: next }); return next !== null; }
+    const showsNoMore = shows(drawAgain);
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
@@ -1671,6 +1681,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: {
+        redraw: drawAgain,
+        activate(id) { if (started && !gesture.busy() && cast.includes(all[id]) && clickableNow(all[id])) activate(all[id]); },
         run: (me, action, options) => command([me], () => run(me, action, options)),
         runGroup: (members, script) => command(members, () => runGroup(members, script)),
         bringTogether, enter, remove,

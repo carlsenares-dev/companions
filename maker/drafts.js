@@ -465,7 +465,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (!sameSkins(file.source, had)) {
         const { joined } = await import('./plans/with-skins.js');
         const { refused } = await made.changeSkins(id, source => {
-          const skins = sameSkins(source, had) ? file.source.skins ?? [] : joined(source.skins ?? [], file.source.skins ?? []);
+          const skins = sameSkins(source, had) ? file.source.skins ?? [] : joined(source.skins ?? [], file.source.skins ?? [], had.skins);
           return skins ? withSkins(source, skins) : refuse('changed');
         });
         if (refused) return { isWhole: false };

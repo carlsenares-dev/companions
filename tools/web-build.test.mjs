@@ -26,6 +26,12 @@ test("a companion's file brings how far its idle animations reach, and the scrip
   execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,spark', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const script = await readFile(path.join(folder, 'c.js'), 'utf8'), parts = path.join(folder, 'companions');
   const files = (await readdir(parts)).filter(name => name.endsWith('.js'));
+  assert.doesNotMatch(script, /\bswayTo\b/, 'the script leaves the flight animation to the parts');
+  assert.match(script, /\.flight\b/, 'the script takes flight from a part');
+  for (const id of ['bit', 'spark', 'made']) {
+    const file = files.find(name => new RegExp('^' + id + '-[A-Z0-9]+\\.js$').test(name));
+    assert.equal(/\bas flight\b/.test(await readFile(path.join(parts, file), 'utf8')), id !== 'bit', id);
+  }
   const reachIn = text => [...text.matchAll(/\bup:(\d+),left:(\d+),right:(\d+),solo:/g)].map(m => m.slice(1).map(Number));
   assert.deepEqual(reachIn(script), [], 'the script has no reaches of its own');
   assert.match(script, /Object\.assign\([\w$]+,[\w$]+\.reach\)/, 'and adds those of each file it loads');
@@ -57,8 +63,9 @@ test('the script knows every companion by name and group, in the order of the li
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   const text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
   assert.match(text, /"engine\/world.js":\{[^}]*discoverLedges:/);
-  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas):/);    // no host-only entries in the shared table
+  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|startShower):/, 'no comparison jetpack or desktop commands');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
@@ -148,17 +155,33 @@ test('the website has one menu: the one its sheet names, by a single word, and n
 
 test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {
   const pictures = { 'stills.png': Buffer.from([1, 2, 3]), 'stills.json': '{ "nap": { "at": 0 } }' }, folders = { bit: true, spark: false };
-  const { parts, files, fileOf } = buildWith(t, [], ['bit', 'spark'], tree => {
+  const buildPictures = pair => buildWith(t, [], ['bit', 'spark'], tree => {
     for (const [id, has] of Object.entries(folders)) {
       rmSync(path.join(tree, 'companions', id));
       mkdirSync(path.join(tree, 'companions', id));
       writeFileSync(path.join(tree, 'companions', id, 'design.json'), readFileSync(path.join(ROOT, 'companions', id, 'design.json')));
-      if (has) for (const [name, contents] of Object.entries(pictures)) writeFileSync(path.join(tree, 'companions', id, name), contents);
+      if (has) for (const [name, contents] of Object.entries(pair)) writeFileSync(path.join(tree, 'companions', id, name), contents);
     }
   });
-  const menu = readFileSync(path.join(parts, fileOf('menu')), 'utf8'), [, folder] = menu.match(/new URL\("([^"]+)",\s*import\.meta\.url\)/);
+  const { parts, files, fileOf } = buildPictures(pictures);
+  const folderOf = ({ parts, fileOf }) => readFileSync(path.join(parts, fileOf('menu')), 'utf8').match(/new URL\("([^"]+)",\s*import\.meta\.url\)/)[1];
+  const folder = folderOf({ parts, fileOf });
   for (const [name, contents] of Object.entries(pictures)) assert.deepEqual(readFileSync(new URL(`bit/${name}`, new URL(folder, pathToFileURL(path.join(parts, fileOf('menu')))))), Buffer.from(contents), name);
-  assert.ok(!existsSync(path.join(parts, 'spark')), 'one without pictures has no folder');
+  assert.ok(!existsSync(path.join(parts, folder, 'spark')), 'one without pictures has no folder');
+  // An open menu has cached the old index, but hasn't yet asked for its strip.
+  const cached = JSON.parse(readFileSync(path.join(parts, folder, 'bit/stills.json')));
+  for (const change of [{ 'stills.png': Buffer.from([4, 5]) }, { 'stills.json': '{"hop":{"at":0}}' }]) {
+    const later = buildPictures({ ...pictures, ...change }), other = folderOf(later);
+    assert.notEqual(other, folder, 'a change to either gives both a new address');
+    assert.ok(!existsSync(path.join(later.parts, folder, 'bit/stills.png')), 'an old index cannot reach a new picture');
+    const upload = path.join(parts, other, 'bit');
+    mkdirSync(upload, { recursive: true });
+    writeFileSync(path.join(upload, 'stills.png'), readFileSync(path.join(later.parts, other, 'bit/stills.png')));
+    assert.ok(!existsSync(path.join(upload, 'stills.json')), 'an interrupted upload cannot give a new menu the old index');
+    writeFileSync(path.join(upload, 'stills.json'), readFileSync(path.join(later.parts, other, 'bit/stills.json')));
+    assert.deepEqual(JSON.parse(readFileSync(path.join(upload, 'stills.json'))), JSON.parse(change['stills.json'] ?? pictures['stills.json']));
+    assert.equal(readFileSync(path.join(parts, folder, 'bit/stills.png'))[cached.nap.at], 1, 'the open menu still sees its own strip');
+  }
   assert.doesNotMatch(readFileSync(path.join(parts, '../c.js'), 'utf8'), /stills\.(png|json)/);
   assert.deepEqual(files.filter(file => /stills\.(png|json)/.test(readFileSync(path.join(parts, file), 'utf8'))), [fileOf('menu')], 'only the menu asks for them');
 });

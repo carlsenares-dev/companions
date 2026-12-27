@@ -12,6 +12,7 @@ import { duelOn } from '../engine/duel.js';
 import * as fx from '../engine/particles.js';
 import { WAYS, travelTo } from '../engine/travel.js';
 import { busyIn, discoverLedges, visibleOn } from '../engine/world.js';
+import { waitForFile } from '../runtime/later.js';
 
 // ---------- a point of the page ----------
 // place: { on, x, rest }: `on` an element or a selector, `x` how far from its left edge, in CSS pixels. A place that can't
@@ -77,10 +78,11 @@ export async function putAt(page, id, place, newest, order = {}) {
 }
 
 // There by one of its ways to travel, as a Show me. True once it has arrived.
-export async function goTo(page, id, way, { place, ...options }) {
-  const { runtime } = page, there = wanted(place);
-  if (way === 'snowman') return twoBuild(page, id, there, options);
-  await runtime.ready([id]);
+export async function goTo(page, id, way, request) {
+  const signal = way === 'snowman' ? page.builds.signal : page.signal;
+  const { place, ...options } = request, { runtime } = page, there = wanted(place);
+  if (way === 'snowman') return twoBuild(page, signal, id, there, options);
+  if (!await waitForFile(runtime.ready([id]).then(() => true), signal)) return false;
   const me = runtime.inspect.all[id];
   if (!me) return false;
   if (!Object.hasOwn(WAYS, way) && !ownTravel(me.design).includes(way)) throw new Error(`"${way}" isn't one of its ways to travel: only those go to a place.`);
@@ -97,20 +99,25 @@ export async function goTo(page, id, way, { place, ...options }) {
 // ---------- a snowman ----------
 // Two who are here build one at that very point, with the engine's own way of doing it and a little snow that comes for it (engine/weather/scene.js, a file of its own: only a page
 // that asks loads it). True once it stands there, whole; false when it doesn't come to that, or the file can't be had: nobody is taken away from the visitor's hand, a nap or a duel for it.
-const loadScene = () => import('../engine/weather/scene.js').catch(() => null), SIZES = ['big', 'small', 'tiny'];
-async function twoBuild(page, id, place, { with: friend, size = null, heap, after = null, foot }) {
+const loadScene = signal => waitForFile(import('../engine/weather/scene.js').catch(() => null), signal), SIZES = ['big', 'small', 'tiny'];
+async function twoBuild(page, signal, id, place, { with: friend, size = null, heap, after = null, foot }) {
   if (size !== null && !SIZES.includes(size)) throw new Error(`size is one of ${SIZES.join(', ')}.`);
   if (after !== null && !(Number.isFinite(after) && after >= 0)) throw new Error('after is a number of milliseconds, 0 or more.');
-  const mark = foot && wanted(foot, 'foot'), { runtime } = page, isHidden = () => page.motion === 'hidden';
+  const mark = foot && wanted(foot, 'foot'), { runtime, builds } = page, isHidden = () => page.motion === 'hidden';
   // (They can be stopped, and others started, while something is waited for. And in Hidden no frame comes in which it could go on or sink: what isn't done, or goes already, is over at once.)
-  let isOn = true, isDone = false, scene = null;
-  const offs = [runtime.on('destroy', () => { isOn = false; scene?.ends(); }), page.on('change', () => { if (isHidden() && (!isDone || scene.leaving)) scene?.ends(); })];
-  const over = () => { for (const off of offs) off(); };
+  let isDone = false, scene = null;
+  const offs = [runtime.on('destroy', () => { builds.stop(); scene?.ends(); }), page.on('change', () => { if (isHidden() && (!isDone || scene.leaving)) scene?.ends(); })];
+  const over = () => { if (builds.scene === scene) builds.scene = null; for (const off of offs) off(); };
   try {
-    const part = await loadScene(), old = part?.standing(), goesOn = () => part && isOn && !isHidden();
+    const part = await loadScene(signal), old = builds.scene, goesOn = () => part && !signal.aborted && !isHidden();
     // (One that goes already is waited for. Is it only snow, and the next hill lies there from the start, it goes at once: nobody sees that.)
-    if (goesOn() && old?.leaving) { if (heap?.lies && !old.now().men.length) old.ends(); else await old.gone; }
+    if (goesOn() && old?.leaving) {
+      if (heap?.lies && !old.now().men.length) old.ends();
+      else await waitForFile(old.gone, signal, 0);            // sinking waits for resume
+    }
     if (goesOn()) scene = begins(page, part, [id, friend], place, mark, { size, heap, after });
+    if (scene && signal.aborted) scene.ends();
+    else if (scene) builds.scene = scene;
   } finally { if (scene) scene.gone.then(over); else over(); }
   scene?.built.then(is => { isDone = is; });
   return scene?.built ?? false;
@@ -133,12 +140,12 @@ const boxOf = el => Element.prototype.getBoundingClientRect.call(el);
 const isShown = el => el.isConnected && (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
 const canCome = me => me?.alpha > 0 && !me.held && !me.sleeping && !me.atHome && !me.riding && !me.evil && !duelOn()?.fighters.includes(me);
 // The one that stands there, or is being built, goes: true once there is none. With none there it brings what the next one needs. (One that belongs to others, started since, isn't this page's to take away.)
-export async function snowman(page) {
-  let isOn = true;
-  const off = page.runtime.on('destroy', () => { isOn = false; }), part = await loadScene(), one = isOn ? part?.standing() : null;
-  off();
-  if (page.motion === 'moving') await one?.takeAway(); else one?.ends();
-  return !!part;
+export async function snowman(page, one = page.builds.stop()) {
+  if (!one) return !!await loadScene(page.signal);
+  if (page.motion === 'moving') one.takeAway(); else one.ends();
+  if (!one.isOnStage()) page.runtime.commands.redraw();   // the last picture can stay up through a pause
+  await one.gone;
+  return true;
 }
 
 // ---------- a party ----------

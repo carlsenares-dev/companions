@@ -41,7 +41,7 @@ import { ability } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
-import { comesLater } from './later.js';
+import { comesLater, waitForFile } from './later.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
 const ROLES = {
@@ -118,7 +118,8 @@ export function createShowMe(rt, source) {
   const no = reason => ({ played: false, reason });
   const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
   const run = async (id, key, options) => (await play(id, key, options)).played;
-  const ready = async id => { try { await rt.ready([id]); return true; } catch { return false; } };
+  const loading = new AbortController(), file = promise => waitForFile(promise, loading.signal);
+  const ready = async id => { try { return await file(rt.ready([id]).then(() => true)); } catch { return false; } };
 
   // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
   // the companion's own is known once its design is here (`me`).
@@ -126,7 +127,7 @@ export function createShowMe(rt, source) {
   const partFor = (key, me) => (FIGHTS.has(key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : null);
 
-  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended } = {}) {
+  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {
     const turn = rt.nextTurn();
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
@@ -140,7 +141,7 @@ export function createShowMe(rt, source) {
     bring(plays);
     bring(partFor(key));
     const loaded = await ready(id);                            // its design and moves (a host that brings them later)
-    if (!rt.started()) return no('paused');
+    if (rt.destroyed() || (!wake && !rt.started())) return no('paused');
     if (!loaded) return no('failed');
     const me = rt.all[id];
     if (!me || !has(me, key)) return false;                    // (removed meanwhile)
@@ -154,10 +155,11 @@ export function createShowMe(rt, source) {
     rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
     bring(partFor(key, me));
     if (partner && !await ready(partner)) return no(rt.started() ? 'failed' : 'paused');
-    const here = (await Promise.all(coming.values())).every(Boolean);
+    const here = (await file(Promise.all(coming.values())))?.every(Boolean);
+    if (here && !rt.destroyed()) wake?.();
     if (!rt.started()) return no('paused');
     if (!here) return no('failed');                            // what plays it, a fight, a game or the sky windows, and they can't be had
-    player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit });
+    player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
     return player.play({ me, partner, key, what, turn, puff, step, ended });
   }
 
@@ -166,6 +168,6 @@ export function createShowMe(rt, source) {
     of: me => sessions.get(me) || null,                    // the Show me a companion is in, if any
     leave: g => player.leave(g),                           // (a visitor is only here because one played)
     frame(now) { player?.frame(now); },
-    dispose() { player?.dispose(); sessions.clear(); },
+    dispose() { loading.abort(); player?.dispose(); sessions.clear(); },
   };
 }
