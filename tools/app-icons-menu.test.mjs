@@ -1,6 +1,6 @@
 // The page "From an app" (ui/app-icons.js, ui/app-list.js) when answers come late, crossed or never, and where the keyboard is
 // then: on a page without a browser, with `apps` and a reader that answer when they're told to, and a menu that draws the page and
-// moves the focus as ui/panel.js does. What is seen, in the real menu: tools/check-menu.mjs apps.
+// moves the focus as ui/menu.js does. What is seen, in the real menu: tools/check-menu.mjs apps.
 //   node --test tools/app-icons-menu.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
