@@ -11,7 +11,7 @@ test.after(() => browser.close());
 
 test('they go along with it, ahead of where it was told to be', { timeout: 120000 }, async t => {
   const server = await servePages();
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false' }, cast: ['bit'] } });
+  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: {}, cast: ['bit'] } });
   t.after(async () => { await app.close(); server.close(); });
   const win = await app.openOverlay(0);
   const world = l => ({ viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 800, z: 9, weight: 0.4 }, occluders: [{ id: 'win:1f', z: 1, l, t: 300, r: l + 400, b: 600 }],

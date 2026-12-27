@@ -42,7 +42,7 @@ export const COLORS = {
       'set-hover': '#1459AB',
       'set-ink': '#FFFFFF',            // on it
       off: '#5F7890',                  // the outline of what isn't
-      track: '#B3CADF',                // the rest of a slider
+      track: '#788FA4',                // the rest of a slider
       ring: '#1A6BCB',                 // round the chosen picture
       focus: '#C2410C',                // where the keyboard is
       hover: '#EEF5FB',
@@ -56,7 +56,7 @@ export const COLORS = {
       ground: '#1A2632', list: '#1A2632', stage: '#1F3F61', cloud: '#2B4F75', 'stage-ink': '#F1F7FD', floor: '#4FA3F7', shelf: '#4FA3F7',
       'stage-window': '#16202B', 'stage-window-bar': '#6D9CC8', 'stage-text': '#35506B', 'stage-shade': '#4A739B', plate: '#274461', 'plate-hover': '#2F5170', 'plate-ink': '#F1F7FD',
       sheet: '#121B24', ink: '#F1F7FD', 'ink-2': '#CBD9E6', 'ink-3': '#A9BCCD', rule: '#25323F', 'rule-on-ground': '#38495A',
-      field: '#22303D', 'field-hover': '#2D3E4E', 'key-edge': '#4B6178', set: '#4FA3F7', 'set-hover': '#7BBBFA', 'set-ink': '#0D1620', off: '#8FA5BA', track: '#465B70', ring: '#4FA3F7', focus: '#FDBA74',
+      field: '#22303D', 'field-hover': '#2D3E4E', 'key-edge': '#4B6178', set: '#4FA3F7', 'set-hover': '#7BBBFA', 'set-ink': '#0D1620', off: '#8FA5BA', track: '#5F7489', ring: '#4FA3F7', focus: '#FDBA74',
       hover: '#1C2833', 'hover-on-ground': '#25374A', play: '#8FA5BA', 'check-on-plate': '#8CC5FC', 'play-on-plate': '#9FBAD3', pop: '#1E2A36',
     },
   },
@@ -65,14 +65,14 @@ export const COLORS = {
       ground: '#F6EFF8', list: '#F6EFF8', stage: '#E6C6EA', cloud: '#F0DBF3', 'stage-ink': '#24142A', floor: '#8B3D96', shelf: '#8B3D96',
       'stage-window': '#FFFFFF', 'stage-window-bar': '#B987C0', 'stage-text': '#EBDCEE', 'stage-shade': '#C592CC', plate: '#E6CEEA', 'plate-hover': '#DBBDDF', 'plate-ink': '#24142A',
       sheet: '#FFFFFF', ink: '#24142A', 'ink-2': '#4B3A51', 'ink-3': '#655269', rule: '#EDE3EF', 'rule-on-ground': '#D9C6DD',
-      field: '#F4EBF6', 'field-hover': '#EADBED', 'key-edge': '#CBB0D0', set: '#8B3D96', 'set-hover': '#73307D', 'set-ink': '#FFFFFF', off: '#7C6882', track: '#D0B9D5', ring: '#8B3D96', focus: '#1238C8',
+      field: '#F4EBF6', 'field-hover': '#EADBED', 'key-edge': '#CBB0D0', set: '#8B3D96', 'set-hover': '#73307D', 'set-ink': '#FFFFFF', off: '#7C6882', track: '#99839E', ring: '#8B3D96', focus: '#1238C8',
       hover: '#F7F0F8', 'hover-on-ground': '#ECDDEF', play: '#7C6882', 'check-on-plate': '#8B3D96', 'play-on-plate': '#80608A', pop: '#FFFFFF',
     },
     dark: {
       ground: '#2A202D', list: '#2A202D', stage: '#553459', cloud: '#66426B', 'stage-ink': '#F8F0F9', floor: '#D98FE2', shelf: '#D98FE2',
       'stage-window': '#1F1822', 'stage-window-bar': '#B686BD', 'stage-text': '#55435A', 'stage-shade': '#87588D', plate: '#50375A', 'plate-hover': '#63466D', 'plate-ink': '#F8F0F9',
       sheet: '#1B151D', ink: '#F8F0F9', 'ink-2': '#DCCDE0', 'ink-3': '#BFADC4', rule: '#33283A', 'rule-on-ground': '#4C3C52',
-      field: '#33283A', 'field-hover': '#433549', 'key-edge': '#6A5571', set: '#D98FE2', 'set-hover': '#E5B0EB', 'set-ink': '#1B101E', off: '#AD9AB3', track: '#634F69', ring: '#D98FE2', focus: '#7FB6FF',
+      field: '#33283A', 'field-hover': '#433549', 'key-edge': '#6A5571', set: '#D98FE2', 'set-hover': '#E5B0EB', 'set-ink': '#1B101E', off: '#AD9AB3', track: '#826E88', ring: '#D98FE2', focus: '#7FB6FF',
       hover: '#2A202D', 'hover-on-ground': '#3B2D40', play: '#AD9AB3', 'check-on-plate': '#E9BDEE', 'play-on-plate': '#C2A5C9', pop: '#2A202D',
     },
   },
@@ -81,14 +81,14 @@ export const COLORS = {
       ground: '#E9F5EF', list: '#E9F5EF', stage: '#B2E1CB', cloud: '#D7F1E4', 'stage-ink': '#042A1D', floor: '#02815D', shelf: '#02815D',
       'stage-window': '#FFFFFF', 'stage-window-bar': '#64B694', 'stage-text': '#CDE5DA', 'stage-shade': '#89C4AA', plate: '#B7DFCC', 'plate-hover': '#A9D7C2', 'plate-ink': '#042A1D',
       sheet: '#FFFFFF', ink: '#042A1D', 'ink-2': '#2E4F41', 'ink-3': '#476759', rule: '#DCEAE3', 'rule-on-ground': '#BDD7CB',
-      field: '#E7F3ED', 'field-hover': '#D7EAE1', 'key-edge': '#A5C9B8', set: '#02815D', 'set-hover': '#006C4D', 'set-ink': '#FFFFFF', off: '#5B7E6E', track: '#B1CFC1', ring: '#02815D', focus: '#C2410C',
+      field: '#E7F3ED', 'field-hover': '#D7EAE1', 'key-edge': '#A5C9B8', set: '#02815D', 'set-hover': '#006C4D', 'set-ink': '#FFFFFF', off: '#5B7E6E', track: '#729482', ring: '#02815D', focus: '#C2410C',
       hover: '#EEF6F2', 'hover-on-ground': '#D7EBE2', play: '#5B7E6E', 'check-on-plate': '#02815D', 'play-on-plate': '#447C65', pop: '#FFFFFF',
     },
     dark: {
       ground: '#172921', list: '#172921', stage: '#0B4934', cloud: '#185A42', 'stage-ink': '#F0F9F4', floor: '#16BA88', shelf: '#16BA88',
       'stage-window': '#13231C', 'stage-window-bar': '#63A88A', 'stage-text': '#2E5746', 'stage-shade': '#3E7E64', plate: '#1C4C3A', 'plate-hover': '#2A5D49', 'plate-ink': '#F0F9F4',
       sheet: '#101D17', ink: '#F0F9F4', 'ink-2': '#CADCD3', 'ink-3': '#A7C0B4', rule: '#22352D', 'rule-on-ground': '#354D42',
-      field: '#20332B', 'field-hover': '#2A4237', 'key-edge': '#466758', set: '#16BA88', 'set-hover': '#68CCA4', 'set-ink': '#0A1912', off: '#8CAA9C', track: '#426153', ring: '#16BA88', focus: '#FDBA74',
+      field: '#20332B', 'field-hover': '#2A4237', 'key-edge': '#466758', set: '#16BA88', 'set-hover': '#68CCA4', 'set-ink': '#0A1912', off: '#8CAA9C', track: '#567567', ring: '#16BA88', focus: '#FDBA74',
       hover: '#1A2B23', 'hover-on-ground': '#203C30', play: '#8CAA9C', 'check-on-plate': '#7FD4B0', 'play-on-plate': '#9CC0AF', pop: '#1B2D25',
     },
   },
@@ -97,14 +97,14 @@ export const COLORS = {
       ground: '#FBEEF0', list: '#FBEEF0', stage: '#F7C6CD', cloud: '#FEE2E6', 'stage-ink': '#37181E', floor: '#B8365B', shelf: '#B8365B',
       'stage-window': '#FFFFFF', 'stage-window-bar': '#D78997', 'stage-text': '#F1D7DB', 'stage-shade': '#DEA2AC', plate: '#ECC6CB', 'plate-hover': '#E7BAC1', 'plate-ink': '#37181E',
       sheet: '#FFFFFF', ink: '#37181E', 'ink-2': '#5D3D42', 'ink-3': '#75555A', rule: '#F2E2E4', 'rule-on-ground': '#E5C8CC',
-      field: '#F9ECEE', 'field-hover': '#F4DFE2', 'key-edge': '#DAB4BA', set: '#B8365B', 'set-hover': '#9B2C4B', 'set-ink': '#FFFFFF', off: '#8E6A70', track: '#DEBDC2', ring: '#B8365B', focus: '#1238C8',
+      field: '#F9ECEE', 'field-hover': '#F4DFE2', 'key-edge': '#DAB4BA', set: '#B8365B', 'set-hover': '#9B2C4B', 'set-ink': '#FFFFFF', off: '#8E6A70', track: '#A38085', ring: '#B8365B', focus: '#1238C8',
       hover: '#FBF1F2', 'hover-on-ground': '#F6DFE3', play: '#8E6A70', 'check-on-plate': '#B8365B', 'play-on-plate': '#935E67', pop: '#FFFFFF',
     },
     dark: {
       ground: '#311F22', list: '#311F22', stage: '#5C2C36', cloud: '#703A45', 'stage-ink': '#FDF3F5', floor: '#EA738D', shelf: '#EA738D',
       'stage-window': '#2A1A1D', 'stage-window-bar': '#C4828D', 'stage-text': '#684048', 'stage-shade': '#965C67', plate: '#5D333B', 'plate-hover': '#6B3E47', 'plate-ink': '#FDF3F5',
       sheet: '#231618', ink: '#FDF3F5', 'ink-2': '#E6D1D4', 'ink-3': '#CDB1B5', rule: '#3E2A2E', 'rule-on-ground': '#593F43',
-      field: '#3C282B', 'field-hover': '#4D3438', 'key-edge': '#76545A', set: '#EA738D', 'set-hover': '#F397A8', 'set-ink': '#1F1113', off: '#B9989D', track: '#6E4F54', ring: '#EA738D', focus: '#7FB6FF',
+      field: '#3C282B', 'field-hover': '#4D3438', 'key-edge': '#76545A', set: '#EA738D', 'set-hover': '#F397A8', 'set-ink': '#1F1113', off: '#B9989D', track: '#8D6C71', ring: '#EA738D', focus: '#7FB6FF',
       hover: '#322124', 'hover-on-ground': '#482C31', play: '#B9989D', 'check-on-plate': '#F7A5B3', 'play-on-plate': '#D2ABB1', pop: '#352326',
     },
   },
@@ -113,14 +113,14 @@ export const COLORS = {
       ground: '#FAF0E8', list: '#FAF0E8', stage: '#F2CCB0', cloud: '#FAE5D6', 'stage-ink': '#341C08', floor: '#A25704', shelf: '#A25704',
       'stage-window': '#FFFFFF', 'stage-window-bar': '#D19465', 'stage-text': '#EEDACC', 'stage-shade': '#D9AA88', plate: '#E8CBB5', 'plate-hover': '#E3BFA5', 'plate-ink': '#341C08',
       sheet: '#FFFFFF', ink: '#341C08', 'ink-2': '#5A412E', 'ink-3': '#725946', rule: '#F0E4DB', 'rule-on-ground': '#E2CBBB',
-      field: '#F8EEE6', 'field-hover': '#F2E1D6', 'key-edge': '#D6B9A3', set: '#A25704', 'set-hover': '#884802', 'set-ink': '#FFFFFF', off: '#8B6F5A', track: '#DBC1AF', ring: '#A25704', focus: '#1238C8',
+      field: '#F8EEE6', 'field-hover': '#F2E1D6', 'key-edge': '#D6B9A3', set: '#A25704', 'set-hover': '#884802', 'set-ink': '#FFFFFF', off: '#8B6F5A', track: '#A28571', ring: '#A25704', focus: '#1238C8',
       hover: '#FAF2ED', 'hover-on-ground': '#F3E2D6', play: '#8B6F5A', 'check-on-plate': '#A25704', 'play-on-plate': '#8E6545', pop: '#FFFFFF',
     },
     dark: {
       ground: '#2F2117', list: '#2F2117', stage: '#583313', cloud: '#6B411E', 'stage-ink': '#FCF5F0', floor: '#E2842F', shelf: '#E2842F',
       'stage-window': '#281C13', 'stage-window-bar': '#BE8A63', 'stage-text': '#65462E', 'stage-shade': '#926440', plate: '#5A391F', 'plate-hover': '#68442A', 'plate-ink': '#FCF5F0',
       sheet: '#221810', ink: '#FCF5F0', 'ink-2': '#E4D4C8', 'ink-3': '#CAB5A6', rule: '#3C2D22', 'rule-on-ground': '#564334',
-      field: '#3A2B1F', 'field-hover': '#4B382A', 'key-edge': '#735945', set: '#E2842F', 'set-hover': '#EBA36B', 'set-ink': '#1E120A', off: '#B69D8A', track: '#6B5341', ring: '#E2842F', focus: '#7FB6FF',
+      field: '#3A2B1F', 'field-hover': '#4B382A', 'key-edge': '#735945', set: '#E2842F', 'set-hover': '#EBA36B', 'set-ink': '#1E120A', off: '#B69D8A', track: '#876F5D', ring: '#E2842F', focus: '#7FB6FF',
       hover: '#31241A', 'hover-on-ground': '#463020', play: '#B69D8A', 'check-on-plate': '#EFB07F', 'play-on-plate': '#CEB09A', pop: '#33251B',
     },
   },
@@ -171,6 +171,8 @@ const SIZES = `
   /* the stage's own color around what is written on it */
   --halo: 2px 0 var(--stage), -2px 0 var(--stage), 0 2px var(--stage), 0 -2px var(--stage), 2px 2px var(--stage), -2px 2px var(--stage), 2px -2px var(--stage), -2px -2px var(--stage), 0 0 6px var(--stage), 0 0 6px var(--stage);
   --halo-sign: drop-shadow(2px 0 var(--stage)) drop-shadow(-2px 0 var(--stage)) drop-shadow(0 2px var(--stage)) drop-shadow(0 -2px var(--stage));
+  /* and the plate's, around the signs on a small picture of a move: what is in the picture can have any color */
+  --halo-plate: drop-shadow(2px 0 var(--plate)) drop-shadow(-2px 0 var(--plate)) drop-shadow(0 2px var(--plate)) drop-shadow(0 -2px var(--plate));
   /* the corners of a picture: taken off in two steps of a pixel */
   --steps: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));`;
 
@@ -189,6 +191,14 @@ ${L}[data-theme="dark"] {${DARK}\n}
 ${each('dark', '[data-theme="dark"]')}
 @media (forced-colors: active) { ${L}${L}${L} {${FORCED}\n} }`;
 
+// Puts it on an element: the menu's own, or the host's around it.
+export function wear(node, { theme, color, density }) {
+  node.classList.add('companions-look');
+  Object.assign(node.dataset, { theme, color, density });
+}
+// A few files' rules, joined. In them & stands for whatever the menu draws itself.
+export const scoped = parts => parts.join('\n').replaceAll('&', '.companions-drawn');
+
 // ---------- how it's drawn ----------
 // A plate: whatever has a ground of its own, its corners taken off in two steps of a pixel. What has one of these classes says only its
 // colors, in its own file:
@@ -196,7 +206,7 @@ ${each('dark', '[data-theme="dark"]')}
 //   --frame    its outermost pixels: another color than the ground for what is chosen
 //   --under    its lowest row: a button's edge, which goes when it's pressed
 // (PLATE is the ground of one: a host draws what it puts beside the menu with it, too, as web/sheet-new.js does.)
-const PLATES = ['.btn', '.value', '.back', '.search', '.naming', '.name-field', '.item', '.row', '.undo', '.choice', '.choice small', '.tile-pick', '.kinds button', '.seg button', '.movetile.add', '.plain .movetile', '.still small', '.dots', '.goes-on',
+const PLATES = ['.btn', '.value', '.back', '.search', '.naming', '.name-field', '.item', '.row', '.undo', '.choice', '.tile-pick', '.kinds button', '.seg button', '.movetile.add', '.plain .movetile', '.dots', '.goes-on',
   '.play', '.at', '.pop button', '.notice', '.note', '.told', '.recolor-pick', '.eyes-face', '.whole > .sign', '.gone > .sign', '.star', '.app-way', '.app-letter', '[role="tab"]'].join(', ');
 // A small one, with corners of a single pixel: a switch, and a box to check. --fill, --line round it (what is behind it shows inside, unless
 // it has a ground), and --middle, a square of three pixels in it. What can't be changed here has every other pixel of its line.
