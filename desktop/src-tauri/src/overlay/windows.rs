@@ -18,13 +18,13 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON
 use ::windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHQueryUserNotificationState, SetWindowSubclass};
 use ::windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetClientRect, GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_NOTOPMOST,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_NOTOPMOST,
     HWND_TOP, HWND_TOPMOST, MA_NOACTIVATE, STYLESTRUCT, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
     SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGED, WM_STYLECHANGING, WS_EX_APPWINDOW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller3, ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
@@ -45,6 +45,7 @@ const SUBCLASS_ID: usize = 0xC0_4E;
 pub struct Native {
     hwnd: isize,
     input: Arc<Input>,
+    window: WebviewWindow,
     shown: Arc<AtomicBool>,
 }
 
@@ -136,7 +137,12 @@ pub fn raise_quietly(window: &WebviewWindow, behind: Option<u64>) {
 /// Must run on the window's thread (the main thread), before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     let hwnd = HWND(window.hwnd()?.0);
-    let native = Native { hwnd: hwnd.0 as isize, input: Input::new(hwnd.0 as isize), shown: Arc::new(AtomicBool::new(true)) };
+    let native = Native {
+        hwnd: hwnd.0 as isize,
+        window: window.clone(),
+        input: Input::new(hwnd.0 as isize),
+        shown: Arc::new(AtomicBool::new(true)),
+    };
     unsafe {
         let data = Arc::into_raw(Arc::clone(&native.input)) as usize;
         if !SetWindowSubclass(hwnd, Some(guard), SUBCLASS_ID, data).as_bool() {
@@ -191,12 +197,12 @@ pub fn memory_low(window: &WebviewWindow, low: bool) {
     });
 }
 
-/// Tells `ended` when the process of the window's page ended, and loads the page again if that says so. (macOS: `lib.rs`.) With the
+/// Reports renderer loss to the same recovery scheduler as WebKit (macOS: `lib.rs`). With the
 /// whole browser gone the webview can't load anything any more: then the page is only lost, until the app starts anew.
-pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool + 'static + Send) {
+pub fn watch_page(window: &WebviewWindow) {
     let of = window.clone();
     let _ = window.with_webview(move |webview| {
-        let handler = ProcessFailedEventHandler::create(Box::new(move |core, args| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |_core, args| {
             let mut kind = Default::default();
             // SAFETY: COM calls on the webview's own (main) thread, inside its event, with what the event brought.
             unsafe {
@@ -204,11 +210,10 @@ pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool
                     args.ProcessFailedKind(&mut kind)?;
                 }
                 let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
-                let again = (gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) && ended(&of);
-                match core {
-                    Some(core) if gone && again => core.Reload(),
-                    _ => Ok(()),
+                if gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
+                    of.state::<super::Overlays>().page_ended(&of.state::<crate::panel::Panel>(), of.label(), gone);
                 }
+                Ok(())
             }
         }));
         let mut token = 0;
@@ -317,14 +322,26 @@ pub fn want_shown(native: &Native, shown: bool) -> bool {
 
 /// Hides or shows the window without activating it, without waiting for its thread. Shown again,
 /// it goes back on top (a full-screen app may have been made topmost meanwhile).
-pub fn show(native: &Native, shown: bool) {
-    let hwnd = native.hwnd();
-    unsafe {
-        let _ = ShowWindowAsync(hwnd, if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });
-    }
-    if shown {
-        raise(native);
-    }
+pub fn show(native: &Native) {
+    let n = native.clone();
+    let _ = native.window.run_on_main_thread(visibility(native.shown.clone(), move |shown| {
+        // A monitor can be gone already. An old HWND may even belong to someone else by now.
+        if n.window.app_handle().get_webview_window(n.window.label()).is_none() {
+            return;
+        }
+        // SAFETY: our live overlay on the window thread. Apply synchronously in this turn.
+        unsafe {
+            let _ = ShowWindow(n.hwnd(), if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        }
+        if shown {
+            raise(&n);
+        }
+    }));
+}
+
+/// Read the decision on the window thread, even if an older request is queued last.
+fn visibility(shown: Arc<AtomicBool>, apply: impl FnOnce(bool)) -> impl FnOnce() {
+    move || apply(shown.load(Ordering::SeqCst))
 }
 
 /// Back to the top of the always-on-top windows, without activating it or waiting for its thread.
@@ -503,6 +520,20 @@ pub fn diagnostics() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reversed_window_operations_both_apply_the_last_decision() {
+        for last in [true, false] {
+            let shown = Arc::new(AtomicBool::new(!last));
+            let applied = std::cell::RefCell::new(Vec::new());
+            let first = visibility(shown.clone(), |value| applied.borrow_mut().push(value));
+            shown.store(last, Ordering::SeqCst);
+            let second = visibility(shown, |value| applied.borrow_mut().push(value));
+            second();
+            first();
+            assert_eq!(applied.into_inner(), [last, last]);
+        }
+    }
 
     /// A z-order from the top: the window in front of `h` is the one before it.
     fn prev_in(order: &[u32]) -> impl Fn(u32) -> Option<u32> + '_ {

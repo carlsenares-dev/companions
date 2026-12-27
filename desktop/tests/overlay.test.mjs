@@ -16,7 +16,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   t.after(() => browser.close());
 
   // `lost`: their design files can't be had, until the test clears bridge.lost. `debug`: more of its debug switches.
-  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3, files = []) {
+  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3, files = [], primary = true) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -54,7 +54,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
             bridge.send = event => args.events.onmessage(event);
             for (const message of ${JSON.stringify(early)}) (Array.isArray(message) ? fromApp : bridge.send)(message);
             return { label: 'overlay-3', page: ${number}, reportFirstFrame: true, stretch: 0, companions: ${JSON.stringify(companions)},
-              made: ${JSON.stringify({ rev: Math.max(0, ...files.map(file => file.rev)), files })}, reportMade: true, width: 1200, height: 800,
+              made: ${JSON.stringify({ rev: Math.max(0, ...files.map(file => file.rev)), files })}, reportMade: ${primary}, width: 1200, height: 800,
               debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
@@ -81,6 +81,12 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     return { evaluate, until, send, clean, mouse };
   }
 
+  await t.test('an empty monitor answers even without drawing a companion', async () => {
+    const p = await overlay([]);
+    await p.until("bridge.calls.filter(c => c.command === 'page_alive' && c.args.page === 3).length >= 2");
+    await p.clean();
+  });
+
   await t.test('startup loads only the local cast; an early monitor arrival waits for its moves', async () => {
     const p = await overlay(['bit'], [{ type: 'arrive', id: 'chrome', side: 'left', at: 0.4 }]);
     await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome')`);
@@ -96,14 +102,32 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     const frames = "bridge.calls.filter(c => c.command === 'first_frame').map(c => c.args)";
     assert.deepEqual(await p.evaluate(frames), [], 'attaching alone reports no drawing');
     assert.deepEqual(await p.evaluate('bridge.requests'), []);
+    await p.evaluate(`window.stageCanvas = document.getElementById('stage'); stageCanvas.dispatchEvent(new Event('contextlost'))`);
     await p.send({ type: 'stored', key: 'companion.chrome', value: JSON.stringify({ activity: 'still', size: 1 }) });
     await p.send({ type: 'appear', id: 'chrome' });
-    await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome' && c.bbox)`);
+    await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome' && c.alpha > 0 && c.bbox)`);
+    assert.deepEqual(await p.evaluate(frames), [], 'the lost stage cannot confirm a move');
+    await p.evaluate(`stageCanvas.dispatchEvent(new Event('contextrestored'))`);
     await p.until(`${frames}.length > 0`);
     assert.deepEqual(await p.evaluate(frames), [{ page: 3 }]);
     assert.equal(await p.evaluate(`rt.getCompanion('chrome').activity`), 'still');
     assert.deepEqual(await p.evaluate('bridge.requests'), ['chrome']);
     await p.clean();
+  });
+
+  await t.test('a monitor becoming primary reports existing designs and subsequent repairs', async () => {
+    const id = 'my-corners00001', files = [{ id, rev: 1, text: '{"format":"companion","version":1}' }];
+    const p = await overlay([], [], [], {}, 4, files, false);
+    const reports = `bridge.calls.filter(c => c.command === 'made_ready').map(c => c.args)`;
+    assert.deepEqual(await p.evaluate(reports), []);
+    await p.send({ type: 'firstStart', revisions: { [id]: 1 } });
+    await p.until(`${reports}.length === 1`);
+    assert.deepEqual(await p.evaluate(reports), [{ page: 4, files: [{ id, rev: 1, ready: false }] }]);
+    const text = fs.readFileSync(path.join(ROOT, 'desktop/tests/live/corners.json'), 'utf8');
+    await p.send({ type: 'madeSaved', id, rev: 2, text });
+    await p.until(`${reports}.length === 2`);
+    assert.deepEqual((await p.evaluate(reports))[1], { page: 4, files: [{ id, rev: 2, ready: true }] });
+    await p.clean(id);
   });
 
   await t.test('the overlay reports an unusable design and its usable replacement', async () => {
@@ -379,7 +403,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     const log = kind => p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === '${kind}').map(c => c.args.entry)`);
     const last = async () => (await log('where')).at(-1);
     const rests = async owner => { await p.until(`(e => e && !e.moving && e.owner === ${JSON.stringify(owner)})(bridge.calls.findLast(c => c.args?.entry?.kind === 'where')?.args.entry.companions[0])`, TRIP); };
-    await p.send({ type: 'world', world: world(0) });
+    await p.send({ type: 'world', serial: 10, world: world(0) });
+    await p.until("bridge.calls.some(c => c.command === 'page_alive' && c.args.page === 3 && c.args.world === 10)");
     await p.send({ type: 'go', id: 'bit', to: 'win:nothing' });
     await p.send({ type: 'go', id: 'bit', to: 'win:1f' });
     await rests('win:1f');

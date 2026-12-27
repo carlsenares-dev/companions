@@ -264,6 +264,7 @@
   "menu.access.change": "Alterar nos Ajustes do Sistema…",
   "menu.tray.settings": "Configurações…",
   "menu.tray.update": "Instalar atualização {version}",
+  "menu.tray.updateFailed": "Não foi possível instalar a atualização {version}",
   "menu.tray.updating": "Instalando atualização {version}…",
   "menu.tray.quit": "Encerrar Companions",
   "menu.move.ask": "Mover o app {name} para a pasta Aplicativos?",

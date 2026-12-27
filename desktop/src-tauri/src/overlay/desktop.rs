@@ -69,7 +69,7 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
             st.sizes.set(&key, &value);
         }
     }
-    rebuild(&shared, app)?;
+    rebuild(&shared, app);
     let over_full_screen = shared.lock().over_full_screen;
     shared.log(json!({
         "kind": "start", "poll_ms": shared.config.poll.as_millis() as u64, "over_full_screen": over_full_screen,
@@ -91,7 +91,7 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         on_change.state::<crate::places::Places>().saw(&on_change, snapshot, overlays.shared.apps.pace());
     });
     let on_event = app.clone();
-    let session = system::watch_session(move |event| on_event.state::<Overlays>().session(&on_event, event));
+    let session = system::watch_session(move |event| on_event.state::<Overlays>().session(event));
     let ticking = app.clone();
     let spawned = std::thread::Builder::new().name("companions-tick".into()).spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));
@@ -100,6 +100,7 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
             return;
         }
         overlays.every_second(&ticking);
+        retry_windows(&overlays.shared, &ticking);
         if ticking.state::<crate::instance::Instance>().asked() {
             crate::panel::open(&ticking);
         }
@@ -145,7 +146,7 @@ fn same_monitor(a: &Monitor, b: &Monitor) -> bool {
 }
 
 fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
-    a.len() == b.len() && a.iter().all(|m| b.iter().any(|n| same_monitor(m, n)))
+    a.len() == b.len() && a.iter().all(|m| b.iter().any(|n| same_monitor(m, n) && m.primary == n.primary))
 }
 
 // ---------- building and rebuilding the overlays (main thread) ----------
@@ -153,17 +154,18 @@ fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
 /// Makes the overlays match the monitors in the latest snapshot: overlays of monitors that are
 /// gone or moved or changed scale are closed, new ones open, and companions whose monitor is gone
 /// appear on the primary. Runs on the main thread (window creation and the Win32 subclass need it).
-fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
+fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
     let mut retiring = Vec::new();
-    let (close, open, shows, fine) = {
+    let (close, shows, fine) = {
         let mut st = shared.lock();
         st.rebuild = false;
-        let Some(snapshot) = st.snapshot.clone() else { return Ok(()) };
+        let Some(snapshot) = st.snapshot.clone() else { return };
         let wanted = monitor_list(app, &snapshot);
         if wanted.is_empty() {
-            return Ok(()); // no monitor for a moment: keep what is there
+            return; // no monitor for a moment: keep what is there
         }
         let inset = shared.config.inset;
+        let primary = st.overlays.iter().find(|o| o.monitor.primary).map(|o| o.label.clone());
         let gone = |o: &Overlay| !wanted.iter().any(|m| same_monitor(m, &o.monitor));
         let gone: Vec<String> = st.overlays.iter().filter(|o| gone(o)).map(|o| o.label.clone()).collect();
         let closing = closing(shared, &mut st, &gone);
@@ -186,7 +188,6 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
             }
         }
         let mut overlays = Vec::new();
-        let mut open = Vec::new();
         for m in &wanted {
             match kept.iter().position(|o| o.monitor.id == m.id) {
                 Some(i) => overlays.push(kept.remove(i)),
@@ -194,20 +195,20 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
                     let label = format!("overlay-{}", st.next_label);
                     st.next_label += 1;
                     let o = Overlay::new(label, m.clone(), inset);
-                    open.push((o.label.clone(), o.area, o.scale()));
                     overlays.push(o);
                 }
             }
         }
         st.overlays = overlays;
         st.monitors = wanted;
+        primary_changed(shared, &st, primary.as_deref());
         let State { cast, overlays, monitors, .. } = &mut *st;
         let moved = cast.rehome(monitors);
         for id in &moved {
             let Some(m) = cast.get(id) else { continue };
             // An overlay that is up shows it now; a new one gets it when its page attaches.
-            if let Some(o) = overlays.iter().find(|o| o.monitor.id == m.monitor) {
-                o.send(HostEvent::Appear { id: id.clone() });
+            if let Some(o) = overlays.iter_mut().find(|o| o.monitor.id == m.monitor) {
+                o.appear(id);
             }
         }
         for o in st.overlays.iter_mut() {
@@ -216,11 +217,12 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         let shows = shared.sync_pause(&mut st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
         shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
-        (closing, open, shows, any_fine(HALVES_CANVAS, &st.monitors))
+        (closing, shows, any_fine(HALVES_CANVAS, &st.monitors))
     };
     // Keep the watch on the old windows until they let go, even when taking one down stalls.
     apply(retiring);
     for (label, held) in close {
+        app.state::<Overlays>().window_closed(&label);
         let Some(window) = app.get_webview_window(&label) else { continue };
         if held {
             // Its page heard that the grab is over: a moment for it, out of sight.
@@ -241,22 +243,29 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
     }
     show(shows);
     app.state::<crate::panel::Panel>().fine_screen(fine);
-    for (label, area, scale) in open {
-        let window = build_window(app, &label, area, scale)?;
+    open_due(shared, Instant::now, |label, area, scale| {
+        let window = build_window(app, label, area, scale)?;
         // Before its page loads (pages are served from this thread, which is busy here).
         let device_pixels = platform::device_pixels(&window);
-        let native = platform::attach(&window, area)?;
+        let native = match platform::attach(&window, area) {
+            Ok(native) => native,
+            Err(error) => {
+                crate::take_down::take_down(window);
+                return Err(error);
+            }
+        };
         #[cfg(windows)]
-        platform::watch_page(&window, |window| window.state::<Overlays>().page_ended(window.label()));
+        platform::watch_page(&window);
         let mut st = shared.lock();
         let over = st.over_full_screen;
+        let tray = st.pause.tray;
         let Some(o) = st.overlays.iter_mut().find(|o| o.label == label) else {
             // Gone again before it was ready (a monitor unplugged right after it came).
             drop(st);
             crate::take_down::take_down(window);
-            continue;
+            return Ok(());
         };
-        let hidden = o.hidden(over);
+        let hidden = o.hidden(over, tray);
         o.device_pixels = device_pixels;
         // macOS: in full-screen Spaces too while the overlays stay over full-screen apps. Under
         // the lock, so a change of the setting meanwhile can't be overtaken (it never waits).
@@ -268,17 +277,75 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
             "hidden": hidden, "native": platform::describe(&native),
         }));
         o.native = Some(native.clone());
+        let hide = hidden && platform::want_shown(&native, false);
         drop(st);
-        if hidden && platform::want_shown(&native, false) {
-            show(vec![Show { native, shown: false }]);
+        if hide {
+            show(vec![native]);
         }
-    }
+        Ok(())
+    });
     let switches = {
         let mut st = shared.lock();
         shared.reevaluate(&mut st)
     };
     apply(switches);
-    Ok(())
+}
+
+/// A new page gets these in its initial configuration instead.
+pub(super) fn primary_changed(shared: &Shared, st: &State, before: Option<&str>) {
+    if let Some(o) = st.overlays.iter().find(|o| o.monitor.primary && o.events.is_some() && Some(o.label.as_str()) != before) {
+        let revisions = shared.config.companions.is_none().then(|| o.made_revs.clone());
+        o.send(HostEvent::FirstStart { hint: st.hint, offer: st.offer, revisions });
+    }
+}
+
+/// A new monitor gets one immediate attempt and three retries after 1, 2 and 4 seconds.
+#[derive(Default)]
+pub(super) struct Opening {
+    failures: u32,
+    next: Option<Instant>,
+    finished: bool,
+}
+
+impl Opening {
+    fn due(&self, now: Instant) -> bool {
+        !self.finished && self.next.is_none_or(|at| now >= at)
+    }
+}
+
+pub(super) fn open_due(shared: &Shared, clock: impl Fn() -> Instant, mut open: impl FnMut(&str, Rect, f64) -> tauri::Result<()>) {
+    let now = clock();
+    let todo: Vec<_> = shared.lock().overlays.iter().filter(|o| o.opening.due(now))
+        .map(|o| (o.label.clone(), o.area, o.scale())).collect();
+    for (label, area, scale) in todo {
+        let result = open(&label, area, scale);
+        let mut st = shared.lock();
+        let State { overlays, next_label, .. } = &mut *st;
+        let Some(o) = overlays.iter_mut().find(|o| o.label == label) else { continue };
+        let attempt = &mut o.opening;
+        if let Err(error) = result {
+            shared.log(json!({ "kind": "error", "overlay": label, "message": format!("opening the overlay failed: {error}") }));
+            // A partially built window can still be going away. Its page must never attach to the replacement.
+            o.label = format!("overlay-{}", *next_label);
+            *next_label += 1;
+            attempt.failures += 1;
+            if attempt.failures <= 3 {
+                attempt.next = Some(clock() + Duration::from_secs(1 << (attempt.failures - 1)));
+                continue;
+            }
+        }
+        attempt.finished = true;
+    }
+}
+
+fn retry_windows(shared: &Arc<Shared>, app: &AppHandle) {
+    let mut st = shared.lock();
+    let now = Instant::now();
+    if !st.rebuild && st.overlays.iter().any(|o| o.opening.due(now)) {
+        st.rebuild = true;
+        drop(st);
+        schedule_rebuild(shared, app);
+    }
 }
 
 /// The overlays `gone` lose their monitor: what they hold or were playing is over. Their labels, each with whether its page
@@ -326,19 +393,33 @@ fn build_window(app: &AppHandle, label: &str, area: Rect, scale: f64) -> tauri::
 // ---------- every snapshot ----------
 
 /// A window to hide (full screen in front) or show again.
-pub(super) struct Show {
-    pub native: platform::Native,
-    pub shown: bool,
-}
+pub(super) type Show = platform::Native;
 
 pub(super) fn show(list: Vec<Show>) {
     for s in list {
-        platform::show(&s.native, s.shown);
+        platform::show(&s);
     }
 }
 
 pub(super) fn on_snapshot(shared: &Arc<Shared>, app: &AppHandle, snapshot: Snapshot) {
-    let (switches, shows, raises, rebuild_now) = {
+    let changes = update(shared, snapshot);
+    if changes.fit_settings {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || crate::panel::fit_open(&handle));
+    }
+    if changes.rebuild {
+        schedule_rebuild(shared, app);
+    }
+}
+
+/// Work for the window thread after a complete watcher pass.
+pub(super) struct Changes {
+    pub rebuild: bool,
+    pub fit_settings: bool,
+}
+
+pub(super) fn update(shared: &Shared, snapshot: Snapshot) -> Changes {
+    let (switches, shows, raises, rebuild_now, fit_settings) = {
         let mut st = shared.lock();
         let snapshot = Arc::new(match st.split {
             Some(halves) => split(&snapshot, halves),
@@ -349,19 +430,21 @@ pub(super) fn on_snapshot(shared: &Arc<Shared>, app: &AppHandle, snapshot: Snaps
         let changed = !monitors.is_empty() && !same_monitors(&st.monitors, &monitors);
         let rebuild_now = changed && !st.rebuild;
         st.rebuild |= changed;
+        let fit_settings = !monitors.is_empty() && st.snapshot.as_ref().is_none_or(|before| {
+            !same_monitors(&before.monitors, &monitors) || monitors.iter().any(|m| {
+                !before.monitors.iter().any(|old| old.id == m.id && old.work == m.work)
+            })
+        });
         let dragged = dragged(&mut st, &snapshot);
         let at = snapshot.seen.0.map_or(0.0, |seen| seen.saturating_duration_since(shared.started).as_secs_f64() * 1000.0);
         for o in st.overlays.iter_mut() {
             if o.events.is_some() {
-                let world = world_for(o, &snapshot);
-                if world.is_some() && world != o.world {
-                    if let Some(w) = &world {
-                        o.send(HostEvent::World { world: w.clone(), look: dragged.map(|(id, bounds)| look_at(o, id, bounds, at)) });
-                        if shared.logging() {
-                            shared.log(json!({ "kind": "world", "overlay": o.label, "world": w }));
-                        }
+                if let Some(world) = world_for(o, &snapshot).filter(|w| o.world.as_ref() != Some(w)) {
+                    if shared.logging() {
+                        shared.log(json!({ "kind": "world", "overlay": o.label, "world": world }));
                     }
-                    o.world = world;
+                    let look = dragged.map(|(id, bounds)| look_at(o, id, bounds, at));
+                    o.new_world(world, look);
                 }
             }
             let full = snapshot.fullscreen.contains(&o.monitor.id);
@@ -370,26 +453,29 @@ pub(super) fn on_snapshot(shared: &Arc<Shared>, app: &AppHandle, snapshot: Snaps
                 shared.log(json!({ "kind": "fullscreen", "overlay": o.label, "on": full }));
             }
         }
+        // Only this watcher calls back, synchronously. A later wake may still be pending.
+        // During docking the monitor list can be empty for one pass. Its return is itself a change.
+        if !monitors.is_empty() {
+            shared.refreshed(&mut st);
+        }
         let shows = shared.sync_pause(&mut st);
         let raises = keep_on_top(shared, &mut st, snapshot.active, &snapshot.taskbars, false);
         st.snapshot = Some(snapshot);
-        (shared.reevaluate(&mut st), shows, raises, rebuild_now)
+        (shared.reevaluate(&mut st), shows, raises, rebuild_now, fit_settings)
     };
     apply(switches);
     show(shows);
     for native in raises {
         platform::raise(&native);
     }
-    if rebuild_now {
-        let (later, handle) = (Arc::clone(shared), app.clone());
-        let scheduled = app.run_on_main_thread(move || {
-            if let Err(e) = rebuild(&later, &handle) {
-                later.log(json!({ "kind": "error", "message": format!("rebuilding the overlays failed: {e}") }));
-            }
-        });
-        if scheduled.is_err() {
-            shared.lock().rebuild = false;
-        }
+    Changes { rebuild: rebuild_now, fit_settings }
+}
+
+fn schedule_rebuild(shared: &Arc<Shared>, app: &AppHandle) {
+    let (later, handle) = (Arc::clone(shared), app.clone());
+    let scheduled = app.run_on_main_thread(move || rebuild(&later, &handle));
+    if scheduled.is_err() {
+        shared.lock().rebuild = false;
     }
 }
 
@@ -538,7 +624,7 @@ fn keep_on_top(shared: &Shared, st: &mut State, active: Option<u64>, taskbars: &
     let covered: Vec<platform::Native> = st
         .overlays
         .iter()
-        .filter(|o| !o.hidden(over))
+        .filter(|o| !o.hidden(over, st.pause.tray))
         .filter_map(|o| {
             let bars: Vec<u64> = taskbars.iter().filter(|t| t.monitor == o.monitor.id).map(|t| t.id).collect();
             o.native.as_ref().filter(|n| platform::should_raise(n, fg, o.area, &bars)).cloned()
@@ -957,9 +1043,12 @@ mod tests {
         scaled[0].scale = 1.5;
         let mut work = a.clone();
         work[0].work = Rect::new(0, 0, 1920, 1080);
+        let mut primary = a.clone();
+        primary[0].primary = false;
         assert!(same_monitors(&a, &a.clone()));
         assert!(!same_monitors(&a, &moved) && !same_monitors(&a, &scaled));
         assert!(same_monitors(&a, &work), "a taskbar moving only changes the world");
+        assert!(!same_monitors(&a, &primary), "a different primary can inherit first-start messages");
         assert!(!same_monitors(&a, &[]));
     }
 }

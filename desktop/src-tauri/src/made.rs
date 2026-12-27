@@ -1237,12 +1237,14 @@ mod tests {
         assert_eq!(refused.now, Some(Now::Companion(kept(A, made.now(A).rev, Some(&text("{}", ""))))), "with what is kept now");
         assert!(made.has(A) && config.at(&file(A)).exists());
         assert_eq!(overlays.cast(), ["bit", A]);
-        // The same for one that is only taken off: who is on screen now comes with the refusal.
+        // A refusal returns the live list. With no pages the selection only changes in the cast.
         let refused = panel::put_on_screen(&parts, "bit", false, None).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A] }));
+        assert_eq!(overlays.cast(), [A]);
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
         let refused = panel::put_on_screen(&parts, "bit", true, None).unwrap_err();
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A, "bit"] }));
+        assert_eq!(overlays.cast(), [A, "bit"]);
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
         // One that wasn't on screen has nothing to save there.
         super::delete(&parts, B, made.now(B).rev).unwrap();
         super::restore(&parts, B, made.now(B).rev).unwrap();

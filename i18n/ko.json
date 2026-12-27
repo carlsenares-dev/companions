@@ -264,6 +264,7 @@
   "menu.access.change": "시스템 설정에서 변경…",
   "menu.tray.settings": "설정…",
   "menu.tray.update": "업데이트 {version} 설치",
+  "menu.tray.updateFailed": "업데이트 {version}을 설치하지 못했어요",
   "menu.tray.updating": "업데이트 {version} 설치 중…",
   "menu.tray.quit": "Companions 종료",
   "menu.move.ask": "{name} 앱을 응용 프로그램 폴더로 옮길까요?",

@@ -135,7 +135,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `await destroy()` cancels runs, lets their cleanup finish, clears props/effects and drawing,
   releases subscriptions, emits `destroy`, and releases the single-runtime guard. The host
   removes its own UI/listeners in response to `destroy`. The supplied canvas stays in the DOM.
-- `setOptions({ size, alive, activity, gatherings, events, companions, language, weather })` changes any supplied fields.
+- `setOptions({ size, alive, activity, reducedMotion, gatherings, events, companions, language, weather })` changes any supplied fields.
+  A host can set `reducedMotion` at creation or later. It makes a companion use Still while neither it nor the screen has
+  an activity choice. The runtime keeps the host's motion preference out of saved settings.
   `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
   `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
   parties and games, and the get-togethers abilities start) follows it, and so does every companion

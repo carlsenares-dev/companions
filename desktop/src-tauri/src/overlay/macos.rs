@@ -351,7 +351,7 @@ pub fn want_shown(native: &Native, shown: bool) -> bool {
 
 /// Hides or shows the window without activating the app or waiting for the main thread. The
 /// latest wish wins when several are queued.
-pub fn show(native: &Native, _shown: bool) {
+pub fn show(native: &Native) {
     on_main(native, |n, window| {
         if n.shown.load(Ordering::SeqCst) {
             window.orderFrontRegardless();

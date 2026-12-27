@@ -475,6 +475,7 @@
   "menu.pictures.refused": "macOS keeps the app away from the files on your desktop, so companions may stand just above a picture. You can allow it in System Settings, under Privacy & Security > Files & Folders.",
   "menu.tray.settings": "Settings…",
   "menu.tray.update": "Install update {version}",
+  "menu.tray.updateFailed": "Update {version} could not be installed",
   "menu.tray.updating": "Installing update {version}…",
   "menu.tray.quit": "Quit Companions",
   "menu.move.ask": "Move {name} to your Applications folder?",

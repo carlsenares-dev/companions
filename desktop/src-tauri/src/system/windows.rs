@@ -670,6 +670,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 next_look = None;
                 last_look = now;
                 next_reconcile = now + RECONCILE;
+                let refresh = options.control.take_refresh();
                 let mut snap = snapshot();
                 if let Some(apps) = &apps {
                     apps.see(&snap);
@@ -683,7 +684,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                         known.extend(snap.windows.iter().map(|w| w.id).chain(snap.taskbars.iter().map(|t| t.id)));
                     }
                 });
-                if last.as_ref() != Some(&snap) {
+                if refresh || last.as_ref() != Some(&snap) {
                     on_change(&snap);
                     last = Some(snap);
                 }

@@ -264,6 +264,7 @@
   "menu.access.change": "In den Systemeinstellungen ändern …",
   "menu.tray.settings": "Einstellungen …",
   "menu.tray.update": "Update {version} installieren",
+  "menu.tray.updateFailed": "Update {version} konnte nicht installiert werden",
   "menu.tray.updating": "Update {version} wird installiert …",
   "menu.tray.quit": "Companions beenden",
   "menu.move.ask": "{name} in den Ordner „Programme“ bewegen?",

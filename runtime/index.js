@@ -4,7 +4,7 @@ import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
-import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
+import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { alongEdge, comesAndGoes } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
@@ -129,6 +129,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const ownFiles = followOwn({ all, report, change: change => emit('change', change) });
     // What a page wants of some of them for now (forNow): id -> { activity, does }, over what the person chose.
     const passing = new Map();
+    const activitySaved = options.activity ?? store.get('activity');
+    let activityChosen = Object.hasOwn(ACTIVITY, activitySaved), reducedMotion = options.reducedMotion === true;
+    const defaultsToStill = () => reducedMotion && !activityChosen;
+    function behavior(me, now = passing.get(me.design.id)) {
+      if (defaultsToStill() && me.chosen.activity === null && now?.activity === undefined) {
+        goBy(me, { ...now, activity: STILL });
+      } else goBy(me, now);
+    }
     const add = (id, base) => {
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
@@ -146,7 +154,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       // (Which of the animations play is one of its settings.)
       const settings = loadSettings(store, id, defaults), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
-      applySettings(me, settings); goBy(me, passing.get(id));
+      applySettings(me, settings); behavior(me);
       all[id] = me;                                            // only once all of it worked
       ownFiles.keep(id, laid);
       registerDesigns({ [id]: design });
@@ -1295,8 +1303,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const { activity: level, does } = settingsOf(me);
         if (level !== old.activity) delete now.activity;
         for (const action of Object.keys(now.does)) if (hasSwitch(action) && does[action] !== old.does[action]) delete now.does[action];
-        goBy(me, now);
       }
+      behavior(me, now);
       store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
       goesBy(me, wasStill);
       emit('change', { type: 'companion', id: me.design.id });
@@ -1304,6 +1312,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // It goes by other settings than before.
     function goesBy(me, wasStill) {
       ownFiles.chosen(me.design.id);
+      settleActivity(me, wasStill);
+    }
+    function settleActivity(me, wasStill) {
       // Still (activity.js) applies at once: it stops where it is (an evil spell ends with it); back
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
       if (keepsStill(me) !== wasStill && cast.includes(me) && !showMe.of(me)) {
@@ -1321,7 +1332,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const me = all[id];
       if (!me) return;
       const wasStill = keepsStill(me);
-      goBy(me, now);
+      behavior(me);
       goesBy(me, wasStill);
     }
     // What was chosen; `worn` only when it wears something else, because a skin somebody made isn't here.
@@ -1334,10 +1345,23 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (next.size != null && Number.isFinite(Number(next.size))) {
         size = clamp(Number(next.size), env.MIN_S, env.MAX_S); resize();
       }
+      const wasDefaultStill = defaultsToStill();
+      if (typeof next.reducedMotion === 'boolean') reducedMotion = next.reducedMotion;
       for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
         if (!Object.hasOwn(levels, next[key])) continue;
         pace[key] = next[key];
-        if (key === 'activity') store.set(key, next[key]); else if (!hostsPace) store.set('together', next[key]);
+        if (key === 'activity') {
+          activityChosen = true;
+          store.set(key, next[key]);
+        } else if (!hostsPace) store.set('together', next[key]);
+      }
+      if (defaultsToStill() !== wasDefaultStill) {
+        for (const me of Object.values(all)) {
+          if (me.chosen.activity !== null || passing.get(me.design.id)?.activity !== undefined) continue;
+          const wasStill = keepsStill(me);
+          behavior(me);
+          settleActivity(me, wasStill);
+        }
       }
       // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
       if (typeof next.events === 'object' && next.events) {
@@ -1377,8 +1401,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
     // the host's alone, and what is chosen while it runs isn't saved. (It's saved as `together`: a `gatherings` of an old
     // version was chosen long ago, in a menu that has been gone since, and nobody would know why.)
-    const activitySaved = options.activity ?? store.get('activity', 'normal');
-    pace.activity = Object.hasOwn(ACTIVITY, activitySaved) ? activitySaved : 'normal';
+    pace.activity = activityChosen ? activitySaved : 'normal';
     const hostsPace = Object.hasOwn(GATHERINGS, options.gatherings), togetherSaved = store.get('together', 'normal');
     pace.gatherings = hostsPace ? options.gatherings : Object.hasOwn(GATHERINGS, togetherSaved) ? togetherSaved : 'normal';
     let eventsSaved = null;

@@ -1,8 +1,8 @@
 // The settings window (src-tauri/src/panel.rs). The shared settings menu (ui/panel.js) fills it,
 // for a runtime of its own that knows every companion and never runs: nothing is drawn here, the
-// companions live on the overlays. Its membership is the app's cast: turning a companion on or off
-// asks the app (set_on_screen), which brings it onto the primary monitor or takes it away and says
-// who is on screen now. Every other change is a setting in the app's one store (store.js), which
+// companions live on the overlays. Turning a companion on or off asks the app (set_on_screen)
+// to save the choice. The menu shows who is on an answering overlay, even if another monitor
+// is still starting. Every other change is a setting in the app's one store (store.js), which
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu: on each companion's page "Clicking it opens the settings"
 // (a click on a companion opens this window showing its page); in App settings where companions go
@@ -440,4 +440,11 @@ onEvent = event => {
 };
 for (const event of waiting.splice(0)) onEvent(event);
 if (config.reveal) reveal(config.reveal);
+// A sustained run of answers clears the renderer's failure count.
+async function alive() {
+  try { await invoke('page_alive', { page: config.page, world: null }); }
+  catch (error) { report(error); }
+  setTimeout(alive, 1000);
+}
+alive();
 debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });

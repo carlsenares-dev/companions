@@ -57,9 +57,9 @@ pub const MAX_KEYS: usize = 4096;
 const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
-/// the list of apps companions have been in, nor what macOS allowed, nor the settings window's look
-/// (`panel::settings_look`).
-const NATIVE_ONLY: [&str; 5] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY];
+/// the list of apps companions have been in, what macOS allowed, the settings window's look
+/// (`panel::settings_look`) or the first-start hint's record (`overlay::first_start`).
+const NATIVE_ONLY: [&str; 6] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
@@ -1094,6 +1094,7 @@ mod tests {
         assert_eq!(s.set_from_page(crate::cast::SAVED_KEY, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::places::SEEN, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::look::KEY, "{}"), Err(Rejected::NativeOnly), "its look has a command of its own");
+        assert_eq!(s.set_from_page(crate::overlay::HINTED, "1"), Err(Rejected::NativeOnly), "the hint has a command of its own");
         let fresh = Folder::new("bounds-places");
         assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
 

@@ -13,10 +13,10 @@ import { nextStep } from '../runtime/steps.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
-import { say } from '../engine/speech.js';
+import { speak } from '../engine/speech.js';
 import { redraws as effects } from '../engine/particles.js';
 import { cutOff, unseen } from '../engine/cover.js';
-import { env } from '../engine/core.js';
+import { env, isCurrent, wait } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
@@ -42,7 +42,7 @@ const canvas = document.getElementById('stage');
 for (const type of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(type, e => e.preventDefault());
 
 // Host events can come while the runtime is still starting: they wait, in order.
-let onHostEvent = null;
+let onHostEvent = null, receivedWorld = null;
 const early = [];
 const hostEvents = new Channel();
 // The channel brings a plain event. On a Mac a script can outlive its page, so fromApp gets [page, event]
@@ -238,6 +238,14 @@ function reportMade(files) {
   if (!config.reportMade || !files.length) return;
   invoke('made_ready', { page: config.page, files: files.map(({ id, rev }) => ({ id, rev, ready: runtime.isReady(id) })) }).catch(report);
 }
+// A retained page can become primary while a save is still loading. Let the host queue
+// carry on, and report only revisions that are still current when the designs settle.
+function reportWhenSettled(files) {
+  if (!config.reportMade) return;
+  Promise.all(files.map(({ id }) => made.settled(id))).then(() => {
+    reportMade(files.filter(({ id, rev }) => made.rev(id) === rev));
+  }).catch(report);
+}
 reportMade(config.made?.files ?? []);
 runtime.setOptions({ companions: config.companions });         // everyone of this monitor, now that all of them are known
 // One that belongs here and whose design isn't here (its file is still on the way, or couldn't be shown) comes on
@@ -279,7 +287,20 @@ function update() {
 }
 
 // Who could say something now, where all of it can be read.
-const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && !cutOff(c));
+const showsHere = me => me.bbox && me.alpha > 0 && !cutOff(me);
+const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && showsHere(c));
+const firstStart = (kind, shown = false) => invoke('first_start', { page: config.page, kind, shown });
+
+async function sayFirst(g, text, ms, shown) {
+  const bubble = await speak(g, text);
+  const off = runtime.on('drawn', () => {
+    if (paused || lost || !isCurrent(g) || !showsHere(g.me) || !runtime.inspect.props.has(bubble)) return;
+    off();
+    shown();
+  });
+  try { await wait(ms, g); } finally { off(); }
+  await bubble.close();
+}
 
 // At the app's first start: once a companion here has been on screen a few seconds, it says once
 // how to find the settings, and that is remembered. One whose click opens them invites the click;
@@ -287,21 +308,25 @@ const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping &
 const HINT_AFTER = 3500, HINT_FOR = 7000;
 let hinting = false;   // the hint is still to come or being said
 function hintOnce(hint) {
+  if (hinting) return;
   let since = null;
   hinting = true;
   const off = runtime.on('frame', now => {
     since ??= now;
     if (now - since < HINT_AFTER) return;
-    const free = freeHere();
-    const opener = free.find(c => store.opensSettings(c.design.id));
-    const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
-    if (!me) return;
+    if (!freeHere().length) return;
     off();
-    store.set(KEYS.hinted, '1');
     const done = () => { hinting = false; };
-    runtime.commands.run(me, async g => { try { await say(g, text, HINT_FOR); } finally { done(); } });
-    me.running.then(done, done);                               // (it may never get to say it)
-    debug?.({ kind: 'hint', id: me.design.id, text });
+    firstStart('hint').then(wanted => {
+      const free = wanted && !paused ? freeHere() : [], opener = free.find(c => store.opensSettings(c.design.id));
+      const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
+      if (!me) { done(); return; }
+      runtime.commands.run(me, async g => {
+        try { await sayFirst(g, text, HINT_FOR, () => firstStart('hint', true).catch(report)); } finally { done(); }
+      });
+      me.running.then(done, done);                             // (it may never get to say it)
+      debug?.({ kind: 'hint', id: me.design.id, text });
+    }).catch(e => { done(); report(e); });
   });
 }
 
@@ -311,18 +336,28 @@ function hintOnce(hint) {
 let idleMs = 0;        // the whole computer's, from the host
 let offer = null;      // { plan, part } once the page has one
 function offerOnce({ text, afterMs, part }) {
+  if (offer && offer.plan.state !== 'done') return;
   const plan = createOffer({ after: afterMs });
   offer = { plan, part };
   const off = runtime.on('frame', now => {
     if (!plan.due(now, { idleMs, busy: hinting || !freeHere().length })) return;
     off();
-    invoke('offer_accessibility').then(wanted => {
-      const me = wanted ? freeHere()[0] : null;
-      plan.answer(me?.design.id, clockNow());
+    firstStart('accessibility').then(wanted => {
+      const me = wanted && !paused ? freeHere()[0] : null;
       debug?.({ kind: 'offer', wanted, id: me?.design.id ?? null, text });
-      if (me) runtime.commands.run(me, async g => { await say(g, text, SAY_FOR); });
+      if (!me) { plan.answer(null, clockNow()); return; }
+      runtime.commands.run(me, g => sayFirst(g, text, SAY_FOR, () => {
+        plan.answer(me.design.id, clockNow());
+        firstStart('accessibility', true).catch(report);
+      }));
+      const done = () => plan.answer(null, clockNow());       // (only while it was waiting for a bubble)
+      me.running.then(done, done);
     }).catch(e => { plan.answer(null, clockNow()); report(e); });
   });
+}
+function firstStartMessages({ hint, offer }) {
+  if (hint) hintOnce(hint);
+  if (offer) offerOnce(offer);
 }
 
 // A click on a companion whose switch says so (the settings window's "Clicking it opens the
@@ -437,9 +472,21 @@ async function hostEvent(event) {
       update();
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
+    case 'firstStart':
+      firstStartMessages(event);
+      if (event.revisions) {
+        config.reportMade = true;
+        reportWhenSettled(Object.entries(event.revisions).map(([id, rev]) => ({ id, rev })));
+      }
+      break;
     case 'world': {
       const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
       timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
+      // Only after applying it. Repeat the receipt on a heartbeat if that call went missing.
+      if (event.serial != null) {
+        receivedWorld = event.serial;
+        invoke('page_alive', { page: config.page, world: receivedWorld }).catch(report);
+      }
       // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
       if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
       // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
@@ -472,9 +519,7 @@ async function hostEvent(event) {
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
     case 'madeSaved':
       tellMade({ id: event.id, rev: event.rev, text: event.text });
-      if (config.reportMade) made.settled(event.id).then(() => {
-        if (made.rev(event.id) === event.rev) reportMade([event]);
-      }).catch(report);
+      reportWhenSettled([event]);
       break;
     case 'madeRemoved': tellMade({ id: event.id, rev: event.rev, text: null }); break;
     case 'go': goTo(event.id, event.to); break;
@@ -548,16 +593,21 @@ if (timing) {
 // A page can attach before even the catalog has loaded. A move into Applications
 // waits for the runtime to draw a companion on this page.
 if (config.reportFirstFrame) {
-  const off = runtime.on('frame', () => {
-    if (paused || !runtime.inspect.cast.some(me => me.alpha > 0 && me.bbox)) return;
-    if (canvas.getContext('2d')?.isContextLost?.()) return;
+  const off = runtime.on('drawn', () => {
+    if (paused || lost || !runtime.inspect.cast.some(me => me.alpha > 0 && me.bbox)) return;
     off();
     invoke('first_frame', { page: config.page }).catch(report);
   });
 }
+firstStartMessages(config);
 for (const message of early.splice(0)) receive(message);
 update();
-if (config.hint) hintOnce(config.hint);
-if (config.offer) offerOnce(config.offer);
+// An empty monitor can take a handoff too. Answer independently of drawing and hit regions.
+async function alive() {
+  try { await invoke('page_alive', { page: config.page, world: receivedWorld }); }
+  catch (error) { if (error === gone) return; report(error); }
+  setTimeout(alive, 1000);
+}
+alive();
 debug?.({ kind: 'started', companions: config.companions, designs: Object.keys(designs).length,
   ms: { designs: Math.round(loaded - loading), runtime: Math.round(created - loaded), page: Math.round(created) } });

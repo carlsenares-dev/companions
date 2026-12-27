@@ -40,7 +40,7 @@ function desktop(change = {}, swaps = true, during = () => {}) {
     },
   };
   const run = runInNewContext(script + '\nrun', { $, ObjC: { import() {}, unwrap: v => v } });
-  return { folders, moves, install: () => run(['target', 'next', 'backup', '1', running.inode, '1.0.0', '20', '2.0.0', running.id]) };
+  return { folders, moves, install: () => run(['target', 'next', '1', running.inode, '1.0.0', '20', '2.0.0', running.id]) };
 }
 
 test('a change during authorization prevents even the first rename', () => {
@@ -58,11 +58,17 @@ test('a different bundle displaced by the exchange goes back intact', () => {
   assert.equal(folders.next.version, '2.0.0');
 });
 
-test('the authorized exchange accepts the original bundle, with or without swaps', () => {
-  for (const swaps of [true, false]) {
-    const { install, folders } = desktop({}, swaps);
-    install();
-    assert.equal(folders.target.version, '2.0.0');
-    assert.deepEqual(Object.keys(folders), ['target']);
-  }
+test('the authorized exchange accepts the original bundle', () => {
+  const { install, folders } = desktop();
+  install();
+  assert.equal(folders.target.version, '2.0.0');
+  assert.deepEqual(Object.keys(folders), ['target']);
+});
+
+test('an unavailable authorized swap never moves the installed bundle aside', () => {
+  const { install, folders, moves } = desktop({}, false);
+  assert.throws(install, /Cannot exchange the apps/);
+  assert.deepEqual(moves, [['next', 'target']]);
+  assert.equal(folders.target.version, '1.0.0');
+  assert.equal(folders.next.version, '2.0.0');
 });

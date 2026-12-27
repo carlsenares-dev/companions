@@ -37,7 +37,7 @@
 //!   the time since the last one. `None` where the system only knows of input as a whole (Windows).
 //! - `power() -> Power`: on battery, battery saver on.
 //! - `watch_session(on_event) -> SessionWatcher`: calls `on_event(SessionEvent)` on its own
-//!   thread when the session is locked or unlocked, when the computer goes to sleep or wakes
+//!   thread when the session locks, unlocks, disconnects or returns, when the computer sleeps or wakes
 //!   (hibernation included), when the power changes (`Power`: the source, battery or energy
 //!   saver; once right away with the current state) and when the display goes off or on.
 //!   Dropping the `SessionWatcher` stops it.
@@ -509,6 +509,9 @@ pub enum SpotKind {
 pub enum SessionEvent {
     Locked,
     Unlocked,
+    /// Another user has the console, or the remote session disconnected, independently of locking.
+    Inactive,
+    Active,
     /// Going to sleep or hibernating.
     Suspended,
     /// Back from sleep or hibernation (may come twice for one wake).
@@ -518,6 +521,19 @@ pub enum SessionEvent {
     /// The session's display went off (dimmed counts as on).
     DisplayOff,
     DisplayOn,
+}
+
+/// Reconcile known session facts without clearing an unknown one. Set new pauses before releasing old ones.
+fn session_status(active: Option<bool>, locked: Option<bool>, mut tell: impl FnMut(SessionEvent)) {
+    if active == Some(false) {
+        tell(SessionEvent::Inactive);
+    }
+    if let Some(locked) = locked {
+        tell(if locked { SessionEvent::Locked } else { SessionEvent::Unlocked });
+    }
+    if active == Some(true) {
+        tell(SessionEvent::Active);
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]

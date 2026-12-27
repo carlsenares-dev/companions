@@ -14,7 +14,7 @@ const workflow = readYaml(readFileSync(join(DESKTOP, '../.github/workflows/relea
 const { jobs } = workflow;
 const steps = (job) => jobs[job].steps;
 const text = (value) => JSON.stringify(value);
-const TRIAL = ['trial-key', 'trial-mac', 'trial-publish'];
+const TRIAL = ['trial-key', 'trial-mac', 'trial-publish', 'trial-native'];
 
 test('only a web tag deploys the complete version history to Pages', () => {
   const web = readYaml(readFileSync(join(DESKTOP, '../.github/workflows/web-release.yml'), 'utf8'));
@@ -127,11 +127,12 @@ test('the builds sign nothing and make no update by themselves', () => {
   const build = steps('build').find(({ run }) => run?.includes('tauri build')).run;
   assert.match(build, /--no-sign/);
   assert.match(build, /"createUpdaterArtifacts":false/);
+  assert.match(build, /-- --locked$/);
 });
 
 test('a trial never runs a real signing job, and a release never a trial one', () => {
   for (const job of ['mac', 'publish']) assert.match(jobs[job].if, /&& !inputs\.trial &&/, job);
-  for (const job of ['trial-mac', 'trial-publish']) assert.match(jobs[job].if, /&& inputs\.trial &&/, job);
+  for (const job of ['trial-mac', 'trial-publish', 'trial-native']) assert.match(jobs[job].if, /&& inputs\.trial &&/, job);
   assert.equal(jobs['trial-key'].if, 'inputs.trial');
   assert.equal(jobs.drafts.if, '${{ !inputs.trial }}');
   assert.equal(workflow.on.workflow_dispatch.inputs.trial.type, 'boolean');
@@ -142,12 +143,29 @@ test('a trial never runs a real signing job, and a release never a trial one', (
 
 test('every job waits for those before it to have worked', () => {
   // (`if` with !cancelled() replaces GitHub's own "all of them worked".)
-  for (const job of ['build', 'mac', 'publish', 'trial-mac', 'trial-publish']) {
+  for (const job of ['build', 'mac', 'publish', 'trial-mac', 'trial-publish', 'trial-native']) {
     for (const before of jobs[job].needs) {
       if (job.startsWith('trial-') && before === 'check') continue;   // the trial's key has waited for it
       assert.ok(jobs[job].if.includes(`needs.${before}.result == `), `${job} after ${before}`);
     }
   }
+});
+
+test('the signed trial is exercised by an installed app on both native runners', () => {
+  const native = jobs['trial-native'];
+  assert.deepEqual(native.strategy.matrix.include, [
+    { os: 'windows-latest', bundle: 'nsis' },
+    { os: 'macos-latest', bundle: 'app' },
+  ]);
+  assert.equal(native['runs-on'], '${{ matrix.os }}');
+  const nativeSteps = native.steps;
+  const release = nativeSteps.findIndex(step => step.with?.['artifact-ids'] === '${{ needs.trial-publish.outputs.id }}');
+  const checked = nativeSteps.findIndex(step => step.run?.startsWith('node scripts/release-files.mjs take trial-release '));
+  const built = nativeSteps.findIndex(step => step.run?.includes('npx tauri build') && step.run.includes('-- --locked'));
+  const live = nativeSteps.findIndex(step => step.run?.startsWith('node tests/live/update.mjs '));
+  assert.ok(release >= 0 && checked > release && built > checked && live > built);
+  assert.deepEqual(nativeSteps[live].env, { NATIVE_SIGNATURES: '${{ needs.trial-publish.outputs.native_signatures }}' });
+  assert.ok(existsSync(join(DESKTOP, 'tests/live/update.mjs')));
 });
 
 test('one run at a time in the whole repository, and none is cancelled', () => {

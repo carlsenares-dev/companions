@@ -10,6 +10,13 @@ import { fileURLToPath } from 'node:url';
 const source = resolve(dirname(fileURLToPath(import.meta.url)), '../src-tauri/src');
 const files = readdirSync(source, { recursive: true }).filter(file => file.endsWith('.rs'));
 
+test('Windows watches the settings renderer and every overlay for process failure', () => {
+  for (const file of ['panel.rs', 'overlay/desktop.rs']) {
+    const sourceFile = readFileSync(join(source, file), 'utf8');
+    assert.match(sourceFile, /#\[cfg\(windows\)\]\s+(?:crate::overlay|platform)::watch_page\(&window\);/, file);
+  }
+});
+
 test('no window is destroyed but by take_down', () => {
   const direct = files.filter(file => /\.destroy\(\)/.test(readFileSync(join(source, file), 'utf8')));
   assert.deepEqual(direct, ['take_down.rs']);
@@ -19,6 +26,9 @@ test('the mouse watch starts after setup and follows native changes even if the 
   const rust = name => readFileSync(join(source, name + '.rs'), 'utf8');
   assert.match(rust('lib'), /tray::create\(handle\)[\s\S]*overlay::watch_input_windows\(\)\?/);
   const mac = rust('overlay/macos'), win = rust('overlay/windows');
+  const rebuild = rust('overlay/desktop').match(/\nfn rebuild\(.*?\n\}/s)?.[0] ?? '';
+  assert.match(rebuild, /want_click_through\(native, true\);\s*retiring\.push\(native\.clone\(\)\);[\s\S]*apply\(retiring\);[\s\S]*take_down\([\s\S]*open_due\(/,
+    'retiring overlays release the mouse before teardown and independent opening attempts');
   assert.match(mac, /input\.taking\(true\)[\s\S]*window\.setIgnoresMouseEvents\(ignore\)[\s\S]*if window\.ignoresMouseEvents\(\) \{\s*n\.input\.taking\(false\)/);
   assert.match(win, /WM_STYLECHANGING if[\s\S]*input\.taking\(true\)[\s\S]*WM_STYLECHANGED if[\s\S]*input\.taking\(change\.styleNew/);
   for (const code of [mac, win]) {

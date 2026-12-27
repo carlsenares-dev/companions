@@ -160,9 +160,7 @@ pub fn run() {
     // at once. (Windows: `overlay/windows.rs`.)
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(|webview| {
-        if webview.state::<Overlays>().page_ended(webview.label()) {
-            let _ = webview.reload();
-        }
+        webview.state::<Overlays>().page_ended(&webview.state::<panel::Panel>(), webview.label(), true);
     });
     // The plugin goes by app identifier. Live checks have independent folders even with
     // the same identifier, so there only the folder decides.
@@ -186,6 +184,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             overlay::first_frame,
             overlay::made_ready,
+            overlay::first_start,
+            overlay::page_alive,
             overlay::set_hit_regions,
             overlay::set_capture,
             overlay::wandered,
@@ -220,8 +220,6 @@ pub fn run() {
             macos::accessibility::accessibility_state,
             #[cfg(target_os = "macos")]
             macos::accessibility::ask_accessibility,
-            #[cfg(target_os = "macos")]
-            macos::accessibility::offer_accessibility,
             #[cfg(target_os = "macos")]
             macos::desktop_pictures::desktop_pictures_state,
             #[cfg(target_os = "macos")]
