@@ -109,7 +109,7 @@ impl Job {
 /// Started once at the end of setup. Neither thread has a timed wakeup at rest. Even
 /// queuing a main-loop callback can need a lock, so the one keeping time never does it.
 pub(crate) fn start() -> std::io::Result<()> {
-    let (send, receive) = sync_channel(2);
+    let (send, receive) = sync_channel::<Job>(2);
     std::thread::Builder::new().name("companions-mouse-check".into()).spawn(move || {
         for job in receive {
             job.run(platform::ask_main, platform::release_mouse);
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn a_stalled_main_thread_gets_a_release_attempt_then_the_process_ends_even_if_that_call_sticks() {
         let (active, ignore) = taking();
-        let (send, receive) = sync_channel(2);
+        let (send, receive) = sync_channel::<Job>(2);
         let mut beats = 0;
         let mut ended = false;
         guard(&active, 1, &send, || {
@@ -244,7 +244,7 @@ mod tests {
     fn it_asks_once_a_second_lets_the_mouse_through_every_window_and_ends_the_app_last() {
         let (active, _) = taking();
         active.lock().unwrap().set(2, &Arc::new(AtomicBool::new(false)), true);
-        let (send, receive) = sync_channel(2);
+        let (send, receive) = sync_channel::<Job>(2);
         let did = std::cell::RefCell::new(Vec::new());
         guard(&active, 1, &send, || {
             assert!(did.borrow().len() < 20);
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn a_native_release_disarms_the_watch_and_a_new_hover_has_its_own_deadline() {
         let (active, ignore) = taking();
-        let (send, receive) = sync_channel(2);
+        let (send, receive) = sync_channel::<Job>(2);
         let mut beats = 0;
         guard(&active, 1, &send, || {
             beats += 1;
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn a_long_nested_event_loop_can_keep_answering_and_there_are_no_more_questions_after_release() {
         let (active, ignore) = taking();
-        let (send, receive) = sync_channel(2);
+        let (send, receive) = sync_channel::<Job>(2);
         let mut beats = 0;
         guard(&active, 1, &send, || {
             beats += 1;

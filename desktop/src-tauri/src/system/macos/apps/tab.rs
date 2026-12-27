@@ -14,8 +14,10 @@ use super::ax::{self, Element};
 /// A window is asked so many times one after the other, then once in two seconds (less often on battery).
 const CHECKS: (f64, f64) = (6.0, 0.5);
 /// With another page in front the window is looked at once its title has stayed the same for so long: whoever goes through the tabs
-/// gets one look at the last of them.
+/// gets few looks, the last of them at the tab they stay on.
 const QUIET: Duration = Duration::from_millis(1500);
+/// It waits no longer for that: the title of some pages never rests.
+const LATEST: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 pub(super) struct Tab {
@@ -24,8 +26,15 @@ pub(super) struct Tab {
     /// The title changed, and the window wasn't asked since.
     retitled: bool,
     checks: Allowance,
-    /// Another page is in front. Since then, or since the title last changed after that.
-    behind: Option<Instant>,
+    /// Another page is in front.
+    behind: Option<Behind>,
+}
+
+struct Behind {
+    /// Since then nobody looked which one.
+    since: Instant,
+    /// When the title last changed.
+    titled: Instant,
 }
 
 impl Tab {
@@ -37,7 +46,9 @@ impl Tab {
     /// The window's title changed, or may have while nobody heard it.
     pub fn retitled(&mut self, now: Instant) {
         self.retitled = true;
-        self.behind = self.behind.map(|_| now);
+        if let Some(b) = &mut self.behind {
+            b.titled = now;
+        }
     }
 
     /// The page that was found is behind another one, and which one that is the window's next look finds.
@@ -47,7 +58,7 @@ impl Tab {
 
     /// Whether that look is due.
     pub fn look_due(&self, now: Instant) -> bool {
-        self.behind.is_some_and(|t| now.saturating_duration_since(t) >= QUIET)
+        self.behind.as_ref().is_some_and(|b| now.saturating_duration_since(b.titled) >= QUIET || now.saturating_duration_since(b.since) >= LATEST)
     }
 
     /// It begins: it finds what the titles so far were about.
@@ -57,7 +68,17 @@ impl Tab {
 
     /// It is over. Unless it found out (`found`), there is another one a moment later.
     pub fn looked(&mut self, now: Instant) {
-        self.behind = self.behind.map(|_| now);
+        if let Some(b) = &mut self.behind {
+            *b = Behind { since: now, titled: now };
+        }
+    }
+
+    /// As if so much more time had passed since it noticed another page.
+    #[cfg(test)]
+    pub fn later(&mut self, by: Duration) {
+        if let Some(b) = &mut self.behind {
+            (b.since, b.titled) = (b.since - by, b.titled - by);
+        }
     }
 
     /// Asks the window, if its title changed and the limit allows it, whether another page is in front by now. `held`: what an
@@ -69,7 +90,7 @@ impl Tab {
         self.checks.spend();
         let there = leads(&self.way, held)?;
         self.retitled = false;
-        self.behind = (!there).then_some(now);
+        self.behind = (!there).then_some(Behind { since: now, titled: now });
         Ok(!there)
     }
 }
@@ -154,18 +175,20 @@ mod tests {
         assert_eq!(left(&mut tab, 2200, Ok(&page)), Ok(true));
     }
 
-    /// Every tenth of a second for a minute, with a new title in these: how often the window was asked, how many calls that took, and
-    /// when it was looked at. `same`: its page stays the one in front.
-    fn minute(slower: u32, same: bool, titles: impl Fn(u64) -> bool) -> (usize, usize, Vec<u64>) {
+    /// Every tenth of a second for a minute, with one of two pages in front and a new title in some of them: how often the window was
+    /// asked, how many calls that took, and when it was looked at. The first page is known before.
+    fn minute(slower: u32, front: impl Fn(u64) -> usize, titles: impl Fn(u64) -> bool) -> (usize, usize, Vec<u64>) {
         let [window, holder, page, other] = elements();
+        let pages = [page, other];
+        let way = |to: usize| vec![window.clone(), holder.clone(), pages[to].clone()];
         let (mut tab, mut asked, mut calls, mut looks) = (Tab::default(), 0, 0, Vec::new());
-        tab.found(vec![window.clone(), holder.clone(), page.clone()]);
+        tab.found(way(0));
         for k in 0..600 {
             let now = at(100 * k);
             if titles(k) {
                 tab.retitled(now);
             }
-            let inner = if same { &page } else { &other };
+            let inner = &pages[front(k)];
             tab.left(slower, now, |of| {
                 calls += 1;
                 asked += usize::from(*of == window);
@@ -175,7 +198,7 @@ mod tests {
             if tab.look_due(now) {
                 looks.push(k);
                 tab.looking();
-                tab.found(vec![window.clone(), holder.clone(), page.clone()]);
+                tab.found(way(front(k)));
             }
         }
         (asked, calls, looks)
@@ -185,7 +208,7 @@ mod tests {
     fn a_title_that_changes_all_the_time_costs_a_few_calls_every_other_second() {
         for (slower, most) in [(1, 36), (2, 21), (3, 16)] {
             for every in [10, 1] {
-                let (asked, calls, looks) = minute(slower, true, |k| k % every == 0);
+                let (asked, calls, looks) = minute(slower, |_| 0, |k| k % every == 0);
                 assert!((most - 2..=most).contains(&asked), "{asked} times, {slower} times slower");
                 assert_eq!((calls, looks), (2 * asked, Vec::new()));
             }
@@ -193,7 +216,19 @@ mod tests {
     }
 
     #[test]
-    fn going_through_ten_tabs_takes_one_question_and_one_look_after_the_last() {
-        assert_eq!(minute(1, false, |k| k < 100 && k % 10 == 0), (1, 2, vec![105]));
+    fn going_through_ten_tabs_takes_two_questions_and_two_looks_the_second_after_the_last() {
+        let front = |k: u64| (k.min(90) / 10 + 1) as usize % 2;
+        assert_eq!(minute(1, front, |k| k < 100 && k % 10 == 0), (2, 4, vec![40, 90]));
+        assert_eq!(minute(1, front, |k| k < 40 && k % 10 == 0), (1, 2, vec![40]));
+        assert_eq!(minute(1, |_| 1, |k| k == 0), (1, 2, vec![15]));
+    }
+
+    #[test]
+    fn a_page_whose_title_never_rests_is_looked_for_once_and_soon() {
+        for slower in 1..=3 {
+            for every in [10, 1] {
+                assert_eq!(minute(slower, |_| 1, |k| k % every == 0).2, [40], "{slower} times slower, a title every {every}");
+            }
+        }
     }
 }

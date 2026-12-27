@@ -1297,17 +1297,20 @@ a thumbnail of Stage Manager's) has no places until both agree.
 - **Another tab in front** (`tab.rs`). The browser may go on answering for the page of a tab that is behind, with the frames it had, so
   the page itself isn't what is asked. The window in front says when its title changes, as it does with the tab (`Observer::of_window`,
   registered on that window alone, while its page is read). It says only that, and nobody asks which title it is. Then the elements that
-  led to the page are asked from the window down whether each still holds the next one, a call for each. If one doesn't, the page's
-  places go at once, whoever is on them falls or goes on as when a window closes, and the page behind is asked nothing more. The window
-  is looked at once, 1.5 s after the last title, so going through ten tabs takes one look. A title that changes all the time (a clock, a
+  led to the page are asked from the window down whether each still holds the next one, a call for each. If one doesn't, the
+  places in the page's frame go at once, also those on what the browser itself lays over the page (a bubble with a link's
+  address, say), and the toolbar's stay. Whoever is on one that goes falls or goes on as when a window closes, and the page
+  behind is asked nothing more. The window is looked at for the page that is there now 1.5 s after the last title, or 4 s after it was
+  noticed when the title doesn't rest that long, so ten tabs in ten seconds take two looks. A title that changes all the time (a clock, a
   count of messages) costs that question six times at once and then every 2 seconds, on battery every 4 and with the energy saver every
   6, and no look as long as the page is the same. In a window that comes in front it is asked once, for what changed before. Known
   limits: between two tabs with the same title nothing is said, so the places of the one behind stay until the window's regular look
   (6 s, on battery 12, with the energy saver 18); and with the six questions used up a tab is noticed that much later.
   `live_another_tab_in_front` switches between two tabs of our own in Chrome and in Safari with the keyboard, on the mains and on
-  battery. It prints the places told before and every tenth of a second after, what the page behind answers meanwhile and what the
+  battery. It prints which places are told before and every tenth of a second after, what the page behind answers meanwhile and what the
   browser says by itself, and fails when places are told a second after the switch. Then it prints the finder's calls in 10 s with a page
-  that is still, ten switches in ten seconds, and a title that changes every second. It presses keys, so it runs on a Mac of GitHub's only:
+  that is still, ten switches in ten seconds, and a page whose title changes every second, and how long that one had no places at first. It presses
+  keys, so it runs on a Mac of GitHub's only:
   `gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f rust=live_another_tab_in_front -f commit=<40 digits>`.
 - **What Chromium tells** (seen with a hidden Chrome for Testing 159, whose own page about accessibility says what is
   on, and a hidden Electron 45). Reading its window switches nothing on. Asked, it tells of its pages within a second
@@ -1345,7 +1348,7 @@ a thumbnail of Stage Manager's) has no places until both agree.
   switched off. Finder's search is a round button until it is clicked, so its windows have no box to stand on.
 - **When.** As on Windows: the foreground window first, less often on battery, nothing at all
   while nobody is on screen or everything is paused, and an app that doesn't answer within a
-  quarter of a second is left alone for a while; its page has no places as long, since nobody sees it scroll or go. Apps whose text is read say when it changes
+  quarter of a second is left alone for a while; there are no places in its page's frame as long, since nobody sees it scroll or go. Apps whose text is read say when it changes
   (typing, scrolling), and it is read again within 100 ms; otherwise the foreground window's text
   gets a glance (two calls) every quarter of a second. The frame of a Dock that hides itself is looked at every 50 ms while the
   pointer is near its side of a screen (as deep as the Dock, and 40 points more) and until it is away again, also on battery, and first

@@ -662,6 +662,15 @@ impl Seen {
             p.keeps = p.cover.keep(&p.parts, &was, &mut self.controls, bodies, Instant::now());
         }
     }
+
+    /// Nobody knows any more what shows where its page was: every place within that frame goes, also on what the window itself lays over
+    /// the page (a bubble with a link's address, say). Those beside it stay.
+    fn lose_places(&mut self, m: Measure, program: &Program, find: Find) {
+        self.places(m, program, find, &[]);
+        if let Some(view) = self.area.as_ref().map(|a| a.view) {
+            self.controls.retain(|s| s.y <= view.top || s.y >= view.bottom || s.x2 <= view.left || s.x1 >= view.right);
+        }
+    }
 }
 
 /// A place in a window: its kind, from where to where it reaches and how low it lies, from the window's top left corner on.
@@ -742,9 +751,9 @@ impl Page {
         self.rest_until = Some(now + backoff(self.strikes));
     }
 
-    /// Where its places are nobody knows for now: they go, and it is read again when its app is asked again. Whether there were any.
+    /// Where its places are nobody knows for now: they go, and it is read again when its app is asked again. False: it was lost before.
     fn lose(&mut self) -> bool {
-        let any = !self.parts.is_empty();
+        let any = self.read.is_some() || !self.parts.is_empty();
         self.parts.clear();
         self.watched.clear();
         self.read = None;
@@ -1052,10 +1061,10 @@ impl Looker {
             let Some(app) = self.apps.get(&seen.pid) else { continue };
             if Some(*id) != front || !app.pages_on(&self.rules) {
                 seen.page = None;
-            } else if !app.rests(now) || !seen.page.as_mut().is_some_and(Page::lose) {
-                continue;
+                seen.places(measure, &app.program, find(self.parts, seen.depth), &[]);
+            } else if app.rests(now) && seen.page.as_mut().is_some_and(Page::lose) {
+                seen.lose_places(measure, &app.program, find(self.parts, seen.depth));
             }
-            seen.places(measure, &app.program, find(self.parts, seen.depth), &[]);
         }
     }
 
@@ -1076,7 +1085,7 @@ impl Looker {
             Ok(false) => {}
             Ok(true) => {
                 (seen.walk, seen.page) = (None, None);
-                seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find(self.parts, seen.depth), &[]);
+                seen.lose_places(Measure { unit: 1.0, size: self.size }, &app.program, find(self.parts, seen.depth));
             }
             Err(_) => {
                 self.stats.failures += 1;
@@ -1213,7 +1222,7 @@ impl Looker {
                 Err(_) => {
                     app.strike();
                     seen.page = None;
-                    return seen.places(measure, &app.program, find, &[]);
+                    return seen.lose_places(measure, &app.program, find);
                 }
             }
         }

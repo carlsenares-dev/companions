@@ -876,15 +876,15 @@ impl<F: File> Store<F> {
         match there {
             Found::Good(there) => {
                 self.room_for(id, bytes, Some(there.text().len() as u64))?;
-                if let Some(why) = there.kept_aside_for(file) {
-                    self.keep_aside(id, why)?;
+                if there.kept_aside_for(file).is_some() {
+                    self.keep_aside(id)?;
                 }
             }
             Found::Nothing => self.room_for(id, bytes, None)?,
             Found::Newer(_) | Found::TooLong(_) => return Err(newer_there()),
-            Found::Damaged(why) => {
+            Found::Damaged(_) => {
                 self.room_for(id, bytes, None)?;
-                self.keep_aside(id, &why)?;
+                self.keep_aside(id)?;
             }
             Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
         }
@@ -897,7 +897,7 @@ impl<F: File> Store<F> {
     }
 
     /// The file that is at its place goes out of the way, as a damaged one.
-    fn keep_aside(&self, id: &Id, why: &str) -> Result<(), Refused> {
+    fn keep_aside(&self, id: &Id) -> Result<(), Refused> {
         let file = set_aside(&self.dir, id);
         (self.log)(json!({ "kind": F::LOG, "problem": Trouble::Damaged, "id": id.0, "file": file }));
         match file {
@@ -945,9 +945,9 @@ impl<F: File> Store<F> {
             (Found::Nothing, None) => Err(refused(Code::NotFound, "there is no such file")),
             // Somebody took the file away already: then it goes to the deleted ones too.
             (Found::Nothing, Some(text)) => Ok(self.write_deleted(id, &text, used)?.which),
-            (Found::Damaged(why), Some(text)) => {
+            (Found::Damaged(_), Some(text)) => {
                 let written = self.write_deleted(id, &text, used)?;
-                self.keep_aside(id, &why).inspect_err(|_| {
+                self.keep_aside(id).inspect_err(|_| {
                     // It isn't deleted then: tried again and again, that would leave one more each time.
                     let _ = fs::remove_file(self.dir.join(DELETED).join(written.file()));
                 })?;
