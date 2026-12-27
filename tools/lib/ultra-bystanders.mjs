@@ -12,25 +12,9 @@ const WINDOW = { id: 'shelf', kind: 'edge', x1: 80, x2: 1520, y: 460 };
 export const bodyHeight = me => (me.shape.bh + me.shape.leg) * me.s;
 export const feet = me => me.y - me.jump + me.bob;
 
-// How far each of them goes from one drawn frame to the next, where it is seen: far(me, pixels). In the person's hand, out of sight and in
-// its first frame there it doesn't count.
-export function steps(world, cast, far) {
-  const last = new Map();
-  const look = () => {
-    for (const me of cast) {
-      const at = me.alpha > .5 && !me.held && world.runtime.inspect.cast.includes(me) ? [me.x, feet(me)] : null, was = last.get(me);
-      last.set(me, at);                      // (first: far() may throw)
-      if (at && was) far(me, Math.hypot(at[0] - was[0], at[1] - was[1]));
-    }
-  };
-  look();
-  return world.runtime.on('drawn', look);
-}
-
 // Keep the cast and the random stream identical when replaying a cut.
-// all: false when the attack is aimed at the opponent only. aims: how many it is aimed at in the end.
-export async function scene(id, play, { defect, ultra, prepare, during, shelfId, all = true, aims = all ? 3 : 1 } = {}) {
-  const [foe, shelf, floor] = ['bit', shelfId ?? 'duck', shelfId === 'byte' ? 'duck' : 'byte', 'chrome'].filter(other => other !== id);
+export async function scene(id, play, { defect, ultra, prepare } = {}) {
+  const [foe, shelf, floor] = ['bit', 'duck', 'byte', 'chrome'].filter(other => other !== id);
   const world = await live([id, foe, shelf, floor], {
     surfaces: [WINDOW], seed: `bystanders:${id}`, options: { gatherings: 'never' },
   });
@@ -70,31 +54,22 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
     Math.random = () => {
       if (!D?.ultra && D?.f.get(A).doing === 'last stand' && !allTargets) {
         allTargets = true;
-        return all ? 0 : .99; // unleash's one-in-three choice
+        return 0; // unleash's one-in-three choice
       }
       return random();
     };
     runtime.commands.runPair(A, B, (gA, gB) => {
       const done = duel(gA, gB, { shown: true, hits: [1, 9] });
       D = duelOn();
-      D.f.get(A).stands = !during;
-      if (during) for (const f of D.f.values()) f.calm = true;
+      D.f.get(A).stands = true;
       for (const me of [C, E]) runtime.commands.run(me, g => watch(g, D));
       return done;
     });
-    if (during) {
-      await world.until(() => D?.endAt < Infinity);
-      await during({ world, D, A, B, C, E });
-      const f = D.f.get(A);
-      f.stands = true;
-      if (f.act) f.act.cut = true;
-    }
     await world.until(() => D?.ultra, 5000);
-    await world.until(() => D.ultra.targets.length === aims, 550);
     Math.random = random;
     const at = world.now;
     assert.ok(D.ultra.on && D.ultra.by === A && allTargets, 'last stand began');
-    if (aims === 3) assert.deepEqual(D.ultra.targets.map(me => me.design.id).sort(), [foe, shelf, floor].sort(), 'all three targets');
+    assert.deepEqual(D.ultra.targets.map(me => me.design.id).sort(), [foe, shelf, floor].sort(), 'all three targets');
     return await play({ world, runtime, A, B, C, E, D, own, at, floorY, regions: () => regions });
   } finally {
     if ((defect || ultra) && original) move.ultra = original;

@@ -243,7 +243,6 @@
     }
   },
   "fight": {
-    "ultra": "heartquake",
     "god": true,
     "tempo": 0.7
   },

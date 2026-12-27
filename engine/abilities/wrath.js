@@ -18,11 +18,11 @@
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, hash, easeOut, easeInOut } from '../core.js';
-import { makeCompanion, drawCompanion, setShape, pointOf, pulse } from '../companion.js';
+import { makeCompanion, drawCompanion, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';
 import { blendHex } from '../color.js';
-import { EMPTY, weaponOf, itemProp, itemPx, reachOf, gripAngle, holdAt, carryAngle, fist, along, drawTurned } from './weapons.js';
+import { EMPTY, weaponOf, itemPx, reachOf, gripAngle, holdAt, carryAngle, fist, along, drawTurned } from './weapons.js';
 import { fireOf, flame, ballPx } from './fire.js';
 import { slam } from './warleap.js';
 import { skySpears, thrownSpear, bit, bell, ASH } from './skyspear.js';
@@ -354,18 +354,6 @@ async function throwsThrough(g, from, foe, hit) {
 
 export default {
   label: 'Wrath of Ares',
-  // When he comes to Aphrodite's side, he lifts the shield to his eyes.
-  async shield(g) {
-    const me = g.me, at = () => pointOf(me, me.design.body.side.shield);
-    const shield = itemProp(me, me.design.body.arms.gripL, { ...at(), front: true });
-    me.pose.variant = 'noshield';
-    try {
-      await animate(380, g, t => {
-        Object.assign(shield, at());
-        shield.y -= me.s * 5 * Math.min(1, t * 3, (1 - t) * 4);
-      });
-    } finally { props.delete(shield); me.pose.variant = null; }
-  },
   meets: { lands: 5470, clash },
   ultra: (g, targets, strike) => wrath(g, targets, strike),
   comes: (g, foe, hold) => wrath(g, [before(foe, g.me)], null, hold),
