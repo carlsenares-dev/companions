@@ -19,6 +19,7 @@ export default `
 & .list { display: flex; flex-direction: column; min-height: 0; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
 & .item, & .row { flex: none; display: flex; align-items: center; }
 & .item { gap: var(--space-2); min-height: var(--item-high); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
+& .item > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }           /* (only a word that is longer than the row breaks: with large letters) */
 & .item small { flex: none; margin-inline-start: auto; white-space: nowrap; color: var(--ink-2); font-weight: var(--bold); }
 & .item:hover, & .row:hover { --fill: var(--hover-on-ground); }
 & .list h2 { flex: none; padding: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-3); font-size: var(--text-small); }
@@ -53,26 +54,27 @@ export default `
 & .page { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sheet); }
 & h1 { font-size: var(--text-title); font-weight: var(--heavy); line-height: 1.15; letter-spacing: -.01em; }
 & .head { flex: none; display: flex; align-items: center; gap: var(--space-3); min-height: var(--head-high); padding: 0 var(--side); }
-& .head .right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-3); }
+& .head .right { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-3); }
 /* (the frame with the living picture, which lies over it, has the same: maker/scene.css) */
 & .stage { position: relative; flex: none; height: var(--stage-high); background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage); }
 & .stage .little-place { position: absolute; inset: 0; }
 & .stage .head { position: relative; z-index: 2; pointer-events: none; color: var(--stage-ink); }
 & .stage .head > * { pointer-events: auto; }
-& .stage .head small { font-size: var(--text); }
-/* (large there; a long one is smaller, so that a button fits beside it: --long, in page.js) */
-& .stage h1 { font-size: min(var(--text-name), var(--name-room) / var(--long) / var(--letter)); line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; }
+& .stage .head small { flex: none; margin-inline-start: var(--space-1); font-size: var(--text); }
+/* (large there; a long one is smaller, so that a button fits beside it: --long, in page.js. Between more of them it breaks) */
+& .stage h1 { min-width: 0; font-size: max(var(--text), min(var(--text-name), var(--name-room) / var(--long) / var(--letter))); line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
 /* (a move can bring a dark sky, and clouds: what is written on it has its own ground around the letters) */
 & .stage .head { text-shadow: var(--halo); }
 & .stage .head :is(.btn, .back) { text-shadow: none; }
 & .stage .head :is([class^="sign-"], .done > .ic) { filter: var(--halo-sign); }
-& .tabs { flex: none; display: flex; align-items: center; justify-content: space-between; height: var(--tabs-high); padding: 0 var(--side); }
-& .tabs > [role="tablist"] { align-self: stretch; display: flex; }
+/* (what stands beside them goes under them where the words are too long for both) */
+& .tabs { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: var(--tabs-high); padding: 0 var(--side); }
+& .tabs > [role="tablist"] { display: flex; min-height: var(--tabs-high); }
 & .tabs [role="tab"] { position: relative; font-size: var(--text-head); color: var(--ink-2); }
 & .tabs [role="tab"].on { color: var(--ink); font-weight: var(--heavy); }
 & .aside { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-2); }
-& .back { display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
-& .body { flex: 1; min-height: 0; padding: var(--space-4) var(--side) var(--space-5); }
+& .back { flex: none; display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
+& .body { --above: var(--space-4); flex: 1; min-height: 0; padding: var(--above) var(--side) var(--space-5); }
 & .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
 /* (what goes on beyond the edge fades out there) */
 & :is(.scroll, .them)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
@@ -87,7 +89,7 @@ export default `
 @container menu (height < 620px) {
   &.tree { --item-high: 32px; --row-high: 36px; --head-high: 50px; --text-title: 22px; --tabs-high: 38px; --line-high: 40px; --sign-big: 96px; }
   & .list h2 { padding-top: var(--space-2); }
-  & .body { padding-top: var(--space-3); }
+  & .body { --above: var(--space-3); }
 }
 
 /* ---------- what the menu stands in ---------- */
@@ -103,9 +105,9 @@ export default `
 
 /* what the menu has to say: above a page, under its picture; in a narrow window above the side bar, too */
 & .notices, & .notes { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); }
-/* (under a head without the big picture: many of them scroll by themselves, and what the page is about keeps a height it can be scrolled in) */
-& .head ~ :is(.notices, .notes) { flex: 0 1 auto; }
-& .head ~ .body { min-height: var(--body-least); }
+/* (many of them, or a long one, scroll by themselves, and what the page is about keeps a height it can be scrolled in) */
+& :is(.head, .stage) ~ :is(.notices, .notes) { flex: 0 1 auto; }
+& :is(.head, .stage) ~ .body { min-height: var(--body-least); }
 & :is(.page, .above-editor) > :is(.notices, .notes) { padding-inline: var(--side); }
 & .notice, & .note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); padding: var(--space-2) var(--space-3); --fill: var(--field); }
 & :is(.notice, .note) > p { flex: 1 1 260px; min-width: 0; overflow-wrap: break-word; }
@@ -119,8 +121,9 @@ export default `
 & .pick > [class^="sign-"], & .head > [class^="sign-"] { display: inline-flex; flex: none; color: var(--ink-3); }
 & .head > [class^="sign-"] { color: inherit; }
 & .row .name { min-width: 0; overflow-wrap: anywhere; }
-/* one that was just deleted: its place, and Undo */
-& .row.gone { min-height: var(--row-high); justify-content: space-between; gap: var(--space-2); padding-inline: var(--space-3); color: var(--ink-3); }
+/* one that was just deleted: its place, and Undo, under the words where those would have no room beside it */
+& .row.gone { flex-wrap: wrap; min-height: var(--row-high); justify-content: space-between; gap: var(--space-0) var(--space-2); padding-inline: var(--space-3); color: var(--ink-3); }
+& .row.gone > .name { flex: 1 1 64px; }
 & .row.gone .undo { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-low); padding: 0 var(--space-2); --fill: var(--field); --under: var(--key-edge); color: var(--ink); font-weight: var(--bold); }
 
 /* an editor: over the side bar and the page, which stay where they are, unseen */
@@ -150,11 +153,9 @@ export default `
   & .them { margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); }
   & .many .pick { min-height: var(--row-high); }
   & .head { flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding-block: var(--space-2); }
-  & .tabs { flex-wrap: wrap; height: auto; min-height: var(--tabs-high); }
-  & .tabs > [role="tablist"] { height: var(--tabs-high); }
   & .told { inset-inline: 0; max-width: calc(100% - 2 * var(--space-4)); }
-  & .inside { grid-template-columns: minmax(0, 1fr); }
   & .line { flex-wrap: wrap; }
+  & .line > .name:has(small) { flex: 1 1 140px; }                /* (a long sentence breaks beside its switch, instead of pushing it into the next row) */
 }
 @media (pointer: coarse) { &.tree { --row-high: 48px; --row-low: 40px; --item-high: 48px; --control-low: 36px; --control-high: 40px; } & input:is([type="text"], [type="search"]) { font-size: 16px; } }   /* (16: an iPhone zooms in at a field with smaller letters) */
 @media (prefers-reduced-motion: reduce) { & * { transition: none !important; } }

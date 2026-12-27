@@ -161,7 +161,9 @@ function made(source, name) {
 
   const shapes = shapesOf(body, source.firm), moves = movesOf(source, body, walks ? 'legs' : kind === 'floats' ? 'floats' : 'noLegs', notes);
   if (squaresOf(body, shapes) > MOST.squares) throw new Problem('too-big', 'all');
-  const own = source.skins && skinsOn(body, source.skins, source), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
+  const own = source.skins && skinsOn(body, source.skins, source);
+  const whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(source.pointerOn && { does: { pointer: true } }), ...(own && { skins: own.skins }) };
+  const played = source.plays && playsOn(whole, source);
   return { design: played ? played.design : whole, notes: [...notes], ...(own && { skins: own.notes }), ...(played && { plays: played.notes }), letters: { ...eyes.from, ...(legs.from && { legs: legs.from }) },
     parts: { front: outlines(front, source.front, arms?.pivots ?? [], head), side: drawn && outlines(drawn, source.side, arms?.sidePivots ?? [], side.head) } };
 }

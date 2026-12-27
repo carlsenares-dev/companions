@@ -18,7 +18,7 @@
 
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
 import { cleanName, inOrder, isMadeId } from './made-name.js';
-import { cleanSource, same } from './made-source.js';
+import { cleanSource, MOST, same } from './made-source.js';
 import { cleanAnimation, cleanOwnSkin, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 import { PICKED, SWITCHED } from './play-moments.js';
@@ -153,15 +153,19 @@ export function withId(text, id) {
 // colors: {}. Older versions wrote the companion's there, and read no such file without it. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
 export const writeTaken = ({ for: whose, skin, after, colors }) => JSON.stringify({ format: 'companion-skin', version: 1, for: whose, skin: inOrder(skin), after, colors: inOrder(colors) });
 // Whether a text says that it's one, whatever else is in it.
-export function isTaken(text) {
+function takenIn(text) {
   const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null;
-  return file?.format === 'companion-skin' && isMadeId(file.for) && Array.isArray(file.after);
+  return file?.format === 'companion-skin' && isMadeId(file.for) && Array.isArray(file.after) ? file : null;
 }
+export const isTaken = text => !!takenIn(text);
 // { for, skin, after, colors }, or null when it isn't one that can come back whole.
 export function readTaken(text) {
-  if (!isTaken(text)) return null;
-  const { version, for: whose, skin, after, colors } = fileIn(text), read = cleanOwnSkin(skin, { inFile: false });
-  return version === 1 && read && !read.left && after.every(isMadeId) && isObject(colors) ? { for: whose, skin: read.skin, after, colors: solidsOf(colors, isPaint, PAINT_LETTERS.length) } : null;
+  const file = takenIn(text);
+  if (!hasOnly(file, ['format', 'version', 'for', 'skin', 'after', 'colors']) || file.version !== 1) return null;
+  const { for: whose, skin, after, colors } = file, read = cleanOwnSkin(skin, { inFile: false });
+  if (!read || read.left || after.length >= MOST.skins || !after.every(isMadeId) || new Set(after).size !== after.length || after.includes(skin.id)) return null;
+  if (!isObject(colors) || !Object.entries(colors).every(([ch, color]) => isPaint(ch) && isSolid(color))) return null;
+  return { for: whose, skin: read.skin, after, colors };
 }
 
 // Only a companion's file, for whoever has nothing to do with the other kinds, or knows that it is one.
@@ -234,8 +238,8 @@ function checkEyes(eyes) {
 //   colors    { letter: "#rrggbb" }, for the paint and the pictures of the animations
 //   follows   { letter of colors: { part, color } }, a color of the figure on that part that it goes along with
 //   painted   { view: { part: rows } }, letters of colors over the pixels of that part (partsOf), "." for none
-//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle", "dance": [ids] }, which of
-//             them it uses. A pick can be of one that isn't there (yet).
+//   plays     own animations (own-file.js), and picks: { picked moment: id, switched moment: [ids] } (play-moments.js).
+//             A pick can be of one that isn't there (yet).
 // What can't be right in them is left out alone. (Whether an animation fits the figure isn't looked at: nothing plays it
 // from here.) The import asks this too (maker/skin/index.js), so what it makes and keeps is what is read here.
 const MOST_ADDED = { colors: 32, plays: 16, on: 12 }, MOST_INKS = 16, ON_FIGURE = ['head', 'body', 'arm', 'leg'];
@@ -494,7 +498,8 @@ export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 
 // The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
-export function writeDraft({ name = null, was = null, source }) {
+export function writeDraft({ name = null, was = null, source, withCompanion = false }) {
+  if (withCompanion) source = { ...source, withCompanion: true };
   return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
 }
 
@@ -511,11 +516,14 @@ export function readDraft(text) {
   if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
   if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
   if (!isObject(file.source)) return { problem: 'damaged' };
+  // Only for the trip to Recently deleted. It isn't part of what somebody colored.
+  const withCompanion = file.source.withCompanion === true;
+  if (withCompanion) delete file.source.withCompanion;
   const { plan } = file.source, kind = typeof plan === 'string' && Object.hasOwn(READ, plan) && { kind: plan };
   const { name = null, was = null } = file, source = (kind ? READ[plan] : cleanSource)(file.source);
   const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
     && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
-  return whole ? { ...kind, name, was, source } : { ...closed, ...kind, name: cleanName(name) || null, source };
+  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
 // The source of a skin's draft with everything known here that is right, or null when it can't be used.
 const SKIN_WORK_BY = 1;
