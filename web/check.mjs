@@ -288,6 +288,9 @@ function reportLogs(page, name) {
   return errors;
 }
 
+// In a page with the settings button and nobody to be seen: all that is still watched is what may come to its corners.
+const CORNERS = "(all => all.length === 1 && all[0].length === 1 && all[0][0] === document)([...__test.watched.values()])";
+
 // What of ours is still on a page (with `own` elements of the check's), looked at for half a second.
 const leftOver = (page, own = 0) => page.eval(`const T = window.__test, f = T.frames; await new Promise(r => setTimeout(r, 500));
   return { elements: document.getElementsByTagName('*').length - T.baseline - ${own}, sheets: document.adoptedStyleSheets.length,
@@ -308,6 +311,14 @@ try {
     check(left && page.logs.filter(l => l.level === 'warning' && /already in use/.test(l.text)).length === 1,
       `global: an existing ${kind} Companions is left alone with one warning`);
     reportLogs(page, kind);
+    await page.close();
+  }
+  // The window has a name for every element with an id, too: such a heading isn't a Companions of the page's own.
+  {
+    const page = await openPage('/web/test/bundle.html', { parsed: "document.querySelector('h1').id = 'Companions'; window.__named = window.Companions === document.querySelector('h1');" });
+    check(await page.waitFor("return __named && typeof Companions.start === 'function' && Companions.regions().length === 2;")
+      && !page.logs.some(l => /already in use/.test(l.text)), 'global: they start on a page with a heading that has the id Companions');
+    reportLogs(page, 'named heading');
     await page.close();
   }
   // A stalled design must not hold up teardown or a different start. The old response can arrive last.
@@ -534,7 +545,7 @@ try {
       let t = performance.now(); await Companions.start(); const start = performance.now() - t;
       t = performance.now(); Companions.openSettings(); const open = performance.now() - t; Companions.closeSettings();
       return { start, open, count: Companions.designs().length };`);
-    notes.push(`start() with all ${cost.count} companions: ${cost.start.toFixed(0)} ms; first opening of the sheet (mounts the panel): ${cost.open.toFixed(0)} ms`);
+    notes.push(`start() with all ${cost.count} companions: ${cost.start.toFixed(0)} ms; the call of openSettings() alone, before the menu is made: ${cost.open.toFixed(0)} ms`);
 
     // destroy() takes away everything it added; start() works again afterwards.
     await page.eval('await Companions.destroy();');
@@ -627,10 +638,10 @@ try {
     const face = await page.waitFor(faceReady, 3000);
     check(oneFace(page.requests.slice(start)), 'saved choices: an empty cast loads one face without the designs file');
     check(nobody === '' && face, 'saved choices: with everyone taken off nobody comes, and the settings button has its face', `on screen: "${nobody}"; face: ${face}`);
-    const parked = () => page.eval(`const f = __test.frames; await new Promise(r => setTimeout(r, 400));
-      return __test.frames === f && ![...__test.watched.values()].some(nodes => nodes.includes(document));`);
+    const parked = (watched = CORNERS) => page.eval(`const f = __test.frames; await new Promise(r => setTimeout(r, 400));
+      return __test.frames === f && ${watched};`);
     await sleep(300);
-    check(await parked(), 'saved choices: an empty cast requests no frames and stops watching the page');
+    check(await parked(), 'saved choices: an empty cast requests no frames and watches only what comes to the corners of the settings button');
     check(await page.eval(`return await Promise.race([Companions.party().then(ids => ids.length === 0),
       new Promise(r => setTimeout(() => r(false), 3000))]);`), 'a party with nobody ends without waiting for a frame');
     await page.eval(`Companions.setOptions({ motion: 'still' });
@@ -645,10 +656,10 @@ try {
     await page.eval("await Companions.setOnScreen('bit', true);");
     check(await page.waitFor("return Companions.regions().some(r => r.id === 'bit');", 4000), 'a new companion wakes an empty page');
     await page.eval("await Companions.setOnScreen('bit', false);");
-    check(await page.waitFor('return !Companions.regions().length;') && await page.waitFor('return !__test.watched.size;'),
+    check(await page.waitFor('return !Companions.regions().length;') && await page.waitFor(`return ${CORNERS};`),
       'the page rests once the last companion and its puff are gone');
     await page.eval("Companions.pause(); await Companions.setOnScreen('bit', true);");
-    check(await parked(), 'a new companion releases the empty cast pause but respects the page pause');
+    check(await parked('!__test.watched.size'), 'a new companion releases the empty cast pause but respects the page pause');
     await page.eval('Companions.resume();');
     check(await page.waitFor("return Companions.regions().some(r => r.id === 'bit');", 4000), 'resuming the page reveals the new companion');
     await page.eval('await Companions.reset();');
@@ -713,6 +724,47 @@ try {
     reportLogs(page, 'opener');
     await page.close();
   }
+  // Nor does it stay on something of the page that comes under it while nobody is seen: with nobody on the page, or while somebody
+  // types on a phone. Nothing scrolls here and no window changes its size.
+  for (const typing of [false, true]) {
+    const page = await openPage('/web/test/bundle.html?manual', typing ? { width: 390, height: 844, mobile: true, touch: true } : {});
+    await page.waitFor('return !!window.Companions;');
+    await page.eval(`await Companions.start({ companions: ['bit'] }); ${typing ? "document.getElementById('field').focus();" : "await Companions.setOnScreen('bit', false);"}`);
+    const button = `${SHADOW}.querySelector('.opener')`, still = `if (${button}.hidden) dispatchEvent(new Event('resize')); const f = __test.frames, y = scrollY; await new Promise(r => setTimeout(r, 500));
+      return f === __test.frames && y === scrollY && ${typing ? `${SHADOW}.querySelector('.stage').hidden` : '!Companions.regions().length'} && !${button}.hidden;`;
+    const rests = await page.waitFor(still, 15000), { x, y, l, t } = await rectOf(page, button);
+    await page.eval(buttonAt(l, t, 36));
+    const clear = await page.waitFor(`const r = ${button}.getBoundingClientRect(); return (!r.width || r.left !== ${l} || r.top !== ${t}) && document.elementFromPoint(${x}, ${y}).id === 'its-own';`, 2000);
+    await (typing ? tap : click)(page, { x, y });
+    check(rests && clear && await page.waitFor('return __bought === 1;', 1000),
+      `opener: a button of the page that comes under it ${typing ? 'while somebody types on a phone' : 'with nobody on the page'} gets the first ${typing ? 'tap' : 'click'}`);
+    reportLogs(page, 'opener, nobody seen');
+    await page.close();
+  }
+  // Whoever is on the floor isn't disturbed when the button changes its corner: the floor's ends stay where they are.
+  for (const phone of [false, true]) {
+    const page = await openPage('/web/test/spots.html', phone ? { width: 390, height: 844, mobile: true, touch: true } : {});
+    await page.waitFor('return !!window.Companions;');
+    const { ends, width } = await page.eval(`const { createPageWorld } = await import('/web/page-world.js'), { createOverlay } = await import('/web/overlay.js'), out = [];
+      const cover = (...at) => { const b = document.createElement('button'); b.style.cssText = 'position: fixed; width: 60px; height: 60px; ' + at.map(side => side + ': 0').join('; '); document.body.append(b); };
+      for (const button of [true, false]) {
+        const overlay = createOverlay({ body: () => document.body, button }), world = createPageWorld({ exclude: [overlay.host], overlay });
+        const b = overlay.opener, where = () => (!b ? 'without' : b.hidden ? 'none' : (parseFloat(b.style.top) > innerHeight / 2 ? 'bottom ' : 'top ') + (parseFloat(b.style.left) < innerWidth / 2 ? 'left' : 'right'));
+        const look = async at => {                            // (a slow machine can take more than one try for a corner)
+          let floor;
+          for (let i = 0; i < 10 && (!floor || where() !== at); i++) { await new Promise(r => setTimeout(r, 250)); floor = world.snapshot().floor; }
+          out.push([where(), Math.round(floor.x1), Math.round(floor.x2)].join());
+        };
+        await look(button ? 'bottom left' : 'without');
+        if (button) for (const [at, next] of [['bottom left', 'bottom right'], ['bottom right', 'top left'], ['top left', 'top right'], ['top right', 'none']]) { cover(...at.split(' ')); await look(next); }
+        world.destroy(); overlay.destroy();
+      }
+      return { ends: out.join('|'), width: document.documentElement.clientWidth };`);
+    check(ends === ['bottom left', 'bottom right', 'top left', 'top right', 'none'].map(at => `${at},56,${width - 56}`).join('|') + `|without,0,${width}`,
+      `floor${phone ? ' (phone)' : ''}: its ends stay the same whatever corner the button is in, or none; without the button it has all of the edge`, ends);
+    reportLogs(page, 'floor');
+    await page.close();
+  }
   {
     const page = await openPage('/web/test/spots.html');
     await page.waitFor('return !!window.Companions;');
@@ -741,6 +793,93 @@ try {
     }
     check(await page.waitFor(up), 'overlay: targets return with normal geometry');
     reportLogs(page, 'overlay');
+    await page.close();
+  }
+  {
+    // Something of the body's own that moves what is fixed in it: they can't be where they belong once the page scrolls.
+    const page = await openPage('/web/test/spots.html');
+    await page.waitFor('return !!window.Companions;');
+    await page.eval("document.body.style.filter = 'grayscale(.1)'; await Companions.start({ companions: ['bit'] });");
+    const up = `const s = ${SHADOW}; return s.querySelector('.target')?.getClientRects().length && !s.querySelector('.opener').hidden;`;
+    const said = () => page.logs.filter(l => l.level === 'warning' && /body.*`mount`/.test(l.text)).length;
+    const there = await page.waitFor(up);
+    await page.eval('scrollTo(0, 100);');
+    const off = await page.waitFor(`return ${SHADOW}.querySelector('.stage').hidden;`, 1500), early = said();
+    for (let i = 0; i < 50 && !said(); i++) await sleep(100);
+    await sleep(500);
+    check(there && off && !early && said() === 1, 'overlay: hidden for good by a filter on the body, one warning says why and names mount', JSON.stringify({ there, off, early, said: said() }));
+    await page.eval("await Companions.destroy(); await Companions.start({ companions: ['bit'], mount: document.documentElement });");
+    check(await page.waitFor(up), 'overlay: in a mount beside that body they are there');
+    reportLogs(page, 'overlay, a filter on the body');
+    await page.close();
+  }
+  {
+    // Our own page moves the whole layer, by its style and in an animation: they stay in sight and go along. Any other way hides them.
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['bit'] } });
+    await page.waitFor(`return window.__started && ${SHADOW}?.querySelector('.target')?.getClientRects().length;`);
+    const at = `const layer = document.querySelector('companions-overlay'), stage = ${SHADOW}.querySelector('.stage'), top = () => (stage.hidden ? null : Math.round(stage.getBoundingClientRect().top));`;
+    const seen = `const tops = []; for (let i = 0; i < 20; i++) { await new Promise(requestAnimationFrame); tops.push(top()); }`;
+    const inline = await page.eval(`return await (async () => { ${at} const was = top(); layer.style.translate = '0 120px'; ${seen} return [...new Set(tops)].map(one => one === null ? 'hidden' : one - was); })();`);
+    const moved = await page.eval(`return await (async () => { ${at} layer.style.translate = ''; await new Promise(requestAnimationFrame); const was = top(), run = layer.animate({ translate: ['0 0', '0 200px'] }, { duration: 600, fill: 'forwards' });
+      const tops = []; let isOver = false; run.finished.then(() => { isOver = true; }); while (!isOver) { await new Promise(requestAnimationFrame); tops.push(top()); } await new Promise(requestAnimationFrame);
+      const end = top() - was; run.cancel(); return { hidden: tops.filter(one => one === null).length, on: new Set(tops).size, end }; })();`);
+    const scaled = await page.eval(`return await (async () => { ${at} layer.style.scale = '.9'; ${seen} const off = tops.at(-1) === null; layer.style.scale = ''; return off; })();`);
+    check(inline.join() === '120' && !moved.hidden && moved.on > 3 && moved.end === 200 && scaled, 'overlay: moved as a whole by its own translate, set or animated, they stay in sight; scaled they are hidden', JSON.stringify({ inline, moved, scaled }));
+    reportLogs(page, 'overlay: moved');
+    await page.close();
+  }
+  {
+    // A page whose router swaps the body: for a copy of it, which has an empty copy of the overlay in it, as the pages that some
+    // routers keep for Back and Forward do, and for the old body itself.
+    const page = await openPage('/web/test/spots.html');
+    await page.waitFor('return !!window.Companions;');
+    await page.eval("await Companions.start({ companions: ['bit'] });");
+    const one = `const all = document.querySelectorAll('companions-overlay'), s = all[0]?.shadowRoot; if (all.length !== 1 || all[0].parentNode !== document.body || s.querySelector('.opener').hidden) return false;`;
+    const seen = `${one} return !!s.querySelector('.target')?.getClientRects().length;`, copy = 'document.body.replaceWith(document.body.cloneNode(true));';
+    const before = await page.waitFor(seen);
+    await page.eval(`window.__old = document.body; ${copy}`);
+    check(before && await page.waitFor(seen, 5000), 'swapped body: the companions and the settings button are on the new one');
+    await page.eval('document.body.replaceWith(__old);');
+    check(await page.waitFor(seen, 5000), 'swapped body: and on the old one when it comes back');
+    await page.eval('Companions.openSettings();');
+    const open = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.matches(':modal');`);
+    await page.eval(copy);
+    check(open && await page.waitFor(`${one} return !s.querySelector('dialog').open;`, 5000), 'swapped body: the settings that were open on the page before are closed');
+    await page.eval('Companions.openSettings();');
+    check(await page.waitFor(`return ${SHADOW}.querySelector('dialog').matches(':modal');`, 5000), 'swapped body: and open again');
+    await page.eval("Companions.closeSettings(); Companions.setOptions({ motion: 'hidden' });");
+    await sleep(500);
+    await page.eval(copy);
+    check(await page.waitFor(`${one} return true;`, 2000), 'swapped body: in Hidden the settings button is on the new one');
+    await page.eval(`Companions.setOptions({ motion: 'moving' });`);
+    check(await page.waitFor(seen, 5000), 'swapped body: and after Hidden the companions are there');
+    // Without the button nobody watches the page in Hidden: the settings still open on the new body.
+    await page.eval(`await Companions.destroy(); await Companions.start({ companions: ['bit'], settingsButton: false });
+      Companions.setOptions({ motion: 'hidden' }); ${copy} Companions.openSettings();`);
+    check(await page.waitFor(`return ${SHADOW}?.querySelector('dialog')?.matches(':modal');`, 5000), 'swapped body: the settings open in Hidden without the button, too');
+    await page.eval(`await Companions.destroy(); ${copy}`);
+    await sleep(600);
+    check(await page.eval("return !document.querySelector('companions-overlay');"), 'swapped body: after destroy() they stay away');
+    await page.eval(`window.__mount = document.createElement('div'); document.body.append(__mount);
+      await Companions.start({ companions: ['bit'], mount: __mount, settingsButton: true }); Companions.setOptions({ motion: 'moving' });
+      document.body.replaceWith(document.createElement('body'));`);
+    await sleep(600);
+    check(await page.eval("return !document.querySelector('companions-overlay') && __mount.firstChild.localName === 'companions-overlay';"),
+      "swapped body: in a mount of the page's own they stay in that, and nothing is put back");
+    reportLogs(page, 'swapped body');
+    await page.close();
+  }
+  {
+    // On a phone, out of a field that somebody types in. (Not every browser says that a field has gone: here none does.)
+    const page = await openPage('/web/test/bundle.html?manual', { width: 390, height: 844, mobile: true, touch: true });
+    await page.waitFor('return !!window.Companions;');
+    await page.eval(`await Companions.start({ companions: ['bit'] });
+      addEventListener('blur', e => e.stopImmediatePropagation(), true); document.getElementById('field').focus();`);
+    const typing = await page.waitFor(`return ${SHADOW}.querySelector('.stage').hidden;`, 3000);
+    await page.eval('document.body.replaceWith(document.body.cloneNode(true));');
+    check(typing && await page.waitFor(`const s = ${SHADOW}; return !s.querySelector('.stage').hidden && !!s.querySelector('.target');`, 5000),
+      'swapped body (phone): the companions are back once the field that somebody typed in has gone with the old one');
+    reportLogs(page, 'swapped body, phone');
     await page.close();
   }
   {
@@ -835,6 +974,17 @@ try {
       canvas.dispatchEvent(new Event('contextlost'));
       return before && !root.querySelector('.target') && !Companions.regions().length;`);
     check(free && await page.waitFor(`return !!${SHADOW}.querySelector('.target');`), 'canvas: context loss immediately releases clicks until a good frame');
+    // Lost for longer than they put up with frames that fail (30 of them): every drawing call still seems to go well.
+    const away = await page.eval(`const root = ${SHADOW}, ctx = root.querySelector('.stage').getContext('2d'), lists = [];
+      ctx.isContextLost = () => true;
+      const off = Companions.on('hitRegions', list => lists.push(list.length));
+      await new Promise(r => setTimeout(r, 2500));
+      const here = root.host.isConnected, targets = root.querySelectorAll('.target').length;
+      off(); delete ctx.isContextLost;
+      return { here, targets, frames: lists.length, seen: lists.slice(1).filter(Boolean).length };`);
+    check(away.frames > 30 && !away.seen && !away.targets, 'canvas: while it stays lost nobody is there to be clicked at', JSON.stringify(away));
+    check(away.here && await page.waitFor(`return !!${SHADOW}?.querySelector('.target') && Companions.regions().length === 2;`, 5000) && !ourLines(page).length,
+      'canvas: they wait for a lost one and are there again with it', ourLines(page).map(l => l.text.slice(0, 120)).join(' | '));
     await page.eval(`const root = ${SHADOW}, ctx = root.querySelector('.stage').getContext('2d');
       window.__failed = null;
       Companions.on('hitRegions', hits => { __failed ??= !hits.length && !root.querySelector('.target') && !!root.host.isConnected; });
@@ -1868,6 +2018,27 @@ try {
     reportLogs(page, 'slow settings');
     await page.close();
   }
+  // What is left of the press that asked for them cancels nothing: its click, and the focus that a page's menu gives back to a button.
+  for (const asks of ['mousedown', 'keydown', 'focus back']) {
+    const page = await openPage('/web/test/bundle.html?manual', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started;');
+    await page.eval(`Companions.setOptions({ motion: 'hidden' });
+      const b = Object.assign(document.createElement('button'), { id: 'its-menu', textContent: 'Settings' });
+      Object.assign(b.style, { position: 'fixed', left: '20px', top: '200px', width: '100px', height: '40px' }); document.body.append(b);
+      window.__heard = []; b.addEventListener('click', () => __heard.push('click'));
+      b.addEventListener('${asks}', e => { if (!e.repeat) { __heard.push('asked'); Companions.openSettings(b); } }); b.focus();`);
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/menu-*.js' }] });
+    if (asks === 'mousedown') await click(page, { x: 70, y: 220 });
+    if (asks === 'keydown') await key(page, ' ', 'Space', 32);
+    if (asks === 'focus back') await page.eval("__heard.push('asked', 'click'); Companions.openSettings(); document.getElementById('customize').focus();");
+    const file = () => page.requests.some(u => /\/companions\/menu-/.test(u));
+    for (let i = 0; i < 50 && !file(); i++) await sleep(100);
+    const waited = file() && await page.eval(`return __heard.join() === 'asked,click' && !${SHADOW}.querySelector('dialog');`);
+    await page.send('Fetch.disable');
+    check(waited && await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`, 5000), `settings: asked for with ${asks}, they open when the menu is here`);
+    reportLogs(page, 'settings asked for');
+    await page.close();
+  }
 
   // ---------- the language: the page's, its own file, the visitor's choice ----------
   {
@@ -1908,6 +2079,17 @@ try {
       && (hasJa ? langParts().includes('ja-menu') : page.logs.filter(l => l.level === 'warning' && /日本語/.test(l.text)).length === 1),
       hasJa ? "language: the visitor's choice is saved and in use, menu texts and all" : "language: the visitor's choice is saved; one without texts yet is English, with one warning",
       langParts().join());
+    // The focus on a companion is for the keyboard. After a press of the mouse it goes: Space is the page's again.
+    await page.eval('Companions.closeSettings();');
+    const [who] = await settled(page), press = await onBody(page, who);
+    await click(page, press);
+    await page.waitFor("return __activated.length === 2;", 2000);
+    check(await page.eval(`return !${SHADOW}.activeElement?.matches('.target');`), 'keyboard: a press on a companion leaves no focus on it');
+    await page.eval(`const b = Object.assign(document.createElement('button'), { id: 'its-own', textContent: 'Buy' });
+      Object.assign(b.style, { position: 'fixed', left: '20px', top: '20px', width: '60px', height: '40px' }); document.body.append(b);`);
+    await click(page, { x: 50, y: 40 });                  // (from here on the browser shows no focus until a key is pressed)
+    check(await page.eval(`const own = document.activeElement.id === 'its-own', it = ${target}; it?.focus(); return own && !!it && !${SHADOW}.activeElement;`),
+      "keyboard: a companion gives up a focus that isn't shown");
     reportLogs(page, 'language');
     await page.eval('localStorage.clear(); sessionStorage.clear();');
     await page.close();
@@ -1996,7 +2178,7 @@ try {
       tree.append(__field, __text, __link); __field.focus();
       await Companions.start({ companions: ['bit'], scroll: 'fall', spots: { bit: { on: '#box' } } });`);
     check(await page.eval('return !Companions.getOptions().alive;'), 'phone: a nested search field already focused stops activity');
-    check(await page.eval('return !__test.watched.size;'), 'phone: initial typing suspends discovery before the first frame');
+    check(await page.eval(`return ${CORNERS};`), 'phone: initial typing suspends discovery before the first frame');
     const seat = await page.eval(`const { createPageWorld } = await import('/web/page-world.js');
       const world = createPageWorld({ exclude: [document.querySelector('companions-overlay')] });
       const inside = () => world.snapshot().surfaces.some(s => s.id === world.idOf(__field) + ':top:inR');
@@ -2019,7 +2201,7 @@ try {
       const hidden = !button.hidden && stage.hidden;
       Companions.setOptions({ motion: 'moving' });
       await new Promise(r => setTimeout(r, 200));
-      const typing = stage.hidden && !__test.watched.size && !Companions.getOptions().alive;
+      const typing = stage.hidden && ${CORNERS} && !Companions.getOptions().alive;
       Companions.pause(); __link.focus();
       await new Promise(r => setTimeout(r, 200));
       const paused = Companions.getOptions().alive && button.hidden && !__test.watched.size;
@@ -2029,10 +2211,10 @@ try {
     await page.eval('Companions.resume();');
     check(await page.waitFor(`return !!${SHADOW}.querySelector('.target');`), 'phone: the last release restores clicks');
     const entered = await page.eval(`Companions.pause(); __field.focus(); Companions.resume();
-      return !Companions.getOptions().alive && !__test.watched.size && ${SHADOW}.querySelector('.stage').hidden;`);
+      return !Companions.getOptions().alive && ${CORNERS} && ${SHADOW}.querySelector('.stage').hidden;`);
     check(entered, 'phone: resume notices a field entered inside a shadow tree during the page pause');
     await page.eval('__text.focus();');
-    check(await page.eval('return !Companions.getOptions().alive && !__test.watched.size;'), 'phone: switching fields keeps discovery suspended');
+    check(await page.eval(`return !Companions.getOptions().alive && ${CORNERS};`), 'phone: switching fields keeps discovery suspended');
     await page.eval('__link.focus();');
     check(await page.waitFor(`return Companions.getOptions().alive && !!${SHADOW}.querySelector('.target');`),
       'phone: leaving two fields within one shadow root wakes the page without a document focus event');
@@ -2158,20 +2340,31 @@ try {
     await page.close();
   }
 
+  // (With one seat, free of text and only wide enough for one of the two: whoever isn't on it is out of sight. So this isn't a page
+  // on which nobody would ever be.)
   for (const reducedMotion of [false, true]) {
-    const page = await openPage('/web/test/bundle.html?manual', { reducedMotion, startOptions: { companions: ['clawd'] },
+    const page = await openPage('/web/test/bundle.html?manual', { reducedMotion, startOptions: { companions: ['clawd', 'chrome'] },
       parsed: `const rows = Array.from({ length: 10000 }, () => {
         const row = document.createElement('div');
         row.style.whiteSpace = 'nowrap'; row.style.overflow = 'hidden';
         row.textContent = 'Full width text '.repeat(30);
         return row;
       });
+      const seat = Object.assign(document.createElement('div'), { id: 'seat' });
+      seat.setAttribute('data-companions-surface', '');
+      Object.assign(seat.style, { width: '90px', height: '30px', margin: '140px 0 0 300px', background: '#ddd' });
+      rows[8004].replaceChildren(seat);
       document.body.replaceChildren(...rows);
       rows[8000].scrollIntoView({ block: 'center' });` });
     const started = await page.waitFor('return window.__started && scrollY > 10000;');
+    const seated = `const seat = document.getElementById('seat').getBoundingClientRect(), all = Companions.regions(), [r] = all;
+      const on = !!r && r.x + r.width / 2 > seat.left && r.x + r.width / 2 < seat.right && Math.abs(r.y + r.height - 4 - seat.top) < 16;`;
+    const one = started && await page.waitFor(`${seated} return all.length === 1 && on;`, 10000);
     await sleep(2500);
-    check(started && await page.eval('return Companions.regions().length === 0 && Companions.getOptions().companions.length === 1;'),
-      `row 8000: no companion settles over full-width text in ${reducedMotion ? 'Still' : 'Moving'}`);
+    const still = one && await page.waitFor(`${seated} return all.length === 1 && on;`, 1500);      // (a hop is over by then)
+    const rest = await page.eval('return { seen: Companions.regions(), chosen: Companions.getOptions().companions.length };');
+    check(still && rest.chosen === 2,
+      `row 8000: one is on the only seat, and nobody settles over full-width text in ${reducedMotion ? 'Still' : 'Moving'}`, JSON.stringify(rest));
     await page.close();
   }
 

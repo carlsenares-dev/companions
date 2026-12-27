@@ -35,12 +35,14 @@ const OPENER = 30;                                  // the opener's portrait, in
 
 const el = (tag, className) => Object.assign(document.createElement(tag), className ? { className } : {});
 
-export function createOverlay({ nonce, mount, button = true, nameOf = id => id, activate, onOpen = () => {} } = {}) {
+export function createOverlay({ nonce, mount, body, button = true, nameOf = id => id, activate, onOpen = () => {}, warn = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
   // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them).
   for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'], ['overflow', 'clip']]) {
     host.style.setProperty(name, value, 'important');
   }
+  // (Only this can be changed, by a script or an animation of the page: see `placed`. What a page's own rules say about everything in its body still doesn't count.)
+  host.style.setProperty('translate', 'none');
   const root = host.attachShadow({ mode: 'open' });
   const removeStyles = addStyles(root, CSS, { nonce });
   const canvas = el('canvas', 'stage');
@@ -62,7 +64,17 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
     opener.addEventListener('click', () => onOpen(opener));
     root.append(opener);
   }
-  mount.append(host);
+  // On the page: at the end of its body, also of another one that a router has put there since (Turbo, htmx). One that it puts back
+  // for Back or Forward can hold a copy of this element, which is empty and goes. The settings were open on the page before: they
+  // close (out of the page a dialog is no modal one any more). In a `mount` of the page's own nothing is put back.
+  function attach() {
+    if (mount || host.isConnected) return;
+    const to = body();
+    to?.querySelectorAll(host.localName).forEach(copy => copy.remove());
+    to?.append(host);
+    root.querySelector('dialog')?.close();
+  }
+  if (mount) mount.append(host); else attach();
 
   function label() {
     targets.lang = language();
@@ -86,6 +98,8 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
         target = el('button', 'target');
         target.type = 'button';
         target.addEventListener('click', e => { if (!e.detail) activate(id); });
+        // The focus is for the keyboard: after a press Space scrolls the page as before.
+        target.addEventListener('focus', () => { if (!target.matches(':focus-visible')) target.blur(); });
         target.setAttribute('aria-label', nameOf(id));
         targets.append(target);
         byId.set(id, target);
@@ -99,33 +113,40 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
 
   // The page and all hit tests use client pixels. A containing block that moves or scales the
   // layer, or an invisible ancestor, makes those clicks unsafe.
-  let aligned = false, hidden = false, next = 0, corner;
+  let aligned = false, hidden = false, next = 0, since;           // since: when it was last seen to be off its place
   const show = () => {
     const off = hidden || !aligned;
     if (canvas.hidden !== off) canvas.hidden = targets.hidden = off;
   };
   function layout(view, inset, freeCorner, now, floor) {
     const r = inset.probe.getBoundingClientRect();
-    aligned = Math.abs(r.x) < 1 && Math.abs(r.y) < 1 && Math.abs(r.width - inset.left - inset.right - 32) < 0.05 && Math.abs(r.height - inset.bottom - 32) < 0.05
-      && host.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+    // Where a `translate` of its own puts it is its place, too: our own page moves the whole layer along with its windows. (Nothing a page can count on.)
+    const isAt = (x, y) => Math.abs(r.x - x) < 1 && Math.abs(r.y - y) < 1, isMoved = () => { const [x, y = '0'] = getComputedStyle(host).translate.split(' '); return isAt(parseFloat(x), parseFloat(y)); };
+    const placed = Math.abs(r.width - inset.left - inset.right - 32) < 0.05 && Math.abs(r.height - inset.bottom - 32) < 0.05 && (isAt(0, 0) || isMoved());
+    // (Not at once: a page may only slide in. One that isn't shown has no size, and a page's script may move this very layer.)
+    if (placed || !r.width) since = null;
+    else if (now - (since ??= now) > 2000 && getComputedStyle(host).translate === 'none') warn('something around them moves or scales their layer (a transform, filter or zoom of the body, say), so they stay hidden. Start them with a `mount` outside of it.');
+    aligned = placed && host.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
     show();
     if (!opener) return;
+    // Both ends of the floor are kept free for the button, wherever it is just now and also while there is none: a floor that
+    // got another start would disturb everybody on it (watchFloor in runtime/index.js).
+    if (floor) {
+      const end = Math.min(56, (floor.x2 - floor.x1) / 4);
+      floor.x1 += end; floor.x2 -= end;
+    }
     if (!aligned || opener.disabled) { opener.hidden = true; next = 0; return; }
     if (!floor || now >= next) {
       next = now + 200;
       const left = view.l + inset.left + 12, right = view.r - inset.right - 48, bottom = view.b - inset.bottom - 48;
-      corner = right >= left && bottom >= view.t + 12 && freeCorner([[left, bottom], [right, bottom], [left, view.t + 12], [right, view.t + 12]]);
+      const corner = right >= left && bottom >= view.t + 12 && freeCorner([[left, bottom], [right, bottom], [left, view.t + 12], [right, view.t + 12]]);
       opener.hidden = !corner;
       if (corner) { opener.style.left = corner[0] + 'px'; opener.style.top = corner[1] + 'px'; }
-    }
-    if (floor && corner && corner[1] > view.t + 12) {
-      if (corner[0] < view.width / 2) floor.x1 = Math.max(floor.x1, corner[0] + 44);
-      else floor.x2 = Math.min(floor.x2, corner[0] - 8);
     }
   }
 
   return {
-    host, root, canvas, targets, opener, portrait, setRegions, layout, label,
+    host, root, canvas, targets, opener, portrait, attach, setRegions, layout, label,
     setHidden(on) { hidden = on; show(); },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };

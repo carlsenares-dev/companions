@@ -278,7 +278,7 @@ async function differences(E, S, before, stays) {
         // (One that wore a swap of letters before wears it on purpose, like the colors of the last edge it hit.)
         if (k2 === 'pose.swap' && typeof was.raw.swap === 'function' && was.raw.swap === is.raw.swap) continue;
         if (k2 === 'look' && stays(me.look?.coat)) continue;
-        if (!same && /^(pose\.(sit|legs|arm|glasses)|shape|view|rot)/.test(k2)) continue;
+        if (!same && /^(pose\.(sit|legs|arm|glasses|eyes)|shape|view|rot)/.test(k2)) continue;
         const what = `${k2}: ${was[k2] ?? 0} -> ${is[k2] ?? 0}`;
         if (!KEPT[id]?.test(what)) now.add(k2 === 'look' ? `${id}: another look (${was.look?.key} -> ${is.look?.key}${me.look?.coat ? ', a coat' : ''})` : k2 === 'design' ? `${id}: another design` : `${id}.${what}`);
       }
