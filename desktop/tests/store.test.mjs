@@ -20,35 +20,6 @@ test('the size is 3 until one is chosen, and a saved size stays', () => {
   assert.equal(store({ [KEYS.size]: 'big' }).s.saved().size, 3, 'a broken one falls back');
 });
 
-test('somebody who had paused everyone: with a menu that has no button for that they are alive, and what was saved stays', async () => {
-  const PAUSED = { [KEYS.alive]: 'false' };
-  // A page as it is with this menu: its runtime with what it can be told, which hears everything that is changed.
-  function page(values, more) {
-    const sent = [], told = [], hears = [], s = createStore({ values, send: async (key, value) => { sent.push([key, value]); }, ...more });
-    let now = s.saved();
-    const runtime = { getOptions: () => now, getCompanions: () => [], on: (type, hear) => { hears.push(hear); return () => {}; },
-      setOptions(next) { told.push(next); now = { ...now, ...next }; for (const hear of hears) hear({ type: 'options' }); } };
-    s.bind(runtime);
-    return { s, sent, told, runtime };
-  }
-  const now = page(PAUSED, {});
-  assert.equal(now.s.saved().alive, true);
-  now.s.apply(KEYS.alive, 'true'); now.s.apply(KEYS.alive, 'false');           // (from another page: nothing to hear)
-  now.runtime.setOptions({ alive: false }); now.runtime.setOptions({ alive: true });
-  now.runtime.setOptions({ size: 5 });
-  await settle();
-  assert.deepEqual([now.told, now.sent, now.s.get(KEYS.alive)], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
-  // The menu with the button: what was saved counts again, and what is chosen is saved.
-  const before = page(PAUSED, { hasPause: true });
-  assert.equal(before.s.saved().alive, false);
-  before.runtime.setOptions({ alive: true });
-  before.s.apply(KEYS.alive, 'false');
-  await settle();
-  assert.deepEqual([before.told, before.sent], [[{ alive: true }, { alive: false }], [[KEYS.alive, 'true']]]);
-  // The test switch counts with both.
-  for (const hasPause of [true, false]) assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true, hasPause }).saved().alive, false);
-});
-
 test('until switched, a click opens the settings only for the companions of the first start', () => {
   const { s } = store();
   assert.equal(s.opensSettings('clawd'), true);

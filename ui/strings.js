@@ -82,9 +82,11 @@ export const STRINGS = {
   hat: 'Hat',
   clothes: 'Clothes',
   blocks: 'Blocks',   // (what a player skin builds with; its choices: block.<key>, content.js)
+  nothing: 'Nothing',
   parachute: 'Parachute',
   chuteMatch: 'Matches its skin',
   chutePattern: 'Pattern',
+  loadingMoves: 'Loading…',
 
   // when it's off the screen though it was put there, under its switch
   stopped: 'It stopped, because something in it didn’t work.',
@@ -166,7 +168,7 @@ export const STRINGS = {
   'made.armsSlim': 'Slim',
   'made.eyes': 'Eyes look wrong?',
   'made.eyesUnsure': 'It’s not clear where its eyes are. If the frames are wrong, click one of its eyes.',
-  'made.eyesHint': 'Click one of its eyes, or drag across it. Then it can blink and look around.',
+  'made.eyesHint': 'Click one of its eyes, or drag across it. With them it blinks and looks around.',
   'made.eyesKeys': 'Arrow keys move the frame, with Shift they change its size.',
   'made.eyesFace': 'Its face, with a frame around each eye',
   'made.eyesNone': 'Its face, without eyes',
@@ -210,8 +212,6 @@ export const STRINGS = {
   'made.no.half': 'It couldn’t be changed, and its old look couldn’t be saved again. Use another skin file.',
   'made.no.newer': 'It was made with a newer version of this app. Update the app to change it.',
   'made.no.gone': 'It’s not there any more.',
-  'made.no.companion': 'Its companion isn’t here.',
-  'made.no.editor': 'There’s no editor for it here.',
   'made.no.changed': 'It was changed somewhere else at the same moment. Try again.',
   'made.no.not-deleted': 'It couldn’t be deleted. Try again.',
   'made.no.not-restored': 'It couldn’t be brought back. Try again.',
@@ -257,7 +257,6 @@ export const STRINGS = {
   'made.draft.backBeside': 'Its unfinished changes are back as one of their own, because others have their place by now.',   // of a companion that is back
   'made.draft.backBesideAll': 'Its unfinished changes are back as ones of their own ({names}), because others have their place by now.',   // the same of several
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
-  'made.draft.more': 'Some unfinished changes may still be in Recently deleted.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
   'made.draft.only.skin': { one: '{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
@@ -409,8 +408,7 @@ export const STRINGS = {
   placeTaskbar: 'The taskbar’s search box',
   placeDock: 'The Dock’s icons',
   placeApps: 'Inside apps',
-  placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
-  placeByHandIs: 'Also where they cover something',
+  placeByHand: 'Also where they cover something',
   placeByHandOn: 'You can put them on any clear line, also where they cover what is behind them: click to switch it off',
   placeByHandOff: 'Click so that you can put them on any clear line, also where they cover what is behind them',
   placeOn: 'Companions go there: click to switch it off',
@@ -422,13 +420,13 @@ export const STRINGS = {
   appOn: 'Companions go inside {name}: click to keep them out',
   appOff: 'Click to let companions into {name}',
   itsPages: 'Its pages',
-  costPage: 'Makes that app use more memory and power until it’s restarted: a little, or a lot if its page is huge.',
-  costBrowser: 'Makes the browser use more memory and power until it’s restarted: a little, or a lot with many huge pages open.',
+  costPage: 'Reading its page makes it use more memory and processor time until you restart it: a little, or a lot if the page is huge.',
+  costBrowser: 'Reading its pages makes it use more memory and processor time until you restart it: a little, or a lot with many huge pages open.',
   sharpTitle: 'Sharpness',
   extraSharp: 'Extra sharp',
   extraSharpOn: 'Companions are drawn in all of your screen’s pixels: click to switch it off',
   extraSharpOff: 'Click so that companions are drawn in all of your screen’s pixels',
-  extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
+  extraSharpCosts: 'Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.',
   systemTitle: 'Starting and full screen',
   startWindows: 'Start with Windows',
   startMac: 'Open at login',
@@ -444,8 +442,6 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
   pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',
-  bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
-  bigAttacksOverAbout: 'For a few seconds, in a fight',
   overFullScreen: 'Show over full-screen apps',
   overFullScreenOn: 'Companions stay on screen when an app is full screen: click to hide them then',
   overFullScreenOff: 'Click so that companions stay on screen when an app is full screen',
@@ -485,6 +481,7 @@ export const STRINGS = {
   'weather.ballsAbout': 'Press into deep snow and drag to roll a snowball, or take the one a companion holds out beside your pointer. Throw it, or set it on another one: two make a snowman.',
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
+  licensesShow: 'Show',
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
   'access.on': 'On',

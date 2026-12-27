@@ -94,8 +94,6 @@ const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
 
 function picker(ctx, me) {
   const { design } = me, look = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), { names } = choicesOf(design);
-  // A changed design can have another color at the same place in the list.
-  if (state.groups !== groups || !groups[state.at]) Object.assign(state, { groups, at: -1 });
   const takesOf = ({ letters }, { keep } = look) => { const stay = letters.filter(letter => keep.has(letter)).length; return !stay ? 'all' : stay < letters.length ? 'some' : 'none'; };
   // (Some take the color in part, as their design says: a click makes all of it take it.)
   // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew.

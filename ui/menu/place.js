@@ -15,11 +15,10 @@ const START = { page: 'everyone', id: null, tab: 'looks', step: null, kind: 'all
 const WHERE = Object.keys(START);
 
 export function createPlace() {
-  const folds = new Set(), here = new Map();
+  const folds = new Set();
   let way = [], kept = new Map(), listed = [], isLeft = false;
 
   function leave() {
-    place.end();
     Object.assign(place, { pop: null, trying: null });
     kept = new Map();
     isLeft = true;
@@ -71,12 +70,6 @@ export function createPlace() {
       if (!kept.has(key)) kept.set(key, make());
       return kept.get(key);
     },
-    // Only for this visit: what must end when the page goes, even if Back can bring it again.
-    here(key, make) {
-      if (!here.has(key)) here.set(key, make());
-      return here.get(key);
-    },
-    end() { for (const one of here.values()) one.end(); here.clear(); },
     // The same for the side bar: these ids are on the screen, in their order. One that was switched off, or that has its Undo there
     // (`gone`), keeps its place until the page is left; one that is being deleted (isGoing) until it's one of `gone`. The others come at the
     // end. (So there can be some in it who aren't here any more.)

@@ -10,13 +10,10 @@ import { file, menuOn, words } from './lib/menu-on.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { tabs } from './lib/two-pages.mjs';
-import { design } from './live-runtime.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 import { MAX_FILE, readDraft, withId, writeDraft, writeMade } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { createDrafts } from '../maker/drafts.js';
-import { createAnimations } from '../maker/own-animations.js';
-import { createSkins } from '../maker/own-skins.js';
 import { encodePng } from '../maker/skin/index.js';
 
 const saved = path => readFileSync(new URL(path, import.meta.url), 'utf8').trim();
@@ -173,7 +170,7 @@ test('the question says what is there and what the file has, with the buttons th
   assert.deepEqual(m.rows().map(({ says, buttons }) => [says, buttons]), [
     [nova, [keep, replace, cancel]],
     [`${nova} ${words('made.take.askName', { name: 'Kim' })}`, [keep, replace, cancel]],
-    [words('made.take.askOther', { was: 'Nova', name: 'Sunset' }), [keep, cancel]],
+    [words('made.take.askOther', { was: 'Nova', name: 'Sunset' }), [keep, replace, cancel]],
     [words('made.take.askBoth', { was: 'Ada' }), [keep, cancel]],
     [words('made.take.askNewer'), [keep, cancel]],
     // A skin or an animation can't be deleted from here yet: no word about that.
@@ -289,34 +286,13 @@ test('the new one is set like the old one, as far as it has that, and on screen 
     await m.menu.finish();
     assert.deepEqual([runtime.getCompanion(A).skin, m.isOn(A)], [skinOf, wasOn], 'and the old one is as it was');
   }
-  // What was chosen can't be read, so it can't be copied.
+  // What was chosen can't be read: that keeps nobody from replacing it.
   const m = await open(t), errors = [];
   m.page.runtime.getCompanion = () => { throw new Error('no settings'); };
   const { error } = console;
   console.error = one => errors.push(one.message);
   try { await replace(m); } finally { console.error = error; }
-  assert.deepEqual([m.text(A), m.rows()[0].says, errors], [companion(A), copyFailed, ['no settings']]);
-});
-
-const copyFailed = `${words('made.take.notReplaced', { name: 'Nova' })} ${words('made.no.write-failed')}`;
-test('Replace waits for the copied settings and leaves both files when only that write fails', async t => {
-  const m = await open(t), { runtime } = m.page, write = Promise.withResolvers();
-  await m.take(file('nova.json', companion(A)));
-  await m.take(file('two.json', companion(A, 'Nova', 'Two.')));
-  runtime.setCompanion(A, { size: 2, skin: 'gold' });
-  let asked;
-  runtime.isSaved = id => { asked = id; return write.promise; };
-  const done = m.press(m.rows()[0], 'Replace Nova');
-  await tick();
-  const [now] = besides(m);
-  assert.ok(now);
-  assert.equal(asked, now);
-  assert.equal(runtime.getCompanion(now).skin, 'gold');
-  assert.equal(m.text(A), companion(A));
-  write.resolve(false);
-  await done;
-  assert.deepEqual([m.text(A), m.text(now), m.menu.deletedRows()], [companion(A), companion(now, 'Nova', 'Two.'), []]);
-  assert.deepEqual([m.rows()[0].says, m.said()], [copyFailed, copyFailed]);
+  assert.deepEqual([m.text(A), m.rows()[0].says, errors], [null, replaced('Nova', inBin), ['no settings']]);
 });
 
 test('the file could not come in: nothing is deleted, and the row says why', async t => {
@@ -348,95 +324,31 @@ test('the old one could not be deleted: both are here, and the row says that and
   host.remove = remove;
 });
 
-test('Replace asks again about a newer companion or draft, keeping the incoming file just once', async t => {
-  for (const what of ['change', 'draft', 'remove']) {
+test('somebody else changed or deleted the old one since the question: what is there now goes, and nothing is lost', async t => {
+  for (const what of ['change', 'remove']) {
     const world = tabs(), m = await open(t, world), other = await world.open();
     await m.take(file('nova.json', companion(A)));
     await m.take(file('two.json', companion(A, 'Nova', 'Two.')));
-    await world.heard();
-    const draft = writeDraft({ source: DRAWN.source, name: 'Star' });
-    if (what === 'change') await other.made.change(A, { name: 'Ada' });
-    if (what === 'draft') await other.host.drafts.save(A, draft, 0);
-    if (what === 'remove') await other.made.remove(A);
-    await world.heard();
+    if (what === 'change') await other.made.change(A, { name: 'Ada' }); else await other.made.remove(A);
     await m.press(m.rows()[0], 'Replace Nova');
     await tick();
     const [now] = besides(m);
-    assert.deepEqual([m.text(now), m.isOn(now)], [companion(now, 'Nova', 'Two.'), true], what);
-    if (what !== 'remove') {
-      const name = what === 'change' ? 'Ada' : 'Nova';
-      assert.deepEqual([m.page.nameOf(A), m.menu.deletedRows()], [name, []]);
-      if (what === 'draft') assert.equal((await m.page.host.drafts.list()).files[0].text, draft);
-      await m.press(m.rows()[0], 'Replace ' + name);
-      assert.deepEqual(world.ids(), [now]);
+    assert.deepEqual([m.text(A), m.text(now), m.isOn(now)], [null, companion(now, 'Nova', 'Two.'), true], what);
+    if (what === 'change') {
+      m.menu.deletedRows()[0].button.click();
+      await m.menu.finish();
+      assert.equal(m.page.nameOf(A), 'Ada', 'as it was by then');
     } else assert.deepEqual([m.rows(), m.shown.at(-1), m.said()], [[], now, words('made.added', { name: 'Nova' })], 'just a new one');
   }
 });
 
-test('a second Replace copies the latest settings and waits for them before deleting', async t => {
-  for (const saved of [true, false]) {
-    const m = await open(t), { runtime, host } = m.page, write = Promise.withResolvers();
-    await m.take(file('nova.json', companion(A)));
-    await m.take(file('two.json', companion(A, 'Nova', 'Two.')));
-    runtime.setCompanion(A, { size: 2, skin: 'gold' });
-    await host.drafts.save(A, writeDraft({ source: DRAWN.source, name: 'Star' }), 0);
-    await m.press(m.rows()[0], 'Replace Nova');
-    const [copy] = besides(m);
-    assert.equal(runtime.getCompanion(copy).skin, 'gold');
-    runtime.setCompanion(A, { size: 4, skin: B, does: { wave: false } });
-    let asked;
-    runtime.isSaved = id => { asked = id; return write.promise; };
-    const done = m.press(m.rows()[0], 'Replace Nova');
-    await tick();
-    assert.deepEqual([asked, m.text(A)], [copy, companion(A)]);
-    const { size, skin, does } = runtime.getCompanion(copy);
-    assert.deepEqual([size, skin, does], [4, 'original', { wave: false }]);
-    write.resolve(saved);
-    await done;
-    assert.deepEqual([besides(m), m.text(A)], [[copy], saved ? null : companion(A)]);
-    if (!saved) assert.equal(m.rows()[0].says, copyFailed);
-  }
-});
-
-test('a later draft arriving at deletion is never taken on a second try', async t => {
-  const m = await open(t), other = await m.world.open(), host = m.page.host.drafts, remove = host.remove;
-  await m.take(file('nova.json', companion(A)));
-  const first = await host.save(A, writeDraft({ source: DRAWN.source, name: 'Star' }), 0);
-  const newer = writeDraft({ source: DRAWN.source, name: 'Sun' });
-  host.remove = async (...args) => {
-    host.remove = remove;
-    await other.host.drafts.save(A, newer, first.rev);
-    return remove(...args);
-  };
-  await replace(m);
-  assert.equal((await host.list()).files[0]?.text, newer);
-  assert.equal(m.text(A), companion(A));
-  const [copy] = besides(m);
-  await m.press(m.rows()[0], words('made.take.keepBoth'));
-  assert.deepEqual(besides(m), [copy]);
-});
-
-test('Replace works for an incoming companion with something this version does not know', async t => {
-  const m = await open(t), text = more(companion(A, 'Kim'));
-  await replace(m, text);
-  const [now] = m.world.ids();
-  assert.deepEqual([m.world.ids().length, m.text(now), m.rows()[0].says], [1, withId(text, now), replaced('Nova', inBin)]);
-  assert.deepEqual(m.rows()[0].buttons, [words('made.openPage')]);
-});
-
-test('a skin or animation can only come beside the companion and its unfinished changes', async t => {
-  for (const text of [skin(A), animation(A)]) {
+test('Replace works for a file with something this version does not know, and for one of another kind', async t => {
+  for (const text of [more(companion(A, 'Kim')), skin(A), animation(A)]) {
     const m = await open(t);
-    await m.take(file('nova.json', companion(A)));
-    const draft = writeDraft({ source: DRAWN.source, name: 'Star' });
-    await m.page.host.drafts.save(A, draft, 0);
-    await m.take(file('other.json', text));
-    const [row] = m.rows();
-    assert.deepEqual(row.buttons, [words('made.take.keepBoth'), words('made.take.cancel')]);
-    await m.press(row, words('made.take.keepBoth'));
-    const now = m.world.ids().find(id => id !== A);
-    assert.deepEqual([m.text(A), m.isOn(A), m.text(now)], [companion(A), true, withId(text, now)]);
-    assert.equal((await m.page.host.drafts.list()).files[0].text, draft);
+    await replace(m, text);
+    const [now] = m.world.ids();
+    assert.deepEqual([m.world.ids().length, m.text(now), m.rows()[0].says], [1, withId(text, now), replaced('Nova', inBin)]);
+    assert.deepEqual(m.rows()[0].buttons, m.page.made.isMade(now) ? [words('made.openPage')] : [], 'a skin has no page');
   }
 });
 
@@ -497,84 +409,6 @@ function downloads(t) {
   t.after(() => Object.assign(URL, { createObjectURL, revokeObjectURL }));
   return { made, gone };
 }
-
-test('a file for an unknown companion stays in Yours once, to save or delete, even after opening anew', async t => {
-  const world = tabs(), first = await open(t, world), { made } = downloads(t);
-  const texts = [skin(B), animation(C)].map(text => more(text.replace(/"for":"[^"]+"/, '"for":"newcomer"')));
-  const both = texts.map(text => file('from.json', text));
-  await first.take(...both);
-  await first.take(...both);
-  const page = await world.open(), part = { canShow: row => !!page.runtime.inspect.all[row.for] };
-  const m = menuOn(t, page, null, part, part), rows = () => m.menu.theirs(null).rows;
-  assert.deepEqual(rows().map(row => [row.kind, row.name, row.says, row.noPage, Object.keys(row.does)]), [
-    ['skin', 'Sunset', words('made.no.companion'), true, ['save', 'remove']],
-    ['animation', 'Wave', words('made.no.companion'), true, ['save', 'remove']]]);
-  for (const [i, row] of rows().entries()) {
-    await row.does.save(() => {});
-    await row.does.remove(false);
-    assert.equal(world.text(row.id), null);
-    rows().find(one => one.id === row.id).gone.undo.does();
-    await m.menu.finish();
-    assert.equal(world.text(row.id), texts[i]);
-  }
-  assert.deepEqual(await Promise.all(made.map(blob => blob.text())), texts, 'even the fields this version does not know');
-  await page.runtime.addDesign({ ...design('bit'), id: 'newcomer' });
-  assert.deepEqual(rows(), [], 'the usual pages take over');
-});
-
-test('the app can save and bring back files for a missing companion through its own stores', async t => {
-  const app = keptApp(), page = await app.open(), saved = [];
-  t.after(page.drafts.stop);
-  const skins = createSkins(page), moves = createAnimations(page);
-  await Promise.all([skins.ready, moves.ready]);
-  const part = things => ({ canShow: row => things.canHave(row.for) });
-  const m = menuOn(t, page, null, part(skins), part(moves));
-  app.answers.save_as_file = ({ id }) => { saved.push(app.made.files.get(id)); return 'saved'; };
-  await m.take(file('sun.json', skin(B)), file('wave.json', animation(C)));
-  const rows = () => m.menu.theirs(null).rows;
-  for (const row of rows()) {
-    await row.does.save(() => {});
-    await row.does.remove(false);
-    assert.equal(app.made.files.has(row.id), false);
-    rows().find(one => one.id === row.id).gone.undo.does();
-    await m.menu.finish();
-    assert.equal(app.made.files.get(row.id), saved.at(-1));
-  }
-  assert.deepEqual(saved, [skin(B), animation(C)]);
-});
-
-test('without either editor, as on Try it, Make your own lists both files even for a known companion', async t => {
-  const world = tabs(), page = await world.open(), m = menuOn(t, page), { made } = downloads(t);
-  await page.runtime.addDesign(design('bit'));
-  const texts = [skin(B), animation(C)].map(text => text.replace(/"for":"[^"]+"/, '"for":"bit"'));
-  await m.take(...texts.map(text => file('from.json', text)));
-  m.menu.startOver();
-  const yours = () => m.menu.page(null).find(node => node.attributes['aria-label'] === words('looks.yours'));
-  for (const [i, id] of [B, C].entries()) {
-    assert.ok(yours().textContent.includes(words('made.no.editor')));
-    control(yours(), `yours:${id}`).click();
-    await tick();
-    assert.equal(await made[i].text(), texts[i]);
-    control(yours(), `yours:${id}:delete`).click();
-    await m.menu.finish();
-    assert.equal(world.text(id), null);
-    await m.load();
-    await m.press(m.deleted()[0], words('made.bin.back'));
-    assert.equal(world.text(id), texts[i]);
-    assert.ok(control(yours(), `yours:${id}`));
-  }
-  assert.deepEqual(m.shown, ['make']);
-});
-
-test('an old row without a page cannot save or delete a later version', async t => {
-  const m = await open(t), { made } = downloads(t);
-  await m.take(file('sun.json', skin(B)));
-  const [row] = m.menu.theirs(null).rows;
-  await m.page.host.save(B, skin(B, 'Sea'), m.page.files.rev(B));
-  await row.does.save(() => {});
-  await row.does.remove(false);
-  assert.deepEqual([made.length, m.text(B), m.told], [0, skin(B, 'Sea'), Array(2).fill(`Sunset: ${words('made.no.changed')}`)]);
-});
 
 test('in a browser it is a download of exactly what is kept, under its name, and its address is let go', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
