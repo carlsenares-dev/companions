@@ -5,17 +5,16 @@
 // you. And without looking away she pushes it slowly, slowly, to the edge of the screen, and over it. (knockoff.js is the same with a vase.)
 // She licks her paw. A little later somebody looks up over the edge, and climbs out, dizzy.
 //
-// ultra(g, targets, strike): targets are the companions it's for; strike(target) is called as the flat paw comes down on them. Several are batted
-// one into the other and back into one heap, and all of them go over the edge in one go.
+// ultra(g, targets, strike): several targets are batted one into the other and back into one heap, then go over the edge in one go.
 //
 // The paw is in pawparts.js. Whoever it plays with is off its feet for real (holding), and never anything but itself, so it can be picked up at any
-// moment. Struck, it sits there dazed, as in any duel (fights.js), and wherever the paw pushes it. One who only watched would pop as strike() is
-// called and be gone: for that one it is called once it is over the edge and out of sight. It comes back by itself.
+// moment. In a friendly duel the slam strikes the opponent, who sits there dazed wherever the paw pushes it. An opponent in an
+// unfriendly duel or someone who only watched would pop, so the blow waits until they are over the edge and out of sight.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, lerp, clamp, rand, pick, Cancelled, easeOut, easeInOut } from '../core.js';
+import { env, tick, wait, animate, isCurrent, lerp, clamp, rand, pick, Cancelled, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
-import { baseOf, fallDown } from '../travel.js';
+import { fallDown } from '../travel.js';
 import { FLOOR, floorY } from '../world.js';
 import { duelOn } from '../duel.js';
 import { props } from '../stage.js';
@@ -38,10 +37,10 @@ const part = (now, from, ms) => clamp((now - from) / ms, 0, 1);
 // Whether it is still the paw's to throw about: not once it does something else, is in somebody's hand, or has gone.
 const there = foe => !foe.held && foe.alpha >= 0.5 && cast.includes(foe);
 const asBefore = { eyes: 'center', armL: 'side', armR: 'side', legs: 'stand' };
-function toyOf(foe, me) {
+function toyOf(foe, me, D) {
   const toy = { foe, high: heightOf(foe), half: foe.shape.bw * foe.s / 2, x: foe.x, y: foe.y - (foe.jump || 0), rot: 0, taken: false, gone: !there(foe), gen: foe.gen, struck: false, due: null, flight: null, held: null, flat: 0,
     // One of a duel's two: whatever cuts it short, the duel sees to it (fights.js, ending). And so high it is, with all it has on.
-    fights: !!duelOn()?.fighters.includes(foe), tall: Math.max(heightOf(foe), foe.bbox ? foe.y - (foe.jump || 0) - foe.bbox.t : 0) + 2 * foe.s,
+    fights: !!D?.fighters.includes(foe), get tall() { return Math.max(toy.high, -(foe.rig?.hatTop ?? 0) * foe.s) + 2 * foe.s; },
     // Whether it is still in the game: once it has begun something else it isn't, and never is again.
     get plays() { return !toy.gone && foe.gen === toy.gen && there(foe); },
     // And whether the paw has hold of it.
@@ -62,8 +61,8 @@ function leaves(toy) { toy.gone = true; if (toy.sink && toy.foe.sink === toy.sin
 // Where each of them is by now: right before everybody is drawn, so that it is where the paw is.
 function moves(toy, me, now) {
   const { foe, flight } = toy;
-  if (!toy.plays) leaves(toy);
-  if (!toy.taken && !(flight && now >= flight.at)) { if (!toy.gone) Object.assign(toy, { x: foe.x, y: foe.y - (foe.jump || 0) }); return; }
+  if (!toy.plays) { leaves(toy); return; }
+  if (!toy.taken && !(flight && now >= flight.at)) { Object.assign(toy, { x: foe.x, y: foe.y - (foe.jump || 0) }); return; }
   if (flight && now >= flight.at) {
     flight.from ??= { x: toy.x, y: toy.y };
     toy.take();
@@ -81,6 +80,7 @@ function moves(toy, me, now) {
   if (toy.struck) {
     if (toy.due && deep > 2 * toy.tall) { popsUnseen(toy); return; }
     if (toy.flat > 0.05) { foe.shape = { ...flatOf(foe) }; foe.nextMorph = now + 60; }
+    if (toy.due) Object.assign(foe.pose, asBefore);          // (awe can still raise its arms between frames)
     if (toy.looks) Object.assign(foe.pose, { eyes: toy.looks, ...(foe.pose.armL !== 'none' && { armL: toy.arms, armR: toy.arms }) });
     return;
   }
@@ -91,25 +91,30 @@ const puffs = (x, y, s, n) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'squ
 
 // Flat as a pancake.
 function flatOf({ shapes, design }) { const n = shapes.normal; return design.shapes ? shapes.squash : { bw: n.bw + 3, bh: Math.max(3, Math.round(n.bh * 0.5)), leg: Math.min(1, n.leg) }; }
-// Down it goes. (Two in a duel: it stays there until that is over. One who watched pops, and is gone: that waits until nobody sees it.)
-function struckDown(toy, me, strike) {
-  const { foe } = toy, D = duelOn();
-  if (toy.struck) return;
-  if (toy.own) {
+// Down it goes. Those who pop stay in the paw's hold until they go out of sight.
+function struckDown(toy, D, strike) {
+  const { foe } = toy;
+  Object.assign(foe, { rot: 0, rotAround: 'feet', jump: 0, tint: null, y: toy.y });
+  Object.assign(foe.pose, asBefore);
+  if (D && (!D.friendly || !toy.fights)) {
+    toy.due = strike;                                       // (without an anchor, awe cannot step)
+    toy.looks = 'closed';
+  } else {
     const q = FLOOR.geom();
-    Object.assign(foe, { rot: 0, rotAround: 'feet', jump: 0, tint: null, moving: false, dest: null, anchor: { ledge: FLOOR, dx: clamp(toy.x, q.x1, q.x2) - q.x1, rest: 'stand' }, y: toy.y });
-    Object.assign(foe.pose, asBefore);
-    if (D && !toy.fights) toy.due = strike; else strike(foe);
-    if (!(D?.friendly && toy.fights)) toy.looks = 'closed';
-  } else strike(foe);
+    Object.assign(foe, { moving: false, dest: null, anchor: { ledge: FLOOR, dx: clamp(toy.x, q.x1, q.x2) - q.x1, rest: 'stand' } });
+    strike(foe);
+    if (!D) toy.looks = 'closed';
+  }
   Object.assign(toy, { struck: true, arms: 'side' });
 }
 function popsUnseen(toy) {
   const { foe, due } = toy;
+  const y = foe.y;
+  toy.due = null;
   foe.y = env.H + 60 * env.S;                                // (what bursts there does so far below the screen)
-  due(foe);
+  if (!due(foe)) { foe.y = y; return; }
   Object.assign(foe, { alpha: 0, tint: null, sink: 0, rot: 0, rotAround: 'feet' });
-  Object.assign(toy, { due: null, gone: true });
+  toy.gone = true;
 }
 // Back on its feet, as itself: at x on the ground.
 function itself(toy, x) {
@@ -121,9 +126,13 @@ function itself(toy, x) {
   toy.gone = true;
 }
 // Cut short: whoever is up in the air falls from there (a duel's two do by themselves: fights.js, ending). One that was struck is on its feet again.
-function letGo(toys) {
+function letGo(toys, D) {
   for (const toy of toys) {
     const { foe } = toy;
+    if (D && !toy.fights) {
+      if (toy.own) Object.assign(foe.pose, asBefore);
+      continue;                                            // the duel restores unstruck watchers and lands them
+    }
     if (!toy.own) { leaves(toy); continue; }
     if (toy.struck) { itself(toy, clamp(toy.x, 10 * env.S, env.W - 10 * env.S)); continue; }
     if (!toy.has()) continue;
@@ -191,14 +200,15 @@ function courseOf(me, toys, u) {
 async function paws(g, targets, strike) {
   const me = g.me, s = me.s, p = me.pose, { S } = env, foes = targets.filter(Boolean);
   if (!foes.length) return;
-  const u = squareOf(), all = foes.map(foe => toyOf(foe, me));
+  const u = squareOf(), D = duelOn(), all = foes.map(foe => toyOf(foe, me, D));
   let toys = all;
   const face = () => Math.sign(toys[0].x - me.x) || me.face || 1;
   let paw = null;
   try {
     await begins(g, face());
     // (Whoever has begun something else by now isn't in the game.)
-    if (all.some(toy => toy.plays)) toys = all.filter(toy => toy.plays);
+    toys = all.filter(toy => toy.plays);
+    if (!toys.length) return;
     // She lifts one small paw.
     paw = greatPaw(me, u, clockNow());
     const stare = stareOf(me), course = courseOf(me, toys, u), { d, half, heap, row, inHeap } = course, ground = floorY();
@@ -222,7 +232,7 @@ async function paws(g, targets, strike) {
     const apart = Math.min(90, 420 / row.length);
     row.forEach((toy, i) => { if (i) toy.flies(toy.first, ground, { at: clockNow() + 95 + 160 + i * apart, turns: 1, up: 0.1 * env.H, ms: FLIGHT - 100 }); });
     poses(me, 'sit', face());
-    await move(150, up(first.x - d * 0.1 * env.W, Math.min(ground, first.y), d * 0.02), { ease: t => t, fn: t => { if (t >= 0.6 && !first.hit) { first.hit = true; hitStars(first.x, first.y - first.high / 2, s, u); } } });
+    await move(150, up(first.x - d * 0.1 * env.W, Math.min(ground, first.y), d * 0.02), { ease: t => t, fn: t => { if (t >= 0.6 && first.plays && !first.hit) { first.hit = true; hitStars(first.x, first.y - first.high / 2, s, u); } } });
     // It stops. It waits, up there on the other side.
     const lowest = d > 0 ? Math.min(...toys.map(toy => toy.first)) : Math.max(...toys.map(toy => toy.first)), aside = up(clamp(lowest - d * (half + 0.09 * env.W), 0.9 * half, env.W - 0.9 * half), ground - 0.4 * env.H, -d * 0.1);
     paw.hand = 'palm';
@@ -237,47 +247,65 @@ async function paws(g, targets, strike) {
     const lands = from + sweep + (lone ? 480 : 260);
     for (const toy of toys) { const k = clamp(d * (toy.first - lowest) / Math.max(1, reach), 0, 0.92), at = from + k * sweep; toy.flies(toy.last, ground, { at, ms: lands - at, turns: 1, up: (lone ? 0.2 : 0.13) * env.H }); }
     await move(70, up(lowest - d * (half + 9 * S), ground - 4 * u, d * 0.16));
-    hitStars(lowest, ground - toys[0].high / 2, s, u);
+    if (toys.some(toy => toy.plays)) hitStars(lowest, ground - toys[0].high / 2, s, u);
     poses(me, 'sit', face());
     await move(sweep, up(lone ? lowest + d * Math.min(0.12 * env.W, reach) : heap - d * (half + course.wide), ground - 3 * u, -d * 0.1), { ease: easeOut });
     // Pinned, with one claw.
-    const nearest = [...inHeap].sort((a, b) => Math.abs(a.last - heap) - Math.abs(b.last - heap)), pinned = nearest.find(toy => toy.own) ?? nearest[0], clawX = PAW.claw.c * u, clawY = -PAW.claw.z * u;
+    const nearest = [...inHeap].sort((a, b) => Math.abs(a.last - heap) - Math.abs(b.last - heap)), clawX = PAW.claw.c * u, clawY = -PAW.claw.z * u;
     paw.hand = 'claws';
     await move(Math.max(200, lands + HOP - 110 - clockNow()), up(heap - clawX, ground - 0.3 * env.H, 0));
-    paw.front = true;
-    poses(me, 'swat', face());
-    await move(110, up(pinned.last - clawX, ground - pinned.high - clawY + 1.5 * S, 0), { ease: t => t * t });
-    if (pinned.own) pulse(pinned.foe, 'squash');
-    puffs(pinned.last, ground, s, 8);
-    await wait(190, g);
-    // It lifts it up and has a look at it.
-    const hangs = now => { const { x, y } = paw.claw; return { x, y: y + pinned.high - 1.5 * S, rot: 0.16 * Math.sin(now / 95) }; };
-    pinned.flight = null; pinned.held = hangs;
-    for (const toy of toys) toy.looks = 'up';
-    p.eyes = 'up';
-    await move(380, up(heap - clawX - d * 0.02 * env.W, 0.4 * env.H, d * 0.03));
-    await animate(390, g, t => { paw.angle = d * 0.03 + 0.03 * Math.sin(t * Math.PI * 2); });
+    const pinned = nearest.find(toy => toy.own);
+    if (pinned) {
+      paw.front = true;
+      poses(me, 'swat', face());
+      await move(110, up(pinned.last - clawX, ground - pinned.high - clawY + 1.5 * S, 0), { ease: t => t * t });
+      if (pinned.own) {
+        pulse(pinned.foe, 'squash');
+        puffs(pinned.last, ground, s, 8);
+        await wait(190, g);
+      }
+      if (pinned.own) {
+        // It lifts it up and has a look at it.
+        pinned.flight = null;
+        pinned.held = now => { const { x, y } = paw.claw; return { x, y: y + pinned.high - 1.5 * S, rot: 0.16 * Math.sin(now / 95) }; };
+        for (const toy of toys) toy.looks = 'up';
+        p.eyes = 'up';
+        await move(380, up(heap - clawX - d * 0.02 * env.W, 0.4 * env.H, d * 0.03));
+        if (pinned.own) await animate(390, g, t => { paw.angle = d * 0.03 + 0.03 * Math.sin(t * Math.PI * 2); });
+      }
+      pinned.held = null;
+    }
     // Up it goes, and the paw after it.
-    pinned.held = null;
     paw.hand = 'palm';
-    pinned.flies(heap, 0.36 * env.H, { ms: 520, up: 0.17 * env.H, turns: 1, bounces: false });
+    if (!inHeap.some(toy => toy.own)) {
+      const dark = paw.dark;
+      await move(330, up(paw.x, -36 * u, 0), { ease: t => t * t, fn: t => { paw.dark = dark * (1 - t); } });
+      return;
+    }
+    if (pinned?.own) pinned.flies(heap, 0.36 * env.H, { ms: 520, up: 0.17 * env.H, turns: 1, bounces: false });
     await move(330, up(heap, 0.08 * env.H, -d * 0.04), { ease: easeOut, fn: t => { paw.dark = lerp(0.24, 0.3, t); } });
     await animate(170, g, () => { paw.x = heap + Math.sin(clockNow() / 16) * 0.4 * u; });
     // Flat.
     paw.hand = 'flat';
     poses(me, 'sit', face());
     p.eyes = 'center';
-    pinned.held = () => ({ x: heap, y: Math.min(ground, Math.max(pinned.y, paw.y + pinned.high)), rot: 0 });
-    pinned.flight = null;
+    if (pinned?.own) {
+      pinned.held = () => ({ x: heap, y: Math.min(ground, Math.max(pinned.y, paw.y + pinned.high)), rot: 0 });
+      pinned.flight = null;
+    }
     await move(100, up(heap, ground, 0), { ease: t => t * t, fn: t => { paw.size = lerp(1, BLOW, t); } });
-    pinned.held = null; pinned.y = ground;
+    if (pinned) { pinned.held = null; pinned.y = ground; }
     crashes(paw, heap, ground, u, me);
-    for (const toy of inHeap) { toy.take(); Object.assign(toy, { flat: 1, rot: 0, y: ground, looks: null }); struckDown(toy, me, strike); }
-    for (const toy of all) if (!toys.includes(toy)) strike(toy.foe);
+    for (const toy of inHeap) {
+      if (!toy.plays) continue;
+      toy.take();
+      Object.assign(toy, { flat: 1, rot: 0, y: ground, looks: null });
+      struckDown(toy, D, strike);
+    }
     await animate(330, g, t => { paw.light = 0.16 * Math.max(0, 1 - t * 2.4); paw.x = heap + Math.sin(t * 50) * 1.1 * u * (1 - t); });
     paw.light = 0;
     // The paw goes round behind them; and she turns her face to you.
-    const pile = inHeap.some(toy => toy.own) ? inHeap.filter(toy => toy.own) : inHeap, back = Math.min(...pile.map(toy => d * toy.x - toy.half)), behind = d * back - d * (half + 0.5 * S);
+    const pile = inHeap.filter(toy => toy.own), back = Math.min(d * heap, ...pile.map(toy => d * toy.x - toy.half)), behind = d * back - d * (half + 0.5 * S);
     const near = Math.max(s, Math.min(Math.round(NEAR * s), Math.floor((me.y - 2 * S) / 19), Math.floor(Math.min(me.x, env.W - me.x) / 7)));
     poses(me, 'swat', d);
     stare.on = true;
@@ -290,6 +318,7 @@ async function paws(g, targets, strike) {
     const pushed = now => {
       let least = paw.x + d * (half + 0.5 * S);
       for (const toy of order) {
+        if (!toy.own) continue;
         if (toy.over) { const t = (now - toy.over.at) / 1000; toy.x = toy.over.x + d * 26 * S * t; toy.y = ground + 0.5 * 420 * S * t * t; toy.rot = d * 5 * t; continue; }
         const x = least + d * toy.half;
         if (d * (x - toy.x) > 0) { toy.x = x; toy.rot = d * 0.05 * Math.sin(now / 60); }
@@ -331,11 +360,10 @@ async function paws(g, targets, strike) {
     await wait(80, g);
   } finally {
     if (paw) props.delete(paw);
-    letGo(all);
+    letGo(all, D);
     gathers(me, s);
+    if (isCurrent(g)) { onFeet(me, me.face); setShape(me, 'normal', 'front'); }
   }
-  onFeet(me, me.face);
-  setShape(me, 'normal', 'front');
   await wait(120, g);
 }
 // A bat: a few stars, large ones.

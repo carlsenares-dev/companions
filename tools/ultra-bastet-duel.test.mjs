@@ -14,6 +14,7 @@ async function fought({ foe = 'bit', roll = 0.5, evil = false, fans = [], at = [
   const world = await live(['bastet', foe, ...fans], { seed, size: 4, alive: evil, options: { gatherings: 'never' }, ...more });
   const { ultra } = greatpaw;
   try {
+    if (evil) for (const id of ['bastet', foe]) world.runtime.setCompanion(id, { activity: 'still' });
     world.place('bastet', 'floor', at[0]); world.place(foe, 'floor', at[1]);
     fans.forEach((id, i) => world.place(id, 'floor', 160 + 150 * i));
     await world.play(200);
@@ -67,9 +68,13 @@ test('against another god there is no such rule', async () => {
 });
 
 test('an evil opponent stays flat at the slam and is beaten only out of sight', async () => {
-  let flat = null;
+  let flat = null, watching = false;
   const saw = await fought({ foe: 'duck', roll: 0.5, evil: true, during(world, her, other, D, paw) {
-    if (!flat && paw?.hand === 'flat' && paw.light > 0) flat = [!!other.evil, other.alpha, other.pose.armL, other.pose.legs];
+    if (!paw || watching) return;
+    watching = true;
+    paw.ahead.push(() => {
+      if (!flat && paw.hand === 'flat' && paw.light > 0) flat = [!!other.evil, other.alpha, other.pose.armL, other.pose.legs];
+    });
   } });
   assert.equal(saw.D.friendly, false);
   assert.deepEqual([saw.D.result.winner.design.id, saw.D.result.ko, [...saw.out], [...saw.hidden]], ['bastet', true, ['duck'], []], 'the paw pushes the evil opponent over the edge before it pops');
@@ -94,21 +99,25 @@ test('a watcher comes back to its feet if the duel is cut on the frame it would 
     if (world.me(fan).alpha === 0) poppedAt ??= world.now;
   } });
   assert.ok(poppedAt, 'the uninterrupted watcher goes out of sight');
-  let cut = false;
-  const saw = await fought({ ...options, during(world, her) {
+  let cut = false, alphaOnCut = null;
+  const saw = await fought({ ...options, during(world, her, other, D, paw) {
     if (cut || world.now < poppedAt - 16) return;
     assert.equal(world.me(fan).alpha, 1);
+    assert.ok(paw, 'the paw is still on the screen');
+    paw.behind.push(() => { alphaOnCut ??= world.me(fan).alpha; });
     world.runtime.commands.run(her, async () => {});
     cut = true;
   } });
   assert.ok(cut, 'the duel was cut before the hiding frame');
   assert.equal(saw.D.ultra.struck.has(saw.D.ultra.targets[1]), false);
+  assert.ok(saw.strikes.some(({ id, took }) => id === fan && !took), 'the paw tried the blow before cancellation cleanup');
+  assert.equal(alphaOnCut, 1, 'a watcher that did not take the blow stays visible');
   assert.deepEqual(saw.after.at(-1), well([fan])[0], 'the rejected strike leaves the watcher standing and visible');
 });
 
 test('a watcher that begins another run and returns is skipped at the slam and at the end', async () => {
   const fan = 'terminal';
-  let began = 0, rejoined = false, changed = false;
+  let began = 0, rejoined = false, changed = false, watchedAtSlam = false;
   const saw = await fought({ roll: 0.3, fans: [fan], during(world, her, other, D) {
     if (!D.ultra) return;
     began ||= world.now;
@@ -123,8 +132,9 @@ test('a watcher that begins another run and returns is skipped at the slam and a
       });
     }
     if (rejoined && D.watchers.has(watcher)) assert.equal(watcher.alpha, 1);
+    if (rejoined && D.ultra.struck.has(other)) watchedAtSlam ||= D.watchers.has(watcher);
   } });
-  assert.ok(rejoined, 'the new watch run began');
+  assert.ok(watchedAtSlam, 'the new watch run was active at the slam');
   assert.equal(saw.D.ultra.struck.has(saw.D.ultra.targets[1]), false, 'the duel refused the stale target');
   assert.deepEqual(saw.strikes.filter(({ id }) => id === fan), [], 'the paw did not call strike on the stale target');
   assert.deepEqual(saw.after.at(-1), well([fan])[0]);

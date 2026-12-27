@@ -161,7 +161,7 @@ test('one that is picked up or goes meanwhile is left alone, and the others are 
       if (at >= when) { Object.assign(one, { held: true, gen: one.gen + 1, rot: 0 }); taken = [one.x, one.y, one.alpha]; }
     } });
     assert.ok(taken); assert.deepEqual(got.errors.map(String), []);
-    assert.equal(got.struck.length, 3);
+    assert.deepEqual(got.struck.map(({ foe }) => foe), [got.others[0], got.others[2]]);
     for (const i of [0, 2]) assert.deepEqual(got.stands[i], [true, 1, 0, 0, null, 'side', 'center', true], `${when}`);
   }
 });
