@@ -13,7 +13,7 @@ const attack = argument('attack'), onlyCut = argument('cut'), mutation = argumen
 const chosen = attacks.filter(id => !attack || attack === id);
 assert.ok(chosen.length, `no ultra for ${attack}`);
 const idOf = me => me.design.id;
-// As in gods-clash.test.mjs. Only short-lived marks get time to fade.
+// As in gods-finish.test.mjs. Only short-lived marks get time to fade.
 const marks = new Set(['cracks', 'shockwave', 'ripple', 'flash', 'splash', 'scorch']);
 function pointsOf(s, me) {
   const { width, height } = s.world.screen;
@@ -279,17 +279,22 @@ async function trial(id, cut, ms, span) {
     });
     if (ms) await world.play(ms);
     assert.ok(world.now === at + ms && D.ultra.on, 'replayed the cut inside the ultra');
+    const beforeCut = new Set(runtime.inspect.props), descentBeams = new Set();
     for (const me of cast) states.get(me).gen = me.gen;
     if (await cuts[cut](s) === false) return { skipped: true };
     const resumedAt = world.now;
     const latestEnd = span - ms + 2000;
-    let remaining = 8000, ultraEnd;
+    let remaining = 8000, ultraEnd, descentEnded;
     // Check exactly what was on screen, with the click regions from that
     // frame, before the next animation step runs in a microtask.
     s.observing = true;
     const stop = runtime.on('frame', () => {
       const elapsed = world.now - resumedAt;
       if (!D.ultra.on) ultraEnd ??= elapsed;
+      if (A.fall?.own) for (const prop of runtime.inspect.props) {
+        if (prop.owner === A && prop.kind === 'moonshaft' && !beforeCut.has(prop)) descentBeams.add(prop);
+      }
+      else if (descentBeams.size) descentEnded ??= elapsed;
       const end = ultraEnd ?? latestEnd;
       remaining = end + 8000;
       for (const me of cast) {
@@ -311,8 +316,10 @@ async function trial(id, cut, ms, span) {
         }
       }
       if (ultraEnd !== undefined && elapsed >= end + 3000) {
+        // Artemis's descent beam fades for 500 ms after she reaches the surface.
+        const descending = prop => descentBeams.has(prop) && elapsed - (descentEnded ?? elapsed) <= 600;
         const props = [...runtime.inspect.props].filter(prop => prop.owner === A &&
-          (marks.has(prop.kind) || elapsed >= end + 6000));
+          (marks.has(prop.kind) || elapsed >= end + 6000) && !descending(prop));
         const kinds = [...new Set(props.map(prop => prop.kind))].join(', ');
         if (props.length) record(id, 'props', 'attack left ' + kinds, elapsed);
       }
