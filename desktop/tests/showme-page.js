@@ -51,16 +51,15 @@ function seed(n) {
   Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-// One a person made, without a way to travel of its own: only those go by the general ones (engine/catalog.js).
-const MADE = 'my-robin0000001';
-const designsOf = async (ids = null) => {
-  const { clawd: { moves: { travel, ...moves }, ...clawd }, ...designs } = await loadDesigns(ids && [...new Set(['clawd', ...ids.filter(id => id !== MADE)])]);
-  return { ...designs, ...(!ids || ids.includes('clawd') ? { clawd: { ...clawd, moves: { travel, ...moves } } } : {}), ...(!ids || ids.includes(MADE) ? { [MADE]: { ...clawd, id: MADE, moves } } : {}) };
-};
-// The general ways to travel, each with one that goes by it: [{ way, id }].
+// The general ways to travel, each with a companion without own ways (engine/catalog.js), so this
+// follows the companions there are: [{ way, id }].
 export async function generalWays() {
-  const made = (await designsOf())[MADE];
-  return ACTIONS.filter(a => a.general && possible(made, a.id)).map(a => ({ way: a.id, id: MADE }));
+  const designs = await loadDesigns(), found = [];
+  for (const { id: way } of ACTIONS.filter(a => a.general)) {
+    const design = Object.values(designs).find(d => !ownTravel(d).length && possible(d, way)) ?? Object.values(designs).find(d => possible(d, way));
+    if (design) found.push({ way, id: design.id });
+  }
+  return found;
 }
 // Every companion's own ways: [{ way, id }], each once.
 export async function ownWays() {
@@ -95,7 +94,7 @@ export async function open(name, ids, { on = 'floor', at = 0.5, n = 1, options =
   };
   let current = world;
   const canvas = document.createElement('canvas');
-  const runtime = await createRuntime({ canvas, designs: await designsOf(ids), clock, languages: { preferred: () => ['en'] },
+  const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), clock, languages: { preferred: () => ['en'] },
     world: { snapshot: () => current }, storage: { get: k => saved.get(k), set: (k, v) => saved.set(k, v) },
     options: { companions: ids, alive: false, ...options } });
   for (const [id, s] of Object.entries(settings)) runtime.setCompanion(id, s);

@@ -51,11 +51,7 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
     Object.defineProperty(canvas, 'width', { get() { return size.get.call(this); }, set(n) { size.set.call(this, n); bare = true; setTimeout(() => { if (bare) empty++; }); } });
     runtime.on('drawn', () => { bare = false; const { flakes, heaps } = runtime.inspect.weatherCounts(); seen.push({ wide: canvas.width, x: me.x, y: me.y - me.jump, s: me.s, gen: me.gen, moving: me.moving, flakes, heaps, at: performance.now() }); });
   })()`);
-  // (A long way through the air: longer than any of its own.)
-  await fine.evaluate(`Promise.all(['travel', 'world'].map(name => import('/engine/' + name + '.js'))).then(([{ travelTo }, { discoverLedges }]) => {
-    const { runtime } = __companions, ledge = discoverLedges().find(l => l.id === 'win:1:top');
-    runtime.commands.run(runtime.inspect.all.bit, g => travelTo({ ledge, dx: 300, rest: 'stand' }, g, 'jetpack'));
-  }) && 0`);
+  app.showMe('bit', 'jetpack');
   await fine.until(`seen.length > 5 && seen.at(-1).moving && seen.at(-1).y < seen[0].y - 40`, 'it is on its way');
   for (const [wide, on] of [[2 * W, 'true'], [W, 'false'], [2 * W, 'true']]) {
     const before = await fine.evaluate('performance.now()');

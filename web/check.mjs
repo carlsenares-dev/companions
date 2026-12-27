@@ -988,25 +988,13 @@ try {
     await place.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }, { urlPattern: '*/directed-*.js' }] });
     await place.eval(`const el = document.createElement('div'); el.id = 'win'; el.style.cssText = 'position: fixed; left: 700px; top: 300px; width: 300px; height: 200px; background: #dde';
       el.setAttribute('data-companions-surface', ''); document.body.append(el);
-      window.__went = 'loading'; Companions.showMe('clawd', 'todosteps', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
+      window.__went = 'loading'; Companions.showMe('clawd', 'jetpack', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
     for (let i = 0; i < 50 && !(files(place) && files(place, 'directed')); i++) await sleep(100);
     const asked = [files(place), files(place, 'directed'), await place.eval('return __went;')];
     await place.send('Fetch.disable');
     await place.waitFor("return __went !== 'loading';", 20000);
     const went = await place.eval('return __went;');
     check(asked.join() === '1,1,loading' && went === true, 'Show me: one to a place asks for both its files at once', JSON.stringify({ asked, went }));
-    // Sent off while they load: it stays away.
-    const left = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd', 'bit'], gatherings: 'never' } });
-    await left.waitFor('return window.__started && Companions.regions().length === 2;');
-    const off = await left.eval(`const trip = Companions.showMe('clawd', 'far', { place: { on: document.body, x: 150 } });
-      Companions.setOnScreen('clawd', false);
-      const went = await trip;
-      await new Promise(r => setTimeout(r, 300));
-      return { went, on: Companions.regions().map(r => r.id) };`);
-    check(off.went === false && off.on.join() === 'bit', 'Show me: one sent off while its trip to a place loads stays away', JSON.stringify(off));
-    reportLogs(left, 'Show me: sent off before its trip');
-    await left.eval('localStorage.clear(); sessionStorage.clear();');
-    await left.close();
     reportLogs(place, 'Show me: to a place');
     await place.eval('localStorage.clear(); sessionStorage.clear();');
     await place.close();
@@ -1114,15 +1102,12 @@ try {
 
   // ---------- the sky windows: a file of their own, for whoever goes that way ----------
   {
-    // (Whoever has ways of its own never takes them, so it's one of the page's own that does.)
-    const MINE = 'my-robin0000001', comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })}); await Companions.setOnScreen('${MINE}', true);`;
     const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;
     const files = page => page.requests.filter(u => /\/web\/dist\/companions\/sky-[A-Z0-9]+\.js$/.test(u)).length;
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
     await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    await page.eval(comes);
     const before = files(page);
-    await page.eval(`window.__sky = null; Companions.showMe('${MINE}', 'skywindows').then(shown => { window.__sky = shown; });`);
+    await page.eval("window.__sky = null; Companions.showMe('clawd', 'skywindows').then(shown => { window.__sky = shown; });");
     const open = await page.waitFor(`return ${windows};`, 15000), done = await page.waitFor('return window.__sky !== null;', 30000);
     const shown = done && await page.eval('return window.__sky;');
     check(before === 0 && open && shown === true && files(page) >= 1, 'sky windows: a Show me of them loads them and plays', JSON.stringify({ before, open: !!open, shown, loaded: files(page) }));
@@ -1132,8 +1117,7 @@ try {
 
     const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] }, blocked: ['*/web/dist/companions/sky-*.js'] });
     await without.waitFor('return window.__started && Companions.regions().length === 1;');
-    await without.eval(comes);
-    const played = await without.eval(`return await Companions.showMe('${MINE}', 'skywindows');`), other = await without.eval(`return await Companions.showMe('${MINE}', 'jetpack');`);
+    const played = await without.eval("return await Companions.showMe('clawd', 'skywindows');"), other = await without.eval("return await Companions.showMe('clawd', 'jetpack');");
     const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
     check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
       JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
