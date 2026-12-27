@@ -2,7 +2,7 @@
 // A third companion in a duel has a run of its own.
 import { friendsOf } from './friends.js';
 import { showsWholeAt } from './cover.js';
-import { env, clamp, lerp, easeOut, tick, wait, animate, isCurrent, stoppable, frame, theirs, Cancelled } from './core.js';
+import { env, clamp, lerp, easeOut, tick, wait, animate, isCurrent, stoppable, theirs, Cancelled } from './core.js';
 import { clockNow } from './clock.js';
 import { arrive, cast, setShape, pulse, spotPoint, spotScale, snapShape, resetPose, landsOn, standHere, scaleOf, ledgesFor } from './companion.js';
 import { FLOOR, surfaceBelow, visibleOn, windowList } from './world.js';
@@ -11,7 +11,6 @@ import { ability } from './abilities.js';
 import { can } from './catalog.js';
 import { happyHop } from './acts.js';
 import { BANG } from './props.js';
-import { clearProps } from './stage.js';
 import * as fx from './particles.js';
 
 // Split each of 9999 equal intervals at the help threshold. Alternate winners between
@@ -42,9 +41,6 @@ function remember(records) {
   }
 }
 
-// The attack has let it fall by itself: it isn't left to its own life before it is down.
-async function down(me, gen) { return; while (me.gen === gen && me.fall) await new Promise(r => frame(r)); }
-
 function recoverSpectator(me, before, cut = false) {
   const sameRun = me.gen === before.gen && !me.held;
   // run() settles movement, alpha, sink and shape, and resetPose clears rotation. Tint and an off-anchor size can carry into the next run.
@@ -62,8 +58,7 @@ function recoverSpectator(me, before, cut = false) {
   }
   if (me.view !== before.view && me.view !== me.target.view) me.view = before.view;
   if (me.face !== before.face && me.face !== me.target.face) me.face = before.face;
-  if (me.fall?.g.n === me.gen) return down(me, me.gen);
-  if (me.moving && ((me.dest && spotPoint(me, me.dest)) || me.along?.geom())) return;
+  if (me.fall?.g.n === me.gen || (me.moving && ((me.dest && spotPoint(me, me.dest)) || me.along?.geom()))) return;
   if (cut && before.feet < me.y - 2) {
     Object.assign(me, { x: before.x, y: before.feet, jump: 0, bob: 0, anchor: null });
   }
@@ -82,65 +77,19 @@ function recoverSpectator(me, before, cut = false) {
 
 export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
-  foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
-  plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, drop,
+  foeOf, fighterOf, meetsOf, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
+  plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, clashMoves, bow,
   reactToLoss, readyToFinish, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
 }) {
-  // The others a big attack is aimed at. Whoever watches ends its own move first, where it is (watch): they have a moment for that, all of them
-  // together. With nobody in the middle of one the attack begins at once.
-  async function takeAim(D, g, U, stopped) {
-    const { runs, spectators, targets } = U, helper = D.help?.me, until = clockNow() + 500;
-    for (const [o, run] of runs) {
-      run.reserved = U;
-      if (run.move) run.move.stop = { x: o.x, y: o.y - o.jump + o.bob, alpha: o.alpha, rot: Math.atan2(Math.sin(o.rot), Math.cos(o.rot)), rotAround: o.rotAround };
-    }
-    while ([...runs.values()].some(run => run.move) && clockNow() < until) await tick(g);
-    if (stopped()) return;
-    for (const [o, run] of runs) {
-      // (One that is still falling, hangs under something or has gone is left out this time, and goes on watching.)
-      if (!isCurrent(run) || run.move || !cast.includes(o) || o.held || (o !== helper &&
-          (D.watchRuns.get(o) !== run || o.alpha < 1 || o.moving || !o.anchor || o.anchor.rest === 'hang' || !spotPoint(o, o.anchor)))) {
-        runs.delete(o);
-        run.reserved = null;
-        continue;
+  // An ability can zero its jump in its finally. Keep its drawn feet free of
+  // the old anchor so the duel or the run that interrupted it can take it down.
+  function keepUltraFeet(D) {
+    for (const me of D.fighters) {
+      if (me.held || me.atHome || !cast.includes(me) || me.alpha < .5 || me.fall) continue;
+      const { x, feet, jump } = fighterOf(D, me);
+      if ((me.anchor || jump > 2) && feet < me.y - 2) {
+        Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, moving: true });
       }
-      if (o !== helper) standHere(o);
-      spectators.set(o, ultraAppearance(o));
-      targets.push(o);
-    }
-    // Whoever goes down with others around it isn't thrown over them. (While the attack still has somebody it may.)
-    U.keeps = targets.slice(1).map(o => keeper(targets[0], o, { free: () => !U.struck.has(targets[0]) || !U.struck.has(o) || [targets[0], o].some(me => !me.anchor),
-      room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) }));
-  }
-  // In every frame of it, right before it is drawn.
-  function follows(U, pair, now) {
-    for (const keep of U.keeps ?? []) keep(now);
-    remember(U.spectators);
-    pair?.drawn();
-  }
-  // A move of its own ends where it was seen: on its feet from there, upright and all there again.
-  async function comesToRest(D, g, { x, y, alpha, rot, rotAround }) {
-    const { me } = g, turned = t => Object.assign(me, { alpha: lerp(alpha, 1, t), rot: rot * (1 - t), rotAround: t < 1 ? rotAround : 'feet' });
-    clearProps(me);
-    resetPose(me);
-    Object.assign(me, { x, y, jump: 0, bob: 0, sink: 0, chute: 0, along: null, hurry: false });
-    const down = drop(D, g), odd = rot || alpha < 1;
-    if (odd) turned(0);
-    await both(down, odd && animate(200, g, turned));
-    snapShape(me);
-  }
-  // Once it's over: the two who did it together, and those it was aimed at and hasn't struck.
-  async function recover(D, U, pair, cut) {
-    const left = [...U.spectators].filter(([o]) => !U.struck.has(o) && cast.includes(o));
-    U.spectators.clear();
-    try { await both(pair?.recover(cut), ...left.map(([o, before]) => recoverSpectator(o, before, cut))); }
-    catch (e) { if (!(e instanceof Cancelled)) throw e; }
-    finally {
-      U.release = null;
-      U.released = true;
-      // (They have come down from where they were seen: D.release has nothing to do for them any more, nor for one that got something else to do
-      // while the others were still coming down.)
-      for (const f of D.f.values()) if (pair || (!cut && !isCurrent(D.raw.get(f.me)))) f.feet = Infinity;
     }
   }
 
@@ -207,9 +156,8 @@ export default function helpers({
   }
 
   function askForHelp(D, target) {
+    if (D.help || !D.runHelper || !D.live()) return false;
     const rescue = target?.design.id === 'aphrodite', f = D.favor;
-    // (Ares goes before any other friend, also one who is on its way.)
-    if (!D.runHelper || !D.live() || (D.help && (!rescue || D.help.rescue))) return false;
     if (!rescue && (!f?.wins || f.checked)) return false;
     const god = rescue ? foeOf(D, target) : f.god, other = foeOf(D, god);
     const roll = rescue ? { help: true, small: true } : helpRoll(f.roll, f.wins);
@@ -226,15 +174,12 @@ export default function helpers({
     const h = options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
     if (!h) return false;
     const { me } = h;
-    if (rescue) {
-      if (D.help) D.help.closed = true;
-      D.gods = null; D.favor = { god, checked: true }; h.rescue = true;
-    }
+    if (rescue) { D.gods = null; D.favor = { god, checked: true }; h.rescue = true; }
     Object.assign(D.favor, { helper: me, winner: roll.small ? other : god });
     D.help = h;
     h.together = roll.together;
     h.move = roll.small && h.friend && togetherOf(other, me);
-    if (h.move && !approach(D, h, other, god)) h.move = null;       // (no room for the two of them together: it helps as any friend does)
+    if (h.move && !approach(D, h, other, god)) return true;
     book(D, h);
     return true;
   }
@@ -243,29 +188,27 @@ export default function helpers({
     return target.design.id === 'aphrodite' && (D.help?.rescue || askForHelp(D, target));
   }
 
+  // When her two-god duel is decided by the clash, the attack that would have
+  // beaten Aphrodite goes off first. Her rescue takes the place of the clash.
+  function rescueClash(D, winner, loser) {
+    if (!savesAphrodite(D, loser)) return null;
+    return both(perform(D, winner, 'last strike', g => unleash(D, g), true), awe(D, fighterOf(D, loser).g))
+      .then(() => D.live() && lastExchange(D));
+  }
+
   function book(D, h) {
     const { me } = h;
     h.flies = floats(me);
     h.apart = D.fighters.map(o => keeper(o, me, {
-      free: () => inHand(D, o, me),
+      free: () => !!D.ultra?.friend && (D.ultra.on || D.ultra.separating),
       room: (who, way) => who === o ? 0 : who.anchor ? roomToward(me, way, D) : Infinity,
     }));
     // Reserve it now. The runtime first waits for watch's finally, and waits for
     // our last move's cleanup in turn before handing it to its next action.
     D.runHelper(me, async raw => {
       h.g = stoppable(raw, () => !D.live() || h.closed || me.sleeping || me.held || me.atHome);
-      try {
-        for (let last = clockNow(); isCurrent(h.g);) {
-          await tick(raw);
-          const now = clockNow(), ms = Math.min(50, now - last);
-          last = now;
-          // Until it's called it keeps out of the way of the two, a few steps along.
-          if (h.called || !me.anchor || me.moving) continue;
-          const close = D.fighters.find(o => o.alpha >= .5 && level(o, me) && Math.abs(o.x - me.x) < half(o) + half(me) + ASIDE * env.S);
-          if (close) standHere(me);
-          if (close || h.walked) step(D, me, close ? (Math.sign(me.x - close.x) || 1) * .07 * env.S * ms : 0, h);
-        }
-      } finally {
+      try { while (isCurrent(h.g)) await tick(raw); }
+      finally {
         h.closed = true;
         try { await h.work; }
         finally { if (h.tint && me.tint === h.tint) me.tint = null; }
@@ -285,9 +228,7 @@ export default function helpers({
   // The last exchange starts only once the old runs (including watch) have let go.
   async function comeToHelp(D, g, opponent = D.favor.god, sideHit = true) {
     const h = D.help, { me } = g, god = opponent;
-    h.called = true;
-    let route = h.move && approach(D, h, foeOf(D, god), god);
-    if (!route && sideHit) { h.move = null; route = wayIn(D, me, god); }
+    const route = h.move ? approach(D, h, foeOf(D, god), god) : wayIn(D, me, god);
     if (!route) { h.closed = true; return; }
     const { spot, leap, ms, side } = route;
     standHere(me);
@@ -376,13 +317,7 @@ export default function helpers({
     await counter(counterFlick);
   }
 
-  // Ares can come to Aphrodite's side in the middle of it: then it goes on, with him.
   async function lastExchange(D) {
-    const { help } = D, done = await exchange(D);
-    return done || !D.live() || !D.help || D.help === help ? done : lastExchange(D);
-  }
-
-  async function exchange(D) {
     const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
     await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
     if (!D.live()) return false;
@@ -439,24 +374,10 @@ export default function helpers({
     if (winner === god) {
       face(god, other);
       const struck = async g => {
-        const U = D.ultra, me = g.me;
         await awe(D, g);
-        if (!U.struck.has(me)) return;
-        // A carrier can still be drawing the hit. Once it lets go, land
-        // both bodies before the helper plans its leap to the other one.
-        while (U.on && D.f.get(me)?.heldBy) await tick(g);
-        if (!me.anchor || me.jump || !spotPoint(me, me.anchor)) {
-          onFeet(me);
-          await drop(D, g);
-        }
-        await dazed(D, g, () => !U.on);
+        if (D.ultra.struck.has(g.me)) await dazed(D, g, () => !D.ultra.on);
       };
-      // (Called off, the friend's own run goes on only once it's down again, too.)
-      const friends = async g => {
-        const U = D.ultra;
-        try { await struck(g); } finally { while (!U.released && isCurrent(h.booked)) await new Promise(r => frame(r)); }
-      };
-      await both(perform(D, god, 'last stand', g => unleash(D, g), true), struck(small), withHelper(D, friends));
+      await both(perform(D, god, 'last stand', g => unleash(D, g), true), struck(small), withHelper(D, struck));
       if (!D.live()) return false;
       await withHelper(D, g => liftFriend(D, g, other));
       if (!D.live()) return false;
@@ -472,22 +393,13 @@ export default function helpers({
       }
       await perform(D, other, 'counter', g => lastCounter(D, g), true);
       if (!D.live() || fighterOf(D, god).hp > 0) return false;
-      D.rest = true;
-      await both(knockout(D, fighterOf(D, god)),
+      const how = meetsOf(god)?.clash;
+      D.bowed = true;
+      await both(how ? clashMoves(how).kneels(D, by, true) : bow(by, other),
         cheer(small, helping(D) ? h.me : god), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
     }
     D.settled = { winner, loser, assisted: true, ...(loser.evil && { ko: true }) };
     return D.live() && fighterOf(D, loser).hp <= 0;
-  }
-
-  async function knockout(D, f) {
-    await reactToLoss(D, f);
-    if (f.down) {
-      f.down = false;
-      resetPose(f.me);
-      standHere(f.me);
-      setShape(f.me, 'normal', 'front');
-    }
   }
 
   async function cheer(g, friend) {
@@ -578,32 +490,19 @@ export default function helpers({
     await bound(g, route.spot, route.clearance);
   }
 
-  // Room between those who are still there, on the surface it took place on.
-  // Each slide follows its own run so the others finish if one leaves.
   async function spread(D, order, places, ledge, tokens) {
-    const staying = order.filter(me => isCurrent(tokens.get(me)) && baseUnder(me)?.id === ledge.id).sort((a, b) => a.x - b.x);
+    const staying = order.filter(me => tokens.has(me) && isCurrent(tokens.get(me))).sort((a, b) => a.x - b.x);
     if (staying.length < 2 || !ledge.geom()) return;
-    let next = staying.length === 3 && layout(D, staying, ledge, new Map(staying.map(me => [me, me.x])));
-    if (staying.length === 2) {
-      const [a, b] = staying, room = gap(a, b, ledge);
-      if (b.x - a.x >= room) return;
-      const at = (me, x) => { const to = spotAt(me, ledge, x, D, order); return to && new Map([[me, to.spot]]); };
-      next = at(b, a.x + room) || at(a, b.x - room);
-    }
-    next ||= places;
-    await both(...staying.map(async me => {
-      const spot = next.get(me), g = tokens.get(me), { x, y } = me;
-      if (!spot) return;
-      try {
-        await animate(240, g, t => {
-          const p = spotPoint(me, spot);
-          if (!p) return;
-          if (t === 1) arrive(me, spot);
-          else Object.assign(me, { anchor: null, moving: true, x: lerp(x, p.x, easeOut(t)), y: lerp(y, p.y, easeOut(t)) });
-        });
-        if (!me.anchor) await fallDown(g, { dropped: true });       // (its window has gone from under it)
-      } catch (e) { if (!(e instanceof Cancelled)) throw e; }
-    }));
+    const next = (staying.length === 3 && layout(D, staying, ledge, new Map(staying.map(me => [me, me.x])))) || places;
+    const from = staying.map(me => [me.x, me.y]);
+    await animate(240, fighterOf(D, D.fighters[0]).g, t => {
+      staying.forEach((me, i) => {
+        const spot = next.get(me), p = spotPoint(me, spot);
+        if (!p || !isCurrent(tokens.get(me))) return;
+        if (t === 1) arrive(me, spot);
+        else Object.assign(me, { anchor: null, moving: true, x: lerp(from[i][0], p.x, easeOut(t)), y: lerp(from[i][1], p.y, easeOut(t)) });
+      });
+    });
   }
 
   async function finishTogether(D, winner, loser, prepared = false) {
@@ -619,63 +518,62 @@ export default function helpers({
 
     face(winner, loser);
     face(h.me, loser);
-    const tokens = new Map([...D.raw, [h.me, h.booked ?? h.g]]);
+    const tokens = new Map([[winner, g], [h.me, h.g], [loser, f.g]]);
     const net = new Map([...tokens.keys()].map(me => [me, { ...ultraAppearance(me), pose: { ...me.pose },
       look: me.look, skin: me.chosen.skin, outfit: me.outfit }]));
     const drawn = () => remember(net);
     drawn();
     const restore = (me, before, cut) => {
-      if (me) return;
-      // (Also when something else has begun for it: that waits for this.)
-      me.tint = before.tint;
-      if (me.held || me.atHome || me.fall) return;
       const x = cut ? before.x : me.x, feet = cut ? before.feet : me.y - me.jump + me.bob;
       if (Math.hypot(x - me.x, feet - me.y) > 2 || me.anchor?.ledge.kind === 'top') {
         Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
       }
-      if (me.gen !== before.gen) return;
-      const { pose, shape, target, view, face, alpha, sink, rot, rotAround } = before;
-      Object.assign(me, { pose, shape, target, view, face, alpha, sink, rot, rotAround });
+      const { pose, shape, target, view, face, tint, alpha, sink, rot, rotAround } = before;
+      Object.assign(me, { pose, shape, target, view, face, tint, alpha, sink, rot, rotAround });
       if (me.chosen.skin === before.skin && me.outfit === before.outfit) me.look = before.look;
     };
     const release = me => {
       const before = net.get(me);
-      if (before) restore(me, before, true);
+      if (before && me.gen === before.gen && !me.held && !me.atHome) restore(me, before, true);
     };
     const recover = async cut => {
       const U = D.ultra;
       U.separating = true;
-      U.release = null;
       try {
-        try {
-          await both(...[...net].map(([me, before]) => {
-            if (!cast.includes(me)) return;
-            restore(me, before, cut);
-            return recoverSpectator(me, before);
-          }));
-        } catch (e) { if (!(e instanceof Cancelled)) throw e; }
-        await spread(D, plan.order, plan.places, ledge, tokens);
+        await both(...[...net].map(([me, before]) => {
+          if (!cast.includes(me)) return;
+          if (me.gen === before.gen && !me.held && !me.atHome) restore(me, before, cut);
+          return recoverSpectator(me, before);
+        }));
+        if (D.live()) await spread(D, plan.order, plan.places, ledge, tokens);
       } finally { U.separating = false; if (!helping(D)) U.friend = null; }
     };
-    // Both have a token that ends as soon as either of them has gone. The one whose attack it is comes first.
-    const play = (g, targets, strike, stopped) => {
-      const [mine, other] = [g, h.g].map(own => Object.assign(stoppable(own, stopped), { duel: true, together: true }));
-      return h.move.owner === winner ? h.move.play(mine, other, targets, strike) : h.move.play(other, mine, targets, strike);
-    };
+    const play = (g, gF, targets, strike) => h.move.owner === winner ? h.move.play(g, gF, targets, strike) : h.move.play(gF, g, targets, strike);
     const attack = perform(D, winner, 'attacks together', act => unleash(D, act, { g: h.g, play, drawn, recover, release }), true);
     h.work = attack.catch(() => {}); // The fighter's run reports any error. The friend's run only waits for cleanup.
     await both(attack, awe(D, f.g));
     if (!D.live()) return false;
-    const hit = D.ultra.struck.has(loser);
+    const hit = D.ultra.struck.has(loser), god = loser.design.fight?.god || loser.design.fight?.godmode;
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
+    const kneel = meetsOf(loser)?.clash;
+    const react = async () => {
+      if (!hit) return;
+      if (god) {
+        D.bowed = true;
+        await (kneel ? clashMoves(kneel).kneels(D, f.g, true) : bow(f.g, winner));
+      } else {
+        await reactToLoss(D, f);
+        if (f.down) { f.down = false; resetPose(loser); standHere(loser); }
+      }
+    };
     D.rest = true;
-    await both(hit && knockout(D, f), cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner)));
+    await both(react(), cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner)));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
     D.ultra.separating = true;
     try { if (loser.alpha >= .5) await spread(D, plan.order, plan.places, ledge, tokens); }
     finally { D.ultra.separating = false; }
-    D.settled = { winner, loser, assisted: true, ...(loser.evil && { ko: true }) };
+    D.settled = { winner, loser, assisted: true, ...(!god && loser.evil && { ko: true }) };
     return true;
   }
 
@@ -740,6 +638,6 @@ export default function helpers({
     me.pose.armL = me.pose.armR = 'side';
   }
 
-  return { askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
+  return { askForHelp, savesAphrodite, rescueClash, lastExchange, togetherOnce, ultraAppearance, recoverSpectator, remember, keepUltraFeet,
     joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }
