@@ -2134,15 +2134,15 @@ const STRIPS = [
       if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
-  ...[false, true].map(wide => togetherStrip({
-    id: wide ? 'roselance-wide' : 'roselance', title: wide ? 'The winged spear against Zeus' : 'The winged spear',
-    pair: ['aphrodite', 'ares'], foe: wide ? 'zeus' : 'bit', frames: 30, wrap: 5,
-    ...(wide && { S: 2, w: 240, h: 135 }),
-    about: 'Ares leaps in front of Aphrodite. She blows a kiss onto his spear, and when he throws it a pair of white wings opens out. The spear dives. The next kiss is for him.',
-  })),
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares goes down on one knee and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
+  togetherStrip({ id: 'eclipse', title: 'Eclipse', pair: ['apollo', 'artemis'], stand: 'across', foe: 'terminal',
+    S: 2, w: 208, h: 116, frames: 30,
+    about: 'Apollo raises the sun and Artemis draws the moon across it. They shoot into the ring from opposite sides. The arrows turn together and bring the eclipse down on their opponent. Each catches the other’s light.' }),
+  togetherStrip({ id: 'eclipse-close', title: 'Eclipse up close', pair: ['artemis', 'apollo'], stand: 'across', foe: 'bit',
+    S: 3, w: 168, h: 90, frames: 24, wrap: 4,
+    about: 'Artemis and Apollo bring the eclipse down on Bit.' }),
   // Two gods' big attacks (engine/fights.js: clashOfGods, abilities/godsclash.js), each pair both ways round: the second of a pair has fewer hits left and goes first.
   ...Object.keys(GODS).flatMap((a, _, all) => all.filter(b => b !== a && (CLASH_OPPONENTS.has(a) || CLASH_OPPONENTS.has(b))).map(b => [a, b])).map(([a, b]) => (
     { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],

@@ -553,13 +553,12 @@ export default function helpers({
     h.work = attack.catch(() => {}); // The fighter's run reports any error. The friend's run only waits for cleanup.
     await both(attack, awe(D, f.g));
     if (!D.live()) return false;
-    const hit = D.ultra.struck.has(loser);
-    const bows = !h.move.knockout && (loser.design.fight?.god || loser.design.fight?.godmode);
+    const hit = D.ultra.struck.has(loser), god = loser.design.fight?.god || loser.design.fight?.godmode;
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
     const kneel = meetsOf(loser)?.clash;
     const react = async () => {
       if (!hit) return;
-      if (bows) {
+      if (god) {
         D.bowed = true;
         await (kneel ? clashMoves(kneel).kneels(D, f.g, true) : bow(f.g, winner));
       } else {
@@ -574,7 +573,7 @@ export default function helpers({
     D.ultra.separating = true;
     try { if (loser.alpha >= .5) await spread(D, plan.order, plan.places, ledge, tokens); }
     finally { D.ultra.separating = false; }
-    D.settled = { winner, loser, assisted: true, ...(!bows && loser.evil && { ko: true }) };
+    D.settled = { winner, loser, assisted: true, ...(!god && loser.evil && { ko: true }) };
     return true;
   }
 
