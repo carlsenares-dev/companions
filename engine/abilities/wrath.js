@@ -12,8 +12,7 @@
 // fades, and he floats back down and lands in a crouch.
 //
 // ultra(g, targets, strike): targets are the companions it's aimed at (its opponent, or everyone
-// else on screen); strike(target) is called as the blow lands on each (fights.js does the rest). One that moves, turns or poses
-// a target itself says so once, before it does: strike.claim?.(target). From then on nobody else writes there, until the blow lands.
+// else on screen); strike(target) is called as the blow lands on each (fights.js does the rest).
 // It needs block arms and a spear among its own items (weapons.js); the fire is its outfit's
 // (fire.js), and the giant and the great spears (skyspear.js) wear its outfit too.
 

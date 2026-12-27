@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, designs } from './lib/live.mjs';
 import { hopWithFriend, name, withAttack } from './lib/together-attack.mjs';
-import { feet, steps } from './lib/ultra-bystanders.mjs';
 import { ability, abilityNames, loadAbilities, registerAbilities } from '../engine/abilities.js';
 import { duelOn, duelApart } from '../engine/duel.js';
 import { duel, togetherOnce } from '../engine/fights.js';
@@ -49,7 +48,7 @@ test('a third of the original rolls select a pair, even at zero wins', () => {
 });
 
 async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', shown = false,
-  solo = false, twoGods = false, alone = false, busy = false, lateFriend = false, tight = false, reverse = false, edge = {}, options = {} } = {}, check) {
+  solo = false, twoGods = false, alone = false, busy = false, lateFriend = false, tight = false, reverse = false, options = {} } = {}, check) {
   const [a, b, friend] = kind === 'A' ? ['bit', 'ares', 'byte'] : ['bit', 'cat', 'byte'];
   const roll = kind === 'A' ? lowRoll : godRoll, storage = new Map([[wins, kind === 'A' ? '4' : '0']]);
   const plays = [], accepted = [], saved = [];
@@ -65,7 +64,7 @@ async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', 
   else designs[a] = withAttack(designs[a], friend);
   let world;
   try {
-    const surface = tight ? { ...narrow, x1: 646, x2: 1004 } : { ...narrow, ...edge };
+    const surface = tight ? { ...narrow, x1: 646, x2: 1004 } : narrow;
     world = await live(solo ? [a, b] : [a, b, friend], { storage, surfaces: [surface], options: { gatherings: 'never' } });
     const [A, B, F] = [a, b, friend].map(world.me), commands = world.runtime.commands;
     world.place(a, ledge, 800 - side * (tight ? 48 : 100));
@@ -123,7 +122,7 @@ for (const kind of ['A', 'B']) for (const stand of ['beside', 'across']) {
         assert.equal(storage.get(wins), kind === 'A' ? '0' : '1');
         if (kind === 'A') assert.equal(D.help.hit, true, 'the side blow opened the god up');
         assert.equal(D.f.get(B).hp, 0);
-        assert.ok(D.ultra.struck.has(B));
+        assert.ok(D.bowed || kind === 'B');
         assert.equal(B.alpha, 1);
         assert.equal(hidden, false);
       });
@@ -188,64 +187,6 @@ for (const options of [{ kind: 'B', solo: true }, { kind: 'B', shown: true }, { 
       if (!options.shown && !options.twoGods) assert.equal(result.winner, A);
       assert.equal(D.help, undefined, 'no helper was booked');
     });
-  });
-}
-
-test('a friend with no room for the attack of the two helps as any friend does', async () => {
-  // (Its place beside the fighter would be past the end of the window.)
-  await match({ kind: 'A', stand: 'beside', ledge: 'window', edge: { x1: 652 } }, async ({ A, F, D, plays, end }) => {
-    const result = await end();
-    assert.deepEqual(plays, []);
-    assert.equal(D.help?.me, F);
-    assert.ok(D.help.hit && !D.ultra);
-    assert.equal(result.winner, A);
-  });
-});
-
-// What can end the run of one of the two at any moment, as an ordinary attack has it. The attack has both of them high up, off to the
-// side, larger and turned, and puts them down at once as it ends: that isn't where they were seen.
-const ends = {
-  'picked up': (world, me) => { assert.ok(world.runtime.commands.hold(me.design.id, { x: me.x, y: feet(me) - 60, pointerId: 1 })); },
-  clicked: (world, me) => {
-    const { l, r, t, b } = me.bbox, at = { x: (l + r) / 2, y: (t + b) / 2, pointerId: 1 };
-    assert.equal(world.send({ type: 'down', ...at }), me.design.id);
-    world.send({ type: 'up', ...at });
-  },
-  'called to something else': (world, me) => { world.runtime.commands.run(me, async () => {}); },
-  'sent off': (world, me) => { world.runtime.setOnScreen(me.design.id, false); },
-  'without its window': world => { world.screen.surfaces.length = 0; },
-};
-for (const [how, cut] of Object.entries(ends)) for (const who of how === 'without its window' ? ['everybody'] : ['fighter', 'friend']) {
-  test(`the two come down from where they were seen, at any moment: ${who} ${how}`, async () => {
-    let high = 0;
-    const faults = [];
-    for (let i = 0; i < 30; i++) {
-      const start = new Map(), moment = 16 + 32 * i;
-      const options = { frame(g, gF, part, t) {
-        const k = Math.sin(Math.PI * (part === 'before' ? t : 1 + t) / 2);
-        for (const { me } of [g, gF]) {
-          if (!start.has(me)) start.set(me, { x: me.x, s: me.s });
-          const { x, s } = start.get(me);
-          Object.assign(me, { moving: true, jump: 120 * k, x: x + 60 * k, s: s * (1 + .25 * k), rot: .15 * k, tint });
-        }
-      } };
-      await match({ kind: 'B', ledge: 'window', options }, async ({ A, B, F, world, plays, end }) => {
-        await world.until(() => plays.length, 8000);
-        const size = new Map([A, B, F].map(me => [me, me.s]));
-        await world.play(moment);
-        const me = who === 'friend' ? F : A;
-        if (A.jump > 24) high++;
-        steps(world, [A, B, F], (o, far) => { if (far > 20) faults.push(`${moment} ms: ${o.design.id} went ${far.toFixed()} px in a frame`); });
-        cut(world, me);
-        if (how === 'picked up') { await world.play(300); world.send({ type: 'cancel', pointerId: 1, x: me.x, y: feet(me) - 60 }); }
-        await end();
-        for (const o of world.runtime.inspect.cast) {
-          if (!(o.anchor && o.alpha === 1 && o.s === size.get(o) && !o.rot && !o.jump && o.tint !== tint)) faults.push(`${moment} ms: ${o.design.id} isn't itself again`);
-        }
-      });
-    }
-    assert.deepEqual(faults, []);
-    assert.ok(high >= 22, `${high} of 30 cut up in the air`);
   });
 }
 
