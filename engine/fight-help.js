@@ -81,18 +81,6 @@ export default function helpers({
   plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, clashMoves, bow,
   reactToLoss, readyToFinish, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
 }) {
-  // An ability can zero its jump in its finally. Keep its drawn feet free of
-  // the old anchor so the duel or the run that interrupted it can take it down.
-  function keepUltraFeet(D) {
-    for (const me of D.fighters) {
-      if (me.held || me.atHome || !cast.includes(me) || me.alpha < .5 || me.fall) continue;
-      const { x, feet, jump } = fighterOf(D, me);
-      if ((me.anchor || jump > 2) && feet < me.y - 2) {
-        Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, moving: true });
-      }
-    }
-  }
-
   // A place behind the opponent. Leave the approach clear for the blow too.
   // A moving window or a throw can change the answer before the fighters recover.
   function wayIn(D, me, god, side = Math.sign(god.x - foeOf(D, god).x)) {
@@ -626,6 +614,6 @@ export default function helpers({
     me.pose.armL = me.pose.armR = 'side';
   }
 
-  return { askForHelp, lastExchange, togetherOnce, ultraAppearance, recoverSpectator, remember, keepUltraFeet,
+  return { askForHelp, lastExchange, togetherOnce, ultraAppearance, recoverSpectator, remember,
     joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }
