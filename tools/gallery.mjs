@@ -142,7 +142,6 @@ async function main() {
     if (ONLY) {
       if (!PREVIEW_OUT) throw new Error('--only needs --out <folder> for the pictures');
       const sheets = await takePictures(cdp, `${page}&only=${encodeURIComponent(ONLY)}`);
-      console.log("CAPTIONS " + JSON.stringify(readme(sheets)));
       for (const s of sheets) {
         const file = path.resolve(PREVIEW_OUT, s.file);
         await fsp.mkdir(path.dirname(file), { recursive: true });

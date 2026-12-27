@@ -17,14 +17,14 @@ const { breaks } = await import('../engine/abilities/skyspear.js');
 await loadAbilities(designs);
 
 const told = name => process.argv.find(one => one.startsWith(`--${name}=`))?.slice(name.length + 3);
-const CAN = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
-const attackOf = id => ability(designs[id].fight.ultra);
+const FOUR = ['ares', 'zeus', 'poseidon', 'clawd'], asked = told('pair'), only = asked?.split(','), way = Number(told('only') ?? 0);
+const attackOf = id => ability(designs[id].fight.ultra), CAN = [...FOUR, 'anubis'];
 const PAIRS = CAN.flatMap((a, i) => CAN.slice(i + 1).map(b => [a, b]));
 // (The first of each wins, so the second one goes first.)
 const THESE = PAIRS.filter(([a, b]) => !only || (only.includes(a) && only.includes(b))).flatMap(([a, b]) => [[a, b], [b, a]].filter((_, i) => !way || way === i + 1));
 const LEFT = new Set(['cracks', 'shockwave', 'ripple', 'flash', 'splash', 'scorch']);        // (marks that fade by themselves in a moment, as after every attack)
-const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode', 'heartquake']);
-const HEADS = new Set(['thrownSpear', 'bolt', 'horse', 'giant', 'heartTip']);
+const LARGE = new Set(['storm', 'greatSpear', 'burningSpear', 'sky', 'sea', 'ultracode', 'heartscale']);
+const HEADS = new Set(['thrownSpear', 'bolt', 'horse', 'giant', 'sunPan']);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 520 }];
 const SMALL = { width: 760, height: 480, size: 3, surfaces: [{ id: 'left', kind: 'edge', x1: 30, x2: 330, y: 210 }] };
 
