@@ -30,12 +30,13 @@ function sizes() {
 // How often they get together. (Never is only there where a host said so: for a person the switches of the events say that.)
 const TOGETHER = { rarely: () => t('weather.rarely'), sometimes: () => t('weather.sometimes'), normal: () => levelName('normal'), often: () => t('weather.often') };
 function general(does) {
+  // (Where the system asks for less motion everybody keeps still until somebody chooses here, and Normal is a choice as well.)
   const { size, activity, gatherings } = does.runtime.getOptions(), often = { ...(gatherings === 'never' && { never: () => t('everyone.never') }), ...TOGETHER };
   return group(t('general'),
     line(t('size'), slider({ focus: 'size', label: t('size'), steps: sizes(), value: size, says: one => one.toLocaleString(language()), pick: one => does.setAll({ size: one }, t('size'), { pull: 'size' }) })),
     hostRows(does, does.host.settings.size),
     line(t('moves.activity'), value(does, { focus: 'level', label: t('moves.activity'), now: activity, options: SCREEN_LEVELS.map(key => [key, levelName(key), t(`moves.level.${key}`)]),
-      pick: key => does.setAll({ activity: key }, t('moves.activity')) })),
+      always: true, pick: key => does.setAll({ activity: key }, t('moves.activity')) })),
     does.has.together ? line(named(t('everyone.together'), t('everyone.togetherIs')), value(does, { focus: 'together', label: t('everyone.together'), now: gatherings, options: Object.entries(often).map(([key, name]) => [key, name()]),
       pick: key => does.setAll({ gatherings: key }, t('everyone.together')) }), { key: 'together' }) : null);
 }

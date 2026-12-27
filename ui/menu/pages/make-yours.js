@@ -35,7 +35,7 @@ function pictureOf(row, { all }) {
 }
 function away({ gone: { text, undo }, ...row }, seen) {
   const key = keyOf(row);
-  return h('div', { class: 'tile gone', key }, h('span', { class: 'sign', key: 'sign' }, seen.get(key)?.() ?? null), h('span', { class: 'name', key: 'name' }, text), undo ? btn([icon('undo'), t('undo')], undo.does, { focus: undo.focus, kind: 'undo' }) : null);
+  return h('div', { class: 'tile gone', key }, h('span', { class: 'sign', key: 'sign' }, seen.get(key)?.() ?? null), h('span', { class: 'name', key: 'name' }, text), undo ? btn(t('undo'), undo.does, { focus: undo.focus, kind: 'undo' }) : null);
 }
 function thing(row, seen, ctx) {
   const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, noFile = null, goesWithout = false, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;

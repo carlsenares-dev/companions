@@ -7,7 +7,7 @@
 //   dock           it's a Mac: a Dock and not a taskbar, a login and not Windows
 //   start          { on(), blocked(), set(on) } starting with the computer; set resolves once the computer has answered
 //   overFullScreen whether there is a choice about full-screen apps
-//   places         whether there are places to walk on (none on some systems)
+//   places         whether there are places to walk on (none on some systems, where windows aren't known either)
 //   isFine()       whether a screen has the pixels for "Extra sharp" now
 //   access         { given(), element } the row for the Accessibility permission (access.js), null where none is needed
 //   pictures       the element of the one for the desktop's pictures (pictures.js), or null
@@ -43,6 +43,7 @@ export function menuRows({ text, language, store, dock, start, overFullScreen, p
       { key: 'start', label: text(dock ? 'startMac' : 'startWindows'), on: start.on(), set: start.set,
         ...(start.blocked?.() && { hint: text('startUnavailable'), off: text('startUnavailable') }) },
       overFullScreen && { key: 'fullscreen', label: text('overFullScreen'), on: store.overFullScreen(), set: store.setOverFullScreen },
+      places && { key: 'bigAttacks', label: text('bigAttacksOver'), hint: text('bigAttacksOverAbout'), on: store.bigAttacksOver(), set: store.setBigAttacksOver },
     ].filter(Boolean),
     // A Mac finds nothing but the desktop's widgets without the Accessibility permission, so until it is given there is only their
     // switch, and the permission's row. The one for the desktop's pictures is of use only where they go on the desktop.

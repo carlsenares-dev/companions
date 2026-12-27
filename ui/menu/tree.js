@@ -127,10 +127,11 @@ function place(parent, nodes, now) {
   });
 }
 
-const NOBODY = { facts: [], isHeld: () => false, isTypedIn: () => false, isInUse: () => false };
+const NOBODY = { facts: [], pictures: { watch() {} }, isHeld: () => false, isTypedIn: () => false, isInUse: () => false };
 // Draws these trees as what is in `root`, which is nobody else's. Gives whether a part waits until somebody lets go of it: it has to be
 // drawn again then.
 //   facts               what every part is made from, besides its own (the language, whether pictures were lost)
+//   pictures            who paints the small pictures once they come into view (createPictures in pics.js). Without: they stay empty
 //   isHeld(node)        a finger or the mouse is down in there
 //   isTypedIn(node)     somebody is writing or picking in one of its fields
 //   isInUse(node)       it has the pointer or the keyboard's focus in it
