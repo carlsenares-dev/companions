@@ -1,4 +1,4 @@
-// What the stage script (scripts/stage.mjs) puts among the files the app serves: the settings menu it shows and none of the other's files, the code that makes a
+// What the stage script (scripts/stage.mjs) puts among the files the app serves: the code that makes a
 // companion from a skin, whole and without its notes, and LICENSES.txt, to which a build of the app adds the crates' licenses (scripts/crate-licenses.mjs), and the
 // bundle ships it as a file of its own.
 import assert from 'node:assert/strict';
@@ -8,7 +8,6 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MENU } from '../app/which-menu.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
 import { licenses } from '../../tools/licenses.mjs';
 import { crateLicenses, shipped, textsOf } from '../scripts/crate-licenses.mjs';
@@ -35,32 +34,6 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
 });
 
-// All files in a folder of what is staged, by their paths there.
-const filesIn = (out, folder) => readdirSync(join(out, folder), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => relative(out, join(f.parentPath, f.name)).replaceAll('\\', '/'));
-test('the app has the one settings menu it shows, whole, and nothing of the other', t => {
-  // What only one of them uses.
-  const OWN = { new: ['ui/menu-new.js', 'ui/menu/menu.js', 'ui/menu/pages/everyone.js', 'ui/menu/css/look.js', 'ui/menu/picture.js'],
-    old: ['ui/menu-old.js', 'ui/panel.js', 'ui/app-page.js', 'ui/companion-page.js', 'ui/weather-card.js', 'app/old-menu.js', 'app/old-menu.css', 'app/sharp-row.js'] };
-  for (const menu of [null, 'new', 'old']) {
-    const out = temp(t), is = menu ?? MENU, what = menu ?? 'as the app is';
-    execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out, ...(menu ? ['--menu', menu] : [])], { stdio: ['ignore', 'ignore', 'inherit'] });
-    const files = new Set([...filesIn(out, 'ui'), ...filesIn(out, 'app')]);
-    for (const file of ['ui/menu/picker.js', 'ui/menu/css/picker.js']) assert.ok(!files.has(file), `${what}: includes ${file}`);
-    for (const [whose, own] of Object.entries(OWN)) assert.deepEqual(own.filter(file => files.has(file)), whose === is ? own : [], `${what}: of the ${whose} one`);
-    assert.match(readFileSync(join(out, 'app/which-menu.js'), 'utf8'), new RegExp(`^export const MENU = '${is}';$`, 'm'), what);
-    // Whatever a file there wants is there. (The settings page asks for the old menu's own parts only with that menu.)
-    for (const file of files) {
-      if (!file.endsWith('.js')) continue;
-      const code = readFileSync(join(out, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-      for (const [, from] of code.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
-        const wants = relative(out, resolve(out, dirname(file), from)).replaceAll('\\', '/');
-        assert.ok(existsSync(join(out, wants)) || (is === 'new' && file === 'app/settings.js' && wants === 'app/old-menu.js'), `${what}: ${file} wants ${wants}`);
-      }
-    }
-  }
-  assert.throws(() => execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', temp(t), '--menu', 'constructor'], { stdio: 'ignore' }), 'no third one');
-});
-
 test('the settings window gets what makes a companion from a skin, a drawing or an app\'s icon, the editor and the live preview', t => {
   const out = temp(t);
   execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -70,7 +43,7 @@ test('the settings window gets what makes a companion from a skin, a drawing or 
   const folders = ['editor', 'app-icon'], isIn = folder => file => file.startsWith(`${folder}/`);
   for (const folder of folders) assert.deepEqual(files.filter(isIn(folder)).sort(), readdirSync(resolve(desktop, '../maker', folder)).map(name => `${folder}/${name}`).sort());
   assert.ok(files.includes('editor/editor.js') && files.includes('app-icon/index.js'));
-  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['arms.js', 'arrow.js', 'carry-plays.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts-with-companion.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'frame-link.js', 'guess.js', 'kept-things.js', 'own-animations.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'room.js', 'scene-check.js', 'scene-keys.js', 'scene-link.js', 'scene-moves.js', 'scene-show.js', 'scene-world.js', 'scene.css', 'scene.html', 'scene.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['arms.js', 'arrow.js', 'carry-plays.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'frame-link.js', 'guess.js', 'kept-things.js', 'own-animations.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'room.js', 'scene-check.js', 'scene-keys.js', 'scene-link.js', 'scene-moves.js', 'scene-show.js', 'scene-world.js', 'scene.css', 'scene.html', 'scene.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
     'skins-in-drawing.js', 'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-loop.js', 'stage-name.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js', 'ways-seen.js']);
 });
 
