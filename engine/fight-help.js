@@ -545,6 +545,7 @@ export default function helpers({
           if (me.gen === before.gen && !me.held && !me.atHome) restore(me, before, cut);
           return recoverSpectator(me, before);
         }));
+        if (!cut && D.live() && h.move.knockout && U.struck.has(loser)) await dazed(D, f.g, () => true);
         if (D.live()) await spread(D, plan.order, plan.places, ledge, tokens);
       } finally { U.separating = false; if (!helping(D)) U.friend = null; }
     };
@@ -558,7 +559,14 @@ export default function helpers({
     const kneel = meetsOf(loser)?.clash;
     const react = async () => {
       if (!hit) return;
-      if (god) {
+      if (h.move.knockout && D.friendly) {
+        // The move already threw the loser down. Keep the ordinary knockout
+        // stars through the cheers without throwing it a second time.
+        const end = clockNow() + 780;
+        await dazed(D, f.g, () => clockNow() >= end);
+        if (prepared) { resetPose(loser); standHere(loser); }
+        else { f.down = true; D.met = false; }
+      } else if (god && !h.move.knockout) {
         D.bowed = true;
         await (kneel ? clashMoves(kneel).kneels(D, f.g, true) : bow(f.g, winner));
       } else {
@@ -573,7 +581,8 @@ export default function helpers({
     D.ultra.separating = true;
     try { if (loser.alpha >= .5) await spread(D, plan.order, plan.places, ledge, tokens); }
     finally { D.ultra.separating = false; }
-    D.settled = { winner, loser, assisted: true, ...(!god && loser.evil && { ko: true }) };
+    const ko = h.move.knockout ? hit : !god && loser.evil;
+    D.settled = { winner, loser, assisted: true, ...(ko && { ko: true }) };
     return true;
   }
 

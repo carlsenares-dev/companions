@@ -7,6 +7,8 @@ try {
     ['ability comes', "stand: 'beside', play", "stand: 'beside'"],
     ['the ninth bit', 'caught = strike(foe);', 'caught = strike(foe); strike(foe);'],
     ['the ninth bit', '10 - sign*i', '9 - sign*i'],
+    ['the ninth bit', 'hop(arc) *', 'Math.min(1, 1.1*hop(arc)) *'],
+    ['opens the guard', 'knockout: true', 'knockout: false'],
     ['one strike each', 'if (caught && present())', 'if (struck)'],
     ['Bit lands', 'bit.y = byte.y + dy;', ''],
     ['bottom cell', 'high(foe) + r', '0 + r'],

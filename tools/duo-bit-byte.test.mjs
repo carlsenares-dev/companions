@@ -109,12 +109,21 @@ for (const screen of screens) for (const side of [-1, 1]) {
       await frame(4080);
       assert.deepEqual(hits, [['ares', 4080]]);
       assert.equal(tiles[0][0], other.x);
-      await frame(4780);
+      await frame(4680);
+      const rising = other.jump;
+      assert.ok(side*other.rot < Math.PI);
+      await frame(4760);
       assert.ok(other.jump > screen[1]*.3 && Math.abs(other.rot - side*Math.PI) < .001);
       assert.deepEqual([bit.pose.eyes, byte.pose.eyes], ['up', 'up']);
+      const peak = other.jump;
+      await frame(4840);
+      assert.ok(rising < peak && other.jump < peak && side*other.rot > Math.PI, 'keep turning through the top');
       await frame(5440);
       assert.equal(other.jump, 0);
       assert.equal(other.rot, 0);
+      assert.ok(other.pose.sit && other.pose.eyes === 'closed');
+      await frame(5550);
+      assert.ok(other.jump > 0, 'bounce once on landing');
       for (let i = 0; i < 8; i++) {
         await frame(5846 + i*72);
         const lit = Array.from({ length: 8 }, (_, j) => !byte.pose.swap?.[j]);
@@ -226,7 +235,10 @@ async function duel({ who, at, reverse = false, window = false }, check) {
       assert.equal(me.rot, 0, `${me.design.id} after ${who} left at ${at}`);
       assert.ok(!me.pose.swap);
     }
-    if (!who) assert.equal(D.result.winner, a);
+    if (!who) {
+      assert.equal(D.result.winner, a);
+      assert.ok(D.result.ko && !D.bowed);
+    }
   } finally { await world.close(); }
 }
 
@@ -268,11 +280,13 @@ for (const [fighter, helper] of [['bit', 'byte'], ['byte', 'bit']]) test(helper 
     assert.ok(D.help.hit);
     await world.play(4750);
     assert.ok(scene() && D.ultra.struck.has(god) && god.jump > 100 && Math.cos(god.rot) < -.95,
-      'the god has already taken the blow while suspended upside down');
+      'the god took the blow before turning upside down');
+    await world.play(1020);
+    assert.ok(god.pose.sit && god.pose.eyes === 'closed' && god.jump === 0);
     await world.until(() => D.result && winner.idle, 20000);
     assert.deepEqual(world.errors.map(String), []);
     assert.equal(D.result.winner, winner);
-    assert.ok(D.bowed);
+    assert.ok(D.result.ko && !D.bowed);
     assert.deepEqual([...D.ultra.struck], [god]);
     assert.equal(storage.get('gods.wins'), '0');
   } finally { await world.close(); }

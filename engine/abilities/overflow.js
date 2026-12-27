@@ -103,12 +103,12 @@ function hub(byte, dx) {
     y: byte.y - 1.9*r, r };
 }
 
-// The bottom cell hits the top of the opponent. Then the opening swallows it,
-// with a pause upside down before the second half of the turn.
+// The bottom cell hits the top of the opponent. Both turn through the
+// crest of the same arc, a little faster going in and coming out.
 function wheel(h, foe, sign, t) {
-  const fly = easeInOut(part(t, ROLL, HIT)), up = easeOut(part(t, HIT, 4660)), down = part(t, 4940, DROP) ** 2;
-  const spin = (easeInOut(part(t, HIT, 4660)) + easeInOut(part(t, 4940, DROP))) / 2;
-  const lift = (up - down) * Math.max(0, foe.y * .52 - middle(foe));
+  const fly = part(t, ROLL, HIT) ** 2, arc = part(t, HIT, DROP);
+  const spin = arc + .075*Math.sin(TAU*arc);
+  const lift = hop(arc) * Math.max(0, foe.y * .52 - middle(foe));
   const open = easeOut(part(t, HIT, HIT + 370));
   const r = h.r * (1 + .14 * hop(part(t, ADD, ROLL)) - .32 * fly + .32 * open);
   // Keep the bottom row in sight as the opponent comes through it.
@@ -265,6 +265,15 @@ function returnPixel(c, p, bit, byte, t) {
   }
 }
 
+// The stars start on the landing. The duel keeps them going as the pair cheers.
+function stars(c, p, foe, t) {
+  const r = 7*foe.s, y = foe.y - high(foe) - 3*foe.s;
+  for (let i = 0; i < 3; i++) {
+    const a = (t-DROP)/155 + i*TAU/3;
+    glint(c, foe.x + r*Math.cos(a), y + r*.28*Math.sin(a), foe.s*.7, p.cells[2].shine);
+  }
+}
+
 function draw(c, bit, byte, foe, sign, t, p, h, watchers) {
   const w = wheel(h, foe, sign, t), s = h.r / 48;
   sky(c, p, t, s);
@@ -289,6 +298,7 @@ async function play(g, friend, targets, strike) {
       palette = inks(bit, byte, now);
     }
     draw(env.ctx, bit, byte, foe, sign, t, palette, hub(byte, dx), watchers);
+    if (caught && t >= DROP) stars(env.ctx, palette, foe, t);
   } };
   turn(byte, 0); turn(bit, 0);
   props.add(prop);
@@ -297,13 +307,13 @@ async function play(g, friend, targets, strike) {
       still(friend);
       t = progress * END;
       const h = hub(byte, dx);
-      const leap = easeOut(part(t, 2140, ADD)) - part(t, 2810, 3370)**2;
+      const leap = hop(part(t, 2140, 3370));
       const beat = t < 440 ? 0 : hop(part((t-440)%180, 0, 180));
       showBits(byte, t < ADD ? value(t) : returned(t, sign), { white: t >= ADD && t < ADD+140 ? 255 : 0 });
       lights = byte.pose.swap;
       // Bit springs at the catch, Byte a beat later. Both duck as the floor shakes.
       const duck = t >= DROP && t < DROP + 125;
-      const follow = duck ? 'shut' : t > 4390 && t < 5090 ? 'up' : eye(sign);
+      const follow = duck ? 'closed' : t > 4390 && t < 5090 ? 'up' : eye(sign);
       squish(byte, t < 1880 ? -Math.round(beat) : t >= ADD && t < ADD+160 ? 3 : duck || t >= 2980 && t < ROLL ? 2 : 0);
       byte.jump = byte.s * (6*hop(part(t, ROLL, 3550)) + 3*hop(part(t, 4240, 4550)) + 3*hop(part(t, 6050, 6410)));
       byte.rot = sign*.21*hop(part(t, ROLL, 3550));
@@ -317,7 +327,8 @@ async function play(g, friend, targets, strike) {
         bit.y = byte.y + dy;
       }
       bit.jump = Math.max(0, bit.y - h.y - middle(bit)) * leap +
-        bit.s * (4*hop(part(t, 520, 920)) + 5*hop(part(t, HIT, 4460)) + 6*hop(part(t, 6320, 6740)));
+        bit.s * (4*hop(part(t, 520, 920)) + 2*hop(part(t, 1250, 1560)) +
+          5*hop(part(t, HIT, 4460)) + 6*hop(part(t, 6320, 6740)));
       bit.rotAround = 'center';
       bit.rot = t < 3370 ? -sign*TAU*easeInOut(part(t, 2810, 3370)) : 0;
       if (t >= HIT && !struck) {
@@ -328,9 +339,14 @@ async function play(g, friend, targets, strike) {
       }
       if (caught && present()) {
         const w = wheel(h, foe, sign, t);
-        foe.jump = w.lift;
+        const bounce = hop(part(t, DROP, DROP+220));
+        foe.jump = w.lift + 3*foe.s*bounce;
         foe.rotAround = 'center';
-        foe.rot = t < DROP ? sign*TAU*w.spin : 0;
+        foe.rot = t < DROP ? sign*TAU*w.spin : bounce ? sign*.22*bounce : 0;
+        if (t >= DROP) {
+          Object.assign(foe.pose, { eyes: 'closed', sit: true, legs: 'none', armL: 'side', armR: 'side' });
+          squish(foe, bounce ? 1 : 3);
+        }
       }
     });
   } finally {
@@ -341,4 +357,4 @@ async function play(g, friend, targets, strike) {
   }
 }
 
-export default { together: { stand: 'beside', play } };
+export default { together: { stand: 'beside', play, knockout: true } };
