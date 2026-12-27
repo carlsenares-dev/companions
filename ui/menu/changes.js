@@ -11,10 +11,19 @@ import { readLook, saveLook } from '../theme.js';
 
 const isIn = (all, id) => Object.hasOwn(all, id);
 const pick = (from, like) => Object.fromEntries(Object.keys(like).map(key => [key, from?.[key] ?? null]));
+const keysOf = (who, like, partly) => Object.entries(like).flatMap(([key, value]) => partly.includes(key)
+  ? Object.keys(value).map(part => `${who} ${key} ${part}`) : [`${who} ${key}`]);
 
 export function createChanges({ runtime, around, everyone, history, say, redraw }) {
   const { all } = runtime.inspect, named = (id, what) => t('frame.of', { name: companionName(all[id].design), what });
-  const changing = (name, how, does) => { history.change(name, how, does); redraw(); };
+  // (A host can answer later that it couldn't do it: a promise of false. Then it's as it was, which is said, and to be seen.)
+  function changing(name, how, does) {
+    const done = history.change(name, how, does);
+    redraw();
+    const failed = () => { say(t('made.no.failed')); redraw(); };
+    if (done?.then) done.then(answer => { if (answer === false || answer?.refused) failed(); }, failed);
+    else if (done === false || done?.refused) failed();
+  }
 
   // ---------- one companion ----------
   // Of these settings only what is named is changed, and only that is put back: `does: { jetpack: false }` is one switch. null takes one
@@ -36,8 +45,10 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
   const isOn = id => isIn(all, id) && around.onScreen(all[id]).on;
   // Whether it is as it should be, once the host has answered. (What went wrong is said where it belongs: around.js, made.js.)
   async function bring(id, on) {
-    try { await around.toggleOnScreen(all[id], on); } catch { /* it's in the console, and looked at below */ }
-    return isOn(id) === on;
+    try {
+      const answer = await around.toggleOnScreen(all[id], on);
+      return answer !== false && !answer?.refused && isOn(id) === on;
+    } catch { return false; }                // (said by around.js)
   }
 
   const does = {
@@ -45,50 +56,53 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // there is more to ask than whether the companion and its skin are there.
     set(id, partial, what, { pull = null, canBe = () => true } = {}) {
       if (!isIn(all, id)) return;            // (it went while somebody pressed)
-      changing(named(id, what), { read: () => read(id, partial), write: value => write(id, value), canBe: value => isHere(id, value) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
+      changing(named(id, what), { keys: keysOf(id, partial, PARTLY), read: () => read(id, partial), write: value => write(id, value),
+        canBe: value => isHere(id, value) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
     setAll(partial, what, { pull = null } = {}) {
-      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.entries(partial).map(([key, value]) => [key, key === 'weather' ? pick(all.weather, value) : all[key] ?? null])); };
-      changing(what, { read: now, write: value => runtime.setOptions(value), pull }, () => runtime.setOptions(partial));
+      // Switching snow on starts a shower. Its time belongs to that press, a later Stop doesn't.
+      const weather = partial.weather?.kind === 'snow' && runtime.getOptions().weather.kind === 'off' ? { ...partial.weather, started: true } : partial.weather;
+      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(all.weather, weather) : all[key] ?? null])); };
+      changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write: value => runtime.setOptions(value), pull }, () => runtime.setOptions(partial));
     },
     // How the menu looks (LOOK in theme.js): setLook('density', 'compact', 'Compact list').
     setLook(key, value, what) {
-      changing(what, { read: () => readLook(runtime)[key], write: to => saveLook(runtime, key, to) }, () => saveLook(runtime, key, value));
+      changing(what, { keys: [`look ${key}`], read: () => readLook(runtime)[key], write: to => saveLook(runtime, key, to) }, () => saveLook(runtime, key, value));
     },
     // Anything else that can be read and written (history.js): change(what, { read, write, canBe, pull }, does).
     change: changing,
-    // Something that is done by now and has its own way back: { name, back, again, untouched }. For what a host has to answer first.
+    // Something with its own way back, or a promise of it while the host answers.
     did(change) { history.add(change); redraw(); },
 
     async put(id, on) {
       if (!isIn(all, id) || isOn(id) === on) return;
       const name = named(id, t(on ? 'onScreen' : 'notOnScreen'));
-      if (await bring(id, on)) does.did({ name, back: () => bring(id, !on), again: () => bring(id, on), untouched: isBack => isIn(all, id) && isOn(id) === (isBack ? !on : on) });
+      await history.change(name, { keys: [`member ${id}`], read: () => isIn(all, id) ? isOn(id) : undefined, write: to => bring(id, to) }, () => bring(id, on));
+      redraw();
     },
     // Everyone goes for a while, or comes back.
-    hide: () => turn(t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
+    hide: () => turn('hidden', t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
     // A switch in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when it's gone.
-    setRow(now, on) {
-      const { label, temporary } = now();
-      return turn(label, () => now()?.on, to => now().set(to), on, temporary);
-    },
+    setRow: (now, on) => turn(`row ${now().key}`, now().label, () => now()?.on, to => now().set(to), on),
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
   };
-  // Something at the host that is on or off. It can take its time, so there is an Undo once it's really so.
-  async function turn(name, now, set, on, temporary = false) {
-    const was = now(), to = async next => { await set(next); return now() === next; };
-    let isDone = false;
-    try { isDone = await to(on); } catch (error) { console.error(error); }
-    if (isDone) does.did({ name, temporary, back: () => to(was), again: () => to(on), untouched: isBack => now() === (isBack ? was : on) });
-    else say(t('made.no.failed'));
+  // Something at the host that is on or off.
+  async function turn(key, name, now, set, on) {
+    const to = async next => {
+      try {
+        const answer = await set(next);
+        return answer !== false && !answer?.refused && now() === next;
+      } catch (error) { console.error(error); return false; }
+    };
+    if (!await history.change(name, { keys: [key], read: now, write: to }, () => to(on))) say(t('made.no.failed'));
     redraw();
   }
   async function step(how, done, nothing) {
     const what = await history[how]();
-    say(what === false ? t('made.no.failed') : what === null ? t(nothing) : t(done, { what }));
+    say(what?.notice ?? (what === false ? t('made.no.failed') : what === null ? t(nothing) : t(done, { what })));
     redraw();
   }
   return does;

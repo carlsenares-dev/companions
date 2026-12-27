@@ -378,17 +378,19 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
-- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
+- `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
   `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
+  `events: { pointer: false }` switches off spontaneous pointer play for everyone.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
-  dances that are on, then what is switched off.
+- When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
+  the order idle, dance and travel, followed by those that are off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -414,9 +416,9 @@ empty for one nobody has made anything for (on the website always). It throws fo
 - Settings aren't saved by it.
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
-enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
-say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
+hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
+files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
@@ -1555,7 +1557,7 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
 websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
-`colors`, `made`, `drawing`, `skins` and `apps` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
+`colors`, `made`, `drawing`, `skins`, `apps` and `texts` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
 stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
@@ -1570,9 +1572,10 @@ still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
-lies over something, breaks, or isn't translated (`menu-texts.js`). Coloring a companion, with its drafts and the
-editor, is looked at in each language that has the texts for it. The page draws those scroll bars itself, so the
-answer doesn't depend on the computer.
+lies over something, breaks, or isn't translated (`texts.js`, for both menus). The new menu's (`window-texts.js`) also finds out from the
+files of the app's window which texts they can show, and fails for one that nobody looked at. In the menu before (`menu-texts.js`) coloring
+a companion, with its drafts and the editor, is looked at in each language that has the texts for it. The page draws those scroll bars
+itself, so the answer doesn't depend on the computer. `--languages de,ja` looks at these only, while you mend something there.
 `--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had

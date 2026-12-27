@@ -1,4 +1,4 @@
-// new-own-moves: 29 checks, on the preview
+// new-own-moves: 35 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): a person's own animations on a companion's tab Moves, with the real
 // editor and what the browser keeps. What each button does, on both hosts and whatever is refused, is tools/menu-own-moves.test.mjs. Here is
 // what only an engine can say: a click where the button is, the keyboard, what plays in the big picture, and the layout. Returns a JSON
@@ -51,11 +51,12 @@ const cleared = () => { for (const key of Object.keys(localStorage)) if (/my-|co
 let me = await open('bit'), walk = null;
 await part('a new one', async () => {
   const titles = me.all('.page section').map(node => node.dataset.part);
-  check('each group that can have some has a way to a new one, Dances only that', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && !me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
+  check('each group that can have some has a way to a new one, Dances only that', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
   const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['editor.walk']).querySelector('.movetile')), its = box(add);
   check('it stands beside the others, and is narrower', [its, beside], Math.abs(its.top - beside.top) < 1 && its.left >= beside.right && its.width < beside.width);
   check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['editor.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
   await me.click('moves:new:walk');
+  await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor, with how to begin');
   check('the editor opens in the place of the page', me.focus(), !!me.editor() && !me.seen(me.on('tab:moves')) && me.focus().startsWith('begin:'));
   await me.click(me.one('.ed-begin'));
@@ -92,8 +93,8 @@ await part('playing', async () => {
 await part('its small menu', async () => {
   const name = me.list().animations.find(one => one.id === walk).name;
   await me.click(`own:more:${walk}`);
-  const list = box(me.one('.pop')), names = me.all('.pop button').map(node => node.textContent);
-  check('says what else can be done, inside the window', names, names.join() === ['editor.own.change', 'moves.own.rename', 'made.saveFile', 'made.delete'].map(key => STRINGS[key]).join() && isIn(list, box(me.frame)));
+  const list = box(me.one('.pop')), names = me.all('.pop button b').map(node => node.textContent), hint = me.one('.pop small');
+  check('says what else can be done, inside the window', names, names.join() === ['editor.own.change', 'moves.own.rename', 'made.saveFile', 'made.delete'].map(key => STRINGS[key]).join() && hint?.textContent === STRINGS['made.saveHolds'] && hint.parentElement.getAttribute('aria-describedby') === hint.id && isIn(list, box(me.frame)));
   me.key('Escape'); await pause(40);
   check('Escape closes it, back on its dots', me.focus(), !me.one('.pop') && me.focus() === `own:more:${walk}`);
   await me.choose(walk, 'moves.own.rename');
@@ -125,6 +126,7 @@ await part('deleted, and back', async () => {
 
 await part('left in the middle', async () => {
   await me.click('moves:new:free');
+  await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor');
   await me.click(me.one('.ed-begin')); await pause(40);
   const id = me.ids().find(one => one !== walk && !me.list().animations.some(({ id: its }) => its === one));
@@ -148,13 +150,69 @@ await part('left in the middle', async () => {
   await me.click(`own:undo:${draft.id}`);
   await until(() => other.on(`own:${draft.id}`), 'and comes back there');
   check('two windows show the same', other.ids(), other.ids().join() === me.ids().join() && !other.isOn(draft.id));
+  const extra = await me.has('idle', 'Stretch');
+  await until(() => other.on(`own:more:${extra}`), 'the extra move');
+  const dots = other.on(`own:more:${extra}`), section = dots.closest('section');
+  dots.scrollIntoView({ block: 'nearest' }); await pause(60);
+  await other.click(dots);
+  const opened = other.one('.pop')?.contains(other.d.activeElement);
+  await me.animations.remove('bit', extra);
+  await until(() => !other.on(`own:more:${extra}`), 'its row to go');
+  const tab = other.key('Tab');
+  check('when the row goes, focus stays in its group and the first Tab is free', other.focus(), opened && !other.one('.pop') && section.contains(other.d.activeElement) && !tab.defaultPrevented);
   other.close();
+});
+
+await part('a still of the hop', async () => {
+  const { id, editor } = await me.animations.open('bit', { as: 'hop' }), work = createPlayWork(editor), name = 'Bounce';
+  work.begin('still');
+  const { out } = work.result(), { art } = out.play.pictures[0], row = '.'.repeat(art[0].length);
+  // The editor leaves four empty rows above Bit. Lift it in just the second picture.
+  const hop = up => ({ ...out, play: { ...out.play, pictures: [0, up, 0, 0, 0].map(n => ({ ms: 200, art: [...art.slice(n), ...Array(n).fill(row)] })) } });
+  const tile = () => me.tile(id), canvas = () => tile()?.querySelector('.still canvas');
+  // Count only solid pixels. The floor is translucent.
+  function pixels(film) {
+    const { width, height } = film, { data } = film.getContext('2d').getImageData(0, 0, width, height);
+    let bottom = 0, blue = 0, gold = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) {
+      bottom = 1 + Math.floor(i / 4 / width);
+      if (data[i + 2] > data[i] + 60) blue++;
+      if (data[i] > data[i + 2] + 60) gold++;
+    }
+    return { bottom, blue, gold };
+  }
+  let last;
+  async function shown() {
+    await until(tile, 'the hop');
+    tile().scrollIntoView({ block: 'center' });
+    await until(() => canvas() && canvas() !== last && pixels(canvas()).bottom, 'Bit in the tile');
+    last = canvas();
+    return pixels(last);
+  }
+  await me.animations.use('bit', id, { ...out, name });
+  const standing = await shown();
+  check('Bit stands on the same ground as the other moves', standing, standing.bottom === 104 && standing.blue > 100 && me.seen(canvas()) && box(canvas()).height === box(tile().querySelector('.still')).height);
+  await me.animations.open('bit', { animation: id });
+  await me.animations.use('bit', id, { ...hop(3), name });
+  const up = await shown();
+  check('the tile shows Bit three squares up', up, up.blue > 100 && standing.bottom - up.bottom === 12);
+  const moment = tile().querySelector('small'), still = tile().querySelector('.still'), label = tile().querySelector('.name'), beside = me.tile(walk).querySelector('.name');
+  check('the moment is under the name and the names stay level', [box(still), box(label), box(moment), box(beside)],
+    moment.textContent === STRINGS['editor.when.hop'] && box(moment).top >= box(label).bottom - 1 && box(moment).top >= box(still).bottom && Math.abs(box(label).top - box(beside).top) < 1);
+  await me.animations.open('bit', { animation: id });
+  await me.animations.keep('bit', id, hop(1), name); await me.animations.flush();
+  const draft = await shown();
+  check('unfinished changes show on the same tile', draft, draft.blue > 100 && draft.bottom - up.bottom === 8 && tile().textContent.includes(STRINGS['made.unfinishedChanges']));
+  me.runtime.setCompanion('bit', { skin: 'gold' });
+  const gold = await shown();
+  check('the same picture wears the chosen skin', gold, gold.bottom === draft.bottom && gold.blue < draft.blue && gold.gold > draft.gold + 100);
+  me.runtime.setCompanion('bit', { skin: 'original' });
 });
 
 // Whatever its size, its pictures and the way it's shown: nothing beyond the edge, and no two things over each other.
 await part('every size', async () => {
   const long = 'The walk with the very long name of all of them', wrong = [];
-  for (const [as, name, how] of [['walk', long], ['walk', 'Unfinished one', { uses: false }], ['sleep', 'Curl'], ['idle', long], ['dance', 'Spin'], ['attack', 'Slam'], ['attack', long]]) await me.has(as, name, how);
+  for (const [as, name, how] of [['walk', long], ['walk', 'Unfinished one', { uses: false }], ['sleep', 'Curl'], ['idle', long], ['pointer', 'Wave'], ['dance', 'Spin'], ['attack', 'Slam'], ['attack', long]]) await me.has(as, name, how);
   await me.animations.pick('bit', 'attack', me.named('Slam'));
   me.close();
   let looked = 0;
@@ -180,6 +238,8 @@ await part('every size', async () => {
         }
         for (const [i, move] of moves.entries()) {
           const its = move.textContent.trim().slice(0, 30), parts = [...move.querySelectorAll('.check, .dots, .goes-on, .naming, .undo')].map(box), name = move.querySelector('.name > span') ?? move.querySelector('.name');
+          const when = move.querySelector('.when'), still = move.querySelector('.still');
+          if (when && (box(when).height > 2 * parseFloat(me.w.getComputedStyle(when).lineHeight) + 1 || (still && box(when).top < box(still).bottom))) wrong.push(`${at}: the moment of ${its} takes too much room`);
           if (boxes[i].left < inner.left - 1 || boxes[i].right > inner.right + 1) wrong.push(`${at}: ${its} is outside`);
           if (boxes.some((other, j) => j > i && !moves[i].contains(moves[j]) && boxes[i].left < other.right - 1 && other.left < boxes[i].right - 1 && boxes[i].top < other.bottom - 1 && other.top < boxes[i].bottom - 1)) wrong.push(`${at}: ${its} lies over another one`);
           if (parts.some(one => !isIn(one, boxes[i]))) wrong.push(`${at}: something of ${its} isn’t on it`);

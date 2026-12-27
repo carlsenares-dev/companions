@@ -3,7 +3,7 @@
 // then with real ones on both hosts. What is seen: tools/check-menu.mjs skins.   node --test tools/skins-menu.test.mjs
 import { A, B, C, NEW, pretendSkins, settle, skinsPage } from './lib/skins-page.mjs';   // (first: it sets up a page without a browser)
 import { colored, inSkin, skinWindows, which } from './lib/skin-windows.mjs';
-import { ID, NAME as PEBBLE, put, skinsIn, small, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { ID, put, skinsIn, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -782,22 +782,25 @@ for (const kind of ['preview', 'app']) test(`a skin that was colored in one wind
   assert.deepEqual([...w.made().values()].map(inSkin), [2]);
 });
 
-for (const kind of ['preview', 'app']) test(`its companion is deleted in another window while a step waits: what is colored after that is lost, and that is said, also once the first one is kept (${kind})`, async t => {
+for (const kind of ['preview', 'app']) test(`the last strokes wait for a companion deleted in another window (${kind})`, async t => {
   for (const way of ['Back', 'closing']) {
     const w = world(kind), window = await w.open(), other = await w.open();
     t.after(() => { for (const one of [...w.windows]) one.close(); });
     await put(window, small());
     const page = skinsPage(t, window, { chosen: ID });
     await page.click('skins:make');
-    const { id } = page.editor.given, lost = words('made.skin.lost', { name: PEBBLE, skin: 'Sunset' });
+    const { id } = page.editor.given, last = tinted(small(), 2, id, { does: it => it.paint('front', [[2, 1], [3, 1]], '#ffd700') });
     page.editor.color(tinted(small(), 1, id), 'Sunset');
     await settle();
-    await other.drafts.remove(ID); await settle();
-    assert.equal(await page.editor.color(tinted(small(), 2, id), 'Sunset'), false);
-    mock.timers.tick(800); await settle();
-    assert.deepEqual([w.drafts().size, page.did().filter(what => what.startsWith('bar')), page.words(), page.visits.unsaved()], [1, [], [STRINGS['made.no.gone']], true], way);
-    if (way === 'closing') assert.equal(await page.visits.finish(), lost);
-    else { page.editor.back(); await settle(); assert.deepEqual(page.words(), [lost]); }
+    const { rev } = await other.drafts.remove(ID); await settle();
+    assert.equal(window.skins.canHave(ID), false);
+    const kept = page.editor.color(last, 'Sunset');
+    if (way === 'closing') assert.equal(await page.visits.finish(), null);
+    else { page.editor.back(); await settle(); }
+    assert.deepEqual([await kept, w.drafts().size, page.words(), page.visits.unsaved()], [true, 1, [], false], way);
+    await other.drafts.restore(ID, rev); await settle();
+    const later = await w.restart(), { from, editor } = await later.skins.open(ID, { skin: id });
+    assert.deepEqual([from, editor.skin.colors, editor.skin.inks, editor.skin.drawings.front.ink], ['draft', last.colors, last.inks, last.drawings.front.ink], way);
   }
 });
 

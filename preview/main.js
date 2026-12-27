@@ -46,9 +46,8 @@ const world = createPreviewWorld(scene);
 world.writing = createWriting($('writer'), $('reply'), raise, world.relEl);
 let local;
 try { local = localStorage; } catch { /* storage is optional */ }
-$('unkept').hidden = !!local;
 const store = createStorage(local);
-const kept = createKept({ storage: local, page: window, locks: local && navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
+const kept = createKept({ storage: local, page: window, locks: navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
 // (Without a list the menu says so: runtime/made.js asks for it too.)
 const madeOnes = (await kept.list().catch(error => { console.error(error); return { files: [] }; })).files.filter(({ text }) => !isOtherKind(text)).map(({ id }) => id);
 function savedOnScreen() {
@@ -124,11 +123,6 @@ const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ?
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
-if (!local) on(window, 'beforeunload', e => {
-  panel.finish();
-  const goes = drafts.unfinished().length || Object.keys(all).some(made.isMade) || skins.whose().length || animations.whose().length;
-  if (goes || panel.unsaved() || drafts.unsent().length) { e.preventDefault(); e.returnValue = true; }
-});
 const reopen = $('reopen');
 // ---------- windows: drag by the title bar; the dots close or shrink them ----------
 windows.forEach(win => {

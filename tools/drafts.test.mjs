@@ -25,8 +25,8 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const settle = async (turns = 12) => { while (turns--) await turn(); };
 const pass = async ms => { mock.timers.tick(ms); await settle(); };
 
-// Drawings that differ in one color, all with the same design: which one it is, is all that matters here.
-const bit = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), { design } = build(bit), LETTER = Object.keys(bit.colors)[0];
+// An unused color tells the drawings apart without changing the design.
+const bit = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), { design } = build(bit), LETTER = 'Z';
 const colored = n => ({ ...bit, colors: { ...bit.colors, [LETTER]: `#${n.toString(16).padStart(6, '0')}` } });
 const which = source => (source ? parseInt(source.colors[LETTER].slice(1), 16) : null);
 const inDraft = text => (text === null || text === undefined ? null : which(readDraft(text).source));

@@ -343,7 +343,7 @@ test('what was undone in there and then left can’t come back as something else
 
 // ---------- what can't be kept ----------
 const wipe = me => { const [w, h] = me.size(), all = Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => [r % 2 ? w - 1 - c : c, r])).flat(); me.click('tool:eraser'); if (me.find('tip:1')) me.click('tip:1'); me.stroke(...all); };
-test('a picture with nothing left to see isn’t kept, and what was good before it is, whichever way somebody leaves', async t => {
+test('a picture with nothing left to see stays erased, whichever way somebody leaves', async t => {
   for (const way of ['Back', 'the key Escape', 'the window that closes', 'an end without a word', 'a page that is hidden']) for (const before of ['new', 'picked']) {
     const start = before === 'new' ? walker() : given(walker(), { play: flat('idle', [ROWS]), colors: walker().colors, follows: {} }), what = `${way}, ${before}`, me = await open(t, start);
     await me.tab(); await me.row('idle');
@@ -355,10 +355,12 @@ test('a picture with nothing left to see isn’t kept, and what was good before 
     assert.equal(at(playIn(good, id), 0, [0, 0]), RED);
     wipe(me);
     await until(() => me.says().includes(words('play.no.empty', { n: 1, at: '1' })), 'the words for it');
-    assert.ok(alike(me.last(), good) && alike(me.now(), good), `${what}: the last good one stays`);
+    const erased = me.now();
+    assert.equal(squares(playIn(erased, id), 0).length, 0, what);
+    assert.ok(alike(me.last(), erased) && isKept(erased), what);
     assert.ok(me.off('use'), 'it can’t be used like that');
     await WAYS[way](me);
-    assert.deepEqual([playIn(me.last(), id), pickedIn(me.last())], [playIn(good, id), before === 'picked' ? [id] : []], what);
+    assert.deepEqual([playIn(me.last(), id), pickedIn(me.last())], [playIn(erased, id), before === 'picked' ? [id] : []], what);
     me.close();
   }
 });
