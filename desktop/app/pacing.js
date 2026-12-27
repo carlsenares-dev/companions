@@ -38,21 +38,6 @@ export const RATES = {
   battery: { fast: 30, active: 30, drift: 10, calm: 4, still: 2 },
   saver: { fast: 20, active: 20, drift: 5, calm: 3, still: 2 },
 };
-// Compare just the support in use. Typing can change many other lines.
-export function supportChanged(me, before, now) {
-  if (me.win) {
-    const w = now.occluders.find(o => o.id === me.win.id);
-    if (!w || w.l !== me.win.l || w.t !== me.win.t) return true;
-  }
-  const on = me.along || me.anchor?.base || me.anchor?.ledge?.base || me.anchor?.ledge;
-  if (!on) return false;
-  const surface = world => on.id === 'floor' ? world.floor : world.surfaces?.find(s => s.id === on.id);
-  const a = surface(before), b = surface(now);
-  return a !== b && (!a || !b || a.x1 !== b.x1 || a.x2 !== b.x2 || a.from !== b.from ||
-    a.y !== b.y || a.scale !== b.scale || a.room !== b.room || a.clearance !== b.clearance ||
-    a.at !== b.at || a.wallSide !== b.wallSide || a.pill?.t !== b.pill?.t);
-}
-
 export const LEVELS = ['still', 'calm', 'drift', 'active', 'fast'];
 // How many there are at a level in a power mode, never more than `cap`.
 export const rateOf = (mode, level, cap = Infinity, rates = RATES) => Math.max(1, Math.min(cap, (rates[mode] || rates.mains)[level]));

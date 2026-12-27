@@ -39,7 +39,7 @@ pub(super) struct Uia {
     /// last of four that Electron takes for a screen reader, and editors work another way then. The walk
     /// stops before a page, so this only makes sure (README, "What an app made with Electron says").
     pub one: IUIAutomationCacheRequest,
-    /// The desktop's icons, with their runtime IDs and bounds.
+    /// The desktop's icons: the list view's children, rectangles only.
     pub icons: IUIAutomationCacheRequest,
     pub walker: IUIAutomationTreeWalker,
     /// A web page's elements, one level at a time (`page.rs`): what kind, where, whether on screen
@@ -86,7 +86,6 @@ impl Uia {
         let icons = automation.CreateCacheRequest().ok()?;
         icons.AddProperty(UIA_BoundingRectanglePropertyId).ok()?;
         icons.AddProperty(UIA_IsOffscreenPropertyId).ok()?;
-        icons.AddProperty(UIA_RuntimeIdPropertyId).ok()?;
         icons.SetTreeScope(TreeScope_Children).ok()?;
         icons.SetAutomationElementMode(AutomationElementMode_None).ok()?;
         let walker = automation.ControlViewWalker().ok()?;
@@ -140,15 +139,6 @@ pub(super) struct El {
     pub element: IUIAutomationElement,
 }
 
-fn siblings<T>(out: &mut Vec<T>, count: i32, mut visit: impl FnMut(i32, &mut Vec<T>)) {
-    for i in 0..count {
-        if out.len() >= MAX_ELEMENTS {
-            break;
-        }
-        visit(i, out);
-    }
-}
-
 /// An element and everything cached below it, depth first, at most MAX_ELEMENTS.
 pub(super) unsafe fn collect(e: &IUIAutomationElement, parent: Option<usize>, out: &mut Vec<El>) {
     if out.len() >= MAX_ELEMENTS {
@@ -157,11 +147,11 @@ pub(super) unsafe fn collect(e: &IUIAutomationElement, parent: Option<usize>, ou
     let me = out.len();
     out.push(el_of(e, parent, false));
     if let Ok(kids) = e.GetCachedChildren() {
-        siblings(out, kids.Length().unwrap_or(0), |i, out| {
+        for i in 0..kids.Length().unwrap_or(0) {
             if let Ok(k) = kids.GetElement(i) {
                 collect(&k, Some(me), out);
             }
-        });
+        }
     }
 }
 
@@ -209,16 +199,13 @@ pub(super) fn descends(els: &[El], e: &El, ancestor: usize) -> bool {
 }
 
 /// The element's runtime id (UI Automation's identity for it while it lives), hashed.
-pub(super) unsafe fn runtime_id(e: &IUIAutomationElement) -> u64 {
+unsafe fn runtime_id(e: &IUIAutomationElement) -> u64 {
     let Ok(v) = e.GetCachedPropertyValue(UIA_RuntimeIdPropertyId) else { return 0 };
     let inner = &v.Anonymous.Anonymous;
     if inner.vt != VARENUM(VT_ARRAY.0 | VT_I4.0) {
         return 0;
     }
-    let ints: Vec<i32> = read_array(inner.Anonymous.parray, usize::MAX);
-    if ints.is_empty() {
-        return 0;
-    }
+    let ints: Vec<i32> = read_array(inner.Anonymous.parray);
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for x in ints {
         h = (h ^ x as u32 as u64).wrapping_mul(0x0100_0000_01b3);
@@ -227,13 +214,13 @@ pub(super) unsafe fn runtime_id(e: &IUIAutomationElement) -> u64 {
 }
 
 /// A one-dimensional SAFEARRAY's elements (it stays owned by whoever gave it).
-unsafe fn read_array<T: Copy>(sa: *mut SAFEARRAY, limit: usize) -> Vec<T> {
+unsafe fn read_array<T: Copy>(sa: *mut SAFEARRAY) -> Vec<T> {
     if sa.is_null() {
         return Vec::new();
     }
     let lo = SafeArrayGetLBound(sa, 1).unwrap_or(0);
     let hi = SafeArrayGetUBound(sa, 1).unwrap_or(-1);
-    let n = ((hi as i64 - lo as i64 + 1).max(0) as usize).min(limit);
+    let n = (hi - lo + 1).max(0) as usize;
     let mut p: *mut c_void = std::ptr::null_mut();
     let mut out = Vec::with_capacity(n);
     if n > 0 && SafeArrayAccessData(sa, &mut p).is_ok() {
@@ -245,26 +232,24 @@ unsafe fn read_array<T: Copy>(sa: *mut SAFEARRAY, limit: usize) -> Vec<T> {
 
 /// The rectangles of a document's visible text, one or more per line: one call for the visible
 /// ranges, one per range. Positions only.
-pub(super) unsafe fn visible_lines(text: &IUIAutomationTextPattern, deadline: std::time::Instant) -> Option<Vec<Rect>> {
+pub(super) unsafe fn visible_lines(text: &IUIAutomationTextPattern) -> Option<Vec<Rect>> {
     let ranges = text.GetVisibleRanges().ok()?;
-    if std::time::Instant::now() >= deadline {
-        return None;
-    }
-    super::super::spots::text_ranges(deadline, 0..ranges.Length().ok()?, (), |k, out| {
-        let range = ranges.GetElement(k).map_err(|_| ())?;
-        if std::time::Instant::now() >= deadline {
-            return Err(());
-        }
-        let sa = range.GetBoundingRectangles().map_err(|_| ())?;
-        let d: Vec<f64> = read_array(sa, 4 * (2000 - out.len()));
+    let mut out = Vec::new();
+    for k in 0..ranges.Length().unwrap_or(0) {
+        let Ok(range) = ranges.GetElement(k) else { continue };
+        let Ok(sa) = range.GetBoundingRectangles() else { continue };
+        let d: Vec<f64> = read_array(sa);
         let _ = ::windows::Win32::System::Ole::SafeArrayDestroy(sa);
         for q in d.chunks_exact(4) {
             if q[2] >= 1.0 && q[3] >= 2.0 {
                 out.push(Rect::new(q[0] as i32, q[1] as i32, (q[0] + q[2]).ceil() as i32, (q[1] + q[3]).ceil() as i32));
             }
         }
-        Ok(())
-    }).ok()
+        if out.len() > 2000 {
+            break;
+        }
+    }
+    Some(out)
 }
 
 // ---------- programs ----------
@@ -431,16 +416,6 @@ pub(super) fn rect(r: RECT) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn no_more_siblings_are_fetched_after_a_subtree_fills_the_limit() {
-        let mut calls = 0;
-        siblings(&mut Vec::new(), 10000, |_, out| {
-            calls += 1;
-            out.resize(MAX_ELEMENTS, ());
-        });
-        assert_eq!(calls, 1);
-    }
 
     #[test]
     fn a_program_is_named_as_people_know_it() {

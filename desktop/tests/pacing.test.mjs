@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED, supportChanged } from '../app/pacing.js';
+import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED } from '../app/pacing.js';
 import { createClock } from '../../runtime/clock.js';
 
 // Timers at their time, display frames at every vsync while one is asked for.
@@ -97,21 +97,6 @@ test('waking decides again at once; a grab gets the fast rate for a while', () =
   assert.ok(d.rate(3000, 3800) >= 55, `boosted: ${d.rate(3000, 3800)}`);
   env.run(5000);
   assert.ok(d.rate(4000, 5000) <= RATES.mains.calm + 1, `calm again after the boost: ${d.rate(4000, 5000)}`);
-});
-
-test('a close or reflow wakes a still overlay immediately, another line does not', () => {
-  const win = { id: 'win', l: 100, t: 100 }, seat = { id: 'seat', x1: 200, x2: 400, y: 300 };
-  const me = { win, anchor: { ledge: seat } }, before = { occluders: [win], surfaces: [seat] };
-  assert.ok(!supportChanged(me, before, { ...before, surfaces: [{ ...seat }, { ...seat, id: 'other' }] }));
-  for (const world of [{ occluders: [], surfaces: [] }, { ...before, surfaces: [{ ...seat, y: 320 }] }]) {
-    const env = pretend(), d = drawing(env, { level: () => 'still' });
-    env.run(1010);
-    const n = d.drawn.length;
-    assert.ok(supportChanged(me, before, world));
-    d.pacer.boost(150, 'fast');
-    env.run(1050);
-    assert.ok(d.drawn.length > n);
-  }
 });
 
 test('battery, saver and the debug cap lower the rates', () => {

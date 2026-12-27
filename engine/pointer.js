@@ -23,7 +23,7 @@ import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Canc
 import { cast, heightOf, fits, restOnScreen, seatX, spotPoint, spotScale, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
 import { hiddenOn, unseen } from './cover.js';
-import { travelTo, hopStop, arrive, fallDown, baseOf, wayBack } from './travel.js';
+import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
 import { activityOf } from './activity.js';
@@ -264,7 +264,7 @@ export async function chase(g, { far = false, shown = false, until = Infinity } 
     const p = target(me, shown), spot = p && spotBeside(me, p, { sameSide: true });
     if (!spot || (!shown && !calm())) return false;
     const from = me.anchor ? baseOf(me.anchor) : null;
-    const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S, 5, hopStop(me)) : [];
+    const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S) : [];
     const near = from && route && route.length <= 4;
     if (!near && !far) return false;                         // out of its reach
     // At a low pointer the whole approach stays on the side it started on, including

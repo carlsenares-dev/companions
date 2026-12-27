@@ -4,7 +4,7 @@
 use super::super::display::Icons;
 use super::*;
 use crate::system::covered::{browser::Browser, said, Answer};
-use crate::system::spots::{line_of, order, AppsPace};
+use crate::system::spots::{line_of, AppsPace};
 use crate::system::{Desktop, Edge, Hold, InParts, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
@@ -111,14 +111,10 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let mut on_its_way = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&going, &mut on_its_way, &SpotRules::default());
     assert_eq!((on_its_way.taskbars[0].slide, snap.taskbars[0].slide), (slide, None));
-    // Its reserved strip stays in the work area. Only its glass supports feet.
+    // A Dock that stays up keeps its strip (the floor lies on it).
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
     place(&found, &mut up, &SpotRules::default());
-    assert_eq!(up.taskbars[0].bounds, frame);
-    let world = crate::system::to_world(&up, "display:1", 0.0).unwrap();
-    assert_eq!(world.floor.y, 982.0);
-    let glass = world.surfaces.iter().find(|s| s.kind == "bar").unwrap();
-    assert_eq!((glass.x1, glass.x2, glass.y), (200.0, 1300.0, 915.0));
+    assert_eq!(up.taskbars[0].bounds, Rect::new(0, 910, 1512, 982));
     assert_eq!(up.spots.len(), 2);
     // The Dock's switch off: no icons (its frame still known from the last look).
     let mut off = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
@@ -797,20 +793,6 @@ fn icons_are_read_the_moment_stage_manager_shows_them() {
     // Nothing known any more (switched off and on): due at once.
     icons.forget();
     assert!(!icons.shown && icons.check(&both, DESKTOP_GATE, at(3081), stage));
-}
-
-#[test]
-fn covering_the_desktop_keeps_the_icon_but_hiding_icons_removes_it() {
-    let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
-    looker.desktop.push(spot("icon1", On::Desktop, 200, 300, icons::FINDER));
-    let cadence = Cadence::at(AppsPace::Mains).unwrap();
-    // Uncovered before the next settings check, it still has the same feet on it.
-    for (hidden, window) in [(false, SCREEN), (false, Rect::new(0, 100, 800, 700)), (true, SCREEN)] {
-        let snap = with_desktop(hidden, window);
-        looker.desktop(&snap, &cadence, Instant::now());
-        assert_eq!(looker.desktop.is_empty(), hidden);
-        assert_eq!(looker.found(&snap).desktop.len(), usize::from(!hidden));
-    }
 }
 
 #[test]

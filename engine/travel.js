@@ -59,7 +59,7 @@ export async function travelTo(spot, g, how) {
   if (!way) {
     if (start && start.id === target.id) way = 'walk';
     else {
-      const route = start && start.kind !== 'chair' && start.kind !== 'caret' ? planRoute(start, target, env.S, 5, hopStop(me)) : null;
+      const route = start && start.kind !== 'chair' && start.kind !== 'caret' ? planRoute(start, target, env.S) : null;
       way = route && route.length <= 4 ? { route } : longWay(me, goal);
     }
   }
@@ -244,22 +244,15 @@ async function blinkTo(ledge, goal, g) {
 // A small jump to target() (read live). The size steps gradually if the destination needs
 // a different size (text, inside the search bar). When the place goes away on the way, target() gives null: it lands
 // where that was. A companion's own way of hopping gets the last place instead of null.
-export async function hopTo(target, g, toScale = g.me.s, landing = null) {
+export async function hopTo(target, g, toScale = g.me.s) {
   const me = g.me;
   const own = ability(me.design.moves?.hop)?.hop;   // its own way of hopping ("hop" in its moves: Bit's squishy bounce)
   if (own) {
     let last = target();
-    if (!last) return false;
-    // Each style takes its own time to spring. Follow the source until
-    // the first frame off it (follow in the runtime).
-    if (!landing) return own(() => (last = target() || last), g, toScale);
-    me.landing = landing;
-    try { return await own(() => (last = target() || last), g, toScale); }
-    finally { me.landing = null; }
+    return last ? own(() => (last = target() || last), g, toScale) : false;
   }
   const p = me.pose;
   pulse(me, 'squash'); await wait(100, g);
-  if (landing) me.along = landing;
   const x0 = me.x, y0 = me.y, s0 = me.s;
   let end = target();
   if (!end) return false;
@@ -289,13 +282,11 @@ async function followRoute(route, spot, g) {
   const steps = route.map(h => ({ from: alongEdge(h.from), to: alongEdge(h.to), tdx: h.takeoff - h.from.geom().x1, ldx: h.land - h.to.geom().x1 }));
   for (const st of steps) {
     const ga = st.from.geom();
-    if (!ga) return false;
-    const ok = await movingOn(me, st.from, async from => {
-      if (!(await walk(from, ga.x1 + st.tdx, g))) return false;
-      await wait(rand(60, 180), g);
-      if (!st.to.geom()) return false;
-      return hopTo(() => { const gb = st.to.geom(); return gb && { x: gb.x1 + st.ldx, y: gb.y }; }, g, spotScale(me, { ledge: st.to }), st.to);
-    });
+    if (!ga || !(await walkOn(st.from, ga.x1 + st.tdx, g))) return false;
+    await wait(rand(60, 180), g);
+    const to = st.to.geom();
+    if (!to) return false;
+    const ok = await movingOn(me, st.to, () => hopTo(() => { const gb = st.to.geom(); return gb ? { x: gb.x1 + st.ldx, y: gb.y } : null; }, g, Math.min(env.S, to.s ?? env.S)));
     if (!ok) return false;
   }
   const pt = spotPoint(me, spot);
@@ -399,13 +390,7 @@ export const tooHighUp = (me, ledge) => ledge.kind !== 'air' && !clearsTop(me, l
 // Whether the surface takes somebody there, whoever or whatever brings it down on it: a place that a window covers catches nobody, also where somebody
 // rests in it (surfaceBelow counts that one, for whoever is on it already), and none does where most of its body would be behind windows (cover.js),
 // there or, near an end, where it moves in to from there (spotUnder).
-function landingX(me, ledge, g, x) {
-  if (!showsAt(ledge, x, g.y + 1) || hiddenOn(me, ledge, x)) return null;
-  const at = g.x1 + spotUnder(me, { ledge, g }, 'stand', x).dx;
-  return at !== x && hiddenOn(me, ledge, at) ? null : at;
-}
-const takes = (me, ledge, x) => landingX(me, ledge, ledge.geom(), x) != null;
-export const hopStop = me => (ledge, g, x) => landsOn(me, ledge) ? landingX(me, ledge, g, x) : null;
+const takes = (me, ledge, x) => { const g = ledge.geom(); return showsAt(ledge, x, g.y + 1) && ![x, g.x1 + spotUnder(me, { ledge, g }, 'stand', x).dx].some(at => hiddenOn(me, ledge, at)); };
 export const catches = (me, ledge, x) => landsOn(me, ledge) && takes(me, ledge, x);
 // The surface under a point that a move of its own lets it down on (surfaceBelow), by the same rule. `ok(ledge)`: what else it has to be.
 export const groundFor = (me, x, y, ok = () => true) => surfaceBelow(x, y, undefined, undefined, l => ok(l) && !hiddenOn(me, l, x));

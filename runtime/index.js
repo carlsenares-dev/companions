@@ -273,7 +273,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const here = under(me);
         arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
       }
-      me.moving = me.steady = false; me.dest = me.along = me.landing = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
+      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       acts.restoreHead(me);
       if (hanging && spotPoint(me, me.anchor)) { Object.assign(me, { bob: 0, think: false, typing: false }); return; }
@@ -723,10 +723,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function follow(me, now) {
       const was = stood.get(me);
       stood.delete(me);
-      if (me.landing && (me.jump || (was && Math.abs(me.y - was.y) > 2))) {
-        me.along = me.landing;
-        me.landing = null;
-      }
       if (options.ride) {
         let spot = me.dest || me.anchor;
         const geom = spot && baseOf(spot).geom();

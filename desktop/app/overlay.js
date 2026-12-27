@@ -22,7 +22,7 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
-import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
+import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
@@ -111,14 +111,14 @@ const world = {
 const ahead = createAhead(dpr);
 let stands = null;   // the timer for when a window that moved stands still
 function setWorld(next) {
-  const { world: there, again } = ahead(next, performance.now(), runtime?.inspect.cast);
+  const { world: there, again } = ahead(next, performance.now());
   current = fit(there);
   for (const changed of watchers) changed();
   clearTimeout(stands);
   stands = again === null ? null : setTimeout(() => {
-    const was = hidesSome(), previous = current;
+    const was = hidesSome();
     setWorld(next);
-    if (carried(previous) || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
+    if (carried() || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
   }, again + 1);
 }
 
@@ -193,7 +193,7 @@ let givesWay = false;
 const hidesSome = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0 || !!runtime?.inspect.behind();
 // Whether a window somebody stands on has moved since the last frame: the next one comes at once then, and at the fast rate, for in one that
 // comes late they are beside their place on it.
-const carried = previous => !!runtime?.inspect.cast.some(me => supportChanged(me, previous, current));
+const carried = () => !!runtime?.inspect.cast.some(me => { const win = me.win && current.occluders.find(o => o.id === me.win.id); return win && (win.l !== me.win.l || win.t !== me.win.t); });
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
@@ -484,7 +484,6 @@ async function hostEvent(event) {
       }
       break;
     case 'world': {
-      const previous = current;
       const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
       timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
       // Only after applying it. Repeat the receipt on a heartbeat if that call went missing.
@@ -494,12 +493,11 @@ async function hostEvent(event) {
       }
       // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
       if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
-      // Typing changes lines on every key. Only an occupied line needs a quick frame.
-      const moved = carried(previous);
-      if (!moved && windows() === before) break;
+      // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
+      if (windows() === before) break;
       // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
       // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
-      if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
+      if (carried() || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
     }
     case 'idle':

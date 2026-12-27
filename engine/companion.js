@@ -201,9 +201,8 @@ export function fitsWearing(me, ledge, head) {
 // world's ceiling, if the host gives one. (Hanging under something, its body is below that anyway.
 // The floor always counts: there is nothing further down to go to.)
 export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
-  const g = ledge === FLOOR ? null : ledge.geom();
-  if (g?.clearance != null && heightOf(me, s) > g.clearance) return false;
-  return !g || ceiling() === null || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
+  const g = ceiling() === null || ledge === FLOOR ? null : ledge.geom();
+  return !g || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
 }
 // How high its feet can be for all of it to be below that.
 export const highest = (me, s = me.s) => (ceiling() ?? 0) + Math.max(rowsOf(me), drawnReach(me).up) * s;
