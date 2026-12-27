@@ -12,6 +12,7 @@ import { can } from './catalog.js';
 import { happyHop } from './acts.js';
 import { BANG } from './props.js';
 import { clearProps } from './stage.js';
+import godsFinish from './gods-finish.js';
 import * as fx from './particles.js';
 
 // Split each of 9999 equal intervals at the help threshold. Alternate winners between
@@ -83,9 +84,11 @@ function recoverSpectator(me, before, cut = false) {
 export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
-  plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, drop,
-  reactToLoss, readyToFinish, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
+  plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, drop, popBack,
+  reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
 }) {
+  const { triesFirst, lies } = godsFinish({ foeOf, fighterOf, span, crowded, face, drop, both, perform, awe, unleash, guard, mark, popBack, dazed });
+
   // The others a big attack is aimed at. Whoever watches ends its own move first, where it is (watch): they have a moment for that, all of them
   // together. With nobody in the middle of one the attack begins at once.
   async function takeAim(D, g, U, stopped) {
@@ -239,6 +242,9 @@ export default function helpers({
     return true;
   }
 
+  // Whether Ares will come between Aphrodite and the last blow (askForHelp).
+  const saves = (D, target) => target.design.id === 'aphrodite' && !!D.runHelper && cast.some(me => me.design.id === 'ares' && available(D, me) && wayIn(D, me, foeOf(D, target)));
+
   function savesAphrodite(D, target) {
     return target.design.id === 'aphrodite' && (D.help?.rescue || askForHelp(D, target));
   }
@@ -382,6 +388,12 @@ export default function helpers({
     return done || !D.live() || !D.help || D.help === help ? done : lastExchange(D);
   }
 
+  async function readyToFinish(D, me) {
+    await recoverForReply(D, me);
+    if (!D.live()) return;
+    await landForReply(D, fighterOf(D, me).g);
+    Object.assign(me, { rot: 0, bob: 0 });
+  }
   async function exchange(D) {
     const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
     await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
@@ -394,6 +406,9 @@ export default function helpers({
       if (await pair) return true;
       if (!D.live()) return false;
     }
+    const gods = !!D.gods;
+    if (gods) await triesFirst(D, saves(D, loser));
+    if (!D.live()) return false;
     const takeIt = async () => {
       try {
         if (winner === god) await awe(D, f.g);
@@ -423,6 +438,7 @@ export default function helpers({
       theirs(me => perform(D, me, winner === god ? 'last stand' : 'counter', reply, true))(winner).finally(() => { D.rest = true; }),
       theirs(takeIt)(loser),
     );
+    if (gods && !D.help) await lies(D, loser);
     return f.hp <= 0;
   }
 
@@ -472,22 +488,16 @@ export default function helpers({
       }
       await perform(D, other, 'counter', g => lastCounter(D, g), true);
       if (!D.live() || fighterOf(D, god).hp > 0) return false;
-      D.rest = true;
-      await both(knockout(D, fighterOf(D, god)),
-        cheer(small, helping(D) ? h.me : god), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
+      await knockout(D, fighterOf(D, god), cheer(small, helping(D) ? h.me : god), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
     }
     D.settled = { winner, loser, assisted: true, ...(loser.evil && { ko: true }) };
     return D.live() && fighterOf(D, loser).hp <= 0;
   }
 
-  async function knockout(D, f) {
-    await reactToLoss(D, f);
-    if (f.down) {
-      f.down = false;
-      resetPose(f.me);
-      standHere(f.me);
-      setShape(f.me, 'normal', 'front');
-    }
+  // Beaten by two: knocked out as in any other duel, while these two are glad; there it sits until the winner helps it up (ending).
+  async function knockout(D, f, ...glad) {
+    await both(reactToLoss(D, f), both(...glad).finally(() => { D.rest = true; }));
+    if (D.friendly || D.gods) await lies(D, f.me);
   }
 
   async function cheer(g, friend) {
@@ -598,8 +608,12 @@ export default function helpers({
         await animate(240, g, t => {
           const p = spotPoint(me, spot);
           if (!p) return;
-          if (t === 1) arrive(me, spot);
-          else Object.assign(me, { anchor: null, moving: true, x: lerp(x, p.x, easeOut(t)), y: lerp(y, p.y, easeOut(t)) });
+          if (t === 1) {
+            // (Knocked out, it goes on sitting there.)
+            const { target } = me, sits = D.f.get(me)?.down && { ...me.pose };
+            arrive(me, spot);
+            if (sits) Object.assign(Object.assign(me, { target }).pose, sits);
+          } else Object.assign(me, { anchor: null, moving: true, x: lerp(x, p.x, easeOut(t)), y: lerp(y, p.y, easeOut(t)) });
         });
         if (!me.anchor) await fallDown(g, { dropped: true });       // (its window has gone from under it)
       } catch (e) { if (!(e instanceof Cancelled)) throw e; }
@@ -667,8 +681,9 @@ export default function helpers({
     if (!D.live()) return false;
     const hit = D.ultra.struck.has(loser);
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
-    D.rest = true;
-    await both(hit && knockout(D, f), cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner)));
+    const glad = [cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner))];
+    f.thrown = h.move.thrown;                          // (the attack has thrown it down itself: it only sits)
+    await (hit ? knockout(D, f, ...glad) : both(...glad));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
     D.ultra.separating = true;
