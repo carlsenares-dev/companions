@@ -188,7 +188,8 @@ import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
+import { speakerPixels, standPixels } from '../../engine/party-props.js';
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
@@ -2471,13 +2472,6 @@ const STRIPS = [
     about: 'Back it tips, then forward, and a slosh of coffee flies over the rim and comes down on the bug.',
     rows: ds => [{ design: ds.coffee, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('coffeesplash').attack(g, mite); } } },
-  { ...ACT, id: 'mocha-balloon', title: 'Mocha goes by balloon', S: 3, w: 104, h: 104, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['coffee'],
-    about: 'Its steam draws a hot-air balloon, and this one holds. Slowly up, then across. It nods off, the balloon goes limp like a nightcap, and one big puff catches it.',
-    rows: ds => [{ design: ds.coffee, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'steamballoon') },
-  // Ferris (abilities/alwayssideways.js).
-  { ...ACT, id: 'ferris-sideways', title: 'Ferris only goes sideways', S: 3, w: 104, h: 70, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['ferris'],
-    about: 'It turns until the way there is sideways, one click too far and back, and scuttles off through thin air. Half way it feels for the ground. There is none.',
-    rows: ds => [{ design: ds.ferris, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'alwayssideways') },
   // The Kasa-obake's prank on a friend, its umbrella tricks (abilities/licksurprise.js, umbrellaspin.js,
   // umbrelladrift.js, gustride.js) and its nap in an umbrella stand (umbrellastand.js).
   { ...ACT, id: 'kasa-prank', title: 'Kasa-obake: a lick and a boo', S: 3, w: 84, h: 40, frames: 16, wrap: 8, start: ['floor', 16], cast: ['kasa-obake', 'clawd', 'duck'],
@@ -3711,9 +3705,6 @@ const STRIPS = [
     about: 'He loads a walnut and fires the kernel.',
     rows: ds => [{ design: ds.nutcracker, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('walnutshot').attack(g, mite); } } },
-  { ...ACT, id: 'nutcracker-cannon', title: 'The Nutcracker and his toy cannon', S: 3, w: 104, h: 84, frames: 30, wrap: 6, start: ['floor', 16], blocks: [[64, 102, 36]], cast: ['nutcracker'],
-    about: 'A salute, in he climbs, and nothing. He has a look. Boom! His moustache comes after him by itself.',
-    rows: ds => [{ design: ds.nutcracker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'toycannon') },
   { ...ACT, id: 'nutcracker-nap', title: 'The Nutcracker asleep on duty', S: 5, w: 40, h: 28, frames: 24, wrap: 6, start: ['floor', 19], cast: ['nutcracker'],
     about: 'A snore comes out, falls back in and cracks in two.',
     rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6400, bed: false }) },

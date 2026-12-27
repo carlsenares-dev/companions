@@ -13,6 +13,7 @@ import { afterPaint, buttonOf, h, icon, noteOf } from './dom.js';
 import { lazyPicture } from './portrait.js';
 import { companionName } from './content.js';
 import { createVisits } from './visits.js';
+import { askForGood } from './for-good.js';
 
 const NEW = { design: { body: {} } };        // one that is no companion yet, so its switches are as they are at first
 
@@ -143,7 +144,8 @@ export function createDrawingMenu(ctx) {
     const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const { refused } = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    const { refused, cancelled, permanent } = await during(askForGood(drafts.discard(id), its.name, !its.new)).finally(() => discarding.delete(id));
+    if (cancelled) return;
     if (refused) {
       failed.set(id, refused.text);
       undo.say(refused.text);
@@ -152,7 +154,9 @@ export function createDrawingMenu(ctx) {
     }
     failed.delete(id);
     ctx.deletedChanged?.();
-    offerBack({ ...its, text: its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded') });
+    const text = its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded');
+    if (permanent) { gone.delete(id); undo.drop(`discard:${id}`); undo.say(text); redraw(); ctx.focus('made:color', 'made:edit'); return; }
+    offerBack({ ...its, text });
     // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
     ctx.did?.({ name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) });
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');

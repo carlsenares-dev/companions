@@ -73,12 +73,9 @@ test('the pointer or the keyboard on one tries it on and saves nothing; leaving 
 });
 
 test('a parachute is there only for one that uses it; a color that is tried on is seen in the air', () => {
-  // (One that a person made, without a way to travel of its own: ours go by their own ways only.)
-  const id = 'my-robin0000001', { travel, ...moves } = design('bit').moves;
-  applySettings(all[id] = makeCompanion({ ...design('bit'), id, moves }, 4), {});
-  const it = begin(id);
-  assert.ok(travel.length && keys(it.tree(), 'chute').length, 'it has one');
-  for (const id of IDS) assert.deepEqual([keys(begin(id).tree(), 'chute'), by(begin(id).tree(), 'show:parachute')], [[], null], id);
+  const id = IDS.find(id => keys(begin(id).tree(), 'chute').length), without = IDS.find(id => !keys(begin(id).tree(), 'chute').length), it = begin(id);
+  assert.ok(id && without, 'there are both');
+  assert.equal(by(begin(without).tree(), 'show:parachute'), null);
   applySettings(all[id], { does: { parachute: false } });
   try { assert.deepEqual(keys(it.tree(), 'chute'), [], 'switched off, there is nothing to choose for it'); } finally { applySettings(all[id], {}); }
   by(it.tree(), 'chute:gold').props.onpointerenter({ currentTarget: target });
@@ -190,6 +187,8 @@ test('Change is there when it can be changed, and the lines about it stand under
   by(tree, 'made:change').props.onclick();
   const [notes] = every(tree, isClass('notes'));
   assert.deepEqual([changed, notes.children.map(textOf)], [1, ['It stopped.', 'Unfinished changes']]);
+  by(tree, 'hero:about').props.onclick();
+  assert.deepEqual(every(it.tree(), isClass('notes'))[0].children.map(textOf), ['It stopped.', 'Unfinished changes', by(tree, 'hero:about').props.title], 'however long the description is, they stay in sight');
 });
 
 test('one that isn’t on the screen offers to go there, and the same place says that it’s there once that was pressed', () => {
@@ -222,6 +221,7 @@ test('it’s drawn in a page: a press changes what is on, and nothing else is an
   draw(root, it.tree());
   // (What changes color is made anew with every skin: it says something about that one.)
   const those = () => [...root.querySelectorAll('[data-focus]')].filter(node => node.getAttribute('data-focus') !== 'recolor'), before = those(), gold = root.querySelector('[data-focus="skin:gold"]');
+  assert.ok(gold.querySelectorAll('canvas').length, 'with its picture in it');
   document.activeElement = gold;
   applySettings(all.bit, { skin: 'gold' });
   try { draw(root, it.tree()); } finally { applySettings(all.bit, {}); }

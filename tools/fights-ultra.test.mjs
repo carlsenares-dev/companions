@@ -69,8 +69,7 @@ test('the other goes down and is helped up again, nobody is beaten, and it is ov
     const saw = await resort(id, foe, { where }), said = `${id} on ${foe}`;
     assert.deepEqual(saw.answer, { played: true, reason: null }, said);
     assert.deepEqual([saw.D.ultra.by.design.id, saw.D.ultra.struck.size, saw.D.result.winner.design.id, saw.down, saw.gone], [id, 1, id, true, false], said);
-    // (The player skin builds its way over there first.)
-    assert.ok(saw.ms > 6000 && saw.ms < (id === gardener.id ? 24000 : 20000), `${said}: ${saw.ms} ms`);
+    assert.ok(saw.ms > 6000 && saw.ms < 20000, `${said}: ${saw.ms} ms`);
     assert.deepEqual(saw.after, [id, foe].map(FINE), said);
   }
 });

@@ -4,6 +4,7 @@
 import { live } from './lib/live.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
 const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { readLook } = await import('../ui/theme.js');
 
@@ -43,6 +44,17 @@ test('one switch goes back to what it does by itself, and the others stay', asyn
   does.set('bit', { does: { [one]: false } }, 'One');
   does.set('bit', { does: { [one]: null } }, 'Back to its own');
   assert.deepEqual(of('bit').does, {}, 'null takes one out');
+});
+
+test('choosing the default clears only the named switches and picks in storage', async t => {
+  const { does, runtime, of } = await begin(t), key = 'companion.bit';
+  const text = JSON.stringify({ does: { jetpack: 'sometimes', chair: 'rarely' }, plays: { walk: 'skip', swim: 'float' } });
+  runtime.setPreference(key, text);
+  runtime.readCompanion('bit', text);
+  does.set('bit', { does: { jetpack: null }, plays: { walk: null } }, 'Reset');
+  const saved = JSON.parse(runtime.getPreference(key));
+  assert.deepEqual([of('bit').does, of('bit').plays], [{}, {}]);
+  assert.deepEqual([saved.does, saved.plays], [{ chair: 'rarely' }, { swim: 'float' }]);
 });
 
 test('a hat goes back, and what is worn beside it since stays', async t => {
@@ -162,6 +174,32 @@ test('a switch of the host’s: what is so is asked for again each time, and one
   delete saved.dock;
   await does.undo();
   assert.deepEqual([saved, said.at(-1)], [{ login: true }, 'Nothing to undo']);
+});
+
+test('a host that answers later that it couldn’t: what it put back is seen, it is said, and there is no Undo for it', async t => {
+  const { does, said, drawn } = await begin(t);
+  let is = 'before', answer;
+  const how = { read: () => is, write: to => { is = to; return Promise.resolve(false); } };
+  does.setAll({ size: 5 }, 'Size');
+  does.change('All on', how, () => { is = 'all'; return new Promise(done => { answer = done; }); });
+  assert.deepEqual([is, said], ['all', []], 'it is seen at once');
+  is = 'before';
+  const before = drawn();
+  answer(false);
+  await setImmediate();
+  assert.equal(said.length, 1);
+  assert.ok(drawn() > before, 'the menu is drawn again');
+  await does.undo();
+  assert.equal(said.at(-1), 'Undone: Size', 'the step before it is the next');
+  // One that says nothing, or that it was done, is as ever.
+  for (const says of [undefined, true, Promise.resolve(true), Promise.resolve()]) does.change('One', { read: () => is, write: to => { is = to; } }, () => { is = {}; return says; });
+  await setImmediate();
+  assert.equal(said.length, 2);
+  // And an Undo the host can't do says so, and stays.
+  is = 'before';
+  does.change('Other', how, () => { is = 'other'; });
+  await does.undo();
+  assert.equal(said.at(-1), said[0]);
 });
 
 test('something done elsewhere that has its own way back joins in', async t => {

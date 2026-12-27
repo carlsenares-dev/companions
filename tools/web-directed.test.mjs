@@ -12,7 +12,7 @@ import { goTo, party, putAt } from '../web/directed.js';
 import { sender } from './lib/comes-later.mjs';
 import { PLAYED } from './lib/hostile-designs.mjs';
 
-class Element { constructor(name, left) { Object.assign(this, { name, left }); } getBoundingClientRect() { return { left: this.left }; } }
+class Element { constructor(name, left) { Object.assign(this, { name, left, isConnected: true }); } getBoundingClientRect() { return { left: this.left }; } }
 globalThis.Element = Element;
 const box = new Element('box', 300), other = new Element('other', 700);
 document.querySelector = q => { if (q === '#(') throw new Error('bad'); return { '#box': box, '#other': other }[q] ?? null; };
@@ -68,6 +68,26 @@ test('the promise waits for the frame it is drawn in, and says no when it was ta
   assert.ok(live.runtime.inspect.free(live.all.bit), 'it can go on the page\'s hold right away');
 });
 
+test('a point that vanishes or is covered before the first frame leaves no entry or drawing elsewhere', async () => {
+  const { put, me } = await start(['clawd']);
+  const frames = [];
+  live.runtime.on('drawn', () => frames.push(live.cast.includes(me('bit'))));
+  for (const lost of ['gone', 'covered']) {
+    live.runtime.pause();
+    const seen = watch(put('bit', { on: box, x: 150 }));
+    await live.step(5);
+    assert.ok(live.cast.includes(me('bit')));
+    if (lost === 'gone') live.screen.surfaces = [OTHER];
+    else live.screen.occluders = [cover(400, 300, 500, 500)];
+    live.runtime.resume();
+    await live.step(5);
+    assert.deepEqual(seen, { value: false }, lost);
+    assert.deepEqual(live.runtime.getOptions().companions, ['clawd']);
+    assert.ok(frames.length && !frames.some(Boolean));
+    Object.assign(live.screen, { surfaces: [BOX, OTHER], occluders: [] });
+  }
+});
+
 test('it stays when a list of who is to be on the page, asked for before, has loaded', async () => {
   let bring;
   const { put, me } = await start(['clawd'], { catalog: ['bit', 'clawd', 'ferris'].map(id => ({ id, name: id })), load: () => new Promise(resolve => { bring = resolve; }) });
@@ -116,7 +136,7 @@ test('where it can\'t stand it isn\'t put anywhere, and what the page got wrong 
   const { x } = me('bit');
   assert.equal((await settled(put('bit', { on: box, x: 250 }))).value, false, 'it is there already');
   assert.equal(me('bit').x, x);
-  await settled(goTo(page, 'clawd', 'todosteps', { place: { on: box, x: 250 } }));
+  await settled(goTo(page, 'clawd', 'jetpack', { place: { on: box, x: 250 } }));
   assert.equal((await settled(putAt(page, 'bit', { on: box, x: 250 }, () => true))).value, false);
 });
 
@@ -277,7 +297,7 @@ test('a way it doesn\'t have, a place it can\'t stand at and one a parachute wou
   assert.deepEqual(await settled(putAt(page, 'clawd', { on: box, x: 150 }, () => true)), { value: true });
   assert.deepEqual(await settled(goTo(page, 'clawd', 'parachute', { place: { on: other, x: 150 } })), { value: false });
   // One whose place goes away on the way hasn't arrived.
-  const seen = watch(goTo(page, 'clawd', 'todosteps', { place: { on: other, x: 150 } }));
+  const seen = watch(goTo(page, 'clawd', 'jetpack', { place: { on: other, x: 150 } }));
   await live.until(() => me('clawd').moving && me('clawd').y < 380);
   live.screen.surfaces = [BOX];
   await live.until(() => 'value' in seen);

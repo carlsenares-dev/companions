@@ -53,6 +53,13 @@
     "travel": ["zipparcel"],
     "attack": "filedunder"
   },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true
+  },
   "skins": {
     "manila": {
       "label": "Paper folder",

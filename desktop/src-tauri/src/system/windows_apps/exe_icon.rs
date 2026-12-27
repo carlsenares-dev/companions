@@ -16,7 +16,7 @@ use super::uia::wide;
 
 /// The icon of the program in `file`, or None (not a local program, no icon in it).
 pub fn app_icon(file: &str, size: u32) -> Option<Vec<u8>> {
-    if !is_local_program(file) {
+    if !is_here(file) {
         return None;
     }
     let size = size.clamp(16, 256);
@@ -33,6 +33,11 @@ pub fn app_icon(file: &str, size: u32) -> Option<Vec<u8>> {
         let _ = DestroyIcon(icon);
         pixels
     }
+}
+
+/// Whether it is a program on this computer's own disks, also where its path has links in it.
+pub(super) fn is_here(file: &str) -> bool {
+    is_local_program(file) && super::start_menu::local_path(std::path::Path::new(file))
 }
 
 /// Only an executable on a local drive (`C:\...\x.exe`): a path to a network share would make

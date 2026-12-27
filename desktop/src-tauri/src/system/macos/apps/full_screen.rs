@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use objc2_application_services::{AXError, AXValue, AXValueType};
 use objc2_core_foundation::{CFBoolean, CFString, CFType, CGPoint, CGSize};
-use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType, CGMouseButton};
+use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation, CGEventType, CGMouseButton};
 
 use super::super::super::{to_world_in, AppWindow, On, Rect, Snapshot};
 use super::super::list::{self, Listed};
@@ -24,8 +24,8 @@ input, button { display: block; box-sizing: border-box; width: 500px; height: 60
 <main><input value="One"><button>Two</button><input value="Three"><button>Four</button><input value="Five"></main>
 "#;
 
-struct Browser {
-    name: &'static str,
+pub(super) struct Browser {
+    pub name: &'static str,
     bundle: &'static str,
     /// Given to it when it starts, before the page.
     args: Vec<String>,
@@ -49,7 +49,7 @@ impl Browser {
 
     /// (One with arguments is started as the program it is: `open` waited for ever for Chrome's first start on GitHub's Mac. Started
     /// again it hands the page to the one that runs.)
-    fn open(&self, page: &Path) {
+    pub fn open(&self, page: &Path) {
         if self.args.is_empty() {
             run(Command::new("/usr/bin/open").args(["-a", self.name]).arg(page));
             return;
@@ -85,7 +85,7 @@ fn is_full(snap: &Snapshot) -> bool {
 }
 
 /// What the window list has of the app, and the menu bar's own windows, front to back.
-fn rows(pid: u32, listed: &[Listed]) -> Vec<String> {
+pub(super) fn rows(pid: u32, listed: &[Listed]) -> Vec<String> {
     let ours = |w: &&Listed| w.pid == pid || w.layer == MENU_BAR_LAYER;
     let row = |w: &Listed| {
         let whose = if w.pid == pid { "its" } else { "the menu bar's" };
@@ -162,7 +162,7 @@ fn places(looker: &mut Looker, pid: u32) -> Places {
     most
 }
 
-fn element(pid: u32, id: u64) -> Option<Element> {
+pub(super) fn element(pid: u32, id: u64) -> Option<Element> {
     Application::new(pid).windows().ok()?.into_iter().find(|w| ax::window_id(w).map(u64::from) == Some(id))
 }
 
@@ -195,10 +195,12 @@ fn put(window: &Element, r: &Rect) {
     }
 }
 
-fn press(x: f64, y: f64) {
+pub(super) fn press(x: f64, y: f64) {
     point(x, y);
     for kind in [CGEventType::LeftMouseDown, CGEventType::LeftMouseUp] {
         let event = CGEvent::new_mouse_event(None, kind, CGPoint { x, y }, CGMouseButton::Left);
+        // (Whatever keys were sent before, none is held down.)
+        CGEvent::set_flags(event.as_deref(), CGEventFlags::empty());
         CGEvent::post(CGEventTapLocation::HIDEventTap, event.as_deref());
         std::thread::sleep(Duration::from_millis(60));
     }
@@ -220,7 +222,7 @@ fn did(command: &mut Command, seconds: u64) -> bool {
 }
 
 /// Its first window, once it has one that stays as it is.
-fn first_window(browser: &Browser) -> (u32, AppWindow) {
+pub(super) fn first_window(browser: &Browser) -> (u32, AppWindow) {
     let (start, mut last) = (Instant::now(), None);
     loop {
         std::thread::sleep(Duration::from_secs(1));
@@ -332,25 +334,24 @@ fn two(browser: &Browser, page: &Path, pid: u32, check: &mut dyn FnMut(&str, boo
     check("the halves of a Split View stay windows of their own", looks.iter().all(|l| l.windows.iter().all(|w| w.in_parts.is_none())));
 }
 
-#[test]
-#[ignore]
-fn live_browser_in_full_screen() {
+/// What a live part here begins with. `does`: why it runs on a Mac of GitHub's only.
+pub(super) fn begin(does: &str) {
     let theirs = std::env::var("RUNNER_ENVIRONMENT").is_ok_and(|v| v == "github-hosted");
-    assert!(theirs, "only on a Mac of GitHub's: it starts browsers, sends them to full screen and moves the pointer");
+    assert!(theirs, "only on a Mac of GitHub's: it {does}");
     ax::set_default_timeout();
     assert!(trusted(), "macOS doesn't let this program ask apps");
     run(&mut Command::new("/usr/bin/sw_vers"));
     // SAFETY: read once, for a test: nothing else uses AppKit in this program meanwhile.
     println!("screens: {:?}", display::refresh(unsafe { objc2::MainThreadMarker::new_unchecked() }));
-    let folder = std::env::temp_dir().join("companions-full-screen");
-    std::fs::create_dir_all(&folder).expect("a folder");
-    let page = folder.join("page.html");
-    std::fs::write(&page, PAGE).expect("a page");
+}
 
+/// Each browser that is here goes through `tried` with this page and is quit then. A profile for it goes to `folder`. What wasn't as it
+/// should be.
+pub(super) fn through_browsers(folder: &Path, page: &Path, tried: impl Fn(&Browser, &Path, &mut Vec<String>)) -> Vec<String> {
     let mut wrong = Vec::new();
-    for browser in [Browser::chrome(&folder), Browser::safari()] {
+    for browser in [Browser::chrome(folder), Browser::safari()] {
         if browser.is_here() {
-            tried(&browser, &page, &mut wrong);
+            tried(&browser, page, &mut wrong);
             if let Some(pid) = ax::pid_of(browser.bundle) {
                 let _ = Command::new("/bin/kill").arg(pid.to_string()).status();
             }
@@ -358,5 +359,17 @@ fn live_browser_in_full_screen() {
             println!("\n{} isn't here", browser.name);
         }
     }
+    wrong
+}
+
+#[test]
+#[ignore]
+fn live_browser_in_full_screen() {
+    begin("starts browsers, sends them to full screen and moves the pointer");
+    let folder = std::env::temp_dir().join("companions-full-screen");
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let page = folder.join("page.html");
+    std::fs::write(&page, PAGE).expect("a page");
+    let wrong = through_browsers(&folder, &page, tried);
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

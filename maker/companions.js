@@ -28,7 +28,7 @@ import { skinsFor } from '../engine/skins.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
-import { openSkin, reopenSkin } from './skin/index.js';
+import { openSkin, reopenSkin, SKIN_MACOS } from './skin/index.js';
 import { begun } from './source.js';
 
 const GROUP = 'Yours';
@@ -40,7 +40,8 @@ const isDrawn = design => design.plan === undefined;           // not made from 
 // those for any companion (made.no.<code>). One that has neither: `otherwise`.
 export function refuse(code, otherwise = 'failed', words = 'made.no.') {
   const at = one => [words + one, `made.no.${one}`].find(key => Object.hasOwn(STRINGS, key)), c = at(code) ? code : otherwise;
-  return { refused: { code: c, text: t(at(c)) } };
+  const text = t(at(c));
+  return { refused: { code: c, text: c === 'too-old' ? `${text} (${SKIN_MACOS})` : text } };
 }
 const codeOf = error => error?.code;
 const NOT_SAVED_AS = ['gone', 'newer', 'no-space', 'no-rights', 'place-gone', 'bad-place'];   // why one isn't saved as a file, as far as it has words of its own
@@ -256,7 +257,7 @@ export function createMade({ runtime, host }) {
       if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
       const opened = await reopenSkin(source, { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms });
-      return opened.design ? { name, ...opened } : refuse('no-picture');
+      return opened.design ? { name, ...opened } : refuse(opened.refused?.code === 'too-old' ? 'too-old' : 'no-picture');
     });
   }
   // Another file for the same companion. Where the eyes were and how wide the arms belonged to the old picture.
@@ -409,6 +410,7 @@ export function createMade({ runtime, host }) {
       const wasOn = belongsOnScreen(id), { text } = files.now(id);
       let rev;
       try { rev = await files.remove(id); } catch (error) {
+        if (error?.noRoom) return { ...refuse('not-deleted'), noRoom: true };
         console.error(error);
         if (files.kept(id)) return refuse('not-deleted');
         if (files.now(id).text !== null) return refuse('gone');
@@ -495,6 +497,7 @@ export function createMade({ runtime, host }) {
   return {
     ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
     addDrawn, changeDrawn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile,
+    forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here
     problems: files.problems,

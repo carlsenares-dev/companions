@@ -19,6 +19,11 @@ const highAt = (nap, now) => (Math.sin((now - nap.t0) / 1000 * 2.1) > 0 ? 4 : 3)
 export default {
   label: 'Puddle nap',
   sleep: {
+    cutShort(me) {
+      const nap = naps.get(me);
+      if (nap) show(me, nap.name);
+      naps.delete(me);
+    },
     zeds: me => ({ x: me.x + 7 * me.s, y: me.y - 8 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s, name = findOf(me);

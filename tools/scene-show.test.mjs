@@ -127,7 +127,7 @@ test('another design for one that is there stands in the same place, gray if it 
 // One of each kind. (Every move of everybody is tried in the browsers: check-scene.mjs.)
 for (const [what, id, key, how, saw] of [
   ['a walk', 'bit', 'near', {}, ({ moved }) => moved > 200],
-  ['a way of its own', 'bit', 'scatter', {}, ({ moved, up }) => moved > 60 || up > 60],
+  ['a way through the air', 'bit', 'jetpack', {}, ({ up }) => up > 60],
   ['a nap', 'bit', 'nap', {}, () => true],
   ['the deck chair', 'bit', 'lounge', {}, ({ up }) => up > 20],
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
@@ -206,19 +206,15 @@ test('one that sleeps hanging gets a beam for it, and it is gone afterwards', as
 });
 
 test('down by parachute it comes from above, also one that uses none on the screen, and stands there again', async t => {
-  const { put, shows, step, play, me, cast } = await open(t), id = 'my-robin0000001';   // (its own ways are Bit's, so its parachute is off)
-  put({ ...design('bit'), id });
-  await shows('wide', [id]); await step(5);
+  const { put, shows, step, play, me, cast } = await open(t);
+  put(design('bit'));
+  await shows('wide', ['bit']); await step(5);
   let highest = 999;
-  const answer = await play(id, 'parachute', {}, () => { if (me(id).chute) highest = Math.min(highest, me(id).y); });
+  const answer = await play('bit', 'parachute', {}, () => { if (me('bit').chute) highest = Math.min(highest, me('bit').y); });
   assert.equal(answer.played, true);
   assert.ok(highest < 230, `${highest}`);
   await step(5);
-  assert.deepEqual([cast(), Math.round(me(id).y)], [[id], 266]);
-  // One of the app's own with ways of its own has no parachute.
-  put(design('bit'));
-  await shows('wide', ['bit']); await step(5);
-  assert.deepEqual([(await play('bit', 'parachute')).reason, me('bit').chute], ['unknown', 0]);
+  assert.deepEqual([cast(), Math.round(me('bit').y)], [['bit'], 266]);
 });
 
 test('what it can\'t do or show has a word for it, and nothing changes', async t => {
@@ -244,9 +240,9 @@ test('another move, another scene and an end asked for: the one that plays hears
   assert.deepEqual([answer(duel).reason, cast()], ['replaced', ['bit']]);
   show.halt(); assert.ok(await until(() => answer(walk)));
   assert.deepEqual([answer(walk).reason, told.findLast(m => m.type === 'halted').moved], ['replaced', false]);
-  const trip = plays('bit', 'scatter'); await step(20);
-  asks('close', ['bit']); assert.ok(await until(() => answer(trip))); await step(10);
-  assert.deepEqual([answer(trip).reason, feet(me('bit'))], ['replaced', [433, 266]]);
+  const hook = plays('bit', 'hook'); await step(20);
+  asks('close', ['bit']); assert.ok(await until(() => answer(hook))); await step(10);
+  assert.deepEqual([answer(hook).reason, feet(me('bit'))], ['replaced', [433, 266]]);
 });
 
 // Something that is open once it's told to.

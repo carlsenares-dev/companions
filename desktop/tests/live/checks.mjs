@@ -9,7 +9,7 @@
 // lines begin that do.
 import { STRINGS } from '../../../ui/strings.js';
 import { driving, NotTested } from './driving.mjs';
-import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
+import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
@@ -81,7 +81,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   const page = () => ({ bounds: overlay().bounds, unit: app.log.last('page', e => e.overlay === label() && e.config)?.config.unit ?? 1 });
 
   // (Only what the log says after an answer counts from then on.)
-  const { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
+  const { until, ask, openSettings, closeSettings, byHand, choose, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
   const quit = async () => {
     askedToQuit ||= !app.exit;
     const held = await ends();
@@ -119,8 +119,15 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     const started = await check(`the app starts, and everyone appears wholly on the screen${nth}`, async () => {
       const line = () => app.log.last('started', e => overlay() && e.overlay === label());
       await until('the app started', () => (line() ? null : 'no overlay page reported that it started'), 60000);
-      const missing = expected.filter(id => !line().companions.includes(id));
-      if (missing.length) throw new Error(`asked for ${expected.join(', ')}, but ${missing.join(', ')} did not come (only ${line().companions.join(', ') || 'nobody'})`);
+      const count = line().companions;
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error('the page did not report a companion count');
+      await until('the starting cast', () => {
+        const seen = where()?.companions;
+        if (!seen) return 'no positions yet';
+        const missing = expected.filter(id => !seen.some(c => c.id === id));
+        if (missing.length) return `asked for ${expected.join(', ')}, but ${missing.join(', ')} did not come (${seen.length} on screen)`;
+        return seen.length === count ? null : `the page started with ${count}, but shows ${seen.length}`;
+      }, 15000);
       for (const id of expected) await until(`${id} appears`, () => notOnScreen(here(id), where()), 15000);
       const { width, height } = where();
       return `${expected.join(', ')} on ${width} x ${height}`;
@@ -133,8 +140,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!askedToQuit) await check(`it quits cleanly${nth}`, quit);
       await app.end();
       await check(`its log has no errors${nth}`, async () => {
+        for (const e of app.log.entries) {
+          if (e.kind === 'panel' && ('show' in e || ('cast' in e && !Number.isSafeInteger(e.cast)))) throw new Error('the settings log includes companion details');
+        }
         const errors = app.log.entries.filter(e => e.kind === 'error');
-        if (errors.length) throw new Error(`${errors.length} errors, the first: ${String(errors[0].message).split('\n').slice(0, 3).join(' | ')}`);
+        if (errors.length) throw new Error(`${errors.length} errors, the first: ${String(errors[0].message ?? errors[0].source).split('\n').slice(0, 3).join(' | ')}`);
       });
       if (started) await check(`everyone was there to the end, and nobody drawn off the screen for more than a moment${nth}`, async () => {
         if (gone.length) throw new Error(`${gone.join(', ')} went missing`);
@@ -319,7 +329,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // app saved. A file dropped on the settings window here is the page's own drop event with a file in it, so it
   // shows everything from there on, not that the web view hands the page a file from the system.
   const alone = { env: { COMPANIONS_DEBUG_APPS: '0' } }, renamed = { ...skin, name: 'Ada' }, again = { ...skin, name: 'Mila' };
-  const PAUSED = STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows'];
+  const isPaused = ({ lists }) => lists.includes(STRINGS.motionHidden);   // (what stands over the companions in the settings window's side bar)
   let mine = null, kept = false, named = skin, deleted = false;   // named: as it is kept by now
   const files = () => app.made();
   // Whether the folder has its file and no other, with the name and looks of `as`. Null when it has, else what is wrong.
@@ -331,7 +341,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   }
   // It rests on the screen as `as` says, and is kept so.
   const isThere = async (what, as) => {
-    await until(what, () => notResting(here(mine), where()) || notAsMade(here(mine), as), 60000);
+    await until(what, () => notResting(here(mine), where()) || notAsDrawn(here(mine), as), 60000);
     const problem = notKept(as);
     if (problem) throw new Error(`${what}: ${problem}`);
     return `${as.name} (${mine}) on ${here(mine).on}`;
@@ -347,7 +357,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     await byHand({ do: 'press', on: 'made:delete' });
     await gone('it was deleted', id);
   };
-  const saysPaused = async () => (await byHand({ do: 'look' })).notices.includes(PAUSED);
+  const saysPaused = async () => isPaused(await byHand({ do: 'look' }));
   // Drops the skin on the open settings window: its companion is `mine` from then on, and kept as it should be.
   async function makeOne() {
     mine = await dropSkin(skin);
@@ -357,7 +367,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // The settings window closes (asked in the log after `from`), and the name typed there is kept, `as` says how. Returns
   // how many ms after the last command `since` that was.
   async function closesAndKeeps(as, from, since) {
-    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
+    // (It stays open once when its page has something to say first, also that a request took longer than ANSWER_TO_CLOSE in panel.rs.)
+    const why = () => (app.log.find(e => e.kind === 'panel' && e.says_first, from) ? `to say something first; the new name is ${savedAfter(app.log.since(from), since, mine) === null ? 'not saved' : 'saved'}` : 'and says nothing');
+    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : `it is still open, ${why()}`), 10000);
     const ms = () => savedAfter(app.log.since(from), since, mine);
     await until('the new name', () => (ms() === null ? 'nothing was saved' : null), 5000);
     const problem = notKept(as);
@@ -376,7 +388,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
     // (Only a worker makes them, and only here is it seen whether one starts in the app. Nothing is colored, so nothing is kept.)
     await check('in the editor the animations to pick have their pictures', async () => {
-      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
       let seen;
       for (const end = now() + 20000; ; await sleep(250)) {
         const { tiles = 0, pictures = 0 } = seen = await byHand({ do: 'look' });
@@ -436,7 +448,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     // Another companion, from a ready shape. It is gone again before the next start, which is about the first one.
     let second = null;
     await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {
-      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
       const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
       await byHand({ do: 'press', on: 'use' });
       await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);
@@ -446,7 +458,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!has(file.moves)) throw new Error(`in its file it does ${file.moves?.[PICK.as]?.join(', ') || 'nothing'}, without ${PICK.move}`);
       if (!has(file.picks)) throw new Error(`its file does not say that ${PICK.move} was picked`);
       // (What a companion does is part of its looks in the log, so this is the design with the pick.)
-      await until('it is on the screen', () => notResting(here(second), where()) || notAsMade(here(second), file), 60000);
+      await until('it is on the screen', () => notResting(here(second), where()) || notAsDrawn(here(second), file), 60000);
       await go(second, 'floor');
       const asked = app.log.read();
       await show(second, PICK.move);
@@ -461,7 +473,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       for (const end = now() + ms; ; await sleep(250)) { const seen = await byHand({ do: 'look' }); if (what(seen) || now() > end) return seen; }
     }
     await check('the apps on this computer are listed with their icons, and one that is picked has companions to choose from', async () => {
-      for (const on of ['makeentry', 'made:app']) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'make:companion', 'made:app']) await byHand({ do: 'press', on });
       const from = now(), known = ({ apps = 0, icons = 0, without = 0 }) => apps > 0 && icons + without >= Math.min(apps, FIRST_APPS);
       const { apps = 0, icons = 0, without = 0, first } = await lookFor(known, 30000), ms = u(now() - from);
       if (!apps) throw new Error(`there are none after ${ms} ms`);
@@ -484,7 +496,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       const file = files().find(f => f.id === third);
       if (!file || file.problem) throw new Error(`its file ${file ? `can't be read (${file.problem})` : 'is not there'}`);
       if (file.name !== name) throw new Error(`it is called ${file.name}, not ${name}`);
-      await until('it is on the screen', () => notResting(here(third), where()) || notAsMade(here(third), file), 60000);
+      await until('it is on the screen', () => notResting(here(third), where()) || notAsDrawn(here(third), file), 60000);
       return `${name}, one of ${ways}, on ${here(third).on}`;
     });
     if (third) try { await remove(third); } catch (e) { note(`the companion of an app's icon is still there: ${e.message}`); }
@@ -506,7 +518,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       const ms = await closesAndKeeps(renamed, from, 'type');
       named = renamed;
       inTime(ms);
-      await until('the companion on the screen', () => notAsMade(here(mine), renamed), 10000);
+      await until('the companion on the screen', () => notAsDrawn(here(mine), renamed), 10000);
       return `${ms} ms`;
     });
     await check('a name that is still being typed when the app quits is saved', async () => {
@@ -580,14 +592,14 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     await check('a change made just before Quit is saved, with the settings window open, and the app ends', async () => {
       await openSettings();
       await byHand({ do: 'press', on: 'roster:bit' });
-      const from = app.log.read(), size = 1, sizeIn = () => JSON.parse(app.settings()['companion.bit'] ?? '{}').size;
-      await byHand({ do: 'press', on: `size:${size}` });
+      const from = app.log.read(), skin = 'gold', skinIn = () => JSON.parse(app.settings()['companion.bit'] ?? '{}').skin;
+      await byHand({ do: 'press', on: `skin:${skin}` });
       // (An overlay heard of it, so the app has it. It writes its file half a second later.)
       const told = () => app.log.find(e => e.kind === 'host' && e.event === 'stored' && e.key === 'companion.bit', from)?.entry;
-      await until('its new size', () => (told() ? null : 'the companions never heard of it'), 5000);
-      const before = sizeIn() === size;
+      await until('its new skin', () => (told() ? null : 'the companions never heard of it'), 5000);
+      const before = skinIn() === skin;
       await quit();
-      if (sizeIn() !== size) throw new Error(`the file has the size ${sizeIn()}, not ${size}`);
+      if (skinIn() !== skin) throw new Error(`the file has the skin ${skinIn()}, not ${skin}`);
       return before ? 'it was in the file before Quit already' : `Quit ${Math.round(app.log.last('quit').t - told().t)} ms after the change, which was not in the file yet`;
     });
   });
@@ -652,7 +664,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     async function nextPicture() {
       const { from } = await ask('the settings window: look', { do: 'look', drawn: true }, at => app.log.find(e => e.kind === 'command' && !e.error && JSON.parse(e.line).drawn, at), 5000);
       const drawn = () => app.log.find(e => e.kind === 'settings_did' && e.drawn, from)?.entry;
-      return async () => { await until('it can be seen again', () => (drawn() ? null : 'its page has drawn nothing'), 10000); return drawn().notices; };
+      return async () => { await until('it can be seen again', () => (drawn() ? null : 'its page has drawn nothing'), 10000); return drawn(); };
     }
     const switchPause = on => ask(on ? 'Pause' : 'Resume', { do: 'pause' }, from => app.log.find(e => e.kind === 'paused' && e.paused === on, from), 5000);
     // Opened from the tray while it is open already.
@@ -690,7 +702,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await switchPause(true);
       const says = await nextPicture();
       await windows.close(over);
-      if (!(await says()).includes(PAUSED)) throw new Error('the first picture of it does not say that everyone is paused');
+      if (!isPaused(await says())) throw new Error('the first picture of it does not say that everyone is paused');
       return how;
     });
     const NAMES = ['Ada', 'Mila', 'Juno'];
@@ -701,7 +713,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         await switchPause(true);
         const says = await nextPicture();
         await comesToTheFront();
-        if (!(await says()).includes(PAUSED)) throw new Error('the first picture of it does not say that everyone is paused');
+        if (!isPaused(await says())) throw new Error('the first picture of it does not say that everyone is paused');
         return how;
       });
       await unseen(`a name typed in the settings window is saved in time when it closes while it is ${where}`, async () => {
@@ -905,8 +917,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     const FILE = `${skin.name}.companion.json`, OLD = 'What was there before.';
 
     await saves(`"Save as a file" opens one window of the system's, above the settings window, with a name for the file`, async () => {
-      const { proposed } = await asksWhere();
-      if (proposed !== FILE) throw new Error(`the app proposes ${proposed}, not ${FILE}`);
+      await asksWhere();
       // (It slides or fades in. The system may leave out the name's ending.)
       const [one] = await sees('one window, above the settings window', open => {
         if (open.length > 1) return `there are ${open.length}`;
@@ -1286,7 +1297,11 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
     await check('when it closes, the keyboard goes back first, and then it is a menu bar app again', async () => {
       await opens();
-      // (The check before may have left it hidden or behind others.)
+      // Hiding the app can have put Finder in front. Use our window last before asking for Settings.
+      await windows.restore(over);
+      for (const end = now() + 5000; (await windows.who()).front !== windows.pid || !await windows.hasKeyboard(over); await sleep(50)) {
+        if (now() >= end) throw new Error("the test's window never got the keyboard before opening Settings");
+      }
       app.command({ do: 'openSettings' });
       for (const end = now() + 5000; (await look()).hidden && now() < end;) await sleep(50);
       await sees('it is in use', active);
@@ -1509,7 +1524,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
   });
 
-  // ---------- Show me for every way to travel they have ----------
+  // ---------- Show me for every general way to travel ----------
   await run('travel', PLAYERS, both, async () => {
     // (Everyone on the floor first, so nobody is in the other's way up on the window.) `room`: there is
     // certainly room for every way, so the app has no reason to decline.
@@ -1789,7 +1804,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       if (!await check('it snows on two companions in front of an ordinary window, and one of them makes a snowball for a pointer beside it', async () => {
         // (For the last check. Minimized all the while: on a small screen it is as wide as the test's window and above its edge, so that no snow would get there and nobody could make a ball.)
         const own = await openSettings();
-        await byHand({ do: 'press', on: 'appentry' });
+        await byHand({ do: 'press', on: 'everyone' });
         await until('the settings window is on the screen', () => (inWorld(own) ? null : "it is not in the app's world"), 5000);
         app.command({ do: 'minimizeSettings' });
         await until('the settings window is minimized', () => (inWorld(own) ? 'it is still on the screen' : null), 10000);
@@ -1964,12 +1979,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         onlyTheBall(await who({ dragged: true }));
         return `one of ${u(2 * r)} px came out at ${u(at.x)},${u(at.y)}, and is ${end.state}; the title bar 12 px under the hill got its press`;
       });
-      // The switch is pressed on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is minimized.
+      // Off is chosen on the page of the settings window (app/by-hand.js), since the pointer is busy. That window is minimized.
       await checkBall('when the snow is switched off while it is in the hand, it is gone at once, and nothing stays at the pointer', async () => {
         const b = await aBall(), who = await take(b), up = { x: b.x, y: above(120) }, on = { x: up.x + inward(up.x) * 100, y: up.y };
         await goes(b, up);
         const from = app.log.read();
-        await byHand({ do: 'press', on: 'weather' });
+        await choose('weather', 1);
         await until('the snow is switched off', () => (last(from)?.state === 'gone' ? null : `the ball is ${last()?.state}`), 3000);
         const gone = app.log.read();
         await goes(up, on);

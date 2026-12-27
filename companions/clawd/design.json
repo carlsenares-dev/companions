@@ -74,5 +74,12 @@
       "todosteps"
     ]
   },
-  "does": { "party.host": true }
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true,
+    "party.host": true
+  }
 }

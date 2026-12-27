@@ -501,12 +501,14 @@ async function stands(t, start) {
   return me;
 }
 const FEWER = {
-  'taken back, everything is as it was': [async (me, start) => { await me.undoAll(); me.click('back'); await me.home(); assert.equal(me.last() ?? start, start); }],
-  'with only the red its legs have it’s kept': [async me => {
+  'taken back, everything is as it was': async (me, start) => { await me.undoAll(); me.click('back'); await me.home(); assert.equal(me.last() ?? start, start); },
+  'with only the red its legs have it’s kept': async (me, start) => {
     wipe(me); me.click('tool:pencil'); me.color(RED);
     for (let r = 1; r < 6; r++) me.stroke(...[1, 2, 3, 4, 5].map(c => [c, r]));
     await keptAsThree(me);
-  }, 'With all colors taken, one that its legs and another animation have already is still said to be too many.'],
+    assert.deepEqual(playsOf(me.last()).slice(0, 2), playsOf(start));
+    assert.equal(at(playsOf(me.last())[2], 0, [2, 2]), RED);
+  },
 };
 async function keptAsThree(me) {
   await until(() => playsOf(me.last() ?? {}).length === 3, 'kept', 1500).catch(() => { throw new Error(isTight(me) ? 'it still says there are too many' : `it says ${[...new Set(me.says().split('\n'))].join(' | ')}`); });
@@ -514,7 +516,7 @@ async function keptAsThree(me) {
   me.click('back'); await me.home();
   assert.deepEqual(playsOf(me.last()), good);
 }
-for (const [what, [then, todo]] of Object.entries(FEWER)) test(`too many colors from the first picture on: that’s said, nobody leaves unawares, and ${what}`, { todo }, async t => {
+for (const [what, then] of Object.entries(FEWER)) test(`too many colors from the first picture on: that’s said, nobody leaves unawares, and ${what}`, async t => {
   const wrong = [];
   let met = 0;
   for (const left of [0, 2, 4]) {

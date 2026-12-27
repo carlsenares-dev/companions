@@ -29,6 +29,7 @@ export function one(place, does) {
   const kind = design.kind ? tr(`companion.${id}.kind`, design.kind) : null, isTold = !!says && place.isOpen('hero:about');
   const title = says ? h('button', { type: 'button', class: 'who', key: 'who', 'data-focus': 'hero:about', title: says, 'aria-expanded': String(isTold), onclick: () => does.fold('hero:about') }, name) : name;
   return page(place, does, { title, label: name, small: kind, signs: signsOf(does, me), right: right.length ? right : null, picture: scene(place, does), kind: tab,
-    notes: [isTold ? { key: 'about', text: says } : null, around.aboutScreen(me), around.maker?.about(me)].filter(Boolean),
+    // (What it is comes last: a long one would push the others out of sight.)
+    notes: [around.aboutScreen(me), around.maker?.about(me), isTold ? { key: 'about', text: says } : null].filter(Boolean),
     tabs: { options: [['looks', t('looks')], ['moves', t('one.moves')]], now: tab, pick: does.tab, right: activity(place, does) } }, TABS[tab](place, does));
 }

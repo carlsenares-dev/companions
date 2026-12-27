@@ -18,13 +18,13 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON
 use ::windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHQueryUserNotificationState, SetWindowSubclass};
 use ::windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetClientRect, GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_NOTOPMOST,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_BOTTOM, HWND_NOTOPMOST,
     HWND_TOP, HWND_TOPMOST, MA_NOACTIVATE, STYLESTRUCT, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_EX_APPWINDOW,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGED, WM_STYLECHANGING, WS_EX_APPWINDOW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller3, ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
@@ -33,7 +33,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 use webview2_com::ProcessFailedEventHandler;
 use ::windows::core::Interface;
 
-use super::{buttons, Pointer, Rect};
+use super::{buttons, watch::Input, Pointer, Rect};
 use crate::system::shell::{whose, Whose};
 
 const CLICK_THROUGH: u32 = WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
@@ -44,8 +44,26 @@ const SUBCLASS_ID: usize = 0xC0_4E;
 #[derive(Clone)]
 pub struct Native {
     hwnd: isize,
-    ignore: Arc<AtomicBool>,
+    input: Arc<Input>,
+    on_main: OnMain,
     shown: Arc<AtomicBool>,
+}
+
+/// Runs a job on the window's thread, unless the window is gone by then: its monitor can be, and an old HWND may even
+/// belong to someone else. (Not the window itself: whoever drops one needs all of Tauri, down to the message boxes of the
+/// newer comctl32.dll, which only the app's manifest brings. The tests' program has none, and Windows wouldn't start it.)
+type OnMain = Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>;
+
+fn on_main(window: &WebviewWindow) -> OnMain {
+    let window = window.clone();
+    Arc::new(move |job| {
+        let of = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            if of.app_handle().get_webview_window(of.label()).is_some() {
+                job();
+            }
+        });
+    })
 }
 
 impl Native {
@@ -65,17 +83,27 @@ fn overlay_ex_style(current: u32, ignore: bool) -> u32 {
 }
 
 unsafe extern "system" fn guard(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, data: usize) -> LRESULT {
-    let ignore = data as *const AtomicBool;
+    // SAFETY: attach keeps one strong reference for the subclass up to WM_NCDESTROY.
+    let input = unsafe { &*(data as *const Input) };
     match msg {
         WM_STYLECHANGING if wparam.0 as i32 == GWL_EXSTYLE.0 => {
             let change = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
-            change.styleNew = overlay_ex_style(change.styleNew, unsafe { (*ignore).load(Ordering::SeqCst) });
+            let ignore = input.ignore.load(Ordering::SeqCst);
+            change.styleNew = overlay_ex_style(change.styleNew, ignore);
+            if !ignore {
+                input.taking(true);
+            }
+        }
+        WM_STYLECHANGED if wparam.0 as i32 == GWL_EXSTYLE.0 => {
+            let change = unsafe { &*(lparam.0 as *const STYLESTRUCT) };
+            input.taking(change.styleNew & CLICK_THROUGH != CLICK_THROUGH);
         }
         // Clicks on a companion never activate the overlay.
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_NCDESTROY => unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(guard), SUBCLASS_ID);
-            drop(Arc::from_raw(ignore));
+            input.taking(false);
+            drop(Arc::from_raw(data as *const Input));
         },
         _ => {}
     }
@@ -126,11 +154,16 @@ pub fn raise_quietly(window: &WebviewWindow, behind: Option<u64>) {
 /// Must run on the window's thread (the main thread), before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     let hwnd = HWND(window.hwnd()?.0);
-    let native = Native { hwnd: hwnd.0 as isize, ignore: Arc::new(AtomicBool::new(true)), shown: Arc::new(AtomicBool::new(true)) };
+    let native = Native {
+        hwnd: hwnd.0 as isize,
+        on_main: on_main(window),
+        input: Input::new(hwnd.0 as isize),
+        shown: Arc::new(AtomicBool::new(true)),
+    };
     unsafe {
-        let data = Arc::into_raw(Arc::clone(&native.ignore)) as usize;
+        let data = Arc::into_raw(Arc::clone(&native.input)) as usize;
         if !SetWindowSubclass(hwnd, Some(guard), SUBCLASS_ID, data).as_bool() {
-            drop(Arc::from_raw(data as *const AtomicBool));
+            drop(Arc::from_raw(data as *const Input));
             return Err(io_error("could not subclass the overlay window"));
         }
     }
@@ -181,12 +214,12 @@ pub fn memory_low(window: &WebviewWindow, low: bool) {
     });
 }
 
-/// Tells `ended` when the process of the window's page ended, and loads the page again if that says so. (macOS: `lib.rs`.) With the
+/// Reports renderer loss to the same recovery scheduler as WebKit (macOS: `lib.rs`). With the
 /// whole browser gone the webview can't load anything any more: then the page is only lost, until the app starts anew.
-pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool + 'static + Send) {
+pub fn watch_page(window: &WebviewWindow) {
     let of = window.clone();
     let _ = window.with_webview(move |webview| {
-        let handler = ProcessFailedEventHandler::create(Box::new(move |core, args| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |_core, args| {
             let mut kind = Default::default();
             // SAFETY: COM calls on the webview's own (main) thread, inside its event, with what the event brought.
             unsafe {
@@ -194,11 +227,10 @@ pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool
                     args.ProcessFailedKind(&mut kind)?;
                 }
                 let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
-                let again = (gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) && ended(&of);
-                match core {
-                    Some(core) if gone && again => core.Reload(),
-                    _ => Ok(()),
+                if gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
+                    of.state::<super::Overlays>().page_ended(&of.state::<crate::panel::Panel>(), of.label(), gone);
                 }
+                Ok(())
             }
         }));
         let mut token = 0;
@@ -242,14 +274,21 @@ fn place(hwnd: HWND, bounds: Rect) {
 
 /// Records whether the overlay should ignore the mouse (cheap; call under the state lock).
 pub fn want_click_through(native: &Native, ignore: bool) {
-    native.ignore.store(ignore, Ordering::SeqCst);
+    native.input.ignore.store(ignore, Ordering::SeqCst);
+}
+
+/// Whether the mouse goes through it now, also when it wasn't `want_click_through` that wished it (`watch.rs`).
+pub fn lets_through(native: &Native) -> bool {
+    native.input.lets_through()
 }
 
 /// Makes the window's style match the latest wish. Waits for the UI thread, which handles the
 /// style change messages.
 pub fn sync_click_through(native: &Native) {
-    let ignore = native.ignore.load(Ordering::SeqCst);
-    let hwnd = native.hwnd();
+    set_style(native.hwnd(), native.input.ignore.load(Ordering::SeqCst));
+}
+
+fn set_style(hwnd: HWND, ignore: bool) {
     unsafe {
         let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let wanted = overlay_ex_style(current, ignore);
@@ -263,6 +302,41 @@ pub fn sync_click_through(native: &Native) {
     }
 }
 
+/// Sent window messages are dispatched even in a dialog, menu or move/size loop. The
+/// asking thread owns no window and shares no input queue, so the timeout bounds this call.
+pub(super) fn ask_main(id: isize, answer: Arc<AtomicBool>) {
+    use ::windows::Win32::UI::WindowsAndMessaging::{SendMessageTimeoutW, SMTO_BLOCK, WM_NULL};
+    // SAFETY: WM_NULL has no payload, and the window may disappear during the call.
+    let ok = unsafe { SendMessageTimeoutW(HWND(id as *mut _), WM_NULL, WPARAM(0), LPARAM(0), SMTO_BLOCK, 100, None).0 != 0 };
+    if ok {
+        answer.store(true, Ordering::SeqCst);
+    }
+}
+
+pub(super) fn debugging() -> bool {
+    unsafe { ::windows::Win32::System::Diagnostics::Debug::IsDebuggerPresent().as_bool() }
+}
+
+pub(super) fn release_mouse(id: isize, ignore: Arc<AtomicBool>) {
+    use ::windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let hwnd = HWND(id as *mut _);
+    let mut pid = 0;
+    // SAFETY: check the owner again in case this monitor was unplugged in the meantime.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    if pid == std::process::id() && super::watch::needs_release(&ignore) {
+        set_style(hwnd, true);
+    }
+}
+
+pub(super) fn end_process() -> ! {
+    use ::windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+    // No shutdown hooks: one of their locks may be the reason the UI thread stopped.
+    unsafe {
+        let _ = TerminateProcess(GetCurrentProcess(), 70);
+    }
+    std::process::abort()
+}
+
 /// Records whether the window should be shown; true when that changed (then call `show`).
 pub fn want_shown(native: &Native, shown: bool) -> bool {
     native.shown.swap(shown, Ordering::SeqCst) != shown
@@ -270,14 +344,22 @@ pub fn want_shown(native: &Native, shown: bool) -> bool {
 
 /// Hides or shows the window without activating it, without waiting for its thread. Shown again,
 /// it goes back on top (a full-screen app may have been made topmost meanwhile).
-pub fn show(native: &Native, shown: bool) {
-    let hwnd = native.hwnd();
-    unsafe {
-        let _ = ShowWindowAsync(hwnd, if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });
-    }
-    if shown {
-        raise(native);
-    }
+pub fn show(native: &Native) {
+    let n = native.clone();
+    (native.on_main)(Box::new(visibility(native.shown.clone(), move |shown| {
+        // SAFETY: our live overlay on the window thread. Apply synchronously in this turn.
+        unsafe {
+            let _ = ShowWindow(n.hwnd(), if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        }
+        if shown {
+            raise(&n);
+        }
+    })));
+}
+
+/// Read the decision on the window thread, even if an older request is queued last.
+fn visibility(shown: Arc<AtomicBool>, apply: impl FnOnce(bool)) -> impl FnOnce() {
+    move || apply(shown.load(Ordering::SeqCst))
 }
 
 /// Back to the top of the always-on-top windows, without activating it or waiting for its thread.
@@ -456,6 +538,20 @@ pub fn diagnostics() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reversed_window_operations_both_apply_the_last_decision() {
+        for last in [true, false] {
+            let shown = Arc::new(AtomicBool::new(!last));
+            let applied = std::cell::RefCell::new(Vec::new());
+            let first = visibility(shown.clone(), |value| applied.borrow_mut().push(value));
+            shown.store(last, Ordering::SeqCst);
+            let second = visibility(shown, |value| applied.borrow_mut().push(value));
+            second();
+            first();
+            assert_eq!(applied.into_inner(), [last, last]);
+        }
+    }
 
     /// A z-order from the top: the window in front of `h` is the one before it.
     fn prev_in(order: &[u32]) -> impl Fn(u32) -> Option<u32> + '_ {

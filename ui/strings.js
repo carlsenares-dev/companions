@@ -429,6 +429,7 @@ export const STRINGS = {
   extraSharpCosts: 'Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.',
   systemTitle: 'Starting and full screen',
   startWindows: 'Start with Windows',
+  startUnavailable: 'Can’t start with Windows',
   startMac: 'Open at login',
   startOn: 'Companions starts when you sign in: click to switch it off',
   startOff: 'Click to start Companions when you sign in',
@@ -439,9 +440,13 @@ export const STRINGS = {
   'closing.settings': 'Your last changes aren’t saved yet.',
   'closing.setting': 'A setting couldn’t be saved.',
   notSaving: 'Changes can’t be saved right now. Quit the app and start it again.',
+  newerSettings: 'Your settings are from a newer version of this app. Update the app to use them.',
+  settingsKeptAside: 'Your settings file was damaged, so some settings may be reset. The old file was kept as {name}.',
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
   pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',
+  bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
+  bigAttacksOverAbout: 'For a few seconds, in a fight',
   overFullScreen: 'Show over full-screen apps',
   overFullScreenOn: 'Companions stay on screen when an app is full screen: click to hide them then',
   overFullScreenOff: 'Click so that companions stay on screen when an app is full screen',
@@ -475,6 +480,8 @@ export const STRINGS = {
   'weather.bottomOn': 'Snow also settles at the bottom of the screen: click to switch it off',
   'weather.bottomOff': 'Click so that snow also settles at the bottom of the screen',
   'weather.bottomAbout': 'Without it, snow only settles on windows and companions.',
+  'weather.overFull': 'Snow over full-screen windows',
+  'weather.overFullAbout': 'It also falls in front of a window that covers the whole screen, like a film or a game.',
   'weather.balls': 'Snowballs to throw',
   'weather.ballsOn': 'There are snowballs to throw: click to switch them off',
   'weather.ballsOff': 'Click so that there are snowballs to throw',
@@ -502,6 +509,7 @@ export const STRINGS = {
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
   'tray.settings': 'Settings…',
   'tray.update': 'Install update {version}',
+  'tray.updateFailed': 'Update {version} could not be installed',
   'tray.updating': 'Installing update {version}…',
   'tray.quit': 'Quit Companions',
   'move.ask': 'Move {name} to your Applications folder?',
@@ -555,6 +563,10 @@ export const STRINGS = {
   motionHiddenHint: 'Off the page until you bring them back',
   loading: 'Loading…',
   loadFailed: 'The companions could not be loaded.',
+
+  // a host's row under Size, where everybody stands still at first because the person's device asks for less motion
+  letMove: 'Let them move',
+  letMoveHint: 'Your device asks for less motion',
 
   // the editor in which somebody makes a companion (maker/editor/)
   'editor.what': 'What will it be?',

@@ -42,22 +42,31 @@ shows(() => { losses++; });                  // (what was drawn is gone, and the
 export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = me.look, chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
   const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, hat, under, most, scale, even, top };
   const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
-  return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); } });
+  return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: (canvas, pictures) => { stop(canvas); wants.set(canvas, how); pictures.watch(canvas); } });
 }
 
 const wants = new WeakMap();
-let seen = null;
-function watch(canvas) {
-  seen ??= new IntersectionObserver(all => paintAll(all.filter(entry => entry.isIntersecting).map(entry => entry.target)), { rootMargin: '250px' });
-  seen.unobserve(canvas);                    // (one that is there already is told again where it is)
-  seen.observe(canvas);
+export function createPictures(container) {
+  const pending = new Set();
+  const seen = new IntersectionObserver(all => paintAll(all.filter(e => e.isIntersecting && pending.has(e.target)).map(e => e.target), forget), { rootMargin: '250px' });
+  function forget(canvas) { seen.unobserve(canvas); pending.delete(canvas); }
+  return {
+    watch(canvas) {
+      if (pending.has(canvas)) forget(canvas);
+      pending.add(canvas);
+      seen.observe(canvas);
+    },
+    trim() { for (const canvas of pending) if (!container.contains(canvas)) forget(canvas); },
+    destroy() { seen.disconnect(); pending.clear(); },
+  };
 }
 // (One that couldn't be read stays watched: it's tried again with the next drawing.)
-function paintAll(canvases) {
+function paintAll(canvases, forget) {
+  if (!canvases.length) return;
   const drawn = sprites(canvases.flatMap(canvas => [wants.get(canvas).what, wants.get(canvas).body]));
   canvases.forEach((canvas, i) => {
     if (drawn[2 * i].missed || drawn[2 * i + 1].missed) return;
-    seen.unobserve(canvas);
+    forget?.(canvas);
     paint(canvas, drawn[2 * i], drawn[2 * i + 1]);
   });
 }
