@@ -1,11 +1,14 @@
 // Two companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
-// film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3
+// film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3 (&ultra=wrath: only that ultra of the first one)
+// (skin-gardener and the like: one of the test skins, tools/skin/test-skins.mjs.)
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
+import { loadAbilities } from '/engine/abilities.js';
+import { testDesign } from '/tools/skin/test-design.mjs';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
 import { duelOn } from '/engine/duel.js';
-import { attackOnce } from '/engine/fights.js';
+import { attackOnce, ultraOnce } from '/engine/fights.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
 
@@ -14,8 +17,9 @@ Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
 const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
-const failed = [];
-const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world: createPreviewWorld(document.getElementById('scene')),
+const failed = [], isSkin = id => id.startsWith('skin-'), skins = Object.fromEntries(ids.filter(isSkin).map(id => [id, testDesign(id.slice(5))]));
+await loadAbilities(skins);
+const runtime = await createRuntime({ canvas, designs: { ...await loadDesigns(ids.filter(id => !isSkin(id))), ...skins }, world: createPreviewWorld(document.getElementById('scene')),
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
   options: { companions: ids, size: 3, pixelScale: 2, alive: false, gatherings: 'never', language: 'en',
@@ -31,7 +35,7 @@ async function frame() {
 }
 const { all } = runtime.inspect, pair = ids.map(id => all[id]);
 const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
-const begin = () => { began = at; runtime.commands.startDuel(...pair); };
+const ultra = q.get('ultra'), begin = () => { began = at; if (ultra) runtime.commands.runPair(...pair, (gA, gB) => ultraOnce(gA, gB, { ultra })); else runtime.commands.startDuel(...pair); };
 const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
 
 // (One frame, so that they are drawn.)

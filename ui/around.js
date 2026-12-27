@@ -10,10 +10,8 @@
 // did(change): as in made.js.
 // The rest is the host's (panel.js says what each is).
 // frame: what the menu around them does
-//   show(id, looks)     opens a companion's page. looks: what of its looks is to be seen there, for a menu that shows one kind at a time: 'skin', or
-//                       'made', what only one that somebody made has
+//   show(id)            opens a companion's page
 //   sees(page)          whether somebody sees that page now: a companion's id, 'make', or 'bin' for what was deleted lately
-//   seesSkins(id)       whether its skins are seen, for the same menu
 //   seesApps()          the same for the one with the apps
 //   showMoves(id), seesMoves(id)     a companion's page where its animations are, and whether somebody sees that now
 //   openMake()          the page that makes a companion of one's own; showMake() also brings the menu into view
@@ -26,15 +24,15 @@ import { takeDrops } from './files.js';
 import { t } from './strings.js';
 
 export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, isPaused, did, frame }) {
-  const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
+  const { cast } = runtime.inspect, hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, maker = null, icons = null;
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, held: focus.held, sees: frame.sees,
-    show: frame.show, skins: () => ownSkins, moves: () => ownMoves, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
+    show: id => frame.show(id), skins: () => ownSkins, moves: () => ownMoves, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     openApps: hasApps ? frame.openApps : null,
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
   if (made && drawing) {
-    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost, pointerGroup: frame.pointerGroup,
+    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost,
       show: id => frame.show(id),
       settled: () => mine.finish(),
       tellScreen: mine.tellScreen,
@@ -45,7 +43,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     ownMoves = (frame.showMoves && drawing.animations?.menu?.({ animations: drawing.animations.animations, open: drawing.animations.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost, did,
       show: id => frame.showMoves(id), sees: frame.seesMoves, deletedChanged: mine.loadDeleted, download: mine.download })) || null;
     ownSkins = drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost,
-      show: frame.show, sees: frame.seesSkins ?? frame.sees, deletedChanged: mine.loadDeleted, did, download: mine.download }) || null;
+      show: id => frame.show(id), sees: frame.sees, deletedChanged: mine.loadDeleted, did, download: mine.download }) || null;
   }
   if (hasApps) {
     // Back from an editor that was opened there, with something kept: to that page as it was, if the menu has a way of its own from there
@@ -69,7 +67,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     try { return JSON.parse(runtime.getPreference('onScreen', 'null'))?.includes(id) ?? false; } catch { return false; }
   }
   function onScreen(me) {
-    const { id } = me.design, here = runtime.getOptions().companions.includes(id), stop = stopped.get(id);
+    const { id } = me.design, here = cast.includes(me), stop = stopped.get(id);
     const waits = !!stop && (stop.elsewhere ? here : !here && savedOn(id));
     return { on: here || waits, waits, text: waits ? t('stoppedNow') : here ? t('onScreen') : t('notOnScreen') };
   }

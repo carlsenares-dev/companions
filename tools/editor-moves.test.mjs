@@ -25,9 +25,9 @@ const kinds = { bit, clawd, dachshund, jellyfish, lamp };
 test('a row for each moment, with what its kind of body does by itself on', () => {
   for (const [name, source] of Object.entries(kinds)) {
     const made = design(source), floats = source.kind === 'floats', all = rows(source);
-    assert.deepEqual(all.map(({ as }) => as), floats ? ['fly', 'travel', 'sleep', 'attack', 'win', 'lose', 'idle', 'dance', 'pointer'] : ['walk', 'hop', 'travel', 'sleep', 'attack', 'win', 'lose', 'idle', 'dance', 'pointer'], name);
+    assert.deepEqual(all.map(({ as }) => as), floats ? ['fly', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'] : ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'], name);
     for (const { as, on, several, tiles, waits } of all) {
-      const does = [made.moves[as] ?? (several || ['win', 'lose'].includes(as) ? [] : null)].flat();
+      const does = [made.moves[as] ?? (several ? [] : null)].flat();
       assert.deepEqual(on, as === 'travel' && !does.length ? [GENERAL] : does, `${name}: ${as}`);
       assert.deepEqual(tiles.filter(one => one.on).length, on.length, `${name}: ${as}, each of them has a tile`);
       assert.deepEqual(waits, []);
@@ -36,15 +36,6 @@ test('a row for each moment, with what its kind of body does by itself on', () =
     }
   }
   assert.equal(jellyfish.kind, 'floats'); assert.equal(clawd.kind, 'legs');
-});
-
-test('only fighters have win and lose rows, both without ready tiles', () => {
-  const d = design(bit), quiet = { ...d, moves: { ...d.moves, no: ['fight.duel'] } };
-  for (const as of ['win', 'lose']) {
-    assert.deepEqual(row(bit, as).tiles, []);
-    assert.ok(!momentsOf(bit, quiet).some(one => one.as === as));
-    assert.equal(keyOf(as, playId(1)), as);
-  }
 });
 
 test('the same is on before the drawing has been built, and then nothing is gray', () => {
@@ -186,7 +177,7 @@ test('of the moves there are, few enough stand in front of "More", and each one 
     const front = tiles.filter(one => !one.more && one.id !== null && one.id !== GENERAL), behind = tiles.filter(one => one.more);
     assert.ok(front.length <= 6 && front.length + behind.length <= 40, `${name}, ${as}: ${front.length} and ${behind.length}`);
     // (With the pointer, and for how it looks when it flies, there are so few that all of them stand in front.)
-    assert.deepEqual([behind.length > 0, opens, tiles.slice(tiles.length - behind.length)], [!['pointer', 'fly', 'dance', 'win', 'lose'].includes(as), false, behind], `${name}, ${as}: the others come after them`);
+    assert.deepEqual([behind.length > 0, opens, tiles.slice(tiles.length - behind.length)], [!['pointer', 'fly', 'dance'].includes(as), false, behind], `${name}, ${as}: the others come after them`);
     if (as === 'idle') assert.ok(tiles.every(({ mood }) => mood), `${name}: ${ids(tiles.filter(({ mood }) => !mood))}`);
   }
   const far = click(clawd, 'idle', 'constellation');
