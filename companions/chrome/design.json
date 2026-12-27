@@ -120,13 +120,6 @@
     ],
     "attack": "closetab"
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "outfits": [
     "head",
     "body"

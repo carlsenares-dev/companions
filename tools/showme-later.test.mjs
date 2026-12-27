@@ -267,7 +267,7 @@ test('without a way to bring it it is here from the start: it begins before the 
   const showMe = await start(['clawd', 'duck', 'bit'], null, { options: { companions: ['clawd', 'bit'] } });
   let frames = 0;
   live.runtime.on('frame', () => { frames++; });
-  for (const [id, key] of [['clawd', 'far'], ['duck', 'think'], ['clawd', 'skywindows'], ['clawd', 'dance.step'], ['bit', 'fight.duel']]) {
+  for (const [id, key] of [['clawd', 'far'], ['duck', 'think'], ['clawd', 'todosteps'], ['clawd', 'dance.step'], ['bit', 'fight.duel']]) {
     const at = frames, shown = showMe.play(id, key);
     await setImmediate();
     assert.deepEqual([events.pop(), frames - at, here().includes(id)], [`${id} ${key} on`, 0, true]);

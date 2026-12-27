@@ -285,8 +285,11 @@ const NAMES = Object.keys(CUTS);
       if (cut !== 'the snow off') assert.ok(near(sum(it.account, 'took'), sum(it.account, 'put')), `${why}: ${sum(it.account, 'took')} taken, ${sum(it.account, 'put')} given back`);
       desk.mouse.up();
       const there = () => pair.filter(id => desk.runtime.inspect.cast.includes(desk.me(id)) && !desk.me(id).atHome);
-      await desk.until(() => there().every(id => desk.me(id).idle && !desk.me(id).moving && (cut !== 'a duel' || !leftOn(desk.me(id)).length)), 90 * SECOND);
-      if (cut !== 'a duel') await desk.play(400);
+      // (Twice: the snow of the window that closed can come down on one of them a moment later, and it has to dig itself out.)
+      for (let i = 0; i < 2; i++) {
+        await desk.until(() => there().every(id => desk.me(id).idle && !desk.me(id).moving && (cut !== 'a duel' || !leftOn(desk.me(id)).length)), 90 * SECOND);
+        if (cut !== 'a duel') await desk.play(400);
+      }
       for (const id of there()) if (cut !== 'sent off' || id === pair[0]) assert.deepEqual(leftOn(desk.me(id)), [], `${why}: ${id}`);
       if (cut !== 'a duel') assert.deepEqual(things(), [], why);
     }

@@ -187,9 +187,9 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own: one engine, one state. Each such import becomes a small module that takes the script's
 // own module (it lists them on globalThis under SHARED).
 const SHARED = 'companions.modules';
-// Except these: a few functions without a state of their own, which only the made companions' part uses, or the menu. A copy
-// in it is smaller than their names in the script.
-const COPIED = new Set(['engine/clickable.js', 'engine/play-pictures.js', 'engine/weather-options.js']);
+// Except these: a few functions without a state of their own, which only the made companions' part uses, or the menu (and of
+// made-name.js one the script does, too). A copy in it is smaller than their names in the script.
+const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js']);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
 const WITHOUT_SNOW = `export const isSnowy = () => false;
@@ -211,12 +211,6 @@ const partsPlugin = {
   setup(build) {
     build.onResolve({ filter: /^entry:/ }, a => ({ path: a.path.slice(6), namespace: 'entry' }));
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
-    // Load recovery and third-companion moves only for duels that can use them.
-    // If it cannot be loaded the ordinary duel can still go ahead.
-    build.onLoad({ filter: /[\\/]engine[\\/]fight-help-source\.js$/ }, a => ({
-      contents: "export default moves => import('./fight-help.js').then(m => m.default(moves), () => null);",
-      loader: 'js', resolveDir: path.dirname(a.path),
-    }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));
