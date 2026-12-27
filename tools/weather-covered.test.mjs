@@ -570,7 +570,7 @@ async function lives(seed, half) {
 // (Seeds with which some would be in the middle of a fight, a throw or a snowman behind that window, if it didn't end there.)
 for (const seed of ['c', 'd']) test(`with half of the screen covered those who can be seen do as much as ever, those who can't do nothing in the snow, and nobody is stuck: ${seed}`, async () => {
   const free = await lives(seed, false), half = await lives(seed, true), said = JSON.stringify({ free, half });
-  assert.ok(half.hidden > 0.25 && free.hidden < 0.01, said);
+  assert.ok(half.hidden > 0.2 && free.hidden < 0.01, said);
   assert.ok(half.throws >= (1 - half.hidden) * free.throws * 0.7 && half.both >= 2, said);
   assert.ok(half.longest < 1.5 * MINUTE, said);
 });

@@ -100,7 +100,7 @@ export default `
 .companions-menu[hidden], .companions-menu .editing[hidden] { display: none; }
 .companions-menu > .menu { position: relative; height: 100%; container: menu / size; -webkit-user-select: none; user-select: none; }
 .companions-menu input { -webkit-user-select: text; user-select: text; }   /* (without it nobody can type in WebKit) */
-.companions-menu > .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.companions-menu > .said { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* From right to left what moves or points along a line does it the other way. (Two rules: an older browser that doesn't know the second leaves it out alone.) */
 [dir="rtl"] & { --dir: -1; --to: to left; }
 &:dir(rtl) { --dir: -1; --to: to left; }
