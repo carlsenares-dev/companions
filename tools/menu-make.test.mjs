@@ -1,6 +1,6 @@
 // Make your own (ui/menu/pages/make.js, make-yours.js, ui/menu/sample.js): what its pages offer in which host, in which order everything somebody made
 // stands and that nothing in it moves, and the little example on the first page. The pages are read as the plain trees they are; what a click on them does
-// with the real editor and what a browser keeps is tools/webkit/new-make.js.
+// with the real editor and what a browser keeps is tools/webkit/page-make.js.
 //   node --test tools/menu-make.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ function menu({ has = EVERYTHING, companions = [], skins = [], animations = [], 
     mine: { files: () => ({ isOpening: false, tooMany: null, choose() {}, answers: [], problems: [], ...files }), theirs: () => ({ rows: its.companions, lines: [] }), deleted: () => deleted },
     ownSkins: { theirs: () => [{ rows: its.skins, lines: [] }], begins }, ownMoves: { theirs: () => [{ rows: its.animations, lines: [] }], begins } };
   const does = { place, has, around, runtime: { inspect: { all: ALL } }, onScreen: () => its.on, isHidden: () => false, isNarrow: () => false, notices: () => [], along() {}, redraw() {}, say() {}, lay() {}, pop() {}, fold() {}, back() {},
-    turn: more => place.turn(more), openApps: () => went.push('apps'), into: (page, more) => { went.push([page, more]); place.into(page, more); } };
+    turn: more => place.turn(more), goTo: key => went.push(['to', key]), openApps: () => went.push('apps'), into: (page, more) => { went.push([page, more]); place.into(page, more); } };
   place.go('make');
   return { its, went, place, does, now: () => make(place, does), at(step) { place.go('make'); if (step) place.into('make', { step }); return make(place, does); } };
 }
@@ -53,6 +53,12 @@ test('what a new companion can begin with stands in one row, or in two full ones
   assert.deepEqual([rows({}), rows({ apps: false })], [[['tiles three', 6]], [['tiles five', 5]]]);
 });
 
+test('the page of an app’s icon asks which app only until one is picked', () => {
+  const { does, at } = menu(), title = () => textOf(every(at({ name: 'apps' }), (props, node) => node.tag === 'h1')[0]);
+  const titles = ['list', 'one', 'list'].map(step => { does.around.icons = { step }; return title(); });
+  assert.deepEqual(titles, [STRINGS['apps.which'], STRINGS['make.app'], STRINGS['apps.which']]);
+});
+
 test('there is a way to “Yours” and to “Recently deleted” only while there is something, if only an Undo', () => {
   const ways = tree => ['make:yours', 'made:bin'].filter(key => control(tree, key)), pip = row('companion', MINE, 'Pip');
   assert.deepEqual(ways(menu().at()), []);
@@ -66,6 +72,14 @@ test('there is a way to “Yours” and to “Recently deleted” only while the
     assert.deepEqual(ways(here.at()), [], `${kind}: only words are left of it`);
   }
   assert.deepEqual(ways(menu({ deleted: { count: 2, rows: [] } }).at()), ['made:bin']);
+  // Whoever misses one looks in “Yours” first.
+  for (const companions of [[], [pip]]) {
+    const here = menu({ companions, deleted: { count: 2, rows: [] } }), way = control(here.at({ name: 'yours' }), 'made:bin');
+    assert.equal(textOf(way), `${STRINGS['make.bin']}2`);
+    way.props.onclick();
+    assert.deepEqual(here.went.at(-1), ['make', { step: { name: 'bin' } }]);
+  }
+  assert.equal(control(menu({ companions: [pip] }).at({ name: 'yours' }), 'made:bin'), undefined);
 });
 
 test('the first page goes on with the first that isn’t finished, unless a newer version of the app made it', () => {
@@ -84,6 +98,13 @@ test('while something is asked about a file, that has the page’s one full butt
 });
 
 // ---------- for whom ----------
+test('choosing whom to copy shows the skin that matched', () => {
+  const here = menu();
+  here.at({ name: 'who', kind: 'copy' });
+  here.place.turn({ query: 'husky' });
+  assert.match(textOf(control(here.now(), 'who:dog')), /Skin: Husky/);
+});
+
 test('who can be copied, or have one: those on the screen first, one that has no room says why and does nothing, and who comes later stands at the end', () => {
   const made = [], here = menu({ begins: id => (id === 'clawd' ? null : { full: id === 'dog' ? 'It has twelve already.' : null, make: key => made.push(key) }) });
   let tree = here.at({ name: 'who', kind: 'skin' });
@@ -98,6 +119,8 @@ test('who can be copied, or have one: those on the screen first, one that has no
   assert.deepEqual(keys(tree), ['who:dog', 'who:bit', 'who:clawd'], 'opened anew: as it is now, and one of somebody’s own isn’t copied here');
   here.place.turn({ query: 'nobody at all' });
   assert.deepEqual([keys(here.now()), textOf(every(here.now(), ({ role }) => role === 'status').at(-1))], [[], STRINGS['add.none']]);
+  control(here.now(), 'showAll').props.onclick();
+  assert.deepEqual([keys(here.now()), here.went.at(-1)], [['who:dog', 'who:bit', 'who:clawd'], ['to', 'find']], 'and one click brings all of them back, as on the other pages with a search');
 });
 
 // ---------- everything somebody made ----------
@@ -115,6 +138,7 @@ test('nothing in “Yours” moves while it’s open: not what is finished or be
   assert.deepEqual(order(), ['Pebble', 'Pip', 'Sunset']);
   here.its.companions = [row('companion', OTHER, 'Pebble'), gone('companion', MINE, 'Pip')];
   assert.deepEqual([order(), textOf(control(here.now(), `undo:${MINE}`))], [['Pebble', 'Pip', 'Sunset'], STRINGS.undo]);
+  assert.equal(every(control(here.now(), `undo:${MINE}`), ({ class: its }) => its === 'ic').length, 1, 'with its arrow, as everywhere');
   here.its.skins = [gone('skin', SKIN, 'Sunset')]; here.its.animations = [row('animation', WALK, 'Wave', { isUnfinished: true })];
   assert.deepEqual(order(), ['Pebble', 'Pip', 'Sunset', 'Wave']);
   here.its.companions = [row('companion', MINE, 'Pip'), row('companion', OTHER, 'Pebble')]; here.its.skins = [row('skin', SKIN, 'Sunset')];
@@ -142,10 +166,15 @@ test('“Save as a file” says before it’s clicked that what isn’t finished
     here.does.lay = tree => laid.push(tree);
     here.place.pop = `more:${kind}${kind === 'companion' ? '' : ' bit'} ${MINE}`;
     here.now();
-    return every(laid[0], ({ role }) => role === 'menuitem').map(textOf).find(text => text.startsWith(STRINGS['made.saveFile']));
+    const item = every(laid[0], ({ role }) => role === 'menuitem').find(one => textOf(one).startsWith(STRINGS['made.saveFile']));
+    const hint = item.children.find(one => one.tag === 'small');
+    assert.equal(item.props['aria-describedby'], hint?.props.id);
+    return textOf(item);
   };
-  for (const kind of ['companion', 'skin', 'animation']) assert.deepEqual([says(kind, { isUnfinished: true }), says(kind, {})], [STRINGS['made.saveFile'] + STRINGS['made.saveWithout'], STRINGS['made.saveFile']], kind);
-  assert.equal(says('companion', { goesWithout: true }), STRINGS['made.saveFile'] + STRINGS['made.saveWithout'], 'one of its skins');
+  const saved = STRINGS['made.saveFile'] + STRINGS['made.saveHolds'], changed = saved + ' ' + STRINGS['made.saveWithout'];
+  for (const kind of ['companion', 'skin', 'animation']) assert.deepEqual([says(kind, { isUnfinished: true }), says(kind, {})], [changed, saved], kind);
+  assert.equal(says('companion', { goesWithout: true }), changed, 'one of its skins');
+  assert.equal(says('skin', { canSave: false }), STRINGS['made.saveFile'], 'it belongs to the companion');
   for (const more of [{ isUnfinished: true }, { goesWithout: true }]) assert.equal(says('companion', { ...more, noFile: 'From an icon.' }), STRINGS['made.saveFile']);
 });
 
@@ -157,8 +186,8 @@ test('a long name in “Yours” breaks, and however much is said over the list,
   assert.deepEqual(parts, ['head', 'notices scroll', 'notes scroll', 'body scroll making'], 'they stand beside each other: the rules below ask for that');
   const rule = (name, selector) => { const line = PARTS[name].split('\n').find(one => one.startsWith(`${selector} {`)); assert.ok(line, `${name}.js: ${selector}`); return line.slice(selector.length); };
   assert.match(rule('make', '& :is(.whole, .gone) > .name, & .go-on'), /overflow-wrap: anywhere;/);
-  assert.match(rule('frame', '& .head ~ :is(.notices, .notes)'), /flex: 0 1 auto;/);
-  assert.match(rule('frame', '& .head ~ .body'), /min-height: var\(--body-least\);/);
+  assert.match(rule('frame', '& :is(.head, .stage) ~ :is(.notices, .notes)'), /flex: 0 1 auto;/);
+  assert.match(rule('frame', '& :is(.head, .stage) ~ .body'), /min-height: var\(--body-least\);/);
   assert.match(rule('frame', '& .scroll'), /overflow-y: auto;/);
 });
 
@@ -166,7 +195,7 @@ test('when the last one is gone the page says so', () => {
   const here = menu({ companions: [gone('companion', MINE, 'Pip')] });
   assert.deepEqual(names(here.at({ name: 'yours' })), ['Pip was deleted']);
   here.its.companions = [];
-  assert.match(textOf(here.now()), new RegExp(STRINGS['make.nothing'].slice(0, 12)));
+  assert.match(textOf(here.now()), new RegExp(STRINGS['editor.shape.empty']));
 });
 
 // ---------- the example ----------

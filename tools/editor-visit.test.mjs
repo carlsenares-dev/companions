@@ -47,11 +47,13 @@ test('“Draft kept” is only said of what the host has', async t => {
   assert.deepEqual([says(), told.length], ['', 1]);
   await until(() => says()); assert.deepEqual([says(), told.length], [words('kept'), 2]);
   visits.kept(false); assert.equal(says(), words('notKept')); visits.kept(true); assert.equal(says(), words('kept'), 'of the newest it is');
-  // And one that can't be shown: it's never told of that.
+  // The host can keep an erased picture, even while it can't play.
   add(); await until(() => told.length === 3 && says());
-  empty(); await until(() => says() === words('notKept'));
+  empty(); await until(() => told.length === 4 && says());
+  assert.equal(says(), `${words('notKept')}: ${full}`);
+  assert.ok(told.at(-1).plays[0].pictures.some(({ art }) => /^\.+$/.test(art.join(''))));
   visits.kept(true);
-  assert.deepEqual([says(), told.length], [words('notKept'), 3]);
+  assert.deepEqual([says(), told.length], [words('kept'), 4]);
 });
 
 test('one that was on and is for now and then now, where twelve are on: whoever goes back is told that it’s off', async t => {

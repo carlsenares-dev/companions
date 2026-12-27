@@ -108,7 +108,7 @@ export function createFromCompanion({ t, onStart, state = null, copy: copied = c
     beside.replaceChildren(
       h('div', { class: 'ed-pair' }, shows(picture(both[0], k), name, 'ed-its'), icon('becomes', 'ed-becomes'), shows(copy ? picture(both[1], k) : copies.has(chosen) ? null : h('span', { class: 'ed-hint' }, t('ours.copying')), t('ours.yours'), 'ed-mine')),
       copies.has(chosen) && !copy ? h('p', { class: 'ed-lost ed-cant' }, t('ours.cant')) : h('p', { class: 'ed-lost' }, lost),
-      copies.has(chosen) && !copy ? '' : h('button', { type: 'button', class: 'btn primary', 'data-focus': 'ours:start', onclick: () => begin(chosen) }, t('ours.start')));
+      copies.has(chosen) && !copy ? '' : h('button', { type: 'button', class: 'btn', 'data-focus': 'ours:start', onclick: () => begin(chosen) }, t('ours.start')));
     if (had) beside.querySelector('[data-focus="ours:start"]')?.focus();
     // (Where it stands under the list it can be out of sight.)
     if (!gone && element.isConnected) beside.scrollIntoView?.({ block: 'nearest' });

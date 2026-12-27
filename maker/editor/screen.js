@@ -42,8 +42,7 @@
 // Everything goes one way: the work has what is colored, what is open right now and every action; it says that something is
 // different, and then all of the screen is brought up to date (changed) and what there is now is shown after the next frame
 // (plan), so no stroke waits for it.
-import { applyTheme } from '../../ui/theme.js';
-import { css as MENU_CSS } from '../../ui/css.js';
+import { LOOK_CSS, wear } from '../../ui/menu/css/look.js';
 import { addStyles } from '../../ui/styles.js';
 import { seg } from '../../ui/dom.js';
 import { createGrid } from './canvas.js';
@@ -58,12 +57,12 @@ const MIRROR = 'M', HINTS = { fill: 'fillHow', picker: 'pickHow' };
 const NAME = 24, SLOW = 1500;                                  // letters of a name; ms until it says that it's still keeping (a host may wait for a pause before it does)
 
 export function createScreen(root, { t, nonce, check, others, onBack, tools, holds = () => {}, ...its }) {
-  const host = root.nodeType === 1 ? root : root.host, inMenu = !!host?.closest?.('.companion-settings') && root.nodeType === 1;
-  // On its own it brings what it has in common with the menu: its styles, and its colors unless they are there already.
-  const el = h('div', { class: 'companion-editor', tabindex: '-1' }), outer = inMenu ? el : h('div', { class: 'companion-settings' }, el);
-  if (!host?.closest?.('.companions-theme')) applyTheme(outer, { theme: 'system', colors: 'blue', density: 'comfortable' });
-  root.append(outer);
-  const unstyle = [inMenu ? null : addStyles(root, MENU_CSS, { nonce }), addStyles(root, EDITOR_CSS, { nonce })];
+  const host = root.nodeType === 1 ? root : root.host, el = h('div', { class: 'companion-editor', tabindex: '-1' });
+  // Inside the menu, also in a ShadowRoot, the color and the light come from the place it stands in.
+  const dressed = host?.closest?.('.companions-look');
+  if (!dressed) wear(el, { theme: 'system', color: 'sky', density: 'comfortable' });
+  root.append(el);
+  const unstyle = addStyles(root, (dressed ? '' : LOOK_CSS) + EDITOR_CSS, { nonce });
   const bar = h('header', { class: 'ed-bar' }), body = h('div', { class: 'ed-body' });
   el.append(bar, body);
 
@@ -75,10 +74,11 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     body.replaceChildren(rail, space, beside);
     work = next;
     const goOn = more => { if (more) parts.grid.hold(more.squares, more.color); };
-    const grid = createGrid(middle, { describe: its.describe, on: {
+    const grid = createGrid(middle, { describe: square => framing() ? bounds('selecting', work.selected()) : its.describe(square), on: {
       down(place, grip, alt) { el.classList.add('ed-drawing'); holds(true); goOn(work.down(place, grip, alt)); }, move: places => goOn(work.move(places)), up: work.up, cancel: work.takeBack, leave: work.leave,
       free() { el.classList.remove('ed-drawing'); holds(false); plan(); },
-      pick: work.pick, press: work.press, settle: work.end, locked: work.locked, ...its.grid } });
+      pick: work.pick, canPick: () => work.paints() && !work.state().aim, press: work.press, settle: work.end, locked: work.locked, ...its.grid,
+      ...work.nudge && { arrow, confirm, cursor: work.reach, hold: work.hold, away: work.away } } });
     const preview = createPreview(beside, { t, check, wears: its.wears, dark: getComputedStyle(el).colorScheme.includes('dark'), on: { fault: about => { fault = about; words(); }, hat: its.hat, plays: its.plays } });
     parts = { rail, top, grid, under, preview, beside, palette: createPalette(colors, { t, on: { choose: work.choose, open: work.chooser, add: () => work.chooser(work.colors().chosen, true) } }) };
     return parts;
@@ -112,6 +112,12 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     state = next;
     redraw(status, state && [state.word === 'kept' && icon('check'), h('span', { class: 'ed-state-words', title: state.title }, t(state.word), state.title ? `: ${state.title}` : '')]);
     status.classList.toggle('ed-bad', state?.word === 'notKept');
+    if (state?.word === 'notKept') {
+      spoken = null;
+      error.replaceChildren(h('span', {}, status.textContent));
+      return;
+    }
+    if (error.firstChild) error.replaceChildren();
     // (A screen reader hears it only when it's something else than the last time, not after every stroke.)
     if (!state || (state.word === spoken && !state.title)) return;
     spoken = state.word;
@@ -214,7 +220,8 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
   const field = h('input', { type: 'text', class: 'name-field ed-name', 'aria-label': t('name'), placeholder: t('nameIt'), maxlength: String(2 * NAME), dir: 'auto', autocomplete: 'off', spellcheck: 'false', 'data-focus': 'name',
     oninput: () => its.typing(field.value), onblur: () => { if (!gone && (work?.open('name') || field.value !== its.now().name)) named(); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { named(); parts?.grid.focus(); } } });
   const status = h('span', { class: 'ed-state' }), voice = h('span', { class: 'ed-said', role: 'status' }), undoing = h('span', { class: 'ed-undo' }), useIt = h('span', { class: 'ed-use' });
-  bar.append(button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } }), field, undoing, h('span', { class: 'ed-grow' }), status, voice, useIt);
+  const error = h('span', { class: 'ed-said', role: 'alert' });
+  bar.append(button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } }), field, undoing, h('span', { class: 'ed-grow' }), status, voice, error, useIt);
   function barAll() {
     if (!work?.open('name')) { const { name: called } = its.now(); if (field.value !== called) field.value = called; }
     const can = its.can(), had = undoing.contains(el.getRootNode().activeElement);
@@ -248,11 +255,39 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
   });
 
   // ---------- keys ----------
+  const framing = () => work.open('frame')?.keys || work.open('box')?.keys;
+  function bounds(key, [x, y, right, bottom], part) {
+    return t(key, { c: x + 1, r: y + 1, w: right - x + 1, h: bottom - y + 1, part });
+  }
+  function arrow(way, e) {
+    if (!work.nudge(way, e.shiftKey)) return false;
+    const id = work.state().mark, mark = id && work.marks().find(one => one.id === id);
+    if (mark?.box) parts.grid.say(bounds('partAt', mark.box, t(`row.${mark.part}`)));
+    // The dot counts half squares from the edge. The first square's middle is column one.
+    else if (mark?.at) parts.grid.say(t('turnAt', { c: (mark.at[0] + 1) / 2, r: (mark.at[1] + 1) / 2 }));
+    else if (work.selected()) parts.grid.say(bounds('moving', work.selected()));
+    return true;
+  }
+  function confirm(square) {
+    const placing = work.open('float');
+    if (!work.confirm(square)) return false;
+    const box = work.selected();
+    if (box) parts.grid.say(bounds(placing ? 'placed' : framing() ? 'selecting' : 'selected', box));
+    return true;
+  }
   const isTyping = target => /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
   el.addEventListener('keydown', e => {
     if (!work || e.isComposing || e.defaultPrevented) return;
     const command = e.metaKey || e.ctrlKey, key = e.key.toLowerCase(), done = () => { e.preventDefault(); e.stopPropagation(); };
-    if (e.key === 'Escape') { if (work.takeBack() || its.escape()) done(); return; }   // (the innermost thing first; when there is nothing it's for, it's the host's)
+    if (e.key === 'Escape') {
+      const box = work.selected?.(), moving = work.open('float');
+      if (work.takeBack() || its.escape()) {
+        done();
+        if (box && !work.selected()) parts.grid.say(t('unselected'));
+        else if (moving) parts.grid.say(bounds('selected', work.selected()));
+      }
+      return;
+    }
     if (isTyping(e.target)) return;
     if (command && !e.altKey && (key === 'z' || (key === 'y' && !e.shiftKey))) { done(); if (key === 'y' || e.shiftKey) work.redo(); else its.undo(); return; }
     if (its.keys(e, key, command)) { done(); return; }
@@ -280,8 +315,8 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
       removeEventListener('blur', lost);
       document.removeEventListener('visibilitychange', hidden);
       stop();
-      outer.remove();
-      for (const off of unstyle) off?.();
+      el.remove();
+      unstyle();
     },
   };
 }

@@ -4,7 +4,7 @@
 // companions (from-companion.js) and a picture somebody has (from-picture.js). Everything can be changed later.
 import { loadDesigns } from '../../engine/designs.js';
 import { makeCompanion } from '../../engine/companion.js';
-import { seg } from '../../ui/dom.js';
+import { radioKeys, seg } from '../../ui/dom.js';
 import { fitScale, picture, sprite } from '../../ui/portrait.js';
 import { addStyles } from '../../ui/styles.js';
 import { build } from '../plans/free.js';
@@ -77,14 +77,7 @@ export function createStart(parent, { t, onStart, kind = 'legs', ways = Object.k
     sizes.replaceChildren(seg({ label: t('howBig'), focus: 'start:size', value: size, options: SIZES.map(n => [n, String(n), t('sizeOf', { w: n, h: n })]), onPick: n => { size = n; blank(); } }));
     if (had) sizes.querySelector('.on').focus();
   }
-  tiles.addEventListener('keydown', e => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    kind = KINDS[(KINDS.indexOf(kind) + step + KINDS.length) % KINDS.length];
-    mark();
-    focus();
-  });
+  radioKeys(tiles, [...tiles.children]);
 
   // ---------- the pages of the two other ways ----------
   // state: as it was left before; file: a picture that is there already, which takes the place of the one in `state` once it's open;

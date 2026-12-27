@@ -17,7 +17,7 @@ import { SIZES, look } from './look.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
 
-export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb }) {
+export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb, along }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
   // id has none of that: each of its looks is a pose by itself.)
@@ -116,6 +116,7 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
     async poses() {
       const me = await open(await alone()), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
       await me.ready(); await until(() => canvas(cards()[0]).width > 1);
+      await along(me, '.ed-pose');
       check('its other poses are under the grid, with names', names().join() === 'Surprised,Happy,Pose 1,Pose 2,Surprised,Happy,Pose 3', { names: names() });
       const had = canvas(cards()[0]).toDataURL(), square = me.find({ key: 'front' }, 'front', 30);
       await me.click('[data-focus="pose:front.oh"]');
@@ -234,7 +235,7 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
     async skinSizes() {
       const bad = [];
       for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of SIZES) {
-        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const named = `${size.join('x')} ${theme}`, seeing = (me, when) => bad.push(...look(me, { size, name: `${named} ${when}` }));
         for (const id of ['medusa', 'kratt', 'clawd']) {
           let me = null;
@@ -252,7 +253,7 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
           } catch (e) { bad.push(`${named} ${id}: ${e.message}`); } finally { me?.close(); }
         }
       }
-      applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
       check('a skin’s editor: in every size nothing is cut off or covered, and only narrow pages scroll', !bad.length, { bad: [...new Set(bad)].slice(0, 24) });
     },
 

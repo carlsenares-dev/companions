@@ -10,7 +10,7 @@ import { nextSize } from '../../size.js';
 import { t } from '../../strings.js';
 import { hostRows } from '../host-rows.js';
 import { page } from '../page.js';
-import { btn, fold, group, icon, line, slider, sw, value } from '../parts.js';
+import { btn, fold, group, hinted, icon, line, slider, sw, value } from '../parts.js';
 import { h } from '../tree.js';
 import { HABITS, eventNow, pressedTo, withEvent } from './everyone-events.js';
 
@@ -44,10 +44,11 @@ const named = (name, says, title = null) => h('span', { class: 'name', key: 'nam
 // ---------- the weather ----------
 const SEEN = 12000;                          // ms it snows in the picture, to see what was chosen
 function weather(place, does) {
-  const { runtime, around } = does, choice = runtime.getOptions().weather, { kind, often, piles, bottom, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
+  const { runtime, around } = does, { alive, weather: choice } = runtime.getOptions(), { kind, often, piles, bottom, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
   const { canStop, changesAt } = snowToStop(choice, Date.now());
   again(place, does, changesAt);
-  const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits), locked = somebody ? null : t('weather.nobody');
+  const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits);
+  const locked = !somebody ? t('weather.nobody') : !alive ? t('reason.paused') : null;
   const now = btn(t(canStop ? 'weather.more' : 'everyone.snowNow'), () => {
     if (canStop) runtime.commands.moreSnow(); else runtime.commands.startShower();
     look(place, does, true);
@@ -68,21 +69,21 @@ function weather(place, does) {
   const turned = (key, is, about, says = null) => line(named(t(`weather.${key}`), says, about), sw({ focus: `weather.${key}`, on: is, label: t(`weather.${key}`), toggle: to => set({ [key]: to }, t(`weather.${key}`)) }), { key, kind: 'inner' });
   return group(t('weather.title'),
     line(named(t('everyone.snow'), null, t('weather.about')), value(does, { focus: 'weather', label: t('everyone.snow'), now: on ? often : 'off', options: [['off', t('everyone.off')], ...WEATHER_OFTEN.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)])], pick }), { key: 'snow' }),
-    canStop ? h('div', { class: 'line', key: 'snow-now', 'data-line': 'snow-now', 'data-else': 'weather' }, stop, now) : null,
+    canStop ? hinted({ class: 'line', key: 'snow-now', 'data-line': 'snow-now', 'data-else': 'weather' }, stop, now) : null,
     on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), value(does, { focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
-      turned('bottom', bottom, t('weather.bottomAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs')), canStop ? null : h('div', { class: 'line inner', key: 'now' }, now)] : null] : null);
+      turned('bottom', bottom, t('weather.bottomAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs')), canStop ? null : hinted({ class: 'line inner', key: 'now' }, now)] : null] : null);
 }
 // It snows in the picture for a while, or not any more.
 function look(place, does, on) {
-  const now = place.still('everyone:look', () => ({ timer: 0 }));
+  const now = place.here('everyone:look', () => ({ timer: 0, end() { if (this.timer) { clearTimeout(this.timer); does.snow(false); } } }));
   clearTimeout(now.timer);
   does.snow(on);
-  if (on) now.timer = setTimeout(() => does.snow(false), SEEN);
+  now.timer = on ? setTimeout(() => { now.timer = 0; does.snow(false); }, SEEN) : 0;
 }
 // The clock can change what can be done with the snow even while the menu stays open.
 function again(place, does, at) {
-  const now = place.still('everyone:again', () => ({ at: 0, timer: 0 }));
+  const now = place.here('everyone:again', () => ({ at: 0, timer: 0, end() { clearTimeout(this.timer); } }));
   if (now.at === at) return;
   clearTimeout(now.timer);
   Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.max(0, at - Date.now())) });
@@ -90,14 +91,14 @@ function again(place, does, at) {
 
 // ---------- what happens now and then ----------
 const action = id => actionName(ACTIONS.find(one => one.id === id));
-const LABELS = { parties: () => t('everyone.parties'), fights: () => t('everyone.fights'), bugs: () => action('pests'), evil: () => action('fight.evil') };
+const LABELS = { parties: () => t('everyone.parties'), fights: () => t('everyone.fights'), bugs: () => action('pests'), evil: () => action('fight.evil'), pointer: () => action('pointer') };
 function events(does) {
   const { runtime, around } = does, { all } = runtime.inspect, them = does.onScreen().map(id => all[id]).filter(me => !around.onScreen(me).waits);
-  return group(t('everyone.events'), Object.entries(LABELS).map(([event, called]) => {
-    const now = eventNow(event, them, runtime.getOptions().events), label = called(), why = now.why && t(now.why === 'own' ? 'everyone.ownOff' : 'everyone.nobodyCan'), isNow = isPlaying(does, event);
+  return group(t('everyone.events'), Object.entries(LABELS).filter(([event]) => event !== 'pointer' || does.has.animations).map(([event, called]) => {
+    const now = eventNow(event, them, runtime.getOptions().events), label = called(), why = now.why && t(now.why === 'own' ? 'everyone.ownOff' : 'everyone.nobodyCan'), isNow = !!playing(does, event);
     const set = value => runtime.setOptions({ events: withEvent(runtime.getOptions().events, event, value) });
     function toggle() {
-      does.change(label, { read: () => runtime.getOptions().events[event] ?? null, write: set }, () => set(pressedTo(event, them, runtime.getOptions().events)));
+      does.change(label, { keys: [`event ${event}`], read: () => runtime.getOptions().events[event] ?? null, write: set }, () => set(pressedTo(event, them, runtime.getOptions().events)));
       if (eventNow(event, them, runtime.getOptions().events).why === 'own') does.say(t('everyone.ownOff'));      // (off all the same)
     }
     return line(h('button', { type: 'button', key: 'show', 'data-focus': `show:${event}`, class: `play${isNow ? ' now' : ''}${now.on ? '' : ' off'}`, 'aria-pressed': String(isNow), 'aria-label': `${t('showMe')}: ${label}`,
@@ -115,8 +116,14 @@ function whose(event, { on, who, all }) {
 
 // In the picture all of them take turns. Where it doesn't live, one plays it on the screen.
 const EVERYONE = 'everyone', onItsOwn = event => (event === 'bugs' ? 'pests:bug' : HABITS[event]);
-const isPlaying = (does, event) => does.isPlaying(EVERYONE, event) || does.onScreen().some(id => does.isPlaying(id, onItsOwn(event)));
+function playing(does, event) {
+  if (does.isPlaying(EVERYONE, event)) return [EVERYONE, event];
+  const key = onItsOwn(event), id = does.onScreen().find(id => does.isPlaying(id, key));
+  return id && [id, key];
+}
 async function play(does, event, them) {
+  const current = playing(does, event);
+  if (current) return does.play(...current);
   const { who } = eventNow(event, them, {}), one = who[0] ?? them.find(me => eventNow(event, [me], {}).why !== 'nobody');
   const { played, reason } = await (does.lives ? does.play(EVERYONE, event) : does.play(one.design.id, onItsOwn(event)));
   if (!played && reason !== 'replaced') does.say(t(['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed'));

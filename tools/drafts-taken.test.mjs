@@ -17,11 +17,11 @@ const RUNS = Number(process.env.TAKEN_RUNS) || 40, START = Number(process.env.TA
 mock.timers.enable({ apis: ['setTimeout'] });                  // (nothing is tried again by itself: `flush` does that)
 
 // Drawings that differ in one color, which is a number here.
-const { source } = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), LETTER = Object.keys(source.colors)[0], { design } = build(source);
+const { source } = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), LETTER = Object.keys(source.colors)[0];
 const colored = n => ({ ...source, colors: { ...source.colors, [LETTER]: `#${n.toString(16).padStart(6, '0')}` } });
 const which = from => parseInt(from.colors[LETTER].slice(1), 16), inDraft = text => which(readDraft(text).source), inCompanion = text => which(JSON.parse(text).source);
 const A = 'my-000000000001';
-const companion = (n = 1, name = 'Nova') => writeMade({ design: { ...design, id: A, name, group: 'Yours' }, source: colored(n) });
+const companion = (n = 1, name = 'Nova') => writeMade({ design: { ...build(colored(n)).design, id: A, name, group: 'Yours' }, source: colored(n) });
 const settle = async () => { for (let turns = 4; turns; turns--) await new Promise(resolve => setImmediate(resolve)); };
 
 // ---------- the two hosts ----------
@@ -401,7 +401,7 @@ both('the number 0 says nothing about which drawing went with which companion: t
 for (const isOpen of [false, true]) both(`a draft that could not be taken away when it was used as a new companion ${isOpen ? 'stays once it is open again' : 'goes with a later save of that one'}`, async (w, page) => {
   const other = await w.open(), later = async (id, n) => { page.drafts.keep(id, colored(n)); await page.drafts.flush(); return new Map(w.kept()); };
   await color(w, page, 5);
-  await other.making.changeDrawn(A, { design, source: colored(2), name: 'Nova' }, () => true);
+  await other.making.changeDrawn(A, { design: build(colored(2)).design, source: colored(2), name: 'Nova' }, () => true);
   await w.settled();
   w.refuse.add('drafts.remove');
   const { id, became } = await page.drafts.use(A, { design: build(colored(5)).design, source: colored(5), name: 'Nova' });
