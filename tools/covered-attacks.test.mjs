@@ -67,11 +67,11 @@ function inFront({ on, A, B, world, regions, frames, things }, saw) {
   assert.deepEqual([...on].sort((a, b) => a.x - b.x).map(me => me.design.id).sort(), [A, B].map(me => me.design.id).sort());
   for (const me of [A, B]) assert.deepEqual([me.behind, unseen(me), cutOff(me)], [[], false, false], `${me.design.id} at ${world.now}`);
   for (const p of props) if (p.owner === A || p.owner === B) { saw.things++; assert.deepEqual(thingBehind(p), []); }
-  for (const { id, parts } of regions) if (id === B.design.id) for (const q of parts) assert.ok(q.x + q.width <= COVER.l || q.x >= COVER.r || q.y >= COVER.b || q.y + q.height <= COVER.t, 'no click taken from the window');
+  for (const { id, parts } of regions) if (id === B.design.id) for (const q of parts) assert.ok(q.x + q.width <= COVER.l || q.x >= COVER.r || q.y >= COVER.b || q.y + q.height <= COVER.t, JSON.stringify(['window',world.now,frames,B.x,B.y,B.jump,B.hit.x,B.hit.y,B.anchor?.ledge.id,q]));
   if (B.anchor && !B.moving && overCover(B)) { saw.clicks = (saw.clicks ?? 0) + 1; const x = Math.max(COVER.l + 1, Math.min(COVER.r - 1, B.x)); assert.equal(coveredAt(B, x, Math.min(COVER.b - 1, B.y - B.jump - 3 * B.s)), true); }
 }
 
-for (const [a, b] of [['ares', 'bit'], ['zeus', 'cat'], ['poseidon', 'bit'], ['clawd', 'chrome']]) {
+for (const [a, b] of [['ares', 'bit'], ['zeus', 'cat'], ['poseidon', 'bit'], ['clawd', 'chrome'], ['aphrodite', 'bit']]) {
   test(`${a}'s big attack: in front of the windows with whoever it strikes, and back behind one only once clear of it`, async () => {
     const saw = await fight([a, b], { start: ultra }, one => inFront(one, one));
     assert.ok(saw.frames > 60 && saw.things > 60 && saw.clicks > 10, JSON.stringify([saw.frames, saw.things, saw.clicks]));
@@ -123,7 +123,7 @@ test('thrown up in front of a window it was clear of before: a click there is th
     if (!inside(at, above)) return;
     over++;
     assert.equal(coveredAt(B, at.x, at.y), true, JSON.stringify([B.x, B.y, B.jump, B.anchor?.ledge.id]));
-    for (const { id, parts } of regions) if (id === B.design.id) for (const q of parts) assert.ok(q.y >= above.b || q.x >= above.r || q.x + q.width <= above.l, 'no click taken from the window');
+    for (const { id, parts } of regions) if (id === B.design.id) for (const q of parts) assert.ok(q.y >= above.b || q.x >= above.r || q.x + q.width <= above.l, JSON.stringify(['window',world.now,frames,B.x,B.y,B.jump,B.hit.x,B.hit.y,B.anchor?.ledge.id,q]));
   });
   assert.ok(over > 40 && beside > 40, JSON.stringify([over, beside]));
 });

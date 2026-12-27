@@ -1,0 +1,266 @@
+// The glass heart, on a pretend clock. Keep the pixels of the glass so we can check
+// which corner actually touches the floor as it rolls, independently of its path.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { designs, ids, live } from './lib/live.mjs';
+import { scene } from './lib/ultra-bystanders.mjs';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
+
+const { env, startRun, Cancelled } = await import('../engine/core.js');
+const { useClock } = await import('../engine/clock.js');
+const { makeCompanion, drawCompanion, morph, snapShape, arrive, cast } = await import('../engine/companion.js');
+const { initWorld, discoverLedges, FLOOR, floorY } = await import('../engine/world.js');
+const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
+const { skinsFor, lookFor } = await import('../engine/skins.js');
+const { OUTFITS } = await import('../engine/outfits.js');
+const { ability, loadAbilities } = await import('../engine/abilities.js');
+const { duelOn } = await import('../engine/duel.js');
+const { duel } = await import('../engine/fights.js');
+const fx = await import('../engine/particles.js');
+await loadAbilities(designs);
+
+const small = [760, 480, 3], big = [1920, 1080, 5];
+const places = [[0.2, 0.7], [0.85, 0.3], [0.5, 0.51], [0.32, 0.79, 1], [0.74, 0.27, -1], [0.55, 0.02], [0.45, 0.98], [0.98, 0.96]];
+const state = ({ x, y, s, tint, jump, alpha, sink, rot, rotAround, anchor, view, face, moving, pose, shape, target }) =>
+  ({ x, y, s, tint, jump, alpha, sink, rot, rotAround, anchor, view, face, moving, pose: { ...pose }, shape: { ...shape }, target: { ...target } });
+
+function counter() {
+  const ctx = document.createElement('canvas').getContext('2d');
+  let squares = 0, pictures = 0, angle, cy;
+  const count = { ctx, most: 0, images: 0, tallest: 0, contacts: 0, turns: [], hits: [],
+    reset() { squares = pictures = 0; },
+    end() { count.most = Math.max(count.most, squares); count.images = Math.max(count.images, pictures); },
+  };
+  ctx.getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+  ctx.fillRect = (...box) => {
+    if (!box.every(Number.isFinite)) assert.fail('invalid square');
+    squares++;
+  };
+  ctx.translate = (x, y) => { cy = y; };
+  ctx.rotate = a => { angle = a; };
+  ctx.drawImage = (image, ...args) => {
+    assert.ok(image.width && image.height && args.every(Number.isFinite));
+    pictures++;
+    if (!image.rim) return;
+    const [, , w, h] = args;
+    assert.ok(Math.abs(w / image.width - h / image.height) < 0.0001);
+    count.tallest = Math.max(count.tallest, h);
+    const t = [...props].find(o => o.kind === 'heartquake')?.t;
+    if (t < 2870 || t > 7900) return;
+    let low = -Infinity;
+    for (const [x, y] of image.rim) low = Math.max(low, x * Math.sin(angle) + y * Math.cos(angle));
+    assert.ok(Math.abs(cy + low * h / image.height - floorY()) < 1, `floating at ${t} ms`);
+    count.contacts++;
+    count.turns.push(angle);
+  };
+  return count;
+}
+
+// Only the extreme corners of each row can be lowermost.
+function captureGlass(canvas) {
+  const ctx = canvas.getContext('2d'), { fillRect } = ctx;
+  ctx.fillRect = function (x, y, w, h) {
+    if (canvas.width === 64 && canvas.height === 60) {
+      const row = canvas.rim ??= [];
+      for (const dx of [x, x + w]) for (const dy of [y, y + h]) row.push([dx - 32, dy - 30]);
+    }
+    return fillRect.call(this, x, y, w, h);
+  };
+  return canvas;
+}
+
+let time = 0;
+async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite', cut = Infinity, remove = false,
+  them, skin, reject = false, moved = () => {}, sample = () => {}, step = 32, measure = false } = {}) {
+  const [W, H, S] = screen, [x, to, high] = place, draws = counter(), random = Math.random, make = document.createElement;
+  const start = time += 100000, floor = H - 34;
+  let frames = [], timers = [], over = false, failed;
+  Math.random = randomFrom(seedOf('crushing kiss'));
+  if (measure) document.createElement = tag => captureGlass(make(tag));
+  useClock({ now: () => time, frame: cb => frames.push(cb), later: (cb, ms = 0) => timers.push({ cb, at: time + ms }) });
+  try {
+    props.clear(); fx.clear();
+    Object.assign(env, { W, H, S, ctx: draws.ctx });
+    initWorld({ snapshot: () => ({ viewport: { width: W, height: H }, floor: { x1: 0, x2: W, y: floor }, occluders: [],
+      surfaces: [{ id: 'shelf', ownerId: 'win', kind: 'edge', x1: 0, x2: W, y: H * 0.23 }] }) });
+    const stand = (id, x, up) => {
+      const c = makeCompanion(designs[id], S), ledge = up ? discoverLedges().find(l => l.id === 'shelf') : FLOOR;
+      arrive(c, { ledge, dx: x * W - ledge.geom().x1, rest: 'stand' }); snapShape(c);
+      return c;
+    };
+    const me = stand(who, x, high < 0);
+    if (skin) me.look = lookFor(me.design, skin);
+    const foes = Array.from({ length: them?.length ?? n }, (_, i) => stand(them?.[i] ?? ['terminal', 'duck', 'clawd'][i % 3],
+      i ? 0.06 + i * 0.12 : to, high > 0 && !i));
+    const all = [...foes, me], before = all.map(state);
+    cast.splice(0, cast.length, ...all);
+    const attack = ability(me.design.fight.ultra);
+    attack.ultra(startRun(me), foes, o => {
+      draws.hits.push([foes.indexOf(o), time - start, o.x, o.y]);
+      return !reject;
+    }).then(() => { over = true; }, e => { over = true; if (!(e instanceof Cancelled)) failed = e; });
+    async function frame(delta) {
+      time += delta;
+      const due = frames; frames = [];
+      for (const timer of timers.filter(t => t.at <= time)) timer.cb();
+      timers = timers.filter(t => t.at > time);
+      for (const cb of due) cb(time);
+      await setImmediate();
+      if (failed) throw failed;
+      for (const c of cast) morph(c, time);
+      if (time - start >= cut && !over && remove) { cast.splice(cast.indexOf(me), 1); clearProps(me); }
+      draws.reset();
+      moved(time - start, foes);
+      drawStage(time);
+      if (who === 'aphrodite') {
+        for (const p of props) assert.equal(p.owner, me);
+        sample(time - start, foes, draws);
+      }
+      for (const c of cast) drawCompanion(c, time);
+      drawStageFront(time); fx.draw(time);
+      draws.end();
+    }
+    const fast = cut !== Infinity;
+    if (fast) { await frame(Math.max(1, cut - 16)); if (cut > 16) await frame(16); }
+    else while (!over && time - start < 14000) await frame(step);
+    draws.ms = time - start;
+    if (fast) { me.gen++; await frame(16); }
+    assert.ok(over, 'finished on time');
+    if (who === 'aphrodite') {
+      assert.deepEqual([...props].map(p => p.kind), []);
+      assert.equal(fx.count(), 0);
+      assert.deepEqual(all.map(state), before);
+      assert.equal(frames.length, 0);
+    }
+    return draws;
+  } finally {
+    useClock(null); Math.random = random; document.createElement = make;
+    cast.length = 0; props.clear(); fx.clear();
+  }
+}
+
+for (const screen of [small, big]) test(`one blow each from either side and on a window at ${screen[0]} wide`, async () => {
+  for (const place of places) for (const n of [1, 3, 8]) {
+    const { ms, hits } = await play({ screen, place, n, step: 48 });
+    assert.ok(ms >= 7000 && ms <= 11000);
+    assert.deepEqual(hits.map(([i]) => i).sort(), Array.from({ length: n }, (_, i) => i));
+    for (const [i, t, x, y] of hits) {
+      assert.ok(t > 0.6 * ms && t < 0.72 * ms && x > 0 && x < screen[0] && y === floorY(), `target ${i} at ${x},${y} after ${t}`);
+    }
+    assert.ok(hits.every(([, t], i) => !i || t > hits[i - 1][1]));
+  }
+});
+
+test('both shoulders and the point roll on the floor, right up to full height', async () => {
+  for (const screen of [small, big]) for (const place of places.slice(0, 2)) {
+    const { contacts, tallest, turns } = await play({ screen, place, measure: true });
+    assert.ok(contacts > 145 && tallest > 0.85 * screen[1]);
+    assert.ok(Math.abs(turns.at(-1) - turns[0]) > 4 * Math.PI);
+  }
+});
+
+test('cut throughout, including each change of pose and each blow, with and without the stage cleared', async () => {
+  const moments = [975, 1340, 1560, 2650, 2870, 3370, 4360, 6230, 6460, 6690, 7430, 7630, 7810, 8035, 8940, 9590];
+  for (const cut of [...Array.from({ length: 60 }, (_, i) => 32 + 160 * i), ...moments.flatMap(t => [t - 1, t + 1])]) {
+    for (const remove of [true, false]) await play({ cut, remove, n: 3 });
+  }
+});
+
+test('a refused blow or a new run gets no paper heart or adoring face', async () => {
+  for (const reject of [true, false]) for (const leave of [2300, 5130, 6330, 8360]) {
+    let gone = false;
+    const { hits } = await play({ n: 3, reject, moved(t, foes) {
+      if (t >= leave && !gone) { gone = true; startRun(foes[1]); }
+    }, sample(t, foes) {
+      if (t > Math.max(leave + 32, 6750)) assert.equal(foes[1].alpha, 1);
+      if (reject && t > 6750) assert.ok(foes.every(c => c.alpha === 1));
+    } });
+    assert.equal(hits.length, 3);
+  }
+});
+
+test('the whole look including a hat disappears under the heart', async t => {
+  let tried = 0;
+  for (let j = 0; j < ids.length; j += 8) {
+    const them = ids.slice(j, j + 8);
+    await play({ them, step: 340, sample(ms, foes) {
+      if (ms !== 7140) return;
+      for (const c of foes) {
+        const { outfit, look } = c;
+        const check = () => {
+          drawCompanion(c, time);
+          assert.equal(c.bbox, null, c.design.id); tried++;
+        };
+        for (const head of Object.keys(OUTFITS.head)) for (const body of Object.keys(OUTFITS.body)) {
+          c.outfit = { head, body }; check();
+        }
+        c.outfit = outfit;
+        for (const skin of skinsFor(c.design)) { c.look = lookFor(c.design, skin); check(); }
+        c.look = look;
+      }
+    } });
+  }
+  assert.ok(tried > ids.length);
+  t.diagnostic(`${tried} looks`);
+});
+
+test('her own outfits can all blow the kiss', async () => {
+  for (const skin of Object.keys(designs.aphrodite.skins)) await play({ skin, step: 80 });
+});
+
+test('a spectator runs off the ledge and can be picked up where it appears', async () => {
+  await scene('aphrodite', async ({ world, C, D }) => {
+    await world.play(5010);
+    assert.ok(C.moving && !C.anchor && C.hit && Math.abs(C.x - C.hit.x) < C.s);
+    assert.ok(Math.abs(C.y - floorY()) < C.s && Math.abs(C.y - C.hit.y) <= 3 * C.s);
+    const drop = world.pickUp(C.design.id);
+    await world.until(() => C.held);
+    await world.until(() => !D.ultra.on, 9000);
+    assert.ok(C.held && !D.ultra.struck.has(C));
+    drop();
+    assert.deepEqual(world.errors, []);
+  });
+});
+
+test('a friendly knockback stays with the paper and the admirer who springs out of it', async () => {
+  await scene('aphrodite', async ({ world, B, D }) => {
+    await world.play(6704);
+    assert.ok(D.ultra.struck.has(B));
+    const offsets = [];
+    const stop = world.runtime.on('frame', () => offsets.push([B.hit?.x - B.x, B.hit?.y - B.y + B.jump]));
+    await world.play(2320);
+    stop();
+    assert.ok(offsets.length > 100);
+    for (const [x, y] of offsets) {
+      assert.ok(Math.abs(x) <= 9 * B.s && Math.abs(y) <= B.s, `click offset ${x}, ${y}`);
+    }
+    assert.deepEqual(world.errors, []);
+  });
+});
+
+test('peak screen rectangles and pictures per frame beside the storm of Ares', async t => {
+  for (const screen of [small, big]) for (const n of [1, 8]) {
+    const a = await play({ screen, n, step: 16 }), b = await play({ screen, n, who: 'ares', step: 16 });
+    t.diagnostic(`${screen[0]} wide, ${n} targets. Aphrodite ${a.most} rectangles and up to ${a.images} pictures. Ares ${b.most} and up to ${b.images}.`);
+    assert.ok(a.most < 3000 && a.most < b.most);
+  }
+});
+
+test('the usual nine in ten against an ordinary opponent', async () => {
+  for (const roll of [0.099, 0.1]) {
+    const world = await live(['aphrodite', 'terminal'], { options: { gatherings: 'never' } });
+    try {
+      world.place('aphrodite', 'floor', 400); world.place('terminal', 'floor', 960);
+      await world.play(200);
+      const me = world.me('aphrodite'), foe = world.me('terminal');
+      world.runtime.commands.runPair(me, foe, (a, b) => {
+        const random = Math.random; Math.random = () => roll;
+        try { return duel(a, b); } finally { Math.random = random; }
+      });
+      await world.until(() => duelOn()?.favor);
+      assert.equal(duelOn().favor.god, me);
+      assert.equal(duelOn().favor.winner, roll < 0.1 ? foe : me);
+    } finally { await world.close(); }
+  }
+});
