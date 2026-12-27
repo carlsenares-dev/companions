@@ -209,19 +209,12 @@ test('fifty at most, also when several come at once', async () => {
   assert.equal((await made.restore(id, rev)).id, id, 'an Undo is not one more: only the limit of the files is in its way');
 });
 
-test('every reason a skin is refused for has its words in the menu', () => {
+test('every reason a skin is refused for has its words in the menu', async () => {
   const codes = ['too-big', 'not-png', 'size', 'damaged', 'too-old', 'not-skin'];
   for (const code of codes) assert.ok(STRINGS[`made.no.${code}`], code);
-});
-
-test('a valid skin opened without compression streams gets the macOS requirement', async () => {
-  const { CompressionStream, DecompressionStream } = globalThis;
+  const { CompressionStream } = globalThis;
   delete globalThis.CompressionStream;
-  delete globalThis.DecompressionStream;
-  try {
-    const answer = await made.addSkin(pngs.gardener, 'nova.png');
-    assert.deepEqual(answer.refused, { code: 'too-old', text: `${STRINGS['made.no.too-old']} (macOS 13.3+)` });
-  } finally { Object.assign(globalThis, { CompressionStream, DecompressionStream }); }
+  try { refused(await made.addSkin(pngs.gardener, 'nova.png'), 'too-old'); } finally { globalThis.CompressionStream = CompressionStream; }
 });
 
 test('names from files', () => {

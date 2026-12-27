@@ -224,7 +224,7 @@ export const bodyHere = me => bodyAt(me, me.x, me.y, me.s, me.anchor?.rest);
 // Whether it fits where it is on this surface. When its window is dragged along, it can come to stand under a camera notch or halfway beside it.
 export function fitsHere(me, ledge) {
   const { l, r } = bodyHere(me);
-  return piecesUnder(ledge, l, r).every(piece => fits(me, piece, me.s));
+  return piecesUnder(ledge, l, r).every(piece => fits(me, piece));
 }
 
 // The box around these pixels of it, which ends FARTHEST from the middle of its feet to every side, however far out
@@ -324,29 +324,8 @@ function standingReach(me) {
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.
 export function seatX(me, g, s) {
   if (g.at !== 'x1' && g.at !== 'x2') return null;
-  const half = marginOn(me, g, s), lo = g.x1 + half, hi = g.x2 - half;
-  return clamp(g.at === 'x2' ? hi : lo, ...restOnScreen(me, s, lo, hi, half, true));
-}
-
-// A line can reflow under a resting companion. Keep a seat at its end, even when the old
-// offset would now be outside the line. A seat too small to land on is gone.
-export function followRest(me) {
-  const a = me.anchor;
-  if (a.ledge === FLOOR || a.rest === 'hang' || a.rest === 'lean') return true;
-  const g = a.ledge.geom();
-  if (!g) return true;
-  me.s = spotScale(me, a);
-  const x = seatX(me, g, me.s);
-  if (x != null) {
-    if (!landsOn(me, a.ledge)) return false;
-    a.dx = x - g.x1;
-  }
-  if (sits(a.rest) && standOnly(a)) {
-    a.rest = 'stand';
-    if (me.sleeping) me.pose.sit = false;
-    else applyRest(me, a);
-  }
-  return true;
+  const half = marginOn(me, g, s);
+  return g.at === 'x2' ? g.x2 - half : g.x1 + half;
 }
 // Whether its place, and the one it is going to, are taken for the others: it is on screen, or on its way unseen (in
 // a wormhole, behind sky windows). Everything that looks for a place asks this: where one part offers a place that

@@ -42,7 +42,6 @@ fn main() {
     let commands = tauri_build::AppManifest::new().commands(&[
         // the overlays
         "attach",
-        "first_frame", // macOS only
         "made_ready",
         "set_hit_regions",
         "set_capture",
@@ -50,7 +49,7 @@ fn main() {
         "failed",
         "shown",
         "open_settings",
-        "first_start",
+        "offer_accessibility", // macOS only (the Accessibility permission)
         // the settings window
         "settings_attach",
         "settings_flush",
@@ -79,7 +78,6 @@ fn main() {
         "desktop_pictures_state", // macOS only
         "ask_desktop_pictures",   // macOS only
         // both
-        "page_alive",
         "store_set",
         "debug_log",
     ]);

@@ -1,8 +1,8 @@
 // The settings window (src-tauri/src/panel.rs). The shared settings menu (ui/panel.js) fills it,
 // for a runtime of its own that knows every companion and never runs: nothing is drawn here, the
-// companions live on the overlays. Turning a companion on or off asks the app (set_on_screen)
-// to save the choice. The menu shows who is on an answering overlay, even if another monitor
-// is still starting. Every other change is a setting in the app's one store (store.js), which
+// companions live on the overlays. Its membership is the app's cast: turning a companion on or off
+// asks the app (set_on_screen), which brings it onto the primary monitor or takes it away and says
+// who is on screen now. Every other change is a setting in the app's one store (store.js), which
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu: on each companion's page "Clicking it opens the settings"
 // (a click on a companion opens this window showing its page); in App settings where companions go
@@ -73,7 +73,9 @@ const events = new Channel();
 events.onmessage = event => (onEvent ? onEvent(event) : waiting.push(event));
 const config = await invoke('settings_attach', { events });
 const debug = config.debug ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-const report = error => (debug ? debug({ kind: 'error', source: 'settings', message: error?.code === 'write-failed' ? 'write-failed' : 'Settings command failed' }) : console.error(error));
+// (What the app refuses about a companion is { code, message }.)
+const inWords = error => String(error?.stack || (error?.code ? `${error.code}: ${error.message}` : error));
+const report = error => (debug ? debug({ kind: 'error', message: inWords(error) }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 
@@ -211,8 +213,6 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
-const iconQueue = [];
-let loadingIcons = 0;
 keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
@@ -220,33 +220,15 @@ function appIcon(app, name) {
   const letter = h('span', { class: 'appicon letter', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
   icons.set(key, letter);
   const size = Math.min(64, Math.max(16, Math.round(ICON_SIZE * devicePixelRatio)));
-  iconQueue.push({ app, size, key, letter });
-  loadIcons();
-  return letter;
-}
-
-function loadIcons() {
-  while (loadingIcons < 4 && iconQueue.length) {
-    const { app, size, key, letter } = iconQueue.shift();
-    if (icons.get(key) !== letter) continue;
-    loadingIcons++;
-    loadIcon(app, size, key, letter).finally(() => {
-      loadingIcons--;
-      loadIcons();
-    });
-  }
-}
-
-async function loadIcon(app, size, key, letter) {
-  try {
-    const raw = await invoke('app_icon', { app, size });
+  invoke('app_icon', { app, size }).then(raw => {
     const bytes = new Uint8ClampedArray(raw);
-    if (icons.get(key) !== letter || bytes.length !== size * size * 4) return;
+    if (bytes.length !== size * size * 4) return;
     const canvas = h('canvas', { class: 'appicon', 'aria-hidden': 'true', width: size, height: size });
     canvas.getContext('2d').putImageData(new ImageData(bytes, size, size), 0, 0);
     icons.set(key, canvas);
     panel.refresh();
-  } catch { /* no icon known: the letter stays */ }
+  }, () => { /* no icon known: the letter stays */ });
+  return letter;
 }
 
 // An app's row: its switch with its icon and name; an app that shows only its page has that one
@@ -458,11 +440,4 @@ onEvent = event => {
 };
 for (const event of waiting.splice(0)) onEvent(event);
 if (config.reveal) reveal(config.reveal);
-// A sustained run of answers clears the renderer's failure count.
-async function alive() {
-  try { await invoke('page_alive', { page: config.page, world: null }); }
-  catch (error) { report(error); }
-  setTimeout(alive, 1000);
-}
-alive();
 debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });

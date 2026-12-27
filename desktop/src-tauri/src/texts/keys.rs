@@ -20,12 +20,10 @@ texts! {
     SETTINGS = "menu.tray.settings";
     HIDE = "menu.frame.hide";
     SHOW = "menu.frame.show";
-    RETRY = "menu.tryAgain";
     START_WITH_WINDOWS = "menu.startWindows";
     START_UNAVAILABLE = "menu.startUnavailable";
     OPEN_AT_LOGIN = "menu.startMac";
     UPDATE = "menu.tray.update";
-    UPDATE_FAILED = "menu.tray.updateFailed";
     UPDATING = "menu.tray.updating";
     QUIT = "menu.tray.quit";
     // The Mac's messages about moving to Applications.

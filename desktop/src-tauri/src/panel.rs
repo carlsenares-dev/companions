@@ -10,15 +10,14 @@
 //! `set_on_screen`; every other change is a setting (`settings::store_set`). The page hears what
 //! changes elsewhere over its channel (`PanelEvent`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::autostart::Autostart;
 use crate::identity::Identity;
@@ -131,7 +130,6 @@ pub const CLICK_HINT: &str = "Click me for settings";
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelConfig {
-    page: u64,
     /// The app's version, as About says it.
     version: String,
     store: BTreeMap<String, String>,
@@ -190,9 +188,6 @@ pub struct Panel {
 #[derive(Default)]
 struct PanelState {
     events: Option<Channel<PanelEvent>>,
-    fit: Option<WindowFit>,
-    present: Vec<String>,
-    page: u64,
     /// Asked for before the page was ready: it gets them when it attaches.
     show: Option<String>,
     reveal: Option<String>,
@@ -258,11 +253,7 @@ impl Panel {
     }
 
     fn send(&self, event: PanelEvent) {
-        let mut st = self.lock();
-        if let PanelEvent::Cast(list) = &event {
-            st.present.clone_from(&list.companions);
-        }
-        if let Some(events) = st.events.as_ref() {
+        if let Some(events) = self.lock().events.as_ref() {
             let _ = events.send(event);
         }
     }
@@ -509,23 +500,11 @@ impl Panel {
             return None;
         }
         st.events = Some(events);
-        st.page += 1;
         st.said = None;
         if let Some(ticket) = st.closing {
             st.send_closing(ticket);
         }
         Some((st.show.take(), st.reveal.take()))
-    }
-
-    pub fn going(&self) -> bool {
-        self.lock().going
-    }
-
-    /// A dead renderer cannot answer Close. A window already going away must never be reloaded.
-    pub fn page_ended(&self) -> bool {
-        let mut st = self.lock();
-        st.events = None;
-        !st.going
     }
 
     /// Whether a new window waits for this one to be gone (for tests: `closed` says so when it is).
@@ -538,7 +517,6 @@ impl Panel {
     fn closed(&self) -> bool {
         let mut st = self.lock();
         let old = std::mem::take(&mut *st);
-        st.page = old.page;
         st.tickets = old.tickets;
         st.quits = old.quits;
         if old.again {
@@ -698,7 +676,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
         .title(app.state::<Identity>().name())
         .inner_size(width, height)
-        .min_inner_size(width.min(MIN_WIDTH), height.min(MIN_HEIGHT))
+        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .background_color(look.ground(tauri::Theme::Light))
         .additional_browser_args(crate::BROWSER_ARGS)
         // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
@@ -713,12 +691,9 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let builder = builder.theme(look.theme);
     let window = builder.build()?;
-    #[cfg(windows)]
-    crate::overlay::watch_page(&window);
     // Whether the computer is dark the window can tell once it's made (it isn't shown yet).
     look.wear(&window);
     let closing = app.clone();
-    let fit_queued = Arc::new(AtomicBool::new(false));
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             // It never goes by itself, not even with nothing to wait for: `gone` takes it down.
@@ -732,23 +707,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
                 self::look(&closing).follow(&window, *computer);
             }
         }
-        if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. })
-            && !fit_queued.swap(true, Ordering::Relaxed)
-        {
-            // Tauri runs main-thread tasks inline when called here. Post from another thread
-            // so the native event can finish applying its size and position first.
-            let app = closing.clone();
-            let queued = Arc::clone(&fit_queued);
-            tauri::async_runtime::spawn(async move {
-                let handle = app.clone();
-                let _ = app.run_on_main_thread(move || {
-                    queued.store(false, Ordering::Relaxed);
-                    fit_open(&handle);
-                });
-            });
-        }
         if let WindowEvent::Destroyed = event {
-            closing.state::<Overlays>().window_closed(LABEL);
             let again = closing.state::<Panel>().closed();
             closing.state::<SaveAs>().settings_closed();
             closing.state::<Installed>().settings_closed();
@@ -763,7 +722,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     crate::overlay::no_full_screen(&window);
     place_on_primary(app, &window);
-    fit_open(app);
     come_forward(app, &window)?;
     // Which window it is, for the debug log: it can stand in the companions' world like any other.
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "window": crate::overlay::world_name(&window) }));
@@ -866,82 +824,19 @@ fn gone(app: &AppHandle) {
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
-/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so the
-/// second pass centers it again at its new size.
+/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so it
+/// gets its size again there and the second pass places the final one.
 fn place_on_primary(app: &AppHandle, window: &WebviewWindow) {
     let Ok(Some(monitor)) = app.primary_monitor() else { return };
     let work = *monitor.work_area();
     let scale = monitor.scale_factor();
+    let (w, h) = size_on(&monitor);
+    let _ = window.set_size(tauri::LogicalSize::new(w, h));
     for _ in 0..2 {
         let Ok(outer) = window.outer_size() else { return };
-        let x = work.position.x + (work.size.width as i32 - outer.width as i32).max(0) / 2;
+        let x = work.position.x + (work.size.width as i32 - outer.width as i32) / 2;
         let y = work.position.y + room_above(work.size.height as i32 - outer.height as i32, scale);
         let _ = window.set_position(PhysicalPosition::new(x, y));
-    }
-}
-
-#[derive(Clone, Copy, PartialEq)]
-struct WindowFit {
-    origin: PhysicalPosition<i32>,
-    area: PhysicalSize<u32>,
-    frame: PhysicalSize<u32>,
-    scale: f64,
-}
-
-impl WindowFit {
-    fn limit(self, inner: PhysicalSize<u32>) -> PhysicalSize<u32> {
-        PhysicalSize::new(
-            inner.width.min(self.area.width.saturating_sub(self.frame.width)).max(1),
-            inner.height.min(self.area.height.saturating_sub(self.frame.height)).max(1),
-        )
-    }
-
-    fn minimum(self) -> PhysicalSize<u32> {
-        self.limit(tauri::LogicalSize::new(MIN_WIDTH, MIN_HEIGHT).to_physical(self.scale))
-    }
-
-    fn position(self, pos: PhysicalPosition<i32>, inner: PhysicalSize<u32>) -> PhysicalPosition<i32> {
-        let spare_x = self.area.width.saturating_sub(inner.width + self.frame.width) as i32;
-        let spare_y = self.area.height.saturating_sub(inner.height + self.frame.height) as i32;
-        PhysicalPosition::new(
-            pos.x.clamp(self.origin.x, self.origin.x + spare_x),
-            pos.y.clamp(self.origin.y, self.origin.y + spare_y),
-        )
-    }
-}
-
-/// Refit an open settings window when its display, scale or usable area changes.
-pub(crate) fn fit_open(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(LABEL) else { return };
-    if window.is_minimized().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
-        return;
-    }
-    let Some(monitor) = window.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten()) else { return };
-    let (Ok(inner), Ok(outer), Ok(pos)) = (window.inner_size(), window.outer_size(), window.outer_position()) else { return };
-    let work = monitor.work_area();
-    let fit = WindowFit {
-        origin: work.position, area: work.size, scale: monitor.scale_factor(),
-        frame: PhysicalSize::new(outer.width.saturating_sub(inner.width), outer.height.saturating_sub(inner.height)),
-    };
-    let panel = app.state::<Panel>();
-    let area_changed = {
-        let mut state = panel.lock();
-        state.fit.replace(fit) != Some(fit)
-    };
-    if !area_changed && fit.limit(inner) == inner {
-        return;
-    }
-    let minimum = fit.minimum();
-    if area_changed {
-        let _ = window.set_min_size(Some(minimum));
-    }
-    let size = fit.limit(PhysicalSize::new(inner.width.max(minimum.width), inner.height.max(minimum.height)));
-    if size != inner {
-        let _ = window.set_size(size);
-    }
-    let position = fit.position(pos, size);
-    if position != pos {
-        let _ = window.set_position(position);
     }
 }
 
@@ -954,7 +849,7 @@ fn size_on(monitor: &tauri::Monitor) -> (f64, f64) {
 /// The page's size in a work area (all in logical pixels). 48: the title bar and a little space around.
 fn size_in(width: f64, height: f64) -> (f64, f64) {
     let most = height - 48.0;
-    (WIDTH.min(width - 16.0).max(1.0), HEIGHT.min(most).min((most - ABOVE).max(MIN_HEIGHT)).max(1.0))
+    (WIDTH.min(width - 16.0), HEIGHT.min(most).min((most - ABOVE).max(MIN_HEIGHT)))
 }
 
 /// How much of the `spare` height goes above the window: half, or what companions need.
@@ -1015,17 +910,10 @@ pub async fn settings_attach(
         let _still = made.hold();
         let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
         let start = autostart.status();
-        let page = panel.lock().page;
-        overlays.page_attached(LABEL, page);
         PanelConfig {
-            page,
             version: window.app_handle().package_info().version.to_string(),
             store: settings.values(),
-            cast: {
-                let present = overlays.present();
-                panel.lock().present.clone_from(&present);
-                present
-            },
+            cast: overlays.cast(),
             made: made.whole(),
             made_problems: made.problems(),
             drafts: Listing::default(),
@@ -1058,22 +946,10 @@ pub async fn settings_attach(
     config.drafts = drafts.whole();
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
-        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": { "on": config.start_with_windows, "blocked": config.start_blocked }, "show": config.show,
+        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
         "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
-}
-
-/// Keep an open menu in step when a page stops answering or comes back. Membership on disk is unchanged.
-pub(crate) fn refresh_presence(parts: &Parts<'_>) {
-    if parts.panel.lock().events.is_none() {
-        return;
-    }
-    let _still = parts.made.hold();
-    let companions = parts.overlays.present();
-    if parts.panel.lock().present != companions {
-        parts.panel.send(PanelEvent::Cast(OnScreen { rev: parts.made.next_rev(), companions }));
-    }
 }
 
 /// A companion turned on or off in the settings, or on again after it stopped with an error. Answers
@@ -1104,7 +980,8 @@ pub(crate) fn switch(parts: &Parts<'_>, id: &str, on: bool) -> Result<OnScreen, 
 pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option<usize>) -> Result<OnScreen, Refused> {
     let Parts { settings, overlays, panel, made, .. } = parts;
     let mut stored = Ok(false);
-    let present = overlays.set_on_screen(id, on, |companions, unavailable| {
+    let mut now = OnScreen::default();
+    overlays.set_on_screen(id, on, |companions, unavailable| {
         let mut before = settings.get(crate::cast::SAVED_KEY);
         if let Some(place) = place {
             before = Some(crate::cast::saved_with(before.as_deref(), id, place));
@@ -1112,10 +989,9 @@ pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option
         let removed = (!on).then_some(id);
         let list = crate::cast::saved_after(before.as_deref(), companions, removed, |x| parts.is_companion(x) && !unavailable.contains(x));
         stored = settings.set(crate::cast::SAVED_KEY, &list);
+        now = OnScreen { rev: made.next_rev(), companions: companions.to_vec() };
+        panel.cast_changed(now.clone());
     });
-    // Made::hold orders this announcement with design changes and presence refreshes.
-    let now = OnScreen { rev: made.next_rev(), companions: present };
-    panel.cast_changed(now.clone());
     let saved = stored.map_err(|e| e.to_string()).and_then(|_| settings.flush().map_err(|e| e.to_string()));
     match saved {
         Ok(()) => Ok(now),
@@ -1282,13 +1158,7 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
         return Err(format!("no file known for {app}"));
     }
     let size = size.clamp(16, 256);
-    seen_icon(move || crate::system::app_icon(&file, size)).await?
-        .map(tauri::ipc::Response::new).ok_or_else(|| "no icon".into())
-}
-
-async fn seen_icon<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
-    static ICONS: crate::installed::Lookups<4> = crate::installed::Lookups::new();
-    ICONS.run(work).await
+    crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
 }
 
 #[cfg(test)]
@@ -1816,20 +1686,5 @@ mod tests {
         assert_eq!((w, h), (784.0, 512.0));
         assert_eq!(room_above(16, 1.0), 16);
         assert_eq!(room_above(-20, 1.0), 0);
-    }
-
-    #[test]
-    fn the_open_window_fits_the_smaller_work_area_after_a_display_change() {
-        let fit = WindowFit {
-            origin: PhysicalPosition::new(-1280, 40), area: PhysicalSize::new(1280, 640),
-            frame: PhysicalSize::new(32, 80), scale: 2.0,
-        };
-        assert_eq!(fit.minimum(), PhysicalSize::new(1248, 560));
-        let inner = fit.limit(PhysicalSize::new(1520, 1040));
-        assert_eq!(inner, fit.minimum());
-        assert_eq!(fit.position(PhysicalPosition::new(-1000, 160), inner), fit.origin);
-        let fit = WindowFit { area: PhysicalSize::new(1920, 1080), scale: 1.0, ..fit };
-        assert_eq!(fit.minimum(), PhysicalSize::new(760, 520));
-        assert_eq!(fit.limit(inner), inner);
     }
 }

@@ -3,7 +3,7 @@
 // along the floor (one that floats flies), off the top it flies up (its own way or
 // the jetpack), and off the bottom it hops down. It comes in the same way: along the floor from
 // the side, from above it falls and opens its parachute, from below it jumps up onto the floor.
-import { env, clamp, rand, Cancelled } from '../engine/core.js';
+import { env, clamp, rand } from '../engine/core.js';
 import { FLOOR, floorY } from '../engine/world.js';
 import { travelTo, walkOn, fallDown, hopTo, arrive, ownTrip, WAYS, generalWay } from '../engine/travel.js';
 import { can, walkStyle, ownTravel } from '../engine/catalog.js';
@@ -48,7 +48,7 @@ export async function leaveOver(g, side) {
     // First down to the floor near that end, its usual way.
     if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, dir > 0 ? f.x2 - 40 * s : f.x1 + 40 * s), g);
     moveFree(me);
-    if (!await along(g, dir > 0 ? env.W + outside(me) : -outside(me))) throw new Cancelled();
+    await along(g, dir > 0 ? env.W + outside(me) : -outside(me));
   } else if (side === 'top') {
     const spot = past(clamp(me.x, 0, env.W), -tallOf(me) - 6 * s);
     const up = generalWay(me, 'up', way => can(me, way) && way === 'jetpack');

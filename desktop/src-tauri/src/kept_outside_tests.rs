@@ -190,47 +190,6 @@ fn deleted(id: &str) -> String {
     format!("config/made/deleted/{id}.json")
 }
 
-#[cfg(unix)]
-#[test]
-fn deleting_a_relative_link_keeps_its_bytes_for_undo_after_restart() {
-    let folder = Folder::new();
-    let link = folder.path(&active(A));
-    let target = folder.path("config/neighbor.json");
-    folder.write("config/neighbor.json", FIRST);
-    fs::create_dir_all(link.parent().unwrap()).unwrap();
-    std::os::unix::fs::symlink("../neighbor.json", &link).unwrap();
-    let modified = fs::metadata(&target).unwrap().modified().unwrap();
-    let made = folder.made();
-    let gone = made.delete(A, made.now(A).rev, |_| {}).unwrap();
-    assert!(fs::symlink_metadata(&link).is_err());
-    assert_eq!(fs::metadata(&target).unwrap().modified().unwrap(), modified);
-    drop(made);
-    let reopened = folder.made();
-    let list = reopened.deleted().unwrap().all;
-    assert_eq!(list.len(), 1);
-    assert_eq!((list[0].text.as_str(), Some(list[0].which.as_str())), (FIRST, gone.which.as_deref()));
-    reopened.bring_back(A, list[0].rev, gone.which.as_deref(), |_| {}).unwrap();
-    assert!(!fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
-    assert_eq!(fs::read(&link).unwrap(), FIRST.as_bytes());
-    assert_eq!(fs::read(&target).unwrap(), FIRST.as_bytes());
-}
-
-#[test]
-fn an_exhausted_deletion_number_only_blocks_its_own_id() {
-    let folder = Folder::new();
-    let exhausted = deleted(&format!("{A}.9999999999999999"));
-    folder.write(&exhausted, FIRST);
-    folder.write(&active(A), SECOND);
-    folder.write(&active(B), FIRST);
-    let made = folder.made();
-    assert!(made.delete(A, made.now(A).rev, |_| {}).is_err());
-    let gone = made.delete(B, made.now(B).rev, |_| {}).unwrap();
-    let restored = made.bring_back(B, gone.rev, gone.which.as_deref(), |_| {}).unwrap();
-    assert_eq!(restored.text.as_deref(), Some(FIRST));
-    assert_eq!(folder.bytes(&exhausted), FIRST.as_bytes());
-    assert_eq!(folder.bytes(&active(A)), SECOND.as_bytes());
-}
-
 fn draft_path(id: &str, gone: bool) -> String {
     let dir = if gone { "drafts/deleted" } else { "drafts" };
     format!("config/made/{dir}/{id}.json")

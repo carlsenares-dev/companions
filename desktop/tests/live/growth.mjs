@@ -183,11 +183,7 @@ export function wrongWithTheApp({ samples, entries, system }) {
   for (const r of restarts(entries)) find(r.t, `the page of ${r.overlay} started again`);
   for (const s of silences(entries)) find(s.from, `the page of ${s.overlay} said nothing for ${lasts(s)}`);
   if (samples.some(s => s.processes.some(p => p.cycles === null))) notes.push('Windows did not say how many cycles some of the processes had used, so in part their share of a core is not known.');
-  const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => {
-    const what = e.kind === 'failed' ? `${e.id} stopped with an error` : 'an error';
-    const detail = e.message ?? e.text ?? e.source;
-    return detail ? `${what}: ${String(detail).split('\n')[0]}` : what;
-  });
+  const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => (e.kind === 'failed' ? `${e.id} stopped with an error: ` : 'an error: ') + String(e.message ?? e.text).split('\n')[0]);
   for (const [what, all] of errors) find(all[0].t, all.length > 1 ? `${what} (${all.length} times)` : what);
   return { findings, notes };
 }

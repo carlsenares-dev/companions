@@ -2,7 +2,7 @@
 // (.github/workflows/release-desktop.yml) to the next: each job tells the hashes of what it leaves,
 // and the next one takes exactly those files, or none.
 //
-//   node scripts/release-files.mjs take <windows|macos|mac|trial-config|trial-key|trial-release> <folder>
+//   node scripts/release-files.mjs take <windows|macos|mac|trial-config|trial-key> <folder>
 //                                       [--into <folder>] [--config <file>]
 //
 // checks the folder an artifact was unpacked into against SHA256 and ATTEMPT (environment variables:
@@ -57,15 +57,13 @@ export const downloadUrl = (repo, version) => `https://github.com/${repo}/releas
 
 /** What each job leaves for the next ones, by the name `take` knows it under. */
 export function parcel(name, version, product = 'Companions') {
-  const release = releaseFiles(version, product);
-  const { installer, diskImage, macUpdate } = release;
+  const { installer, diskImage, macUpdate } = releaseFiles(version, product);
   const parcels = {
     windows: [installer],               // the build on Windows, unsigned
     macos: [`${product}.app.tar`],      // the build on macOS, unsigned
     mac: [diskImage, macUpdate],        // the Mac app, signed and packed
     'trial-config': ['trial.json'],
     'trial-key': ['key', 'password'],
-    'trial-release': Object.values(release),
   };
   if (!Object.hasOwn(parcels, name)) throw new Error(`no such files: ${name} (one of ${Object.keys(parcels).join(', ')})`);
   return parcels[name];

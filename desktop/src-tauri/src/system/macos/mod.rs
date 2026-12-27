@@ -181,7 +181,7 @@ fn build(
     }
     let mut fullscreen = Vec::new();
     for m in &mut monitors {
-        if full_screen(m, &windows, listed, held) || game_over_screen(m, listed, front_pid) {
+        if full_screen(m, &windows, listed, held) {
             fullscreen.push(m.id.clone());
             // A Dock that stays up isn't there over a full-screen app, whatever the visible frame
             // says: the floor is the screen's bottom edge, all along it.
@@ -299,21 +299,11 @@ fn menu_bar(m: &Monitor) -> Option<Rect> {
     (!bar.is_empty()).then_some(bar)
 }
 
-/// Games can draw above layer zero. So can screen-sized helpers, including our overlays.
-/// Require a window of the active app at full opacity matching exactly one display. It
-/// doesn't become a window to stand on, and nothing is remembered when focus moves on.
-fn game_over_screen(m: &Monitor, listed: &[Listed], front_pid: Option<u32>) -> bool {
-    let Some(pid) = front_pid.filter(|&pid| pid != std::process::id()) else { return false };
-    listed.iter().any(|w| {
-        w.pid == pid && w.layer > NORMAL_LAYER && w.alpha == 1.0 && w.bounds == m.bounds
-            && !w.exe.is_empty() && w.exe != ICONS_HOST && !SYSTEM_UI.contains(&w.exe.as_str())
-    })
-}
-
 /// Full screen on a monitor: the front-most window that covers it (`covers`), with nothing in
 /// front of it that takes half the monitor or more (a small window on top is fine). Native full
 /// screen has a Space of its own, so only that app's windows are on that monitor then; a video,
-/// a game or a slide show in a borderless window covers the whole monitor anyway. A zoomed window with the
+/// a game or a slide show in a borderless window covers the whole monitor anyway. Limits: a
+/// game that captures the display draws above layer 0 and isn't seen; a zoomed window with the
 /// Dock and the menu bar both set to hide covers the whole monitor and counts.
 fn full_screen(m: &Monitor, windows: &[AppWindow], listed: &[Listed], held: &mut Held) -> bool {
     let screen = area(&m.bounds);

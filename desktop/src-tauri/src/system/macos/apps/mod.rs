@@ -1544,14 +1544,16 @@ impl Looker {
             .seen
             .values()
             .map(|s| {
+                let app = self.apps.get(&s.pid);
                 serde_json::json!({
-                    "controls": s.controls.len(), "lines": s.lines.len(),
+                    "app": app.map(|a| a.program.bundle.as_str()), "controls": s.controls.len(), "lines": s.lines.len(),
                     "docs": s.docs.len(), "cut_short": s.cut_short, "web_areas": s.web, "by_hand": s.controls.iter().filter(|c| c.by_hand).count(),
                     "read": s.cost.json(), "page": s.page.as_ref().map(|p| p.cost.json()),
                 })
             })
             .collect();
-        let resting = self.apps.values().filter(|a| a.rest_until.is_some_and(|t| t > now)).count();
+        let resting: Vec<&str> =
+            self.apps.values().filter(|a| a.rest_until.is_some_and(|t| t > now)).map(|a| a.program.bundle.as_str()).collect();
         let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
         let dock = self.dock.as_ref().map(|d| match d.state {
             Shows::Hidden => "hidden",
@@ -1559,7 +1561,7 @@ impl Looker {
             Shows::Shown(_) => "shown",
         });
         let entry = serde_json::json!({
-            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "trusted": (!self.paused).then_some(self.trusted),
+            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "rules": self.rules, "trusted": (!self.paused).then_some(self.trusted),
             "calls": tally.calls, "ax_ms": ms(tally.time), "slowest_ms": ms(tally.slowest), "timeouts": tally.timeouts,
             "looks": self.stats.looks, "reads": self.stats.reads, "pages": self.stats.pages, "asks": self.stats.asks, "failures": self.stats.failures,
             "dock_looks": self.stats.dock_looks, "desktop_looks": self.stats.desktop_looks,

@@ -653,8 +653,10 @@ impl Model {
             } else {
                 self.screen.remove(id)
             };
-            assert!(answer.companions.is_empty(), "no overlay page is attached");
-            assert_eq!(parts.overlays.cast().into_iter().collect::<BTreeSet<_>>(), self.screen);
+            assert_eq!(
+                answer.companions.iter().cloned().collect::<BTreeSet<_>>(),
+                self.screen
+            );
             assert_eq!(answer.rev, parts.made.whole().rev);
             assert!(answer.rev >= before);
             if changed {

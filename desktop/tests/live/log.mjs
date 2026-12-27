@@ -6,11 +6,13 @@
 //   overlay                   an overlay window: `bounds` in desktop units
 //   page                      an overlay's page: `config.unit` desktop units per page pixel
 //   world                     what that overlay's page was told is on its screen
-//   where                     where each companion is (app/whereabouts.js), in page pixels, and the drawing fingerprint
+//   where                     where each companion is (app/whereabouts.js), in page pixels; the name and the
+//                             looks of one somebody made
 //   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`, or that it stays open
 //                             to say what isn't saved (`says_first`), and what that `held`: "closing" or "quit"
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
-//   save_as                   "Save as a file": whether the system's window was asked for and the result (`done` or `code`)
+//   save_as                   "Save as a file": the system's window is asked for (`proposed`: the name for the file), and what
+//                             came of it (`done`, or `code` and `error`)
 //   failed                    a companion stopped with an error and went off the screen
 //   frames                    how many frames an overlay drew at each rate, every 10 s
 //   host                      an overlay's page was told something (`event`)
@@ -288,7 +290,7 @@ export function notPlayed(r, key, least) {
 export function notAsMade(c, { name, looks }) {
   if (!c) return 'it is not there';
   if (c.problem) return `its file can't be read (${c.problem})`;
-  if ('name' in c && c.name !== name) return `its name is ${c.name}, not ${name}`;
+  if (c.name !== name) return `its name is ${c.name}, not ${name}`;
   return c.looks === looks ? null : `it looks different (${c.looks}, not ${looks})`;
 }
 // Whether nobody moved while an overlay was paused, from its lines (`ids`: who has to be there). Null when nobody

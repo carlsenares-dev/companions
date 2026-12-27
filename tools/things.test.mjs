@@ -769,19 +769,6 @@ test('the host lets one go at a place: it drops from there as from the hand, als
 
 // ---------- the owner's end ----------
 
-test('a replacement cannot outlive weather ended by cancelling the old hand', async () => {
-  await screen();
-  const ball = standInThing('ball', { at: square(100, 100), plan: { cancel: broken } });
-  await put(ball);
-  assert.deepEqual(press({ x: 110, y: 110 }), { thing: 'ball' });
-  host.things.add(standInThing('ball', { at: square(300, 100) }));
-  off();
-  await live.step(5);
-  assert.deepEqual(live.errors.map(e => e.message), ['broken']);
-  assert.equal(boxOf('ball'), null);
-  assert.equal(press({ x: 310, y: 110 }), false);
-});
-
 for (const also of ['box', 'down', 'move', 'up', 'cancel']) {
   test(`an error in its ${also}: the weather is over, once, and the companions go on`, async () => {
     await screen();

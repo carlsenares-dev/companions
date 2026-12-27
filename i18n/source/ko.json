@@ -264,7 +264,6 @@
   "menu.access.change": "Change in System Settings…",
   "menu.tray.settings": "Settings…",
   "menu.tray.update": "Install update {version}",
-  "menu.tray.updateFailed": "Update {version} could not be installed",
   "menu.tray.updating": "Installing update {version}…",
   "menu.tray.quit": "Quit Companions",
   "menu.move.ask": "Move {name} to your Applications folder?",

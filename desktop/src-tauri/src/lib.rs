@@ -160,7 +160,9 @@ pub fn run() {
     // at once. (Windows: `overlay/windows.rs`.)
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(|webview| {
-        webview.state::<Overlays>().page_ended(&webview.state::<panel::Panel>(), webview.label(), true);
+        if webview.state::<Overlays>().page_ended(webview.label()) {
+            let _ = webview.reload();
+        }
     });
     // The plugin goes by app identifier. Live checks have independent folders even with
     // the same identifier, so there only the folder decides.
@@ -184,8 +186,6 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             overlay::first_frame,
             overlay::made_ready,
-            overlay::first_start,
-            overlay::page_alive,
             overlay::set_hit_regions,
             overlay::set_capture,
             overlay::wandered,
@@ -220,6 +220,8 @@ pub fn run() {
             macos::accessibility::accessibility_state,
             #[cfg(target_os = "macos")]
             macos::accessibility::ask_accessibility,
+            #[cfg(target_os = "macos")]
+            macos::accessibility::offer_accessibility,
             #[cfg(target_os = "macos")]
             macos::desktop_pictures::desktop_pictures_state,
             #[cfg(target_os = "macos")]
@@ -259,7 +261,7 @@ pub fn run() {
             let companions = Companions::of(handle);
             let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
             overlays.logger()(json!({
-                "kind": "settings", "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen.len(),
+                "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
                 "identity": handle.state::<Identity>().describe(),
             }));
             if opened.fresh {
@@ -298,7 +300,6 @@ pub fn run() {
             // macOS: the copy it was moved from goes only now that this one runs.
             #[cfg(target_os = "macos")]
             macos::moving::arrived(handle, &dir);
-            overlay::watch_input_windows()?;
             Ok(())
         })
         .build(context)

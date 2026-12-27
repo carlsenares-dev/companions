@@ -264,7 +264,6 @@
   "menu.access.change": "システム設定で変更…",
   "menu.tray.settings": "設定…",
   "menu.tray.update": "アップデート{version}をインストール",
-  "menu.tray.updateFailed": "アップデート {version} をインストールできませんでした",
   "menu.tray.updating": "アップデート{version}をインストール中…",
   "menu.tray.quit": "Companionsを終了",
   "menu.move.ask": "{name}を「アプリケーション」フォルダに移動しますか？",

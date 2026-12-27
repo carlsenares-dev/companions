@@ -264,20 +264,6 @@ fn tell(mtm: MainThreadMarker, message: &Message) -> bool {
     false
 }
 
-pub fn tell_update_failed(app: &AppHandle, version: &str) {
-    let language = Language::now(&app.state::<Settings>());
-    let message = Message {
-        title: language.say(texts::UPDATE_FAILED, &[("version", version)]),
-        text: String::new(),
-        ok: language.say(texts::OK, &[]),
-    };
-    let _ = app.run_on_main_thread(move || {
-        if let Some(mtm) = MainThreadMarker::new() {
-            in_front(mtm, || tell(mtm, &message));
-        }
-    });
-}
-
 /// Whether `volume` is a mounted disk image (`hdiutil info` lists its mount point).
 fn is_disk_image(volume: &Path) -> bool {
     let Ok(info) = Command::new("/usr/bin/hdiutil").arg("info").output() else { return false };

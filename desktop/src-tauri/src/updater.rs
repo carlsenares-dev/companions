@@ -11,9 +11,9 @@
 //! installer then runs in passive mode (a progress bar, no questions) and starts the app again
 //! (not after Quit). On macOS the plugin verifies the bytes and `macos/updating.rs` checks
 //! the running bundle again after unpacking, then exchanges it and restarts unless quitting.
-//! Settings live outside the app's folder and are saved first. Background failures go to
-//! the log and the next look comes later. On macOS an install chosen in the menu also shows
-//! an alert if it fails.
+//! Settings live outside the app's folder and are saved first. Nothing is ever shown when
+//! something fails (offline, no release yet, a 404, a bad signature): it
+//! goes to the log and the next look comes later.
 //!
 //! Only a release copy that can replace itself updates itself (`identity.rs`: on Windows its exe
 //! sits next to the installer's `uninstall.exe` in the registered folder; on macOS a release bundle that isn't on a
@@ -258,10 +258,6 @@ impl Outside for Real {
         });
         if let Err(e) = result {
             self.failed("install", &e);
-            #[cfg(target_os = "macos")]
-            if when == When::Tray {
-                crate::macos::moving::tell_update_failed(&self.app, &update.version);
-            }
             return false;
         }
         // The Windows installer starts the app again itself (and never gets here).

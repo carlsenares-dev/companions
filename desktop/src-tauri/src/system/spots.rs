@@ -189,7 +189,6 @@ pub struct AppsControl(Arc<Control>);
 #[derive(Default)]
 struct Control {
     state: Mutex<Wanted>,
-    refresh: std::sync::atomic::AtomicBool,
     /// The finder's wake-up, while it runs.
     waker: Mutex<Option<Box<dyn Fn() + Send>>>,
 }
@@ -217,20 +216,6 @@ impl std::fmt::Debug for AppsControl {
 }
 
 impl AppsControl {
-    /// Ask the window watcher to publish its next complete look even on an unchanged desktop.
-    pub fn refresh(&self) {
-        self.0.refresh.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    pub fn pending(&self) -> bool {
-        self.0.refresh.load(std::sync::atomic::Ordering::SeqCst)
-    }
-
-    /// Taken before reading the desktop. A request during that read belongs to the next pass.
-    pub fn take_refresh(&self) -> bool {
-        self.0.refresh.swap(false, std::sync::atomic::Ordering::SeqCst)
-    }
-
     fn state(&self) -> std::sync::MutexGuard<'_, Wanted> {
         self.0.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -241,12 +226,11 @@ impl AppsControl {
         }
     }
 
-    /// Wake on a change, including when the finder is waiting out a pause.
+    /// Sets the pace; true when it changed.
     pub fn set_pace(&self, pace: AppsPace) -> bool {
-        let changed = std::mem::replace(&mut self.state().pace, pace) != pace;
-        if changed {
-            self.wake();
-        }
+        let mut c = self.state();
+        let changed = c.pace != pace;
+        c.pace = pace;
         changed
     }
 

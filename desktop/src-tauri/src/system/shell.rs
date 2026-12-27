@@ -56,54 +56,27 @@ pub fn in_front(windows: &[AppWindow], on_top: &[bool], before: u64, focus: u64,
     there(focus).or_else(|| there(owner)).or_else(stays)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Notification {
-    Presenting,
-    Busy,
-    Other,
+/// A window covering the whole monitor is full screen when it has no title bar (a maximized
+/// window with an auto-hidden taskbar also covers it), or when the shell says so (busy,
+/// presentation mode, exclusive Direct3D).
+pub fn looks_full_screen(window: &Rect, monitor: &Rect, captioned: bool, shell_says_so: impl FnOnce() -> bool) -> bool {
+    window.contains(monitor) && (!captioned || shell_says_so())
 }
 
-pub struct Focus<'a> {
-    pub monitor: &'a str,
-    pub bounds: Rect,
-    pub captioned: bool,
-}
-
-/// Presentation mode clears every screen. Busy or exclusive Direct3D only confirms a focused
-/// window with a title bar that fills its monitor (a maximized window can do that too).
-pub fn full_screen(monitor: &Monitor, state: Notification, focus: Option<&Focus<'_>>, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
-    if state == Notification::Presenting {
-        return true;
-    }
-    if let Some(f) = focus.filter(|f| f.monitor == monitor.id) {
-        if f.bounds.contains(&monitor.bounds) {
-            return !f.captioned || state == Notification::Busy;
-        }
-        // A focused pop-up may be absent from the list of ordinary windows.
-        if takes_half(&f.bounds, &monitor.bounds) {
-            return false;
-        }
-    }
-    full_screen_behind_focus(monitor, windows, captioned, taskbars)
-}
-
-fn takes_half(window: &Rect, monitor: &Rect) -> bool {
-    window.intersect(monitor).is_some_and(|r| area(&r) * 2 >= area(monitor))
-}
-
-/// Full screen behind a small focused window, on another screen or behind Alt+Tab.
-/// When a window goes full screen the shell puts that monitor's taskbar behind it,
+/// Full screen on a monitor whose windows don't have the focus (a video on the second screen while working on
+/// the first, or behind Alt+Tab). When a window goes full screen the shell puts that monitor's taskbar behind it,
 /// and it stays there after the focus moves on. So: the front-most window covering the whole
 /// monitor is borderless and in front of the monitor's taskbar, if it has one (a second monitor often has none), and
 /// nothing in front of it takes half the monitor or more (a small window on top, like picture-in-picture, is fine).
 /// `windows` are front to back; `captioned` says which have a title bar.
-fn full_screen_behind_focus(monitor: &Monitor, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
+pub fn full_screen_behind_focus(monitor: &Monitor, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
     let bar = taskbars.iter().find(|t| t.monitor == monitor.id);
+    let screen = area(&monitor.bounds);
     for (w, &title_bar) in windows.iter().zip(captioned) {
         if w.bounds.contains(&monitor.bounds) {
             return !title_bar && bar.is_none_or(|bar| w.z > bar.z);
         }
-        if takes_half(&w.bounds, &monitor.bounds) {
+        if w.bounds.intersect(&monitor.bounds).map_or(0, |r| area(&r)) * 2 >= screen {
             return false;
         }
     }
@@ -137,48 +110,16 @@ mod tests {
 
     #[test]
     fn full_screen_needs_the_whole_monitor_and_no_title_bar() {
-        let full = |bounds, captioned, state| {
-            let focus = Focus { monitor: "M", bounds, captioned };
-            full_screen(&monitor(SCREEN), state, Some(&focus), &[], &[], &[])
-        };
-        assert!(full(SCREEN, false, Notification::Other));
-        assert!(full(Rect::new(-1, -1, 1921, 1081), false, Notification::Other));
+        let never = || -> bool { panic!("the shell is asked only when it matters") };
+        assert!(looks_full_screen(&SCREEN, &SCREEN, false, never));
+        assert!(looks_full_screen(&Rect::new(-1, -1, 1921, 1081), &SCREEN, false, never));
         // Maximized with a title bar and the taskbar showing: the work area only.
-        assert!(!full(Rect::new(0, 0, 1920, 1032), true, Notification::Busy));
+        assert!(!looks_full_screen(&Rect::new(0, 0, 1920, 1032), &SCREEN, true, never));
         // Maximized with an auto-hidden taskbar covers everything but has a title bar; the shell decides.
-        assert!(!full(SCREEN, true, Notification::Other));
-        assert!(full(SCREEN, true, Notification::Busy));
+        assert!(!looks_full_screen(&SCREEN, &SCREEN, true, || false));
+        assert!(looks_full_screen(&SCREEN, &SCREEN, true, || true));
         // One pixel short (apps leave room to reveal an auto-hidden taskbar).
-        assert!(!full(Rect::new(0, 0, 1920, 1079), false, Notification::Other));
-    }
-
-    #[test]
-    fn presentation_mode_alone_clears_the_screen() {
-        let slides = Focus { monitor: "M", bounds: Rect::new(100, 100, 900, 600), captioned: true };
-        let elsewhere = Focus { monitor: "other", ..slides };
-        for focus in [Some(&slides), Some(&elsewhere), None] {
-            let full = |state| full_screen(&monitor(SCREEN), state, focus, &[], &[], &[]);
-            assert!(full(Notification::Presenting));
-            assert!(!full(Notification::Busy));
-            assert!(!full(Notification::Other));
-        }
-    }
-
-    #[test]
-    fn a_small_focused_window_leaves_the_video_in_full_screen() {
-        let video = win(1, 5, SCREEN);
-        let controls = win(2, 6, Rect::new(100, 100, 400, 300));
-        let focus = Focus { monitor: "M", bounds: controls.bounds, captioned: true };
-        let windows = [controls, video];
-        let full = |f: &Focus<'_>, titles: &[bool], bars: &[Taskbar]| {
-            full_screen(&monitor(SCREEN), Notification::Other, Some(f), &windows, titles, bars)
-        };
-        assert!(full(&focus, &[true, false], &[]));
-        assert!(!full(&focus, &[true, true], &[]));
-        let bar = Taskbar { id: 9, monitor: "M".into(), bounds: Rect::new(0, 1032, 1920, 1080), edge: Edge::Bottom, auto_hide: false, z: 7, slide: None };
-        assert!(!full(&focus, &[true, false], &[bar]));
-        let large = Focus { bounds: Rect::new(0, 0, 960, 1080), ..focus };
-        assert!(!full(&large, &[true, false], &[]));
+        assert!(!looks_full_screen(&Rect::new(0, 0, 1920, 1079), &SCREEN, false, never));
     }
 
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {

@@ -12,7 +12,6 @@ import { env, clamp, rand, pick, hash } from '../core.js';
 import { props } from '../stage.js';
 import { changesBy } from '../changes.js';
 import { blit } from '../pixels.js';
-import { Recent } from '../recent.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
@@ -68,11 +67,11 @@ export function trail(me, x, y, dx, dy, light, thick = 1) {
 // pale moonlight with a few soft craters and a darker rim. `phase` cuts it into a crescent: 0 is
 // full, toward 1 a thinner crescent lit on its left (its dark side to the right); `tilt` turns
 // the cut (radians), so the horns can point up for a moon to sit in.
-const drawn = new Recent(8);             // (worked out once per size and look: a nap shows the same moon for minutes)
+const drawn = new Map();                // (worked out once per size and look: a nap shows the same moon for minutes)
 export function moonPx(r, light, { phase = 0, tilt = 0 } = {}) {
   const key = `${r}|${phase}|${tilt}|${light.join()}`;
-  const kept = drawn.get(key);
-  if (kept) return kept;
+  if (drawn.has(key)) return drawn.get(key);
+  if (drawn.size > 300) drawn.clear();
   const px = [], R = Math.ceil(r), cut = phase * 2 * r, cx = Math.cos(tilt) * cut, cy = Math.sin(tilt) * cut;
   for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
     const d = Math.hypot(x, y) / (r + 0.35);

@@ -84,7 +84,7 @@ fn an_update_checks_the_original_folder_and_version_after_unpacking() {
         bundle(&target, IDENTIFIER, OLD, "running");
         let running = super::updating::Running::capture(target.clone(), IDENTIFIER, OLD).unwrap();
         assert!(running.in_place());
-        let result = running.replace(CURRENT, false, |one, other| Mac.swap(one, other), |stage| {
+        let result = running.replace(CURRENT, false, |stage| {
             bundle(&stage.join(NAME), IDENTIFIER, CURRENT, "update");
             match change {
                 "in place" => plist(&target, IDENTIFIER, NEWER),
@@ -116,28 +116,6 @@ fn an_update_checks_the_original_folder_and_version_after_unpacking() {
             }
         }
     }
-}
-
-#[test]
-fn an_unavailable_swap_leaves_the_running_bundle_at_its_path() {
-    let dir = Scratch::new();
-    let target = dir.0.join(NAME);
-    bundle(&target, IDENTIFIER, OLD, "running");
-    let original = snapshot(&target);
-    let running = super::updating::Running::capture(target.clone(), IDENTIFIER, OLD).unwrap();
-    let attempts = Cell::new(0);
-    let result = running.replace(CURRENT, false, |_, to| {
-        assert_eq!(to, target.as_path());
-        attempts.set(attempts.get() + 1);
-        Err(io::Error::from_raw_os_error(libc::ENOTSUP))
-    }, |stage| {
-        bundle(&stage.join(NAME), IDENTIFIER, CURRENT, "update");
-        Ok(())
-    });
-    assert_eq!(attempts.get(), 1);
-    assert_eq!(snapshot(&target), original);
-    assert!(running.in_place());
-    assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::ENOTSUP));
 }
 
 #[test]

@@ -425,37 +425,6 @@ fn a_window_over_the_whole_display_is_full_screen() {
 }
 
 #[test]
-fn a_game_above_the_windows_clears_only_its_display_while_in_front() {
-    let side = Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 25, 1920, 1055), scale: 1.0, notch: None };
-    let bounds = side.bounds;
-    let displays = [built_in(BELOW_MENU_BAR), side];
-    let mut held = Held::default();
-    let mut see = |w: Listed, front| build(&displays, &[w], &auto_hide(), front, &mut held);
-    let game = entry(10, 100000, 100, 1.0, bounds, "Game", "Game");
-    let front = Some(game.pid);
-    for layer in [3, 100] {
-        let s = see(Listed { layer, ..game.clone() }, front);
-        assert_eq!(s.fullscreen, ["display:2"]);
-        assert!(s.windows.is_empty());
-    }
-    assert!(see(game.clone(), Some(NOTES)).fullscreen.is_empty());
-    assert!(see(game.clone(), None).fullscreen.is_empty());
-    for w in [
-        Listed { alpha: 0.0, ..game.clone() },
-        Listed { alpha: 0.5, ..game.clone() },
-        Listed { bounds: Rect { bottom: 1079, ..bounds }, ..game.clone() },
-        Listed { bounds: Rect { left: 0, ..bounds }, ..game.clone() },
-        Listed { exe: String::new(), ..game.clone() },
-        entry(11, 500, 20, 1.0, bounds, "Dock", "Dock"),
-        entry(12, 510, 21, 1.0, bounds, "Notifications", "NotificationCenter"),
-        entry(13, std::process::id(), 21, 1.0, bounds, "Companions", "companions"),
-    ] {
-        let pid = w.pid;
-        assert!(see(w, Some(pid)).fullscreen.is_empty());
-    }
-}
-
-#[test]
 fn the_desktop_with_stage_manager() {
     let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), Some(NOTES), &mut Held::default());
     // Thumbnails in the strip, Stage Manager's own frames and icons, menu bar items and the

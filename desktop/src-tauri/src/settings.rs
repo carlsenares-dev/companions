@@ -33,12 +33,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use serde_json::{json, value::RawValue, Value};
-#[cfg(test)]
-use serde_json::Map;
+use serde_json::{json, Map, Value};
 use tauri::{Manager, WebviewWindow};
 
-use crate::made::Members;
 use crate::overlay::Overlays;
 use crate::panel::Panel;
 
@@ -60,9 +57,9 @@ pub const MAX_KEYS: usize = 4096;
 const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
-/// the list of apps companions have been in, what macOS allowed, the settings window's look
-/// (`panel::settings_look`) or the first-start hint's record (`overlay::first_start`).
-const NATIVE_ONLY: [&str; 6] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED];
+/// the list of apps companions have been in, nor what macOS allowed, nor the settings window's look
+/// (`panel::settings_look`).
+const NATIVE_ONLY: [&str; 5] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
@@ -125,90 +122,69 @@ fn check(key: &str, value: &str) -> Result<(), Rejected> {
 
 // ---------- the file ----------
 
-type Extra = BTreeMap<String, Box<RawValue>>;
-
 /// What is in a settings file, as far as it can be used.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 enum Parsed {
-    Good { values: BTreeMap<String, String>, extra: Extra, dropped: usize },
+    /// The values, the file's fields this version doesn't know, and entries that were dropped
+    /// (not strings, or out of bounds).
+    Good { values: BTreeMap<String, String>, extra: Map<String, Value>, dropped: Vec<String> },
+    /// Not a settings file this app can read.
     Corrupt(String),
+    /// Written by a newer version.
     Newer(u64),
 }
 
 fn parse(text: &str) -> Parsed {
-    // Identify newer files even if their other fields exceed this version's limits.
+    // Skip the other fields first. A newer format can contain numbers or nesting that this
+    // version can't load into a Value at all.
     #[derive(serde::Deserialize)]
     struct Header<'a> {
         #[serde(borrow)]
-        version: &'a RawValue,
+        version: &'a serde_json::value::RawValue,
+    }
+    if !text.trim_start().starts_with('{') {
+        return Parsed::Corrupt("not a JSON object".into());
     }
     if let Ok(Header { version }) = serde_json::from_str(text) {
         if let Some(version) = crate::made::whole_from_one(version.get()).filter(|v| *v > VERSION as f64) {
             return Parsed::Newer(version as u64);
         }
     }
-    match parse_current(text) {
-        Ok(file) => file,
-        Err(why) => Parsed::Corrupt(why),
-    }
-}
-
-fn parse_current(text: &str) -> Result<Parsed, String> {
-    let json_location = |e: serde_json::Error| format!("invalid JSON object at line {}, column {}", e.line(), e.column());
-    let Members(fields) = serde_json::from_str::<Members<'_, { MAX_KEYS + 2 }>>(text).map_err(json_location)?;
-    let mut extra = BTreeMap::new();
-    let (mut version, mut entries) = (None, None);
-    for field in fields {
-        let key: String = serde_json::from_str(field.key).map_err(json_location)?;
-        let duplicate = match key.as_str() {
-            "version" => version.replace(field.value).is_some(),
-            "values" => entries.replace(field.value).is_some(),
-            _ => extra.insert(key, field.value.to_owned()).is_some(),
-        };
-        if duplicate {
-            return Err("a file field is there twice".into());
-        }
-    }
-    if extra.len() > MAX_KEYS {
-        return Err("too many extra fields".into());
-    }
-    match version.and_then(|v| v.get().parse::<u64>().ok()) {
+    let mut file = match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(map)) => map,
+        Ok(_) => return Parsed::Corrupt("not a JSON object".into()),
+        Err(e) => return Parsed::Corrupt(format!("not JSON: {e}")),
+    };
+    match file.remove("version").and_then(|v| v.as_u64()) {
         Some(VERSION) => {}
-        Some(other) => return Err(format!("unknown version {other}")),
-        None => return Err("no version".into()),
+        Some(newer) if newer > VERSION => return Parsed::Newer(newer),
+        Some(other) => return Parsed::Corrupt(format!("unknown version {other}")),
+        None => return Parsed::Corrupt("no version".into()),
     }
-    let entries = match entries {
-        Some(raw) => serde_json::from_str::<Members<'_, { 2 * MAX_KEYS }>>(raw.get()).map_err(json_location)?.0,
-        None => Vec::new(),
+    let entries = match file.remove("values") {
+        Some(Value::Object(entries)) => entries,
+        None => Map::new(),
+        Some(_) => return Parsed::Corrupt("values is not an object".into()),
     };
     let mut values = BTreeMap::new();
-    let mut dropped = 0;
-    for entry in entries {
-        // A JSON string can spend six bytes on one byte of decoded text.
-        // Look only at strings small enough to become usable.
-        let key = bounded_string(entry.key, MAX_KEY);
-        let value = bounded_string(entry.value.get(), MAX_VALUE);
-        if let (Some(key), Some(value)) = (key, value) {
-            if check(&key, &value).is_ok() && (values.len() < MAX_KEYS || values.contains_key(&key)) {
-                if values.insert(key, value).is_some() {
-                    dropped += 1;
-                }
-                continue;
-            }
+    let mut dropped = Vec::new();
+    for (key, value) in entries {
+        let Value::String(value) = value else {
+            dropped.push(format!("{key}: not a string"));
+            continue;
+        };
+        if let Err(why) = check(&key, &value) {
+            dropped.push(format!("{}: {why}", short(&key)));
+        } else if values.len() >= MAX_KEYS {
+            dropped.push(format!("{}: {}", short(&key), Rejected::Full));
+        } else {
+            values.insert(key, value);
         }
-        dropped += 1;
     }
-    Ok(Parsed::Good { values, extra, dropped })
+    Parsed::Good { values, extra: file, dropped }
 }
 
-fn bounded_string(raw: &str, max: usize) -> Option<String> {
-    if !raw.starts_with('"') || raw.len() > 6 * max + 2 {
-        return None;
-    }
-    serde_json::from_str(raw).ok()
-}
-
-/// A key as it may appear in a command refusal.
+/// A key as it may appear in a log line.
 fn short(key: &str) -> String {
     let mut s: String = key.chars().filter(|c| !c.is_control()).take(40).collect();
     if s.len() < key.len() {
@@ -217,34 +193,13 @@ fn short(key: &str) -> String {
     s
 }
 
-fn serialize(values: &BTreeMap<String, String>, extra: &Extra, max: u64) -> io::Result<String> {
-    #[derive(serde::Serialize)]
-    struct File<'a> {
-        version: u64,
-        values: &'a BTreeMap<String, String>,
-        #[serde(flatten)]
-        extra: &'a Extra,
-    }
-    struct Bounded {
-        text: Vec<u8>,
-        max: u64,
-    }
-    impl Write for Bounded {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            if self.text.len() as u64 + bytes.len() as u64 > self.max {
-                return Err(io::ErrorKind::FileTooLarge.into());
-            }
-            self.text.write(bytes)
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut out = Bounded { text: Vec::new(), max };
-    serde_json::to_writer(&mut out, &File { version: VERSION, values, extra }).map_err(io::Error::other)?;
-    out.write_all(b"\n")?;
-    String::from_utf8(out.text).map_err(io::Error::other)
+fn serialize(values: &BTreeMap<String, String>, extra: &Map<String, Value>) -> String {
+    let mut file = extra.clone();
+    file.insert("version".into(), json!(VERSION));
+    file.insert("values".into(), json!(values));
+    let mut text = serde_json::to_string_pretty(&Value::Object(file)).unwrap_or_default();
+    text.push('\n');
+    text
 }
 
 /// Each writer claims a new sibling. Even two writers in the same process
@@ -254,21 +209,14 @@ fn temporary_files(dir: &Path) -> impl Iterator<Item = PathBuf> + '_ {
 }
 
 pub(crate) fn replace_with(dir: &Path, place: &Path, text: &str, sync: impl FnOnce(&fs::File) -> io::Result<()>) -> io::Result<()> {
-    with_temporary(dir, text.as_bytes(), sync, |path| fs::rename(path, place))
-}
-
-/// A synced sibling is ready to publish. On failure only that writer's file is removed.
-fn with_temporary(
-    dir: &Path, bytes: &[u8], sync: impl FnOnce(&fs::File) -> io::Result<()>, publish: impl FnOnce(&Path) -> io::Result<()>,
-) -> io::Result<()> {
     for path in temporary_files(dir) {
         let mut file = match fs::File::options().write(true).create_new(true).open(&path) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             opened => opened?,
         };
-        let written = file.write_all(bytes).and_then(|()| sync(&file));
+        let written = file.write_all(text.as_bytes()).and_then(|()| sync(&file));
         drop(file);
-        return written.and_then(|()| publish(&path)).inspect_err(|_| {
+        return written.and_then(|()| fs::rename(&path, place)).inspect_err(|_| {
             let _ = fs::remove_file(&path);
         });
     }
@@ -278,15 +226,6 @@ fn with_temporary(
 pub(crate) fn write_atomic(dir: &Path, name: &str, text: &str) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     replace_with(dir, &dir.join(name), text, fs::File::sync_all)
-}
-
-pub(crate) fn write_new_atomic_bytes(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
-    with_temporary(dir, bytes, fs::File::sync_all, |path| {
-        fs::hard_link(path, dir.join(name))?;
-        let _ = fs::remove_file(path);
-        Ok(())
-    })
 }
 
 #[cfg(test)]
@@ -303,13 +242,11 @@ pub(crate) fn block_writes(dir: &Path, block: bool) {
 /// What loading found.
 struct Loaded {
     values: BTreeMap<String, String>,
-    extra: Extra,
+    extra: Map<String, Value>,
     /// There was no settings file: the first start.
     fresh: bool,
     /// The file is still there, neither read nor kept aside: it must not be written over.
     left_alone: bool,
-    /// The bytes that may be replaced, or none if the path was free.
-    original: Option<String>,
     notes: Vec<Value>,
 }
 
@@ -319,7 +256,7 @@ fn load(dir: &Path) -> Loaded {
 
 /// `load`, with the reading of settings.json given: a test decides what each try finds.
 fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
-    let mut loaded = Loaded { values: BTreeMap::new(), extra: Extra::new(), fresh: false, left_alone: false, original: None, notes: Vec::new() };
+    let mut loaded = Loaded { values: BTreeMap::new(), extra: Map::new(), fresh: false, left_alone: false, notes: Vec::new() };
     // It was there in an earlier try: gone now, it may be back in a moment (a file being replaced), so
     // this isn't a first start.
     let mut seen = false;
@@ -343,12 +280,8 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
     };
     match parse(&text) {
         Parsed::Good { values, extra, dropped } => {
-            if dropped != 0 {
-                let aside = keep_aside(dir);
-                loaded.left_alone = aside.is_none();
-                loaded.notes.push(json!({ "kind": "settings", "problem": "dropped", "count": dropped, "kept_as": aside, "saving": !loaded.left_alone }));
-            } else {
-                loaded.original = Some(text);
+            if !dropped.is_empty() {
+                loaded.notes.push(json!({ "kind": "settings", "problem": "dropped", "entries": dropped }));
             }
             loaded.values = values;
             loaded.extra = extra;
@@ -386,80 +319,22 @@ pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> T, mut may_pass: impl Fn
 /// Whether a file that could not be read may be readable a moment later: it is there, and what is
 /// wrong isn't in it.
 pub(crate) fn may_pass(error: &io::Error) -> bool {
-    !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::FileTooLarge)
-}
-
-/// Open without waiting for a pipe's writer, and check the opened file in case
-/// another process replaced the path after the first check.
-pub(crate) fn open_regular(path: &Path) -> io::Result<fs::File> {
-    let not_regular = || io::Error::new(io::ErrorKind::InvalidInput, "not a regular file");
-    match fs::metadata(path) {
-        Ok(meta) if !meta.is_file() => return Err(not_regular()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound && !crate::kept::is_free(path) => return Err(not_regular()),
-        meta => { meta?; }
-    }
-    let mut options = fs::File::options();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
-    }
-    let file = options.open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(not_regular());
-    }
-    Ok(file)
+    !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData | io::ErrorKind::FileTooLarge)
 }
 
 /// A bigger file may belong to a newer version. Only invalid UTF-8 counts as damaged.
 pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<String> {
-    String::from_utf8(read_bounded_bytes(path, max)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.utf8_error()))
-}
-
-pub(crate) fn read_bounded_bytes(path: &Path, max: u64) -> io::Result<Vec<u8>> {
-    let file = open_regular(path)?;
+    let file = fs::File::open(path)?;
     if file.metadata()?.len() > max {
         return Err(io::ErrorKind::FileTooLarge.into());
     }
-    let mut bytes = Vec::new();
-    file.take(max + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > max {
-        return Err(io::ErrorKind::FileTooLarge.into());
-    }
-    Ok(bytes)
+    let mut text = String::new();
+    file.take(max + 1).read_to_string(&mut text)?;
+    Ok(text)
 }
 
 fn keep_aside(dir: &Path) -> Option<String> {
-    crate::kept::keep_damaged(dir, FILE, MAX_CORRUPT, recovery_name)
-}
-
-fn recovery_name(n: usize) -> String {
-    crate::kept::numbered("settings.corrupt", n)
-}
-
-/// Compare bytes from the open file without building another copy in memory.
-fn still_at(path: &Path, expected: Option<&str>) -> io::Result<bool> {
-    let mut file = match open_regular(path) {
-        Ok(file) => file,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(expected.is_none() && crate::kept::is_free(path)),
-        Err(e) => return Err(e),
-    };
-    let Some(expected) = expected else { return Ok(false) };
-    if file.metadata()?.len() != expected.len() as u64 {
-        return Ok(false);
-    }
-    let mut buf = [0; 8192];
-    for chunk in expected.as_bytes().chunks(buf.len()) {
-        let bytes = &mut buf[..chunk.len()];
-        match file.read_exact(bytes) {
-            Ok(()) if &*bytes == chunk => {}
-            Ok(()) => return Ok(false),
-            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(file.read(&mut buf[..1])? == 0)
+    crate::kept::keep_damaged(dir, FILE, MAX_CORRUPT, |n| crate::kept::numbered("settings.corrupt", n))
 }
 
 // ---------- the store ----------
@@ -497,7 +372,7 @@ pub struct WriteStatus {
 
 struct State {
     values: BTreeMap<String, String>,
-    extra: Extra,
+    extra: Map<String, Value>,
     pending: Pending,
     status: WriteStatus,
     stop: bool,
@@ -511,7 +386,7 @@ struct Inner {
     state: Mutex<State>,
     wake: Condvar,
     /// One save at a time (the writer thread and `flush`), so an older copy never lands last.
-    saving: Mutex<Option<String>>,
+    saving: Mutex<()>,
     panel: Panel,
     log: Log,
 }
@@ -522,8 +397,8 @@ impl Inner {
     }
 
     /// Saves what is unsaved, if anything. Always an error when the file is left alone.
-    fn save(&self, max: u64) -> io::Result<()> {
-        let mut original = self.saving.lock().unwrap_or_else(|e| e.into_inner());
+    fn save(&self) -> io::Result<()> {
+        let _one = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         if self.left_alone {
             // Nothing may be due any more, or the writer would try without a pause.
             self.lock().pending = Pending::default();
@@ -532,28 +407,15 @@ impl Inner {
         let text = {
             let mut st = self.lock();
             if st.pending.first.is_none() {
-                return if st.status.failed { Err(io::Error::other("settings changed outside the app")) } else { Ok(()) };
+                return Ok(());
             }
             st.pending = Pending::default();
-            serialize(&st.values, &st.extra, max)
+            serialize(&st.values, &st.extra)
         };
-        let place = self.dir.join(FILE);
-        let mut kept_as = None;
-        let written = text.and_then(|text| {
-            fs::create_dir_all(&self.dir)?;
-            with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
-                if !still_at(&place, original.as_deref())? {
-                    kept_as = Some(crate::kept::link_recovery(path, &self.dir, MAX_CORRUPT, recovery_name)?);
-                    return Err(io::Error::other("settings changed outside the app"));
-                }
-                fs::rename(path, &place)
-            })?;
-            *original = Some(text);
-            Ok(())
-        });
+        let written = write_atomic(&self.dir, FILE, &text);
         let changed = {
             let mut st = self.lock();
-            if written.is_err() && kept_as.is_none() {
+            if written.is_err() {
                 let now = Instant::now();
                 st.pending.touch(now);
                 st.pending.retry_at = Some(now + self.timing.retry);
@@ -571,7 +433,7 @@ impl Inner {
             self.panel.settings_write(status);
         }
         if let Err(e) = &written {
-            (self.log)(json!({ "kind": "settings", "problem": "save failed", "error": e.to_string(), "kept_as": kept_as }));
+            (self.log)(json!({ "kind": "settings", "problem": "save failed", "error": e.to_string() }));
         }
         written
     }
@@ -608,7 +470,7 @@ impl Settings {
             left_alone: loaded.left_alone,
             state: Mutex::new(state),
             wake: Condvar::new(),
-            saving: Mutex::new(loaded.original),
+            saving: Mutex::new(()),
             panel,
             log,
         });
@@ -633,8 +495,7 @@ impl Settings {
     /// list is already empty, and only the writer knows whether the file will reach the disk.
     pub fn saved(&self) -> bool {
         let Ok(_writer) = self.inner.saving.try_lock() else { return false };
-        let state = self.inner.lock();
-        self.saves() && !state.status.failed && state.pending.first.is_none()
+        self.saves() && self.inner.lock().pending.first.is_none()
     }
 
     pub fn get(&self, key: &str) -> Option<String> {
@@ -681,7 +542,7 @@ impl Settings {
 
     /// Saves now whatever is unsaved.
     pub fn flush(&self) -> io::Result<()> {
-        self.inner.save(MAX_FILE)
+        self.inner.save()
     }
 
     /// Saves now and stops the writer (Quit). Later changes stay in memory only.
@@ -714,7 +575,7 @@ fn write_loop(inner: &Inner) {
                 }
             }
         }
-        let _ = inner.save(MAX_FILE); // a failure is logged and retried
+        let _ = inner.save(); // a failure is logged and retried
     }
 }
 
@@ -874,54 +735,6 @@ mod tests {
         what()
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn startup_files_do_not_wait_for_a_pipe_writer() {
-        use std::os::unix::{ffi::OsStrExt, fs::FileTypeExt};
-        const CASE: &str = "COMPANIONS_STARTUP_PIPE_CASE";
-        const PATHS: [&str; 4] = [FILE, crate::starts::FILE, "made/deleted/too-old.json", "made/drafts/deleted/too-old.json"];
-        if let Ok(name) = std::env::var(CASE) {
-            let dir = Folder::new("startup-pipe");
-            let path = dir.file(&name);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
-            // SAFETY: the C string is a live, unused path in the test folder.
-            assert_eq!(unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) }, 0);
-            match name.as_str() {
-                FILE => {
-                    let settings = open(&dir).settings;
-                    assert!(!settings.saves());
-                    settings.close();
-                }
-                crate::starts::FILE => {
-                    let start = crate::starts::Starts::begin(&dir.0);
-                    assert!(!start.needs_repair());
-                    assert!(!start.clear());
-                }
-                name if name == PATHS[2] => { crate::made::Made::open(&dir.0, quiet_log()); }
-                _ => { crate::drafts::Drafts::open(&dir.0, quiet_log()); }
-            }
-            assert!(fs::symlink_metadata(path).unwrap().file_type().is_fifo());
-            return;
-        }
-        for path in PATHS {
-            let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "settings::tests::startup_files_do_not_wait_for_a_pipe_writer"])
-                .env(CASE, path)
-                .spawn().unwrap();
-            let mut status = None;
-            if !wait_for(|| {
-                status = child.try_wait().unwrap();
-                status.is_some()
-            }, Duration::from_secs(5)) {
-                let _ = child.kill();
-                let _ = child.wait();
-                panic!("{path} held up startup");
-            }
-            assert!(status.unwrap().success(), "{path}");
-        }
-    }
-
     #[test]
     fn values_round_trip_through_the_file() {
         let dir = Folder::new("round-trip");
@@ -990,35 +803,6 @@ mod tests {
         let last = json!(format!("tab {n}"));
         assert!(wait_for(|| saved_values(&dir)["panel.tab"] == last, Duration::from_secs(2)));
         s.close();
-    }
-
-    #[test]
-    fn the_history_writer_keeps_an_external_settings_replacement_and_its_own_save() {
-        for external in [
-            r#"{"version":1,"values":{"activity":"still"}}"#,
-            r#"{"version":2,"values":{"activity":"still"}}"#,
-        ] {
-            let dir = Folder::new("external");
-            dir.write(FILE, r#"{"version":1,"values":{"activity":"quiet"}}"#);
-            dir.write(CORRUPT, "earlier recovery");
-            let (log, lines) = recording();
-            let timing = Timing { quiet: Duration::from_millis(20), at_most: Duration::from_millis(100), retry: Duration::from_millis(100) };
-            let s = Settings::open(&dir.0, timing, log).settings;
-            dir.write("replacement.json", external);
-            fs::rename(dir.file("replacement.json"), dir.file(FILE)).unwrap();
-            s.set(crate::places::SEEN, "[]").unwrap();
-            assert!(wait_for(|| !lines.lock().unwrap().is_empty(), Duration::from_secs(5)));
-            assert!(s.write_status().failed && !s.saved());
-            assert_eq!(lines.lock().unwrap()[0]["kept_as"], recovery_name(2));
-            assert!(s.flush().is_err());
-            s.close();
-            assert_eq!(dir.read(FILE).as_deref(), Some(external));
-            assert_eq!(dir.read(CORRUPT).as_deref(), Some("earlier recovery"));
-            let recovered: Value = serde_json::from_str(&dir.read(&recovery_name(2)).unwrap()).unwrap();
-            assert_eq!(recovered["values"]["activity"], "quiet");
-            assert_eq!(recovered["values"][crate::places::SEEN], "[]");
-            assert_eq!(dir.read(&recovery_name(3)), None, "flush did not duplicate the recovery");
-        }
     }
 
     #[test]
@@ -1269,9 +1053,9 @@ mod tests {
         }
         let newer: Value = serde_json::from_str(&dir.read(FILE).unwrap()).unwrap();
         assert_eq!(newer["values"]["activity"]["level"], "calm");
-        assert!(matches!(parse(r#"{"values":1e400,"version":2.0}"#), Parsed::Newer(2)));
+        assert_eq!(parse(r#"{"values":1e400,"version":2.0}"#), Parsed::Newer(2));
         assert!(matches!(parse(r#"{"version":1e400}"#), Parsed::Newer(_)));
-        assert!(matches!(parse(r#"{ "version": 0, "values": {} }"#), Parsed::Corrupt(why) if why == "unknown version 0"));
+        assert_eq!(parse(r#"{ "version": 0, "values": {} }"#), Parsed::Corrupt("unknown version 0".into()));
         assert!(matches!(parse(r#"{ "version": 1 }"#), Parsed::Good { .. }), "no values yet is fine");
     }
 
@@ -1286,63 +1070,6 @@ mod tests {
         assert_eq!(file["values"]["future.thing"], json!("x"));
         assert_eq!(file["values"]["activity"], json!("lively"));
         assert_eq!(file["written_by"], json!({ "app": "0.9" }));
-    }
-
-    #[test]
-    fn dense_unknown_fields_remain_small_enough_to_save_and_reopen() {
-        let dir = Folder::new("dense-extra");
-        let dense = format!("{}[{}0]{}", "[".repeat(60), "0,".repeat(500), "]".repeat(60));
-        dir.write(FILE, &format!(r#"{{"version":1,"values":{{}},"future":{dense}}}"#));
-        let settings = open(&dir).settings;
-        settings.set("activity", "calm").unwrap();
-        settings.inner.save(2048).unwrap();
-        settings.close();
-        let saved = dir.read(FILE).unwrap();
-        assert!(saved.len() <= 2048);
-        assert!(saved.contains(&dense));
-        assert_eq!(open(&dir).settings.get("activity").as_deref(), Some("calm"));
-    }
-
-    #[test]
-    fn dense_invalid_entries_are_kept_aside_when_the_member_limit_is_hit() {
-        let dir = Folder::new("dense-entries");
-        let entries = (0..=2 * MAX_KEYS).map(|i| format!(r#""key.{i}":[0,0,0,0]"#)).collect::<Vec<_>>().join(",");
-        let text = format!(r#"{{"version":1,"values":{{{entries}}}}}"#);
-        dir.write(FILE, &text);
-        let (log, lines) = recording();
-        let settings = Settings::open(&dir.0, manual(), log).settings;
-        assert!(settings.values().is_empty());
-        assert_eq!(lines.lock().unwrap()[0]["problem"], "corrupt");
-        assert_eq!(dir.read("settings.corrupt.json").as_deref(), Some(text.as_str()));
-    }
-
-    #[test]
-    fn a_recovery_log_does_not_quote_the_malformed_values_field() {
-        let dir = Folder::new("log-values");
-        let text = r#"{"version":1,"values":"Private settings text"}"#;
-        dir.write(FILE, text);
-        let (log, lines) = recording();
-        let opened = Settings::open(&dir.0, manual(), log);
-        assert!(opened.settings.values().is_empty());
-        let report = &lines.lock().unwrap()[0];
-        assert_eq!(report["kept_as"], recovery_name(1));
-        assert!(!report.to_string().contains("Private settings text"));
-        assert_eq!(dir.read(&recovery_name(1)).as_deref(), Some(text));
-        opened.settings.close();
-    }
-
-    #[test]
-    fn an_over_limit_save_leaves_the_previous_settings_in_place() {
-        let dir = Folder::new("output-limit");
-        let original = r#"{"version":1,"values":{"activity":"calm"}}"#;
-        dir.write(FILE, original);
-        let settings = open(&dir).settings;
-        settings.set("extra", &"x".repeat(200)).unwrap();
-        assert!(settings.inner.save(128).is_err());
-        assert_eq!(dir.read(FILE).as_deref(), Some(original));
-        assert!(settings.write_status().failed);
-        settings.flush().unwrap();
-        assert_eq!(saved_values(&dir)["extra"], "x".repeat(200));
     }
 
     #[test]
@@ -1367,7 +1094,6 @@ mod tests {
         assert_eq!(s.set_from_page(crate::cast::SAVED_KEY, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::places::SEEN, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::look::KEY, "{}"), Err(Rejected::NativeOnly), "its look has a command of its own");
-        assert_eq!(s.set_from_page(crate::overlay::HINTED, "1"), Err(Rejected::NativeOnly), "the hint has a command of its own");
         let fresh = Folder::new("bounds-places");
         assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
 
@@ -1391,8 +1117,7 @@ mod tests {
         assert_eq!(s.get("huge"), None);
         let line = lines.lock().unwrap()[0].clone();
         assert_eq!(line["problem"], json!("dropped"));
-        assert!(line["count"].as_u64().unwrap() >= 13);
-        assert_eq!(dir.read("settings.corrupt.json").unwrap(), json!({ "version": 1, "values": values }).to_string());
+        assert!(line["entries"].as_array().unwrap().len() >= 13);
 
         // A file far too big is not read at all.
         let dir = Folder::new("too-big");

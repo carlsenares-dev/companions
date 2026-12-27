@@ -130,52 +130,6 @@ test('picked up asleep, Unread and Lodger are awake all over', async () => {
   }
 });
 
-// The stage drops the props at settlement. The interrupted nap also releases its own record.
-for (const [id, kinds, propsOf, waking = false] of [
-  ['baku', ['cushion', 'dream'], nap => [nap?.cushion, nap?.dream]],
-  ['bit', ['standby'], nap => [nap]],
-  ['bit', ['standby'], nap => [nap], true],
-  ['hermit-crab', ['slipper', 'slipper', 'slipper', 'slipper'], row => Array.isArray(row) ? row : []],
-]) {
-  test(`${id} forgets its nap props when interrupted while ${waking ? 'waking' : 'asleep'}`, async t => {
-    const world = await live([id]);
-    try {
-      await world.play(1500);
-      world.place(id, 'window', 700);
-      const me = world.me(id), kept = [];
-      const { set } = WeakMap.prototype;
-      const record = t.mock.method(WeakMap.prototype, 'set', function (key, value) {
-        if (key === me) kept.push([this, value]);
-        return set.call(this, key, value);
-      });
-      let wake = false;
-      try {
-        world.runtime.commands.run(me, g => sleep(g, () => wake, { minMs: 0 }));
-        await world.until(() => me.sleeping, 10000);
-      } finally { record.mock.restore(); }
-      const entry = kept.find(([, value]) => {
-        const things = propsOf(value);
-        return things.length === kinds.length && things.every((prop, i) => props.has(prop) && prop.kind === kinds[i]);
-      });
-      assert.ok(entry, 'the nap saved its props');
-      const [map, value] = entry;
-      assert.equal(map.get(me), value);
-
-      if (waking) {
-        wake = true;
-        await world.until(() => !me.sleeping, 1000);
-        assert.ok(props.has(value), 'standby is still lighting back up');
-      }
-      world.runtime.commands.run(me, async () => {});
-      await world.until(() => me.idle && !me.sleeping, 2000);
-      assert.ok(propsOf(value).every(prop => !props.has(prop)), 'settlement took the props offstage');
-      assert.equal(map.has(me), false, 'the nap no longer retains the props');
-      if (id === 'bit') assert.equal(me.tint, null);
-      assert.deepEqual(world.errors, []);
-    } finally { await world.close(); }
-  });
-}
-
 // Switched off, Lag takes its late answer along.
 test('Lag, switched off and on again, has no old answer left to give', async () => {
   const world = await live(['lag', 'bit'], { width: 1900, seed: 'late' });

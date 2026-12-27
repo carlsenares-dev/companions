@@ -264,7 +264,6 @@
   "menu.access.change": "Modifier dans Réglages Système…",
   "menu.tray.settings": "Paramètres…",
   "menu.tray.update": "Installer la mise à jour {version}",
-  "menu.tray.updateFailed": "La mise à jour {version} n’a pas pu être installée",
   "menu.tray.updating": "Installation de la mise à jour {version}…",
   "menu.tray.quit": "Quitter Companions",
   "menu.move.ask": "Déplacer {name} dans ton dossier Applications ?",
