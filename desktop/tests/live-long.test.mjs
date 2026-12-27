@@ -151,20 +151,6 @@ test('the load of a pause is from its first sample to its last', () => {
   assert.deepEqual(pausedLoads([s(0, 0, false), s(10000, 5, true), s(15000, 5.1, true), s(20000, 5.5, true), s(60000, 20, false), s(90000, 30, true), s(120000, 50, false)]), [5], 'one with a single sample says nothing');
 });
 
-test('a later overlay adds to the memory breakdown, a settings page that stays does not', () => {
-  const page = (key, seconds, mb) => ({ kind: 'page', key, seconds, exact: seconds, memory: mb * 1e6, parts: { 'WebKit malloc': mb * 1e6 } });
-  const first = page('a', 10, 50), settings = page('b', 20, 500), another = page('d', 10, 100);
-  const entries = [{ kind: 'overlay', overlay: 'overlay-0', t: 0 }, { kind: 'overlay', overlay: 'overlay-1', t: 90000 }];
-  const samples = [{ t: 0, processes: [first] }, { t: 60000, processes: [first, settings] },
-    // A second settings page opens in the same interval as the new overlay. Only the overlay keeps working.
-    ...[120000, 240000, 300000].map((t, i) => ({ t, round: 2, quiet: true, processes: [first, settings, another, page('c', 5 + i, 30)],
-      on: { bit: 'floor' }, frames: { ms: 1000, drawn: 10 } }))];
-  const { rounds, findings } = judge({ samples, entries, stretches: [{ round: 2, from: 120000, to: 300000 }], regulars: ['bit'], system: 'macOS',
-    expected: [], problems: [], text: { window: null, scrolled: [] }, rates: [] });
-  assert.deepEqual(rounds[0].parts, { 'WebKit malloc': 80e6 });
-  assert.deepEqual(findings, [], 'the later overlay was not missing at the start');
-});
-
 test('a part of a companion past the edge of the screen for a moment is told, much of it or for long is found', () => {
   // (As on GitHub's Mac: it stands on the floor and howls, its tail to the edge.)
   const body = (l, w = 63) => ({ l, r: l + w, t: 639, b: 699 });

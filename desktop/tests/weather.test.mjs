@@ -16,7 +16,7 @@ test.after(() => browser.close());
 // The app with Bit on one monitor and Clippy on the other, both resting.
 async function start(t, text, store = {}, more = {}) {
   const server = await servePages({ instead: { [MODULE]: text } });
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', ...store }, cast: ['bit', 'clippy'] }, ...more });
+  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { ...store }, cast: ['bit', 'clippy'] }, ...more });
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
@@ -96,7 +96,8 @@ test('weather saved from the last time begins by itself, on a page with somebody
     await level(win, 'active');
     assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false }]]);
   }
-  assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
+  // (But for whom somebody has seen and used by now, which the menu keeps for itself: ui/menu/known.js.)
+  assert.deepEqual(app.asked.filter(a => a.command === 'store_set' && !['panel.known', 'panel.used'].includes(a.args.key)), [], 'nothing is saved again');
 });
 
 for (const natural of [false, true]) test(`Stop snow in the menu reaches both overlays for a shower that ${natural ? 'came by itself' : 'was asked for'}`, { timeout: 120000 }, async t => {
@@ -106,7 +107,7 @@ for (const natural of [false, true]) test(`Stop snow in the menu reaches both ov
   for (const win of [settings, ...overlays]) await win.evaluate(`Date.now = () => ${wall}`);
   const started = natural ? 0 : wall - 1000;
   await settings.evaluate(`__companions.runtime.setOptions({ weather: { kind: 'snow', often: 'often', started: ${started} } })`);
-  await settings.evaluate(`document.querySelector('[data-focus="appentry"]').click()`);
+  await settings.evaluate(`document.querySelector('[data-focus="everyone"]').click()`);
   const button = `document.querySelector('[data-focus="weather.stop"]')`;
   await settings.until(`!!${button}`, 'Stop snow is on the page');
   // Each has begun with this snowfall. (The active level alone can be a companion's, and a page that hears of the stop first has nothing to clear.)

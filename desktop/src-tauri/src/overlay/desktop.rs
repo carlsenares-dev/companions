@@ -99,9 +99,6 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
             return;
         }
         overlays.every_second(&ticking);
-        if ticking.state::<crate::instance::Instance>().asked() {
-            crate::panel::open(&ticking);
-        }
         retry_on_top(&overlays.shared);
     });
     if let Err(e) = spawned {

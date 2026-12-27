@@ -16,7 +16,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   t.after(() => browser.close());
 
   // `lost`: their design files can't be had, until the test clears bridge.lost. `debug`: more of its debug switches.
-  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}, number = 3) {
+  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -52,8 +52,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
           if (bridge.refused.has(command)) throw bridge.refused.get(command);   // (the app's own words, as Tauri hands them on)
           if (command === 'attach') {
             bridge.send = event => args.events.onmessage(event);
-            for (const message of ${JSON.stringify(early)}) (Array.isArray(message) ? fromApp : bridge.send)(message);
-            return { label: 'overlay-3', page: ${number}, stretch: 0, companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
+            for (const event of ${JSON.stringify(early)}) bridge.send(event);
+            return { label: 'overlay-3', page: 3, stretch: 0, companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
               debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
@@ -267,39 +267,13 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.clean('a broken drawing');
   });
 
-  // The call sent to page 2 by attach_window on macOS (overlay/mod.rs).
-  const pause = fs.readFileSync(new URL('./overlay-pause.js', import.meta.url), 'utf8').trim();
-  const heard = `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'host').map(c => c.args.entry.event)`;
   await t.test('events the app calls the page with are heard like those of the channel, in their order', async () => {
-    const p = await overlay(['bit'], [], [], {}, 2);
-    assert.equal(await p.evaluate(`typeof ${pause}`), 'undefined', 'and it answers nothing, which the app would be sent');
+    const p = await overlay(['bit']), heard = `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'host').map(c => c.args.entry.event)`;
+    assert.equal(await p.evaluate(`typeof fromApp({ type: 'pause' })`), 'undefined', 'and it answers nothing, which the app would be sent');
     await p.send({ type: 'resume', stretch: 1 });
-    await p.evaluate(pause);
+    await p.evaluate(`fromApp({ type: 'pause' })`);
     await p.until(`${heard}.length === 3`);
     assert.deepEqual(await p.evaluate(heard), ['pause', 'resume', 'pause']);
-    await p.clean();
-  });
-
-  await t.test('a reloaded page hears only its own events, even before attach answers or when an old pause comes last', async () => {
-    const p = await overlay(['bit'], [[3, { type: 'pause' }], [2, { type: 'resume', stretch: 1 }], [3, { type: 'resume', stretch: 2 }], [2, { type: 'pause' }]]);
-    const visible = `document.getElementById('stage').style.visibility !== 'hidden'`;
-    assert.deepEqual(await p.evaluate(heard), ['pause', 'resume']);
-    assert.equal(await p.evaluate(visible), true);
-    await p.evaluate(pause);
-    assert.equal(await p.evaluate(visible), true);
-    assert.deepEqual(await p.evaluate(heard), ['pause', 'resume']);
-    await p.clean();
-  });
-
-  await t.test('a grab from another monitor ends only on the cancel for this page', async () => {
-    const p = await overlay([]);
-    await p.evaluate('fromApp([3,{"type":"hold","id":"bit","x":80,"y":300,"grab":7,"turn":1}])');
-    await p.until('rt.inspect.all.bit?.held');
-    await p.evaluate('fromApp([2,{"type":"cancel","grab":7}])');
-    assert.ok(await p.evaluate('!!rt.inspect.all.bit.held'));
-    await p.evaluate('fromApp([3,{"type":"cancel","grab":7}])');
-    await p.until('!rt.inspect.all.bit.held');
-    assert.deepEqual(await p.evaluate(heard), ['hold', 'cancel']);
     await p.clean();
   });
 

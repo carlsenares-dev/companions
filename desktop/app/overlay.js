@@ -22,6 +22,7 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
+import { MENU } from './which-menu.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
@@ -45,14 +46,8 @@ for (const type of ['contextmenu', 'selectstart', 'dragstart']) document.addEven
 let onHostEvent = null;
 const early = [];
 const hostEvents = new Channel();
-// The channel brings a plain event. On a Mac a script can outlive its page, so fromApp gets [page, event]
-// (as_data in overlay/mod.rs). Check even the ones that came before attach answered, when we know our number.
-function receive(message) {
-  if (!onHostEvent) early.push(message);
-  else if (!Array.isArray(message)) onHostEvent(message);
-  else if (message[0] === config.page) onHostEvent(message[1]);
-}
-globalThis.fromApp = hostEvents.onmessage = receive;
+// (On a Mac the app calls `fromApp` with each of them, elsewhere they come through the channel: `as_data` in overlay/mod.rs.)
+globalThis.fromApp = hostEvents.onmessage = event => { if (onHostEvent) onHostEvent(event); else early.push(event); };
 const config = await invoke('attach', { events: hostEvents });
 const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
 // (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
@@ -76,7 +71,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
+  frozen: config.debug.freeze, hasPause: MENU === 'old', clickOpensByDefault: config.clickOpensByDefault });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -526,7 +521,7 @@ if (timing) {
     if (!waiting.size) { off(); debug({ kind: 'everyone' }); }
   });
 }
-for (const message of early.splice(0)) receive(message);
+for (const event of early.splice(0)) onHostEvent(event);
 update();
 if (config.hint) hintOnce(config.hint);
 if (config.offer) offerOnce(config.offer);

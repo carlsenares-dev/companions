@@ -273,10 +273,6 @@ impl SaveAs {
     pub fn finish(&self) {
         drop(self.writing.lock().unwrap_or_else(|e| e.into_inner()));
     }
-
-    pub fn busy(&self) -> bool {
-        self.writing.try_lock().is_err()
-    }
 }
 
 /// What goes out: the text, and the name that is proposed for it.
@@ -695,13 +691,11 @@ mod tests {
     fn quitting_waits_for_a_file_that_is_being_written() {
         let saves = SaveAs::default();
         let writing = saves.writing.lock().unwrap();
-        assert!(saves.busy());
         std::thread::scope(|scope| {
             let quitting = scope.spawn(|| saves.finish());
             std::thread::sleep(Duration::from_millis(100));
             assert!(!quitting.is_finished());
             drop(writing);
         });
-        assert!(!saves.busy());
     }
 }

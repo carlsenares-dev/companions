@@ -734,10 +734,6 @@ impl<F: File> Store<F> {
         self.order.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn busy(&self) -> bool {
-        self.order.try_lock().is_err()
-    }
-
     /// Whether `id` is there now, and `such` a file.
     pub fn has(&self, id: &str, such: impl FnOnce(&F) -> bool) -> bool {
         self.files().loaded.get(id).is_some_and(such)

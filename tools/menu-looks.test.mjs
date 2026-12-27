@@ -187,6 +187,8 @@ test('Change is there when it can be changed, and the lines about it stand under
   by(tree, 'made:change').props.onclick();
   const [notes] = every(tree, isClass('notes'));
   assert.deepEqual([changed, notes.children.map(textOf)], [1, ['It stopped.', 'Unfinished changes']]);
+  by(tree, 'hero:about').props.onclick();
+  assert.deepEqual(every(it.tree(), isClass('notes'))[0].children.map(textOf), ['It stopped.', 'Unfinished changes', by(tree, 'hero:about').props.title], 'however long the description is, they stay in sight');
 });
 
 test('one that isn’t on the screen offers to go there, and the same place says that it’s there once that was pressed', () => {
