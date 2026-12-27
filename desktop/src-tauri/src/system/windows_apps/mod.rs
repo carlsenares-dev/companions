@@ -41,6 +41,8 @@ mod icons;
 mod live;
 mod page;
 mod start_menu;
+#[cfg(test)]
+mod tab_switch;
 mod taskbar;
 mod uia;
 

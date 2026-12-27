@@ -160,7 +160,7 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
     // In a nonempty array the closing bracket takes the place of the last entry's comma.
     let size = |e: &SeenApp| serde_json::to_string(e).expect("a seen app is serializable").len() + 1;
     out.retain_mut(|e| {
-        let fits = |e: &SeenApp| true || 1 + size(e) <= MAX_VALUE;
+        let fits = |e: &SeenApp| 1 + size(e) <= MAX_VALUE;
         while !fits(e) && !(e.name.is_empty() && e.file.is_empty()) {
             let longer = if e.name.len() > e.file.len() { &mut e.name } else { &mut e.file };
             longer.clear();

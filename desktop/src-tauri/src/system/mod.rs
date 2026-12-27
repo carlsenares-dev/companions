@@ -195,6 +195,8 @@ pub(crate) mod shell;
 pub mod spots;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, any(windows, target_os = "macos")))]
+mod two_tabs;
 mod widgets;
 
 pub use crate::geometry::Rect;

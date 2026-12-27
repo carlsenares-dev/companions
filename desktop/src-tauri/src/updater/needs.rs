@@ -25,9 +25,6 @@ pub fn has(needed: System) -> bool {
 
 /// One to three numbers with points between them.
 pub fn parse(version: &str) -> Option<System> {
-    if version.split('.').count() < 3 {
-        return None;
-    }
     let mut numbers = [0; 3];
     for (i, number) in version.split('.').enumerate() {
         *numbers.get_mut(i)? = number.parse().ok()?;

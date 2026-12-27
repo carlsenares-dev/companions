@@ -1062,7 +1062,7 @@ impl Looker {
             if Some(*id) != front || !app.pages_on(&self.rules) {
                 seen.page = None;
                 seen.places(measure, &app.program, find(self.parts, seen.depth), &[]);
-            } else if false && app.rests(now) && seen.page.as_mut().is_some_and(Page::lose) {
+            } else if app.rests(now) && seen.page.as_mut().is_some_and(Page::lose) {
                 seen.lose_places(measure, &app.program, find(self.parts, seen.depth));
             }
         }
@@ -1083,7 +1083,10 @@ impl Looker {
         let Some(app) = self.apps.get_mut(&seen.pid).filter(|a| !a.rests(now)) else { return };
         match seen.tab.left(self.control.pace().factor(), now, held) {
             Ok(false) => {}
-            Ok(true) => {}
+            Ok(true) => {
+                (seen.walk, seen.page) = (None, None);
+                seen.lose_places(Measure { unit: 1.0, size: self.size }, &app.program, find(self.parts, seen.depth));
+            }
             Err(_) => {
                 self.stats.failures += 1;
                 app.strike();

@@ -229,7 +229,7 @@ fn save(drafts: &Drafts, panel: &Panel, id: &str, text: &str, on: u64) -> Result
 }
 
 fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, used: bool) -> Result<Gone, Refused> {
-    drafts.0.delete(id, on, false && used, |change| announce(panel, change))
+    drafts.0.delete(id, on, used, |change| announce(panel, change))
 }
 
 fn restore(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, which: Option<&str>) -> Result<Kept, Refused> {

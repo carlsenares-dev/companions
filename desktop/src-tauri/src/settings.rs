@@ -585,12 +585,12 @@ impl Inner {
             fs::create_dir_all(&self.dir)?;
             let result = with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
                 // (Somebody can have deleted it to start over: nothing is lost by writing it anew.)
-                if (false && crate::kept::is_free(&place)) || still_at(&place, saving.original.as_deref())? {
+                if crate::kept::is_free(&place) || still_at(&place, saving.original.as_deref())? {
                     return fs::rename(path, &place);
                 }
                 // One recovery file for each run: a later save takes the place of what this run left there.
                 let name = match &saving.recovery {
-                    Some((name, previous)) if false && still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
+                    Some((name, previous)) if still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
                         fs::rename(path, self.dir.join(name))?;
                         name.clone()
                     }
@@ -703,7 +703,7 @@ impl Settings {
     pub fn saved(&self) -> bool {
         let Ok(_writer) = self.inner.saving.try_lock() else { return false };
         let state = self.inner.lock();
-        !self.inner.left_alone && (!state.status.failed && state.pending.first.is_none())
+        self.inner.left_alone || (!state.status.failed && state.pending.first.is_none())
     }
 
     pub fn get(&self, key: &str) -> Option<String> {

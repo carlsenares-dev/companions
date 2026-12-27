@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
@@ -43,8 +43,25 @@ fn installed(browser: &&str) -> bool {
     std::path::Path::new(browser).exists()
 }
 
+/// That browser with a profile of its own in this folder, not started yet.
+fn with_profile(browser: &str, folder: &Path) -> Command {
+    let mut start = Command::new(browser);
+    start
+        .args(["--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-audio-output", "--force-device-scale-factor=1", "--window-position=20,20", "--window-size=900,700"])
+        .arg(format!("--user-data-dir={}", folder.join("profile").display()));
+    start
+}
+
+/// Writes a page there. Its address.
+fn written(folder: &Path, name: &str, html: &str) -> String {
+    let file = folder.join(name);
+    std::fs::write(&file, html).unwrap();
+    format!("file:///{}", file.display().to_string().replace('\\', "/"))
+}
+
 /// A browser that shows one page. It ends with it.
 pub(super) struct Shown {
+    browser: String,
     child: Child,
     folder: PathBuf,
 }
@@ -56,18 +73,27 @@ impl Shown {
     }
 
     /// `before`: what the page's address begins with.
-    fn open(browser: &str, name: &str, html: &str, before: &str) -> Shown {
+    pub(super) fn open(browser: &str, name: &str, html: &str, before: &str) -> Shown {
         let folder = std::env::temp_dir().join(format!("companions-live-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
-        let file = folder.join("page.html");
-        std::fs::write(&file, html).unwrap();
-        let child = Command::new(browser)
-            .args(["--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-audio-output", "--force-device-scale-factor=1", "--window-position=20,20", "--window-size=900,700"])
-            .arg(format!("--user-data-dir={}", folder.join("profile").display()))
-            .arg(format!("{before}file:///{}", file.display().to_string().replace('\\', "/")))
-            .spawn()
-            .unwrap();
-        Shown { child, folder }
+        let page = written(&folder, "page.html", html);
+        let child = with_profile(browser, &folder).arg(format!("{before}{page}")).spawn().unwrap();
+        Shown { browser: browser.into(), child, folder }
+    }
+
+    /// Another page in the same window, in a tab that comes in front. (The browser started a second time hands it to the one that
+    /// runs, and ends.)
+    pub(super) fn another_tab(&self, name: &str, html: &str) {
+        let page = written(&self.folder, &format!("{name}.html"), html);
+        let (mut second, started) = (with_profile(&self.browser, &self.folder).arg(page).spawn().unwrap(), Instant::now());
+        while second.try_wait().unwrap().is_none() {
+            if started.elapsed() > Duration::from_secs(30) {
+                let _ = second.kill();
+                let _ = second.wait();
+                panic!("the browser that runs doesn't take another page");
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
     }
 
     /// Its window, once it shows. (By its process: the second one may open behind something.)
@@ -96,7 +122,7 @@ impl Drop for Shown {
     }
 }
 
-fn title(window: HWND) -> String {
+pub(super) fn title(window: HWND) -> String {
     let mut text = [0u16; 64];
     // SAFETY: a query into a live buffer.
     let length = unsafe { GetWindowTextW(window, &mut text) };
@@ -104,7 +130,7 @@ fn title(window: HWND) -> String {
 }
 
 #[allow(non_upper_case_globals)]
-fn kind(kind: i32) -> String {
+pub(super) fn kind(kind: i32) -> String {
     let name = match ::windows::Win32::UI::Accessibility::UIA_CONTROLTYPE_ID(kind) {
         UIA_ButtonControlTypeId => "a button",
         UIA_DocumentControlTypeId => "the document",
@@ -213,16 +239,20 @@ fn press(keys: &[VIRTUAL_KEY]) {
     }
 }
 
-fn send(key: VIRTUAL_KEY, down: bool) {
+/// A key that goes down, or up again.
+pub(super) fn stroke(key: VIRTUAL_KEY, down: bool) -> INPUT {
     let flags = if down { Default::default() } else { KEYEVENTF_KEYUP };
-    let input = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() } } };
+    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() } } }
+}
+
+fn send(key: VIRTUAL_KEY, down: bool) {
     // SAFETY: one live local, with its size.
-    let sent = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
+    let sent = unsafe { SendInput(&[stroke(key, down)], std::mem::size_of::<INPUT>() as i32) };
     assert_eq!(sent, 1, "Windows takes no keys from here");
 }
 
 /// The page's window once it is open and in front, where the keys go.
-fn comes_forward(shown: &Shown) -> HWND {
+pub(super) fn comes_forward(shown: &Shown) -> HWND {
     let started = Instant::now();
     loop {
         thread::sleep(Duration::from_millis(500));
@@ -320,17 +350,8 @@ fn live_what_windows_opens_over_the_screen() {
 /// So long a step may take, whatever it waits for: the browser that opens (a minute, `comes_forward`), or a thread that has to end.
 const STEP: Duration = Duration::from_secs(90);
 
-/// A browser's window as it opens, maximized, in full screen (F11) and out of it again, looked at as the app does: its page has places
-/// all the while and its own bars have some each time it is an ordinary window, and its monitor is the one in full screen as long as it
-/// is (`f11::wrong`). Every browser that is installed goes through that, at least one. It prints how many places there are, and after how long.
-#[test]
-#[ignore = "opens a browser and presses keys"]
-fn live_a_browser_in_full_screen_and_out_of_it() {
-    let _dpi = DpiScope::per_monitor_v2();
-    // (The title says how high the page is, so where it begins in the window.)
-    let html = "<!doctype html><meta charset=utf-8><title>Places</title><style>body{margin:60px;font:18px sans-serif}p{margin:0 0 60px;width:300px}</style>\
-        <h1>Lines</h1><p>One line<p>Another line<p>A third line<p>A fourth line<p><button>A button</button><p><input placeholder=\"A field\">\
-        <script>const say = () => { document.title = `h${innerHeight} Places`; }; onresize = say; say();</script>";
+/// Every browser that is installed goes through this, at least one; it tells of each of its steps as that begins, and gives what is wrong.
+pub(super) fn through_browsers(tried: impl Fn(&str, &mpsc::Sender<String>) -> Vec<String>) {
     let (there, not): (Vec<&str>, Vec<&str>) = [CHROME, EDGE].into_iter().partition(installed);
     println!("installed: {there:?}, not here: {not:?}");
     assert!(!there.is_empty(), "no browser is installed here");
@@ -342,8 +363,22 @@ fn live_a_browser_in_full_screen_and_out_of_it() {
             std::process::exit(101);
         }
     });
-    let wrong: Vec<String> = there.into_iter().flat_map(|browser| through_full_screen(browser, html, &tell)).collect();
+    let wrong: Vec<String> = there.into_iter().flat_map(|browser| tried(browser, &tell)).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A browser's window as it opens, maximized, in full screen (F11) and out of it again, looked at as the app does: its page has places
+/// all the while and its own bars have some each time it is an ordinary window, and its monitor is the one in full screen as long as it
+/// is (`f11::wrong`). Every browser that is installed goes through that, at least one. It prints how many places there are, and after how long.
+#[test]
+#[ignore = "opens a browser and presses keys"]
+fn live_a_browser_in_full_screen_and_out_of_it() {
+    let _dpi = DpiScope::per_monitor_v2();
+    // (The title says how high the page is, so where it begins in the window.)
+    let html = "<!doctype html><meta charset=utf-8><title>Places</title><style>body{margin:60px;font:18px sans-serif}p{margin:0 0 60px;width:300px}</style>\
+        <h1>Lines</h1><p>One line<p>Another line<p>A third line<p>A fourth line<p><button>A button</button><p><input placeholder=\"A field\">\
+        <script>const say = () => { document.title = `h${innerHeight} Places`; }; onresize = say; say();</script>";
+    through_browsers(|browser, tell| through_full_screen(browser, html, tell));
 }
 
 /// That for one browser, telling of each step as it begins. What is wrong.
