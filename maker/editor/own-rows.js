@@ -15,7 +15,6 @@
 // For the keyboard those of a row are one stop, like the tiles: the arrow keys go from one to the next. From the one it's on the Tab
 // key goes on to its Change and its Delete.
 import { isSwitched } from '../../engine/play-moments.js';
-import { t as menu } from '../../ui/strings.js';
 import { whenLost } from '../../ui/lost.js';
 import { MOST } from '../source.js';
 import { button, h, icon } from './kit.js';
@@ -38,7 +37,6 @@ export function createOwnRows({ t, on }) {
   function createWay(as, text) {
     const from = as ? `own:make:${as}` : 'own:make', says = h('p', { class: 'ed-words', role: 'status', hidden: true });
     const press = button({ name: 'plus', label: text, text, focus: from, press: () => { if (!noNew) on.make(as, from); } });
-    if (as) press.setAttribute('aria-label', menu('moves.own.newIn', { group: t(`when.${as}`) }));
     return { press, el: h('div', { class: 'ed-make' }, press, says), show() { closed(press, noNew, text); put(says, noNew && !noNew.isBrief ? noNew.text : ''); says.hidden = !says.textContent; } };
   }
 
@@ -55,7 +53,7 @@ export function createOwnRows({ t, on }) {
       stops: as ? [face, change, remove] : [change, remove], el: h('div', { class: 'ed-own' }, face, h('div', { class: 'ed-does' }, change, remove)),
       show({ play, on: isOn, plays, why }, colors) {
         const { name } = play;
-        put(called, name); put(says, why ? ['kind', 'hop', 'win', 'lose'].includes(why) ? menu('moves.own.cannot') : t(`own.no.${why}`) : ''); says.hidden = !why;
+        put(called, name); put(says, why ? t(`own.no.${why}`) : ''); says.hidden = !why;
         face.className = `ed-tile${plays ? ' on' : why ? ' ed-waits' : ''}`;
         if (as) face.setAttribute('aria-pressed', String(isOn));
         for (const [el, text, no] of [[change, t('own.changeOne', { name }), noChange], [remove, t('own.deleteOne', { name }), null]]) { el.setAttribute('aria-label', text); closed(el, no, text); }
@@ -67,7 +65,7 @@ export function createOwnRows({ t, on }) {
 
   // ---------- those of a row, or those that are gone ----------
   function createList(as, label) {
-    const way = as && createWay(as, menu('frame.newOnes')), items = new Map(), box = h('div', { class: 'ed-owns', role: 'group', 'aria-label': label });
+    const way = as && createWay(as, t('own.makeHere')), items = new Map(), box = h('div', { class: 'ed-owns', role: 'group', 'aria-label': label });
     let shown = [], stop = null;                               // stop: the id of the one the Tab key gets to
     const itemOf = target => shown.find(one => one.el.contains(target)), turn = () => { for (const one of shown) for (const el of one.stops) el.tabIndex = one.id === stop ? 0 : -1; };
     box.addEventListener('focusin', e => { const item = itemOf(e.target); if (item && item.id !== stop) { stop = item.id; turn(); } });
@@ -81,19 +79,18 @@ export function createOwnRows({ t, on }) {
     });
     return {
       box, find: id => shown.find(one => one.id === id), again() { for (const one of items.values()) one.again(); },
-      show(list, colors, canMake = true) {
+      show(list, colors) {
         const active = box.getRootNode().activeElement, held = itemOf(active), was = shown.indexOf(held);
         for (const id of [...items.keys()]) if (!list.some(one => one.id === id)) items.delete(id);
         shown = list.map(one => { if (!items.has(one.id)) items.set(one.id, createItem(one.id, as)); items.get(one.id).show(one, colors); return items.get(one.id); });
-        const add = canMake && way;
-        if (add) add.show();
-        const now = [...shown.map(one => one.el), ...(add ? [add.el] : [])];
+        way?.show();
+        const now = [...shown.map(one => one.el), ...(way ? [way.el] : [])];
         if (now.length !== box.children.length || now.some((el, i) => el !== box.children[i])) box.replaceChildren(...now);
         if (!shown.some(one => one.id === stop)) stop = (shown[was] ?? shown.at(was < 0 ? 0 : -1))?.id ?? null;
         turn();
         // The keyboard stays where it was. When that one is deleted it goes to the one that has its place now, but not to its Delete.
         if (held && shown.includes(held)) active.focus({ preventScroll: true });
-        else if (held) (shown.find(one => one.id === stop)?.stops[0] ?? (add || top).press).focus({ preventScroll: true });
+        else if (held) (shown.find(one => one.id === stop)?.stops[0] ?? (way ?? top).press).focus({ preventScroll: true });
       },
     };
   }
@@ -103,12 +100,11 @@ export function createOwnRows({ t, on }) {
   const unheard = whenLost(() => { for (const list of [...rows.values(), gone]) list.again(); });
   return {
     top: top.el, gone: gone.box, row: as => row(as).box, destroy: unheard,
-    show({ own, colors, open, why, off }) {
+    show({ own, colors, open, why }) {
       noChange = why; noNew = why ?? (own.isFull ? { text: t('own.most', { n: MOST.plays }), isBrief: false } : null);
       top.show();
       gone.show(own.gone, colors); gone.box.hidden = !own.gone.length;
-      const list = own.rows[open];
-      if (list) row(open).show(open === 'pointer' && off ? list.map(one => ({ ...one, on: false, plays: false })) : list, colors, open !== 'travel' || !own.rows.fly);
+      if (own.rows[open]) row(open).show(own.rows[open], colors);
     },
     focus(id) {
       const item = [...rows.values(), gone].map(list => list.find(id)).find(one => one?.el.isConnected);

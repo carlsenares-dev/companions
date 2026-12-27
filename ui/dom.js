@@ -90,8 +90,7 @@ export function seg({ options, value, onPick, label, cls = '', focus }) {
   if (!options.some(([v]) => v === value) && buttons[0]) buttons[0].tabIndex = 0;
   const group = h('div', { class: ('seg ' + cls).trim(), role: 'radiogroup', 'aria-label': label }, buttons);
   group.addEventListener('keydown', e => {
-    const right = getComputedStyle(group).direction === 'rtl' ? -1 : 1;
-    const step = { ArrowRight: right, ArrowDown: 1, ArrowLeft: -right, ArrowUp: -1 }[e.key];
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
     const at = buttons.indexOf(e.target), next = buttons[(at + step + buttons.length) % buttons.length];

@@ -8,7 +8,7 @@
 //                              its name doesn't say it
 //   companion.<id>.about       its description                    companion.santa.about: Santa Claus, round …
 //   group.<Group>              a group of companions               group.Critters: Animals
-//   action.<id>                an action from engine/catalog.js     action.bed: Sleeps in bed   (only one with a switch)
+//   action.<id>                an action from engine/catalog.js     action.nap: Naps while away
 //   ability.<name>             an ability's own label (its own ways  ability.sleigh: Flying sleigh
 //                              to travel and things to do, and how   ability.spook: Says boo
 //                              it walks, fights and sleeps)
@@ -74,8 +74,6 @@ export function skinName(design, key) {
   if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
-// Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
-export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);
 export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);
 export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
