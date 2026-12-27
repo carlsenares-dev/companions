@@ -5,7 +5,7 @@ import { keepsStill } from '../../../engine/activity.js';
 import { asChosen } from '../../../engine/settings.js';
 import { LEVELS, levelName } from '../../content.js';
 import { t } from '../../strings.js';
-import { check, fold, icon, note, value } from '../parts.js';
+import { check, fold, hinted, icon, note, value } from '../parts.js';
 import { stillsOf } from '../stills.js';
 import { h } from '../tree.js';
 import { movesOf, pressed } from './moves-list.js';
@@ -15,7 +15,7 @@ export function moves(place, does) {
   const { id } = place, { runtime } = does, me = runtime.inspect.all[id];
   if (!runtime.isReady(id)) return loading(place, does);
   const at = { place, does, me }, { groups, lines } = withOwn(at, movesOf(runtime, me, does.host.rows(me)));
-  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('stillActions') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
+  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('one.still') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
 }
 
 // A host can bring what a companion does only when it's asked for: that is now.
@@ -25,7 +25,7 @@ function loading(place, does) {
     Object.assign(now, { isAsked: true, hasFailed: false });
     does.runtime.ready([id]).catch(error => { console.error(error); now.hasFailed = true; does.redraw(); });     // (that it's here the runtime says itself)
   }
-  if (!now.hasFailed) return h('p', { key: 'loading', class: 'loading', role: 'status' }, t('loadingMoves'));
+  if (!now.hasFailed) return h('p', { key: 'loading', class: 'loading', role: 'status' }, t('loading'));
   return note({ key: 'failed', text: t('moves.failed'), buttons: [{ focus: 'moves:again', text: t('tryAgain'), does: () => { now.isAsked = false; does.redraw(); } }] });
 }
 
@@ -75,7 +75,7 @@ function asTiles(at, groups) {
     if (row.heading) return headed(row);
     if (row.gone) return goneTile(row);
     const isTyped = isNamed(at, row), words = wordsOf(at, row), now = isNow(at, row), mark = icon(now ? 'stop' : 'play'), small = words ? h('small', {}, words) : null, film = row.own ? null : stills?.at(row.key) ?? null;
-    return h('div', { key: row.id, class: cls('movetile', !row.on && !row.own?.isNew && 'off', now && 'now', row.special && 'special', row.own && 'own', isTyped && 'typed') },
+    return hinted({ key: row.id, class: cls('movetile', !row.on && !row.own?.isNew && 'off', now && 'now', row.special && 'special', row.own && 'own', isTyped && 'typed') },
       isTyped && !stills ? null : h('button', { ...player(at, row, words), class: 'play-tile' },
         stills ? h('span', { class: 'still', key: 'still' }, film === null ? null : h('i', { class: 'film', key: 'film', style: { 'background-image': `url("${stills.src}")`, '--at': film } }), mark, small) : null,
         isTyped ? null : h('span', { class: 'name', key: 'name' }, stills ? null : mark, h('span', {}, named(row), stills ? null : small))),
@@ -102,7 +102,7 @@ function asGroups(at, groups) {
     if (row.heading) return h('p', { key: row.id, class: 'yours' }, row.heading);
     if (row.gone) return h('div', { key: row.id, class: 'move was' }, h('p', { key: 'text' }, row.gone.text), undoOf(row));
     const words = wordsOf(at, row), now = isNow(at, row);
-    return h('div', { key: row.id, class: cls('move', row.special && 'special') }, isNamed(at, row) ? nameField(at, row) : h('button', { ...player(at, row, words), class: cls('play', now && 'now', !row.on && !row.own?.isNew && 'off') }, icon(now ? 'stop' : 'play'), h('span', { class: 'name' }, named(row), words ? h('small', {}, words) : null)),
+    return hinted({ key: row.id, class: cls('move', row.special && 'special') }, isNamed(at, row) ? nameField(at, row) : h('button', { ...player(at, row, words), class: cls('play', now && 'now', !row.on && !row.own?.isNew && 'off') }, icon(now ? 'stop' : 'play'), h('span', { class: 'name' }, named(row), words ? h('small', {}, words) : null)),
       row.own ? h('span', { key: 'does', class: 'move-does' }, menuOf(at, row), checkOf(at, row)) : checkOf(at, row));
   }
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {

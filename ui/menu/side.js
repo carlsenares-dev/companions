@@ -29,7 +29,7 @@ export function side(place, does) {
     return h('div', { key: id, class: `row${isLit ? ' lit' : ''}${on && !isHidden ? '' : ' off'}` },
       h('button', { type: 'button', class: 'pick', 'data-item': id, 'data-focus': `roster:${id}`, 'aria-current': isLit ? 'page' : null, tabindex: stop(id), onclick: () => does.go('one', { id }) },
         pic(me, isMany ? EVEN.low : EVEN.row), h('span', { class: 'name', title: name }, name), signsOf(does, me)),
-      sw({ focus: `onscreen:${id}`, on, label: says, title: says, tabindex: open === id ? '0' : '-1', toggle: next => does.put(id, next) }));
+      sw({ focus: `onscreen:${id}`, on, label: `${t('onScreen')}: ${name}`, title: says, tabindex: open === id ? '0' : '-1', toggle: next => does.put(id, next) }));
   }
   // In the place of one that was just deleted: that it was, and Undo; or that it couldn't be brought back.
   const deleted = one => h('div', { key: one.id, class: 'row gone' }, h('span', { class: 'name' }, one.failed ?? t('made.deleted', { name: one.name })), part({ key: 'undo', facts: [one.failed, one.over], build: () => one.button }));
