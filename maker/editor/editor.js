@@ -3,7 +3,6 @@
 //
 //   const editor = createEditor(root, { source, begins, used, name, check, isOn, onChange, onDone, onBack, tr, nonce })
 //   editor.now()                    { source, name }, with everything that is on the grid (source null: nothing begun yet)
-//   editor.loss()                   what the draft can't hold, in words, or null
 //   editor.using()                  the "Use it" that is under way, from the press on: a promise that is over with it, or null
 //   editor.kept(value)              what a later try of the host came to, for the newest step: as onChange's promise gives it
 //   editor.focus()                  the keyboard's focus to the grid, or to the first question
@@ -16,7 +15,6 @@
 //     when it's opened again before it's used (carrying.js).
 // check(design): the check the preview and "Use it" go through (maker/stage-check.js).
 // isOn(action): whether the companion's own switch for an action (engine/catalog.js) is on. Without it nothing is said about them.
-// pointerGroup: the menu's text key for the group with the pointer switch.
 // onChange(source, name): after every step. A promise it gives says when the draft is kept ("Draft kept"). With false it
 //     isn't, with null there is nothing to say, and when it fails it isn't either, with the error's words. Without a
 //     promise nothing is said.
@@ -55,14 +53,14 @@ import { createWork } from './work.js';
 const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', size: null }, TABS = { body: 'eyes-bead', moves: 'walk' };
 const BREAK = 8;                                               // ms the page has for itself between two pieces of what carrying.js works out
 
-export function createEditor(root, { source = null, begins = false, used = null, name = '', check, others = () => [], isOn = () => null, pointerGroup, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
+export function createEditor(root, { source = null, begins = false, used = null, name = '', check, others = () => [], isOn = () => null, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const t = textsWith(tr);
   let work = null, parts = null, carrying = null, start = null, gone = false;   // work, parts and carrying: once there is a drawing
   let begun = { source: null, name: cleanName(name) }, asked = false;   // until then, and again after an Undo back to there; whether it was asked what it will be
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
-    onStep: about => onChange(about.source, about.name), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && { enablePointer: true }) }),
+    onStep: about => onChange(about.source, about.name), onUse: (design, { source, name }) => onDone({ design, source, name }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
     draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
@@ -93,7 +91,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     carrying = createCarrying({ first: now(), used, build, changed: words, isFree: () => !work.isOpen() && !visits.isOpen() && !parts.grid.busy() && screen.shown() === now(),
       later(does) { const timer = setTimeout(does, BREAK); return () => clearTimeout(timer); } });
     const tabs = createTabs(parts.beside, { t, tabs: TABS, on: work.tab });
-    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, pointerGroup, on: { moment: work.moment, animate: work.animate, needs, own: { pick: work.animateOwn, remove: work.removeOwn, change: (id, from) => visits.open(id, null, from), make: (as, from) => visits.open(null, as, from) } } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
+    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs, own: { pick: work.animateOwn, remove: work.removeOwn, change: (id, from) => visits.open(id, null, from), make: (as, from) => visits.open(null, as, from) } } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
     screen.changed(); screen.focus();
   }
 
@@ -200,7 +198,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function animations(open) {
     const about = now(), { source } = about, result = results.get(about), { moment, message } = work.state();
     if (open && (result ? result !== built?.of : !built)) built = { of: result, rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: shownColors(source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
-    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: !work.pointer() && isOn('pointer') === false });
+    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
   }
   // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
   function closed(about, no = reason(about)) { return screen.using() ? { text: t('keeping'), isBrief: true } : no ? { text: no, isBrief: false } : null; }
@@ -271,7 +269,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   if (source) begin(begins ? withNames(source) : source, begun.name); else ask();
   return {
     now() { if (visits.isOpen()) return visits.now(); work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
-    loss: visits.loss, using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
+    using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
     focus() { if (visits.isOpen()) visits.focus(); else if (start) start.focus(); else screen.focus(); },
     destroy() { visits.destroy(); screen.destroy(); gone = true; carrying?.destroy(); parts?.animations.destroy(); start?.destroy(); },
   };

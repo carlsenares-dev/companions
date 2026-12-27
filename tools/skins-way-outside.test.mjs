@@ -813,18 +813,17 @@ for (const [way, { go, stays = false }] of Object.entries(WAYS).filter(([way]) =
 
 // ---------- 5. the companion goes ----------
 const goes = async (me, other) => { const answer = await over(other.drafts.remove(ID)); assert.equal(answer.refused, undefined, JSON.stringify(answer.refused)); await settle(); return answer; };
-each('The companion is deleted in another window while somebody colors a skin for it: the last stroke comes back with the companion', async (t, kind, whose) => {
-  for (const [way, { go }] of Object.entries(WAYS)) {
+each('The companion is deleted in another window while somebody colors a skin for it: it’s said that this isn’t kept, and what was kept before comes back with the companion', async (t, kind, whose) => {
+  const lost = words('made.skin.lost', { name: 'Pebble', skin: 'Sunset' });
+  for (const [way, { go }] of Object.entries(WAYS).filter(([way]) => !way.startsWith('the page is hidden'))) {
     const me = await begin(t, kind, { whose }), other = await me.w.open();
     await me.make(); await me.dot(1); await me.call('Sunset'); await me.sent();
-    const gone = await goes(me, other);
+    const kept = me.now(), gone = await goes(me, other);
     assert.ok(me.isOpen(), 'the editor stays');
     await me.dot(2); await me.sent();
-    const kept = me.now();
-    assert.equal(me.bar(), words('editor.kept'));
-    await go(me); await passes(300);
-    assert.deepEqual(me.words(), [], way);
-    if (way === 'the window closes') { me.up(); me.window.close(); }
+    assert.notEqual(me.bar(), words('editor.kept'));
+    if (way === 'the window closes') { assert.equal(await me.finish(), lost); me.up(); me.window.close(); }   // (and it's closed all the same)
+    else { await go(me); await passes(300); isSaid(me, lost, way); }
     assert.equal((await over(other.drafts.restore(ID, gone.rev))).refused, undefined);
     await settle();
     await isKept(t, me, kept, way);

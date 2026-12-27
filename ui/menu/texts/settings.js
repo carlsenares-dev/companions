@@ -5,7 +5,7 @@ export const settings = {
   'settings.walk': 'Where they walk',                   // where companions go: icons, the Dock, inside apps
   'settings.about': 'About',
   'settings.theme': 'Look',                             // how the menu looks: light or dark
-  'settings.sameTheme': 'Same as computer',              // light or dark, and the language
+  'settings.sameTheme': 'Same as computer',
   'settings.sky': 'Sky',                                // what color the menu has: these five
   'settings.lilac': 'Lilac',
   'settings.mint': 'Mint',

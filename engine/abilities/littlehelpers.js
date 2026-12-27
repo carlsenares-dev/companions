@@ -151,7 +151,7 @@ export async function sentOut([g, gF]) {
     const [one, two, three] = kids, there = side > 0 ? 'right' : 'left', other = side > 0 ? 'left' : 'right';
     p.eyes = there;
     await Promise.all(kids.map(async (k, i) => {
-      await run(k, me.x + side * (11 + 5 * i) * s, 380 + 60 * i);
+      await run(k, me.x + side * (11 + 6.5 * i) * s, 380 + 60 * i);
       k.behind = false;
     }));
     for (const k of kids) k.eyes = 'up';
@@ -175,7 +175,7 @@ export async function sentOut([g, gF]) {
     await bring(two, side, EGG, me.x + side * 11 * s, 620);
     await wait(280, g);
     p.eyes = 'wide'; await wait(520, g);
-    await run(two, me.x - side * 17 * s, 420);               // (it makes room)
+    await run(two, me.x - side * 20 * s, 420);               // (it makes room)
     p.eyes = 'center'; await wait(420, g);
     p.eyes = there; await wait(F ? 420 : 320, g);
     if (F) {
