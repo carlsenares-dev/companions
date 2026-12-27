@@ -1,33 +1,53 @@
 // The tab Looks of a companion’s page.
 export default `
-& .body h3 { font-size: var(--text-small); color: var(--ink-3); margin-bottom: var(--space-0); }
-& .looks > * + * { margin-top: var(--space-4); }
-& .looks .part > h2 { margin-bottom: var(--space-1); }
-& .looks .box > .line { min-height: 0; justify-content: flex-start; gap: var(--space-5); align-items: flex-start; }
-& .looks .box > .line > .name { padding-top: 3px; font-size: var(--text-head); font-weight: var(--bold); }
-& .beside { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
-& .boxes { gap: var(--space-4) var(--space-6); }
-& .some { min-width: 0; }
-& .some + .beside, & .beside + .beside { margin-top: var(--space-2); }
-& .choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-& .beside .choices { min-height: 43px; }
-& .choice { position: relative; display: grid; place-items: center; padding: var(--space-0) var(--space-1) 0; --fill: var(--plate); color: var(--plate-ink); }
-& .choice.cloth { padding: var(--space-2) var(--space-1); }
-& .choice:hover { --fill: var(--plate-hover); }
-& .choice.on { --frame: var(--ring); }
-& .choice .none { display: grid; place-items: center; width: 45px; height: 50px; font-size: var(--text-mid); }
-& .choice small { position: absolute; z-index: 3; top: calc(100% + 4px); left: 50%; translate: calc(-50% + var(--by, 0px)) 0; padding: var(--space-0) var(--space-2); --fill: var(--ink); color: var(--sheet); white-space: nowrap; pointer-events: none; opacity: 0; }
-& .choice:hover small, & .choice:focus-visible small { opacity: 1; }
+/* beside the list what is open. (Stuck where it begins, the list never moves, however far that is scrolled. What is stuck keeps from the edge of
+   the page as far as that is padded: 0 is where it begins) */
+& .looks-in:not(.under) { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+& .at-side { position: sticky; top: 0; }
+& .of-looks { display: grid; gap: var(--space-0); }
+& .of-looks [role="tab"] { position: relative; display: grid; min-width: 0; padding: var(--space-1) var(--space-3); text-align: start; line-height: 1.3; }
+& .of-looks b { font-size: var(--text-head); font-weight: var(--bold); white-space: nowrap; }
+& .of-looks small { color: var(--ink-3); }
+& .of-looks small > span { display: block; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (as wide as the longest that can stand there, so that nothing moves when another one is chosen) */
+& .of-looks small::after { content: attr(data-all); display: block; height: 0; max-width: 11.5em; overflow: hidden; visibility: hidden; white-space: pre; }
+& .of-looks [role="tab"]:hover { --fill: var(--hover); }
+& .of-looks [role="tab"].on { --fill: var(--plate); color: var(--plate-ink); }
+& .of-looks [role="tab"].on small { color: inherit; }
+& .of-looks [role="tab"].on::before { content: ""; position: absolute; inset-block: 4px; inset-inline-start: 0; width: 4px; background: var(--set); }
+/* where there is no room for that it stands above, side by side, and stays there: not where it would take most of the height */
+& .under > .of-looks { display: flex; flex-wrap: wrap; margin-top: calc(-1 * var(--above)); padding-block: var(--above) var(--space-3); background: var(--sheet); }
+& .under > .of-looks [role="tab"] { padding-inline: var(--space-2) var(--space-3); }
+@container menu (height >= 36em) { & .under > .of-looks { position: sticky; top: calc(-1 * var(--above)); z-index: 4; } }
+
+/* what is open: large figures, each with its name under it. Only the chosen one has a field, and a frame */
+& .kind { min-width: 0; }
+& .kind > * + * { margin-top: var(--space-4); }
+& .looks h3 { font-size: var(--text-small); color: var(--ink-3); margin-bottom: var(--space-1); }
+& .looks h3 > span { margin-inline-start: var(--space-2); color: var(--ink); }
+& .figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(max(104px, 7.4em), 50% - 3px), 1fr)); gap: var(--space-1); }
+& .choice { position: relative; min-width: 0; color: var(--ink-2); }
+& .choice:hover { --fill: var(--hover); }
+& .choice.on { --fill: var(--plate); --frame: var(--ring); color: var(--plate-ink); }
+& .figures > .choice { display: grid; justify-items: center; align-content: start; gap: var(--space-2); padding: var(--space-2) var(--space-1); }
+& .choice small { max-width: 100%; line-height: 1.25; overflow-wrap: anywhere; }
+& .choice.on small { font-weight: var(--bold); }
+& .none { display: grid; place-items: center; height: 72px; color: var(--ink-3); }
+& .none .ic svg { width: var(--sign); height: var(--sign); }
+& .figures > .new { place-self: center; }
 /* (a plain color: a mark of it, with an edge that shows white on white and black on black) */
-& .choice.dot { width: 32px; height: 40px; padding: 0; --fill: var(--sheet); }
+& .small-ones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: 40px; }
+& .choice.dot { display: grid; place-items: center; width: 36px; height: 40px; }
 & .dot i { width: var(--dot); height: var(--dot); box-shadow: 0 -2px 0 var(--dot-edge), 0 2px 0 var(--dot-edge), -2px 0 0 var(--dot-edge), 2px 0 0 var(--dot-edge); }
-& .choice.dot:hover { --fill: var(--hover); }
-& .gap { width: 1px; height: 22px; margin: 0 var(--space-1); background: var(--rule); }
-& .choices > .new { margin-inline-start: var(--space-1); }
-& .choices > .new:first-child { margin-inline-start: 0; }
-/* (colors and patterns are two rows for the arrow keys, and one to look at) */
-& .chutes > .choices { display: contents; }
-& .choice .stillmark { position: absolute; top: 2px; inset-inline-end: 2px; }
+& .groups { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
+& .some { min-width: 0; }
+& .some.large { flex: 1 0 100%; }
+& .choice .stillmark { position: absolute; top: 4px; inset-inline-end: 4px; }
+/* (how large: the slider alone, as long as there is room) */
+& .kind > .slider { max-width: 420px; }
+
+/* the way to a copy of it: quiet, under the list, or at the end where that stands above */
+& .copy { min-height: var(--control-low); height: auto; }
 
 /* somebody’s own skins: a line for what can be done with one. (With any of them there is always room for a line) */
 & .drafts { min-height: var(--line-high); }
@@ -61,8 +81,7 @@ export default `
 & .eyes-side .recolor-says { min-height: 1.45em; font-weight: var(--bold); color: var(--ink); }
 
 /* one that somebody made: its name, its arms and eyes, its file, Delete */
-& .card-head { margin-bottom: var(--space-1); }
-& .card-head .ic { display: none; }
+& .card-head { display: none; }     /* (the list says it) */
 & .card .note { margin: 0 0 var(--space-2); }
 & .look-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: var(--line-high); }
 & .look-body { min-width: 0; }

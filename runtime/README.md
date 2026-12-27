@@ -54,8 +54,8 @@ earliest, or for the next Show me or command. `runtime/fights.js` is where the r
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
 When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
-10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
-is the result picked at the start, unless someone can help in the last exchange. A god that needs
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
+settles this once at the start and plays out normally until the last exchange. A god that needs
 to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
 ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
 an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
@@ -63,26 +63,11 @@ designs with a loaded ultra. An ordinary opponent with an ultra of its own, such
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
 
-At the first blow that would beat either fighter, or when time runs out, a friend may
-come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
-two, three or at least four consecutive god wins. The nearest available friend
-(`engine/friends.js`) with a way behind the god goes first. From three wins on,
-a spectator can step in if no friend can reach the fight. With help, each fighter has
-an even chance. The same roll at the start decides all three questions. The helper
-uses its own run. Interrupting it leaves the two fighters to finish with that result.
-They both stop if either fighter leaves before the result.
-
-Ares can also protect Aphrodite from a finishing blow, even against a god.
-When he can reach her, she wins. This rescue ignores the count and leaves it unchanged.
-
-Two gods whose ultras can meet (`meets`, `comes` and `through` in the ability; also a god and Clawd) fight as equals. Once a
-duel, when either is about to lose or to finish it, or when time is up, it is settled by their ultras, one after the other
-(`clashOfGods` in `engine/fights.js`; what the two share is in `engine/abilities/godsclash.js`). Whoever has more hits left wins;
-with as many, whoever landed the last blow, else the first of the two. The one that is going to lose goes first: its attack
-comes at the other (`comes`) and is held right before it, until the other's own goes through it there (`through`). The first
-one goes to pieces, all that is large of it in that same frame, and the second one flies on to whoever began and hits, once.
-An ability brings these two for itself, never for a pair, so any two of them can meet. The one that lost goes down on one
-knee before the other, which stands in a small glow, and nobody pops but an evil one that lost, after that: it is itself again.
+Two gods whose ultras can meet (`meets` in the ability; also a god and Clawd) fight as equals. Once a duel, when either
+is about to lose or to finish it, or when time is up, both let their ultras loose at the same moment, and these crash
+into each other between the two (`clashOfGods` in `engine/fights.js`, the crash itself in `engine/abilities/godsclash.js`).
+Whoever has more hits left then has won; with as many, whoever landed the last blow; if nobody landed any, it's a draw
+and both bow. The one that lost goes down on one knee, and nobody pops but an evil one that lost, which is itself again.
 Nobody who watches is struck.
 
 Known limits of a duel:
@@ -393,17 +378,19 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
-- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
+- `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
   `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
+  `events: { pointer: false }` switches off spontaneous pointer play for everyone.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
-  dances that are on, then what is switched off.
+- When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
+  the order idle, dance and travel, followed by those that are off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -429,9 +416,9 @@ empty for one nobody has made anything for (on the website always). It throws fo
 - Settings aren't saved by it.
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
-enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
-say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
+hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
+files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
@@ -649,11 +636,7 @@ Settings load before `start()` whether a panel is mounted or not. Existing keys 
 `activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
 key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
-old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
-against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
-it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
-The runtime reads it at the start and again when recording a result. The last write across screens wins.
-Storage is optional; failed writes and unavailable storage
+old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
@@ -794,7 +777,7 @@ is on is then in front of the companion, too (`engine/cover.js`):
   off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
   hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
 - **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
-- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' that settle it) until that duel is over, everybody it is about
+- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' crashing into each other) until that duel is over, everybody it is about
   and all they have on the screen is in front of all windows. After it each of them goes back behind a window only once clear of it, and moves on to where it can be
   seen. Clicks there are the window's all the while. `attacksInFront: false` in the world switches this off, also in the middle of one.
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
@@ -1574,7 +1557,7 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
 websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
-`colors`, `made`, `drawing`, `skins` and `apps` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
+`colors`, `made`, `drawing`, `skins`, `apps` and `texts` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
 stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
@@ -1589,9 +1572,10 @@ still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
-lies over something, breaks, or isn't translated (`menu-texts.js`). Coloring a companion, with its drafts and the
-editor, is looked at in each language that has the texts for it. The page draws those scroll bars itself, so the
-answer doesn't depend on the computer.
+lies over something, breaks, or isn't translated (`texts.js`, for both menus). The new menu's (`window-texts.js`) also finds out from the
+files of the app's window which texts they can show, and fails for one that nobody looked at. In the menu before (`menu-texts.js`) coloring
+a companion, with its drafts and the editor, is looked at in each language that has the texts for it. The page draws those scroll bars
+itself, so the answer doesn't depend on the computer. `--languages de,ja` looks at these only, while you mend something there.
 `--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had

@@ -2,7 +2,7 @@
 // take hold of at each corner and edge. Dragging inside a smaller one moves it, dragging anywhere else draws a new one, and
 // a click alone changes nothing. With the keyboard the arrows move it, and with Shift they change its size.
 //
-//   const crop = createCrop({ width, height, label, onChange(part) })     // the picture's size in pixels; part: [left, top, width, height] or null, all of it
+//   const crop = createCrop({ width, height, t, onChange(part) })     // the picture's size in pixels; part: [left, top, width, height] or null, all of it
 //   crop.element.prepend(picture)                                         // what it lies on, as large as the element
 //   crop.show(part); crop.focus()
 import { h } from './kit.js';
@@ -11,16 +11,19 @@ const GRIPS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const NEAR = { mouse: 12, touch: 26 }, STARTS = 4, LEAST = 8;    // in the page's pixels: how near an edge takes hold of it; how far it's a drag; the smallest new one
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export function createCrop({ width: W, height: H, label, onChange }) {
-  const grips = GRIPS.map(at => h('i', { 'data-at': at })), hole = h('b'), frame = h('div', { class: 'ed-frame-part', tabindex: '0', role: 'application', 'aria-label': label, 'data-focus': 'picture:part' }, grips);
-  const element = h('div', { class: 'ed-crop', dir: 'ltr', style: { '--ratio': W / H } }, h('span', { class: 'ed-crop-shade' }, hole), frame);
+let frames = 0;
+export function createCrop({ width: W, height: H, t, onChange }) {
+  const id = `ed-crop-${++frames}`, said = h('span', { id, class: 'ed-said', role: 'status', 'aria-atomic': 'true' });
+  const grips = GRIPS.map(at => h('i', { 'data-at': at })), hole = h('b'), frame = h('div', { class: 'ed-frame-part', tabindex: '0', role: 'application', 'aria-label': t('picture.part'), 'aria-describedby': id, 'data-focus': 'picture:part' }, grips);
+  const element = h('div', { class: 'ed-crop', dir: 'ltr', style: { '--ratio': W / H } }, h('span', { class: 'ed-crop-shade' }, hole), frame, said);
   let part = null, drag = null;
   const box = () => part ?? [0, 0, W, H];
 
   function show(next) {
     part = next && !(next[0] === 0 && next[1] === 0 && next[2] === W && next[3] === H) ? next : null;
-    const [l, t, w, k] = box();
-    for (const one of [frame, hole]) Object.assign(one.style, { left: `${100 * l / W}%`, top: `${100 * t / H}%`, width: `${100 * w / W}%`, height: `${100 * k / H}%` });
+    const [x, y, w, h] = box();
+    for (const one of [frame, hole]) Object.assign(one.style, { left: `${100 * x / W}%`, top: `${100 * y / H}%`, width: `${100 * w / W}%`, height: `${100 * h / H}%` });
+    said.textContent = t('at', { c: x + 1, r: y + 1, color: t('sizeOf', { w, h }) });
     element.classList.toggle('ed-has-part', !!part);
   }
   function set(next) { if (String(next) === String(box())) return; show(next); onChange(part); }

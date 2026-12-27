@@ -61,11 +61,17 @@ export async function openWindow([width, height] = [1040, 782]) {
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
     async body() { for (let r = 5; r < 11; r++) await me.stroke([5, r], [7, r]); },
     row: id => on(`roster:${id}`)?.closest('.row') ?? (isNew ? on(`continue:${id}`)?.closest('.tile') : undefined),
+    // Opens a kind of its looks, with its button in the list. (Today's menu has all of them at once.)
+    async kind(name) { if (on(`kind:${name}`)?.getAttribute('aria-selected') === 'false') await me.click(`kind:${name}`); },
     close() { frame.remove(); },
   };
+  // The looks of a companion are a list of kinds in the new menu, and only one of them is open: what it is that a control belongs to.
+  const KINDS = { skin: 'skin', own: 'skin', skins: 'skin', recolor: 'skin', hat: 'hat', clothes: 'clothes', block: 'blocks', size: 'size', chute: 'parachute', pattern: 'parachute', made: 'made' };
   // The new menu has on pages of their own what today's has at once, on "Make your own" and in its list: what a new companion begins with, and those that
   // aren't finished. So a control that isn't there is looked for where a person would, with the clicks that lead there.
   async function wayTo(key) {
+    const kind = KINDS[key.split(':')[0]];
+    if (kind && on(`kind:${kind}`)) { await me.kind(kind); if (on(key)) return on(key); }
     const [, does, id] = key.match(/^(continue|roster|discard):(my-\w+)$/) ?? [], isBegin = ['made:color', 'made:picture', 'made:app'].includes(key);
     if (!isNew || !(isBegin || id)) return null;
     const isOnScreen = its.runtime.getOptions().companions.includes(id);
