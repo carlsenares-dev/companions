@@ -414,8 +414,9 @@ test('two that it touches at once: the nearer one gets in first, and both are in
   const far = ({ hit: { x, y, s, parts } }, at = ball()) => Math.min(...parts.map(([l, t, r, b]) => Math.hypot(Math.max(x + l * s - at.x, 0, at.x - x - r * s), Math.max(y + t * s - at.y, 0, at.y - y - b * s))));
   const touches = me => { const at = { x: me.x - 300, y: TOP - R() }; while (far(me, at) > R()) at.x += 0.25; return at.x; };
   const nearer = new Set();
-  // (Both at once, but for a pixel or two: which of them is the nearer one goes by that.)
-  for (const shift of [-2, -1, 0, 1, 2]) {
+  // (Both at once, but for a few pixels: which of them is the nearer one goes by that. Their arms move while they stand there, so
+  // where the ball touches them can be a square further off by the time it comes: in some of these both are in reach at once.)
+  for (let shift = -8; shift <= 8; shift++) {
     const asked = [];
     await rolls(['bit', 'terminal'], 13, { speed: 440, host: { hittable: me => { asked.push({ id: me.design.id, x: ball().x, far: far(me) }); return 'yes'; } },
       gets: async () => { const [bit, terminal] = ['bit', 'terminal'].map(desk.me); desk.world.place('terminal', 'w0:top', 800); await desk.play(50); desk.world.place('terminal', 'w0:top', 800 + touches(bit) - touches(terminal) + shift); await desk.play(50); } });

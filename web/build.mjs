@@ -21,10 +21,12 @@
 // Prints the gzip size of the script, of the designs and of each companion's part. Fails on any
 // esbuild warning and when the script or designs are over their budgets.
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
+import { airborne } from '../engine/catalog.js';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
@@ -78,6 +80,9 @@ export const WEATHER_GONE = {};`,
   // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
   'runtime/shake': WITHOUT_SHAKE,
+  // No transfers between monitors. Exact placements enter at their spot. A visiting companion's
+  // walk off the side belongs to the Show me player (COPIED).
+  'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver;',
   'engine/thrown': 'export const tumble = async () => {};',
   'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
@@ -146,14 +151,22 @@ addPart('sky', `export * from './${SKY}';`);
 // more and smaller ones, which every page would pay for. So a move can be there twice, on a page that has both.
 const made = await madeParts();
 addPart('made', made.entry);
+// Only those that float wander through open air. A page's own designs can float too.
+for (const name of [...ids.filter(id => airborne(designs[id])), 'made']) {
+  entries[name] += "\nexport * as flight from './engine/wander.js';";
+}
 addPart('directed', "export * from './web/directed.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
 // engine/paint.js and skywindows.js, for what is LEFT_OUT and for the table of reaches.
+// Both passes see the same runtime. The website has no editor or monitor
+// transfers, and only needs the jetpack the companions actually use.
+const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
+    b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
@@ -169,7 +182,7 @@ const loaders = sources => ({
 // it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: scriptDefines,
   plugins: [loaders({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
@@ -187,24 +200,50 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own: one engine, one state. Each such import becomes a small module that takes the script's
 // own module (it lists them on globalThis under SHARED).
 const SHARED = 'companions.modules';
-// Except these: a few functions without a state of their own, which only the made companions' part uses, or the menu. A copy
-// in it is smaller than their names in the script.
-const COPIED = new Set(['engine/clickable.js', 'engine/play-pictures.js', 'engine/weather-options.js']);
+// Stateless helpers that the script needs little or none of. The parts can keep just the exports they use.
+const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js']);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
 const WITHOUT_SNOW = `export const isSnowy = () => false;
 export { nothing as snowUnder, nothing as pinned, nothing as flakeFalls, nothing as snowOn, nothing as lumpPx, nothing as onHead };
 const nothing = () => null;`;
-const shared = new Set();                        // the engine's modules the parts use, relative to ROOT
+const shared = new Map();                        // the engine's modules the parts use, relative to ROOT, and their exports
+// The script and desktop hosts use these themselves. Leaving them out of both sides of
+// the table lets esbuild drop their code where unused and flag any new import in a part.
+const PRIVATE = {
+  'engine/travel.js': 'jetpackOldTo jetpackTo parachuteTo hookTo wormholeTo fallOn placeGone tooHighUp catches PULL goesTo touchDown',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
+  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
+  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy',
+  'engine/core.js': 'faultOf startRun',
+  'engine/rig.js': 'FARTHEST answersAsBefore buildToKeep isNear squareAt',
+  'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut soleArm',
+  'engine/outfits.js': 'clothesOf drawOutfit hatHeight hatRow',
+  'engine/skins.js': 'holdSkins skinEffects',
+  'engine/abilities.js': 'BUILT_IN forgetDesign importMoves loadAbilities loadWanted',
+};
 async function exportsOf(file) {
   const r = await esbuild.build({ entryPoints: [file], bundle: false, write: false, metafile: true, format: 'esm', logLevel: 'silent' });
   return Object.values(r.metafile.outputs)[0].exports;
 }
-// The menu looks for the still pictures of a companion's moves in companions/<id>/. For a part that is a folder beside its own file.
+// The menu names one folder for all strips and indexes. Changing either changes
+// the address of both, including for a tab that hasn't opened Moves yet.
+const pictures = new Map(), stamp = createHash('sha256');
+for (const id of ids) {
+  for (const name of ['stills.png', 'stills.json']) {
+    const contents = await fs.readFile(path.join(ROOT, 'companions', id, name)).catch(e => { if (e.code !== 'ENOENT') throw e; });
+    if (!contents) continue;
+    pictures.set(`${id}/${name}`, contents);
+    stamp.update(`${id}/${name}:${contents.length}:`).update(contents);
+  }
+}
+const pictureFolder = 'stills-' + stamp.digest('hex').slice(0, 20);
 const besideTheParts = source => {
   const [before, after, ...more] = source.split("'../../companions/'");
   if (after === undefined || more.length) { console.error("ui/menu/stills.js names the companions' folder another way than web/build.mjs expects."); process.exit(1); }
-  return `${before}'./'${after}`;
+  return `${before}'./${pictureFolder}/'${after}`;
 };
 const partsPlugin = {
   name: 'companions-parts',
@@ -223,11 +262,12 @@ const partsPlugin = {
       const rel = relative(file), no = notYours(a);
       if (no) return no;
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
-      shared.add(rel);
       return { path: rel, namespace: 'shared' };
     });
     build.onLoad({ filter: /.*/, namespace: 'shared' }, async a => {
-      const names = await exportsOf(path.join(ROOT, a.path)), plain = names.filter(n => n !== 'default');
+      const skip = PRIVATE[a.path]?.split(' ');
+      const names = (await exportsOf(path.join(ROOT, a.path))).filter(n => !skip?.includes(n)), plain = names.filter(n => n !== 'default');
+      shared.set(a.path, names);
       return {
         loader: 'js',
         contents: [
@@ -295,22 +335,30 @@ const table = rows => rows.map(row => {
 }).join(';');
 const catalog = table(ids.map(id => [id, designs[id].name, groups.indexOf(designs[id].group || 'Others'), lettersOf(id)]));
 const others = table(Object.keys(files).filter(name => !ids.includes(name)).map(name => [name, lettersOf(name)]));
-const modules = [...shared].sort();
+const modules = [...shared.keys()].sort();
+// The files take the same objects and functions for the whole run. Only modules with
+// changing exports (and those replaced in the script) need a module namespace.
+function sharedEntry(rel, i) {
+  const live = ['engine/stage.js', 'engine/block-shape.js'].includes(rel) || Object.hasOwn(LEFT_OUT, rel.slice(0, -3));
+  const value = live ? 'm' + i : '{' + shared.get(rel).map(name => `${name}:m${i}.${name}`).join(',') + '}';
+  return JSON.stringify(rel) + ':' + value;
+}
 const registry = [
   '// Generated by web/build.mjs: every companion in this build, and where its file is.',
   "import { registerAbilities, registerDesigns } from '../engine/abilities.js';",
   "import { IDLE_REACH } from '../engine/idle-reach-data.js';",
+  "import { takeFlight } from './wander-later.js';",
   `import { takeCare } from '../${CARE}';`,
   ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('../' + rel)};`),
   // (??=: a second copy of the script on the page doesn't run, so the files go on taking the first one's.)
-  `globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map((rel, i) => `${JSON.stringify(rel)}: m${i}`).join(', ')} };`,
+  `globalThis[Symbol.for(${JSON.stringify(SHARED)})] ??= { ${modules.map(sharedEntry).join(', ')} };`,
   `const GROUPS = ${JSON.stringify(groups)}, FILES = {}, file = (name, letters) => { FILES[name] = name + '-' + letters + '.js'; };`,
   `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
   `const SRC = document.currentScript?.src || [...document.scripts].map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
   // (What a file brings along for the script: `care`, engine/careful.js, and `reach`, lines for the table of reaches.)
-  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); Object.assign(IDLE_REACH, m.reach); return m; }`,
+  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
   'export async function load(ids, { moves = false } = {}) {',
@@ -371,7 +419,7 @@ const script = await build({
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: scriptDefines,
 });
 await noWarnings(script);
 
@@ -394,16 +442,10 @@ if (existing?.length) {
 await fs.mkdir(partsDir, { recursive: true });
 await fs.writeFile(path.join(partsDir, MARK), 'Made by web/build.mjs; emptied on the next build.\n');
 for (const file of [...partFiles, ...script.outputFiles]) await fs.writeFile(file.path, file.path.endsWith('.map') ? mapOf(file) : file.contents);
-// The still pictures of each one's moves, by the names the menu knows without asking (ui/menu/stills.js): nothing here lists them.
-const stills = [];
-for (const id of ids) {
-  for (const name of ['stills.png', 'stills.json']) {
-    const contents = await fs.readFile(path.join(ROOT, 'companions', id, name)).catch(e => { if (e.code !== 'ENOENT') throw e; });
-    if (!contents) continue;
-    await fs.mkdir(path.join(partsDir, id), { recursive: true });
-    await fs.writeFile(path.join(partsDir, id, name), contents);
-    stills.push(contents.length);
-  }
+for (const [file, contents] of pictures) {
+  const to = path.join(partsDir, pictureFolder, file);
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  await fs.writeFile(to, contents);
 }
 await fs.writeFile(path.join(path.dirname(out), LICENSES), licenseTexts);
 
@@ -421,7 +463,7 @@ console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of t
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
 console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}), one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
 console.log(`the settings sheet and its menu${menuNow === 'old' ? ' (the one there was before)' : ''} ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
-console.log(`the still pictures of their moves ${kB(stills.reduce((n, size) => n + size, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
+console.log(`the still pictures of their moves ${kB([...pictures.values()].reduce((n, file) => n + file.length, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);
 console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);

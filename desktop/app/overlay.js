@@ -22,7 +22,7 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
-import { createMotion, createPacer, RATES } from './pacing.js';
+import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
@@ -58,7 +58,11 @@ const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch((
 // (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
 // refused, which is no error: `overlay_index` in overlay/mod.rs.)
 const gone = `${config.label} is not an overlay`;
-const report = error => { if (error !== gone) { if (debug) debug({ kind: 'error', source: 'overlay' }); else console.error(error); } };
+const report = (error, message) => {
+  if (error === gone) return;
+  if (debug) debug({ kind: 'error', source: 'overlay', ...(message && { message }) });
+  else console.error(error);
+};
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 // For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
@@ -107,14 +111,14 @@ const world = {
 const ahead = createAhead(dpr);
 let stands = null;   // the timer for when a window that moved stands still
 function setWorld(next) {
-  const { world: there, again } = ahead(next, performance.now());
+  const { world: there, again } = ahead(next, performance.now(), runtime?.inspect.cast);
   current = fit(there);
   for (const changed of watchers) changed();
   clearTimeout(stands);
   stands = again === null ? null : setTimeout(() => {
-    const was = hidesSome();
+    const was = hidesSome(), previous = current;
     setWorld(next);
-    if (carried() || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
+    if (carried(previous) || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
   }, again + 1);
 }
 
@@ -176,7 +180,7 @@ const motion = createMotion({
 });
 const level = timing ? timing.timed('pacing', motion) : motion;
 const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: motion.ceiling,
-  mode: config.power, cap: config.debug.fps || Infinity, onError: report });
+  mode: config.power, cap: config.debug.fps || Infinity, onError: error => report(error, 'pacing-failed') });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
 // ... and the next frame comes at once for a canvas with other pixels (sharpen, above).
@@ -189,7 +193,7 @@ let givesWay = false;
 const hidesSome = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0 || !!runtime?.inspect.behind();
 // Whether a window somebody stands on has moved since the last frame: the next one comes at once then, and at the fast rate, for in one that
 // comes late they are beside their place on it.
-const carried = () => !!runtime?.inspect.cast.some(me => { const win = me.win && current.occluders.find(o => o.id === me.win.id); return win && (win.l !== me.win.l || win.t !== me.win.t); });
+const carried = previous => !!runtime?.inspect.cast.some(me => supportChanged(me, previous, current));
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
@@ -233,7 +237,7 @@ const made = bindMade(runtime, {
 });
 const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
 await made.ready;
-for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
+for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
 function reportMade(files) {
   if (!config.reportMade || !files.length) return;
   invoke('made_ready', { page: config.page, files: files.map(({ id, rev }) => ({ id, rev, ready: runtime.isReady(id) })) }).catch(report);
@@ -460,7 +464,7 @@ async function hostEvent(event) {
       await runtime.ready(about);
     } catch (e) {
       if (event.type === 'showMe') shown(event);
-      throw e;
+      return report(e, 'load-failed');
     }
   }
   switch (event.type) {
@@ -480,6 +484,7 @@ async function hostEvent(event) {
       }
       break;
     case 'world': {
+      const previous = current;
       const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
       timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
       // Only after applying it. Repeat the receipt on a heartbeat if that call went missing.
@@ -489,11 +494,12 @@ async function hostEvent(event) {
       }
       // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
       if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
-      // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
-      if (windows() === before) break;
+      // Typing changes lines on every key. Only an occupied line needs a quick frame.
+      const moved = carried(previous);
+      if (!moved && windows() === before) break;
       // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
       // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
-      if (carried() || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
+      if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
     }
     case 'idle':

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED } from '../app/pacing.js';
+import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED, supportChanged } from '../app/pacing.js';
 import { createClock } from '../../runtime/clock.js';
 
 // Timers at their time, display frames at every vsync while one is asked for.
@@ -99,6 +99,21 @@ test('waking decides again at once; a grab gets the fast rate for a while', () =
   assert.ok(d.rate(4000, 5000) <= RATES.mains.calm + 1, `calm again after the boost: ${d.rate(4000, 5000)}`);
 });
 
+test('a close or reflow wakes a still overlay immediately, another line does not', () => {
+  const win = { id: 'win', l: 100, t: 100 }, seat = { id: 'seat', x1: 200, x2: 400, y: 300 };
+  const me = { win, anchor: { ledge: seat } }, before = { occluders: [win], surfaces: [seat] };
+  assert.ok(!supportChanged(me, before, { ...before, surfaces: [{ ...seat }, { ...seat, id: 'other' }] }));
+  for (const world of [{ occluders: [], surfaces: [] }, { ...before, surfaces: [{ ...seat, y: 320 }] }]) {
+    const env = pretend(), d = drawing(env, { level: () => 'still' });
+    env.run(1010);
+    const n = d.drawn.length;
+    assert.ok(supportChanged(me, before, world));
+    d.pacer.boost(150, 'fast');
+    env.run(1050);
+    assert.ok(d.drawn.length > n);
+  }
+});
+
 test('battery, saver and the debug cap lower the rates', () => {
   for (const [mode, rates] of Object.entries(RATES)) {
     const env = pretend(60);
@@ -187,6 +202,25 @@ test('one change is a glance, one after another is an animation: active from the
   assert.equal(w.at(1100 + SETTLE_MS), 'still');
   me.pose.armR = 0.3;
   assert.equal(w.at(1100 + ALONE_MS), 'drift', 'and the next one is alone again');
+});
+
+test('a picture set after drawing is due immediately and its end keeps its own time between beats', () => {
+  const me = companion(), w = watching([me], [], () => null, 500);
+  w.at(0); w.at(1000);
+  me.nextPicture = 1250;
+  w.at(1500);
+  assert.equal(w.level.due(), 1500);
+  me.nextPicture += 1e-10;
+  w.at(1520);
+  assert.ok(w.level.due() > 1750 && w.level.due() < 1752);
+  me.nextPicture = 1500;
+  w.at(1760);
+  assert.equal(w.level.due(), 1760);
+  me.nextPicture = Infinity;
+  w.at(2010);
+  assert.equal(w.level.due(), 2010);
+  w.at(2030);
+  assert.equal(w.level.due(), Infinity);
 });
 
 test('a blink is two frames: its eyes close with a beat, and open again when it ends', () => {

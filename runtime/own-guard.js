@@ -28,8 +28,12 @@ import { stoppable } from '../engine/pointer.js';
 import { walkOn } from '../engine/travel.js';
 
 const player = playsFor({ plays: [null] });                    // (what the engine gets for any design that has some)
-let fault = () => false;
-export const guardPlays = ask => { fault = ask; };
+const unguarded = () => false;
+let fault = unguarded;
+export function guardPlays(ask) {
+  fault = ask;
+  return () => { if (fault === ask) fault = unguarded; };
+}
 
 const isIn = (me, play) => !!me.design.plays?.includes(play);
 // A run token that ends as soon as the animation is out of the design.

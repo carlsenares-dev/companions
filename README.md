@@ -8,7 +8,7 @@ A companion should feel alive without ever being in the way.
 
 ## Install
 
-**On Windows 10 or 11:** download `Companions_<version>_x64-setup.exe` from the [latest release](https://github.com/carlsenares-dev/companions/releases/latest) and run it. It installs for you alone, without asking for an administrator, and the companions appear when it finishes. The tray icon by the clock (it may hide under the ^) opens the settings. Updates install themselves while you're away from the computer.
+**On 64-bit Windows 10 version 1709 (build 16299) or later, including Windows 11:** download `Companions_<version>_x64-setup.exe` from the [latest release](https://github.com/carlsenares-dev/companions/releases/latest) and run it. It installs for you alone, without asking for an administrator, and the companions appear when it finishes. The tray icon by the clock (it may hide under the ^) opens the settings. Updates install themselves while you're away from the computer.
 
 Windows SmartScreen may warn about the installer while it isn't code-signed yet: choose **More info**, then **Run anyway**.
 

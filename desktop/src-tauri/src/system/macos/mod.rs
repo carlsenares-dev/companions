@@ -180,8 +180,13 @@ fn build(
         w.z = count - i as u32;
     }
     let mut fullscreen = Vec::new();
+    let mut fullscreen_owners = Vec::new();
     for m in &mut monitors {
-        if full_screen(m, &windows, listed, held) || game_over_screen(m, listed, front_pid) {
+        let owner = full_screen(m, &windows, listed, held);
+        if let Some(id) = owner {
+            fullscreen_owners.push((m.id.clone(), id));
+        }
+        if owner.is_some() || game_over_screen(m, listed, front_pid) {
             fullscreen.push(m.id.clone());
             // A Dock that stays up isn't there over a full-screen app, whatever the visible frame
             // says: the floor is the screen's bottom edge, all along it.
@@ -195,7 +200,7 @@ fn build(
     let active = front_pid.map(|pid| active_of(pid, listed));
     // Spots inside apps: the watcher adds them (`apps::Apps::place`).
     let desktops = desktops(listed, &monitors);
-    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, widgets, desktops, ..Snapshot::default() }
+    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, fullscreen_owners, widgets, desktops, ..Snapshot::default() }
 }
 
 /// The monitors whose desktop is on screen (not one that shows a full-screen app's Space), and whether Stage Manager
@@ -315,20 +320,20 @@ fn game_over_screen(m: &Monitor, listed: &[Listed], front_pid: Option<u32>) -> b
 /// screen has a Space of its own, so only that app's windows are on that monitor then; a video,
 /// a game or a slide show in a borderless window covers the whole monitor anyway. A zoomed window with the
 /// Dock and the menu bar both set to hide covers the whole monitor and counts.
-fn full_screen(m: &Monitor, windows: &[AppWindow], listed: &[Listed], held: &mut Held) -> bool {
+fn full_screen(m: &Monitor, windows: &[AppWindow], listed: &[Listed], held: &mut Held) -> Option<u64> {
     let screen = area(&m.bounds);
     for w in windows {
         let Some(seen) = w.bounds.intersect(&m.bounds) else { continue };
         match covers(w, m) {
-            Cover::Whole => return true,
-            Cover::BelowMenuBar if held.has_space_of_its_own(w, m, listed) => return true,
+            Cover::Whole => return Some(w.id),
+            Cover::BelowMenuBar if held.has_space_of_its_own(w, m, listed) => return Some(w.id),
             Cover::BelowMenuBar | Cover::No => {}
         }
         if area(&seen) * 2 >= screen {
-            return false;
+            return None;
         }
     }
-    false
+    None
 }
 
 enum Cover {

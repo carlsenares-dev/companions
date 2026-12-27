@@ -52,7 +52,7 @@ const commands = {
   installed_apps: () => app.apps,
   installed_app_icon: ({ id, size }) => { if (!hasIcon(id)) throw { code: 'gone', message: ASKED }; return iconOf(id, size); },
   show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),
-  debug_log: ({ entry }) => { if (entry.kind === 'error' && !entry.message.includes(ASKED)) app.errors.push(entry.message); },
+  debug_log: ({ entry }) => { if (entry.kind === 'error') app.errors.push(entry.message ?? entry.source); },
 };
 window.__TAURI__ = { core: { Channel: class {}, async invoke(command, args = {}) {
   await app.wait[command];

@@ -45,8 +45,25 @@ const SUBCLASS_ID: usize = 0xC0_4E;
 pub struct Native {
     hwnd: isize,
     input: Arc<Input>,
-    window: WebviewWindow,
+    on_main: OnMain,
     shown: Arc<AtomicBool>,
+}
+
+/// Runs a job on the window's thread, unless the window is gone by then: its monitor can be, and an old HWND may even
+/// belong to someone else. (Not the window itself: whoever drops one needs all of Tauri, down to the message boxes of the
+/// newer comctl32.dll, which only the app's manifest brings. The tests' program has none, and Windows wouldn't start it.)
+type OnMain = Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>;
+
+fn on_main(window: &WebviewWindow) -> OnMain {
+    let window = window.clone();
+    Arc::new(move |job| {
+        let of = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            if of.app_handle().get_webview_window(of.label()).is_some() {
+                job();
+            }
+        });
+    })
 }
 
 impl Native {
@@ -139,7 +156,7 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     let hwnd = HWND(window.hwnd()?.0);
     let native = Native {
         hwnd: hwnd.0 as isize,
-        window: window.clone(),
+        on_main: on_main(window),
         input: Input::new(hwnd.0 as isize),
         shown: Arc::new(AtomicBool::new(true)),
     };
@@ -324,11 +341,7 @@ pub fn want_shown(native: &Native, shown: bool) -> bool {
 /// it goes back on top (a full-screen app may have been made topmost meanwhile).
 pub fn show(native: &Native) {
     let n = native.clone();
-    let _ = native.window.run_on_main_thread(visibility(native.shown.clone(), move |shown| {
-        // A monitor can be gone already. An old HWND may even belong to someone else by now.
-        if n.window.app_handle().get_webview_window(n.window.label()).is_none() {
-            return;
-        }
+    (native.on_main)(Box::new(visibility(native.shown.clone(), move |shown| {
         // SAFETY: our live overlay on the window thread. Apply synchronously in this turn.
         unsafe {
             let _ = ShowWindow(n.hwnd(), if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });
@@ -336,7 +349,7 @@ pub fn show(native: &Native) {
         if shown {
             raise(&n);
         }
-    }));
+    })));
 }
 
 /// Read the decision on the window thread, even if an older request is queued last.
