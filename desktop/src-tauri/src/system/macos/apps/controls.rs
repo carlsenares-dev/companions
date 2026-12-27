@@ -241,6 +241,13 @@ pub(super) fn view(els: &[El], inside: Option<usize>, window: &Rect) -> Option<R
     Some(shown)
 }
 
+/// The elements that lead to element `i`: the window first, each of them held by the one before, `i` itself last.
+pub(super) fn way_to(els: &[El], i: usize) -> Vec<Element> {
+    let mut way: Vec<Element> = std::iter::successors(Some(i), |&k| els[k].parent).filter_map(|k| els[k].element.clone()).collect();
+    way.reverse();
+    way
+}
+
 /// Whether one of the elements that hold element `i` is like that.
 fn within(els: &[El], i: usize, like: impl Fn(&El) -> bool) -> bool {
     let mut at = els[i].parent;

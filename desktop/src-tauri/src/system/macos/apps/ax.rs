@@ -181,16 +181,25 @@ impl Application {
         attr(&self.0, Name::Role).map(|_| ())
     }
 
-    /// Has `observer` hear one of its notifications.
+    /// Has `observer` hear one of the notifications of the app and of all that is in it.
     pub fn notify(&self, observer: &AXObserver, name: &CFString, refcon: usize) -> AXError {
-        // SAFETY: a live observer and element; the refcon is a number for the callback (never dereferenced).
-        unsafe { observer.add_notification(&self.0, name, refcon as *mut c_void) }
+        notify(&self.0, observer, name, refcon)
     }
 
     pub fn stop_notifying(&self, observer: &AXObserver, name: &CFString) {
-        // SAFETY: as above.
-        let _ = unsafe { observer.remove_notification(&self.0, name) };
+        stop_notifying(&self.0, observer, name);
     }
+}
+
+/// Has `observer` hear one of the notifications of this very element.
+pub(super) fn notify(el: &AXUIElement, observer: &AXObserver, name: &CFString, refcon: usize) -> AXError {
+    // SAFETY: a live observer and element; the refcon is a number for the callback (never dereferenced).
+    counted(|| unsafe { observer.add_notification(el, name, refcon as *mut c_void) })
+}
+
+pub(super) fn stop_notifying(el: &AXUIElement, observer: &AXObserver, name: &CFString) {
+    // SAFETY: as above.
+    let _ = counted(|| unsafe { observer.remove_notification(el, name) });
 }
 
 /// An element that stands for any other in a test (nobody asks it anything, or no process answers).
@@ -206,6 +215,11 @@ pub(super) fn set_default_timeout() {
     unsafe {
         AXUIElement::new_system_wide().set_messaging_timeout(TIMEOUT_SECONDS);
     }
+}
+
+/// What an element holds, one call.
+pub(super) fn held(el: &Element) -> Result<Vec<Element>, AXError> {
+    attr(el, Name::Children).map(|v| elements(Some(&v)))
 }
 
 /// One attribute's value.

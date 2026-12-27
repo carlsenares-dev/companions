@@ -1,8 +1,8 @@
-//! What becomes of the places in a page when another tab comes in front, and what the browser says meanwhile. It starts browsers,
-//! clicks and presses keys, so it runs on a Mac of GitHub's only (`rust: live_another_tab_in_front` on macOS in
-//! `.github/workflows/soak.yml`).
+//! What becomes of the places in a page when another tab comes in front, or while its app is left alone. The live part also shows
+//! what the browser says meanwhile. It starts browsers, clicks and presses keys, so it runs on a Mac of GitHub's only
+//! (`rust: live_another_tab_in_front` on macOS in `.github/workflows/soak.yml`).
 //!
-//! Printed for each browser, on the mains and on battery: the places told before the switch and every tenth of a second after it,
+//! It prints for each browser, on the mains and on battery: the places told before the switch and every tenth of a second after it,
 //! what the page behind answers all that time (a frame, an error, nothing), from when on the window shows another page, and what the
 //! browser notifies of. Then the calls of the finder in 10 s with a page that is still, ten switches in ten seconds, and a title
 //! that changes every second.
@@ -18,10 +18,72 @@ use objc2_core_foundation::{kCFRunLoopDefaultMode, CFRetained, CFRunLoop, CFStri
 use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation};
 
 use super::ax::Name;
-use super::controls::{Depth, Turn, Walk};
+use super::controls::{Depth, El, Read, Turn, Walk};
 use super::full_screen::{begin, element, first_window, of, press, seen_now, through_browsers, Browser};
-use super::{ax, page, run_loop_for, take_stats, AppParts, Application, Apps, AppsControl, Element, On, Rect, Spot};
+use super::observe::Heard;
+use super::tests::{in_page, with_page};
+use super::{ax, page, run_loop_for, take_stats, AppParts, AppWindow, Application, Apps, AppsControl, Cadence, Element, Looker, On, Rect, Snapshot, Spot, Web};
 use crate::system::spots::AppsPace;
+
+/// A finder whose last look found a page in the window in front; the window, what holds the page, the page, and another tab's page.
+/// (No process has any of them.)
+fn known() -> (Looker, AppWindow, Snapshot, [Element; 4]) {
+    let (mut looker, window, snap) = with_page(Web::Chromium { browser: true });
+    let elements = [1, 2, 3, 4].map(|k| ax::some_element(i32::MAX as u32 - k));
+    let [top, holder, page, _] = elements.clone().map(Some);
+    let el = |role: &str, element: Option<Element>, parent: Option<usize>| El { element, ..El::new(role, "", window.bounds, parent) };
+    let els = vec![
+        el("AXWindow", top, None),
+        el("AXGroup", holder, Some(0)),
+        El { read: Read::Not, id: 7, ..el("AXWebArea", page, Some(1)) },
+    ];
+    looker.seen.get_mut(&5).unwrap().walk = Some(Walk::over(els, window.bounds, Depth::All, None));
+    looker.look(&window, Depth::All);
+    looker.seen.get_mut(&5).unwrap().web = 1;
+    assert_eq!((in_page(&looker), looker.stats.looks), (1, 1));
+    (looker, window, snap, elements)
+}
+
+#[test]
+fn another_tab_in_front_takes_the_places_of_the_page_behind_which_is_asked_nothing_more() {
+    let (mut looker, window, _, [top, holder, page, other]) = known();
+    let mut calls = 0;
+    // The places in the page, and the calls so far, with this page in front.
+    let mut follow = |looker: &mut Looker, heard: &[(u32, Heard)], front: &Element| {
+        looker.follow_tab(Some(5), heard, |of| {
+            calls += 1;
+            // The page itself would say that everything in it is where it was.
+            assert!(*of == top || *of == holder, "a page is asked what it holds");
+            Ok(vec![if *of == top { holder.clone() } else { front.clone() }])
+        });
+        (in_page(looker), calls)
+    };
+    let title = [(11, Heard::Title)];
+    assert_eq!(follow(&mut looker, &[], &other), (1, 0), "nothing says that it may be another one");
+    assert_eq!(follow(&mut looker, &title, &page), (1, 2), "another title of the same page");
+    assert_eq!(follow(&mut looker, &title, &other), (0, 4));
+    // The page behind isn't read again, and the window is looked at a moment later.
+    let cadence = Cadence::at(AppsPace::Mains).unwrap();
+    looker.window(&window, true, Depth::All, false, &cadence);
+    assert_eq!((in_page(&looker), looker.stats.pages, looker.stats.looks), (0, 0, 1));
+    looker.seen.get_mut(&5).unwrap().tab.looked(Instant::now() - Duration::from_secs(2));
+    looker.window(&window, true, Depth::All, false, &cadence);
+    assert_eq!((in_page(&looker), looker.stats.pages, looker.stats.looks), (0, 0, 2));
+}
+
+#[test]
+fn a_page_has_no_places_while_its_app_is_left_alone_and_a_title_from_then_counts_afterwards() {
+    let (mut looker, _, snap, [_, holder, _, other]) = known();
+    looker.seen.get_mut(&5).unwrap().page.as_mut().unwrap().strikes = 2;
+    looker.apps.get_mut(&11).unwrap().strike();
+    looker.pass(&snap, &[(11, Heard::Title)], &Cadence::at(AppsPace::Mains).unwrap());
+    // Nothing is asked meanwhile. How often the page itself didn't answer isn't forgotten.
+    let page = looker.seen[&5].page.as_ref().map(|p| (p.strikes, p.read.is_some()));
+    assert_eq!((in_page(&looker), page, looker.stats.pages), (0, Some((2, false)), 0));
+    looker.apps.get_mut(&11).unwrap().rest_until = None;
+    looker.follow_tab(Some(5), &[], |of| Ok(vec![if *of == holder { other.clone() } else { holder.clone() }]));
+    assert!(looker.seen[&5].page.is_none() && looker.seen[&5].tab.behind());
+}
 
 /// Fields and buttons with room above them, and at the left two links that open another tab in front.
 const LINES: &str = r#"<!doctype html><meta charset="utf-8"><title>Lines</title>

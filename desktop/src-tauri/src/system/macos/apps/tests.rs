@@ -231,7 +231,7 @@ fn a_page_that_jumped_is_read_as_soon_as_it_holds_still() {
 }
 
 /// A window of an app that isn't there (nothing answers), with what is known of its page, in a finder that looks into nothing else.
-fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
+pub(super) fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
     use controls::El;
     let bounds = Rect::new(100, 100, 1100, 800);
     let program = Program { bundle: "com.example.mail".into(), name: "Mail".into(), ..Program::default() };
@@ -252,7 +252,7 @@ fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
 }
 
 /// The places in its page.
-fn in_page(looker: &Looker) -> usize {
+pub(super) fn in_page(looker: &Looker) -> usize {
     looker.seen[&5].controls.iter().filter(|c| c.y == 400).count()
 }
 
@@ -292,7 +292,7 @@ fn a_page_switched_off_goes_also_while_its_app_is_left_alone() {
     looker.apps.get_mut(&11).unwrap().strike();
     let cadence = Cadence::at(AppsPace::Mains).unwrap();
     looker.pass(&snap, &[], &cadence);
-    assert_eq!(in_page(&looker), 1);
+    assert_eq!((in_page(&looker), looker.seen[&5].page.is_some()), (0, true));
     looker.follow(SpotRules::default().with_pages_off(["com.example.mail"]));
     looker.pass(&snap, &[], &cadence);
     assert_eq!((in_page(&looker), looker.seen[&5].page.is_none()), (0, true));

@@ -7,7 +7,8 @@
 //! as every call to it waits on the same thread); each wake-up spends a bounded time, the
 //! foreground window first, and a walk stops at 1,500 elements or 30 ms (it goes on with the next
 //! pass, up to 150 ms in all). The run loop delivers
-//! the notifications of the apps whose text is read (typing, the caret, scroll bars) and of the
+//! the notifications of the apps whose text is read (typing, the caret, scroll bars), of the window
+//! whose page is read (that it has another title) and of the
 //! Dock (items, showing and hiding), debounced to one pass every 50 ms at most. Nothing is read
 //! without the Accessibility permission (`trusted`, asked once a second: granted while the app
 //! runs, it starts; revoked, it stops and forgets), and nothing at all while the app says so
@@ -23,7 +24,8 @@
 //!   read again soon, and nobody comes down on a place in it before two reads have found it (`Refit`).
 //! - What a window shows of the web is read by `page.rs`, only while the window is in front and the
 //!   app's pages are on: at most once a second, not while the page moves (`spots::page_step`). The
-//!   places in it are gone when the window isn't in front any more.
+//!   places in it are gone when the window isn't in front any more, when it shows another tab (`tab.rs`),
+//!   and while its app is left alone.
 //! - `controls.rs`: the walk, and what its elements are for the shared rules; `text.rs`: lines of text; `icons.rs`: desktop icons;
 //!   `pictures.rs`, `address.rs`, `head.rs`: how wide and high the pictures on the desktop are, on a thread of their own;
 //!   `dock.rs`: the Dock's icons; `ax.rs`: the calls; `observe.rs`: notifications.
@@ -42,6 +44,7 @@ mod icons;
 mod observe;
 mod page;
 mod pictures;
+mod tab;
 mod text;
 
 use std::collections::{HashMap, HashSet};
@@ -67,6 +70,7 @@ use self::icons::InSight;
 use self::observe::{Heard, Observer};
 use self::page::{Area, Asking, Glance, Watched, Web};
 use self::pictures::Pictures;
+use self::tab::Tab;
 pub use self::pictures::try_one as try_one_picture;
 
 /// Points per pixel of a companion at the default size: a Mac's desktop units are points and
@@ -390,6 +394,8 @@ struct App {
     /// Heard while one of its windows has text that is read (`observed`: tried since).
     observer: Option<Observer>,
     observed: bool,
+    /// The window whose title is heard, while its page is read (None in it: it can't be heard).
+    titles: Option<(u64, Option<Observer>)>,
 }
 
 impl App {
@@ -411,7 +417,12 @@ impl App {
             strikes: 0,
             observer: None,
             observed: false,
+            titles: None,
         }
+    }
+
+    fn rests(&self, now: Instant) -> bool {
+        self.rest_until.is_some_and(|t| now < t)
     }
 
     /// The element of the window with this CGWindowID: from the last list, else from a new one
@@ -475,6 +486,8 @@ struct Seen {
     parts: Vec<Part>,
     area: Option<Area>,
     page: Option<Page>,
+    /// Whether that is still the page it shows.
+    tab: Tab,
     /// What its last walk cost.
     cost: Cost,
     looked: Option<Instant>,
@@ -505,6 +518,7 @@ impl Seen {
             parts: Vec::new(),
             area: None,
             page: None,
+            tab: Tab::default(),
             cost: Cost::default(),
             looked: None,
             looks: 0,
@@ -703,6 +717,16 @@ impl Page {
     fn strike(&mut self, now: Instant) {
         self.strikes = self.strikes.saturating_add(1);
         self.rest_until = Some(now + backoff(self.strikes));
+    }
+
+    /// Where its places are nobody knows for now: they go, and it is read again when its app is asked again. Whether there were any.
+    fn lose(&mut self) -> bool {
+        let any = !self.parts.is_empty();
+        self.parts.clear();
+        self.watched.clear();
+        self.read = None;
+        self.cover.scrolled();
+        any
     }
 
     /// What a glance at it said. Also after a single jump, which leaves its places at first, it is
@@ -932,7 +956,7 @@ impl Looker {
     /// Nobody watches: no notifications either until they do.
     fn quiet(&mut self) {
         for app in self.apps.values_mut() {
-            (app.observer, app.observed) = (None, false);
+            (app.observer, app.observed, app.titles) = (None, false, None);
         }
         if let Some(d) = &mut self.dock {
             d.unobserve();
@@ -981,6 +1005,7 @@ impl Looker {
                     }
                 }
             }
+            self.follow_tab(snapshot.foreground, heard, ax::held);
             let windows = self.background.select(snapshot, BACK_WINDOWS, |w| !off.contains(&w.pid),
                 |id| self.seen.get(&id).and_then(|s| s.looked), started, cadence.back_controls);
             for (w, area) in windows {
@@ -1005,16 +1030,66 @@ impl Looker {
     }
 
     /// Pages count only while their window is in front and their app's pages are on: all others go,
-    /// however far behind they are, also while their app is left alone.
+    /// however far behind they are. One whose app is left alone has no places as long: nobody sees it scroll or go.
     fn leave_pages(&mut self, front: Option<u64>) {
-        let measure = Measure { unit: 1.0, size: self.size };
+        let (measure, now) = (Measure { unit: 1.0, size: self.size }, Instant::now());
         for (id, seen) in self.seen.iter_mut().filter(|(_, s)| s.page.is_some()) {
             let Some(app) = self.apps.get(&seen.pid) else { continue };
             if Some(*id) != front || !app.pages_on(&self.rules) {
                 seen.page = None;
-                seen.places(measure, &app.program, find(self.parts, seen.depth), &[]);
+            } else if !app.rests(now) || !seen.page.as_mut().is_some_and(Page::lose) {
+                continue;
+            }
+            seen.places(measure, &app.program, find(self.parts, seen.depth), &[]);
+        }
+    }
+
+    /// Whether the window in front still shows its page (`Tab`). When it doesn't, the page's places go at once, and a moment later
+    /// the window is looked at for the page that is there now. `held`: what an element holds.
+    fn follow_tab(&mut self, front: Option<u64>, heard: &[(u32, Heard)], held: impl FnMut(&Element) -> Result<Vec<Element>, AXError>) {
+        let now = Instant::now();
+        if let Some(seen) = front.and_then(|id| self.seen.get_mut(&id)).filter(|s| heard.contains(&(s.pid, Heard::Title))) {
+            seen.tab.retitled(now);
+        }
+        if self.dock_first {
+            return;
+        }
+        self.hear_titles(front, now);
+        let Some(seen) = front.and_then(|id| self.seen.get_mut(&id)).filter(|s| s.area.is_some()) else { return };
+        let Some(app) = self.apps.get_mut(&seen.pid).filter(|a| !a.rests(now)) else { return };
+        match seen.tab.left(self.control.pace().factor(), now, held) {
+            Ok(false) => {}
+            Ok(true) => {
+                (seen.walk, seen.page) = (None, None);
+                seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find(self.parts, seen.depth), &[]);
+            }
+            Err(_) => {
+                self.stats.failures += 1;
+                app.strike();
             }
         }
+    }
+
+    /// Hears when the window in front has another title, while its page is read, and no other window. Nobody heard what came before,
+    /// so that counts as another title once.
+    fn hear_titles(&mut self, front: Option<u64>, now: Instant) {
+        let wanted = front.and_then(|id| {
+            let seen = self.seen.get(&id).filter(|s| s.area.is_some() && self.parts.edges)?;
+            self.apps.get(&seen.pid)?.pages_on(&self.rules).then_some((seen.pid, id))
+        });
+        for (pid, app) in &mut self.apps {
+            if app.titles.as_ref().is_some_and(|(id, _)| wanted != Some((*pid, *id))) {
+                app.titles = None;
+            }
+        }
+        let Some((pid, id)) = wanted else { return };
+        let (Some(app), Some(seen)) = (self.apps.get_mut(&pid), self.seen.get_mut(&id)) else { return };
+        if app.titles.is_some() || app.rests(now) {
+            return;
+        }
+        let Some(window) = app.windows.get(&(id as u32)) else { return };
+        app.titles = Some((id, Observer::of_window(pid, window)));
+        seen.tab.retitled(now);
     }
 
     /// Looks into one window when it is due: its controls now and then, its text more often.
@@ -1024,7 +1099,7 @@ impl Looker {
         let app = self.apps.entry(w.pid).or_insert_with(|| App::new(w.pid, program));
         // Of an app that isn't WebKit's only its own fields, as long as its pages aren't on.
         let depth = if app.web == Web::WebKit || app.pages_on(&self.rules) { depth } else { Depth::Fields };
-        if app.rest_until.is_some_and(|t| now < t) {
+        if app.rests(now) {
             return;
         }
         let seen = self.seen.entry(w.id).or_insert_with(|| Seen::new(w, depth));
@@ -1041,7 +1116,7 @@ impl Looker {
         }
         let settling = !self.background.rotating(w.id) && seen.settling(now);
         let deeper = depth == Depth::All && seen.depth == Depth::Fields;
-        let look = still && !self.dock_first && (seen.walk.is_some() || resized || deeper || settling || due(seen.looked, controls_every, now));
+        let look = still && !self.dock_first && (seen.walk.is_some() || resized || deeper || settling || seen.tab.look_due(now) || due(seen.looked, controls_every, now));
         let read = !resized
             && seen.docs.iter().any(|d| !d.full_rows)
             && (due(seen.read, text_every, now) || (changed && due(seen.read, cadence.nudge_text, now)));
@@ -1050,7 +1125,7 @@ impl Looker {
         } else if read {
             self.read(w, changed, false);
         }
-        if self.apps.get(&w.pid).and_then(|a| a.rest_until).is_some_and(|t| Instant::now() < t) {
+        if self.apps.get(&w.pid).is_some_and(|a| a.rests(Instant::now())) {
             return;
         }
         if front && still && !resized {
@@ -1095,7 +1170,7 @@ impl Looker {
         let now = Instant::now();
         let (Some(app), Some(seen)) = (self.apps.get_mut(&w.pid), self.seen.get_mut(&w.id)) else { return };
         let on = front && app.pages_on(&self.rules);
-        let area = seen.area.clone().filter(|_| on && self.parts.edges);
+        let area = seen.area.clone().filter(|_| on && self.parts.edges && !seen.tab.behind());
         let (measure, find) = (Measure { unit: 1.0, size: self.size }, find(self.parts, seen.depth));
         let Some(area) = area else {
             if seen.page.take().is_some() {
@@ -1223,6 +1298,9 @@ impl Looker {
             }
         }
         let begun = seen.walk.take().filter(|k| k.depth == depth || depth == Depth::Fields);
+        if begun.is_none() {
+            seen.tab.looking();
+        }
         let mut result = match begun {
             Some(walk) => Ok(Some(walk)),
             None => app.window(w.id as u32, &self.on_screen, t0).map(|e| e.map(|e| Walk::new(&e, w.bounds, w.own(), depth))),
@@ -1262,6 +1340,7 @@ impl Looker {
         // opening): only later ones count as slow.
         let first = seen.looked.is_none();
         (seen.looked, seen.depth) = (Some(Instant::now()), depth);
+        seen.tab.looked(Instant::now());
         if moves {
             seen.looks = 1;
             return;
@@ -1289,6 +1368,7 @@ impl Looker {
                 seen.docs.clear();
                 seen.parts.clear();
                 (seen.area, seen.page) = (None, None);
+                seen.tab.found(Vec::new());
                 nothing_new(seen);
                 return;
             }
@@ -1310,6 +1390,7 @@ impl Looker {
         if !seen.area.as_ref().zip(area.as_ref()).is_some_and(|(a, b)| same(a, b)) {
             seen.page = None;
         }
+        seen.tab.found(area.as_ref().map(|a| controls::way_to(&walk.els, a.index)).unwrap_or_default());
         seen.area = area;
         seen.places(Measure { unit: 1.0, size: self.size }, &app.program, find, &self.control.bodies());
         // Its page is laid out anew as well, so it is read as often.
@@ -1503,7 +1584,7 @@ impl Looker {
                 match h {
                     Heard::Items => dock.items_changed(),
                     Heard::Shown => poke = true,
-                    Heard::Changed => {}
+                    Heard::Changed | Heard::Title => {}
                 }
             }
         }
