@@ -545,7 +545,6 @@ export default function helpers({
           if (me.gen === before.gen && !me.held && !me.atHome) restore(me, before, cut);
           return recoverSpectator(me, before);
         }));
-        if (!cut && D.live() && h.move.knockout && U.struck.has(loser)) await dazed(D, f.g, () => true);
         if (D.live()) await spread(D, plan.order, plan.places, ledge, tokens);
       } finally { U.separating = false; if (!helping(D)) U.friend = null; }
     };
@@ -554,19 +553,13 @@ export default function helpers({
     h.work = attack.catch(() => {}); // The fighter's run reports any error. The friend's run only waits for cleanup.
     await both(attack, awe(D, f.g));
     if (!D.live()) return false;
-    const hit = D.ultra.struck.has(loser), god = loser.design.fight?.god || loser.design.fight?.godmode;
+    const hit = D.ultra.struck.has(loser);
+    const bows = !h.move.knockout && (loser.design.fight?.god || loser.design.fight?.godmode);
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
     const kneel = meetsOf(loser)?.clash;
     const react = async () => {
       if (!hit) return;
-      if (h.move.knockout && D.friendly) {
-        // The move already threw the loser down. Keep the ordinary knockout
-        // stars through the cheers without throwing it a second time.
-        const end = clockNow() + 780;
-        await dazed(D, f.g, () => clockNow() >= end);
-        if (prepared) { resetPose(loser); standHere(loser); }
-        else { f.down = true; D.met = false; }
-      } else if (god && !h.move.knockout) {
+      if (bows) {
         D.bowed = true;
         await (kneel ? clashMoves(kneel).kneels(D, f.g, true) : bow(f.g, winner));
       } else {
@@ -581,8 +574,7 @@ export default function helpers({
     D.ultra.separating = true;
     try { if (loser.alpha >= .5) await spread(D, plan.order, plan.places, ledge, tokens); }
     finally { D.ultra.separating = false; }
-    const ko = h.move.knockout ? hit : !god && loser.evil;
-    D.settled = { winner, loser, assisted: true, ...(ko && { ko: true }) };
+    D.settled = { winner, loser, assisted: true, ...(!bows && loser.evil && { ko: true }) };
     return true;
   }
 
