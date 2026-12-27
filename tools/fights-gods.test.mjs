@@ -217,6 +217,21 @@ test('only the thirteen built-in gods and Clawd have their respective fight flag
   assert.deepEqual(builtIn.filter(id => designs[id].fight?.godmode), ['clawd']);
 });
 
+test("every god with an ultra of its own, Artemis, too, has the gods' rule against anybody else, and not against each other", async () => {
+  const gods = ['ares', 'zeus', 'poseidon', 'artemis'];
+  for (const [id, other] of [...gods.map(id => [id, 'duck']), ['artemis', 'ares'], ['artemis', 'clawd']]) {
+    const world = await live([id, other], { seed: `rule:${id}:${other}`, options: { gatherings: 'never' } });
+    try {
+      world.place(id, 'floor', 600); world.place(other, 'floor', 890);
+      await world.play(200);
+      world.runtime.commands.startDuel(world.me(id), world.me(other));
+      await world.until(() => duelOn()?.endAt < Infinity);
+      const { favor, gods: equals } = duelOn();
+      assert.deepEqual([favor?.god?.design.id ?? null, !!equals], other === 'duck' ? [id, false] : [null, true], `${id} against ${other}`);
+    } finally { await world.close(); }
+  }
+});
+
 test('an ultra that finishes with a target still due strikes it on return', async () => {
   await inFight({ roll: 0.8 }, async ({ world, D, god, other, end }) => {
     omitImpact.add(god);
