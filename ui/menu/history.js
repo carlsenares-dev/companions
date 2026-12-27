@@ -53,18 +53,17 @@ export function createHistory({ changed = () => {} } = {}) {
     add,
     // Changes something that can be read and written: read() gives what this change sets, and nothing beside it; write(value) sets that.
     // canBe(value): whether it can still be set to that. pull: a key for what is changed in many small steps, a slider: until settle()
-    // they are one change.
+    // they are one change. Gives what does() gave.
     change(name, { read, write, canBe = () => true, pull = null }, does) {
-      const was = read();
-      does();
-      const now = read();
-      if (isSame(was, now)) return;
-      if (pull !== null && pulled === pull) { before.at(-1).now = now; return; }
+      const was = read(), done = does(), now = read();
+      if (isSame(was, now)) return done;
+      if (pull !== null && pulled === pull) { before.at(-1).now = now; return done; }
       const change = { name, was, now, back: () => write(change.was), again: () => write(change.now),
         // (A slider that was pulled and put back where it was is no change either.)
         untouched: isBack => !isSame(change.was, change.now) && isSame(read(), isBack ? change.was : change.now) && canBe(isBack ? change.now : change.was) };
       add(change);
       pulled = pull;
+      return done;
     },
     // The slider has been let go of: the next pull is another change.
     settle() { pulled = null; },
