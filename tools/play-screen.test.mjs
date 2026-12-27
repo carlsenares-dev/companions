@@ -68,7 +68,7 @@ test('with pictures already it says that they go, and there is a way back to the
 function row(t_, keys = [1, 2, 3], more = {}) {
   const page = openPage(), { asked, on: does } = asks('open', 'add', 'shift', 'remove', 'time'), it = createRow(page.body, { t, on: does });
   t_.after(() => it.destroy());
-  const show = (list, open = 0, { says = null, back = false } = {}) => it.show({ pictures: list.map(one => (typeof one === 'object' ? one : picture(one))), colors: COLORS, open, back }, { says });
+  const show = (list, open = 0, { room = null, says = null, back = false } = {}) => it.show({ pictures: list.map(one => (typeof one === 'object' ? one : picture(one))), colors: COLORS, open, back }, { room, says });
   show(keys, 0, more);
   return { ...page, it, asked, show, cards: () => page.all('.ed-picture').map(el => el.dataset.focus.split(':')[1]).join('') };
 }
@@ -88,11 +88,10 @@ test('a click opens a picture, and the line does what it says with the one that 
 
 test('how many more pictures fit is said when it’s few, and why there is no more', t_ => {
   const { show, find, asked } = row(t_), add = () => find(at('row:add'));
-  const list = Array.from({ length: 24 }, (_, i) => i + 1);
-  show(list.slice(0, 10)); assert.equal(add().textContent, 'Add a picture'); click(add());
-  show(list.slice(0, 22)); assert.equal(add().textContent, 'Add a picture (2 more fit)');
-  show(list); click(add());
-  assert.deepEqual([asked, add().getAttribute('aria-disabled'), add().getAttribute('title')], [[['add']], 'true', t('play.most', { n: 24 })]);
+  show([1, 2, 3], 0, { room: 9 }); assert.equal(add().textContent, 'Add a picture');
+  show([1, 2, 3], 0, { room: 2 }); assert.equal(add().textContent, 'Add a picture (2 more fit)');
+  show([1, 2, 3], 0, { room: 0 }); click(add());
+  assert.deepEqual([asked, add().getAttribute('aria-disabled'), add().getAttribute('title')], [[], 'true', t('play.full')]);
 });
 
 test('the keyboard stays in the row, also when the picture it was on is gone', t_ => {

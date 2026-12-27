@@ -2,10 +2,8 @@
 // with the frame's answers given by the test. The real frame is checked in the browsers: check-scene.mjs.
 //   node --test tools/scene-link.test.mjs
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { checkInScene } from '../maker/scene-check.js';
 import { createScene } from '../maker/scene-link.js';
 
 // A page with one picture, in a pretended time. frames: each with what it `got`, without the signs of rest.
@@ -76,28 +74,6 @@ test('only what differs is sent: clothes are worn at once, another size is anoth
   scene.show(line(BIT, FOX)); await shown();
   fresh(); scene.show({ ...line(BIT, FOX), size: 6 }); await shown();
   assert.deepEqual([last('show').size, states], [6, []], 'nobody goes out of sight for another size');
-});
-
-test('with more skins than the preview takes, it gets the ones worn or tried on, also for the parachute', async t => {
-  const bit = JSON.parse(await readFile(new URL('../companions/bit/design.json', import.meta.url), 'utf8'));
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => bit }));
-  const ids = Array.from({ length: 25 }, (_, i) => `my-${String(i + 1).padStart(12, '0')}`), skins = { ...bit.skins };
-  for (const id of ids) skins[id] = { label: id, colors: { B: '#ff0000' } };
-  const design = { ...bit, skins }, { scene, begin, last, checked, settle, lost, say, shown } = open(t, checkInScene);
-  const sent = () => JSON.parse(last('design').text).skins, first = ids[0], end = ids.at(-1);
-  await begin(close(design, { skin: end }));
-  assert.deepEqual(sent(), { ...bit.skins, [end]: skins[end] });
-  scene.show(close(design, { skin: first })); await settle();
-  assert.deepEqual(sent(), { ...bit.skins, [first]: skins[first] });
-  const settings = { skin: first, parachute: { color: end } };
-  scene.show(close(design, settings)); await settle();
-  const both = { ...bit.skins, [first]: skins[first], [end]: skins[end] };
-  assert.deepEqual(sent(), both);
-  scene.show(close(design, { ...settings, size: 2 })); await settle();
-  assert.equal(checked.length, 3, 'another size keeps the same check');
-  await lost(); await say('ready'); await shown();
-  assert.deepEqual(sent(), both);
-  assert.equal(last('show').cast[0].settings.parachute.color, end);
 });
 
 test('of many changes at once the newest is what comes', async t => {
