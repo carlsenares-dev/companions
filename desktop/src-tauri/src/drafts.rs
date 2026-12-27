@@ -228,8 +228,8 @@ fn save(drafts: &Drafts, panel: &Panel, id: &str, text: &str, on: u64) -> Result
     drafts.0.save(id, &as_written(text), on, |change| announce(panel, change))
 }
 
-fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, _used: bool) -> Result<Gone, Refused> {
-    drafts.0.delete(id, on, |change| announce(panel, change))
+fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, used: bool) -> Result<Gone, Refused> {
+    drafts.0.delete(id, on, used, |change| announce(panel, change))
 }
 
 fn restore(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, which: Option<&str>) -> Result<Kept, Refused> {
@@ -249,8 +249,8 @@ pub async fn draft_save(window: WebviewWindow, id: String, text: String, on: u64
     on_disk(asked_by_settings(&window)?, move |drafts, panel| save(drafts, panel, &id, &text, on)).await
 }
 
-/// With `on`, only delete that revision. Even a draft the page says it used goes
-/// among the deleted. The companion can change independently of the draft.
+/// With `on`, only delete that revision. `used`: "Use it" has put it into its companion. That can have changed again since, so
+/// the last one used is kept too, but it is no deleted one: `draft_deleted` doesn't list it.
 #[tauri::command]
 pub async fn draft_delete(window: WebviewWindow, id: String, on: Option<u64>, used: Option<bool>) -> Result<Gone, Refused> {
     on_disk(asked_by_settings(&window)?, move |drafts, panel| delete(drafts, panel, &id, on, used == Some(true))).await

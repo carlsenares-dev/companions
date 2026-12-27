@@ -230,19 +230,6 @@ pub fn run() {
             let dir = config.unwrap_or_else(|| {
                 handle.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("companions"))
             });
-            match instance::Instance::start(&dir) {
-                Ok(Some(owner)) => app.manage(owner),
-                Ok(None) => std::process::exit(0),
-                Err(e) => {
-                    complain(std::io::stderr(), format_args!("cannot lock the settings folder: {e}"));
-                    std::process::exit(1);
-                }
-            };
-            // Before everything that can fail: a version that didn't start properly lately looks for an
-            // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
-            if updater::repair(handle, &updates, &dir) {
-                return Ok(());
-            }
             let overlays = handle.state::<Overlays>();
             let log = overlays.logger();
             let report: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |entry: Value| {
@@ -251,6 +238,13 @@ pub fn run() {
                 }
                 log(entry);
             });
+            let Some(only) = instance::Instance::start(&dir, &report) else { std::process::exit(0) };
+            app.manage(only);
+            // Before everything that can fail: a version that didn't start properly lately looks for an
+            // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
+            if updater::repair(handle, &updates, &dir) {
+                return Ok(());
+            }
             let opened = Settings::open_with_panel(&dir, settings::Timing::default(), Arc::clone(&report), handle.state::<panel::Panel>().inner().clone());
             // What a person made is known before who is on screen is restored.
             let made = Made::open(&dir, Arc::clone(&report));
@@ -342,8 +336,8 @@ pub(crate) fn save_all(app: &AppHandle) {
     });
 }
 
-/// `save_all`, with `write` for the last write of the settings.
-fn save_with(app: &AppHandle, write: fn(&Settings)) {
+/// `save_all`, with `write` for the last write of the settings. Whether everything was done in time.
+fn save_with(app: &AppHandle, write: fn(&Settings)) -> bool {
     let saving = app.clone();
     let save = move || {
         write_all(saving.try_state::<Settings>().as_deref(), saving.try_state::<Made>().as_deref(), write);
@@ -355,10 +349,16 @@ fn save_with(app: &AppHandle, write: fn(&Settings)) {
         saving.state::<SaveAs>().finish();
     };
     match within(app.state::<panel::Panel>().quit_by(), save.clone()) {
-        Ok(true) => {}
-        Ok(false) => app.state::<Overlays>().logger()(json!({ "kind": "quit", "problem": "the disk took too long: what was still being saved may be lost" })),
+        Ok(true) => true,
+        Ok(false) => {
+            app.state::<Overlays>().logger()(json!({ "kind": "quit", "problem": "the disk took too long: what was still being saved may be lost" }));
+            false
+        }
         // No thread to be had: then without the limit.
-        Err(_) => save(),
+        Err(_) => {
+            save();
+            true
+        }
     }
 }
 
@@ -390,7 +390,7 @@ const WATCHERS_STOP: Duration = Duration::from_millis(500);
 
 /// Saves what is left and stops the settings' writer, the watchers, the cursor tracker and the tick.
 fn shut_down(app: &AppHandle) {
-    save_with(app, Settings::close);
+    let saved = save_with(app, Settings::close);
     let overlays = app.state::<Overlays>();
     overlays.stop();
     // Dropping them waits for their threads, and one of those may be waiting for this one, the UI thread
@@ -401,6 +401,10 @@ fn shut_down(app: &AppHandle) {
     }
     overlays.logger()(json!({ "kind": "quit" }));
     overlays.finish_log();
+    // Last: after an update the new app is started as soon as this returns.
+    if let (true, Some(only)) = (saved, app.try_state::<instance::Instance>()) {
+        only.release();
+    }
 }
 
 #[cfg(test)]

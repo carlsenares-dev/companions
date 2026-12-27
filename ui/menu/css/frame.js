@@ -89,6 +89,11 @@ export default `
   & .list h2 { padding-top: var(--space-2); }
   & .body { padding-top: var(--space-3); }
 }
+/* (so low that the ways around alone fill it: then the whole side bar scrolls, not only those on the screen) */
+@container menu (height < 400px) {
+  & .list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
+  & .them { flex: none; overflow: visible; }
+}
 
 /* ---------- what the menu stands in ---------- */
 .companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }

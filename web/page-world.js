@@ -116,13 +116,14 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     for (const e of entries) if (dom.isConnected(e.target)) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
   }, { rootMargin: '60% 20%' });
   const html = () => dom.documentElement(doc);
-  // Hidden leaves the opener available. Only check its corners, without keeping
-  // mutation records, measuring text or following elements around the page.
+  // While nobody is seen (in Hidden, with nobody on the page, while somebody types on a phone) the opener is still there.
+  // Only check its corners, without keeping mutation records, measuring text or following elements around the page.
   const corners = overlay?.opener && new win.MutationObserver(moved);
   let cornerTimer;
   function moved() {
     if (!corners || cornerTimer || overlay.opener.disabled || doc.hidden || destroyed) return;
-    cornerTimer = win.setTimeout(layout, 200);
+    // (The field that somebody typed in can have gone, and not every browser says so.)
+    cornerTimer = win.setTimeout(() => { focus?.(); layout(); }, 200);
   }
   function stopCorners() {
     corners?.disconnect();
@@ -291,6 +292,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   // element's style: env() in a CSSOM property (pages with a strict CSP forbid style attributes). The
   // embed keeps its probe inside its own shadow root.
   function readSafe() {
+    overlay?.attach();                                       // (out of the page the probe has no style and no size)
     if (safe) return safe;
     if (!probe) {
       probe = doc.createElement('companions-probe');
@@ -649,9 +651,9 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     snapshot, asked, suspend,
     quiet: () => !stale && !dirty && now() - lastScroll > 150,
     moved,
-    layout(hidden) {
+    layout(paused) {
       stopCorners();
-      if (hidden && corners && !overlay.opener.disabled) corners.observe(root, watch);
+      if (paused && corners && !overlay.opener.disabled) corners.observe(root, watch);
       layout();
     },
     subscribe(changed) {

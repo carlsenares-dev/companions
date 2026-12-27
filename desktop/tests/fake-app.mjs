@@ -51,10 +51,10 @@ function keepDrafts(files) {
   let rev = 0;
   const now = id => ({ id, rev: revs.get(id) ?? 0, text: files.get(id) ?? null });
   const there = id => { if (!files.has(id)) throw refused('not-found', now(id)); };
-  // on null: whatever its number is.
-  function change(id, text, on, tell) {
+  // on null: whatever its number is. used: it's in its companion, so it isn't one of the deleted.
+  function change(id, text, on, tell, used = false) {
     if (on != null && now(id).rev !== on) throw refused('changed', now(id));
-    if (text === null) { deleted.set(id, files.get(id)); files.delete(id); } else files.set(id, text);
+    if (text === null) { if (!used) deleted.set(id, files.get(id)); files.delete(id); } else files.set(id, text);
     revs.set(id, ++rev);
     tell('settings', text === null ? { type: 'draftRemoved', id, rev } : { type: 'draftSaved', id, rev, text });
     return { id, rev };
@@ -77,10 +77,11 @@ function keepDrafts(files) {
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
-// saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
+// saves: false for a run that couldn't read the settings, and so saves none. newerSettings: because a newer app wrote them.
+// settingsKeptAside: the name a damaged file was kept under. hint: what somebody on the first monitor says
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
 // the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null, pixels = [1, 1], frozen = false }) {
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, pixels = [1, 1], frozen = false }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -196,7 +197,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     ask_desktop_pictures: ({ open }) => { app.picturesAsked = [...app.picturesAsked ?? [], open]; return app.config?.desktopPictures ?? null; },
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
-    draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },
+    draft_delete: ({ id, on, used }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell, used), text: null }; },
     draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
     draft_deleted: () => drafts.deleted(),
     made_deleted: () => deletedIn(deleted, kept.files, now),
@@ -292,7 +293,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'settings_attach') {
         self.ready = true;
         return { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
-          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
+          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, newerSettings, settingsKeptAside,
+          settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
           clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;

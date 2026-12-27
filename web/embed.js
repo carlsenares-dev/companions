@@ -220,8 +220,8 @@ function install() {
     const frames = guardFrames(frameClock(30, quiet), { missed: () => showRegions([]), over: leave });
 
     const dom = reading(document);                      // (a form's fields can hide the document's own properties)
-    const overlay = createOverlay({ nonce: options.nonce, mount: options.mount ?? dom.body(document), button: options.settingsButton !== false,
-      nameOf: id => all[id].design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener) });
+    const overlay = createOverlay({ nonce: options.nonce, mount: options.mount, body: () => dom.body(document), button: options.settingsButton !== false,
+      nameOf: id => all[id].design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener), warn });
     undo.push(() => overlay.destroy());
     overlay.canvas.addEventListener('contextlost', () => showRegions([]), { signal });
     // Whoever isn't on its way somewhere is asked about, whatever it does there (a nap; in a duel nobody is on its way).
@@ -282,7 +282,7 @@ function install() {
         else runtime.pause();
         overlay.setRegions([]);
       } else runtime.resume();
-      pageWorld.layout(holds.has('hidden'));
+      pageWorld.layout(holds.size > 0);
       const alive = motion === 'moving' && !typing;
       if (runtime.getOptions().alive !== alive) runtime.setOptions({ alive });
     }
@@ -401,7 +401,9 @@ function install() {
       runtime.on('drawn', now => { painted = now; }),
       runtime.on('hitRegions', list => { hits = list; }),
       runtime.on('frame', now => frames.drawn(() => {
-        if (painted !== now || !overlay.canvas.width || !overlay.canvas.height) throw new Error('No picture');
+        // (While the browser has lost its pictures nobody is there to be clicked at, and the frame isn't a bad one: it brings them back.)
+        const lost = overlay.canvas.getContext('2d').isContextLost?.();
+        if (!lost && (painted !== now || !overlay.canvas.width || !overlay.canvas.height)) throw new Error('No picture');
         showRegions(hits);
         for (const me of kept) if (!ours(me)) kept.delete(me);   // something else moved it: the hold is over
         still.frame(now);
@@ -443,16 +445,19 @@ function install() {
       overlay.opener?.addEventListener(type, reach, { signal, passive: true });
       document.addEventListener(type, e => { if (openerAt(e)) reach(); }, { signal, passive: true });
     }
-    // A later interaction takes precedence over a menu or its language that is still loading.
-    for (const type of ['pointerdown', 'keydown', 'focusin', 'click', 'input']) {
-      document.addEventListener(type, () => { sheetWanted = false; }, { capture: true, signal });
-    }
+    // What the visitor does next takes precedence over a menu or its language that is still loading: a press, Escape, typing, a
+    // field or a dialog of the page entered. What is left of the press that asked for it doesn't: its click, and the focus that a
+    // page's menu gives back to a button.
+    for (const type of ['pointerdown', 'input', 'keydown', 'focusin']) document.addEventListener(type, e => {
+      if (type === 'keydown' ? e.key === 'Escape' : type !== 'focusin' || e.composedPath().some(node => typesIn(node, dom) || node.localName === 'dialog')) sheetWanted = false;
+    }, { capture: true, signal });
     function openSheet(opener) {
       const request = sheetWanted = {};
       menuPart().then(({ createSheet }) => {
         if (gone || sheetWanted !== request) return;
         sheet ??= createSheet({ root: overlay.root, runtime, nonce: options.nonce, motion: () => motion, setMotion, showMe: play,
           onToggle: open => emit('settings', { open }) });
+        overlay.attach();                                // (the page may have swapped its body, with nobody watching)
         sheet.open(opener);
       }).catch(e => { sheetWanted = false; console.error('Companions: the settings could not be opened.', e); });
     }
@@ -657,7 +662,7 @@ function install() {
 const existing = globalThis[slot];
 if (existing) {
   if (!existing.warned) { existing.warned = true; console.warn('Companions: this page loads the companions script more than once; only the first copy runs.'); }
-} else if ('Companions' in globalThis) {
+} else if (Object.hasOwn(globalThis, 'Companions')) {   // (not an element with that id or name)
   globalThis[slot] = { warned: true };
   warn('window.Companions is already in use; the embed did not start.');
 } else {

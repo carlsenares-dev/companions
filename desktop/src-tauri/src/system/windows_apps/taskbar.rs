@@ -10,7 +10,7 @@ pub(super) unsafe fn search_box(uia: &Uia, programs: &mut Programs, taskbar: u64
     let h = hwnd(taskbar);
     let root = uia.automation.ElementFromHandleBuildCache(h, &uia.tree).ok()?;
     let mut els = Vec::new();
-    collect(&root, None, &mut els);
+    collect(&root, &mut els);
     let explorer = programs.of_pid(pid_of(h));
     bar_spot(&els, taskbar, bounds, s, (&explorer.exe, &explorer.name))
 }

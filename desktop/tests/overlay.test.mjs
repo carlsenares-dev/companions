@@ -452,6 +452,33 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.clean();
   });
 
+  await t.test('a world that fails while the page applies it is reported and still gets its receipt, and the next world and the end of a pause work', async () => {
+    const p = await overlay(['bit']);
+    const receipt = serial => `bridge.calls.some(c => c.command === 'page_alive' && c.args.page === 3 && c.args.world === ${serial})`;
+    const errors = `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').map(c => c.args.entry)`;
+    const broken = serial => p.evaluate(`bridge.send({ type: 'world', serial: ${serial}, world: { get viewport() { throw new Error('a broken world'); }, surfaces: [], occluders: [] } })`);
+    await broken(20);
+    await p.until(receipt(20));
+    assert.deepEqual(await p.evaluate(errors), [{ kind: 'error', source: 'overlay' }]);
+    assert.equal(await p.evaluate(receipt(21)), false, 'none for one that never came');
+    await p.send({ type: 'world', serial: 21, world: { viewport: { width: 1200, height: 800, dpr: 1 }, floor: { x1: 0, x2: 1200, y: 760, z: 9, weight: 0.4 },
+      surfaces: [{ id: 'win:2a:top', ownerId: 'win:2a', kind: 'edge', x1: 304, x2: 896, y: 300, weight: 2 }], occluders: [{ id: 'win:2a', z: 1, l: 300, t: 300, r: 900, b: 600 }] } });
+    await p.until(receipt(21));
+    await p.send({ type: 'go', id: 'bit', to: 'win:2a' });
+    const went = `bridge.calls.find(c => c.command === 'debug_log' && c.args.entry.kind === 'go')?.args.entry`;
+    await p.until(`!!${went}`);
+    assert.equal((await p.evaluate(went)).on, 'win:2a:top');
+    await p.send({ type: 'pause' });
+    await broken(22);
+    await p.until(receipt(22));
+    const drawn = `bridge.calls.filter(c => c.command === 'set_hit_regions' && c.args.stretch === 1).length`;
+    await p.send({ type: 'resume', stretch: 1 });
+    await p.until(`${drawn} > 0`);
+    assert.equal((await p.evaluate(errors)).length, 2);
+    await p.evaluate(`bridge.calls = bridge.calls.filter(c => c.command !== 'debug_log' || c.args.entry.kind !== 'error')`);
+    await p.clean();
+  });
+
   await t.test('measured, every frame is told with what its parts took, and nothing as often as a frame comes', async () => {
     const lines = kind => `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === '${kind}').map(c => c.args.entry)`;
     const world = { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [] };

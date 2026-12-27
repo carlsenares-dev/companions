@@ -190,7 +190,8 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       roomFor(id, text);
       return keep(id, text);
     }),
-    // used: what is in it was kept elsewhere, so its text goes.
+    // used: what is in it was kept elsewhere, so its text goes. (The app keeps the last one of an id beside the deleted
+    // ones, and lists it as little: there's room for one text in an entry here.)
     remove: (id, on, used = false) => inTurn(() => {
       mayChange(id);
       buildsOnAny(id, on);

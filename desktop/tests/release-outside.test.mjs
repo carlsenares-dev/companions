@@ -100,7 +100,8 @@ function workspace(t, { version = currentVersion(), copy = false, key = minisign
   const cwd = copy ? join(root, 'desktop') : desktop;
   if (copy) {
     for (const name of ['scripts', 'package.json', 'package-lock.json',
-      'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
+      'src-tauri/tauri.conf.json', 'src-tauri/tauri.macos.conf.json', 'src-tauri/windows/hooks.nsh',
+      'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
       mkdirSync(dirname(join(cwd, name)), { recursive: true });
       cpSync(join(desktop, name), join(cwd, name), { recursive: true });
     }

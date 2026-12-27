@@ -170,7 +170,8 @@ const putOnScreen = (id, on) => closing.track(nameOf(id), (async () => {
 
 // ---------- what the window has to say ----------
 const notices = new Map();                 // what it's about -> { text(), stays: until it's over, not until it's closed }
-if (config.savesSettings === false) notices.set('saving', { text: () => t('notSaving') });
+if (config.savesSettings === false) notices.set('saving', { text: () => t(config.newerSettings ? 'newerSettings' : 'notSaving') });
+if (config.settingsKeptAside) notices.set('recovery', { text: () => t('settingsKeptAside', { name: config.settingsKeptAside }) });
 let write = config.settingsWrite ?? { rev: 0, failed: false };
 function written(status) {
   if (status.rev <= write.rev) return;

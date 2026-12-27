@@ -222,6 +222,20 @@ test('opening Settings shows a write failure that happened while it was closed',
   await clean(app);
 });
 
+test('settings from a newer app ask for an update', { timeout: 60000 }, async () => {
+  const app = await start({}, { saves: false, newerSettings: true });
+  assert.equal(await words(app.settings, '.notice p'), STRINGS.newerSettings);
+  await clean(app);
+});
+
+test('Settings names the damaged file kept at startup', { timeout: 60000 }, async () => {
+  const name = 'settings.corrupt-2.json', app = await start({}, { settingsKeptAside: name });
+  assert.equal(await words(app.settings, '.notice p'), STRINGS.settingsKeptAside.replace('{name}', name));
+  await click(app.settings, 'notice:0');
+  await app.settings.until(`!document.querySelector('.notice')`, 'the recovery notice to go');
+  await clean(app);
+});
+
 test('a run that saves no settings says so once, and everyone can be switched all the same', { timeout: 60000 }, async () => {
   const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit'] }, { saves: false }), { settings } = app;
   const notices = () => words(settings, '.notice p');

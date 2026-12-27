@@ -1,4 +1,5 @@
-// The exchange after the password prompt. The file manager and renames see only these folders.
+// The exchange after the password prompt. The file manager and renames see only these folders. What macOS's
+// own do with the same script is in src-tauri/src/macos/installing_outside.rs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

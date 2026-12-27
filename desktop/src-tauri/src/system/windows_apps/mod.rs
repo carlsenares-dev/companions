@@ -59,21 +59,41 @@ use ::windows::Win32::UI::Accessibility::{
 };
 
 use super::covered::Cover;
+use super::lines::{self, Lines};
 use super::long::Cut;
+use super::programs;
 use super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, page_step, scrolled, window_spots, Allowance, AppsControl, Cadence, Find,
-    Measure, PageStep, Part, Scroll, SpotRules, READS,
+    backoff, choose, join_page, page_step, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
-use self::uia::{app_pid, collect, hwnd, image_path, visible_lines, El, Program, Programs, Uia};
+use self::uia::{app_pid, collect, hwnd, image_path, read_lines, timed_out, El, Pattern, Program, Programs, Text, Uia};
 
 /// The file of the program a window belongs to (the app inside a frame host), for its icon.
 pub fn program_file(w: &AppWindow) -> Option<String> {
     // SAFETY: read-only queries on a window handle and a process id.
     let path = unsafe { image_path(app_pid(w)) };
     (!path.is_empty()).then_some(path)
+}
+
+/// The processes of this computer, as `programs.rs` asks about them.
+pub struct Processes;
+
+impl programs::Ask for Processes {
+    fn is_frame(&self, w: &AppWindow) -> bool {
+        uia::is_frame(w)
+    }
+
+    fn inside(&mut self, w: &AppWindow) -> Option<u32> {
+        // SAFETY: read-only queries on a window handle (they fail harmlessly if it's gone).
+        unsafe { uia::inside(w) }
+    }
+
+    fn program(&mut self, pid: u32) -> Option<programs::Program> {
+        // SAFETY: read-only queries on a process id and its file.
+        unsafe { uia::program_of(pid) }.map(|(app, name)| programs::Program { app, name })
+    }
 }
 
 /// The thread wakes at least this often to see what is due (less often while it may not look).
@@ -356,6 +376,8 @@ struct Seen {
     lines: Vec<Spot>,
     /// Documents whose visible lines are read again and again.
     docs: Vec<Doc>,
+    /// Which of them the next turn begins with (`lines::turn`).
+    first_doc: usize,
     looked: Option<Instant>,
     /// Looks so far: a new window is looked at again soon (it may still be building itself).
     looks: u32,
@@ -379,6 +401,32 @@ struct Seen {
     off: bool,
     /// Looks and reads since the last log line.
     calls: u32,
+}
+
+impl Seen {
+    /// A window nothing is known of yet.
+    fn new(at: Rect, app: Program) -> Seen {
+        Seen {
+            at,
+            app,
+            controls: Vec::new(),
+            lines: Vec::new(),
+            docs: Vec::new(),
+            first_doc: 0,
+            looked: None,
+            looks: 0,
+            read: None,
+            rest_until: None,
+            strikes: 0,
+            closed: false,
+            web: None,
+            browser: false,
+            own: Vec::new(),
+            page: None,
+            off: false,
+            calls: 0,
+        }
+    }
 }
 
 /// A window's web page while it is switched on and the window is in front.
@@ -460,14 +508,9 @@ fn park(seen: &mut Seen) {
 }
 
 struct Doc {
-    text: IUIAutomationTextPattern,
+    text: Box<dyn Text>,
     bounds: Rect,
-    /// Every line is as wide as the document (a terminal's rows): no line ends to sit at, so
-    /// it isn't read again until the window is looked at again.
-    full_rows: bool,
-    /// The previous lines (to tell a scroll from typing) and the ids' generation.
-    lines: Vec<Rect>,
-    generation: u32,
+    lines: Lines,
 }
 
 /// Numbers for the debug log.
@@ -685,14 +728,15 @@ impl Looker {
         let in_budget = || started.elapsed() < BUDGET;
         let rules = self.rules.clone();
 
-        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.apps {
+        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.inside() {
             self.out_of_reach = 0;
             // Windows of programs switched off are passed over by their process alone (no UI
-            // Automation), and leave their turn to the others.
+            // Automation), and leave their turn to the others. (A frame that nothing is in yet is
+            // barred: its program could be one of them.)
             let mut off: HashSet<u64> = HashSet::new();
             if rules.some_apps_off() {
                 for w in &snapshot.windows {
-                    if !rules.app_on(&self.programs.of_window(w).exe) {
+                    if snapshot.barred.contains(&w.id) || !rules.app_on(&self.programs.of_window(w).exe) {
                         off.insert(w.id);
                     }
                 }
@@ -757,25 +801,7 @@ impl Looker {
             self.out_of_reach += 1;
             return;
         }
-        let seen = self.seen.entry(w.id).or_insert_with(|| Seen {
-            at: w.bounds,
-            app: program.clone(),
-            controls: Vec::new(),
-            lines: Vec::new(),
-            docs: Vec::new(),
-            looked: None,
-            looks: 0,
-            read: None,
-            rest_until: None,
-            strikes: 0,
-            closed: false,
-            web: None,
-            browser: false,
-            own: Vec::new(),
-            page: None,
-            off: false,
-            calls: 0,
-        });
+        let seen = self.seen.entry(w.id).or_insert_with(|| Seen::new(w.bounds, program.clone()));
         seen.app = program;
         seen.off = false;
         // What its events said reaches its page even while it rests: while it scrolls (not after
@@ -800,8 +826,16 @@ impl Looker {
             let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
             let settling = !self.background.rotating(w.id) && seen.looks == 1 && due(seen.looked, SETTLE, now);
             let look = resized || settling || due(seen.looked, controls_every, now);
-            let read = seen.docs.iter().any(|d| !d.full_rows)
-                && (due(seen.read, text_every, now) || (nudge.changed && due(seen.read, cadence.nudge_text, now)));
+            let soon = due(seen.read, cadence.nudge_text, now);
+            let ask = due(seen.read, text_every, now) || (nudge.changed && soon);
+            for d in &mut seen.docs {
+                d.lines.again |= nudge.changed;
+                if ask {
+                    d.lines.ask();
+                }
+            }
+            // (What the last turn had no time for goes on as soon as after a change.)
+            let read = soon && seen.docs.iter().any(|d| d.lines.due);
             if look {
                 self.look(w);
             } else if read {
@@ -971,7 +1005,7 @@ impl Looker {
         } else {
             self.uia.automation.ElementFromHandleBuildCache(hwnd(w.id), &self.uia.tree).map(|root| {
                 let mut els = Vec::new();
-                collect(&root, None, &mut els);
+                collect(&root, &mut els);
                 Some(els)
             })
         };
@@ -1038,9 +1072,8 @@ impl Looker {
                     continue;
                 }
                 let Ok(text) = e.element.GetCachedPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) else { continue };
-                let old = seen.docs.iter().find(|d| d.bounds == e.rect);
-                let (lines, generation, full) = old.map_or((Vec::new(), 0, false), |d| (d.lines.clone(), d.generation, d.full_rows));
-                docs.push(Doc { text, bounds: e.rect, full_rows: full, lines, generation });
+                let old = seen.docs.iter().position(|d| d.bounds == e.rect).map(|k| seen.docs.swap_remove(k).lines);
+                docs.push(Doc { text: Box::new(Pattern::new(text)), bounds: e.rect, lines: old.unwrap_or_default() });
             }
         }
         seen.docs = docs;
@@ -1048,13 +1081,14 @@ impl Looker {
             seen.lines.clear();
         } else {
             for d in seen.docs.iter_mut() {
-                d.full_rows = false; // looked at again: read once more
+                d.lines.full_rows = false; // looked at again: read once more
+                d.lines.ask();
             }
             self.read(w, first);
         }
     }
 
-    /// The documents' visible lines: one call for the visible ranges, one per range.
+    /// One turn for the documents that are due: one call for the visible ranges, one per range, as many as there is time for.
     unsafe fn read(&mut self, w: &AppWindow, first: bool) {
         let t0 = Instant::now();
         let s = unit_of(&w.bounds);
@@ -1066,40 +1100,26 @@ impl Looker {
             seen.own = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
             for d in seen.docs.iter_mut() {
                 d.bounds = shift(&d.bounds, dx, dy);
-                d.lines = d.lines.iter().map(|r| shift(r, dx, dy)).collect();
+                d.lines.shift(dx, dy);
             }
             seen.at = w.bounds;
         }
-        let mut spots = Vec::new();
-        let mut failed = false;
-        for (k, doc) in seen.docs.iter_mut().enumerate() {
-            if doc.full_rows {
-                continue;
-            }
-            let deadline = t0 + BUDGET;
-            let Some(rects) = (Instant::now() < deadline).then(|| visible_lines(&doc.text, deadline)).flatten() else {
-                failed = true;
-                break;
-            };
-            let lines = merge_lines(&rects, &doc.bounds);
-            if scrolled(&doc.lines, &lines) {
-                doc.generation = doc.generation.wrapping_add(1);
-            }
-            doc.lines = lines;
-            doc.full_rows = full_rows(&doc.lines, &doc.bounds);
-            if !doc.full_rows {
-                spots.extend(line_seats(&doc.lines, &doc.bounds, s, k, doc.generation, (&seen.app.exe, &seen.app.name)));
-            }
-        }
+        let (deadline, program) = (t0 + BUDGET, (seen.app.exe.as_str(), seen.app.name.as_str()));
+        let failed = lines::turn(&mut seen.docs, &mut seen.first_doc, deadline, |d| &mut d.lines, timed_out, |k, d| {
+            read_lines(&mut *d.text, &mut d.lines, deadline)?;
+            d.lines.tell(&d.bounds, s, k, program);
+            Ok(())
+        });
         seen.read = Some(Instant::now());
-        seen.lines = spots;
+        seen.lines = seen.docs.iter().flat_map(|d| d.lines.seats.iter().cloned()).collect();
         seen.calls = seen.calls.saturating_add(1);
         let took = t0.elapsed();
-        if (took > SLOW && !first) || failed {
+        // (A document that failed otherwise is read again when its turn comes: the next look finds what is there now.)
+        if (took > SLOW && !first) || failed.as_ref().is_some_and(timed_out) {
             strike(seen);
         }
         self.stats.reads += 1;
-        self.count(took, failed);
+        self.count(took, failed.is_some());
     }
 
     /// A window that shows web content: forgets what it had and never reads it again (but its
@@ -1300,6 +1320,217 @@ mod tests {
         assert_eq!((m.x1, m.x2, m.y, m.bar), (110, 150, 30, Some(Rect::new(100, 10, 160, 30))));
         assert!(mostly_inside(&Rect::new(10, 10, 90, 90), &Rect::new(0, 0, 100, 100)));
         assert!(!mostly_inside(&Rect::new(60, 60, 200, 200), &Rect::new(0, 0, 100, 100)));
+    }
+
+    // ---------- documents that aren't there: what a program answers is made up, all else is as in the app ----------
+
+    use ::windows::core::{Error, Result, HRESULT};
+    use ::windows::Win32::UI::Accessibility::UIA_E_TIMEOUT;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// A document with a range for each line, of which every second one is short, so there is a place at the end of each of the others.
+    #[derive(Clone, Copy)]
+    struct Made {
+        left: i32,
+        /// So many lines show, from this one on.
+        lines: usize,
+        top: usize,
+        /// How long it takes to tell of a line, the line it can't tell of, and whether it can't tell of any.
+        slow: Duration,
+        fails: Option<(usize, u32)>,
+        gone: bool,
+        /// How many lines it was asked for.
+        asked: usize,
+    }
+
+    const QUICK: Made = Made { left: 100, lines: 10, top: 0, slow: Duration::ZERO, fails: None, gone: false, asked: 0 };
+    const FAILS: u32 = 0x8000_4005; // (E_FAIL)
+
+    fn error(code: u32) -> Error {
+        Error::from_hresult(HRESULT(code as i32))
+    }
+
+    impl Text for Rc<RefCell<Made>> {
+        unsafe fn visible(&mut self) -> Result<usize> {
+            let made = self.borrow();
+            if made.gone { Err(error(FAILS)) } else { Ok(made.lines) }
+        }
+
+        unsafe fn rects(&mut self, k: usize, _: usize) -> Result<Vec<Rect>> {
+            let mut made = self.borrow_mut();
+            thread::sleep(made.slow);
+            made.asked += 1;
+            let line = made.top + k;
+            match made.fails {
+                Some((l, code)) if l == line => Err(error(code)),
+                _ => {
+                    let (top, width) = (300 + 20 * k as i32, if line % 2 == 0 { 200 } else { 50 });
+                    Ok(vec![Rect::new(made.left, top, made.left + width, top + 18)])
+                }
+            }
+        }
+    }
+
+    /// A window with these documents, looked at already.
+    fn window_with(docs: &[Made]) -> (Vec<Rc<RefCell<Made>>>, Looker, AppWindow) {
+        let uia = unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            Uia::new().expect("UI Automation")
+        };
+        let docs: Vec<_> = docs.iter().map(|d| Rc::new(RefCell::new(*d))).collect();
+        let bounds = Rect::new(50, 50, 1500, 1800);
+        let w = AppWindow { id: 1, pid: std::process::id(), owner: "app.exe".into(), class: "App".into(), bounds, z: 1, in_parts: None };
+        let mut seen = Seen::new(bounds, Program::default());
+        (seen.looked, seen.looks) = (Some(Instant::now()), 2);
+        seen.docs = docs.iter().map(|d| {
+            let left = d.borrow().left;
+            Doc { text: Box::new(Rc::clone(d)), bounds: Rect::new(left, 100, left + 380, 1700), lines: Lines::default() }
+        }).collect();
+        let mut looker = Looker::new(uia, AppParts::ALL, AppsControl::default());
+        looker.seen.insert(w.id, seen);
+        (docs, looker, w)
+    }
+
+    const SOON: Duration = Duration::from_millis(100);
+    /// When a window behind the one in front is read again anyway.
+    const LATER: Duration = Duration::from_secs(3);
+
+    /// The next pass, so long after the last. The places in each document then, and whether one of them is to be read on.
+    fn next(looker: &mut Looker, w: &AppWindow, after: Duration, changed: bool) -> (Vec<usize>, bool) {
+        let seen = looker.seen.get_mut(&w.id).unwrap();
+        seen.read = seen.read.map(|t| t - after);
+        unsafe { looker.window(w, false, Nudge { changed, scrolled: false }, Instant::now(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
+        let seen = &looker.seen[&w.id];
+        let places = (0..seen.docs.len()).map(|k| seen.lines.iter().filter(|s| s.id.starts_with(&format!("d{k}"))).count()).collect();
+        (places, seen.docs.iter().any(|d| d.lines.due))
+    }
+
+    /// How often in a row the window's program didn't answer in time.
+    fn strikes(looker: &Looker) -> u32 {
+        looker.seen[&1].strikes
+    }
+
+    #[test]
+    fn a_slow_document_is_read_whole_over_a_few_turns() {
+        let (docs, mut looker, w) = window_with(&[Made { lines: 60, slow: Duration::from_millis(2), ..QUICK }]);
+        let mut turns = vec![next(&mut looker, &w, SOON, false)];
+        while turns.last().unwrap().1 {
+            assert!(turns.len() < 60, "{turns:?}");
+            turns.push(next(&mut looker, &w, SOON, false));
+        }
+        assert!(turns.len() > 1, "sixty times two milliseconds in one turn");
+        assert!(turns[0].0[0] > 0 && turns.windows(2).all(|t| t[0].0 <= t[1].0), "{turns:?}");
+        assert_eq!((&turns.last().unwrap().0, strikes(&looker)), (&vec![30], 0));
+        // Each line once, and the first one again with every turn that goes on: whether it is where it was.
+        assert_eq!(docs[0].borrow().asked, 60 + turns.len() - 1);
+        // It is read once more, and the places stay meanwhile.
+        for _ in 0..12 {
+            assert_eq!(next(&mut looker, &w, SOON, true).0, [30]);
+        }
+        // It scrolls in the middle of a round: what was known of it is gone, and only what was read since counts.
+        while !looker.seen[&w.id].docs[0].lines.pending() {
+            next(&mut looker, &w, SOON, true);
+        }
+        docs[0].borrow_mut().top = 7;
+        let mut turn = next(&mut looker, &w, SOON, false);
+        assert!((1..30).contains(&turn.0[0]), "{turn:?}");
+        assert!(looker.seen[&w.id].lines.iter().all(|s| s.id.starts_with("d0g1")));
+        while turn.1 {
+            turn = next(&mut looker, &w, SOON, false);
+        }
+        assert_eq!((turn.0, strikes(&looker)), (vec![30], 0));
+    }
+
+    #[test]
+    fn a_range_a_program_cannot_tell_of_is_passed_over() {
+        // In the middle, and the first one.
+        for line in [4, 0] {
+            let (docs, mut looker, w) = window_with(&[Made { fails: Some((line, FAILS)), ..QUICK }]);
+            assert_eq!(next(&mut looker, &w, SOON, false), (vec![4], false));
+            assert_eq!((strikes(&looker), docs[0].borrow().asked), (0, 10));
+        }
+    }
+
+    #[test]
+    fn a_slow_document_leaves_the_other_its_turn() {
+        let (_, mut looker, w) = window_with(&[Made { lines: 60, slow: Duration::from_millis(10), ..QUICK }, Made { left: 500, ..QUICK }]);
+        let mut turn = next(&mut looker, &w, SOON, false);
+        assert!(turn.0[0] > 0 && turn.0[1] == 0 && turn.1, "{turn:?}");
+        let mut before = turn.0;
+        for turns in 1.. {
+            turn = next(&mut looker, &w, SOON, false);
+            assert!(turn.0[0] >= before[0] && turn.0[1] == 5, "{before:?} {turn:?}");
+            before = turn.0;
+            if !turn.1 {
+                break;
+            }
+            assert!(turns < 60);
+        }
+        assert_eq!((before, strikes(&looker)), (vec![30, 5], 0));
+    }
+
+    #[test]
+    fn only_a_program_that_does_not_answer_in_time_is_left_alone() {
+        let (docs, mut looker, w) = window_with(&[QUICK, Made { left: 500, ..QUICK }]);
+        let asked = || (docs[0].borrow().asked, docs[1].borrow().asked);
+        assert_eq!(next(&mut looker, &w, SOON, false), (vec![5, 5], false));
+        // A document that is gone has no places. It is asked again with the others.
+        docs[0].borrow_mut().gone = true;
+        assert_eq!((next(&mut looker, &w, LATER, false), strikes(&looker), asked()), ((vec![0, 5], false), 0, (10, 20)));
+        docs[0].borrow_mut().gone = false;
+        assert_eq!((next(&mut looker, &w, LATER, false), strikes(&looker), asked()), ((vec![5, 5], false), 0, (20, 30)));
+        // No answer for its fourth line: the other isn't even asked.
+        docs[0].borrow_mut().fails = Some((3, UIA_E_TIMEOUT));
+        assert_eq!((next(&mut looker, &w, LATER, false), strikes(&looker), asked()), ((vec![0, 0], false), 1, (24, 30)));
+        next(&mut looker, &w, LATER, true);
+        assert_eq!(asked(), (24, 30));
+    }
+
+    /// One screen with this window on it, and a taskbar here.
+    fn screen_with(w: &AppWindow, bar: Rect) -> Snapshot {
+        use crate::system::{Edge, Monitor, Taskbar};
+        let bounds = Rect::new(0, 0, 1920, 1080);
+        Snapshot {
+            monitors: vec![Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] }],
+            taskbars: vec![Taskbar { id: 9, monitor: "one".into(), bounds: bar, edge: Edge::Bottom, auto_hide: true, z: 1, slide: None }],
+            windows: vec![w.clone()],
+            ..Snapshot::default()
+        }
+    }
+
+    #[test]
+    fn a_page_goes_with_its_window_before_it_is_read_again() {
+        let (_, mut looker, w) = window_with(&[]);
+        let seen = looker.seen.get_mut(&w.id).unwrap();
+        seen.web = Some(Web::Chromium);
+        seen.page = Some(Page { at: w.bounds, read: Some(Instant::now()), spots: Some(vec![spot("a", 200, "a")]), ..Page::default() });
+        let w = AppWindow { bounds: shift(&w.bounds, 300, 20), ..w };
+        unsafe { looker.window(&w, true, Nudge::default(), Instant::now(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
+        let page = looker.seen[&w.id].page.as_ref().unwrap();
+        let s = &page.spots.as_ref().unwrap()[0];
+        assert_eq!((page.at, s.x1, s.y), (w.bounds, 310, 220));
+    }
+
+    #[test]
+    fn a_pass_leaves_a_covered_desktop_and_a_search_box_that_is_not_due_as_they_were() {
+        let (_, mut looker, w) = window_with(&[]);
+        let w = AppWindow { bounds: Rect::new(0, 0, 1920, 1080), ..w };
+        // (No look into the window, so nothing of this computer is asked.)
+        looker.parts = AppParts { desktop: true, taskbar: true, controls: false, edges: false, text: false };
+        let at = Rect::new(0, 1030, 1920, 1080);
+        let icon = Spot { on: On::Desktop, ..spot("icon1", 300, "explorer.exe") };
+        let search = Spot { on: On::Taskbar(9), kind: SpotKind::Bar, bar: Some(Rect::new(10, 1040, 250, 1070)), ..spot("search", 1070, "shell") };
+        (looker.desktop, looker.taskbars) = (vec![icon.clone()], vec![search.clone()]);
+        (looker.taskbars_looked, looker.taskbar_at) = (Some(Instant::now()), vec![(9, at)]);
+        let snap = screen_with(&w, at);
+        unsafe { looker.pass(&snap, &HashSet::new(), &HashSet::new(), &Cadence::at(super::super::AppsPace::Mains).unwrap()) };
+        assert_eq!((&looker.desktop, looker.desktop_looked), (&vec![icon], None));
+        assert_eq!(looker.taskbars, [search]);
+        // What it hands on moves with the bar.
+        let here = placed(&looker.found(&snap), &screen_with(&w, shift(&at, 0, -10)), None, &SpotRules::default());
+        let search = here.iter().find(|s| s.id == "search").unwrap();
+        assert_eq!((search.y, search.bar), (1060, Some(Rect::new(10, 1030, 250, 1060))));
     }
 
     #[test]
