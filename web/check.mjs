@@ -109,7 +109,6 @@ const INSTRUMENT = `(() => {
   }).observe(document, { childList: true, subtree: true });
   for (const name of ['MutationObserver', 'ResizeObserver', 'IntersectionObserver']) window[name] = class extends window[name] {
     observe(node, ...a) { super.observe(node, ...a); T.watched.set(this, [...T.watched.get(this) || [], node]); }
-    unobserve(node) { super.unobserve(node); T.watched.set(this, (T.watched.get(this) || []).filter(n => n !== node)); }
     disconnect() { super.disconnect(); T.watched.delete(this); }
   };
 })();`;
@@ -514,21 +513,6 @@ try {
     const load = await page.eval(`const script = performance.getEntriesByType('resource').find(e => e.name.endsWith('companions.min.js'));
       return { download: script.responseEnd, overlay: window.__test.overlayAt };`);
     notes.push(`the script arrived at ${load.download.toFixed(0)} ms; its overlay was up (parsed, run, designs ready) at ${load.overlay.toFixed(0)} ms`);
-    if (menuNow === 'new') {
-      const observed = `[...__test.watched.values()].flat().filter(n => n.matches?.('canvas.pic'))`;
-      await page.eval(`${SHADOW}.querySelector('[data-focus="add"]').click();`);
-      check(await page.waitFor(`return ${observed}.length > 5;`), 'destroy: offscreen pictures are waiting');
-      await page.eval(`const s = ${SHADOW}; ${MENU.back}`);
-      check(await page.waitFor(`return !!${SHADOW}.querySelector('input[data-focus="size"]');`), 'destroy: the size slider is there');
-      check(await page.eval(`return !${observed}.some(n => !n.isConnected);`), 'leaving the list releases its offscreen pictures');
-      const ended = await page.eval(`const before = __test.listeners.size;
-        ${SHADOW}.querySelector('input[data-focus="size"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-        const pulling = __test.listeners.size > before;
-        await Companions.destroy();
-        return { pulling, listeners: __test.listeners.size, pictures: ${observed}.length };`);
-      check(ended.pulling && !ended.listeners, 'destroy: a pull in progress releases its window listeners', JSON.stringify(ended));
-      check(!ended.pictures, 'destroy: even detached pictures are no longer watched', JSON.stringify(ended));
-    }
     check(await page.eval('await Companions.destroy(); return !__test.timers.size;'), 'destroy: no timers at resolution after loading every design');
     const cost = await page.eval(`
       let t = performance.now(); await Companions.start(); const start = performance.now() - t;
@@ -619,9 +603,6 @@ try {
     };
     const gone = await startWith(['gone', 'lost']);
     check(gone === 'clawd,chrome', "saved choices: with only companions that are gone the page's own come, as if nothing was saved", gone);
-    check(await page.eval(`await Companions.setOnScreen('chrome', false);
-      return JSON.parse(localStorage['companions.onScreen']).join() === 'gone,lost,clawd';`),
-      'saved choices: an edit keeps the other default companion and absent designs');
     // With everyone taken off nobody comes, and the settings button still shows its face.
     const start = page.requests.length, nobody = await startWith([]);
     const face = await page.waitFor(faceReady, 3000);
@@ -987,49 +968,6 @@ try {
     await page.close();
   }
 
-  // Two pages with the same choices, each still showing the companions it started with.
-  {
-    const startOptions = { companions: ['ares', 'bit'], storage: 'tabs' };
-    const open = async () => {
-      const page = await openPage('/web/test/spots.html', { startOptions });
-      await page.waitFor('return window.__started;');
-      return page;
-    };
-    const a = await open(), b = await open();
-    await a.eval(`Companions.setCompanion('ares', { skin: 'golden', parachute: { pattern: 'dots' } });
-      Companions.setOptions({ events: { parties: false } });
-      Companions.setOnScreen('bit', false);`);
-    const both = await b.eval(`Companions.setCompanion('ares', { size: 1, parachute: { color: 'gold' } });
-      Companions.setOptions({ events: { fights: false } });
-      await Companions.setOnScreen('duck', true);
-      return { me: JSON.parse(localStorage['tabs.companion.ares']), events: JSON.parse(localStorage['tabs.events']), on: JSON.parse(localStorage['tabs.onScreen']) };`);
-    check(both.me.skin === 'golden' && both.me.size === 1 && both.me.parachute.pattern === 'dots' && both.me.parachute.color === 'gold',
-      'tabs: different looks and parts of a parachute survive both edits', JSON.stringify(both));
-    check(both.events.parties === false && both.events.fights === false, 'tabs: switches for everybody survive both edits');
-    check(both.on.join() === 'ares,duck', 'tabs: adding someone leaves a removal alone', both.on.join());
-    await b.eval('await Companions.reset();');
-    const back = await a.eval(`dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-      Companions.setCompanion('ares', { size: 2 });
-      await Companions.setOnScreen('chrome', true);
-      return { me: JSON.parse(localStorage['tabs.companion.ares']), on: JSON.parse(localStorage['tabs.onScreen']) };`);
-    check(!back.me.skin && !back.me.parachute?.pattern && back.me.size === 2 && back.on.join() === 'ares,bit,chrome',
-      'tabs: a restored page edits the reset choices without reviving its old ones', JSON.stringify(back));
-    // Back can restore the same document or reload it. The saved choices must agree either way.
-    await a.eval("Companions.setCompanion('ares', { skin: 'golden' });");
-    await a.send('Page.navigate', { url: BASE + '/web/test/spots.html?visit' });
-    check(await a.waitFor("return location.search === '?visit' && window.__started;"), 'tabs: a second history entry starts');
-    await b.eval('await Companions.reset();');
-    await a.eval('history.back();');
-    check(await a.waitFor('return !location.search && window.__started;'), 'tabs: Back returns to the first page');
-    check(await a.eval(`Companions.setCompanion('ares', { size: 1 });
-      await Companions.setOnScreen('duck', true);
-      const saved = JSON.parse(localStorage['tabs.companion.ares']);
-      return saved.size === 1 && (saved.skin ?? 'original') === 'original' && JSON.parse(localStorage['tabs.onScreen']).join() === 'ares,bit,duck';`),
-      'tabs: Back after reset keeps the new size and addition without restoring the old skin or roster');
-    await a.eval('await Companions.reset();');
-    await a.close(); await b.close();
-  }
-
   // ---------- the page's starting looks, before the visitor makes a choice ----------
   {
     const startOptions = { companions: ['ares'], storage: 'looks-check', looks: {
@@ -1225,18 +1163,6 @@ try {
   // ---------- what plays a Show me: a file of its own, for whoever asks for one ----------
   {
     const files = (page, part = 'showme') => page.requests.filter(u => new RegExp(`/web/dist/companions/${part}-[A-Z0-9]+\\.js$`).test(u)).length;
-    const cold = await openPage('/web/test/bundle.html');
-    await cold.waitFor('return Companions.regions().length === 2;');
-    await cold.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }] });
-    await cold.eval(`Companions.setOptions({ motion: 'hidden' });
-      Companions.showMe('clawd', 'think').then(ok => { window.__cold = ok; });`);
-    for (let i = 0; i < 50 && !files(cold); i++) await sleep(100);
-    check(files(cold) && await cold.eval(`return ${SHADOW}.querySelector('canvas').hidden && window.__cold === undefined;`),
-      'Show me: Hidden stays in effect while the player loads');
-    await cold.eval('await Companions.destroy();');
-    check(await cold.waitFor('return window.__cold === false;', 1000), 'Show me: teardown answers before the player arrives');
-    await cold.send('Fetch.disable');
-    await cold.close();
     const page = await openPage('/web/test/bundle.html');
     await page.waitFor('return Companions.regions().length === 2;');
     const known = await page.eval("return { shows: Companions.shows('clawd').length, partners: Companions.partners('clawd', 'fight.duel').join() };"), before = files(page);
@@ -1287,19 +1213,6 @@ try {
       'Show me: with its file missing it says no, nobody comes, the companions go on, and there is no error', JSON.stringify({ ...refused, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
-  }
-
-  // The part for a companion that floats brings the flight used by its ordinary moves and by Show me.
-  {
-    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['spark'], activity: 'background', gatherings: 'never' } });
-    await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    await page.eval(`window.__flew = false;
-      const me = globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast[0];
-      Companions.on('frame', () => { if (!me.anchor && me.dest?.ledge.kind === 'air') __flew = true; });
-      Companions.showMe('spark', 'wander');`);
-    check(await page.waitFor('return window.__flew;', 10000), 'the floating companion can fly with the code from its own file');
-    reportLogs(page, 'flight');
-    await page.close();
   }
 
   // ---------- the fights: a file of their own, for a page with something to fight ----------
@@ -1517,27 +1430,15 @@ try {
     // A window of the page's own, which can be closed again: 300 x 200 at (left, top).
     const OPEN = `const open = (id, left, top) => { const el = document.createElement('div'); el.id = id; el.style.cssText = 'position: fixed; width: 300px; height: 200px; background: #dde; border: 1px solid #99a; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); return el; };`;
     const startOptions = { companions: ['clawd', 'chrome'], activity: 'background', gatherings: 'never', scroll: 'fall', storage: 'place-check' };
-    const cold = await openPage('/web/test/spots.html');
-    await cold.waitFor('return !!window.Companions;');
-    check(await cold.eval(`const calls = await Promise.allSettled([Companions.snowman(false),
-      Companions.showMe('clawd', 'snowman', { with: 'chrome', place: { on: '#box', x: 150 } })]);
-      return calls.every(c => c.status === 'rejected' && c.reason.message.includes('start()'));`) && !files(cold),
-      'a placed build and its warm-up require start before either file is requested');
-    await cold.close();
     {
       const route = await openPage('/web/test/spots.html', { startOptions });
       await route.waitFor('return window.__started;');
       await route.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/directed-*.js' }] });
-      await route.eval(`window.__building = 'waiting';
-        Companions.showMe('clawd', 'snowman', { with: 'chrome', place: { on: '#box', x: 150 } }).then(is => __building = is);`);
-      for (let i = 0; i < 50 && !files(route); i++) await sleep(100);
       await route.eval(`window.__old = Promise.all([Companions.party({ ms: 500 }), Companions.snowman(false),
         Companions.showMe('clawd', 'jetpack', { place: { on: '#box', x: 150 } }),
         Companions.setOnScreen('bit', true, { place: { on: '#box', x: 150 } })]);`);
-      check(await route.eval('return __building === false;'), 'removal answers a placed build before even the first file arrives');
+      for (let i = 0; i < 50 && !files(route); i++) await sleep(100);
       await route.eval(`await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)});`);
-      check(await route.eval(`return await Promise.race([__old.then(() => true), new Promise(r => setTimeout(r, 500, false))]);`),
-        'restart: the old commands settle before their file arrives');
       await route.send('Fetch.disable');
       check(files(route) && await route.eval("return JSON.stringify(await __old) === '[[],false,false,false]';"),
         'restart: a party, snowman, placed move and placement still loading belong only to the route that asked');
@@ -1653,7 +1554,6 @@ try {
       const begun = ${THERE}, gone = await Companions.snowman(false);
       return { had, nobody, alone, narrow, left, begun, gone, answer: await answer, after: ${THERE} };`);
     check(!early.nobody && !early.alone && !early.narrow && early.left === early.had, 'a snowman: where there is no room for it or nobody to build it with, nothing happens', JSON.stringify(early));
-    check(!builds.requests.some(u => /\/showme-[A-Z0-9]+\.js$/.test(u)), 'a snowman: the placed build never fetches the ordinary player');
     check(early.begun === early.had + 1 && early.gone === true && early.answer === false && early.after === early.had, 'a snowman: the page ends it before it is done, and nothing of it is left', JSON.stringify(early));
     // Nor when one of the two is in the visitor's hand, or naps.
     const where = await builds.eval(`for (let i = 0; i < 100 && !Companions.hold('bit'); i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 200)); const q = Companions.regions().find(one => one.id === 'bit'); return { x: q.x + q.width / 2, y: q.y + q.height / 2 };`);
@@ -1696,16 +1596,8 @@ try {
     const calmly = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
     await calmly.waitFor('return window.__started && Companions.regions().length === 2;');
     const whole = await calmly.eval(`${OPEN} ${PAIR} const t = performance.now(), stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }), took = performance.now() - t, there = ${THERE};
-      const who = two.map(id => Math.round(${CAST}.find(me => me.design.id === id).x));
-      Companions.pause();
-      const c = ${SHADOW}.querySelector('.stage'), d = c.width / c.getBoundingClientRect().width;
-      const ink = () => c.getContext('2d').getImageData(250*d, 215*d, 40*d, 85*d).data.filter((v, i) => i % 4 === 3 && v).length;
-      const before = ink(), gone = await Companions.snowman(false), left = ink();
-      Companions.resume();
-      const rebuilt = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at });
-      await Companions.destroy();
-      return { stood, took, there, who, before, gone, left, rebuilt, after: ${THERE} };`);
-    check(whole.gone && whole.before > whole.left && whole.rebuilt, 'a snowman: even paused, the last picture changes as soon as the static man goes', JSON.stringify(whole));
+      const who = two.map(id => Math.round(${CAST}.find(me => me.design.id === id).x)); await Companions.destroy();
+      return { stood, took, there, who, after: ${THERE} };`);
     check(whole.stood && whole.took < 1500 && whole.who.join() === '170,370' && whole.there === 1 && whole.after === 0, 'a snowman: with less motion it is there at once and nobody goes anywhere, and it is gone with the companions', JSON.stringify(whole));
     await calmly.close();
     const fileless = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-scene-*.js'] });
@@ -1720,21 +1612,7 @@ try {
     await again.send('Fetch.enable', { patterns: [{ urlPattern: '*/directed-scene-*.js' }] });
     await again.eval(`${OPEN} ${PAIR} window.__stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }).then(is => { __stood = is; }, e => { __stood = String(e); });`);
     for (let i = 0; i < 50 && !scenes(again); i++) await sleep(100);
-    await again.eval(`const set = window.setTimeout;
-      let waits = 0;
-      window.setTimeout = (fn, ms, ...args) => {
-        if (ms === 30000 && ++waits === 2) { window.__expire = fn; window.setTimeout = set; }
-        return set(fn, ms, ...args);
-      };
-      Companions.snowman(false).then(ok => { window.__timed = ok; });`);
-    check(await again.eval('return __stood === false;'), 'removal answers a build while its scene file is still in flight');
-    await again.waitFor('return !!window.__expire;', 1000);
-    await again.eval('window.__expire?.();');
-    check(await again.waitFor('return window.__timed === false;', 1000), 'a stalled scene warm-up expires without a frame or teardown');
-    await again.eval(`window.__warm = Companions.snowman(false);
-      __stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', place: { on: '#win', x: 150 } }).then(is => __stood = is);`);
     const waited = await again.eval(`const was = __stood; await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)}); return was;`);
-    check(await again.eval('return __stood === false && !await Promise.race([__warm, Promise.resolve(true)]);'), 'teardown also answers both a build and a warm-up before the file arrives');
     await again.waitFor('return Companions.regions().length === 2;');
     await again.eval(`document.querySelector('#win').remove(); ${OPEN} ${PAIR} window.__at = at;`);
     await again.send('Fetch.disable');
@@ -1755,10 +1633,8 @@ try {
     const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-*.js'] });
     await without.waitFor('return window.__started && Companions.regions().length === 2;');
     const said = await without.eval(`const why = p => p.then(() => '', e => e.message);
-      const place = { on: '#box', x: 60 };
-      return { place: await why(Companions.setOnScreen('bit', true, { place })), party: await why(Companions.party()),
-        build: await why(Companions.showMe('clawd', 'snowman', { with: 'chrome', place })), warm: await why(Companions.snowman(false)), on: Companions.regions().length };`);
-    check(said.place && said.party && said.build && said.warm && said.on === 2, 'a place, a party and a snowman reject when their shared file is missing', JSON.stringify(said));
+      return { place: await why(Companions.setOnScreen('bit', true, { place: { on: '#box', x: 60 } })), party: await why(Companions.party()), on: Companions.regions().length };`);
+    check(said.place && said.party && said.on === 2, 'a place and a party: when their file can\'t be had, both say so and nothing happens', JSON.stringify(said));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
   }
@@ -1871,39 +1747,22 @@ try {
 
   // ---------- the language: the page's, its own file, the visitor's choice ----------
   {
-    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' },
-      parsed: "document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';" });
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' } });
     await page.waitFor('return window.__started;');
     const options = await page.eval('return Companions.getOptions();');
     const langParts = () => page.requests.filter(u => /\/companions\/lang-[\w-]+-[\w]+\.js$/.test(u)).map(u => u.match(/lang-([\w-]+?)-[\w]+\.js$/)[1]);
     check(options.language === 'auto' && options.systemLanguage === 'de' && options.systemLanguageFrom === 'page' && options.languageInUse === 'de' && langParts().join() === 'de',
       "language: the page's own (data-language) comes first, and only its file loads", JSON.stringify({ ...options, parts: langParts() }));
-    const opener = `${SHADOW}.querySelector('.opener')`, target = `${SHADOW}.querySelector('.target')`;
-    check(await page.eval(`const b = ${opener}; return b.lang === 'de' && b.title === 'Einstellungen …' && b.getAttribute('aria-label') === b.title;`),
-      'language: the opener speaks German on an Arabic page before the menu loads');
-    await page.eval(`Companions.setOptions({ motion: 'still' }); window.__activated = [];
-      Companions.on('click', e => __activated.push(e.id));`);
-    check(await page.waitFor(`const b = ${target}; return b?.matches('button:lang(de)') && b.tabIndex === 0 && b.getAttribute('aria-label') === 'Clawd';`),
-      'keyboard: the companion is a named button');
-    await page.eval(`${target}.focus();`);
-    await key(page, ' ', 'Space', 32);
-    check(await page.eval("return __activated.join() === 'clawd';"), 'keyboard: Space activates the companion once');
-    await key(page, 'Tab', 'Tab', 9);
-    check(await page.eval(`return ${SHADOW}.activeElement === ${opener};`), 'keyboard: Tab reaches the opener');
-    await key(page, ' ', 'Space', 32);
+    // The menu's texts are a file of their own that comes with the menu.
+    await page.eval('Companions.openSettings();');
     const german = await page.waitFor(`return !!${SHADOW}.querySelector('.sheet-body')?.textContent.includes('Größe');`, 5000);
     check(german && langParts().join() === 'de,de-menu', "language: the menu's texts load with the menu, and it shows them", langParts().join());
-    check(await page.eval(`return ${SHADOW}.querySelector('dialog')?.lang === 'de';`), 'language: the dialog uses the menu language');
-    await key(page, 'Escape');
-    check(await page.waitFor(`return ${SHADOW}.activeElement === ${opener};`), 'keyboard: Escape returns to the opener');
+    await page.eval('Companions.closeSettings();');
     // The visitor's choice: one with texts is in use (with its menu texts, the menu having been
     // wanted); one without texts yet, if there is any, is English with one warning.
     await page.eval("Companions.setOptions({ language: 'ja' });");
     const hasJa = fs.readdirSync(path.join(ROOT, 'web/dist/companions')).some(f => /^lang-ja-[A-Z0-9]+\.js$/.test(f));   // in this build
     const chose = await page.waitFor(`return Companions.getOptions().language === 'ja' && Companions.getOptions().languageInUse === '${hasJa ? 'ja' : 'en'}';`, 3000);
-    check(await page.eval(`const b = ${opener}, d = ${SHADOW}.querySelector('dialog');
-      return d.lang === b.lang && b.lang === '${hasJa ? 'ja' : 'en'}' && b.getAttribute('aria-label') === '${hasJa ? '設定…' : 'Settings…'}';`),
-      'language: the opener and dialog follow a new choice');
     check(chose && await page.eval("return localStorage.getItem('companions.language') === 'ja';")
       && (hasJa ? langParts().includes('ja-menu') : page.logs.filter(l => l.level === 'warning' && /日本語/.test(l.text)).length === 1),
       hasJa ? "language: the visitor's choice is saved and in use, menu texts and all" : "language: the visitor's choice is saved; one without texts yet is English, with one warning",

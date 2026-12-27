@@ -3,7 +3,6 @@
 // holds the companion, and the page under it never gets that click), the settings opener and the
 // settings sheet. Empty page areas keep their clicks, scrolling, text selection and hover.
 import { addStyles } from '../ui/styles.js';
-import { language, tr } from '../engine/i18n.js';
 
 const CSS = `
 :host { all: initial; }
@@ -12,12 +11,10 @@ const CSS = `
 .stage { position: absolute; left: 0; top: 0; pointer-events: none; }
 .targets { position: absolute; inset: 0; pointer-events: none; }
 .target {
-  appearance: none; background: transparent; padding: 0; border: 0;
   position: absolute; pointer-events: auto; touch-action: none; cursor: grab;
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .target:active { cursor: grabbing; }
-.target:focus-visible { background: #d7775766; }
 .opener {
   position: absolute;
   width: 36px; height: 36px; padding: 0; margin: 0; box-sizing: border-box; display: grid; place-items: center;
@@ -35,7 +32,7 @@ const OPENER = 30;                                  // the opener's portrait, in
 
 const el = (tag, className) => Object.assign(document.createElement(tag), className ? { className } : {});
 
-export function createOverlay({ nonce, mount, button = true, nameOf = id => id, activate, onOpen = () => {} } = {}) {
+export function createOverlay({ nonce, mount, button = true, nameOf = id => id, onOpen = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
   // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them).
   for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'], ['overflow', 'clip']]) {
@@ -53,6 +50,8 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
     opener = el('button', 'opener');
     opener.hidden = true;
     opener.type = 'button';
+    opener.title = 'Companion settings';
+    opener.setAttribute('aria-label', 'Companion settings');
     opener.setAttribute('aria-haspopup', 'dialog');
     const dpr = globalThis.devicePixelRatio || 1;
     portrait = el('canvas');
@@ -64,18 +63,10 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
   }
   mount.append(host);
 
-  function label() {
-    targets.lang = language();
-    if (!opener) return;
-    opener.lang = targets.lang;
-    opener.title = tr('menu.tray.settings', 'Settings…');
-    opener.setAttribute('aria-label', opener.title);
-  }
-
   // One target per companion, from the runtime's hit regions (logical canvas pixels = client pixels): the
   // box around it, cut to its parts that take clicks. Everything between them stays the page's.
-  // Pointer presses go through the runtime's gesture handling. The button also gets
-  // clicks without a pointer from the keyboard and assistive technology.
+  // They carry the companion's name for screen readers but stay out of the tab order: the
+  // settings opener is the keyboard's way in.
   const byId = new Map();
   function setRegions(regions) {
     const seen = new Set();
@@ -83,9 +74,8 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
       seen.add(id);
       let target = byId.get(id);
       if (!target) {
-        target = el('button', 'target');
-        target.type = 'button';
-        target.addEventListener('click', e => { if (!e.detail) activate(id); });
+        target = el('div', 'target');
+        target.setAttribute('role', 'img');
         target.setAttribute('aria-label', nameOf(id));
         targets.append(target);
         byId.set(id, target);
@@ -125,7 +115,7 @@ export function createOverlay({ nonce, mount, button = true, nameOf = id => id, 
   }
 
   return {
-    host, root, canvas, targets, opener, portrait, setRegions, layout, label,
+    host, root, canvas, targets, opener, portrait, setRegions, layout,
     setHidden(on) { hidden = on; show(); },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };

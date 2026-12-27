@@ -54,7 +54,6 @@ const CASES = [
   ['cupid', 'lovematch', 'friendclicked', [1000, 2500], 5, 'one of the two he brings together is called away', ['ares', 'aphrodite', 'duck']],
   ['hades', 'earthchariot', 'startwindow', [50, 150, 250], 1, 'the window he sets off from closes before the earth splits open'],
   ['leprechaun', 'rainbowslide', 'window', [100, 220, 400, 700], 7, 'the window goes before the rainbow is up'],
-  ['leprechaun', 'rainbowslide', 'startwindow', [100, 220, 400, 700], 7, 'the window he sets off from goes before the rainbow is up'],
   ['cerberus', 'nap', 'window', [2970], 1, 'one head on watch'],
   ['persephone', 'nap', 'picked', [12330], 1, 'asleep in the bud'],
   ['yoyo', 'nap', 'window', [2990], 1, 'on its string'],
@@ -70,9 +69,7 @@ const next = play => { const now = last.then(play); last = now.catch(() => {}); 
 for (const [id, key, kind, at, seed, what, company = ['clawd', 'duck']] of CASES) {
   test(`${id}, ${key}, ${kind}: ${what}`, async () => {
     for (const ms of at) {
-      // The pot has to be on a window for its window to close.
-      const floorRest = key === 'rainbowslide' && kind === 'window' ? [] : undefined;
-      const got = await next(() => trial(E, id, key, { kind, when: 1, length: ms, company, seed, floorRest }));
+      const got = await next(() => trial(E, id, key, { kind, when: 1, length: ms, company, seed }));
       assert.equal(got.tested, true, got.note);
       assert.deepEqual([got.left.filter(f => !REMEMBERS.test(f)), got.errors], [[], []], `at ${ms} ms`);
     }

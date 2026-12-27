@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { createBrowserInput } from '../runtime/input.js';
 import { live } from './lib/live.mjs';
 import { env } from '../engine/core.js';
-import { shows } from '../engine/lost.js';
 
 // A page and the companions' canvas on it. `fails`: the listener that can't be had, counted from 1.
 function stage({ fails = 0 } = {}) {
@@ -130,22 +129,6 @@ test('a runtime ends although its host fails to stop the input or the world, and
   }
   await (await live(['clawd'])).close();
   assert.deepEqual(said, ['input', 'world']);
-});
-
-test('a canvas that refuses its initial size leaves no redraw callback', async () => {
-  const marker = () => {}, add = Set.prototype.add;
-  let callbacks;
-  try {
-    Set.prototype.add = function (value) { if (value === marker) callbacks = this; return add.call(this, value); };
-    shows(marker)();
-  } finally { Set.prototype.add = add; }
-  const before = [...callbacks];
-  for (let i = 0; i < 2; i++) {
-    const canvas = document.createElement('canvas');
-    canvas.getContext('2d').setTransform = () => { throw new Error('No size'); };
-    await assert.rejects(live(['clawd'], { canvas }), /No size/);
-    assert.deepEqual([...callbacks], before);
-  }
 });
 
 test('a lost canvas cannot prevent destruction or the next runtime', async () => {

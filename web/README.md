@@ -42,10 +42,6 @@ yourself (see [Building](#building)). The script loads its files from the folder
 from, so keep them together. Serving them from your own site is best: it keeps working when GitHub
 doesn't, and a strict Content-Security-Policy needs nothing more.
 
-For self-hosted upgrades, upload each complete build to a fresh version folder. Switch
-the script tag only after the upload finishes. Keep older folders available for open
-tabs and cached pages, which may still ask for their menu, move pictures or other parts.
-
 **Loading it from GitHub Pages.** You can also point the tag at the hosted file. Version folders
 never change, so you can pin the file with its hash:
 
@@ -143,14 +139,9 @@ visitor changes it in the sheet or through `setCompanion`, its settings are save
 `getCompanion(id)` returns the looks in effect, including for one brought later by `load()` or
 `setOnScreen()`. `reset()` brings back the page's looks too.
 
-Open tabs keep their own companions on screen. When you change a setting or add or remove
-someone, the tab applies just that edit to the latest saved choices, including after Back.
-
 ## A menu of your own: `window.Companions`
 
-The script makes `window.Companions`. A deferred script after the tag can register listeners
-straight away. Before giving the companions anything to do, `await Companions.start()`.
-This waits for the automatic start too. With `data-autostart="false"`, pass your options to that call.
+The script makes `window.Companions`. Deferred scripts after the tag can use it straight away.
 If that name is already in use the script warns once and leaves the page alone.
 
 | Name | What it does |
@@ -371,8 +362,8 @@ player.addEventListener('pause', () => Companions.party(false));
 - In Still, and so for visitors who asked for less motion until they pick Moving, there is no party. While they are paused
   or the tab is hidden, a party stands still too.
 
-The first of these calls (`place` or `party`) loads their shared code. If that file fails to load,
-the call rejects. A `showMe` for travel also brings the player. The first party with someone to dance loads the dancing. Calling `party(false)`
+The first of these calls (`place` or `party`) loads their code. The first `showMe` also brings
+the player. The first party with someone to dance loads the dancing. Calling `party(false)`
 while no party is on preloads the dancing.
 Call it early so the first party doesn't wait for the files. While they load everybody goes on with what they do.
 When the dancing can't be had, the promise comes with an empty list. A visitor in Still or Hidden never loads it.
@@ -383,8 +374,7 @@ Two who are on the page build a snowman at a point you name, as they do in the a
 holds, and they dress it by turns. A little snow of its own comes up there first, is used up as the balls grow, and what is left lies round its foot.
 
 ```js
-await Companions.start();                              // even with two deferred scripts
-await Companions.snowman(false);                       // optional warm-up when there is none
+Companions.snowman(false);                             // early: loads what the first one needs
 const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: { on: '#bar', x: 400 }, after: 60000 });
 ```
 
@@ -393,9 +383,7 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
 - Whoever else is free and stands nearer to `x` than 62 squares (`'tiny'`: 47) is sent on as the two begin: further along its line where that is long enough, else to any other
   place of the page. So keep others farther away, or on the same long line. One you keep there (`hold`) stays, and nearer than some 50 squares (`'tiny'`: 35) there is no room then.
 - `foot: { on, x }` says where he stands from the moment he is built, when that is something else than where they build him: `x` CSS pixels from the left edge of that element, at the height
-  of its top edge. It can be any element, also one that nobody could stand on. Always supply both `place.on` and `place.x`.
-  Once the build answers `true`, you can remove the element named by `place.on` if you gave a separate `foot`.
-  All that element is in is behind him, whatever you add to the page or take away; what you open
+  of its top edge. It can be any element, also one that nobody could stand on. `place.on` can go then. All that element is in is behind him, whatever you add to the page or take away; what you open
   over him, a dialog say, covers him. So does anything new there that the element isn't in: put it inside what he stands in front of, and give a picture you lay behind him later on
   `aria-hidden="true"`.
 - `size` is `'big'`, `'small'` or `'tiny'`; without it, it is the largest there is room for. In squares (as large as `size` says, 4 CSS pixels at size 4):
@@ -420,13 +408,9 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
   that draws hills draws none for it then. `Companions.snowman(false)` takes it away at once there.
 - In Hidden there is none: when the visitor chooses that while they build, the promise is `false` at once. One that stands already is there again when they are shown again, and
   `Companions.snowman(false)` takes it away at once.
-- A pause or a background tab holds building and sinking until the animation can resume.
-  Removing a static snowman works even on pause. Removal also cancels earlier builds still loading or waiting for the last hill to sink.
+- `pause()`, and a tab in the background, hold all of it, both promises too: they go on where they were, and answer, after `resume()`.
 
-Both calls require a running page, even for warm-up. They reject before start or if the shared
-`directed` file fails to load. If the separate snowman scene fails to load, both answer `false`.
-Each file wait has a 30-second limit and answers `false` on timeout or teardown.
-A placed snowman needs no Show me player.
+The first one loads its code (54.0 kB gzip). A page that never asks loads nothing of it. When it can't be had, both answer `false`.
 
 #### The hill of a snowman
 
@@ -759,12 +743,10 @@ page's menu needs before any design is here (descriptions are in the designs). E
 file is an ES module with its design and the abilities it uses, how far its idle animations reach (its
 lines of `engine/idle-reach-data.js`: the script's own table is empty), and the designs its abilities draw
 (Hades brings Cerberus); what several of them use is in shared files, and the engine they import is
-the script's own (one engine, one state). Floating companions and the part for designs of your own
-bring the code for flying around in open air. Each language's texts (`i18n/<code>.json`, those written so
+the script's own (one engine, one state). Each language's texts (`i18n/<code>.json`, those written so
 far) are a file of their own too, loaded only when that language is in use. The still pictures of a companion's moves
-(`companions/<id>/stills.png` and `.json`, made by `tools/stills.mjs`) go into `companions/stills-<hash>/<id>/`.
-The hash covers both the indexes and the pictures. Moves asks for one companion's pair when it opens
-and can retry a failed index on a later visit. The build empties `companions/` first, but only a folder
+(`companions/<id>/stills.png` and `.json`, made by `tools/stills.mjs`) lie in a folder of its own there, for the menu's tab
+Moves, which asks for one companion's when it opens. The build empties `companions/` first, but only a folder
 it made itself (it leaves a `.companions-build` file in it).
 
 `LICENSES.txt` is put together from `LICENSE`, `NOTICE.md` and each `companions/<id>/LICENSE.txt`
@@ -802,7 +784,7 @@ of a dance, and for the page's `party()` (`runtime/README.md`, Parties and games
 anything else in the script or in a companion's file imports it. Who has a party on is in the script (`engine/party.js`).
 
 What plays a Show me (`runtime/showme-play.js`) is a file of its own as well, `showme-<hash>.js`. The script knows what there is to
-show (`runtime/showme.js`) and asks for the file with the first ordinary `showMe()`, for travel side by side with `directed-<hash>.js`,
+show (`runtime/showme.js`) and asks for the file with the first `showMe()`, with a `place` side by side with `directed-<hash>.js`,
 and when it loads the menu, so a press on a Show me button there plays at once (`runtime/README.md`, Show me's a host brings
 later). Where it can't be had, `showMe()` answers `false`, and the next one asks again. The build stops when anything else imports
 it. It is built apart from the companions' files, as `made-<hash>.js` below: so it is one file that brings no other along, and theirs

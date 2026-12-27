@@ -13,56 +13,10 @@ function area(name) {
 
 export const prefixOf = name => String(name ?? 'companions').replace(/\.?$/, '.');
 
-// Apply only the fields changed here, down to individual outfit slots and switches.
-function edited(saved, next, before) {
-  const result = { ...saved };
-  for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
-    const value = next[key];
-    if (value === before[key]) continue;
-    if (value && typeof value === 'object') result[key] = edited(saved?.[key], value, before[key] ?? {});
-    else if (value === undefined) delete result[key];
-    else result[key] = value;
-  }
-  return result;
-}
-
 export function namespaced(name, prefix) {
   const s = area(name), id = name + prefix;
   if (!memory.has(id)) memory.set(id, new Map());
-  const had = new Set(), store = createStorage({
-    get(key) {
-      const value = s.getItem(prefix + key);
-      if (value !== null) had.add(key);
-      return value;
-    },
-    set(key, value) { s.setItem(prefix + key, value); had.add(key); },
-  }, memory.get(id));
-  // Keep the fallback for a failed read current even if access is lost
-  // between the other tab's edit and the next one here.
-  store.watch = (page, signal) => {
-    const refresh = () => had.forEach(key => store.get(key));
-    page.addEventListener('storage', ({ key }) => {
-      if (key === null) refresh();
-      else if (key.startsWith(prefix) && had.has(key.slice(prefix.length))) store.get(key.slice(prefix.length));
-    }, { signal });
-    page.addEventListener('pageshow', e => { if (e.persisted) refresh(); }, { signal });
-  };
-  // Read at the edit itself, even before a storage event arrives or after Back
-  // restores a frozen page. A missing record that used to exist means reset.
-  store.mergeChoices = (key, next, before) => {
-    let saved;
-    try { saved = JSON.parse(store.get(key)); } catch { return next; }
-    if (saved === null && !had.has(key)) return next;
-    if (key !== 'onScreen') return edited(saved, next, before);
-    const list = store.roster(saved), id = before;
-    if (!next.includes(id)) return list.filter(one => one !== id);
-    if (!list.includes(id)) {
-      const at = list.findIndex(one => next.indexOf(one) > next.indexOf(id));
-      list.splice(at < 0 ? list.length : at, 0, id);
-    }
-    return list;
-  };
-  return store;
+  return createStorage({ get: key => s.getItem(prefix + key), set: (key, value) => s.setItem(prefix + key, value) }, memory.get(id));
 }
 
 // A site may use the same prefix for other things. Include old settings read by loadSettings.

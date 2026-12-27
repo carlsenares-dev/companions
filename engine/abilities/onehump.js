@@ -15,7 +15,6 @@ const sunk = (me, now) => 0.07 * (1 - Math.cos((now - (me.humpAt ?? now)) / BREA
 export default {
   label: 'One hump',
   sleep: {
-    cutShort(me) { delete me.bubbleAt; delete me.humpAt; },
     zeds: me => ({ x: me.x + me.face * 2 * me.s, y: me.y - 10 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

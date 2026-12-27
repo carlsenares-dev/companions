@@ -7,7 +7,6 @@ import { setImmediate } from 'node:timers/promises';
 import { live } from './lib/live.mjs';
 import { props } from '../engine/stage.js';
 import { standing } from '../engine/weather/scene.js';
-import { createBuilds } from '../web/builds.js';
 
 // An element is where its box is, for as long as that is there.
 globalThis.Element = class { constructor(box) { this.box = box; } get isConnected() { return !!this.box(); } getBoundingClientRect() { return this.box() ?? { left: 0, top: 0, width: 0, height: 0 }; } };
@@ -30,12 +29,11 @@ async function opens() {
   const counted = off => { listens.add(off); return () => { listens.delete(off); off(); }; };
   let motion = 'moving';
   page = {
-    builds: createBuilds(),
     runtime: { ...runtime, on: (name, fn) => counted(runtime.on(name, fn)) }, regions: [], listens,
     on: (name, fn) => { told.add(fn); return counted(() => told.delete(fn)); },
     world: { startIds: () => ['bar'], idsAround: () => ['bar'] },
     get motion() { return motion; },
-    chooses(next) { motion = next; if (next === 'hidden') { this.builds.stop(); runtime.pause(); } else runtime.resume(); for (const fn of [...told]) fn({ type: 'options' }); },
+    chooses(next) { motion = next; if (next === 'hidden') runtime.pause(); else runtime.resume(); for (const fn of [...told]) fn({ type: 'options' }); },
     el: new Element(() => { const e = edge(); return e && { left: e.x1, top: e.y, width: e.x2 - e.x1, height: 10 }; }),
   };
   await world.until(() => PAIR.every(id => world.me(id).idle));
@@ -51,49 +49,6 @@ const soon = async () => { for (let i = 0; i < 5; i++) await setImmediate(); };
 const answered = its => world.until(() => its.answer !== undefined, 60 * SECOND);
 const man = () => standing()?.now().men[0] ?? null;
 const nothing = () => !standing() && ![...props].some(one => one.layer === -0.5);
-
-test('removal cancels a build loading its scene, and a second removal cancels the one waiting for it to sink', async () => {
-  await opens();
-  const first = asks(), stop = away();
-  await soon();
-  assert.deepEqual([first.answer, stop.answer, nothing(), page.listens.size], [false, true, true, 0]);
-  await answered(asks());
-  const gone = away(), next = asks();
-  await world.play(300);
-  assert.ok(standing().leaving && next.answer === undefined);
-  page.runtime.pause();
-  const again = away();
-  await soon();
-  assert.deepEqual([next.answer, gone.answer, again.answer], [false, undefined, undefined]);
-  page.runtime.resume();
-  await world.until(() => gone.answer && again.answer, 3 * SECOND);
-  await soon();
-  assert.ok(nothing());
-  assert.equal(page.listens.size, 0);
-  const last = asks();
-  await answered(last);
-  assert.equal(last.answer, true);
-});
-
-test('Hidden during loading cancels the build even if the page shows again before the file arrives', async () => {
-  await opens();
-  const first = asks();
-  page.chooses('hidden');
-  page.chooses('moving');
-  await soon();
-  assert.deepEqual([first.answer, nothing(), page.listens.size], [false, true, 0]);
-});
-
-test('reading an argument can remove the pending build or throw without keeping the next build out', async () => {
-  await opens();
-  const first = asks({ place: { on: page.el, get x() { away(); return X - 200; } } });
-  const second = asks({ heap: { get top() { throw new Error('No color'); } } });
-  await soon();
-  assert.deepEqual([first.answer, second.answer, nothing(), page.listens.size], [false, 'No color', true, 0]);
-  const last = asks();
-  await answered(last);
-  assert.equal(last.answer, true);
-});
 
 test('in Hidden what isn\'t done is answered and gone at once, and one that stands can be taken away', async () => {
   for (const [when, had] of [[() => true], [() => standing()], [() => man()?.site?.rolling.length], [() => man()?.n === 1], [() => man() && !man().site, true]]) {
@@ -183,9 +138,6 @@ test('nobody is told of anything any more for one that has gone, or that never b
 
 test('a size or a time that can\'t be meant is the page\'s mistake, as a wrong place is', async () => {
   await opens();
-  const missing = asks({ place: { x: 600 }, foot: { on: page.el, x: 600 } });
-  await soon();
-  assert.match(missing.answer, /^place\.on /);
   for (const after of [NaN, Infinity, -1, '5', {}]) { const its = asks({ after }); await soon(); assert.match(String(its.answer), /^after is /, String(after)); }
   for (const size of ['huge', 3, '']) { const its = asks({ size }); await soon(); assert.match(String(its.answer), /^size is /, String(size)); }
   assert.ok(nothing());

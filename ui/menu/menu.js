@@ -23,8 +23,7 @@ import { createKnown } from './known.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
 import { createPicture } from './picture.js';
-import { stop as stopMoving, createPictures } from './pics.js';
-import { leaveSize } from './pages/looks-size.js';
+import { stop as stopMoving } from './pics.js';
 import { createPlace } from './place.js';
 import { side } from './side.js';
 import { attempt, draw, h, kept } from './tree.js';
@@ -67,7 +66,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   const tree = el('tree companions-drawn'), editing = el('editing'), over = el('over companions-drawn'), menu = el('menu', tree, editing, over), container = el('companions-menu', menu);
   // What scrolls on the page with the apps (fillApps): app-list.js has to know it from the start.
   const appsPlace = el('body scroll apps');
-  const pictures = createPictures(container);
   editing.hidden = true;
 
   let editor = null;                         // the place of an open editor. The pages stay as they are behind it
@@ -201,7 +199,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   function endOnScreen(id) { if (playsHere && runtime.inspect.cast.includes(all[id])) runtime.commands.run(all[id], async () => {}); }
   // Another page comes: what belonged to the last one is over.
   function leaving() {
-    leaveSize(place);
     around.maker?.leave();
     stopPlaying(); stopMoving(); clearTimeout(tryAt);
     undo.clear();
@@ -239,7 +236,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   // The page of one that is gone is open: on to Everyone. In a narrow window to the side bar, where its Undo stands.
   function leaveGone() {
     if (place.page !== 'one' || inPlace(place.id)) return false;
-    leaveSize(place);
     place.go('everyone');
     place.isList = isNarrow;
     return true;
@@ -313,7 +309,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
   }
   const hands = () => {
     const at = focus.focused(), isField = !!at?.matches?.('input:not([type="range"]), textarea, select');
-    return { pictures, facts: [language(), lost], isHeld: node => !!down && node.contains(down), isTypedIn: node => isField && node.contains(at), isInUse: node => node.contains(at) || node.matches(':hover') };
+    return { facts: [language(), lost], isHeld: node => !!down && node.contains(down), isTypedIn: node => isField && node.contains(at), isInUse: node => node.contains(at) || node.matches(':hover') };
   };
   function render() {
     if (isGone) return;
@@ -343,7 +339,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
       settleApps();
     }
     waits = draw(over, [dropHere(), h('div', { class: 'told', key: 'told', role: 'status' }, told)], now) || waits;
-    pictures.trim();
     putBack();
     if (!editor) scrollApps();
     after();
@@ -517,8 +512,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, notices 
     isGone = true;
     clearTimeout(tryAt); clearTimeout(toldAt);
     stopMoving();
-    leaveSize(place);
-    pictures.destroy();
     for (const end of off) end();
     offDrops?.();
     ends.abort();

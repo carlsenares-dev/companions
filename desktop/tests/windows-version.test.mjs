@@ -12,7 +12,8 @@ test('NSIS refuses Windows builds below the minimum documented for the x64 insta
   const floor = check.match(/\$\{IfNot\} \$\{AtLeastBuild\} (\d+)/)?.[1];
   assert.equal(floor, '16299');
   const requirement = `Windows 10 version 1709 (build ${floor}) or later`;
-  assert.match(check, /\$\{IfNot\} \$\{AtLeastBuild\} 16299\s+; ERROR_OLD_WIN_VERSION\s+SetErrorLevel 1150\s+Quit\s+\$\{EndIf\}/);
+  assert.ok(check.includes(requirement));
+  assert.match(check, /SetErrorLevel 1\s+Abort/);
   for (const path of ['../../README.md', '../README.md']) {
     assert.ok(read(path).includes(requirement), path);
   }
