@@ -12,7 +12,7 @@ import { goTo, party, putAt } from '../web/directed.js';
 import { sender } from './lib/comes-later.mjs';
 import { PLAYED } from './lib/hostile-designs.mjs';
 
-class Element { constructor(name, left) { Object.assign(this, { name, left }); } getBoundingClientRect() { return { left: this.left }; } }
+class Element { constructor(name, left) { Object.assign(this, { name, left, isConnected: true }); } getBoundingClientRect() { return { left: this.left }; } }
 globalThis.Element = Element;
 const box = new Element('box', 300), other = new Element('other', 700);
 document.querySelector = q => { if (q === '#(') throw new Error('bad'); return { '#box': box, '#other': other }[q] ?? null; };
@@ -66,6 +66,26 @@ test('the promise waits for the frame it is drawn in, and says no when it was ta
   await live.step(5);
   assert.equal(again.value, true);
   assert.ok(live.runtime.inspect.free(live.all.bit), 'it can go on the page\'s hold right away');
+});
+
+test('a point that vanishes or is covered before the first frame leaves no entry or drawing elsewhere', async () => {
+  const { put, me } = await start(['clawd']);
+  const frames = [];
+  live.runtime.on('drawn', () => frames.push(live.cast.includes(me('bit'))));
+  for (const lost of ['gone', 'covered']) {
+    live.runtime.pause();
+    const seen = watch(put('bit', { on: box, x: 150 }));
+    await live.step(5);
+    assert.ok(live.cast.includes(me('bit')));
+    if (lost === 'gone') live.screen.surfaces = [OTHER];
+    else live.screen.occluders = [cover(400, 300, 500, 500)];
+    live.runtime.resume();
+    await live.step(5);
+    assert.deepEqual(seen, { value: false }, lost);
+    assert.deepEqual(live.runtime.getOptions().companions, ['clawd']);
+    assert.ok(frames.length && !frames.some(Boolean));
+    Object.assign(live.screen, { surfaces: [BOX, OTHER], occluders: [] });
+  }
 });
 
 test('it stays when a list of who is to be on the page, asked for before, has loaded', async () => {

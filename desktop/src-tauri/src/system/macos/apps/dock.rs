@@ -361,6 +361,7 @@ pub(super) fn icon_spots(items: &[(u64, Rect)], list: &Rect, s: f64) -> Vec<Spot
             room: None,
             bar: None,
             line: None,
+            at_left: false,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,

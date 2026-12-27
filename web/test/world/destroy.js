@@ -38,7 +38,8 @@ try {
   let far, farReads = 0;
   const rect = Element.prototype.getBoundingClientRect;
   Element.prototype.getBoundingClientRect = function () { if (this === far) farReads++; return rect.call(this); };
-  const world = createPageWorld({ root: document });
+  let focused = 0;
+  const world = createPageWorld({ root: document, focus: () => { focused++; } });
   Element.prototype.getBoundingClientRect = rect;
   let calls = 0;
   const stop = world.subscribe(() => { calls++; });
@@ -101,21 +102,32 @@ try {
   if (!ranges || ranges > 2 || world.stats().scans === before.scans) problems.push('range reads for one clock: ' + ranges);
   Range.prototype.getClientRects = read;
 
+  const focusInside = () => shadow.dispatchEvent(new Event('focusin'));
+  focusInside();
+  if (focused !== 1) problems.push('missing or duplicate shadow focus listener');
   host.remove();
   world.startIds(feed);
+  focusInside();
+  if (focused !== 1) problems.push('a detached root still reports focus');
   const observed = batches;
   shadow.textContent = 'Two';
   await wait(20);
   if (world.stats().roots || added().some(e => e.target === shadow) || batches !== observed) problems.push('still watching a detached root');
+  feed.prepend(host);
+  world.startIds(feed);
   clock.textContent = '12.32';
   await Promise.resolve();                         // a discovery is pending
   const last = batches, scans = world.stats().scans;
   stop();
+  focusInside();
+  if (focused !== 1 || added().some(e => e.target === shadow)) problems.push('a suspended root still reports focus');
   for (let i = 0; i < 1000; i++) { clock.textContent = String(i); await Promise.resolve(); }
   await wait(550);
   if (last !== batches || [...observers].some(o => o.watching)) problems.push('observing while paused');
   world.subscribe(() => { calls++; });
   world.snapshot();
+  focusInside();
+  if (focused !== 2) problems.push('expected one shadow focus listener on return');
   await wait(550);
   if (world.stats().scans !== scans + 1 || !world.stats().blocks.some(b => b.el === clock && b.lines?.length)) problems.push('expected one fresh discovery on return');
 

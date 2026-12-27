@@ -4,7 +4,7 @@
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { clockNow, later } from './clock.js';
-import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
+import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
 import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
@@ -271,7 +271,9 @@ export async function happyHop(g, hops = 2) {
 export async function clicked(g) {
   const me = g.me, s = me.s, p = me.pose, eyes = p.eyes;
   p.eyes = 'closed';
-  for (let k = 0; k < 3; k++) later(() => fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s), k * 160);
+  for (let k = 0; k < 3; k++) later(() => {
+    if (isCurrent(g)) fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s);
+  }, k * 160);
   await happyHop(g, me.pose.sit ? 1 : 2);
   p.eyes = eyes === 'closed' ? 'closed' : 'center';
 }

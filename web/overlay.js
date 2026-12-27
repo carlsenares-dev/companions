@@ -16,7 +16,7 @@ const CSS = `
 }
 .target:active { cursor: grabbing; }
 .opener {
-  position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  position: absolute;
   width: 36px; height: 36px; padding: 0; margin: 0; box-sizing: border-box; display: grid; place-items: center;
   border-radius: 50%; border: 1px solid rgba(239, 230, 220, .14); background: rgba(30, 26, 23, .7);
   box-shadow: 0 2px 10px rgba(0, 0, 0, .18); cursor: pointer; pointer-events: auto;
@@ -32,11 +32,10 @@ const OPENER = 30;                                  // the opener's portrait, in
 
 const el = (tag, className) => Object.assign(document.createElement(tag), className ? { className } : {});
 
-export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen = () => {} } = {}) {
+export function createOverlay({ nonce, mount, button = true, nameOf = id => id, onOpen = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
   // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them).
-  for (const [name, value] of [['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'],
-    ['margin', '0'], ['padding', '0'], ['border', '0'], ['background', 'none'], ['transform', 'none'], ['filter', 'none']]) {
+  for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', '0'], ['z-index', '2147483000'], ['pointer-events', 'none'], ['overflow', 'clip']]) {
     host.style.setProperty(name, value, 'important');
   }
   const root = host.attachShadow({ mode: 'open' });
@@ -49,6 +48,7 @@ export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen 
   let opener = null, portrait = null;
   if (button) {
     opener = el('button', 'opener');
+    opener.hidden = true;
     opener.type = 'button';
     opener.title = 'Companion settings';
     opener.setAttribute('aria-label', 'Companion settings');
@@ -61,7 +61,7 @@ export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen 
     opener.addEventListener('click', () => onOpen(opener));
     root.append(opener);
   }
-  document.documentElement.append(host);
+  mount.append(host);
 
   // One target per companion, from the runtime's hit regions (logical canvas pixels = client pixels): the
   // box around it, cut to its parts that take clicks. Everything between them stays the page's.
@@ -87,13 +87,36 @@ export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen 
     for (const [id, target] of byId) if (!seen.has(id)) { target.remove(); byId.delete(id); }
   }
 
-  // Where the corner the opener takes ends, in CSS pixels from the left (0 without one): the floor
-  // starts right of it. The opener already keeps out of the safe area.
-  const corner = () => (opener ? opener.getBoundingClientRect().right + 8 : 0);
+  // The page and all hit tests use client pixels. A containing block that moves or scales the
+  // layer, or an invisible ancestor, makes those clicks unsafe.
+  let aligned = false, hidden = false, next = 0, corner;
+  const show = () => {
+    const off = hidden || !aligned;
+    if (canvas.hidden !== off) canvas.hidden = targets.hidden = off;
+  };
+  function layout(view, inset, freeCorner, now, floor) {
+    const r = inset.probe.getBoundingClientRect();
+    aligned = Math.abs(r.x) < 1 && Math.abs(r.y) < 1 && Math.abs(r.width - inset.left - inset.right - 32) < 0.05 && Math.abs(r.height - inset.bottom - 32) < 0.05
+      && host.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false;
+    show();
+    if (!opener) return;
+    if (!aligned || opener.disabled) { opener.hidden = true; next = 0; return; }
+    if (!floor || now >= next) {
+      next = now + 200;
+      const left = view.l + inset.left + 12, right = view.r - inset.right - 48, bottom = view.b - inset.bottom - 48;
+      corner = right >= left && bottom >= view.t + 12 && freeCorner([[left, bottom], [right, bottom], [left, view.t + 12], [right, view.t + 12]]);
+      opener.hidden = !corner;
+      if (corner) { opener.style.left = corner[0] + 'px'; opener.style.top = corner[1] + 'px'; }
+    }
+    if (floor && corner && corner[1] > view.t + 12) {
+      if (corner[0] < view.width / 2) floor.x1 = Math.max(floor.x1, corner[0] + 44);
+      else floor.x2 = Math.min(floor.x2, corner[0] - 8);
+    }
+  }
 
   return {
-    host, root, canvas, targets, opener, portrait, setRegions, corner,
-    setHidden(on) { canvas.hidden = targets.hidden = on; },
+    host, root, canvas, targets, opener, portrait, setRegions, layout,
+    setHidden(on) { hidden = on; show(); },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };
 }

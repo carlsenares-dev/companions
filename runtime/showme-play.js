@@ -15,6 +15,7 @@ import { keepsStill } from '../engine/activity.js';
 import { partyOn } from '../engine/party.js';
 import { asOne, play as playWithPointer } from '../engine/pointer.js';
 import { canWander } from '../engine/wander.js';
+import { leaveSide } from './edges.js';
 
 const PARTNER_WAIT = 6000;                // ms a friend has to get ready for an own thing done with it (one walking in needs a few seconds)
 const NAP = 12000;                        // ms of a nap (a click wakes it sooner)
@@ -23,7 +24,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 // rt: what the runtime lends a Show me (showme.js), its own functions too: with an import of their modules a website's script
 // would hold the names of all that is in those.
 export function createPlayer(rt) {
-  const { sessions, leaveOver, intoSight } = rt;
+  const { sessions, intoSight } = rt;
   const waiting = new Set();              // promises waiting for a frame condition
   let snow = null;                        // the weather's code, once a Show me needed it
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
@@ -351,7 +352,7 @@ export function createPlayer(rt) {
   // it simply goes, out of sight already), and is then off screen without a trace.
   async function leave(g) {
     const me = g.me;
-    if (!me.atHome) await leaveOver(g, me.x < env.W / 2 ? 'left' : 'right');
+    if (!me.atHome) await leaveSide(g, me.x < env.W / 2 ? 'left' : 'right');
     if (isCurrent(g)) rt.dismiss(me);
   }
 

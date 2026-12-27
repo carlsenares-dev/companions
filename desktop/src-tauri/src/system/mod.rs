@@ -429,10 +429,13 @@ pub struct Spot {
     pub y: i32,
     /// Free height above it (nothing it would cover), when known.
     pub room: Option<i32>,
-    /// `Bar`: the bar's rectangle (the companion leans in its rounded right end).
+    /// `Bar`: the bar's rectangle.
     pub bar: Option<Rect>,
     /// `Line`: the line's height (the companion's size there follows the text's).
     pub line: Option<i32>,
+    /// `Line`: the text is to the right of the seat. `Bar`: the companion leans on the left end.
+    #[serde(skip)]
+    pub at_left: bool,
     /// `Edge`: legs hanging over the edge would cover what is right under it: stand only.
     pub stand_only: bool,
     /// `Edge`: a companion covers something there, or it is one place too many on its window.
@@ -493,11 +496,11 @@ pub enum SpotKind {
     /// An edge nobody can say is drawn (a page's box that may only hold others): as `Edge`, and always `by_hand`, but only
     /// for who is let go right at it.
     Guess,
-    /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
-    /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
+    /// The inside of a round bar (a search box): it hops down inside and leans on its free end.
+    /// `bar` the bar's rectangle; `x1..x2` its free part beside its icon and placeholder.
     #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
     Bar,
-    /// A seat right after the end of a line of text (`x1` is just after the last letter), where
+    /// A seat beside the end of a line of text, where
     /// its body covers no other line. `line` the line's height (the companion's size there
     /// follows it), `room` the free height above, `y` a quarter of the line above its bottom.
     Line,
@@ -876,10 +879,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
                 if size < 2.0 {
                     continue;
                 }
-                let mut s = Surface::new(format!("{id}:top:inR"), owner, "pill", pill.l + 4.0, pill.r - 4.0, pill.b - 3.0, spot.weight);
+                let side = if spot.at_left { "L" } else { "R" };
+                let mut s = Surface::new(format!("{id}:top:in{side}"), owner, "pill", pill.l + 4.0, pill.r - 4.0, pill.b - 3.0, spot.weight);
                 s.scale = Some(size);
                 s.pill = Some(pill);
-                s.wall_side = Some("R");
+                s.wall_side = Some(side);
                 s
             }
             SpotKind::Line => {
@@ -887,7 +891,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
                 let mut s = Surface::new(format!("{id}:t"), owner, "text", x1, x2, y(spot.y), spot.weight);
                 s.scale = Some((line / spots::LINE_PER_SCALE).round().clamp(2.0, 8.0));
                 s.inside = Some(true);
-                s.at = Some("x1");
+                s.at = Some(if spot.at_left { "x2" } else { "x1" });
                 s
             }
         };

@@ -32,8 +32,8 @@ export function refreshWorld() {
   if (!provider) return;
   current = provider.snapshot();
   windows = null;
-  // (A handle takes over all of this: `byHand` goes away again, too.)
-  geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, ...s, s: s.s ?? s.scale }]));
+  // (A handle takes over all of this: the drop restrictions go away again, too.)
+  geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, near: undefined, ...s, s: s.s ?? s.scale }]));
   newWorld(geometry);
 }
 export const home = () => current.home || null;

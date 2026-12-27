@@ -6,7 +6,8 @@ import { live } from './lib/live.mjs';
 
 const { tapGlass } = await import('../engine/abilities/assist.js');
 const { hooks } = await import('../engine/acts.js');
-const { tick, wait } = await import('../engine/core.js');
+const { tick, wait, Cancelled } = await import('../engine/core.js');
+const { createPlayer } = await import('../runtime/showme-play.js');
 
 async function screen(t, ids, options = {}) {
   const world = await live(ids, options);
@@ -200,6 +201,18 @@ test('switching a page to Still leaves the drag and a moving Show me where they 
   assert.ok(clawd.held && clawd.x === 500 && duck.dest === goal);
 });
 
+test('an Alive change before the first frame preserves an exact entry', async t => {
+  const { FLOOR } = await import('../engine/world.js');
+  const world = await screen(t, ['clawd'], { options: { companions: [] } });
+  const { runtime } = world, me = world.me('clawd');
+  const spot = { ledge: FLOOR, dx: 400, rest: 'stand' };
+  assert.ok(runtime.commands.enter('clawd', { spot }));
+  const run = me.gen;
+  runtime.setOptions({ alive: true });
+  assert.equal(me.gen, run);
+  assert.equal(me.anchor, spot);
+});
+
 test('both Alive changes let a screen transfer finish in each direction', async t => {
   const world = await screen(t, ['clawd']);
   const { runtime } = world, { commands } = runtime, me = world.me('clawd');
@@ -347,6 +360,32 @@ test('replacing an evil Show me during another duel ends the spell', async t => 
   runtime.commands.remove('duck');
   const before = runtime.inspect.clocks.play;
   await world.until(() => runtime.inspect.clocks.play > before);
+});
+
+test('a stalled visitor cancels the walk without disappearing', async t => {
+  const world = await screen(t, ['clippy'], { size: 2, surfaces: [] });
+  const me = world.me('clippy'), gone = [];
+  const player = createPlayer({ dismiss: visitor => gone.push(visitor) });
+  world.place('clippy', 'floor', 100);
+  const off = world.runtime.on('draw', () => { me.x = 100; });
+  let error;
+  world.runtime.commands.run(me, async g => {
+    try { await player.leave(g); } catch (e) { error = e; }
+  });
+  await world.play(3000, 100);
+  off();
+  assert.ok(error instanceof Cancelled);
+  assert.deepEqual(gone, []);
+  assert.equal(me.alpha, 1);
+});
+
+test('only the current departure can dismiss a visitor already out of sight', async () => {
+  const me = { atHome: true, gen: 2 }, gone = [];
+  const player = createPlayer({ dismiss: visitor => gone.push(visitor) });
+  await player.leave({ me, n: 1 });
+  assert.deepEqual(gone, []);
+  await player.leave({ me, n: 2 });
+  assert.deepEqual(gone, [me]);
 });
 
 test('at five minutes a visitor abandons the original destination and walks out', async t => {

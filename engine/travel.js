@@ -235,7 +235,7 @@ async function hopAlong(ledge, goal, g) {
 
 // One that can't walk goes its own way even for a short move along its surface.
 async function blinkTo(ledge, goal, g) {
-  const me = g.me, own = ownTravel(me.design).find(w => ability(w)?.travel);
+  const me = g.me, own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   if (own) await ownTrip(own, { ledge, dx: goal, rest: 'stand' }, g);
   else { const geo = ledge.geom(); if (!geo) return false; me.x = geo.x1 + goal; }
   return true;

@@ -503,6 +503,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         room: None,
         bar: None,
         line: None,
+        at_left: false,
         stand_only: false,
         by_hand: false,
         hold: Hold::No,
@@ -581,6 +582,24 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
     let world = to_world(&snap, PRIMARY, 0.0).unwrap();
     let line = surface(&world, "win:2a:near2+0:top").expect("the line");
     assert_eq!((line.kind, line.by_hand, line.near, line.sit), ("edge", true, Some(spots::NEAR_BY), None));
+}
+
+#[test]
+fn mirrored_spots_use_the_opposite_text_anchor_and_pill_wall() {
+    let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 900, 700))]);
+    let mut line = spot("line", On::Window(0x2a), SpotKind::Line, 260, 500, 300);
+    line.line = Some(19);
+    line.at_left = true;
+    let mut bar = spot("search", On::Taskbar(0xb0), SpotKind::Bar, 630, 780, 1072);
+    bar.bar = Some(Rect::new(630, 1040, 850, 1072));
+    bar.at_left = true;
+    snap.spots = vec![line, bar];
+
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let text = surface(&world, "win:2a:line:t").unwrap();
+    assert_eq!((text.x1, text.x2, text.at), (260.0, 500.0, Some("x2")));
+    let pill = surface(&world, "taskbar:b0:search:top:inL").unwrap();
+    assert_eq!((pill.x1, pill.x2, pill.wall_side), (634.0, 846.0, Some("L")));
 }
 
 #[test]

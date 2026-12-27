@@ -6,7 +6,7 @@ import { keepsStill } from '../engine/activity.js';
 import { can, ownTravel } from '../engine/catalog.js';
 import { clockNow } from '../engine/clock.js';
 import { freeBeside } from '../engine/apart.js';
-import { arrive, bodyAt, cast, fits, marginOn, restOnScreen, pulse, snapShape, spotPoint, spotScale } from '../engine/companion.js';
+import { bodyAt, cast, fits, marginOn, restOnScreen, pulse, spotPoint, spotScale } from '../engine/companion.js';
 import { clamp, env } from '../engine/core.js';
 import { duelOn } from '../engine/duel.js';
 import * as fx from '../engine/particles.js';
@@ -44,19 +44,35 @@ function spotAt(page, me, { el, x, rest }) {
 
 // Onto the page at that point from its first frame on, without a puff, a hop or a trip; or not at all. True once it is drawn
 // there. `newest()`: whether nothing newer was asked of it while this loaded.
-export async function putAt(page, id, place, newest) {
+export async function putAt(page, id, place, newest, order = {}) {
   const { runtime } = page, there = wanted(place);
   if (!newest()) return false;                               // (also when they were stopped while this part loaded)
   await runtime.ready([id]);
   const me = runtime.inspect.all[id];
   if (!me || !newest() || cast.includes(me)) return false;
-  const spot = spotAt(page, me, there);
-  if (!spot || !runtime.commands.enter(id, { side: 'top' })) return false;
-  arrive(me, spot); snapShape(me);
-  runtime.commands.run(me, async () => {});
-  return new Promise(resolve => {
-    const done = () => { for (const off of offs) off(); resolve(cast.includes(me)); };
-    const offs = ['drawn', 'destroy'].map(name => runtime.on(name, done));
+  const entered = spotAt(page, me, there);
+  if (!entered || !runtime.commands.enter(id, { spot: entered })) return false;
+  // A paused page may change completely before the next frame. Withdraw the entry before it
+  // can be drawn elsewhere, and confirm only a successful frame at the requested spot.
+  return new Promise((resolve, reject) => {
+    function done(ok, error) {
+      for (const off of offs) off();
+      delete order.cancel;
+      if (!ok && cast.includes(me)) runtime.commands.remove(id);
+      if (error) reject(error); else resolve(ok);
+    }
+    function check(drawn) {
+      try {
+        const spot = newest() && !page.canvas?.hidden && isShown(there.el) && spotAt(page, me, there);
+        if (!spot) return done(false);
+        const point = spotPoint(me, spot);
+        if (!point || me.anchor !== entered || spot.ledge.id !== entered.ledge.id || !cast.includes(me)
+          || !me.alpha || me.riding || Math.abs(me.x - point.x) > 0.5 || Math.abs(me.y - point.y) > 0.5) return done(false);
+        if (drawn) done(true);
+      } catch (e) { done(false, e); }
+    }
+    order.cancel = () => done(false);
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
   });
 }
 

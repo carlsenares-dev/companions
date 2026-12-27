@@ -37,6 +37,8 @@ by URL; without it, only the designs are wanted (for portraits, looks, descripti
 When `load` rejects for several, the runtime asks for each on its own, so one that can't be had costs
 only itself; a host does the same for the ones it brings to the start with `loadApart`
 (`engine/load-apart.js`).
+An optional `waitForStart(promise)` lets a host bound startup waits for designs, language and paint.
+It returns the result of the promise or rejects to cancel startup and release the runtime.
 `await runtime.ready(ids, { moves })` makes sure they are here (`moves` defaults to true; one load
 per companion at a time), and `runtime.isReady(id, { moves })` says whether they are.
 `mountSettings` lists the companions whose designs are here, so such a host readies every design
@@ -987,6 +989,7 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   game or party, held, asleep, or interrupted on the way).
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
+  With `{ spot }` instead it starts settled at that spot, ready to draw in the same frame.
 - `hold(id, { x, y, pointerId })`: it is on screen held at that point by that pointer, as if
   picked up there, follows the pointer's `move` events and drops on `up` or `cancel`. Let go, it
   goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or

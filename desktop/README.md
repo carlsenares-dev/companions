@@ -7,6 +7,23 @@ away and walk along the taskbar (the Dock on macOS). Clicks pass through everywh
 the companions. The tray icon (the menu bar icon on macOS) opens the settings window. What is
 different on macOS is under "On macOS" below.
 
+## Windows requirements
+
+The x64 installer requires 64-bit Windows 10 version 1709 (build 16299) or later, including Windows 11,
+and the Microsoft Edge WebView2 Runtime. Setup installs WebView2 if it is missing.
+
+The app's direct DPI calls, `GetDpiForWindow` and `SetThreadDpiAwarenessContext`, require Windows 10
+version 1607. The app uses Per-Monitor V2 for overlay coordinates, which requires version 1703.
+WebView2 follows Edge's support list, which starts at 1709 for regular Windows 10 releases.
+Tauri 2.12 and the Rust MSVC target add no later documented build requirement.
+[DPI calls](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow),
+[thread DPI context](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setthreaddpiawarenesscontext),
+[Per-Monitor V2](https://learn.microsoft.com/en-us/windows/win32/hidpi/dpi-awareness-context),
+[WebView2 platforms](https://learn.microsoft.com/en-us/microsoft-edge/webview2/#supported-platforms),
+[Edge support](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-supported-operating-systems),
+[Tauri 2.12](https://v2.tauri.app/blog/tauri-2.12/#dropping-official-windows-7-support),
+[Rust MSVC target](https://doc.rust-lang.org/stable/rustc/platform-support/windows-msvc.html).
+
 ## Screenshots and screen sharing
 
 On Windows and macOS, visible companions can appear in screenshots and shares of an entire

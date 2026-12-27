@@ -2,8 +2,8 @@
 //! ranges: the visible character range, the line numbers of its first and last character, each
 //! line's range and where it is drawn (`AXBoundsForRange`). Pixel exact, no text read.
 //!
-//! The trap: a line's range includes its newline, and the bounds of a newline reach the text's
-//! right side (550 points for a 53-point line), so a line that reaches that side is asked again
+//! The trap: a line's range includes its newline, and the bounds of a newline can span the view
+//! (550 points for a 53-point line), so a line that reaches both sides is asked again
 //! without its last character (`ink`); a line that is only a newline is blank. Terminals (Warp,
 //! Terminal) give no line geometry or rows as wide as the window: never read.
 //!
@@ -18,8 +18,8 @@ use super::ax::{self, Element, Name};
 
 /// Lines read per look, from the top of what shows.
 pub(super) const MAX_LINES: isize = 60;
-/// A line whose bounds reach this close to the text's right side may end in a newline.
-const NEAR_RIGHT: i32 = 8;
+/// A line whose bounds reach this close to both sides of the view may end in a newline.
+const NEAR_EDGE: i32 = 8;
 
 /// Terminals: their text has no line geometry (Warp) or rows as wide as the window.
 pub(super) fn terminal(bundle: &str) -> bool {
@@ -42,7 +42,7 @@ pub(super) fn terminal(bundle: &str) -> bool {
 pub(super) enum Ink {
     /// Where its text is drawn.
     Line(Rect),
-    /// It reaches the right side: ask again without its last character (its newline).
+    /// It spans the view: ask again without its last character (its newline).
     Trim,
     /// Only a newline.
     Blank,
@@ -53,7 +53,7 @@ pub(super) fn ink(full: Rect, len: isize, area: &Rect) -> Ink {
     if full.width() <= 0 || full.height() <= 0 {
         return Ink::Blank;
     }
-    if full.right < area.right - NEAR_RIGHT {
+    if full.left > area.left + NEAR_EDGE || full.right < area.right - NEAR_EDGE {
         return Ink::Line(full);
     }
     if len <= 1 {
@@ -84,7 +84,7 @@ pub(super) fn glance(doc: &Element, window: &Rect) -> Result<Glance, AXError> {
 }
 
 /// The rectangles of the visible lines' text, top to bottom (at most `MAX_LINES`). `area` is
-/// the text view's whole frame (its right side is where newlines reach).
+/// the text view's whole frame.
 pub(super) fn lines(doc: &Element, area: &Rect) -> Result<Vec<Rect>, AXError> {
     let v = ax::attr(doc, Name::VisibleCharacterRange)?;
     let vis = ax::range(&v).ok_or(AXError::NoValue)?;
@@ -141,6 +141,15 @@ mod tests {
         assert_eq!(ink(Rect::new(192, 316, 192, 332), 1, &area), Ink::Blank);
         // A wrapped line ends in a space, short of the side: as it is.
         assert_eq!(ink(Rect::new(192, 332, 700, 348), 80, &area), Ink::Line(Rect::new(192, 332, 700, 348)));
+    }
+
+    #[test]
+    fn short_right_aligned_ink_stays_whole() {
+        let area = Rect::new(100, 100, 800, 600);
+        for line in [Rect::new(100, 200, 120, 220), Rect::new(780, 200, 800, 220)] {
+            assert_eq!(ink(line, 1, &area), Ink::Line(line));
+        }
+        assert_eq!(ink(Rect::new(100, 200, 800, 220), 1, &area), Ink::Blank);
     }
 
     #[test]
