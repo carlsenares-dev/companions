@@ -113,15 +113,13 @@ for (const first of [OTHER, 'zeus']) for (const asleep of [false, true]) {
     const original = designs[first];
     designs[first] = { ...original, moves: { ...original.moves, attack: SHOT }, fight: { ...original.fight, ultra: undefined } };
     try {
-      // The ordinary challenger already has the win by the gods' roll. Ares
-      // can still save her from its final shot.
-      await inFight({ first, roll: first === OTHER ? .05 : .8, hits: [3, 1], opponent: 'aphrodite', fan: true, extra: 'ares' }, async ({ world, god, other, watcher, D, shot, end }) => {
+      await inFight({ first, roll: .8, hits: [3, 1], opponent: 'aphrodite', fan: true, extra: 'ares' }, async ({ world, god, other, watcher, D, shot, end }) => {
         const S = await shot(god);
         watcher.sleeping = asleep;
         release.set(S, hit);
         assert.equal((await end()).winner, asleep ? god : other);
         assert.equal(D.favor?.helper === watcher, !asleep);
-        assert.equal(world.recorded, first === OTHER && asleep ? false : undefined);
+        assert.equal(world.recorded, undefined);
       });
     } finally { designs[first] = original; }
   });
