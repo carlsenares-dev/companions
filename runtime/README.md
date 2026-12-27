@@ -549,8 +549,9 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
   it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
   else deleted since.
-- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so the host doesn't
-  keep it.
+- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so it isn't one of the
+  deleted: `deleted()` doesn't have it, and it takes the place of none that is there. (The app keeps the last one of an id all the same,
+  should its companion have changed meanwhile; the preview doesn't.)
 - `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
@@ -955,7 +956,7 @@ used up and nothing is in the hand), else false; a
 browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a
 companion can be handed to another screen. An input with `release(pointerId)` is asked to let go of a pointer
 whose button is still down, when the thing it held is taken out of the hand; it may be asked twice. A `move` of a pointer that holds something,
-with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
+with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that, and until then a new press is refused, as whenever something is in the hand.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
 companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
@@ -1045,6 +1046,8 @@ Known limits:
   idle animation, passes and can't be seen then; it takes no clicks either.
 - Where a companion turned to its other side or changed its look in its place, the old one's edge goes on taking
   clicks for up to 12 seconds.
+- While a companion plays with the pointer, a click where the pointer is on it goes to what is behind it: after a flier has landed there, for up to
+  three seconds.
 - What isn't drawn with its body takes no clicks: a drink or a file in its hand (`pose.hold`), a parachute, a
   thinking bubble, a prop. What a block arm holds (a spear, a shield) is part of the arm and takes them where it can
   be seen.

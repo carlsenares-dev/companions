@@ -56,9 +56,10 @@ use objc2_application_services::AXError;
 use objc2_core_foundation::{kCFRunLoopDefaultMode, CFAbsoluteTimeGetCurrent, CFRetained, CFRunLoop, CFRunLoopRunResult, CFRunLoopTimer};
 
 use super::super::covered::Cover;
+use super::super::lines;
 use super::super::spots::{
-    backoff, choose, full_rows, join_page, line_seats, merge_lines, page_step, scrolled, shows_a_third, window_spots, Allowance, AppsControl, Cadence,
-    Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
+    backoff, choose, join_page, page_step, shows_a_third, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules,
+    READS,
 };
 use super::super::{AppParts, AppWindow, Engine, Hold, On, Rect, Slide, Snapshot, Spot, SpotKind, WebWindow, DEFAULT_SIZE};
 use super::desktop_folder::{desktop_folder, Access};
@@ -251,7 +252,8 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
     }
     if let Some((frame, spots)) = &found.dock {
         if let Some(bar) = snapshot.taskbars.iter_mut().find(|t| t.id == DOCK_ID) {
-            if bar.auto_hide || (bar.edge == super::super::Edge::Bottom && bar.bounds.intersect(frame).is_some()) {
+            // (One that stays up keeps its strip, the floor: no look at it, a failed one or none, changes that.)
+            if bar.auto_hide {
                 (bar.bounds, bar.slide) = (*frame, found.slide);
             }
             out.extend(spots.iter().map(|s| Spot { on: On::Taskbar(bar.id), ..s.clone() }));
@@ -481,6 +483,8 @@ struct Seen {
     controls: Vec<Spot>,
     lines: Vec<Spot>,
     docs: Vec<Doc>,
+    /// Which of them the next turn begins with (`lines::turn`).
+    first_doc: usize,
     /// What its elements are for the rules, and where among them it shows the web (`page`: while
     /// that is read).
     parts: Vec<Part>,
@@ -515,6 +519,7 @@ impl Seen {
             controls: Vec::new(),
             lines: Vec::new(),
             docs: Vec::new(),
+            first_doc: 0,
             parts: Vec::new(),
             area: None,
             page: None,
@@ -528,6 +533,11 @@ impl Seen {
             web: 0,
             asked: false,
         }
+    }
+
+    /// Its text views are to be read, or to be looked at whether they changed.
+    fn ask(&mut self) {
+        self.docs.iter_mut().for_each(|d| d.text.lines.ask());
     }
 
     /// Everything found in it goes with it when it only moved.
@@ -747,26 +757,18 @@ struct Doc {
     /// Its whole frame (newlines reach its right side) and the part of it that shows.
     area: Rect,
     shown: Rect,
-    glance: Option<text::Glance>,
-    /// The visible lines (to tell a scroll from typing), the ids' generation, the seats.
-    lines: Vec<Rect>,
-    generation: u32,
-    seats: Vec<Spot>,
-    /// Every line is as wide as the text (a terminal's rows): not read again until the window
-    /// is looked at again.
-    full_rows: bool,
+    text: text::Text,
 }
 
 impl Doc {
-    /// Moved with its window. (The glance is relative to the window already.)
+    /// Moved with its window.
     fn shift(&mut self, dx: i32, dy: i32) {
         if dx == 0 && dy == 0 {
             return;
         }
         self.area = shift(&self.area, dx, dy);
         self.shown = shift(&self.shown, dx, dy);
-        self.lines = self.lines.iter().map(|r| shift(r, dx, dy)).collect();
-        self.seats = self.seats.iter().map(|s| moved(s, dx, dy)).collect();
+        self.text.shift(dx, dy);
     }
 }
 
@@ -1117,13 +1119,19 @@ impl Looker {
         let settling = !self.background.rotating(w.id) && seen.settling(now);
         let deeper = depth == Depth::All && seen.depth == Depth::Fields;
         let look = still && !self.dock_first && (seen.walk.is_some() || resized || deeper || settling || seen.tab.look_due(now) || due(seen.looked, controls_every, now));
-        let read = !resized
-            && seen.docs.iter().any(|d| !d.full_rows)
-            && (due(seen.read, text_every, now) || (changed && due(seen.read, cadence.nudge_text, now)));
+        for d in &mut seen.docs {
+            d.text.lines.again |= changed;
+        }
+        let soon = due(seen.read, cadence.nudge_text, now);
+        if due(seen.read, text_every, now) || (changed && soon) {
+            seen.ask();
+        }
+        // (What the last turn had no time for goes on as soon as after a change.)
+        let read = !resized && soon && seen.docs.iter().any(|d| d.text.lines.due);
         if look {
             self.look(w, depth);
         } else if read {
-            self.read(w, changed, false);
+            self.read(w, false);
         }
         if self.apps.get(&w.pid).is_some_and(|a| a.rests(Instant::now())) {
             return;
@@ -1408,10 +1416,13 @@ impl Looker {
                 });
                 docs.push(match old {
                     // The same text view where it was: its glance says whether its lines changed.
-                    Some(d) if !resized && !d.full_rows && d.area == area && d.shown == shown => Doc { element, ..d },
+                    Some(d) if !resized && !d.text.lines.full_rows && d.area == area && d.shown == shown => Doc { element, ..d },
                     // Read once more (a text view that moved or changed, a terminal's rows).
-                    Some(d) => Doc { element, area, shown, glance: None, seats: Vec::new(), full_rows: false, ..d },
-                    None => Doc { element, id: e.id, area, shown, glance: None, lines: Vec::new(), generation: 0, seats: Vec::new(), full_rows: false },
+                    Some(mut d) => {
+                        d.text.start_over();
+                        Doc { element, area, shown, ..d }
+                    }
+                    None => Doc { element, id: e.id, area, shown, text: text::Text::default() },
                 });
             }
         }
@@ -1419,52 +1430,25 @@ impl Looker {
         if seen.docs.is_empty() {
             seen.lines.clear();
         } else {
-            self.read(w, false, first);
+            seen.ask();
+            self.read(w, first);
         }
     }
 
-    /// The text views' visible lines: a glance first, the lines when something changed.
-    fn read(&mut self, w: &AppWindow, changed: bool, first: bool) {
+    /// One turn for the text views that are due: a glance first, the lines when something changed, as many as there is time for.
+    fn read(&mut self, w: &AppWindow, first: bool) {
         let t0 = Instant::now();
         let Some(app) = self.apps.get_mut(&w.pid) else { return };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
-        let mut failed: Option<AXError> = None;
-        let mut spots = Vec::new();
-        for (k, doc) in seen.docs.iter_mut().enumerate() {
-            if doc.full_rows {
-                continue;
+        let (deadline, program) = (t0 + BUDGET, (app.program.bundle.as_str(), app.program.name.as_str()));
+        let failed = lines::turn(&mut seen.docs, &mut seen.first_doc, deadline, |d| &mut d.text.lines, |e| ax::timed_out(*e), |k, d| {
+            if d.text.read(&d.element, &w.bounds, &d.area, deadline)? {
+                d.text.lines.tell(&d.shown, S, k, program);
             }
-            let deadline = t0 + BUDGET;
-            let glance = text::glance(&doc.element, &w.bounds, deadline);
-            let rects = match text::refresh(&mut doc.glance, changed, glance, |vis| text::lines(&doc.element, &doc.area, vis, deadline)) {
-                Ok(None) => {
-                    spots.extend(doc.seats.iter().cloned());
-                    continue;
-                }
-                Ok(Some(r)) => r,
-                Err(e) => {
-                    failed = Some(e);
-                    if ax::timed_out(e) {
-                        break;
-                    }
-                    continue;
-                }
-            };
-            let lines = merge_lines(&rects, &doc.shown);
-            if scrolled(&doc.lines, &lines) {
-                doc.generation = doc.generation.wrapping_add(1);
-            }
-            doc.lines = lines;
-            doc.full_rows = full_rows(&doc.lines, &doc.shown);
-            doc.seats = if doc.full_rows {
-                Vec::new()
-            } else {
-                line_seats(&doc.lines, &doc.shown, S, k, doc.generation, (&app.program.bundle, &app.program.name))
-            };
-            spots.extend(doc.seats.iter().cloned());
-        }
+            Ok(())
+        });
         seen.read = Some(Instant::now());
-        seen.lines = spots;
+        seen.lines = seen.docs.iter().flat_map(|d| d.text.lines.seats.iter().cloned()).collect();
         let took = t0.elapsed();
         if let Some(e) = failed {
             self.stats.failures += 1;
@@ -1483,7 +1467,7 @@ impl Looker {
     /// An app is heard while one of its windows has text that is read (typing and scrolling
     /// say "read again"); otherwise not at all.
     fn observe_text(&mut self) {
-        let wanted: HashSet<u32> = self.seen.values().filter(|s| s.docs.iter().any(|d| !d.full_rows)).map(|s| s.pid).collect();
+        let wanted: HashSet<u32> = self.seen.values().filter(|s| s.docs.iter().any(|d| !d.text.lines.full_rows)).map(|s| s.pid).collect();
         for (pid, app) in self.apps.iter_mut() {
             if !wanted.contains(pid) {
                 (app.observer, app.observed) = (None, false);
@@ -1683,6 +1667,8 @@ fn icons_always() -> bool {
     *ALWAYS.get_or_init(|| std::env::var("COMPANIONS_DEBUG_APPS_ICONS").is_ok_and(|v| v.trim() == "always"))
 }
 
+#[cfg(test)]
+mod answers;
 #[cfg(test)]
 mod drawn;
 #[cfg(test)]

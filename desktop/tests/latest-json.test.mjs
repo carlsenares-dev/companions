@@ -3,11 +3,11 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { latestJson, writeLatestJson } from '../scripts/latest-json.mjs';
+import { latestJson, minimumSystem, writeLatestJson } from '../scripts/latest-json.mjs';
 import { releaseFiles } from '../scripts/release-files.mjs';
 import { DESKTOP, currentVersion } from '../scripts/version.mjs';
 import { checkedFixture, inFolder, installer, macArchive, makeKey, writeRelease } from './release-fixtures.mjs';
@@ -43,6 +43,27 @@ test('Windows gets the installer, both kinds of Mac the one universal app', () =
   assert.deepEqual(json.platforms['darwin-aarch64'], mac);
   assert.deepEqual(json.platforms['darwin-x86_64'], mac);
 });
+
+test('it names the oldest systems that the Mac bundle and the Windows installer take', () =>
+  inFolder((folder) => {
+    const read = (file) => readFileSync(join(DESKTOP, 'src-tauri', file), 'utf8');
+    const { minimum_system: minimum } = make(release());
+    assert.deepEqual(minimum, minimumSystem());
+    assert.deepEqual(Object.keys(minimum), ['macos', 'windows'], "as Rust calls the systems, which is how the app looks for its own");
+    assert.equal(minimum.macos, JSON.parse(read('tauri.macos.conf.json')).bundle.macOS.minimumSystemVersion);
+    assert.ok(read('windows/hooks.nsh').includes(`\${AtLeastBuild} ${minimum.windows.replace(/^10\.0\./, '')}\n`));
+
+    mkdirSync(join(folder, 'windows'));
+    const from = (macos, hooks) => {
+      writeFileSync(join(folder, 'tauri.macos.conf.json'), JSON.stringify({ bundle: { macOS: { minimumSystemVersion: macos } } }));
+      writeFileSync(join(folder, 'windows/hooks.nsh'), hooks);
+      return minimumSystem(folder);
+    };
+    const asks = (build) => `  \${IfNot} \${AtLeastBuild} ${build}\n`;
+    assert.deepEqual(from('14.2', asks(22000)), { macos: '14.2', windows: '10.0.22000' });
+    for (const macos of [undefined, '', '14.x', '14.2.1.1']) assert.throws(() => from(macos, asks(22000)), /is not a macOS version/);
+    for (const hooks of ['', asks(16299) + asks(22000)]) assert.throws(() => from('14.2', hooks), /expected one Windows build/);
+  }));
 
 test('a system without its signed file, or with two, is an error', () => {
   const { [EXE]: exe, [MAC]: mac } = release();

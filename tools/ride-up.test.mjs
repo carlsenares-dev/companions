@@ -126,6 +126,15 @@ for (const id of ['bit', 'clawd', 'dino', 'bat']) {
   }));
 }
 
+test('a window that has been full screen is forgotten once fifty others have been since', () => on('bit', 0.5, async ({ me, put, step, frames }) => {
+  for (const id of ['b', ...Array.from({ length: 50 }, (_, k) => `w${k}`)]) {
+    put(HOME, at(id, 0, 0, W, H, 0)); await step(2);
+    put(HOME); await step(1, 3000);
+  }
+  put(at('b', 0, 0, W, H, 2));                             // its number, but another window by now, for all anybody knows
+  topped(me, await frames(16));
+}));
+
 // A host can tell a window that moves where it will be in a moment, with `told` for where it is now.
 for (const id of ['bit', 'clawd', 'dino']) test(`${id}: where only the look ahead is past the top it stays on, no higher than all of it shows`, () => on(id, 0.5, async ({ me, put, screen, step, frames, rests, floor }) => {
   const { gen } = me, limit = highest(me), show = (y, told) => { put(at('a', 300, y, 900, y + 260)); if (told !== undefined) screen.surfaces[0].told = told; };

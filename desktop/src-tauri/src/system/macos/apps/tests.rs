@@ -57,6 +57,14 @@ fn dock(auto_hide: bool) -> Taskbar {
 }
 
 #[test]
+fn a_programs_name_is_cut_where_it_is_read() {
+    // (No process has this number, so all that is known is what its file is called.)
+    let program = ax::program(i32::MAX as u32, || "é".repeat(20000));
+    assert_eq!(program.name, "é".repeat(120));
+    assert_eq!(ax::program(i32::MAX as u32, || "tool".into()).name, "tool");
+}
+
+#[test]
 fn only_windows_on_screen_are_matched_stage_manager_lists_the_others_too() {
     // Accessibility lists an app's windows in every stage; the snapshot has only those on
     // screen (CoreGraphics). A window it can't name (no CGWindowID) is left out as well.
@@ -111,15 +119,10 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let mut on_its_way = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&going, &mut on_its_way, &SpotRules::default());
     assert_eq!((on_its_way.taskbars[0].slide, snap.taskbars[0].slide), (slide, None));
-    // Its reserved strip stays in the work area. Only its glass supports feet.
+    // A Dock that stays up keeps its strip, which is the floor (answers.rs), and has its icons too.
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
     place(&found, &mut up, &SpotRules::default());
-    assert_eq!(up.taskbars[0].bounds, frame);
-    let world = crate::system::to_world(&up, "display:1", 0.0).unwrap();
-    assert_eq!(world.floor.y, 982.0);
-    let glass = world.surfaces.iter().find(|s| s.kind == "bar").unwrap();
-    assert_eq!((glass.x1, glass.x2, glass.y), (200.0, 1300.0, 915.0));
-    assert_eq!(up.spots.len(), 2);
+    assert_eq!((&up.taskbars[0], up.spots.len()), (&dock(false), 2));
     // The Dock's switch off: no icons (its frame still known from the last look).
     let mut off = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&found, &mut off, &SpotRules::new(true, false, true, Vec::<String>::new()));
@@ -932,7 +935,7 @@ fn live_spots() {
             s.looks
         );
         for d in &s.docs {
-            println!("  doc area {:?} shown {:?}, {} lines: {:?}", d.area, d.shown, d.lines.len(), d.lines.iter().take(40).collect::<Vec<_>>());
+            println!("  doc area {:?} shown {:?}: {:?}", d.area, d.shown, d.text.lines);
         }
     }
     println!(

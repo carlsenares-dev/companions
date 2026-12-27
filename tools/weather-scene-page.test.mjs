@@ -116,6 +116,43 @@ test('in Hidden what isn\'t done is answered and gone at once, and one that stan
   }
 });
 
+test('Still in the middle of it: what isn\'t done is answered and gone at once, and both stand where they are', async () => {
+  for (const when of [() => standing(), () => man()?.site?.rolling.length, () => man()?.n === 1]) {
+    await opens();
+    const its = asks(), who = PAIR.map(world.me), where = () => who.map(me => me.x);
+    await world.until(when, 60 * SECOND);
+    await world.play(100);
+    page.chooses('still');
+    await soon();
+    assert.deepEqual([its.answer, nothing()], [false, true], `${when}`);
+    await world.until(() => who.every(me => me.idle && !me.moving && me.anchor), 3 * SECOND);
+    const were = where();
+    await world.play(2 * SECOND);
+    assert.deepEqual(where(), were, `${when}`);
+    assert.ok(nothing());
+  }
+});
+
+test('in Still one that stands stays, and one that is there at once is left alone, whatever else changes', async () => {
+  await opens();
+  await answered(asks());
+  page.chooses('still');
+  await world.play(100);
+  assert.ok(man() && !man().site);
+  const gone = away();
+  await soon();
+  assert.ok(gone.answer && nothing());
+  await world.play(SECOND);
+  PAIR.forEach((id, i) => world.place(id, 'bar', X + (i ? 160 : -160)));
+  await world.play(50);
+  const its = asks();
+  await soon();
+  assert.ok(standing() && its.answer === undefined, 'no frame has come yet');
+  page.chooses('still');
+  await world.play(100);
+  assert.ok(its.answer === true && man());
+});
+
 test('one that sinks when Hidden comes is gone at once, for whoever waits for that', async () => {
   await opens();
   await answered(asks());

@@ -17,7 +17,7 @@ use objc2_app_kit::NSRunningApplication;
 use objc2_application_services::{AXCopyMultipleAttributeOptions, AXError, AXObserver, AXUIElement, AXValue, AXValueType};
 use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize, Type, CFURL};
 
-use super::super::super::Rect;
+use super::super::super::{short_name, Rect};
 use super::super::desktop_folder::Allowed;
 use super::super::display::rect;
 use super::icons::Icon;
@@ -208,6 +208,40 @@ pub(super) fn some_element(pid: u32) -> Element {
     Application::new(pid).0
 }
 
+/// What answers in place of every app, in a test: which element is asked for what, with which parameter.
+#[cfg(test)]
+type Answers = Box<dyn FnMut(&AXUIElement, Name, Option<&CFType>) -> Result<CFRetained<CFType>, AXError>>;
+
+#[cfg(test)]
+thread_local! {
+    static ANSWERS: std::cell::RefCell<Option<Answers>> = const { std::cell::RefCell::new(None) };
+}
+
+/// As long as this lives, `answers` hears what this thread asks any element by `attr`, `attrs` and `param`, and no app does.
+#[cfg(test)]
+#[must_use]
+pub(super) struct Answering;
+
+#[cfg(test)]
+impl Answering {
+    pub fn with(answers: impl FnMut(&AXUIElement, Name, Option<&CFType>) -> Result<CFRetained<CFType>, AXError> + 'static) -> Answering {
+        ANSWERS.set(Some(Box::new(answers)));
+        Answering
+    }
+}
+
+#[cfg(test)]
+impl Drop for Answering {
+    fn drop(&mut self) {
+        ANSWERS.set(None);
+    }
+}
+
+#[cfg(test)]
+fn made_up(el: &AXUIElement, name: Name, parameter: Option<&CFType>) -> Option<Result<CFRetained<CFType>, AXError>> {
+    ANSWERS.with_borrow_mut(|a| a.as_mut().map(|answers| answers(el, name, parameter)))
+}
+
 /// Calls through elements made from it inherit nothing, so the default for every element of
 /// this process: set once, on the finder's thread, before any call.
 pub(super) fn set_default_timeout() {
@@ -224,6 +258,10 @@ pub(super) fn held(el: &Element) -> Result<Vec<Element>, AXError> {
 
 /// One attribute's value.
 pub(super) fn attr(el: &AXUIElement, name: Name) -> Result<CFRetained<CFType>, AXError> {
+    #[cfg(test)]
+    if let Some(answer) = made_up(el, name, None) {
+        return answer;
+    }
     value(el, &name.cf())
 }
 
@@ -251,6 +289,14 @@ fn value(el: &AXUIElement, cf: &CFString) -> Result<CFRetained<CFType>, AXError>
 
 /// Several attributes in one call; a value is `None` when the element doesn't have it.
 pub(super) fn attrs(el: &AXUIElement, names: &[Name]) -> Result<Vec<Option<CFRetained<CFType>>>, AXError> {
+    #[cfg(test)]
+    if ANSWERS.with_borrow(|a| a.is_some()) {
+        let answer = |name: &Name| match made_up(el, *name, None) {
+            Some(Err(AXError::NoValue)) | None => Ok(None),
+            Some(answer) => answer.map(Some),
+        };
+        return names.iter().map(answer).collect();
+    }
     let cf: Vec<CFRetained<CFString>> = names.iter().map(|n| n.cf()).collect();
     let array = CFArray::from_retained_objects(&cf);
     let mut out: *const CFArray = std::ptr::null();
@@ -272,6 +318,10 @@ pub(super) fn attrs(el: &AXUIElement, names: &[Name]) -> Result<Vec<Option<CFRet
 
 /// A parameterized attribute's value for a parameter.
 pub(super) fn param(el: &AXUIElement, name: Name, parameter: &CFType) -> Result<CFRetained<CFType>, AXError> {
+    #[cfg(test)]
+    if let Some(answer) = made_up(el, name, Some(parameter)) {
+        return answer;
+    }
     let mut out: *const CFType = std::ptr::null();
     let cf = name.cf();
     // SAFETY: `out` is a live local; the value follows the Create rule.
@@ -368,6 +418,13 @@ pub(super) fn range_value(location: isize, length: isize) -> Option<CFRetained<A
     unsafe { AXValue::new(AXValueType::CFRange, NonNull::from(&mut r).cast::<c_void>()) }
 }
 
+/// A position, a size or the bounds of a range, as an app would tell of it (`kind` says which `v` is).
+#[cfg(test)]
+pub(super) fn a_value<T>(kind: AXValueType, mut v: T) -> CFRetained<CFType> {
+    // SAFETY: `v` is live, and has the layout of `kind`.
+    unsafe { AXValue::new(kind, NonNull::from(&mut v).cast::<c_void>()) }.unwrap().into()
+}
+
 // ---------- windows and apps ----------
 
 type GetWindow = unsafe extern "C" fn(*const AXUIElement, *mut u32) -> AXError;
@@ -417,7 +474,7 @@ pub(super) fn program(pid: u32, exe: impl FnOnce() -> String) -> Program {
         let name = app.as_ref().and_then(|a| a.localizedName()).map(|s| s.to_string()).filter(|s| !s.is_empty());
         let path = app.as_ref().and_then(|a| a.bundleURL()?.path()).map(|s| PathBuf::from(s.to_string())).unwrap_or_default();
         let bundle = bundle.unwrap_or_else(exe);
-        let name = name.unwrap_or_else(|| bundle.clone());
+        let name = short_name(name.as_deref().unwrap_or(&bundle));
         Program { bundle, name, path }
     })
 }

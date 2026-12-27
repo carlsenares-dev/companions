@@ -298,6 +298,20 @@ test('whoever stands in the way goes aside first, but not one that takes part in
   assert.equal(theirs().length, 0);
 });
 
+test('ended at once, nobody goes on for it: neither the two nor whoever was on the way out of theirs', async () => {
+  const who = ['frog', 'fox', 'bit'], where = () => who.map(id => me(id).x);
+  await stage(who, { at: [X - 300, X + 300, X + 10] });
+  const its = asks(undefined, { size: 'big' });
+  await world.until(() => me('bit').moving, SECOND);
+  await world.play(100);
+  its.scene.ends();
+  // (Its whole way takes more than two seconds.)
+  await world.until(() => idle(...who) && who.every(id => !me(id).moving), 1500);
+  const were = where();
+  await world.play(2 * SECOND);
+  assert.deepEqual([where(), its.answer, standing()], [were, false, null]);
+});
+
 test('whoever comes to rest in their way while they build goes on again', async () => {
   for (const off of [-34, -20, 25, 38]) {
     await stage(['frog', 'fox', 'bit'], { at: [X - 160, X + 160, X + 560] });

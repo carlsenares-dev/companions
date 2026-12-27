@@ -98,6 +98,15 @@ pub fn app_key(app: &str) -> String {
     app.trim().to_lowercase()
 }
 
+/// The most letters of a program's name for people. It is the program that says it, and it goes with each of its places and into
+/// the saved list of apps, so it can't be of any length.
+const NAME_LETTERS: usize = 120;
+
+/// A program's name for people as it is kept: cut short when it is longer than any real one. For where a program is read.
+pub fn short_name(name: &str) -> String {
+    name.chars().take(NAME_LETTERS).collect()
+}
+
 /// Program keys, sorted and without doubles or empty ones.
 fn keys<S: AsRef<str>>(apps: impl IntoIterator<Item = S>) -> Vec<String> {
     let mut out: Vec<String> = apps.into_iter().map(|a| app_key(a.as_ref())).filter(|a| !a.is_empty()).collect();
@@ -493,9 +502,10 @@ impl Background {
 }
 
 /// An old read cannot invite new landings. Rotating away from a window
-/// alone does not dislodge someone still standing on its line.
+/// alone does not dislodge someone still standing on its line. (`checked` None: it is to be looked at anew,
+/// and what it has stays until then.)
 pub fn expire(places: &mut Vec<Spot>, checked: Option<Instant>, now: Instant, every: Duration, control: &AppsControl) {
-    if !places.is_empty() && checked.is_none_or(|t| now.duration_since(t) > every * 2) {
+    if !places.is_empty() && checked.is_some_and(|t| now.duration_since(t) > every * 2) {
         let state = control.state();
         places.retain_mut(|s| {
             s.hold = Hold::Leaving;
@@ -533,28 +543,6 @@ fn sample(bounds: Rect, w: &AppWindow, windows: &[AppWindow]) -> i64 {
         }
     }
     shown * area / 64
-}
-
-/// One deadline across all documents of a window. A native call already
-/// in progress has its own timeout. Never start another after failure.
-pub fn text_ranges<E>(
-    deadline: Instant,
-    ranges: impl Iterator<Item = i32>,
-    timeout: E,
-    mut read: impl FnMut(i32, &mut Vec<Rect>) -> Result<(), E>,
-) -> Result<Vec<Rect>, E> {
-    let mut out = Vec::new();
-    for k in ranges.take(2000) {
-        if Instant::now() >= deadline {
-            return Err(timeout);
-        }
-        read(k, &mut out)?;
-        if out.len() >= 2000 {
-            out.truncate(2000);
-            break;
-        }
-    }
-    Ok(out)
 }
 
 // ---------- how often ----------
@@ -2418,20 +2406,6 @@ mod tests {
         assert_eq!(choose(found, &SpotRules::default()).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
     }
 
-    #[test]
-    fn a_stalled_text_provider_costs_one_timeout_and_the_next_gets_its_turn() {
-        let mut calls = 0;
-        for stalls in [true, false] {
-            let result = text_ranges(Instant::now() + Duration::from_secs(1), 0..60, (), |_, _| {
-                calls += 1;
-                if stalls { Err(()) } else { Ok(()) }
-            });
-            assert_eq!(result.is_err(), stalls);
-            assert_eq!(calls, if stalls { 1 } else { 61 });
-        }
-        assert!(text_ranges(Instant::now(), 0..60, (), |_, _| unreachable!()).is_err());
-    }
-
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
         AppWindow { id, pid: id as u32, owner: "a.exe".into(), class: "A".into(), bounds, z, in_parts: None }
     }
@@ -2451,6 +2425,8 @@ mod tests {
         let control = AppsControl::default();
         let mut seats = line_seats(&[Rect::new(100, 300, 180, 318)], &bounds, super::super::DEFAULT_SIZE, 0, 0, ("a", "A"));
         assert!(!seats.is_empty());
+        expire(&mut seats, None, start + every, MAINS.back_text, &control);
+        assert!(!seats.is_empty(), "to be looked at anew");
         let mut occupied = seats.clone();
         let body = Rect::new(200, 260, 240, seats[0].y);
         for i in 0..=4 {

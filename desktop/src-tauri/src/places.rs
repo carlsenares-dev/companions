@@ -119,7 +119,8 @@ pub fn seen_list(text: Option<&str>) -> Vec<SeenApp> {
 
 /// The list after the apps in `appeared` (front window first) were seen: they go to the front
 /// (one already in the list moves there, keeping its file when none is known now, and what it
-/// was known to show of the web). Both limits give priority to apps with individual choices.
+/// was known to show of the web). Both limits give priority to apps with individual choices. An entry
+/// that is over the byte limit by itself gives up its name or its file, and no other goes for it.
 pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Vec<SeenApp> {
     let mut out: Vec<SeenApp> = Vec::new();
     for a in appeared {
@@ -144,6 +145,18 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
             out.push(e.clone());
         }
     }
+    // Measure the same JSON the store gets, including escaped characters and separators.
+    // In a nonempty array the closing bracket takes the place of the last entry's comma.
+    let size = |e: &SeenApp| serde_json::to_string(e).expect("a seen app is serializable").len() + 1;
+    out.retain_mut(|e| {
+        let fits = |e: &SeenApp| 1 + size(e) <= MAX_VALUE;
+        while !fits(e) && !(e.name.is_empty() && e.file.is_empty()) {
+            let longer = if e.name.len() > e.file.len() { &mut e.name } else { &mut e.file };
+            longer.clear();
+        }
+        fits(e)
+    });
+
     let configured = |e: &SeenApp| rules.is_off(&e.app) || rules.page_chosen(&e.app).is_some();
     let mut ordinary = 0;
     out.retain(|e| {
@@ -154,9 +167,6 @@ pub fn remember(list: &[SeenApp], appeared: &[SeenApp], rules: &SpotRules) -> Ve
         ordinary <= REMEMBER
     });
 
-    // Measure the same JSON the store gets, including escaped characters and separators.
-    // In a nonempty array the closing bracket takes the place of the last entry's comma.
-    let size = |e: &SeenApp| serde_json::to_string(e).expect("a seen app is serializable").len() + 1;
     let mut sizes: Vec<usize> = out.iter().map(size).collect();
     let mut bytes = 1 + sizes.iter().sum::<usize>();
     while out.len() > MAX_SEEN || bytes > MAX_VALUE {
@@ -267,7 +277,8 @@ impl Places {
             Ok(_) => app.state::<Panel>().changed(SEEN, &text),
             Err(e) => log(json!({ "kind": "settings", "problem": "apps seen not kept", "error": e.to_string() })),
         }
-        log(json!({ "kind": "places", "seen": fresh.iter().map(|e| e.app.as_str()).collect::<Vec<_>>(), "apps": next.len() }));
+        // (How many, not which: the log says nothing about what somebody uses.)
+        log(json!({ "kind": "places", "seen": fresh.len(), "apps": next.len() }));
     }
 }
 
@@ -422,9 +433,32 @@ mod tests {
         mail.web = Some(Web::Page);
         mail.engine = Some(Engine::WebKit);
         let rules = SpotRules::default().with_pages_off(["com.example.mail"]);
+        let kept = SeenApp { file: String::new(), ..mail.clone() };
+        // Too long by itself.
         let next = remember(&[mail.clone()], &[seen("new.exe")], &rules);
+        assert_eq!(next, [seen("new.exe"), kept.clone()]);
+        // Two that are too long together: the older one's goes.
+        mail.file = format!("/{}/Mail", "folder/".repeat(1300));
+        let notes = SeenApp { app: "com.example.notes".into(), ..mail.clone() };
+        let rules = rules.with_pages_off(["com.example.mail", "com.example.notes"]);
+        let next = remember(&[notes.clone(), mail], &[], &rules);
         assert!(serde_json::to_string(&next).unwrap().len() <= MAX_VALUE);
-        assert_eq!(next, [SeenApp { file: String::new(), ..mail }]);
+        assert_eq!(next, [notes, kept]);
+    }
+
+    #[test]
+    fn an_entry_too_long_by_itself_costs_the_others_nothing() {
+        let list: Vec<SeenApp> = (0..8).map(|i| seen(&format!("app{i}.exe"))).collect();
+        let long = "n".repeat(20000);
+        for (new, first) in [
+            (SeenApp { name: long.clone(), ..seen("new.exe") }, Some(SeenApp { name: String::new(), ..seen("new.exe") })),
+            (SeenApp { file: long.clone(), ..seen("new.exe") }, Some(SeenApp { file: String::new(), ..seen("new.exe") })),
+            // Nothing is left to give up: it isn't listed.
+            (seen(&long), None),
+        ] {
+            let next = remember(&list, &[new], &SpotRules::default());
+            assert_eq!(next, first.into_iter().chain(list.clone()).collect::<Vec<_>>());
+        }
     }
 
     #[test]

@@ -440,6 +440,8 @@ export const STRINGS = {
   'closing.settings': 'Your last changes aren’t saved yet.',
   'closing.setting': 'A setting couldn’t be saved.',
   notSaving: 'Changes can’t be saved right now. Quit the app and start it again.',
+  newerSettings: 'Your settings are from a newer version of this app. Update the app to use them.',
+  settingsKeptAside: 'Your settings file was damaged, so some settings may be reset. The old file was kept as {name}.',
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
   pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',

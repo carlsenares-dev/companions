@@ -264,6 +264,17 @@ fn a_bar_that_hides_itself_is_a_surface_over_the_floor_while_it_shows() {
 }
 
 #[test]
+fn a_bar_that_stays_up_is_the_floor_all_along_the_screen_however_wide_it_is() {
+    // A taskbar from side to side, and one that leaves some of the screen free beside it.
+    for (l, r) in [(0, 1920), (400, 1500), (0, 1500)] {
+        let snap = desktop(vec![primary(Rect::new(0, 0, 1920, 1032))], Vec::new(), vec![bar(0xb0, PRIMARY, Rect::new(l, 1032, r, 1080), Edge::Bottom, false, 2)]);
+        let world = to_world(&snap, PRIMARY, 4.0).unwrap();
+        assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1032.0, z: 2, weight: FLOOR_WEIGHT }, "{l} to {r}");
+        assert!(world.surfaces.is_empty(), "{l} to {r}: {:?}", world.surfaces);
+    }
+}
+
+#[test]
 fn a_bar_on_its_way_says_when_it_was_looked_at_and_is_there_from_its_first_row_on() {
     let world = |top: i32, look: u32, ago: u64| {
         let slide = Some(Slide { seen: Instant::now() - Duration::from_millis(ago), look, out: 1020 });

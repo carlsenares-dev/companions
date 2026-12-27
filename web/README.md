@@ -418,6 +418,7 @@ const stands = await Companions.showMe('frog', 'snowman', { with: 'fox', place: 
   within two seconds, and the promise comes when it is gone. Then there can be another.
 - In Still, and so for visitors who asked for less motion, it is there at once, whole, and nobody goes anywhere. Only what is left of the hill lies round its foot, not half as wide: a page
   that draws hills draws none for it then. `Companions.snowman(false)` takes it away at once there.
+  When the visitor chooses Still while they build, the promise is `false` at once, nothing of it stays, and nobody goes on: each stops where it is.
 - In Hidden there is none: when the visitor chooses that while they build, the promise is `false` at once. One that stands already is there again when they are shown again, and
   `Companions.snowman(false)` takes it away at once.
 - A pause or a background tab holds building and sinking until the animation can resume.

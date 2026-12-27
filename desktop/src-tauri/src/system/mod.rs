@@ -171,6 +171,7 @@ mod windows_outside;
 #[cfg(test)]
 mod follow;
 pub mod installed;
+mod lines;
 #[cfg(any(windows, test))]
 mod long;
 mod picture;
@@ -182,7 +183,7 @@ mod tests;
 mod widgets;
 
 pub use crate::geometry::Rect;
-pub use self::spots::{app_key, AppsControl, AppsPace, Engine, SpotRules};
+pub use self::spots::{app_key, short_name, AppsControl, AppsPace, Engine, SpotRules};
 pub use self::widgets::Widget;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -783,13 +784,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     let cutouts: Vec<_> = m.cutouts.iter().map(|c| [x(c.left), y(c.top), x(c.right), y(c.bottom)]).collect();
     let reach = CUTOUT_REACH * positive_or_one(m.scale) / scale;
 
-    // The floor: on top of a bottom taskbar that stays up, else the work area's bottom, which is the very edge of
-    // the monitor but for another bar that takes room there.
-    let bounded = |t: &Taskbar| t.bounds.left > m.bounds.left || t.bounds.right < m.bounds.right;
-    let fixed = snapshot.taskbars.iter().find(|t| {
+    // The floor: on top of a bottom taskbar that stays up, all along the monitor however wide that is, else the work area's
+    // bottom, which is the very edge of the monitor but for another bar that takes room there.
+    let floor_bar = snapshot.taskbars.iter().find(|t| {
         t.monitor == m.id && t.edge == Edge::Bottom && !t.auto_hide && m.bounds.intersect(&t.bounds).is_some()
     });
-    let floor_bar = fixed.filter(|t| !bounded(t));
     let front = snapshot.windows.iter().map(|w| w.z).chain(snapshot.taskbars.iter().map(|t| t.z)).max().unwrap_or(0);
     let shows = BAR_SHOWS * positive_or_one(m.scale) / scale;
     let floor = Floor {
@@ -797,7 +796,6 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         x2: x(m.work.right).clamp(0.0, width),
         y: match floor_bar {
             Some(t) => y(t.bounds.top).clamp(0.0, height),
-            None if fixed.is_some() => height,
             None if height - y(m.work.bottom) < shows => height,
             None => y(m.work.bottom).max(0.0),
         },
@@ -833,7 +831,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             occluders.push(Occluder { fullscreen: false, id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
             // (One on its way is no hidden one that keeps a strip: the page hears of it from the first look on that sees anything of it.)
             let least = if t.slide.is_some() { shows.min(1.0) } else { shows };
-            if (t.auto_hide || bounded(t)) && t.edge == Edge::Bottom && floor.y - top >= least {
+            if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= least {
                 let key = taskbar_key(t.id);
                 let ends = [x(t.bounds.left), x(t.bounds.right)];
                 let slide = t.slide.map(|s| Sliding { ago: s.seen.elapsed().as_secs_f64() * 1e3, look: s.look, out: y(s.out) });
