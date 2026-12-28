@@ -21,8 +21,8 @@ const draftOf = skin => Object.keys(localStorage).map(key => key.match(/(?:^|\.)
 const idOf = me => me.focus().match(/^own:(my-.+)$/)?.[1] ?? null;
 // Where the same thing is in each of the two menus. worn: the name of the skin that is on, as the page says it. inPlace: whether the way to
 // a new one stands in the row or part "Skin", and isn't one of the skins.
-const its = isNew ? { tiles: '[data-focus^="own:my-"]', lines: '.drafts .draft', gold: 'skin:gold', card: '.kind', page: '.body', gone: '.tile.gone', backs: 2, make: button => button.getAttribute('aria-label'),
-  worn: me => me.on('kind:skin').querySelector('small').textContent, inPlace: button => button.closest('.kind').getAttribute('aria-label') === STRINGS.skin && !button.matches('.choice') }
+const its = isNew ? { tiles: '[data-focus^="own:my-"]', lines: '.drafts .draft', gold: 'skin:gold', card: '.box', page: '.body', gone: '.tile.gone', backs: 2, make: button => button.getAttribute('aria-label'),
+  worn: me => me.one('.choice.on:is([data-focus^="skin:"], [data-focus^="own:"])').textContent, inPlace: button => button.closest('[data-part]').dataset.part === STRINGS.skin && !button.matches('.choice') }
   : { tiles: '.look-body .chute[data-focus^="own:my-"]', lines: '.look-body .draft', gold: 'swatch::gold', card: '.card', page: '.main', gone: '.bin .draft', backs: 1, make: button => button.textContent,
     worn: me => me.one('.look-label small').textContent, inPlace: button => button.parentNode.classList.contains('look-body') && !button.closest('.strip') };
 // The companion as its page shows it: a picture, or in the new menu a frame in which it lives.
@@ -55,9 +55,8 @@ await part('a new one for Bit', async () => {
   me = await openWindow();
   me.runtime.setCompanion('bit', { activity: 'still' });       // (on its own it tries on other colors now and then, and a page drawn meanwhile shows those)
   me.panel.choose('bit'); await pause(60);
-  await me.kind('skin');
   const button = me.on('skins:make');
-  check('under “Skin” there is the way to one of one’s own, in no strip', { text: its.make(button), last: button.parentNode.className }, its.make(button) === STRINGS['made.skin.make'] && its.inPlace(button) && !tiles(me).length && !lines(me).length);
+  check('in the row “Skin” there is the way to one of one’s own, in no strip', { text: its.make(button), last: button.parentNode.className }, its.make(button) === STRINGS['made.skin.make'] && its.inPlace(button) && !tiles(me).length && !lines(me).length);
   await me.click('skins:make'); await grid(me);
   const box = me.editor().getBoundingClientRect();
   check('its editor is over the list and the page, and is called after whose skin it is', `${me.editor().getAttribute('aria-label')}; ${me.focus()}`, me.editor().getAttribute('aria-label') === 'A skin for Bit' && box.left === 0 && box.width === 1040 && !me.seen(me.one('.list')));
