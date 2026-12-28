@@ -70,7 +70,7 @@ async function tryOne(move, k) {
       const plan = tripFor(st, me, ways[move], w, h);
       if (!plan) return;
       st.run(me, g => travelTo(plan.to, g, move));
-    } else if (move === 'ultra') st.run(me, g => ability('playergiantfight').ultra(g, foes, o => { struck.add(o); st.run(o, async () => {}); return true; }));   // (struck, it does what a duel tells it: here, stand)
+    } else if (move === 'ultra') st.run(me, g => ability('playergiant').ultra(g, foes, o => struck.add(o)));
     else st.run(me, async g => { me.idle = !asked; await ability(move).idle(g); });
     const ended = await st.play(60000, () => {
       const el = st.now() - t0, other = pick(company.filter(o => cast.includes(o))) || me, win = pick(st.wins);
@@ -87,7 +87,7 @@ async function tryOne(move, k) {
       }
       if (el > letGo) { letGo = Infinity; for (const o of [...cast]) if (o.held) st.letGo(o); }
       for (const o of cast) if (![o.x, o.y, o.rot, o.jump, o.sink, o.bob, o.s].every(Number.isFinite)) throw new Error(`${o.design.id}: not a number`);
-      if (el <= 400 || cast.some(o => o.busy || o.held || !o.anchor)) return false;
+      if (el <= 400 || cast.some(o => o.busy || o.held)) return false;
       over ||= el;
       return el > over + 5000;                               // (what flies about has gone by then)
     });

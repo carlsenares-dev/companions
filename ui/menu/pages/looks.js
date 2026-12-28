@@ -34,7 +34,7 @@ function lookOf(design, key, paint) {
 }
 
 export function looks(place, does) {
-  const { id } = place, me = does.runtime.inspect.all[id], { design } = me, now = settingsOf(me), { skin: worn, chute } = wornOf(me), look = lookOf(design, worn, now.paint), set = (partial, words) => does.set(id, partial, words);
+  const { id } = place, me = does.runtime.inspect.all[id], { design } = me, now = settingsOf(me), { skin: worn, chute, outfit, pattern: canopy } = wornOf(me), look = lookOf(design, worn, now.paint), set = (partial, words) => does.set(id, partial, words);
 
   // ---------- one of the choices ----------
   // Its name stands under it while the pointer or the keyboard is there. trying: what the big picture wears meanwhile. focus: its key.
@@ -49,11 +49,11 @@ export function looks(place, does) {
   const keys = skinsFor(design), shared = keys.filter(key => SKINS[key]), unique = keys.filter(key => !SKINS[key] && !isOwnSkin(key));
   const scale = scaleOf([[design, lookFor(design, 'original'), BARE]], SKIN.w, 38, 4), small = key => pic(me, { ...SKIN, outfit: BARE, look: lookOf(design, key, now.paint), scale });
   const skin = (key, how = { picture: small(key) }) => choice({ focus: `skin:${key}`, label: skinName(design, key), on: worn === key, trying: { skin: key }, pick: () => set({ skin: key }, skinName(design, key)), ...how });
-  const dot = key => skin(key, { sort: 'dot', picture: h('i', { style: { background: SKINS[key].color } }) });
+  // (A plain color is a dot, or a picture like the others: `dots` in ui/theme.js.)
+  const plain = key => (does.look.dots === 'dots' ? skin(key, { sort: 'dot', picture: h('i', { style: { background: SKINS[key].color } }) }) : skin(key));
   const theirs = yours(does, me, { choice, small, wear: key => skin(key) }), own = theirs && some(t('looks.yours'), theirs.skins, theirs.more), only = some(t('looks.unique'), unique.map(key => skin(key)));
-  const [, ...others] = shared, inDots = () => [h('div', { class: 'beside', key: 'pictures' }, some(skinName(design, 'original'), [skin('original')]), only, some(t('looks.special'), others.filter(key => SKINS[key].fx).map(key => skin(key)))),
-    h('div', { class: 'beside', key: 'dots' }, some(t('colors'), others.filter(key => !SKINS[key].fx).map(dot)), own)];
-  const inPictures = () => [some(t('looks.default'), shared.map(key => skin(key))), only || own ? h('div', { class: 'beside', key: 'beside' }, only, own) : null];
+  const [, ...others] = shared, skins = [h('div', { class: 'beside', key: 'pictures' }, some(skinName(design, 'original'), [skin('original')]), only, some(t('looks.special'), others.filter(key => SKINS[key].fx).map(key => skin(key)))),
+    h('div', { class: 'beside', key: 'dots' }, some(t('colors'), others.filter(key => !SKINS[key].fx).map(plain)), own)];
 
   // ---------- a hat, clothes ----------
   // None is a word, not the companion without one: so one sees at once where to take it off.
@@ -61,7 +61,7 @@ export function looks(place, does) {
     if (!design.outfits?.includes(slot)) return null;
     // (The suits of a player skin are taller than it is: reaching a little over their field they don't make all the others tiny.)
     const { over = 0, ...box } = slot === 'body' ? SUIT : WORN;
-    const list = Object.keys(has).filter(key => key !== 'none'), dressed = key => ({ ...now.outfit, [slot]: key }), scale = scaleOf(list.map(key => [design, look, dressed(key)]), box.w, box.h + over, 3), title = t(slot === 'head' ? 'hat' : 'clothes');
+    const list = Object.keys(has).filter(key => key !== 'none'), dressed = key => ({ ...outfit, [slot]: key }), scale = scaleOf(list.map(key => [design, look, dressed(key)]), box.w, box.h + over, 3), title = t(slot === 'head' ? 'hat' : 'clothes');
     const one = (key, picture) => choice({ focus: `${slot === 'head' ? 'hat' : 'clothes'}:${key}`, label: called(key), on: (now.outfit[slot] || 'none') === key, isNamed: key !== 'none', trying: { outfit: { [slot]: key } }, pick: () => set({ outfit: { [slot]: key } }, key === 'none' ? title : called(key)), picture });
     return group(title, row(title, [one('none', h('span', { class: 'none' }, called('none'))), ...list.map(key => one(key, pic(me, { ...box, over, look, outfit: dressed(key), scale })))]));
   }
@@ -80,14 +80,14 @@ export function looks(place, does) {
   function parachute() {
     if (!possible(design, 'parachute') || !can(asChosen(me), 'parachute')) return null;
     const { color, pattern } = now.parachute, title = t('parachute'), isPlaying = does.isPlaying(id, 'parachute');
-    const cloth = (focus, label, on, next) => choice({ focus, label, on, sort: 'cloth', trying: { parachute: next }, pick: () => set({ parachute: next }, label), picture: pic(me, { ...CLOTH, look, top: true, most: 2, chute: { color: chute, pattern, ...next } }) });
+    const cloth = (focus, label, on, next) => choice({ focus, label, on, sort: 'cloth', trying: { parachute: next }, pick: () => set({ parachute: next }, label), picture: pic(me, { ...CLOTH, look, top: true, most: 2, chute: { color: chute, pattern: canopy, ...next } }) });
     const colors = [cloth('chute:match', t('looks.sameSkin'), color === 'match', { color: 'match' }), ...keys.filter(key => key !== 'original').map(key => cloth(`chute:${key}`, skinName(design, key), color === key, { color: key }))];
     const patterns = Object.keys(CHUTE_PATTERNS).map(key => cloth(`pattern:${key}`, patternName(key), pattern === key, { pattern: key }));
     const show = btn([icon(isPlaying ? 'stop' : 'play'), t('showMe')], async () => { const { played, reason } = await does.play(id, 'parachute'); if (!played && reason && reason !== 'replaced') does.say(t(['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed')); }, { focus: 'show:parachute', kind: 'small', 'aria-pressed': String(isPlaying) });
     return group(title, h('div', { class: 'choices chutes', key: 'chutes' }, row(title, colors), h('i', { class: 'gap', key: 'gap' }), row(t('chutePattern'), patterns), show));
   }
 
-  return [group(t('skin'), does.look.dots === 'dots' ? inDots() : inPictures(), yourLines(does, me), recolor(place, does, me)),
+  return [group(t('skin'), skins, yourLines(does, me), recolor(place, does, me)),
     hats || clothes ? h('div', { class: 'beside boxes', key: 'worn' }, hats, clothes) : null, blocks(), size(place, does, me), parachute(), madeByYou(does, me), copyThis(does, me)];
 }
 
@@ -97,6 +97,7 @@ function keepIn(node) {
   const name = node.querySelector('small'), page = node.closest('.body');
   if (!name || !page) return;
   node.style.removeProperty('--by');
+  name.style.display = 'block';
   const its = name.getBoundingClientRect(), all = page.getBoundingClientRect(), over = Math.max(0, all.left + EDGE - its.left) || Math.min(0, all.right - EDGE - its.right);
   if (over) node.style.setProperty('--by', `${over}px`);
 }

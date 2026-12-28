@@ -695,7 +695,7 @@ async function inOrder(n, did) {
           const { design } = laid(it.design, it.set), there = (chosen, none) => (skinsFor(design).includes(chosen) ? chosen : none), worn = { skin: there(it.chosen.skin, 'original'), chute: there(it.chosen.chute, 'match') };
           const { skin: chosen, parachute, worn: told } = runtime.getCompanion(name);
           assert.deepEqual({ skin: chosen, chute: parachute.color }, it.chosen, where);
-          assert.deepEqual(told ?? it.chosen, worn, where);
+          assert.deepEqual(told ? { skin: told.skin, chute: told.chute } : it.chosen, worn, where);
           assert.equal(bottom(me.look), lookFor(me.design, worn.skin), `${where}: wears ${bottom(me.look).key}`);
           assert.equal(me.parachute.color, worn.chute, where);
           assert.deepEqual(Object.keys(me.design.skins || {}), Object.keys(design.skins || {}), where);

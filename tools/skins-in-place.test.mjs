@@ -211,7 +211,7 @@ test('its only skin is deleted, so its design has none at all, and it gets one a
   await save(none);
   await step();
   assert.deepEqual(['skins' in me.design, skinsFor(me.design).filter(key => key.startsWith('my-')), me.look.key, seen(OWN), seen(GREEN)], [false, [], 'original', true, false]);
-  assert.deepEqual(runtime.getCompanion(ID).worn, { skin: 'original', chute: 'match' });
+  assert.deepEqual(runtime.getCompanion(ID).worn, { skin: 'original', chute: 'match', outfit: { body: 'none', head: 'none' }, pattern: 'plain' });
   await save(START);
   await step();
   assert.deepEqual([me.look.key, seen(GREEN), told()], [ONE, true, [...IN_PLACE, ...IN_PLACE]]);

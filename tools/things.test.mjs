@@ -509,18 +509,24 @@ test('another button than the left: it gives way unasked, nothing is in the hand
     assert.deepEqual(click(at, button), { thing: 'thing', over: true });
     assert.ok(sent.length > length && !boxOf('thing'), 'the host hears before the next frame');
     assert.deepEqual([thing.heard, live.all.bit.held], [[], false]);
-    assert.equal(click(at, button), 'bit');
+    assert.equal(click(at, button), false);
+    assert.equal(click(at, 0), 'bit');
     host.things.remove(thing);
     live.input({ type: 'move', ...NOWHERE, pointerId });
-    await live.step(5);
+    assert.ok(await live.until(() => live.all.bit.idle), 'back from its hop before the next button');
   }
 });
 
-test('any button is the left one for a companion, for a thing that gives no way, and from a host that says none', async () => {
+test('only the primary button picks up a companion, any picks up a thing that gives no way, and an omitted button counts as primary', async () => {
   await screen();
   const ball = standInThing('ball', { at: square(100, 100) }), thing = giving('thing', { at: square(200, 100) });
   await put(ball, thing);
-  assert.equal(click(onBit(), 2), 'bit');
+  const clicked = [];
+  live.runtime.on('click', ({ id }) => clicked.push(id));
+  for (const button of [1, 2, 3, 4]) assert.equal(click(onBit(), button), false);
+  assert.deepEqual(clicked, []);
+  assert.equal(click(onBit()), 'bit');
+  assert.deepEqual(clicked, ['bit']);
   assert.deepEqual(click(HERE, 2), { thing: 'ball' });
   assert.deepEqual([ball.heard, !!boxOf('ball')], [['down', 'up'], true]);
   for (const button of [undefined, 0]) {
@@ -768,6 +774,19 @@ test('the host lets one go at a place: it drops from there as from the hand, als
 });
 
 // ---------- the owner's end ----------
+
+test('a replacement cannot outlive weather ended by cancelling the old hand', async () => {
+  await screen();
+  const ball = standInThing('ball', { at: square(100, 100), plan: { cancel: broken } });
+  await put(ball);
+  assert.deepEqual(press({ x: 110, y: 110 }), { thing: 'ball' });
+  host.things.add(standInThing('ball', { at: square(300, 100) }));
+  off();
+  await live.step(5);
+  assert.deepEqual(live.errors.map(e => e.message), ['broken']);
+  assert.equal(boxOf('ball'), null);
+  assert.equal(press({ x: 310, y: 110 }), false);
+});
 
 for (const also of ['box', 'down', 'move', 'up', 'cancel']) {
   test(`an error in its ${also}: the weather is over, once, and the companions go on`, async () => {

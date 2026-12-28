@@ -34,7 +34,7 @@ export function rimmed({ colors: { rim } }) {
   return (ball, s, now) => blit(round, ball.x - s / 2, ball.y - s / 2, s, now, null);
 }
 // A window lies over the whole page: a film, a talk.
-export function covered() { const { S, W } = env, top = world.ceiling() ?? 0; return world.windowList().some(({ l, r, t, b }) => l <= S && r >= W - S && t <= top + S && b >= world.floorY() - S); }
+export const covered = () => world.windowList().some(world.coversAll);
 
 // free(): nobody makes the person a snowball or has one for them, none is in the hand or on its way, and nobody else throws one at anybody nor waits to. resting(): how long the person hasn't worked (moving the pointer is no work). less(): whether there is
 // to be less motion.
