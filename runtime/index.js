@@ -1678,6 +1678,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take(); leavesAll(me);
       me.anchor = null; restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
+      me.placedIn = me.gen;                                    // (it goes on from here, whatever its run had it do: engine/fights.js)
       return me;
     }
     // Off screen at once without a trace (handed to another runtime).
