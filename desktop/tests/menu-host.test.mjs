@@ -401,7 +401,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   const { app, asked, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: { ...MAC, accessibility: false, dialog: true } });
   const button = '[data-section="accessibility"] button', rows = () => settings.evaluate(`[...document.querySelectorAll('[data-section="places"] [data-section]')].map(one => one.dataset.section)`);
   await hand.press('appentry');
-  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility'], 'windows and widgets without permission');
+  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility'], 'windows and widgets without permission');
   assert.equal(await hand.text(button), STRINGS['access.allow']);
   await hand.press(button);
   await hand.reads('[data-section="accessibility"]', STRINGS['access.asked']);
@@ -421,7 +421,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   // Taken away again in System Settings.
   app.config.accessibility = false;
   await settings.until(`!document.querySelector('[data-focus="place:taskbar"]')`, 'the places go');
-  assert.deepEqual([await rows(), app.errors], [['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility'], []]);
+  assert.deepEqual([await rows(), app.errors], [['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility'], []]);
 });
 
 // ---------- the window around it ----------

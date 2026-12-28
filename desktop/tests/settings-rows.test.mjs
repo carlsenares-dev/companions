@@ -258,7 +258,7 @@ test('macOS: with the permission taken away the icons, windows and permission st
   await page.evaluate(`__companions.panel.openApp('places') && 0`);
   page.app.config.accessibility = false;
   await until(async () => (await keysOf(page, 'walk')).length < all.length, 'the page hears of it');
-  assert.deepEqual(await keysOf(page, 'walk'), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility']);
+  assert.deepEqual(await keysOf(page, 'walk'), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility']);
   page.app.config.accessibility = true;
   await until(async () => (await keysOf(page, 'walk')).length === all.length, 'and that it is given again');
   assert.deepEqual(await keysOf(page, 'walk'), all);
