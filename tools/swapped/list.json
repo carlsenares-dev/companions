@@ -1,0 +1,6 @@
+[{ "title": "it runs back to her first", "files": { "heart-start.txt": "engine/abilities/heartquake.js" }, "test": "tools/ultra-aphrodite.test.mjs", "only": "a single one runs ahead|no room to run|in the middle of somebody" },
+ { "title": "the light of the heart goes with the one picked up", "files": { "heart-first.txt": "engine/abilities/heartquake.js" }, "test": "tools/ultra-aphrodite.test.mjs", "only": "the light stays" },
+ { "title": "up through the sun on a tall screen", "files": { "sun-start.txt": "engine/abilities/sunwheel.js" }, "test": "tools/ultra-apollo.test.mjs", "only": "on a tall screen" },
+ { "title": "off too late a little further out", "files": { "sun-first.txt": "engine/abilities/sunwheel.js" }, "test": "tools/ultra-apollo.test.mjs", "only": "the rise clears" },
+ { "title": "the light of the sun goes with the one picked up", "files": { "sun-second.txt": "engine/abilities/sunwheel.js" }, "test": "tools/ultra-apollo.test.mjs", "only": "the light stays" },
+ { "title": "notes over nobody", "files": { "sun-third.txt": "engine/abilities/sunwheel.js" }, "test": "tools/ultra-apollo.test.mjs", "only": "he plays his two notes" }]
