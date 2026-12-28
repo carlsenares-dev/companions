@@ -13,19 +13,19 @@ export function look(me, { size: [wide, high], name, row = '.ed-poses' }) {
     const { overflowY, overflowX, clipPath } = getComputedStyle(el);
     if (clipPath === 'inset(50%)') continue;                   // (words for a screen reader alone)
     if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches(`${row}, .ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper`)) bad.push(`${name}: ${el.className || `${el.localName} in ${el.parentElement.className}`} is ${el.scrollWidth - el.clientWidth} px too wide`);
-    if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work'))) && !el.matches('.ed-colors, .ed-hand, .ed-play-card .ed-about, .ed-play-start')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
+    if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work'))) && !el.matches('.ed-colors, .ed-hand, .ed-play-card .ed-about, .ed-play-start, .ed-first .ed-work, .ed-on-others')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
   }
   for (const el of me.all('button, input, [role="slider"]')) {
     if (!el.getBoundingClientRect().width || el.closest('.ed-colors') || getComputedStyle(el).visibility === 'hidden') continue;
     const what = el.dataset.focus || el.className || el.type;
-    if (scrolls || el.closest(`${row}, .ed-play-card, .ed-play-start`)) el.scrollIntoView({ block: scrolls ? 'center' : 'nearest', inline: 'nearest' });
+    if (scrolls || el.closest(`${row}, .ed-play-card, .ed-play-start, .ed-hand`)) el.scrollIntoView({ block: scrolls ? 'center' : 'nearest', inline: 'nearest' });
     const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), tall = (el.closest('label, .seg') ?? el).getBoundingClientRect().height;
     if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || b.top < box.top || b.bottom > box.bottom + 0.5) bad.push(`${name}: ${what} is outside`);
     if (Math.round(tall) < (el.getAttribute('role') === 'slider' ? 24 : least)) bad.push(`${name}: ${what} is ${tall} px high`);
     if (!(el.closest('label') ?? el).contains(there) && !there?.contains(el)) bad.push(`${name}: ${what} is under ${there?.className}`);
   }
   const strip = me.one(row); if (strip) strip.scrollLeft = 0;
-  if (me.one('.ed-start')) return bad;                         // (it lies over the grid)
+  if (me.one('.ed-start') || !me.one('.ed-grid').getClientRects().length) return bad;      // (it lies over the grid, or a hat is chosen first)
   if (scrolls) me.one('.ed-grid').scrollIntoView({ block: 'start' });
   const paper = me.paper().getBoundingClientRect(), room = me.one('.ed-grid').getBoundingClientRect(), sq = parseFloat(me.paper().style.getPropertyValue('--sq')), rows = Math.round(paper.height / sq);
   if (paper.left < room.left || paper.right > room.right || paper.top < room.top - 0.5 || paper.bottom > room.bottom + 0.5) bad.push(`${name}: the grid is larger than its place`);

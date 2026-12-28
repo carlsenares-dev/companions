@@ -123,9 +123,8 @@ save writes it anew.
 (`src-tauri/src/made.rs`; the folder's rules are in `src-tauri/src/kept.rs`). An id is `my-` and 12 of `a-z0-9`.
 At most 200 files of at most 256 KiB, and 16 MiB together. Only native code reads and writes there, and it looks at
 no more than the format and the version: whether a design can be used is for the pages to say.
-- There are three kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin` and
-  `companion-animation`, which are kept, changed, deleted and brought back like companions but are never on screen.
-  No page reads those two yet.
+- There are four kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin`,
+  `companion-animation` and `companion-hat`, which are kept, changed, deleted and brought back like companions but are never on screen.
 - A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
   not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days.
 - Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
