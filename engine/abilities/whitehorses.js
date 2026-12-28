@@ -536,6 +536,6 @@ async function whitehorses(g, targets, strike, slips = () => null) {
 export default {
   label: 'White horses',
   ultra: whitehorses,
-  // Ahead of the wave, or over it and the horses in it, down where it was.
-  clear: (me, foe) => [{ side: comesFrom(foe) }, ...[-comesFrom(foe), 0].map(side => ({ side, over: 0.62 * env.H, after: MISSED.stands + MISSED.falls }))],
+  // Ahead of the wave, or over it and the horses in it, up there until most of it has fallen, and down where it was.
+  clear: (me, foe) => [{ side: comesFrom(foe) }, ...[-comesFrom(foe), 0].map(side => ({ side, over: 0.62 * env.H, after: MISSED.stands + 0.5 * MISSED.falls }))],
 };

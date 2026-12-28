@@ -420,8 +420,8 @@ function saved(me) {
 
 // Which way it rolls at the end, 1 to the right: toward the nearer edge.
 const rolls = foe => (foe?.x ?? env.W) >= env.W / 2 ? 1 : -1;
-// How long before it is right over whoever is alone there (ms) its rays reach that one: by then one has to be off the ground.
-const nears = foe => clamp((1.2 * 0.305 * unit() + 8 * env.S) / Math.abs(foe.x - across(0.28, rolls(foe))) * (HIT - ROLLS), UP, 1050);
+// How long before it is right over whoever is alone there (ms) it's so near that one has to leap off, to be up there before its rim is under one's feet.
+const nears = foe => clamp((1.35 * 0.305 * unit() + 10 * env.S) / Math.abs(foe.x - across(0.28, rolls(foe))) * (HIT - ROLLS), UP, HIT - ROLLS);
 
 async function ultra(g, targets, strike, slips = () => null) {
   const me = g.me, home = { x: me.x, y: me.y }, restore = saved(me);
@@ -481,10 +481,11 @@ async function ultra(g, targets, strike, slips = () => null) {
 }
 
 // It fills the whole height there, he rides on top of it, and it rolls on to the side it has been rolling to. So the way out is over both of them.
+// (Straight up one stays there until it has rolled away from under one.)
 function clear(me, foe) {
   const r = 0.305 * unit(), over = Math.min(foe.y, 1.92 * r) + (me.shape.bh + me.shape.leg + 8) * me.s;
   const early = nears(foe) - UP;
-  return [{ side: -rolls(foe), over, early }, { side: 0, over, early, after: 380 }];
+  return [{ side: -rolls(foe), over, early }, { side: 0, over, early, after: 300 }];
 }
 
 export default { label: 'Sun wheel', ultra, clear };

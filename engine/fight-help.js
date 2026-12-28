@@ -86,7 +86,7 @@ export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
   plains, flick, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
-  reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
+  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
 }) {
   // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
   async function awe(D, g) {
@@ -525,9 +525,7 @@ export default function helpers({
 
   // Beaten by two: knocked out as in any other duel, while these two are glad; there it sits until the winner helps it up (ending).
   async function knockout(D, f, ...glad) {
-    // A completed throw already showed the hit. Keep its stars without flashing again.
-    const loss = f.thrown && f.down ? dazed(D, f.g, () => D.rest) : reactToLoss(D, f);
-    await both(loss, both(...glad).finally(() => { D.rest = true; }));
+    await both(reactToLoss(D, f), both(...glad).finally(() => { D.rest = true; }));
     if (D.friendly || D.gods) await lies(D, f.me);
   }
 
@@ -641,7 +639,7 @@ export default function helpers({
           if (!p) return;
           if (t === 1) {
             // (Knocked out, it goes on sitting there.)
-            const { target } = me, sits = D.f.get(me)?.down && { ...me.pose };
+            const { target } = me, f = D.f.get(me), sits = (f?.down || f?.thrown) && { ...me.pose };
             arrive(me, spot);
             if (sits) Object.assign(Object.assign(me, { target }).pose, sits);
           } else Object.assign(me, { anchor: null, moving: true, x: lerp(x, p.x, easeOut(t)), y: lerp(y, p.y, easeOut(t)) });
@@ -686,20 +684,27 @@ export default function helpers({
       const before = net.get(me);
       if (before) restore(me, before, true);
     };
+    // Back to itself, down from where it was seen. One that the attack has thrown down itself (`thrown`) keeps its eyes shut, and sits there from then
+    // on, unless it's one that pops.
+    const comesBack = async (me, before, cut) => {
+      const thrown = me === loser && f.thrown;
+      restore(me, before, cut);
+      if (thrown && me.gen === before.gen) me.pose.eyes = 'closed';
+      await recoverSpectator(me, before);
+      if (!thrown || !isCurrent(f.g) || me.held) return;
+      resetPose(me);
+      me.pose.eyes = 'closed';
+      if (stays(D, me)) { f.down = true; await dazed(D, f.g, () => true); }
+    };
     const recover = async cut => {
       const U = D.ultra;
       U.separating = true;
       U.release = null;
+      f.thrown = h.move.thrown && U.struck.has(loser);
       try {
         try {
-          await both(...[...net].map(([me, before]) => {
-            if (!cast.includes(me)) return;
-            restore(me, before, cut);
-            return recoverSpectator(me, before);
-          }));
+          await both(...[...net].map(([me, before]) => cast.includes(me) && comesBack(me, before, cut)));
         } catch (e) { if (!(e instanceof Cancelled)) throw e; }
-        // Keep a finished throw seated through the slide into place.
-        if (!cut && D.friendly && h.move.thrown && U.struck.has(loser)) await lies(D, loser);
         await spread(D, plan.order, plan.places, ledge, tokens);
       } finally { U.separating = false; if (!helping(D)) U.friend = null; }
     };
@@ -715,7 +720,6 @@ export default function helpers({
     const hit = D.ultra.struck.has(loser);
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
     const glad = [cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner))];
-    f.thrown = h.move.thrown;                          // (the attack has thrown it down itself: it only sits)
     await (hit ? knockout(D, f, ...glad) : both(...glad));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
