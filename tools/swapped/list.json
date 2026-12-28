@@ -1,0 +1,6 @@
+[{ "title": "through Hermes on one window", "files": { "parcel-start.txt": "engine/abilities/express.js" }, "test": "tools/ultra-hermes.test.mjs", "only": "same window goes away" },
+ { "title": "the parcel of the one taken away vanishes", "files": { "parcel-first.txt": "engine/abilities/express.js" }, "test": "tools/ultra-hermes.test.mjs", "only": "flies off again" },
+ { "title": "over the top of a small screen", "files": { "parcel-second.txt": "engine/abilities/express.js" }, "test": "tools/ultra-hermes.test.mjs", "only": "on a window the leap" },
+ { "title": "leaves as wide as ever", "files": { "flower-start.txt": "engine/abilities/queenbloom.js" }, "test": "tools/ultra-persephone.test.mjs", "only": "keeps its leaves" },
+ { "title": "the flower of the one taken away vanishes", "files": { "flower-first.txt": "engine/abilities/queenbloom.js" }, "test": "tools/ultra-persephone.test.mjs", "only": "folds back into" },
+ { "title": "a short one over the top", "files": { "flower-second.txt": "engine/abilities/queenbloom.js" }, "test": "tools/queenbloom.test.mjs", "only": "a god on a window" }]

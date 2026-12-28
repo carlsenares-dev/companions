@@ -48,11 +48,12 @@ import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tool
 import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
+import express from '../../engine/abilities/express.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
 import moonbow from '../../engine/abilities/moonbow.js';
-import greatpaw from '../../engine/abilities/greatpaw.js';
+import queenbloom from '../../engine/abilities/queenbloom.js';
 import { effective } from '../../runtime/own.js';
 import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
@@ -2101,6 +2102,14 @@ const STRIPS = [
   missedStrip(sunwheel, 'sunwheel', 'Sun wheel', 'apollo', 80, 240, 136,
     'The other god leaps right over the sun and Apollo on top of it, and it rolls on over the bare ground and out.',
     [['artemis', 164, 'vs Artemis'], ['aphrodite', 60, 'vs Aphrodite']]),
+  { ...DUEL, id: 'express', title: 'Special delivery', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['hermes', 'terminal', 'clawd', 'duck'],
+    about: 'Hermes yawns and vanishes. His paths hang in the air like a pair of wings. He takes his time tying a sandal. When he pulls the knot tight, all the blows arrive together. One last parcel needs a signature.',
+    rows: ds => [{ design: ds.hermes, label: 'Hermes\nvs one', with: [{ design: ds.terminal, start: ['floor', 172] }] },
+      { design: ds.hermes, label: 'Hermes\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 196] }, { design: ds.clawd, start: ['floor', 25] }, { design: ds.duck, start: ['floor', 131] }] }],
+    run: (g, w, others) => express.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(express, 'express', 'Special delivery', 'hermes', 76, 240, 136,
+    'The other god leaps clear as Hermes pulls the knot. The parcel bounces off the empty spot and flies away unsigned.',
+    [['zeus', 148, 'vs Zeus'], ['artemis', 218, 'vs Artemis,\nat the edge']]),
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
     about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
@@ -2137,6 +2146,14 @@ const STRIPS = [
   missedStrip(moonbow, 'moonbow', 'Moon bow', 'artemis', 70, 220, 124,
     'In the breath before she lets go the other god dives away, low under the arrow. It stands in the bare ground and trembles, and the hunt rushes on, after nobody.',
     [['clawd', 140, 'vs Clawd'], ['apollo', 200, 'vs Apollo,\nat the edge']]),
+  { ...DUEL, id: 'queenbloom', title: 'Queen of spring', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['persephone', 'terminal', 'clawd', 'duck'],
+    about: 'Persephone breathes winter over the ground and plants a single seed. Nothing. Then spring comes all at once. A flower lifts her opponent into the sun. Its petals fold up, chew twice and spit out the guest with a seed on its head. Now and then everyone gets a flower.',
+    rows: ds => [{ design: ds.persephone, label: 'Persephone\nvs one', with: [{ design: ds.terminal, start: ['floor', 166] }] },
+      { design: ds.persephone, label: 'Persephone\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 166] }, { design: ds.clawd, start: ['floor', 26] }, { design: ds.duck, start: ['floor', 109] }] }],
+    run: (g, w, others) => queenbloom.ultra(g, others.map(o => o.me), () => true) },
+  missedStrip(queenbloom, 'queenbloom', 'Queen of spring', 'persephone', 76, 240, 136,
+    'The other god leaps away just as the first bud breaks through the ground. The flower snaps shut on air and wilts.',
+    [['ares', 160, 'vs Ares'], ['zeus', 223, 'vs Zeus,\nat the edge']]),
   ...['bit', 'ares'].map(winner => ({
     ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
     S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
@@ -2162,15 +2179,6 @@ const STRIPS = [
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
-  // Bastet's last resort (abilities/greatpaw.js): on her opponent, and on everyone.
-  { ...DUEL, id: 'greatpaw', title: 'Paw of Bastet', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'],
-    about: 'When Bastet is losing a fight she yawns, stretches, sits down and lifts one small paw. And out of the top of the screen comes a cat\'s paw as high as the screen, which does whatever her small one does. She bats her opponent away and pulls it back like a toy (or now and then everyone on screen, one into the other), draws her paw far back, and slaps: once, flat, from the side, and it flies off the other side of the screen in one line, the colors of her bracelet behind it. A little later it looks round the edge and hops back in, dizzy.',
-    rows: ds => [{ design: ds.bastet, label: 'Bastet\nvs one', with: [{ design: ds.terminal, start: ['floor', 170] }] },
-      { design: ds.bastet, label: 'Bastet\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }],
-    run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
-  missedStrip(greatpaw, 'greatpaw', 'Paw of Bastet', 'bastet', 84, 240, 136,
-    'The other god leaps away. Bastet bats at thin air, turns her paw over and looks at it.',
-    [['zeus', 160, 'vs Zeus'], ['ares', 38, 'vs Ares']]),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
