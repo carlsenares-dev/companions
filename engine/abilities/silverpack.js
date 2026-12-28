@@ -123,8 +123,11 @@ function fawn(all, way = 1) {
   const { far, near } = legsOf(all, [0.2, 1.2], [-7, 1], { fore: [4.6, 5], hind: [4.6, 5.4] }, 0.95), h = [2.6, -6.6], at = (x, y) => [h[0] + way * x, h[1] + y];
   return [...far, rod([-8.6, -1.4], [-10.6, -4], 1.1, 0.9, 0), rod([0, 0], [-7, 0.2], 2.7, 2.6), rod([0.6, -1], h, 1.7, 1.3), rod(at(-0.6, -1.6), at(-4, -4.4), 1.05, 0.7, 2), rod(h, at(3.4, 1.1), 2.2, 1.2), rod(at(0.4, -1.8), at(0, -6), 1.05, 0.6, 0), ...near];
 }
+// A stag that has sat down, like a dog.
+const sitting = () => [...stag(STAND).filter(({ b, a }) => a[1] < -10 || b[1] < -10).map(q => ({ ...q, a: [q.a[0], q.a[1] - 4], b: [q.b[0], q.b[1] - 4] })),
+  rod([0, 1], [1.4, 9.4], 1.4, 0.8, 2.4), rod([-10.4, 7.6], [-14.4, 6.4], 1.2, 0.7, 0), rod([0, -4], [-7.6, 5], 4.3, 4.2), rod([-7.4, 5.4], [-1.6, 6.8], 3, 1.6), rod([-2, 8.4], [2.8, 9.6], 1.1, 0.8), rod([1.4, -2], [2.8, 9.6], 1.7, 0.85)];
 
-const FACES = { stag: [[8.2, -13.2]], hound: [[7.4, -6.6]], fawn: [[3.6, -7]] };
+const FACES = { stag: [[8.2, -13.2]], hound: [[7.4, -6.6]], fawn: [[3.6, -7]], sits: [[8.2, -17.2]] };
 const SPOTS = [[-1.5, -1.2], [-4, -1.6], [-6.4, -1], [-2.8, 0.4], [-5.4, 0.8], [-7.8, 0.6]];
 // The rods of an animal, `k` squares to one of its parts, as a picture: bright along its back, darker below, a glow around it.
 function animal(rods, k, silver, { eyes, spots = [] }) {
@@ -149,19 +152,21 @@ function animal(rods, k, silver, { eyes, spots = [] }) {
     return null;
   });
 }
-// All of them, `k` squares to a part: stag and hound in the four quarters of a leap, the fawn in them, standing and looking round.
-export function* herdPictures(herd, k, silver) {
+// All of them, `k` squares to a part: stag and hound in the four quarters of a leap, the fawn in them, standing and looking round, and a stag that sits.
+export function* herdPictures(herd, k, silver, onlyStags = false) {
   const runners = [['stag', stag], ['hound', hound], ['fawn', fawn]];
-  for (const [kind, make] of runners) {
+  for (const [kind, make] of onlyStags ? runners.slice(0, 1) : runners) {
     const options = { eyes: FACES[kind], spots: kind === 'fawn' ? SPOTS : [] };
     herd[kind] = [];
     for (const legs of LEAP) { herd[kind].push(animal(make(legs), k, silver, options)); yield; }
   }
+  if (onlyStags) return;
   herd.stands = animal(fawn(STAND), k, silver, { eyes: FACES.fawn, spots: SPOTS }); yield;
   herd.looks = animal(fawn(STAND, -1), k, silver, { eyes: [[1.6, -7]], spots: SPOTS }); yield;
+  herd.sits = animal(sitting(), k, silver, { eyes: FACES.sits }); yield;
 }
-// How far below its middle its feet are, running or standing (parts).
-export const FEET = { stag: 14.5, hound: 11, fawn: 10.4 };
+// How far below its middle its feet are, running, standing or sitting (parts).
+export const FEET = { stag: 14.5, hound: 11, fawn: 10.4, sits: 10.4 };
 
 // ---------- the flowers ----------
 const FLOWERS = [
