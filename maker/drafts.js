@@ -151,7 +151,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const file = there(id);
     if (file?.rev !== rev || isLocked(id)) return null;
     try {
-      const gone = await store.ask(host.drafts.remove(id, rev, true));
+      const gone = await store.ask(host.drafts.remove(id, rev, isEmptied || saysNothingNew(id, file, into)));
       taken.delete(id);
       return gone;
     } catch { return null; }
