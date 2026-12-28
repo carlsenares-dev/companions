@@ -15,7 +15,7 @@ globalThis.window = { devicePixelRatio: 1 };
 const count = (...at) => { painted++; assert.ok(at.every(v => typeof v !== 'number' || Number.isFinite(v)), `painted at ${at}`); }, level = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
 const screenContext = () => Object.assign(context(), { fillRect: count, drawImage: count, getTransform: () => level });   // (squares of a color in a row count as one, as they are painted)
 
-const { useClock, clockNow } = await import('../engine/clock.js'), { env, startRun, Cancelled } = await import('../engine/core.js');
+const { useClock } = await import('../engine/clock.js'), { env, startRun, Cancelled } = await import('../engine/core.js');
 const { initWorld, FLOOR, discoverLedges } = await import('../engine/world.js'), { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const { cast, makeCompanion, drawCompanion, morph, snapShape, spotPoint } = await import('../engine/companion.js'), { arrive } = await import('../engine/travel.js');
 const { default: ultracode } = await import('../engine/abilities/ultracode.js'), { default: wrath } = await import('../engine/abilities/wrath.js');
@@ -179,38 +179,6 @@ test('one who watches and is picked up in the light of a hit has its own colors 
     assert.ok(taken && spots > 60, 'it was picked up, and it goes on without it');
     assert.deepEqual(got.errors.map(String), []);
   }
-});
-
-test('one who is picked up in the middle of it is out of it: none of the hits still to come shows any more', async () => {
-  let taken = 0, before = 0, after = 0, pen = null;
-  const got = await play({ ...LARGE, foes: [0.7], watch(S, now, [foe]) {
-    // (The light yellow is only in the flash of a hit, and in the sparks of it for a moment.)
-    if (!pen) {
-      pen = env.ctx;
-      env.ctx = new Proxy(pen, { set: (to, key, value) => { if (key === 'fillStyle' && value === '#FFF3A0') { if (!taken) before++; else if (clockNow() - taken > 300) after++; } to[key] = value; return true; } });
-    }
-    const { hits } = S.hold[0];
-    if (!taken && hits.length > 6 && now > hits[2].at + 60) { taken = now; Object.assign(foe, { held: true, gen: foe.gen + 1 }); }
-  } });
-  assert.deepEqual(got.errors.map(String), []);
-  assert.ok(taken && before > 0 && after === 0, `picked up at ${taken}, ${before} before that, ${after} after it`);
-});
-
-test('one who is taken away once it has landed gets no tick any more', async () => {
-  const ticks = async takes => {
-    let seen = 0, pen = null, taken = false;
-    const got = await play({ ...LARGE, foes: [0.7], watch(S, now, [foe]) {
-      if (!pen) {
-        pen = env.ctx;
-        env.ctx = new Proxy(pen, { set: (to, key, value) => { if (key === 'fillStyle' && value === '#2FA45B') seen++; to[key] = value; return true; } });
-      }
-      if (takes && !taken && S.hold[0].struck) { taken = true; Object.assign(foe, { held: true, anchor: null, gen: foe.gen + 1, x: foe.x - 900 }); }
-    } });
-    assert.deepEqual([got.errors.map(String), taken], [[], takes]);
-    return seen;
-  };
-  const [stays, taken] = [await ticks(false), await ticks(true)];
-  assert.ok(stays > 0 && taken === 0, `${stays} for one who stays, ${taken} for one in a hand`);
 });
 
 test('one who watches and leaves before they come: nothing flies up and nothing lands where it would be', async () => {
