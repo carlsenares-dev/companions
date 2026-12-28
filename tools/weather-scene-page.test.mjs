@@ -10,7 +10,7 @@ import { standing } from '../engine/weather/scene.js';
 import { createBuilds } from '../web/builds.js';
 
 // An element is where its box is, for as long as that is there.
-globalThis.Element = class { constructor(box) { this.box = box; } get nodeType() { return 1; } get isConnected() { return !!this.box(); } getBoundingClientRect() { return this.box() ?? { left: 0, top: 0, width: 0, height: 0 }; } };
+globalThis.Element = class { constructor(box) { this.box = box; } get isConnected() { return !!this.box(); } getBoundingClientRect() { return this.box() ?? { left: 0, top: 0, width: 0, height: 0 }; } };
 const { goTo, snowman } = await import('../web/directed.js');
 
 const X = 800, Y = 600, SECOND = 1000, PAIR = ['frog', 'fox'];
@@ -34,7 +34,6 @@ async function opens() {
     runtime: { ...runtime, on: (name, fn) => counted(runtime.on(name, fn)) }, regions: [], listens,
     on: (name, fn) => { told.add(fn); return counted(() => told.delete(fn)); },
     world: { startIds: () => ['bar'], idsAround: () => ['bar'] },
-    dom: { getBoundingClientRect: el => el.getBoundingClientRect() },
     get motion() { return motion; },
     chooses(next) { motion = next; if (next === 'hidden') { this.builds.stop(); runtime.pause(); } else runtime.resume(); for (const fn of [...told]) fn({ type: 'options' }); },
     el: new Element(() => { const e = edge(); return e && { left: e.x1, top: e.y, width: e.x2 - e.x1, height: 10 }; }),

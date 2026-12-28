@@ -45,7 +45,7 @@ use crate::overlay::{self, Overlays};
 use crate::panel;
 use crate::starts::{self, Starts};
 use crate::tray;
-use crate::updates::{Feed, Incompatible, Installed, Look, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
+use crate::updates::{Feed, Installed, Look, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
 
 /// The first look: a minute after start, so the companions come first.
 const FIRST_LOOK: Duration = Duration::from_secs(60);
@@ -164,18 +164,6 @@ impl Real {
     }
 }
 
-/// What the feed's answer comes to. A newer version comes with whether it needs a newer system; the plugin looks for a
-/// file for this computer only in a newer one.
-fn feed_reply<U>(reply: Result<Option<(Offer, U, bool)>, Error>) -> Feed<U> {
-    match reply {
-        Ok(Some((_, _, true))) => Feed::Incompatible(Incompatible::System),
-        Ok(Some((offer, update, false))) => Feed::Offers(offer, update),
-        Ok(None) => Feed::Nothing,
-        Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => Feed::Incompatible(Incompatible::Computer),
-        Err(_) => Feed::Unknown,
-    }
-}
-
 impl Outside for Real {
     type Update = Update;
 
@@ -185,28 +173,30 @@ impl Outside for Real {
 
     fn ask(&self, limit: Duration) -> Feed<Update> {
         let version = self.app.package_info().version.to_string();
-        let reply = match self.updater(limit).and_then(|updater| tauri::async_runtime::block_on(updater.check())) {
+        match self.updater(limit).and_then(|updater| tauri::async_runtime::block_on(updater.check())) {
             Ok(Some(update)) => {
                 log(&self.app, json!({ "kind": "update", "event": "found", "version": update.version, "current": version }));
-                let system = needs::newer_system(&update.raw_json);
-                if let Some(system) = system {
+                if let Some(system) = needs::newer_system(&update.raw_json) {
                     let why = format!("it needs a newer system ({system})");
                     log(&self.app, json!({ "kind": "update", "event": "not installed", "version": update.version, "why": why }));
+                    return Feed::Nothing;
                 }
-                let offer = Offer { version: update.version.clone(), signature: update.signature.clone() };
-                let needs_newer_system = system.is_some();
-                Ok(Some((offer, update, needs_newer_system)))
+                Feed::Offers(Offer { version: update.version.clone(), signature: update.signature.clone() }, update)
             }
             Ok(None) => {
                 log(&self.app, json!({ "kind": "update", "event": "newest", "version": version }));
-                Ok(None)
+                Feed::Nothing
+            }
+            // There is a newer version, but not for this kind of computer.
+            Err(e @ (Error::TargetNotFound(_) | Error::TargetsNotFound(_))) => {
+                self.failed("check", &e);
+                Feed::Nothing
             }
             Err(e) => {
                 self.failed("check", &e);
-                Err(e)
+                Feed::Unknown
             }
-        };
-        feed_reply(reply)
+        }
     }
 
     fn download(&self, update: &Update, limit: Duration) -> Option<Vec<u8>> {
@@ -552,21 +542,6 @@ mod tests {
 
     fn moment(idle_s: u64) -> Moment {
         Moment { idle_ms: idle_s * 1000, ..Moment::default() }
-    }
-
-    #[test]
-    fn feed_reply_distinguishes_incompatible_releases() {
-        let offer = Offer { version: "2.0.0".into(), signature: "signed".into() };
-        assert!(matches!(feed_reply(Ok(Some((offer.clone(), (), false)))), Feed::Offers(_, ())));
-        assert!(matches!(feed_reply(Ok(Some((offer, (), true)))), Feed::Incompatible(Incompatible::System)));
-        for error in [
-            Error::TargetNotFound("target".into()),
-            Error::TargetsNotFound(vec!["target".into(), "fallback".into()]),
-        ] {
-            assert!(matches!(feed_reply::<()>(Err(error)), Feed::Incompatible(Incompatible::Computer)));
-        }
-        assert!(matches!(feed_reply::<()>(Ok(None)), Feed::Nothing));
-        assert!(matches!(feed_reply::<()>(Err(Error::Network("offline".into()))), Feed::Unknown));
     }
 
     #[test]

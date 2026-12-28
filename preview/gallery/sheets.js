@@ -21,7 +21,7 @@ import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { findWay, getAway } from '../../engine/getaway.js';
-import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
+import { travelTo, arrive, fallDown, fallOn, generalWay, walkOn } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
@@ -57,6 +57,11 @@ import owlfall from '../../engine/abilities/owlfall.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import ultrathink from '../../engine/abilities/ultrathink.js';
 import playergiantfight from '../../engine/abilities/playergiantfight.js';
+import { RULES as bedRules } from '../../engine/abilities/playerbedfight.js';
+import { COVERS, MATERIALS } from '../../engine/abilities/playercover.js';
+import { drawDynamite, toolOf } from '../../engine/abilities/playerbaseparts.js';
+import { makeGround } from '../../engine/abilities/playerground.js';
+import { hold, inHand } from '../../engine/abilities/playersewing.js';
 import playerfight from '../../engine/abilities/playerfight.js';
 import { RISE } from '../../engine/abilities/playermace.js';
 import { DRAWN } from '../../engine/abilities/playerextras.js';
@@ -1932,6 +1937,72 @@ const EXTRA = { S: 3, longest: 60000,
   } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
+// Two player skins with their beds (abilities/playerbedfight.js): all of it, or from one thing that happens in it to another (what is told there, by
+// name), and a bit: { from, until, after ms }. Before that, prepare(D, sides) puts it as it is to be; rules: other ones for this one.
+const BEDFIGHT = { S: 3, w: 140, h: 56, frames: 24, wrap: 4, longest: 60000, start: ['floor', 52],
+  async run(g, w, [foe]) {
+    const { from, until, after = 300, prepare = () => {}, rules = {}, hits = [2, 2] } = g.me.shows, usual = { ...bedRules };
+    Object.assign(bedRules, { raids: [60000, 60000, 0] }, rules);
+    try {
+      let failed = null;
+      const fight = fights.duel(g, foe, { beds: true, hits, area: pictureOf(w) }), D = fights.duelOn();
+      const over = fight.then(() => true, e => { failed = e; return true; }), told = what => D.beds.told?.find(q => q.what === what);
+      let ready = false, done = false;
+      over.then(() => { done = true; });
+      while (!done && !(until && told(until) && seenFor(told(until), after))) {
+        if (!ready && Number.isFinite(D.endAt)) { ready = true; prepare(D, D.beds.sides); }
+        await tick(g);
+        if (from && told(from) && !told(from).shown) { told(from).shown = true; w.begins(); }
+      }
+      if (failed) throw failed;
+      if (!told('built')) throw new Error('No beds');
+    } finally { Object.assign(bedRules, usual); }
+  } };
+const seenFor = (it, ms) => clock.now() - (it.seen ??= clock.now()) >= ms;
+const bedRow = (a, b, what, shows = {}, at = 90, on = 'floor') => ({ design: testDesign(a), label: `${what}`, setup: me => { me.shows = shows; }, with: [{ design: testDesign(b), start: [on, at] }] });
+// The covers of blocks round their beds (abilities/playercover.js, playerground.js), without a duel: its owner on the left, the other one on the right. What happens
+// is script(it): it has g and gF (their runs), ground, cover, at (screen x of a column's middle) and what one does with it.
+const COVER = { S: 2, w: 96, h: 54, frames: 30, wrap: 10, longest: 60000, start: ['floor', 8],
+  async run(g, w, [gF]) {
+    const { kind = 'wool', room = 2, middle = 42, built = false, script } = g.me.shows, { me } = g, foe = gF.me, S = env.S, D = { fighters: [me, foe], f: new Map([me, foe].map(who => [who, { act: null }])) };
+    const ground = D.ground = makeGround(D, FLOOR), cover = ground.raises(me, { at: middle * S - FLOOR.geom().x1, dir: 1, kind, room });
+    const eye = { kind: 'eye', draw(now) { ground.keeps(now); } }, at = column => (middle + (column - 0.5) * 9) * S;
+    props.add(eye);
+    if (built) for (const b of cover.blocks) cover.put(b, clock.now() - 1000);
+    // Works on what is next, so many ms or until it is out.
+    async function digs(tool, ms = Infinity) {
+      const b = cover.next(1), held = inHand(gF, toolOf(foe, tool, MATERIALS[b.of].fine)), t0 = clock.now();
+      held.size = 1; setShape(foe, 'side', 'side', -1);
+      while (b.there && clock.now() - t0 < ms) { const t = 0.5 - 0.5 * Math.cos((clock.now() - t0) / 38); hold(foe, held, 2.5 - 1.3 * t, -0.3 + 1.6 * t); cover.works(foe, b, clock.now()); await tick(gF); }
+      props.delete(held); foe.pose.armR = 'side';
+    }
+    // Dynamite at a place of the cover, its cord burning for so long.
+    async function explodes(place, ms = 900) {
+      const t0 = clock.now(), stick = { kind: 'dynamite', drawFront(now) { const t = Math.min(1, (now - t0) / ms); drawDynamite(at(place.at), floorY() - place.up * 9 * S, S, { burnt: t, beat: Math.max(0, Math.sin((now - t0) / 60)) * t, lit: true, now }); } };
+      props.add(stick);
+      await wait(ms, g);
+      props.delete(stick);
+      cover.blast(place, clock.now());
+    }
+    await script({ g, gF, me, foe, S, ground, cover, at, digs, explodes });   // (it stays there for the last pictures)
+  } };
+const coverRow = (label, shows, foeAt = 86) => ({ design: testDesign(shows.skin ?? 'gardener'), label, setup: me => { me.shows = shows; }, with: [{ design: testDesign('knight'), start: ['floor', foeAt] }] });
+// All that becomes of a cover: built, worked on and left alone again, a way in, that filled again, dynamite at its foot, fire.
+async function coverLife({ g, gF, cover, foe, S, digs, explodes }) {
+  for (const beat of cover.beats) { for (const b of beat) cover.put(b, clock.now()); await wait(60, g); }
+  await wait(500, g);
+  await walkOn(foe.anchor.ledge, foe.x - 6 * S, gF);
+  await digs(MATERIALS[cover.next(1).of].tool, 0.7 * MATERIALS[cover.next(1).of].digs);
+  await wait(400, g);
+  for (let k = 0; k < 2; k++) await digs(MATERIALS[cover.next(1).of].tool);
+  await wait(400, g);
+  for (let k = 0; k < 2; k++) { cover.fill(cover.gap(1), clock.now()); await wait(300, g); }
+  await wait(300, g);
+  await explodes({ at: cover.room, up: 0, near: 2 });
+  await wait(1100, g);
+  cover.fire({ at: 0, up: 1, near: 2 }, clock.now());
+  await wait(4300, g);
+}
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
 const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
@@ -2268,6 +2339,41 @@ const STRIPS = [
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  // Two player skins and their beds (abilities/playerbedfight.js).
+  { ...BEDFIGHT, id: 'player-beds', title: 'Player skins: my bed, your bed', S: 2, w: 150, h: 96, frames: 40, wrap: 5, start: ['dragged:top', 58], drags: { window: [2, 148, 40, 6], way: () => 0 },
+    about: 'Now and then two of them bring their beds along to a duel. As long as its bed stands, whoever is beaten comes back: a light flies there, the blanket bulges, and out it leaps with one hit left. So the other one goes for the bed.',
+    rows: () => [bedRow('gardener', 'keeper', 'All of it,\non a window', { rules: { raids: bedRules.raids } }, 92, 'dragged:top')] },
+  { ...BEDFIGHT, id: 'player-beds-built', title: 'Player skins: beds and walls',
+    about: 'A bow, and each runs to its end, puts its bed down and its cushions in front of it. A look at each other, and off they go.',
+    rows: () => [bedRow('gardener', 'knight', 'Gardener,\nKnight', { until: 'built', after: 900 }), bedRow('courier', 'reefling', 'Courier,\nReefling', { until: 'built', after: 900 })] },
+  { ...BEDFIGHT, id: 'player-beds-back', title: 'Player skins: back out of bed',
+    about: 'The blow that would have beaten it, but its bed stands. A light flies there, the blanket bulges, a face looks out, and over its own wall it jumps. The other one has gone to work on the wall meanwhile: a beat of its carpet beater for each cushion, or a parcel with a burning cord, which throws both of them back.',
+    rows: () => [bedRow('gardener', 'keeper', 'With the\nbeater', { hits: [2, 1], from: 'out', until: 'back', after: 500, rules: { parcel: 0 } }), bedRow('knight', 'soot', 'With the\nparcel', { hits: [1, 2], from: 'out', until: 'burst', after: 1700, rules: { parcel: 1 } })] },
+  { ...BEDFIGHT, id: 'player-beds-broken', title: 'Player skins: no bed any more',
+    about: 'The wall is open. One beat, and the bed stands askew; one more, and there are feathers everywhere. Whoever sleeps there is not amused, and from now on it doesn\'t come back.',
+    rows: () => [bedRow('courier', 'gardener', 'Before\nits eyes', { hits: [2, 2], from: 'raid', until: 'broken', after: 1700, rules: { parcel: 0, both: 0 }, prepare: (D, sides) => { const [q, o] = sides; for (const { wall } of sides) wall.breaks(); q.raidAt = 0; o.raidAt = Infinity; o.f.next = clock.now() + 4000; } }),
+      bedRow('keeper', 'reefling', 'On its way\nback into it', { hits: [2, 1], from: 'out', until: 'broken', after: 1200, rules: { parcel: 0, coup: 1 }, prepare: (D, sides) => { for (const q of sides) { q.wall.breaks(); q.cracked = true; } } })] },
+  { ...BEDFIGHT, id: 'player-beds-end', title: 'Player skins: who sleeps well',
+    about: 'Whoever has won jumps about on its bed, if it still has one, puts it into its pocket and helps the other one up. When the time is up and nobody has more than the other, they sit down on what is left and shake hands.',
+    rows: () => [bedRow('keeper', 'knight', 'With its bed', { from: 'beaten', prepare: (D, [, q]) => { q.bed.breaks(); q.f.hp = 0.25; q.f.next = clock.now() + 60000; } }), bedRow('gardener', 'soot', 'Without', { hits: [2, 1], from: 'beaten', prepare: (D, sides) => { for (const q of sides) { q.bed.breaks(); q.wall.breaks(); } } }),
+      bedRow('reefling', 'courier', 'Nobody has\nwon', { from: 'time up', prepare: D => { D.endAt = clock.now() + 200; } })] },
+  { ...COVER, id: 'player-covers', title: 'Player skins: the covers round their beds',
+    about: 'Each kind there is: built from the back to the front in quick beats, worked on and let go of (whole again at once), two blocks taken out on the way in, and those filled with wool. Then dynamite at its foot, which wool and planks don\'t stand, but stone, glass and obsidian do, and fire, which takes a few blocks of wool or planks and lets others burn for a while.',
+    rows: () => [...COVERS.map(kind => coverRow({ wool: 'Wool', hotdog: 'Planks\nunder wool', stone: 'Stone\nunder wool', glass: 'Stone\nunder glass', obsidian: 'Obsidian\nunder wool' }[kind], { kind, script: coverLife })), coverRow('With little\nroom', { kind: 'hotdog', room: 1, script: coverLife }, 80)] },
+  { ...COVER, id: 'player-cover-ground', title: 'Player skins: a cover to stand on', w: 110, h: 66, frames: 20,
+    about: 'A cover is in everybody\'s way: a dash ends at its face, and a throw at the next step up. From block to block one gets up on it and stands there, and when the block under its feet goes, it falls onto the next.',
+    rows: () => [
+      coverRow('Stopped:\na dash,\na throw', { kind: 'hotdog', built: true, middle: 50, async script({ foe, gF, ground, S }) {
+        const x0 = foe.x, to = async (x, ms) => { foe.moving = true; const from = foe.x; try { await animate(ms, gF, t => { foe.x = from + (x - from) * t; }); await wait(300, gF); } finally { foe.moving = false; ground.puts(foe, foe.x); } };
+        await to(20 * S, 500); await to(x0, 300);
+        await ground.flies(gF, { vx: -130, vy: 120, turns: 1 }); await wait(400, gF);
+      } }, 102),
+      coverRow('Up on it and\ndown again', { kind: 'stone', built: true, middle: 50, async script({ foe, gF, ground, at, S }) { await ground.climbs(gF, at(1)); await wait(500, gF); await ground.climbs(gF, 12 * S + 82 * S); await wait(300, gF); } }, 102),
+      coverRow('Its block\ngoes', { kind: 'wool', built: true, middle: 50, async script({ foe, gF, ground, cover, at }) {
+        ground.puts(foe, at(1)); setShape(foe, 'side', 'side', -1); await wait(400, gF);
+        for (const up of [2, 1, 0]) { for (const b of cover.blocks) if (b.at === 1 && b.up === up && b.near >= 0) while (b.there && cover.works(gF.me, b, clock.now(), 4) !== null) await tick(gF); await wait(600, gF); if (!foe.anchor) ground.puts(foe, foe.x); }
+      } }, 102),
+      coverRow('Dynamite\nbeside it', { kind: 'hotdog', built: true, middle: 50, async script({ me, g, foe, gF, ground, at, explodes }) { ground.puts(foe, at(2)); await wait(300, gF); await explodes({ at: 3, up: 1, near: 0 }, 700); await wait(1200, gF); } }, 102)] },
   // The weapons of the player skins (abilities/playermace.js, playerarcher.js, playerrod.js, playertower.js), each hitting and missing.
   { ...WEAPON, id: 'player-mace', title: 'Player skins: the mace', w: 92, h: 100, start: ['floor', 24], cast: ['clawd', 'duck'],
     about: 'A pincushion as big as a head on a short stick, so heavy that it takes a wind to get it off the ground. High over the other one it turns over and comes down head first. The air it presses out throws it up again, and it comes down once more, and once more, less and less likely each time. Beside the other one it sticks fast in the ground, stands on its hands up there, topples over and sits in its own dust.',
@@ -2396,8 +2502,7 @@ const STRIPS = [
       with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.ares, start: ['floor', 44] }] }] },
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
-    // (An attack made for the tests, which has no file: it is registered before stripSheet brings the moves.)
-    design: ds => { registerAbilities({ [hopWithFriendName]: hopWithFriend() }); return withAttack(ds.bit, 'byte'); } }),
+    design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
   togetherStrip({ id: 'eclipse', title: 'Eclipse', pair: ['apollo', 'artemis'], stand: 'across', foe: 'terminal',
     S: 2, w: 208, h: 116, frames: 30,
     about: 'Apollo raises the sun and Artemis draws the moon across it. Their arrows meet inside the ring and bring it down. Their opponent turns a somersault. Apollo catches the moon and Artemis catches the sun.' }),
@@ -4075,7 +4180,7 @@ const duelists = (ds, a, b, fan = null, at = 74) => ({ design: ds[a], label: `${
 const pictureOf = world => ({ x1: 6 * world.S, x2: world.w - 6 * world.S });
 
 // Each pair has its own strip. The ability's stand determines the third mark.
-export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', design, ...options }) {
+export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', design, prepare, ...options }) {
   return {
     ...DUEL, id, title, S: 3, w: 168, h: 82, frames: 18, whole: true,
     start: ['floor', 66], cast: [a, b, foe], ...options,
@@ -4083,6 +4188,7 @@ export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', 
       { design: ds[b], start: ['floor', stand === 'across' ? 141 : 24] }, { design: ds[foe], start: ['floor', 104] },
     ] }],
     run: async (g, w, [friend, opponent]) => {
+      prepare?.();
       if (!await fights.togetherOnce(g, friend, opponent, { area: pictureOf(w), ledges: () => [FLOOR] })) {
         throw new Error('The pair could not start its attack');
       }
