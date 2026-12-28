@@ -235,7 +235,7 @@ const jump = {
     else await animate(ms, k.g, t => { press(me, Math.round(deep * easeOut(Math.min(1, 1.6 * t)))); me.rot = t > 0.6 ? 0.03 * Math.sin(t * 70) : 0; });
   },
   async strike(k) {
-    const { me, foe } = k, s = me.s, x1 = foe.x, x0 = me.x, peak = high(foe) + 13 * env.S * (me.leap ?? 1);
+    const { me, foe } = k, s = me.s, x1 = foe.x, x0 = me.x, peak = high(foe) + 13 * env.S;
     me.rot = 0;
     press(me, -2);
     Object.assign(me.pose, { armL: 'up', armR: 'up', legs: 'stand' });
