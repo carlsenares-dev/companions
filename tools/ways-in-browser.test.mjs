@@ -253,7 +253,7 @@ const unfit = async mayScroll => {
   const bad = [], start = document.querySelector('.ed-start'), page = document.querySelector('.companion-editor').getBoundingClientRect();
   for (const el of start.querySelectorAll('*')) {
     const { overflowX } = getComputedStyle(el);
-    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .ed-said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
+    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
   }
   for (const el of start.querySelectorAll('button, input:not(.ed-file), .ed-view, .ed-frame-part, .ed-beneath, h1')) {
     if (el.closest('.list') && el !== start.querySelector('.tile-pick')) continue;

@@ -8,14 +8,14 @@ export default `
 & .beside { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
 & .boxes { gap: var(--space-4) var(--space-6); }
 & .some { min-width: 0; }
-& .beside + .beside { margin-top: var(--space-2); }
+& .some + .beside, & .beside + .beside { margin-top: var(--space-2); }
 & .choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 & .beside .choices { min-height: 43px; }
 & .choice { position: relative; display: grid; place-items: center; padding: var(--space-0) var(--space-1) 0; --fill: var(--plate); color: var(--plate-ink); }
 & .choice.cloth { padding: var(--space-2) var(--space-1); }
 & .choice:hover { --fill: var(--plate-hover); }
 & .choice.on { --frame: var(--ring); }
-& .choice .none { display: grid; place-items: center; min-width: 45px; height: 50px; font-size: var(--text-mid); }   /* (as wide as its word, where that is a long one or the letters are large) */
+& .choice .none { display: grid; place-items: center; width: 45px; height: 50px; font-size: var(--text-mid); }
 /* (its name: not there until the pointer or the keyboard is on it, or a long one at the edge would make the page wider) */
 & .choice small { display: none; position: absolute; z-index: 3; top: calc(100% + 4px); left: 50%; translate: calc(-50% + var(--by, 0px)) 0; padding: var(--space-0) var(--space-2); --fill: var(--ink); color: var(--sheet); white-space: nowrap; pointer-events: none; opacity: 0; }
 & .choice:is(:hover, :focus-visible) small { display: block; opacity: 1; }
@@ -28,7 +28,6 @@ export default `
 & .choices > .new:first-child { margin-inline-start: 0; }
 /* (colors and patterns are two rows for the arrow keys, and one to look at) */
 & .chutes > .choices { display: contents; }
-& .chutes > .btn { margin-top: var(--space-1); }
 & .choice .stillmark { position: absolute; top: 2px; inset-inline-end: 2px; }
 
 /* somebody’s own skins: a line for what can be done with one. (With any of them there is always room for a line) */
@@ -49,8 +48,7 @@ export default `
 & .hint { color: var(--ink-3); font-size: var(--text-mid); overflow-wrap: anywhere; }
 & .recolor .hint { margin-top: var(--space-1); }
 & .eyes-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-4); margin: var(--space-2) 0 var(--space-1); }
-/* (a column, not a grid: WebKit keeps a grid's row as high as it was when words that come later need two lines) */
-& .eyes-side { flex: 1 1 200px; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; max-width: 400px; }
+& .eyes-side { flex: 1 1 200px; display: grid; gap: var(--space-2); min-width: 0; max-width: 400px; }
 & .eyes-side p { color: var(--ink-2); }
 & .eyes-does { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 & .recolor-pick, & .eyes-face { flex: none; --fill: var(--plate); }

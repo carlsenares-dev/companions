@@ -16,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 33000;
+const FIGHTS_MOST = 32500;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -66,8 +66,7 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
   assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
-  assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
-  assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
+  assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|startShower):/, 'no comparison jetpack or desktop commands');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
@@ -111,8 +110,8 @@ test('the script leaves out what only some companions or hosts need, and says so
   const parts = path.join(folder, 'companions'), player = (await readdir(parts)).find(name => /^showme-.*\.js$/.test(name));
   const map = JSON.parse(await readFile(path.join(parts, player + '.map'), 'utf8'));
   assert.ok(map.sources.some(name => name.endsWith('/runtime/edges.js')), 'visitors walk off with the Show me player');
-  assert.ok(instead.length < 500, `${instead.length} characters`);
-  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead.replaceAll("'../", `'${new URL('../', import.meta.url)}`))), theirs = await import('../runtime/follow-own.js');
+  assert.ok(instead.length < 400, `${instead.length} characters`);
+  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
   const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);

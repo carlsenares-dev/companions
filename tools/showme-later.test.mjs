@@ -106,17 +106,6 @@ test('two asked for while it loads both play, and it is asked for once', async (
   fine();
 });
 
-test('a late party stays over even after the walk that took its place has ended', async () => {
-  const games = bringing(await import('../engine/together.js'));
-  const showMe = await start(['clawd', 'bit'], null, { together: games.from });
-  const party = showMe.play('clawd', 'party.host');
-  assert.deepEqual(await over(showMe.play('clawd', 'near')), PLAYED);
-  games.arrive();
-  assert.deepEqual(await answer(party), not('replaced'));
-  assert.deepEqual(events, ['clawd near on', 'clawd near off']);
-  fine();
-});
-
 test('of two for the same companion the later one counts, also when only the earlier one needed more', async () => {
   const host = sender(), showMe = await start(['duck', 'bit'], host.from);
   const first = showMe.play('duck', 'think'), second = showMe.play('duck', 'nap');

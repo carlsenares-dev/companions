@@ -1,11 +1,11 @@
-// new-everyone: 25 checks, on the preview
+// new-everyone: 22 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
 // tools/menu-everyone.test.mjs, what stands around it is new-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
-const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
+const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil'];
 const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.overFull', 'weather.balls', 'weather.now'];
 
 let me = null;
@@ -107,16 +107,9 @@ await part('every size', async () => {
       for (const line of page.querySelectorAll('.body .line')) { const [a, b] = [...line.children].map(node => box(node)); if (a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.line}, its name and what is set lie over each other`); }
     };
     look('in English');
-    const piles = me.on('weather.piles'), line = piles.closest('.line'), label = line.querySelector('.name'), choice = piles.querySelector('span'), was = [label.textContent, choice.textContent];
-    line.style.maxWidth = '180px';
-    label.textContent = 'Снег накапливается';
-    choice.textContent = 'Медленно';
-    if (line.scrollWidth > line.clientWidth + 1) wrong.push('the choice of how fast the snow piles up sticks out of its row');
-    line.style.maxWidth = '';
-    [label.textContent, choice.textContent] = was;
     if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
-      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
+      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));
     }
     const walk = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
@@ -125,60 +118,8 @@ await part('every size', async () => {
     menu(me).dir = 'rtl'; await pause(40);
     look('from right to left');
     check(`at ${width}: nothing is cut off or outside`, wrong.slice(0, 6), !wrong.length);
-    if (width < 700) { me.on('event:pointer').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:pointer')), box(me.on('event:pointer'))[1] + box(me.on('event:pointer'))[3] <= height); }
+    if (width < 700) { me.on('event:evil').scrollIntoView({ block: 'nearest' }); check('and the last row can be reached', box(me.on('event:evil')), box(me.on('event:evil'))[1] + box(me.on('event:evil'))[3] <= height); }
     me.close();
   }
 });
-await part('hiding the panel during a snow preview', async () => {
-  const me = await openFresh(), { w, d, runtime } = me, snow = [];
-  const { mountSettings } = await w.eval("import('/ui/menu/menu.js')");
-  me.panel.destroy();
-  runtime.setOptions({ companions: ['bit'], weather: { kind: 'snow', started: Date.now() } });
-  const panel = mountSettings({ root: d.querySelector('#settings'), runtime, scene: () => ({ snow: on => snow.push(on), show() {}, dress() {}, rest() {}, destroy() {} }) });
-  const { setTimeout, clearTimeout } = w, timers = new Set();
-  w.setTimeout = (fn, ms, ...args) => {
-    const timer = setTimeout.call(w, fn, ms, ...args);
-    if (ms === 12000) timers.add(timer);
-    return timer;
-  };
-  w.clearTimeout = timer => { timers.delete(timer); clearTimeout.call(w, timer); };
-  d.querySelector('[data-focus="weather.now"]').click();
-  const before = timers.size;
-  panel.hide();
-  panel.show();
-  Object.assign(w, { setTimeout, clearTimeout });
-  check('the old preview and its timer are over on reopening', [snow, before, timers.size], snow.join() === 'true,false' && before === 1 && !timers.size);
-  panel.destroy();
-  me.close();
-});
-
-await part('moving from a screen with half sizes to one without', async () => {
-  // (Before its scripts run: a getter that comes later isn't seen in WebKit by code that has asked for the ratio before.)
-  let ratio = 2;
-  const me = await openFresh(undefined, w => Object.defineProperty(w, 'devicePixelRatio', { get: () => ratio })), { w, d, runtime } = me;
-  const { mountSettings } = await w.eval("import('/ui/menu/menu.js')"), { env } = await w.eval("import('/engine/core.js')");
-  me.panel.destroy();
-  const density = new w.EventTarget(), media = w.matchMedia.bind(w);
-  w.matchMedia = query => query.includes('resolution') ? density : media(query);
-  const panel = mountSettings({ root: d.querySelector('#settings'), runtime }), input = d.querySelector('[data-focus="size"]');
-  for (const size of [2.5, 3.5]) {
-    ratio = 2;
-    runtime.setOptions({ size });
-    density.dispatchEvent(new w.Event('change'));
-    await until(() => env.S === size, 'half size');
-    const read = () => [input.valueAsNumber, input.getAttribute('aria-valuetext'), env.S], half = read();
-    ratio = 1;
-    density.dispatchEvent(new w.Event('change'));
-    const whole = Math.round(size);
-    await until(() => env.S === whole, 'whole size');
-    const rounded = read();
-    input.stepUp();
-    input.dispatchEvent(new w.Event('input', { bubbles: true }));
-    check(`size ${size} follows both screens and the next step`, [half, rounded, env.S],
-      half.join() === [2 * (size - 2), size, size].join() && rounded.join() === [whole - 2, whole, whole].join() && env.S === whole + 1);
-  }
-  panel.destroy();
-  me.close();
-});
-
 return JSON.stringify(results);

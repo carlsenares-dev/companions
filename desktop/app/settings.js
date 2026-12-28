@@ -306,7 +306,7 @@ function screensChanged(on) {
   before?.screensChanged();
   panel.refresh();
 }
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true, switches: before?.switches, appSections: before?.appSections,
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, settings, scene: createScene, storesAtOnce: true, switches: before?.switches, appSections: before?.appSections,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: menuNotices });

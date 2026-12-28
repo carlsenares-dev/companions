@@ -14,7 +14,6 @@ export function createStorage(storage, failed = new Map()) {
       return memory.get(key) ?? fallback;
     },
     set(key, value) {
-      if (value === null) { failed.set(key, memory.get(key) ?? null); return; }   // even the choices alone didn't fit: what was saved last stays
       memory.set(key, value);
       failed.delete(key);
       try { if (storage?.set) storage.set(key, value); else storage?.setItem(key, value); }
@@ -24,41 +23,15 @@ export function createStorage(storage, failed = new Map()) {
   };
 }
 
-export const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-export function readRecord(text) {
+export function loadSettings(store, id, defaults = {}) {
+  const merge = saved => ({ ...defaults, ...saved,
+    outfit: { ...defaults.outfit, ...saved.outfit },
+    parachute: { ...defaults.parachute, ...saved.parachute } });
   try {
-    const saved = JSON.parse(text);
-    if (isRecord(saved)) return saved;
-  } catch { /* unreadable */ }
-  return null;
-}
-
-// A change starts with what was chosen. A whole record always starts with the page's looks.
-export function changedSettings(before, change) {
-  return { ...before, ...change,
-    outfit: { ...before.outfit, ...change.outfit },
-    parachute: { ...before.parachute, ...change.parachute },
-    does: change.does ?? before.does };
-}
-
-export function loadSettings(store, id, defaults = {}, text = store.get(`companion.${id}`)) {
-  const saved = readRecord(text);
-  return changedSettings(defaults, saved ?? { skin: store.get(`${id}.color`, defaults.skin ?? 'original'),
+    const saved = JSON.parse(store.get(`companion.${id}`, 'null'));
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return merge(saved);
+  } catch { /* use the old choices or defaults */ }
+  return merge({ skin: store.get(`${id}.color`, defaults.skin ?? 'original'),
     outfit: { head: store.get(`${id}.outfit.head`, defaults.outfit?.head ?? 'none'), body: store.get(`${id}.outfit.body`, defaults.outfit?.body ?? 'none') },
     parachute: { color: store.get(`${id}.chute.color`, defaults.parachute?.color ?? 'match'), pattern: store.get(`${id}.chute.pattern`, defaults.parachute?.pattern ?? 'plain') } });
-}
-
-// Keep what another version wrote beside this choice. At most 16 KiB together (the app's
-// limit per value). For a larger record or one too deep to write, the choices we know win.
-const MOST = 16 * 1024;
-function fitting(record) {
-  try {
-    const text = JSON.stringify(record);
-    if (text.length <= MOST && new TextEncoder().encode(text).length <= MOST) return text;
-  } catch { /* too deep */ }
-  return null;
-}
-export function recordText(text, chosen, together) {
-  const saved = text?.length <= MOST && readRecord(text);
-  return fitting(together(saved || {})) ?? fitting(chosen);
 }

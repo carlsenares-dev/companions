@@ -36,7 +36,7 @@ export function companionPage(ctx, me) {
   // Its switches come with its moves: a host that loads companions when needed (the website)
   // brings them first.
   if (!ready) {
-    parts.push(h('p', { class: 'hint loading' }, t('loading')));
+    parts.push(h('p', { class: 'hint loading' }, t('loadingMoves')));
     ctx.runtime.ready([id]).then(() => ctx.rerender(), e => console.error(e));
   } else {
     parts.push(...actionCards(ctx, me, menu));

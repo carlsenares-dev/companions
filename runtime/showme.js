@@ -69,7 +69,6 @@ export function createShowMe(rt, source) {
     const me = rt.companion(id), keys = [];
     const add = (key, action, way) => keys.push({ key, action, ...(ROLES[key] && { partner: true }), ...(way && { way }) });
     add('near', null); add('far', null);
-    for (const as of ['hop', 'win', 'lose']) if (me.design.plays?.some(play => play.as === as)) add(as, null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {

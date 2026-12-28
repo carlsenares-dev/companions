@@ -38,7 +38,7 @@ test('on the tab Moves a new one is begun, used and switched off, and the overla
   const its = await start(t, { files: new Map(), store: { language: 'en' }, cast: ['bit'] }), { kept, plays } = its;
   await its.app.openOverlay(0);
   const hand = await handsOn(await its.app.openSettings());
-  await hand.press('roster:bit', 'tab:moves', 'moves:new:free', '[data-opener="moves:new:free"] button:first-child');
+  await hand.press('roster:bit', 'tab:moves', 'moves:new:free');
   await hand.sees('.ed-begin', 40000);                       // (a picture of each: slow where nothing helps with drawing)
   await hand.press('.ed-begins .ed-begin:first-child');
   await its.app.windows.settings.until(`document.querySelector('[data-focus="use"]') && !document.querySelector('[data-focus="use"]').hasAttribute('aria-disabled')`, '“Use it” can be pressed', 30000);

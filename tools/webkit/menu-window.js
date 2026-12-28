@@ -20,16 +20,11 @@ export async function until(done, what, most = 25000) {              // (a slow 
 }
 
 // ---------- a window, and what a person does in it ----------
-// (`before(w)`: with the window, before its own scripts run.)
-export async function openWindow([width, height] = [1040, 782], before = null) {
+export async function openWindow([width, height] = [1040, 782]) {
   const frame = document.createElement('iframe');
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
   frame.src = `/preview/index.html?lang=en${isNew ? '' : '&menu=old'}`;
   document.body.append(frame);
-  if (before) {
-    while (!frame.contentWindow.location.pathname.startsWith('/preview/')) await pause(0);
-    before(frame.contentWindow);
-  }
   await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 60000);   // (the first one brings every file: a slow Windows runner took more than 20 s)
   const w = frame.contentWindow, d = w.document, style = d.createElement('style'), its = w.__companion;
   style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
@@ -90,8 +85,8 @@ export async function openWindow([width, height] = [1040, 782], before = null) {
 }
 // One of the new menu, on its first page. (Into every page of the preview a file is dropped before it's ready, preview.js, and "Make your
 // own" opens for it. That is waited for here, or it would come in the middle of a check. What became of the file still stands there.)
-export async function openFresh(size = [1040, 782], before = null) {
-  const me = await openWindow(size, before);
+export async function openFresh(size = [1040, 782]) {
+  const me = await openWindow(size);
   await until(() => me.title() === STRINGS['made.entry'], 'the page for the file that was dropped');
   await me.panel.finish();
   await pause(40);

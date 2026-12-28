@@ -62,12 +62,9 @@ const isHeard = '.said, .ed-said';
 // mayBeCut   where a text ends in "…" on purpose, though nothing says the rest there
 // inCorner   what lies in the corner of another control on purpose. onto: of which one; then no text of that one may be under it
 // names      what is called the same in every language, besides the languages, the apps and the companions of these checks
-// apart: keys with the same English words, each beside the selector of its own button.
-export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = null, mayBeCut = null, inCorner, onto = null, names = [], apart = {} }) {
+export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = null, mayBeCut = null, inCorner, onto = null, names = [] }) {
   const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Luma', 'Notes', 'Firefox', 'Discord', ...APPS.map(({ name }) => name), ...names]);
-  // (An address is one, too. With a path: a word with a point in it is no address.)
-  const isAddress = text => /^(https?:\/\/)?([a-z\d-]+\.)+[a-z]{2,}\/\S+$/.test(text);
-  const isName = text => NAMES.has(text) || /^[^.]+\.(png|json|app)$/.test(text) || isAddress(text);
+  const isName = text => NAMES.has(text) || /^[^.]+\.(png|json|app)$/.test(text);
 
   // ---------- looking at what is there ----------
   // (One whose place is left to what is in it has no box of its own.)
@@ -211,7 +208,6 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
   // ---------- one language ----------
   const seen = new Set(ENGLISH.map(([, text]) => text));       // what English says anywhere, also with names filled in
   const looked = new Set();                                    // the texts that were looked at, in English
-  const buttons = new Set();
   let code = 'en', own = [], keyOf = () => null, found = [];   // found: per way, a line for each thing that is wrong
   async function language(next) {
     await speak(code = next);
@@ -222,10 +218,6 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
   const inWords = ({ text, says }) => `“${short(text)}”${keyOf(text) ? ` (${keyOf(text)})` : ''} ${says}`;
   function strangers(root) {
     const mine = new Set(own.map(([, text]) => text)), out = [];
-    if (code === 'en') for (const [key, selector] of Object.entries(apart)) {
-      const button = root.querySelector(selector);
-      if (button && isThere(button) && plain(button.innerText) === STRINGS[key]) buttons.add(key);
-    }
     for (const text of textsIn(root)) {
       if (KEYS.has(text) || /\{\w+\}/.test(text)) out.push({ kind: 'key', text, says: 'is a key, not a text' });
       else if (code === 'en') { seen.add(text); looked.add(text); }
@@ -280,7 +272,7 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
     // The texts of the menu that nobody has looked at, among these keys. (Of a counted one any of its forms will do.)
     missed(keys) {
       const texts = [...looked];
-      return keys.filter(key => Object.hasOwn(apart, key) ? !buttons.has(key) : !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
+      return keys.filter(key => !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
     },
   };
 }

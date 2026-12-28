@@ -469,8 +469,7 @@ both('A companion whose file was built another way than today: a changed skin le
 
 both('A skin that is changed changes nothing else in its companion’s file', async kind => {
   const start = addSkin(addSkin(withAnimation(withRich(), 'walk', 3), tinted(small(), 50, TWO)), tinted(small(), 51, THREE)), { w, one } = await worldWith(kind, start);
-  // (`built` is the mark of all of the design, that skin too: tools/as-built.test.mjs has it.)
-  const rest = () => { const { design, source, built, ...file } = JSON.parse(w.made().get(ID)); assert.ok(built); delete design.skins[TWO]; return { ...file, design, source: { ...source, skins: source.skins.filter(({ id }) => id !== TWO) } }; };
+  const rest = () => { const { design, source, ...file } = JSON.parse(w.made().get(ID)); delete design.skins[TWO]; return { ...file, design, source: { ...source, skins: source.skins.filter(({ id }) => id !== TWO) } }; };
   const before = rest();
   await makes(one, 60, { skin: TWO }); assert.deepEqual(rest(), before);
   ok(await one.skins.rename(ID, TWO, 'Moss')); assert.deepEqual(rest(), before);

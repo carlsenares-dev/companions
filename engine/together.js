@@ -6,7 +6,7 @@ import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent } from './core.js';
 import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
 import { FILE, PARTY_COLORS, NOTES } from './props.js';
-import { STAND, SPEAKER_ROWS, drawSpeaker, drawStand, drawPartyLight } from './party-props.js';
+import { STAND, SPEAKER_ROWS, drawSpeaker, drawStand, drawPartyLight } from './party-lights.js';
 import { travelTo, walkOn, arrive, baseOf } from './travel.js';
 import { surfaceBelow, FLOOR, floorY, castleLeft, floorRest, floorStretches, restsOnFloor } from './world.js';
 import { props } from './stage.js';

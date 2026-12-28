@@ -38,11 +38,9 @@ import { ability, BUILT_IN } from './abilities.js';
 import { forAll } from './activity.js';
 import { armsSeen } from './arms.js';
 import { isMadeId } from './made-name.js';
-import { isPlayName } from './plays-here.js';
 
 export const walkStyle = design => design.moves?.walk || 'walk';
 export const ownTravel = design => design.moves?.travel || [];
-export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
 export const ownIdle = design => design.moves?.idle || [];
 export const ownDance = design => design.moves?.dance || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
@@ -64,7 +62,7 @@ export const GROUPS = {
 
 const canOpen = design => !!design.body.variants?.open;
 // A general way to travel: for a companion without a way of its own, and for one that somebody made, whatever it has.
-const general = (id, label) => ({ id, group: 'travel', label, general: true, needs: design => isMadeId(design.id) || !readyTravel(design).length });
+const general = (id, label) => ({ id, group: 'travel', label, general: true, needs: design => isMadeId(design.id) || !ownTravel(design).length });
 
 export const ACTIONS = [
   general('jetpack', 'Jetpack'),
@@ -124,7 +122,7 @@ const NO_SWITCH = new Set([...IS_ALWAYS, 'nap', ...ACTIONS.filter(a => a.group =
 export const hasSwitch = id => !NO_SWITCH.has(id);
 
 // What can be switched for everyone at once, and which actions each of them is.
-export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], pointer: ['pointer'] };
+export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'] };
 const EVENT_OF = new Map(Object.entries(EVENTS).flatMap(([event, ids]) => ids.map(id => [id, event])));
 export const eventOf = id => EVENT_OF.get(id) ?? null;
 // Of what was saved or a host gave: the events there are, each true or false.
@@ -173,7 +171,7 @@ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(des
   ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
 
 // On unless set otherwise: a general way to travel starts off for one with ways of its own.
-const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
+const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
 
 // Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
 // all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs

@@ -5,7 +5,7 @@ import { lookFor } from '../../../engine/skins.js';
 import { t } from '../../strings.js';
 import { beginName, isNamed, nameField } from '../naming.js';
 import { page } from '../page.js';
-import { btn, hinted, icon, more, saveItem } from '../parts.js';
+import { btn, icon, more } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h, kept } from '../tree.js';
 
@@ -21,20 +21,12 @@ export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves } })
   return { rows: rows.sort((a, b) => order.get(keyOf(a)) - order.get(keyOf(b))), lines: all.flatMap(one => one.lines) };
 }
 
-// The way to what was deleted lately, while there is something: on the first page, and under "Yours", where whoever misses one looks first.
-export function toBin(does) {
-  const { mine, maker } = does.around, n = mine.deleted(maker, EVEN.made)?.count ?? 0;
-  return n ? btn([t('make.bin'), h('small', {}, String(n))], () => does.into('make', { step: { name: 'bin' } }), { focus: 'made:bin' }) : null;
-}
-
 export function yours(place, does) {
-  const { rows, lines } = theirsOf(place, does), seen = place.still('seen', () => new Map()), deleted = toBin(does);
-  return page(place, does, { title: t('looks.yours'), kind: 'making', notes: lines }, rows.length ? h('div', { class: 'tiles five', key: 'yours' }, rows.map(row => (row.gone ? away(row, seen) : thing(row, seen, { place, does })))) : h('p', { key: 'nothing' }, t('editor.shape.empty')),
-    deleted && h('div', { class: 'small-ones', key: 'small' }, deleted));
+  const { rows, lines } = theirsOf(place, does), seen = place.still('seen', () => new Map());
+  return page(place, does, { title: t('looks.yours'), kind: 'making', notes: lines }, rows.length ? h('div', { class: 'tiles five', key: 'yours' }, rows.map(row => (row.gone ? away(row, seen) : thing(row, seen, { place, does })))) : h('p', { key: 'nothing' }, t('make.nothing')));
 }
 // (One that was deleted is still seen, pale, as it was.)
 function pictureOf(row, { all }) {
-  if (row.noPage) return () => icon('file');
   const its = row.picture?.(EVEN.made), me = all[row.for];
   if (its) return () => kept('picture', its);
   if (!me) return () => null;
@@ -43,24 +35,24 @@ function pictureOf(row, { all }) {
 }
 function away({ gone: { text, undo }, ...row }, seen) {
   const key = keyOf(row);
-  return h('div', { class: 'tile gone', key }, h('span', { class: 'sign', key: 'sign' }, seen.get(key)?.() ?? null), h('span', { class: 'name', key: 'name' }, text), undo ? btn([icon('undo'), t('undo')], undo.does, { focus: undo.focus, kind: 'undo' }) : null);
+  return h('div', { class: 'tile gone', key }, h('span', { class: 'sign', key: 'sign' }, seen.get(key)?.() ?? null), h('span', { class: 'name', key: 'name' }, text), undo ? btn(t('undo'), undo.does, { focus: undo.focus, kind: 'undo' }) : null);
 }
 function thing(row, seen, ctx) {
-  const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
+  const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, noFile = null, goesWithout = false, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
   const picture = pictureOf(row, does.runtime.inspect);
   seen.set(key, picture);
   // (One that can't be colored, or not with this version of the app, leads to its page.)
-  const toPage = whose && !row.noPage ? () => does.into('one', { id: whose, tab: kind === 'animation' ? 'moves' : 'looks' }) : null, isOpen = !!can.open && !locked;
-  return hinted({ class: 'tile whole', key },
+  const toPage = whose ? () => does.into('one', { id: whose, tab: kind === 'animation' ? 'moves' : 'looks' }) : null, isOpen = !!can.open && !locked;
+  return h('div', { class: 'tile whole', key },
     h('button', { type: 'button', key: 'pick', class: 'tile-pick', 'data-focus': focus, 'aria-label': `${name}, ${words}`, title: locked, 'aria-disabled': isOpen || toPage ? null : 'true', onclick: () => { if (isOpen) can.open(focus); else toPage?.(); } }, h('span', { class: 'sign' }, picture())),
     can.rename && isNamed(place, key) ? nameField(ctx, { id: key, focus: field, back: focus, name, label: t('moves.own.renameOne', { name }), rename: can.rename })
       : h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), h('small', {}, words), says ? h('small', { key: 'says' }, says) : null),
-    !toPage && !Object.keys(can).length ? null : h('div', { class: 'more', key: 'more' }, more(does, { focus: dots, label: t('moves.own.more', { name }), items: [
+    h('div', { class: 'more', key: 'more' }, more(does, { focus: dots, label: t('moves.own.more', { name }), items: [
       ...(can.open ? [[t(isUnfinished ? 'made.continue' : 'editor.own.change'), () => can.open(dots), locked]] : []),
       ...(toPage ? [[t('made.openPage'), toPage]] : []),
       ...(can.rename ? [[t('moves.own.rename'), () => beginName(ctx, key, field)]] : []),
-      ...(can.save ? [saveItem(does, row)] : []),
-      ...((can.discard || can.remove) && (can.open || toPage || can.save) ? [null] : []),
+      ...(can.save ? [[t('made.saveFile'), () => can.save(does.say), noFile, (isUnfinished || goesWithout) && !noFile ? t('made.saveWithout') : null]] : []),
+      ...(can.discard || can.remove ? [null] : []),
       ...(can.discard ? [[t(isNew ? 'made.discard' : 'moves.own.dropChanges'), can.discard]] : []),
       ...(can.remove ? [[t('made.delete'), can.remove]] : []),
     ] })));
@@ -71,7 +63,7 @@ export function bin(place, does) {
   const { mine, maker } = does.around, its = mine.deleted(maker, EVEN.made);
   const one = ({ key, focus, name, label, about, failed, isOver, isBusy, picture, bringBack }) => {
     const drawn = isOver ? null : picture();
-    return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
+    return h('div', { class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
       h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), isOver ? null : h('small', {}, about.join(' · ')), failed ? h('small', { key: 'failed' }, failed) : null),
       isOver ? null : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
   };
