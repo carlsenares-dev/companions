@@ -1,6 +1,6 @@
 // Shared helpers, the drawing surface and the action clock.
 
-import { clockNow, frame, cancelFrame } from './clock.js';
+import { clockNow, frame } from './clock.js';
 export { clockNow, frame } from './clock.js';
 
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -44,49 +44,22 @@ export const onPixel = (v, d = density()) => (Number.isInteger(d) ? Math.round(v
 export const readable = (s = env.S) => { const least = Math.round(env.READ_S * env.unit); return env.S < least ? Math.max(s, least) : s; };
 
 // Each companion runs one action at a time. A run token g = { me, n } belongs to one run of
-// one companion. Wake its waits when replaced, even if the clock is paused. Only those waits
-// end early: drawing, timers and everybody else's actions still wait for a frame.
+// one companion; starting a new run bumps me.gen, and the old run stops at its next frame by
+// throwing Cancelled. Companions never interrupt each other.
 export class Cancelled extends Error {}
-const runs = new WeakMap();
-export function startRun(me) {
-  const old = runs.get(me);
-  me.gen = (me.gen || 0) + 1;
-  if (old) {
-    old.cancelled = true;
-    for (const wake of old.waiting) wake();
-  }
-  const g = { me, n: me.gen, waiting: new Set() };
-  runs.set(me, g);
-  return g;
-}
+export function startRun(me) { me.gen = (me.gen || 0) + 1; return { me, n: me.gen }; }
 export const isCurrent = g => g.n === g.me.gen;
 // Stops a run here if its companion has something else to do by now, before anything of it is changed:
 // a script for two (runtime/index.js: runGroup) may have waited for the other one until now, and its
 // next wait for this one would only notice once the companion has lost its spot or has a bubble up.
 export function still(g) { if (!isCurrent(g)) throw new Cancelled(); }
-// A shared token waits on all those whose departure ends its part (asOne, ledBy).
-export const nextFrame = g => new Promise(resolve => {
-  const needs = g.needs || [g];
-  if (needs.some(run => run.cancelled)) { resolve(); return; }
-  const done = () => {
-    for (const run of needs) run.waiting?.delete(wake);
-    resolve();
-  };
-  const wake = () => { cancelFrame(id); done(); };
-  const id = frame(done);
-  for (const run of needs) run.waiting?.add(wake);
-});
-// A companion made for a moment (a hatchling, a summoned creature) waits on its maker's run.
-export const puppetRun = (g, me, fight = false) => ({
-  me, needs: g.needs || [g], get n() { return isCurrent(g) ? me.gen : -1; },
-  duel: fight && g.duel, get tempo() { return fight ? g.tempo : undefined; },
-});
+const nextFrame = () => new Promise(r => frame(r));
 // (waits and ranAt: how many of its waits are open, and when the last one ended. In a script for several
 // they tell whose part threw: whosePart in runtime/index.js.)
 export async function tick(g) {
   const { me } = g;
   me.waits = (me.waits || 0) + 1;
-  await nextFrame(g);
+  await nextFrame();
   me.waits--; me.ranAt = clockNow();
   if (g.n !== me.gen) throw new Cancelled();
 }

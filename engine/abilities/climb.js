@@ -81,7 +81,7 @@ async function turnTo(g, face) {
 // The window a surface belongs to, as a box { l, t, r, b }. A surface of no window (a block like
 // the gallery's) stands on the floor. Null for one whose owner isn't a window (a desktop icon).
 export function boxOf(ledge) {
-  if (ledge.ownerId != null) return windowList().find(w => w.id === ledge.ownerId && w.walkable !== false) || null;
+  if (ledge.ownerId != null) return windowList().find(w => w.id === ledge.ownerId) || null;
   const q = ledge.geom();
   return q && { l: q.x1, r: q.x2, t: q.y, b: floorY() };
 }

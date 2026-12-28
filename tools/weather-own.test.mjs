@@ -13,14 +13,13 @@ import { resetPose } from '../engine/companion.js';
 import { wait } from '../engine/core.js';
 import { lookFor } from '../engine/skins.js';
 import { props } from '../engine/stage.js';
-import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { playInSnow } from '../engine/weather/index.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { FLOOR } from '../engine/world.js';
 import { evenDrifts, layOn } from './lib/snow-lays.mjs';
 
-const realNow = Date.now, realRandom = Math.random;
-afterEach(() => { close(); Date.now = realNow; Math.random = realRandom; });
+const realNow = Date.now;
+afterEach(() => { close(); Date.now = realNow; });
 
 // Everybody with a way of its own, and that way.
 const { mounds } = SNOW_WEATHER;
@@ -548,8 +547,6 @@ test('the snow in the goldfish bowl is in it: it falls in at the opening, whirls
     Object.assign(me, { skin, look: lookFor(me.design, skin) });
     const { art } = (me.look.design || me.design).body.variants.low, W = art[0].length, H = art.length, water = art.findIndex(row => row.includes('s')), free = (c, r) => 'awsivx'.includes(art[r]?.[c] ?? '.');
     const seen = [], fell = new Set(), rested = new Set();
-    // (Where they whirl is chance, and how many can be seen is counted: the same ones each time.)
-    Math.random = randomFrom(seedOf(`bowl ${skin}`));
     await scene(page, me, { during: () => {
       const { flakes } = [...props].find(p => p.owner === me && p.kind === 'flurry') ?? { flakes: [] };
       if (flakes.length <= 3) for (const f of flakes) if (!fell.has(f)) { fell.add(f); assert.equal(art[Math.round(f.y)]?.[Math.round(f.x)], 'a', `${skin}: in at the opening`); }

@@ -1,5 +1,5 @@
 //! Where an overlay's page takes clicks, for as long as that page lives. The page says it as a whole list, at once
-//! when it changes and again as it draws (desktop/app/lease.js); three seconds after
+//! when it changes and again before a second is over while there is any (desktop/app/lease.js); three seconds after
 //! the last one that counted nothing is left of it. So a page that hangs, crashed or was taken away never keeps the
 //! clicks of the apps underneath.
 //!

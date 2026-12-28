@@ -1,17 +1,18 @@
-// The boxes that take clicks, on their way to the app (app/regions.js). What the app makes of a box is tested in
+// The boxes that take clicks, on their way to the app (app/regions.js): a companion's are rounded outwards, a thing's
+// inwards, so that the page takes every press the app takes for a thing. What the app makes of a thing's box is tested in
 // src-tauri/src/overlay/desktop.rs.   node --test desktop/tests/regions.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motionMargins, toRegions } from '../app/regions.js';
+import { toRegions } from '../app/regions.js';
 import { createThings } from '../../runtime/things.js';
 import { createGesture } from '../../runtime/gesture.js';
 import { randomFrom } from '../../preview/gallery/random.js';
 
 const BOX = { x: 10.2, y: 20.8, width: 30.5, height: 4.4 };
 
-test("a resting companion keeps its edges, a thing gets the whole pixels within it", () => {
+test("a companion's part is the whole pixels around it, a thing's those within it", () => {
   assert.deepEqual(toRegions([{ id: 'bit', x: 0, y: 0, width: 0, height: 0, parts: [BOX, { ...BOX, x: 60 }] }]),
-    [{ id: 'bit', ...BOX }, { id: 'bit', ...BOX, x: 60 }]);
+    [{ id: 'bit', x: 10, y: 20, width: 31, height: 6 }, { id: 'bit', x: 60, y: 20, width: 31, height: 6 }]);
   assert.deepEqual(toRegions([{ id: 'ball', exact: true, parts: [BOX] }]), [{ id: 'ball', x: 11, y: 21, width: 29, height: 4, exact: true }]);
   const whole = { x: 10, y: 20, width: 30, height: 40 };
   assert.deepEqual(toRegions([{ id: 'ball', exact: true, parts: [whole] }]), [{ id: 'ball', ...whole, exact: true }]);
@@ -19,20 +20,7 @@ test("a resting companion keeps its edges, a thing gets the whole pixels within 
 
 test('so are those of a companion beside a window that covers the rest of it', () => {
   assert.deepEqual(toRegions([{ id: 'bit', x: 0, y: 0, width: 0, height: 0, parts: [{ ...BOX, exact: true }, { ...BOX, x: 60 }] }]),
-    [{ id: 'bit', x: 11, y: 21, width: 29, height: 4, exact: true }, { id: 'bit', ...BOX, x: 60 }]);
-});
-
-test('only the moving companion has room to catch it, until its first frame in place', () => {
-  const margins = motionMargins(1.25), at = id => ({ design: { id }, hit: { x: 50, y: 200 } });
-  const bit = at('bit'), duck = at('duck');
-  const box = { x: 100, y: 200, width: 30, height: 40 };
-  const picture = () => toRegions([{ id: 'bit', parts: [box, { ...box, exact: true }] }, { id: 'duck', parts: [box] }], margins([bit, duck]));
-  const still = [{ id: 'bit', ...box }, { id: 'bit', ...box, exact: true }, { id: 'duck', ...box }];
-  assert.deepEqual(picture(), still);
-  bit.hit = { x: 60, y: 200 };
-  assert.deepEqual(picture(), [{ id: 'bit', x: 97, y: 197, width: 36, height: 46 }, ...still.slice(1)]);
-  bit.hit = { ...bit.hit };
-  assert.deepEqual(picture(), still);
+    [{ id: 'bit', x: 11, y: 21, width: 29, height: 4, exact: true }, { id: 'bit', x: 60, y: 20, width: 31, height: 6 }]);
 });
 
 test('a part of a thing without a whole pixel in it takes nothing', () => {

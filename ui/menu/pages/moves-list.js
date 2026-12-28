@@ -15,7 +15,7 @@ const BASKETBALL = 'recycle-bin';
 const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
 // Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
-const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['attack', 'win', 'lose'] };
+const MOMENTS = { walk: ['walk', 'fly'], sleep: ['sleep'], free: ['idle'], dances: ['dance'], attacks: ['attack'] };
 export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key].includes(moment)) ?? null;
 
 // The groups, in their order, also those with nothing in them: { key, title, moments, rows }.
@@ -39,7 +39,7 @@ export function movesOf(runtime, me, theirs = []) {
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
   const these = (...ids) => ids.map(one => actions.find(action => action.id === one)).filter(Boolean).map(habit);
-  // The general ways to travel, where it can go by them: one that somebody made, with ways of its own, starts without them.
+  // The ways to travel that everybody has: one with ways of its own starts without them.
   const general = startsWithIt => actions.filter(action => action.general && canByDefault(design, action.id) === startsWithIt).map(habit);
 
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
