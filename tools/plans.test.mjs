@@ -23,7 +23,7 @@ test('a plan gives a new design with its moves and things, and leaves the given 
   assert.notEqual(full, design);
   assert.deepEqual([full.id, full.name, full.plan], ['me', 'Me', 'player']);
   assert.deepEqual(full.moves, plan.adds.moves);
-  assert.deepEqual([full.moves.walk, full.moves.attack, full.moves.sleep, full.moves.travel[0]], ['profile', 'playerfight', 'playerfort', 'playerbridge']);
+  assert.deepEqual([full.moves.walk, full.moves.attack, full.moves.sleep, full.moves.travel[0]], ['profile', 'playerfight', 'playerbed', 'playerbridge']);
   assert.deepEqual([full.outfits, Object.keys(full.clothes), full.fight.ultra], [['head', 'body'], ['moonarmor', 'lionarmor', 'thornarmor'], 'playergiant']);
   assert.deepEqual(full.blocks, plan.adds.blocks);
   assert.equal(Object.keys(full.blocks)[0], 'own');

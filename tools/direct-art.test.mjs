@@ -43,7 +43,8 @@ test('a move that reads a drawing square by square asks for the paint on it', ()
 });
 
 test('a move that draws an arm, a leg or a tail itself asks for the paint on it', () => {
-  const readers = abilities.filter(f => readsLimbs(code.get(f))).map(f => path.basename(f, '.js')), asks = f => /\b(squareColor|inkAt)\(/.test(code.get(`abilities/${f}.js`));
+  // (endColor in playerbedparts.js asks for it.)
+  const readers = abilities.filter(f => readsLimbs(code.get(f))).map(f => path.basename(f, '.js')), asks = f => /\b(squareColor|inkAt|endColor)\(/.test(code.get(`abilities/${f}.js`));
   assert.ok(['loosearm', 'playerfort'].every(f => readers.includes(f)), `${readers}`);
   assert.deepEqual(readers.filter(f => !asks(f)), [], 'reads the letters of an arm, a leg or a tail and gives its squares their colors without the paint: inkAt with its key (ink.js)');
   for (const text of ['me.design.body.arms.artR.flatMap(row => 0)', 'const { art, artR = art, width: w } = me.design.body.arms;', 'const drawings = [legs.art, legs.artR || legs.art];', 'rowsPx(body.legs.art)', 'const { art } = body.side.tail, w = 2;', 'piece(tail.tip.art)',

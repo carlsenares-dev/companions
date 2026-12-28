@@ -11,7 +11,7 @@ import { tick } from '../engine/core.js';
 import { fallDown, travelTo } from '../engine/travel.js';
 import { discoverLedges, discoverWalls } from '../engine/world.js';
 import { idleFitsRoom } from '../engine/idle-room.js';
-import { loadAbilities, ability } from '../engine/abilities.js';
+import { loadAbilities } from '../engine/abilities.js';
 import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { props } from '../engine/stage.js';
 
@@ -427,7 +427,7 @@ test('an occupied return on a narrow edge uses another free place', async () => 
 });
 test('a real pillow fort leaves no room for a balcony where it reaches', () => desk(async d => {
   assert.equal(room(d), 1);
-  const { sleep } = ability('playerfort');
+  const { sleep } = (await import('../engine/abilities/playerfort.js')).fort;
   d.runtime.commands.run(d.all[OTHER], async g => { await sleep.fallAsleep(g); await tick(g); });
   await d.until(() => kinds().includes('cushionfort'));
   assert.notEqual(room(d), 1);

@@ -286,7 +286,7 @@ test('its own moves show the paint, also where they take it apart or build with 
   const parts = partsOf('knight'), { patch } = parts.eyes, spot = THIRTEENTH(parts), eye = (part, r) => part === 'head' && r >= patch.r && r < patch.r + patch.h;
   const design = applyPlan(named(build(parts, { painted: paintedBy(parts, (view, part, r, c) => (eye(part, r) ? '.' : spot(view, part, r, c))), colors: { a: DULL } }).design)), other = lettered(design), { idle, travel } = design.moves;
   assert.deepEqual(mainColors(design), mainColors(other));
-  const friend = testDesign('gardener'), together = ['playerbed', 'playerhide', 'playerpillows', 'playerrace'];
+  const friend = testDesign('gardener'), together = ['playerhide', 'playerpillows', 'playerrace'];
   await loadAbilities({ [ID]: design, [friend.id]: friend });
   for (const move of ['walk', 'sleep', ...idle, ...travel]) {
     start += 1e7;

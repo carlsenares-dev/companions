@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { S, scene, pass, time, later, interrupt, kinds } from './lib/playerstage.mjs';
 
 const { startRun, Cancelled } = await import('../engine/core.js'), { props } = await import('../engine/stage.js');
-const { default: fort, fortSpot } = await import('../engine/abilities/playerfort.js');
+const { fort, fortSpot } = await import('../engine/abilities/playerfort.js');
 
 const at = me => { const spot = fortSpot(me); return spot && spot.x / S; };
 

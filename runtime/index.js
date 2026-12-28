@@ -660,6 +660,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return recruit(me, others, script, alone);
     };
 
+    // Some who lay down together (gs, the run tokens of their meeting) sleep on, each by itself from now on: in a nap run of
+    // its own that goes on where it lies, with its own wake-up signal, and that something else ends for it alone.
+    // how(me): as nap in acts.js has it.
+    // Only while all of them are still there; true when they do.
+    function napApart(gs, how) {
+      if (!gs.every(g => g.n === g.me.gen)) return false;
+      for (const { me } of gs) run(me, g => acts.nap(g, state, how(me)), { settling: () => {} });
+      return true;
+    }
+    acts.hooks.napApart = napApart;
+
     // A host can place companions itself where the runtime would move them on its own (options.place):
     // a newcomer ('new'), one whose spot went away, stopped showing it or leaving it room, or is floor
     // it may not stay on ('lost'), one the visitor let go of ('dropped'), and, while Alive is off, one of two that stand over
@@ -1762,7 +1773,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];

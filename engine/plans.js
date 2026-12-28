@@ -27,9 +27,9 @@ export const PLANS = {
     // What it adds to a design. It has a plain steel sword of its own, its tip 7 from the fist, as the swing expects.
     adds: {
       moves: {
-        walk: 'profile', attack: 'playerfight', weapon: 'sword', sleep: 'playerfort',
+        walk: 'profile', attack: 'playerfight', weapon: 'sword', sleep: 'playerbed',
         travel: ['playerbridge', 'playersave', 'playertree', 'playerfirework', 'playerbubble'],   // (playersave first of those that go down: one that's dropped lands in its pool)
-        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake', 'playerbalcony'],
+        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake', 'playerbalcony'],
       },
       fight: { ultra: 'playergiant' },
       outfits: ['head', 'body'],

@@ -587,6 +587,9 @@ moment: picked up, clicked, asked for a Show me, taken off the screen, their win
 - A friend that has done its part needn't stand there until the others have: `hooks.partOver(friend)` gives it back to
   its own life, and the others go on (a guest that had its slice of cake). `tools/playercake.test.mjs` checks that.
 - Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
+- Those who have lain down to sleep together can go on apart: `hooks.napApart(tokens, me => ({ way, minMs }))` ends the
+  meeting and gives each a nap run of its own that begins where it lies, so what wakes one or takes it away is only that
+  one's (`engine/abilities/playerbedshare.js`). `way` is how it sleeps there, as an ability's `sleep` without `fallAsleep`.
 
 Replacing a run wakes its frame waits even during Pause. The next run waits for cleanup, with a
 250 ms limit for a script stuck on something else. `node --test tools/meetings.test.mjs tools/runtime-runs.test.mjs`

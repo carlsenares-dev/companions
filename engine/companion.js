@@ -474,7 +474,7 @@ export function pointOf(me, cell) {
 export function pointIn(me, cell, art) {
   const now = clockNow(), look = me.look || {}, pose = drawnPose(me, look, { ...me.outfit, head: hatOn(me, look.wear) });
   const [c, r] = squareAt(look.design || me.design, pose, idleIsHeld(me) ? 0 : now, cell, art && [art[0].length, art.length]);
-  return { x: me.x + c * me.s, y: me.y - me.jump + me.bob + hoverBob(me, now) + r * me.s };
+  return { x: me.x + c * me.s, y: me.y - me.jump - liftOf(me) + me.bob + hoverBob(me, now) + r * me.s };
 }
 
 // Where its hand is on screen, at the hand pixel's middle, as last drawn: it follows jumps and
@@ -482,7 +482,7 @@ export function pointIn(me, cell, art) {
 // drawn on its own (the grappling hook's gun).
 export function handPoint(me, arm) {
   const rig = me.rig, h = rig?.hand[arm] || [arm === 'R' ? 7 : -8, -3], s = me.s;
-  const X = Math.round(me.x), Y = Math.round(me.y - me.jump + me.bob + hoverBob(me, clockNow()));
+  const X = Math.round(me.x), Y = Math.round(me.y - me.jump - liftOf(me) + me.bob + hoverBob(me, clockNow()));
   const x = X + (h[0] + 0.5) * s, y = Y + (h[1] + 0.5) * s;
   if (Math.abs(me.rot) < 0.001 || !rig) return { x, y };
   const { pivot } = putAt(me, rig, X, Y), cos = Math.cos(me.rot), sin = Math.sin(me.rot);
@@ -495,6 +495,12 @@ export function handPoint(me, arm) {
 let idleHeld = false;
 export function holdIdle(on) { idleHeld = !!on; }
 export const idleIsHeld = me => idleHeld || !!me?.frozenPose;   // (one companion alone: its skin stands still, too)
+
+// Something under it lifts it so many pixels on screen, in the drawing alone (0: nothing does any more): what somebody puts under
+// a sleeper leaves alone what that one does, where it is and its own jump (abilities/playerbedgift.js).
+const lifts = new WeakMap();
+export function liftUp(me, high) { if (high) lifts.set(me, high); else lifts.delete(me); }
+export const liftOf = me => lifts.get(me) || 0;
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
 // whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried, nor while a move holds
@@ -578,7 +584,7 @@ export function drawCompanion(me, now) {
   if (me.alpha <= 0) return;
   const ctx = env.ctx, s = me.s, look = lookNow(me), drawing = drawingOf(me, now), { rig, box: b } = drawing;
   const sunk = sunkBy(me);
-  const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;
+  const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump - liftOf(me) + me.bob + hover + sunk;
   const turned = Math.abs(me.rot) >= 0.001, at = putAt(me, rig, X, Y);
   if (sunk) { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, me.y + 1e5); ctx.clip(); }
   ctx.globalAlpha = me.alpha;

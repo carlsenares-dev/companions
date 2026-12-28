@@ -451,11 +451,16 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     // Another companion, from a ready shape. It is gone again before the next start, which is about the first one.
     let second = null;
     await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {
+      const before = app.drafts().map(d => d.text);
       for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
       const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
+      const unfinished = () => app.drafts().filter(({ text }) => !before.includes(text));
+      await until('the drawing is kept while it is unfinished', () => (unfinished().length ? null : 'it is not'), 10000);
       await byHand({ do: 'press', on: 'use' });
       await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);
       second = saved().entry.id;
+      // (The page says which file it is in now and that file's number; the app takes the unfinished one away only if both are so.)
+      await until('its drawing is no longer among the unfinished ones', () => (unfinished().length ? 'it is still kept' : null), 10000);
       const file = files().find(f => f.id === second), has = list => (list?.[PICK.as] ?? []).includes(PICK.move);
       if (!file || file.problem) throw new Error(`its file ${file ? `can't be read (${file.problem})` : 'is not there'}`);
       if (!has(file.moves)) throw new Error(`in its file it does ${file.moves?.[PICK.as]?.join(', ') || 'nothing'}, without ${PICK.move}`);
