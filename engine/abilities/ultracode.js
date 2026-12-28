@@ -30,7 +30,7 @@ import { coat } from './paintover.js';
 import { sized } from './crabparts.js';
 import { footing, holding } from './footing.js';
 import { slam } from './warleap.js';
-import { emptyPlace } from './miss.js';
+import { emptyPlace, lastSeen } from './miss.js';
 import { RAINBOW, LIGHT, GOLD, BACK, EDGE, INK, DONE, hueOf, crewSheet, DRESSED, PLAIN, thingColor, codeLines, windowPicture, WINDOW, sparkOf, OPEN, GOING, SPARKS, giantOf, GIANT } from './ultraparts.js';
 
 const WORD = 'ULTRACODE';                      // (the same in every language: it's what one types)
@@ -96,7 +96,7 @@ function stageFor(me, foes) {
     const side = i < left ? -1 : 1, many = side < 0 ? left : n - left, k = side < 0 ? left - 1 - i : i - left;           // (k: from the middle outward)
     const off = n > 1 ? (many > 1 ? lerp(0.62, 3.15, k / (many - 1)) : 1.5) * G : clamp(Math.abs(foe.x - middle), 0.9 * G, 3.1 * G);
     const high = heightOf(foe), wide = foe.shape.bw * foe.s / 2, to = shoulder(side), sky = { x: middle + side * off, y: to.y + G + high / 2 + (many > 2 ? (k % 2 ? 0.45 : 0) * G : 0) };
-    return { foe, gen: foe.gen, side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
+    return { foe, gen: foe.gen, seen: lastSeen(foe), side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
   });
   return { W, H, s, base, ink, big, G, top, middle, shoulder, list };
 }
@@ -330,8 +330,8 @@ function crowd(me, foes) {
       const i = now - one.landAt, f = i < 120 ? Math.floor(i / 40) : i < 260 ? OPEN : GOING + Math.floor((i - 260) / 60);
       if (one.struck && f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
       // Another thing done: a tick on its head.
-      const b = one.foe.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
-      if (one.struck && on > 0 && b && one.foe.alpha >= 0.5) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
+      const its = one.struck && one.seen(), b = its && its.here && its.alpha >= 0.5 && its.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
+      if (b && on > 0) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
     }
     if (now >= S.fallAt) rain(now);
     if (S.late && !S.late.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u);

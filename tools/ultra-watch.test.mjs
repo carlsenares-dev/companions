@@ -137,6 +137,21 @@ test('one that is too high up to be down in time is left out, comes down by itse
 const slow = async (g, targets, strike) => { await wait(7000, g); targets.forEach(strike); };
 const beside = (world, me, o, off) => world.place(me.design.id, 'floor', o.x + off);
 
+test('whoever has been struck and does something else by now is not pushed aside for the one that goes down there', async () => {
+  await scene('ares', async ({ world, D, B, E }) => {
+    await world.until(() => D.ultra.struck.has(E), 3000);
+    world.runtime.commands.run(E, g => wait(4000, g));
+    await world.play(50);
+    beside(world, E, B, 12);
+    const x = E.x;
+    let moved = 0, together = 0;
+    world.runtime.on('drawn', () => { if (B.alpha === 1 && D.ultra.on) { together++; moved = Math.max(moved, Math.abs(E.x - x)); } });
+    await world.play(400);
+    assert.ok(together > 10 && moved < 0.01, `${moved} pixels, in ${together} frames`);
+    assert.deepEqual(world.errors.map(String), []);
+  }, { ultra: async (g, targets, strike) => { await wait(300, g); targets.forEach(strike); await wait(2500, g); } });
+});
+
 test('whoever it is aimed at starts nothing of its own until it is struck', async () => {
   await scene('ares', async ({ world, D, B, C, E }) => {
     await world.play(100);

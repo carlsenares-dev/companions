@@ -7,9 +7,9 @@ import test from 'node:test';
 import { ATTACKS, NEEDED, attackFrames } from './lib/attack-frames.mjs';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { LoggedCanvas } from './lib/logged-canvas.mjs';
-import { makeStage, crooked, props, fx, ability, loadAbilities, env, Cancelled } from './lib/pretend-stage.mjs';
+import { makeStage, crooked, props, cast, fx, hooks, ability, loadAbilities, env, Cancelled } from './lib/pretend-stage.mjs';
 import { designs } from './lib/live.mjs';
-import { emptyPlace } from '../engine/abilities/miss.js';
+import { emptyPlace, lastSeen } from '../engine/abilities/miss.js';
 
 globalThis.document = { createElement: () => new LoggedCanvas() };
 await loadAbilities(designs);
@@ -112,6 +112,67 @@ for (const [who, name] of Object.entries(ATTACKS)) test(`${name}: asks once for 
   for (const kind of ['cracks', 'scorch']) assert.equal((yes.marks[kind] ?? 0) - (no.marks[kind] ?? 0), MARKS[who]?.[kind] ?? 0, `${kind}: ${no.marks[kind]} with a no, ${yes.marks[kind]} with a yes`);
   assert.deepEqual([no.ticked, yes.ticked], [false, who === 'clawd'], 'a tick on its head');
   assert.deepEqual(no.touched, [], 'and it is left alone from then on');
+});
+
+// One of two is picked up and carried off, far beside the screen, as soon as `when` says so. Then nothing goes there after it.
+const OFF = -3000;
+async function carriedOff(who, which, when, says = () => true) {
+  const { w, h } = SIZES['1920 by 1080'], stage = makeStage({ ...SIZES['1920 by 1080'], canvas: new LoggedCanvas(), seed: `${who} loses ${which}`, windows: [{ id: 'shelf', x1: 0.6 * w, x2: 0.95 * w, rise: 0.4 * h }] });
+  const after = [], struck = new Set();
+  let taken = false;
+  hooks.effectBehind = x => { if (taken && x < OFF / 2) after.push(Math.round(x)); };            // (asked for every spark and star: particles.js)
+  try {
+    const me = stage.add(designs[who], 'floor', 0.3 * w), others = [stage.add(designs.terminal, 'shelf', 0.78 * w), stage.add(designs.duck, 'floor', 0.52 * w)], its = others[which];
+    await stage.play(300);
+    let over = false;
+    stage.run(me, async g => { await ability(ATTACKS[who]).ultra(g, others, target => { struck.add(target); return says(target, its); }); over = true; });
+    assert.ok(await stage.play(20000, () => {
+      if (!taken && when({ its, struck })) { taken = true; stage.pickUp(its); its.x = OFF; }
+      return over;
+    }), `${ATTACKS[who]} never ended`);
+    assert.ok(taken, `${ATTACKS[who]}: it was never carried off`);
+    return { after, errors: stage.errors.map(e => e.stack ?? String(e)) };
+  } finally { delete hooks.effectBehind; stage.done(); }
+}
+for (const [who, name] of Object.entries(ATTACKS)) test(`${name}: whoever is carried off right after the blow takes nothing of it along`, async () => {
+  for (const which of [0, 1]) {
+    const { after, errors } = await carriedOff(who, which, ({ its, struck }) => struck.has(its));
+    assert.deepEqual(errors, []);
+    assert.equal(after.length, 0, `${which ? 'on the floor' : 'on the window'}: ${after.length} sparks at ${after[0]}`);
+  }
+});
+test('the sky breaks open, and a spear comes down, where somebody was last, not where they are carried', async () => {
+  const parts = kind => [...props].filter(p => p.kind === kind);
+  // Whether the attack has aimed at it for the last time but one, and where it is going to come down (screen pixels).
+  const HOW = {
+    zeus: { aimed: which => parts('sky')[0]?.rifts[which].down, at: which => { const [{ u, rifts }] = parts('sky'), { c, it } = rifts[which]; return c[it] * u; } },
+    ares: { aimed: which => parts('greatSpear')[1 - which]?.peek > 0.5, at: which => parts('greatSpear')[1 - which].x },     // (the nearer one first)
+  };
+  for (const [who, { aimed, at }] of Object.entries(HOW)) for (const which of [0, 1]) {
+    let before = null, blow = null;
+    const { errors } = await carriedOff(who, which, () => { if (!aimed(which)) return false; before = at(which); return true; }, (target, its) => { if (target === its) blow = at(which); return target !== its; });
+    assert.deepEqual(errors, []);
+    assert.ok(Math.abs(blow - before) < 2, `${who}, ${which ? 'on the floor' : 'on the window'}: ${Math.round(before)} before, ${Math.round(blow)} at the blow`);
+  }
+});
+
+test('where somebody was last: as it is while it is there, and from the moment it is taken away as it was', () => {
+  const foe = { gen: 3, x: 10, y: 20, jump: 0, s: 4, alpha: 1, shape: { bw: 9, bh: 8, leg: 2 }, bbox: null, held: false };
+  for (const [how, away] of [['in a hand', { held: true }], ['doing something else', { gen: 4 }]]) {
+    cast.splice(0, cast.length, foe);
+    Object.assign(foe, { gen: 3, x: 10, held: false });
+    const at = lastSeen(foe);
+    foe.x = 12;
+    assert.deepEqual([at().x, at().here], [12, true]);
+    Object.assign(foe, { x: 500 }, away);
+    assert.deepEqual([at().x, at().here], [12, false], how);
+    Object.assign(foe, { gen: 3, held: false });
+    assert.equal(at().here, false, `${how}: and never again the attack's`);
+  }
+  cast.length = 0;
+  assert.deepEqual([lastSeen(foe)().here, lastSeen(foe)().x], [false, 500], 'gone from the screen');
+  const place = emptyPlace(() => ({ x: 7, y: 8 }), { s: 1, face: 1, anchor: null, shape: {} }, 400), at = lastSeen(place)();
+  assert.deepEqual([at.x, at.y], [7, 8], 'an empty place stays where it is');
 });
 
 test('an attack that is given no way to ask hits as always', () => {

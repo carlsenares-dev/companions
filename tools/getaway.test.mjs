@@ -6,6 +6,7 @@ import test from 'node:test';
 import { LoggedCanvas } from './lib/logged-canvas.mjs';
 import { makeStage, crooked, props, fx, env, loadAbilities, spotPoint, FLOOR } from './lib/pretend-stage.mjs';
 import { designs } from './lib/live.mjs';
+import { ATTACKS } from './lib/attack-frames.mjs';
 import { ability } from '../engine/abilities.js';
 
 globalThis.document = { createElement: () => new LoggedCanvas() };
@@ -32,7 +33,7 @@ async function away(who, { ways, ms }, { at = 0.5, by = 0.3, crowded = kit.crowd
   try {
     const me = stage.add(designs[who], 'floor', at * 384), other = stage.add(designs[who === 'zeus' ? 'ares' : 'zeus'], 'floor', by * 384);
     await stage.play(300);
-    const place = { x: me.x, y: me.y }, way = findWay(me, other, place, ways(), { ...kit, crowded }), blow = stage.now() + ms, saw = { way, place, me, high: 0, left: null };
+    const place = { x: me.x, y: me.y }, way = findWay(me, other, place, ways(), { ...kit, crowded }), blow = stage.now() + ms, saw = { way, place, me, high: 0, low: Infinity, left: null };
     let done = false;
     stage.run(me, async g => { await getAway(g, other, place, way, ms, { face: () => {}, drop: () => { throw new Error('it fell'); } }); done = true; });
     assert.ok(await stage.play(6000, () => {
@@ -40,7 +41,7 @@ async function away(who, { ways, ms }, { at = 0.5, by = 0.3, crowded = kit.crowd
       if (me.jump > 0 || Math.abs(me.x - place.x) > me.s) saw.left ??= blow - t;
       if (off) saw.off ??= blow - t;
       if (t < blow) saw.atBlow = me.jump;
-      if (t < blow - (way?.early ?? 0)) saw.up = me.jump;
+      if (way && t >= blow - way.early && t <= blow + way.after) saw.low = Math.min(saw.low, me.jump);
       saw.high = Math.max(saw.high, me.jump);
       if (saw.left != null && me.anchor && !me.moving) saw.lands ??= t - blow;
       return done;
@@ -60,11 +61,85 @@ for (const [name, how] of Object.entries(WAYS)) test(`every god gets away: ${nam
     assert.ok(saw.left - early > 200 && saw.left - early < 520, `${who} goes in the last moment: ${saw.left}`);
     assert.ok(saw.off - early > 40, `${who} is off its place in time: ${saw.off}`);
     assert.ok(Math.hypot(saw.end.x - to.x, saw.end.y - to.y) < 1, `${who} is where it was going`);
-    if (way.over) assert.ok(saw.up > 0.93 * way.over && (!way.after || saw.atBlow > 0.5 * way.over), `${who} is up there: ${saw.up} and ${saw.atBlow} of ${way.over}`);
+    if (way.over) assert.ok(saw.low > way.over - 1, `${who} is up there all the while: ${saw.low} of ${way.over}`);
     else assert.ok(Math.abs(to.x - place.x) > room() && Math.sign(to.x - place.x) === how.ways()[0].side, `${who} goes to that side`);
     if (way.after) assert.ok(saw.lands >= way.after - 20, `${who} comes down when it may: ${saw.lands}`);
     if (way.low) assert.ok(saw.high <= 8 * env.S, `${who} stays low: ${saw.high}`);
   }
+});
+
+// The leap out of the way of one of the big attacks, as it is drawn, with companions `s` large: whoever it is for stands at `at` (of the screen's width)
+// and `up` (of its height), and gets away by that attack's way number `which`. { ways: how many it has, way: undefined where that is none here, ... }.
+async function over(who, [W, H], s, [at, up], which) {
+  const w = W / s, h = H / s, said = `${ATTACKS[who]}, ${W} by ${H}, size ${s}, at ${at}${up ? ', on a window' : ''}`;
+  const stage = makeStage({ seed: said, w, h, s, canvas: new LoggedCanvas(), windows: up ? [{ id: 'shelf', x1: (at - 0.25) * w, x2: (at + 0.25) * w, rise: up * h }] : [] });
+  try {
+    const me = stage.add(designs[who === 'zeus' ? 'ares' : 'zeus'], up ? 'shelf' : 'floor', at * w), by = stage.add(designs[who], 'floor', (at < 0.5 ? 0.9 : 0.1) * w);
+    await stage.play(100);
+    const place = { x: me.x, y: me.y }, all = ability(ATTACKS[who]).clear(by, me), way = findWay(me, by, place, [all[which]], kit);
+    if (!way) return { ways: all.length };
+    const ms = way.early + 480, saw = { ways: all.length, way, said, low: Infinity, near: Infinity, top: Infinity };
+    let blow = Infinity;
+    stage.run(me, g => { blow = stage.now() + ms; return getAway(g, by, place, way, ms, { ...kit, face: () => {}, drop: () => { throw new Error('it fell'); } }); });
+    assert.ok(await stage.play(6000, () => {
+      const t = stage.now(), feet = me.y - me.jump;
+      saw.top = Math.min(saw.top, feet - tall(me));
+      if ((t >= blow - way.early && t <= blow + way.after) || Math.abs(t - blow) < 9) { saw.low = Math.min(saw.low, place.y - feet); saw.near = Math.min(saw.near, Math.abs(me.x - place.x)); }
+      return t > blow && me.anchor && !me.moving;
+    }), `${said}: it never came down`);
+    assert.deepEqual(stage.errors.map(e => e.stack ?? String(e)), [], said);
+    return saw;
+  } finally { stage.done(); }
+}
+for (const [who, name] of Object.entries(ATTACKS)) test(`${name}: as long as it goes by, whoever gets away is over it or beside it, on every screen; or there is no way`, async t => {
+  const tried = [], wrong = [];
+  for (const size of [[760, 480], [1280, 720], [1920, 1080]]) for (const s of [3, 4, 5, 6]) for (const at of [[0.3, 0], [0.5, 0], [0.93, 0], [0.6, 0.35]]) for (let i = 0, ways = 1; i < ways; i++) {
+    const { way, said, low, near, top, ...saw } = await over(who, size, s, at, i);
+    ways = saw.ways;
+    tried[i] ??= 0;
+    if (!way) continue;
+    tried[i]++;
+    if (way.over ? low < way.over - 1 : near < 0.8 * room()) wrong.push(`${said}, way ${i}: ${Math.round(way.over ? low : near)} of ${Math.round(way.over || room())} pixels`);
+    if (way.over && top < 0) wrong.push(`${said}, way ${i}: ${Math.round(-top)} pixels off the screen`);
+  }
+  t.diagnostic(`${name}: ${tried.map((n, i) => `way ${i} ${n} times`).join(', ')}, of 48`);
+  assert.deepEqual(wrong, []);
+  assert.ok(tried.every(n => n > 0), 'each of its ways is one somewhere');
+});
+
+test('the sun rolls through under whoever leaps over it, and never touches them', async t => {
+  let least = Infinity;
+  for (const [W, H] of [[760, 480], [1920, 1080]]) for (const s of [3, 5]) for (const at of [0.2, 0.5, 0.93]) for (const which of [0, 1]) {
+    const w = W / s, stage = makeStage({ seed: `${W}, ${s}, ${at}, ${which}`, w, h: H / s, s, canvas: new LoggedCanvas() }), said = `${W} by ${H}, size ${s}, at ${at}, ${which ? 'straight up' : 'over it'}`;
+    try {
+      const me = stage.add(designs.zeus, 'floor', at * w), by = stage.add(designs.apollo, 'floor', (at < 0.5 ? 0.9 : 0.1) * w), home = { x: by.x, y: by.y };
+      await stage.play(100);
+      let gone = false, over = false, gap = Infinity;
+      stage.run(by, async g => {
+        await ability('sunwheel').ultra(g, [me], () => true, (target, ms) => {
+          const place = { x: me.x, y: me.y }, blow = stage.now() + ms, way = findWay(me, by, place, [ability('sunwheel').clear(by, me)[which]], { ...kit, home });
+          if (!way) return null;
+          gone = true;
+          stage.run(me, g => getAway(g, by, place, way, blow - stage.now(), { ...kit, home, face: () => {}, drop: () => { throw new Error('it fell'); } }));
+          return place;
+        });
+        over = true;
+      });
+      assert.ok(await stage.play(16000, () => {
+        const { wheel } = [...props].find(p => p.wheel) ?? {};
+        if (gone && wheel) {
+          // (From its middle to the nearest of the body.)
+          const feet = me.y - me.jump, half = me.shape.bw * me.s / 2, x = Math.max(me.x - half, Math.min(wheel.x, me.x + half)), y = Math.max(feet - tall(me), Math.min(wheel.y, feet));
+          gap = Math.min(gap, (Math.hypot(wheel.x - x, wheel.y - y) - wheel.r) / s);
+        }
+        return over;
+      }), said);
+      assert.deepEqual(stage.errors.map(e => e.stack ?? String(e)), [], said);
+      if (gone) { least = Math.min(least, gap); assert.ok(gap > 0, `${said}: ${gap.toFixed(1)} of its pixels between them`); }
+    } finally { stage.done(); }
+  }
+  t.diagnostic(`at the nearest ${least.toFixed(1)} of its pixels between them`);
+  assert.ok(least < Infinity);
 });
 
 test('with no room on the near side it goes further, and past the other one', async () => {
