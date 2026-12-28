@@ -7,7 +7,8 @@ import test, { beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { design as read } from './live-runtime.mjs';
 import { makeCompanion } from '../engine/companion.js';
-import { lazyPicture, mainColor, sprite, sprites } from '../ui/portrait.js';
+import { lazyPicture, sprite, sprites } from '../ui/portrait.js';
+import { pic, EVEN } from '../ui/menu/pics.js';
 import { seenOn } from '../ui/recolor.js';
 import { glance, whenLost } from '../ui/lost.js';
 
@@ -46,6 +47,14 @@ openPage();
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e6 });
 const passes = async ms => { for (; ms > 0; ms -= 500) { mock.timers.tick(500); await null; await null; } };
 beforeEach(async () => { inView.clear(); next = []; isGone = false; await passes(70000); glance(); reads = 0; });
+
+test('a row of tiles asking for each picture twice fits on one sheet', () => {
+  const tiles = Array.from({ length: 25 }, (_, i) => lookOf('tile ' + i));
+  const drawn = sprites(tiles.flatMap(look => [[design, look], [design, look, { head: 'none', body: 'none' }]]));
+  assert.equal(reads, 1);
+  assert.equal(new Set(drawn).size, tiles.length);
+  tiles.forEach((look, i) => assert.equal(drawn[i * 2], drawn[i * 2 + 1]));
+});
 
 for (const how of ['nothing', 'error']) {
   test(`${how} once: it is drawn and read once more, and that picture is kept`, async () => {
@@ -96,13 +105,6 @@ test('one that is no longer on the page is not tried again', async () => {
   look([canvas]);
   await passes(60000);
   assert.equal(reads, 2);
-});
-
-test('the color of a page is found the next time', async () => {
-  const its = sprite(design, lookOf('color'));
-  next = ['error'];
-  assert.equal(mainColor(its), null);
-  assert.equal(mainColor(its), '#c82828');
 });
 
 test('what can be clicked to recolor it is read once more, and else found the next time', async () => {
@@ -204,4 +206,17 @@ test('when it never works, it is not tried for ever', async () => {
   await passes(1);
   assert.equal(draws, 4);
   unheard();
+});
+
+test('a side bar picture that could not be read is tried again when it comes into view', async () => {
+  const canvas = document.createElement('canvas'), me = makeCompanion(design, 1);
+  document.body.append(canvas);
+  pic(me, { ...EVEN.row, look: lookOf('side bar') }).props.paint(canvas);
+  await null;
+  next = ['error', 'error'];
+  comes(canvas);
+  assert.deepEqual([watched.has(canvas), reads], [true, 2]);
+  comes(canvas);
+  assert.deepEqual([watched.has(canvas), reads], [false, 3]);
+  assert.ok(canvas.getContext('2d').colors.size);
 });
