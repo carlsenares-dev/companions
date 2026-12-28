@@ -48,7 +48,7 @@ export async function bedFight({ live, duelOn, props, overlap }, a, b, seed, { o
       D ??= duelOn();
       await each?.({ world, D, pair, t: world.now - t0 });
       if (D && !duelOn() && pair.every(me => me.idle)) break;
-      if (world.now - t0 > 90000) { r.end = 'never'; break; }
+      if (world.now - t0 > 90000) { r.end = 'never'; r.stuck = `${duelOn() ? 'in it' : 'over'}: ${pair.map(me => `${me.idle ? 'idle' : 'busy'} ${D?.f.get(me)?.doing} at ${Math.round(me.x)},${Math.round(me.jump)} ${me.anchor?.rest ?? '-'}`).join(' | ')} ${JSON.stringify(Object.keys(D?.result ?? {}))}`; break; }
     }
     r.ms = Math.round(world.now - t0);
     const told = D?.beds?.told ?? [];
@@ -74,7 +74,7 @@ export function tellBeds(all) {
   console.log(`  over each other in ${pct(all.reduce((n, r) => n + r.over, 0), all.reduce((n, r) => n + r.frames, 0))} of the pictures, by a fifth or more in ${pct(all.reduce((n, r) => n + r.deep, 0), all.reduce((n, r) => n + r.frames, 0))}. Left behind ${all.filter(r => r.left > 0).length}, not standing ${all.filter(r => !r.stands).length}, hanging in the air ${all.reduce((n, r) => n + r.hangs.length, 0)}, somewhere else ${all.filter(r => r.off).length}, errors ${all.filter(r => r.errors).length}`);
   if (all.some(r => r.watching)) console.log(`  whoever watches stands among the beds in ${pct(all.reduce((n, r) => n + r.inside, 0), all.reduce((n, r) => n + r.watching, 0))} of the time, in ${all.filter(r => r.inside > 30).length} of ${begun.length} for longer than half a second`);
   for (const r of all.filter(r => r.hangs.length).slice(0, 12)) console.log(`~~ ${r.a} ${r.b} ${r.seed} ${JSON.stringify(r.hangs)}`);
-  for (const r of all.filter(r => r.errors || r.left > 0 || !r.stands || r.end === 'never').slice(0, 10)) console.log(`!! ${r.a} ${r.b} ${r.seed} ${r.end} left ${r.left} stands ${r.stands} ${r.error ?? ''}`);
+  for (const r of all.filter(r => r.errors || r.left > 0 || !r.stands || r.end === 'never').slice(0, 10)) console.log(`!! ${r.a} ${r.b} ${r.seed} ${r.end} left ${r.left} stands ${r.stands} ${r.stuck ?? ''} ${r.error ?? ''}`);
 }
 
 export default async function beds({ option, arg }) {
