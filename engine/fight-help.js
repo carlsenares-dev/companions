@@ -84,9 +84,31 @@ function recoverSpectator(me, before, cut = false) {
 export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
-  plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, drop, popBack,
-  reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
+  plains, flick, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
+  reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
 }) {
+  // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
+  async function awe(D, g) {
+    const me = g.me, gen = me.gen, U = D.ultra, away = Math.sign(me.x - U.by.x) || 1, x0 = me.x, t0 = clockNow();
+    const held = () => U.claimed.has(me);
+    if (!held()) {
+      resetPose(me);
+      setShape(me, 'normal', 'front');
+      me.rotAround = 'feet';
+      me.jump = 0;
+    }
+    try {
+      while (U.on && !U.struck.has(me)) {
+        await tick(g);
+        if (held()) continue;
+        if (U.friend && !U.on) break;
+        const t = clockNow() - t0, back = away * 9 * env.S * easeOut(Math.min(1, t / 2600));
+        Object.assign(me.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
+        step(D, me, x0 + back - me.x, me === D.help?.me ? D.help : fighterOf(D, me));
+        me.rot = away * 0.05 + (Math.floor(t / 45) % 2 ? 0.02 : -0.02);
+      }
+    } finally { if (!held() && (me.gen === gen || !U.friendRun)) me.rot = 0; }
+  }
   const { triesFirst, lies } = godsFinish({ foeOf, fighterOf, span, crowded, face, drop, both, perform, awe, unleash, guard, mark, popBack, dazed });
 
   // The others a big attack is aimed at. Whoever watches ends its own move first, where it is (watch): they have a moment for that, all of them
@@ -245,8 +267,12 @@ export default function helpers({
   // Whether Ares will come between Aphrodite and the last blow (askForHelp).
   const saves = (D, target) => target.design.id === 'aphrodite' && !!D.runHelper && cast.some(me => me.design.id === 'ares' && available(D, me) && wayIn(D, me, foeOf(D, target)));
 
+  // He does, right before it lands: it isn't over then, and she has one hit left. (Whether he can is settled as two gods begin to end it: exchange.)
   function savesAphrodite(D, target) {
-    return target.design.id === 'aphrodite' && (D.help?.rescue || askForHelp(D, target));
+    if (target.design.id !== 'aphrodite' || !(D.help?.rescue || (D.gods?.saved !== false && askForHelp(D, target)))) return false;
+    D.favor.lastHit = true;
+    fighterOf(D, target).hp = 1;
+    return true;
   }
 
   function book(D, h) {
@@ -379,7 +405,7 @@ export default function helpers({
       const plain = blows.find(m => m.id !== f.lastMove) ?? blows[0];
       if (plain && await counter(plain)) return;
     }
-    await counter(counterFlick);
+    await counter({ id: flick.id, blow: flick });
   }
 
   // Ares can come to Aphrodite's side in the middle of it: then it goes on, with him.
@@ -407,7 +433,7 @@ export default function helpers({
       if (!D.live()) return false;
     }
     const gods = !!D.gods;
-    if (gods) await triesFirst(D, saves(D, loser));
+    if (gods) await triesFirst(D, D.gods.saved ??= saves(D, loser));
     if (!D.live()) return false;
     const takeIt = async () => {
       try {
@@ -754,6 +780,6 @@ export default function helpers({
     me.pose.armL = me.pose.armR = 'side';
   }
 
-  return { askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
+  return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
     joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }

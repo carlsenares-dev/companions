@@ -167,7 +167,7 @@ function greatBlow(me, foe, fire, size, made, reach) {
     const { x, floor } = blow, n = many || blow.missed ? 8 : 24, far = floor / s;
     blow.landed = clockNow();
     slam(me, x, floor, blow.missed ? 0.5 : many ? 1.1 : 1.45, true);
-    if (floor - foe.y > 3 * u) slam(me, foe.x, foe.y, blow.missed ? 0.5 : 1, true);    // (and what the foe stands on, further up)
+    if (blow.struck && floor - foe.y > 3 * u) slam(me, foe.x, foe.y, blow.missed ? 0.5 : 1, true);    // (and what the foe stands on, further up)
     for (let i = 0; i < n; i++) {
       bit(s, x + rand(-half, half) * u, floor - s, rand(-0.45, 0.45) * far, -rand(0.5, 1.5) * far, 1250, 3.4, STONE, { g: 2.2 * far * s, shrink: false });
       bit(s, x + rand(-half, half) * u, floor - rand(0, 10) * u, rand(-0.5, 0.5) * far, -rand(0.2, 0.9) * far, 900, 1.8, fire.slice(0, 3), { g: 0.9 * far * s });

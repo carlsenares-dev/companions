@@ -350,8 +350,8 @@ function runner(me, foe, i, n, dir, places, claim) {
       finally {
         if (o.copy && foe.gen === gen && !foe.held) {
           if (!duel || o.gone) Object.assign(foe, saved);
-          else if (fighter && fight.friendly) {
-            // A friendly defeat waits for an attack holding its opponent still.
+          else if (fighter) {
+            // Its defeat waits for an attack holding it still.
             // Stay off the old ledge until then, even on the last step of awe.
             fighter.heldBy = o.grip = { still: true, done: false, from: fight.ultra.by };
             Object.assign(foe, { moving: true, anchor: null, jump: 0 });

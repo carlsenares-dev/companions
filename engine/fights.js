@@ -476,9 +476,8 @@ const soon = (D, part) => Promise.race([part, (async () => { for (const by = clo
 const fightSupport = () => helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
-  plains, flick: SHOTS[0], kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, drop, popBack,
+  plains, flick: SHOTS[0], kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
   reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
-  counterFlick: ALL_BLOWS.find(m => m.id === 'flick'),
 });
 
 // Both get up (onto a proper surface) and turn to each other. Two that are friends bow, as before any match; one that is
@@ -527,8 +526,8 @@ async function fighter(D, me) {
       else if (D.gods && losing(D, me)) D.gods.due = true;
       else await perform(D, me, ...choose(D, me));
     }
-    if (D.gods) await recoverForReply(D, me, true);                     // (what is still under way counts, and holds are let go of)
-    if (D.favor?.lastHit && (D.help || D.favor.winner === me)) await recoverForReply(D, me, true);
+    // (What is still under way counts, and holds are let go of.)
+    if (D.gods || (D.favor?.lastHit && (D.help || D.favor.winner === me))) await recoverForReply(D, me, true);
     D.stop = true;                                                      // decided, for the other one too: a blow still to land changes the hits, not that
     D.rest ||= f.hp > 0;                                                // (it has done with its last attack)
     const loss = reactToLoss(D, f);
@@ -540,8 +539,8 @@ async function fighter(D, me) {
 }
 
 function reactToLoss(D, f) {
-  if (f.hp <= 0 && (D.friendly || (D.gods && !f.me.evil))) return downed(D, f.g);
-  if (f.struck && f.me.alpha >= 0.5) { onFeet(f.me); return defeat(f.g, D, D.ultra.by); }   // (the end takes it from there)
+  if (f.hp <= 0 && (D.gods ? !f.me.evil : D.friendly)) return downed(D, f.g);
+  if (f.struck && f.me.alpha >= 0.5) return defeat(f.g, D, D.ultra.by);                      // (the end takes it from there)
 }
 // Its place is where its feet are seen, however an attack had it up there: it comes down from there.
 const onFeet = me => Object.assign(me, { y: me.y - me.jump + me.bob, jump: 0, bob: 0 });
@@ -550,14 +549,14 @@ const onFeet = me => Object.assign(me, { y: me.y - me.jump + me.bob, jump: 0, bo
 function choose(D, me) {
   const f = fighterOf(D, me), foe = foeOf(D, me), o = fighterOf(D, foe), now = clockNow();
   // (A big attack has hold of it, up in the air as well: it does nothing of its own, whatever it was doing.)
-  if (D.ultra?.on && D.ultra.claimed.has(me)) return ['stands in awe', g => awe(D, g)];
+  if (D.ultra?.on && D.ultra.claimed.has(me)) return inAwe(D);
   if (f.back) { const S = f.back; f.back = null; return ['comes back', g => comeBack(D, g, S), true]; }
   if (!me.anchor) return ['comes down', g => drop(D, g), true];           // cut short up in the air: down first
   if (f.clash) { const C = f.clash; f.clash = null; return ['clash', g => clashing(D, g, C), true]; }
   if (losing(D, me)) { f.hurt = null; return ['last stand', g => unleash(D, g), true]; }
   if (f.hurt) { const h = f.hurt; f.hurt = null; return ['is hit', g => knocked(D, g, h), true]; }
   if (f.flinch) return ['flinches', g => guard(D, g, 120)];
-  if (D.ultra) return ['stands in awe', g => awe(D, g)];
+  if (D.ultra) return inAwe(D);
   if (f.answer) {
     const S = f.answer; f.answer = null;
     if (!S.done && S.mode === 'on' && S.baits) return ['jumps too early', g => tooEarly(D, g, S), true];
@@ -1033,11 +1032,7 @@ async function unleash(D, g, pair, slips) {
     if (slips || !U.on || !D.live() || !isCurrent(g) || stopped() || !pending.delete(target) || !cast.includes(target) || target.held) return false;
     if (target !== foe && (!isCurrent(runs.get(target)) || target.gen !== U.spectators.get(target).gen ||
         (target !== helper && D.watchRuns.get(target) !== runs.get(target)))) return false;
-    if (!pair && target === foe && D.support?.savesAphrodite(D, foe)) {
-      D.favor.lastHit = true;
-      fighterOf(D, foe).hp = 1;
-      return false;
-    }
+    if (!pair && target === foe && D.support?.savesAphrodite(D, foe)) return false;
     U.struck.add(target);
     if (target !== foe && target !== helper) (D.watchHits ??= new Map()).set(runs.get(target), U);
     target.tint = litUp(target, 400);
@@ -1066,28 +1061,8 @@ async function unleash(D, g, pair, slips) {
   }
 }
 
-// The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
-async function awe(D, g) {
-  const me = g.me, gen = me.gen, U = D.ultra, away = Math.sign(me.x - U.by.x) || 1, x0 = me.x, t0 = clockNow();
-  const held = () => U.claimed.has(me);
-  if (!held()) {
-    resetPose(me);
-    setShape(me, 'normal', 'front');
-    me.rotAround = 'feet';
-    me.jump = 0;
-  }
-  try {
-    while (U.on && !U.struck.has(me)) {
-      await tick(g);
-      if (held()) continue;
-      if (U.friend && !U.on) break;
-      const t = clockNow() - t0, back = away * 9 * env.S * easeOut(Math.min(1, t / 2600));
-      Object.assign(me.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
-      step(D, me, x0 + back - me.x, me === D.help?.me ? D.help : fighterOf(D, me));
-      me.rot = away * 0.05 + (Math.floor(t / 45) % 2 ? 0.02 : -0.02);
-    }
-  } finally { if (!held() && (me.gen === gen || !U.friendRun)) me.rot = 0; }
-}
+// The other while one goes off (its awe is in the help file; without that it just stands there).
+const inAwe = D => ['stands in awe', g => (D.support ? D.support.awe(D, g) : tick(g))];
 
 // ---------- answers ----------
 // How it gets out of the way, and how long before the blow it has to begin: back out of reach, over the attacker's head, up
@@ -1758,9 +1733,11 @@ async function beaten(g, D, from) {
 // Down on the ground first, if it was knocked into the air; then it goes down its own way ("fall"
 // in its design's "fight"), or the way they all do (goDown).
 export async function defeat(g, D, from) {
-  const me = g.me, pt = me.anchor && spotPoint(me, me.anchor);
+  const me = g.me;
+  if (fighterOf(D, me)?.heldBy) await inGrip(D, me);     // (not before the attack that holds it still lets go; whoever watched is no fighter)
+  onFeet(me);
+  const pt = me.anchor && spotPoint(me, me.anchor), fall = ability(me.design.fight?.fall)?.fall;
   resetPose(me);
-  const fall = ability(me.design.fight?.fall)?.fall;
   try {
     me.tint = litUp(me, 260);                            // (the last blow still shows)
     if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
