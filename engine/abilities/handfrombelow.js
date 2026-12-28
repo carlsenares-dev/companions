@@ -2,25 +2,25 @@
 // bident. It gets quiet, and a little dark from below. A soul runs off along the floor and draws a line of light behind it, to his foe, and
 // there the ground opens. Out of it comes, slowly, finger by finger, a hand of shadow as high as the screen, light only in the cracks between
 // its fingers. It stands behind his foe, who is the last one to notice. It comes down, closes, and pulls it under. The ground shuts. For a
-// second there is nothing at all. He looks at his nails. The light lifts his foe out of the gap. When it lands the ground burps and
-// a small soul sits on its head. He whistles it back, and his foe's color returns from its feet up.
+// second there is nothing at all: he looks at his nails. Then the ground burps, and his foe is spat out, pale all over, a small soul sitting
+// on its head. He whistles it back, and his foe's color returns from its feet up.
 //
 // Each extra target gets a finger. They come back one at a time. The blow is the landing, when the duel can take over.
-// If the other god gets away, the hand closes on air, opens again and sinks. shadowhand.js paints it in the colors of his fire.
+// shadowhand.js paints the hand in the colors of his fire.
 
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut } from '../core.js';
-import { baseOf, rigOf, spotPoint, setShape, pulse, handPoint } from '../companion.js';
+import { env, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut, Cancelled } from '../core.js';
+import { cast, baseOf, rigOf, setShape, pulse, handPoint } from '../companion.js';
 import { props } from '../stage.js';
 import { blendHex, hexToRgb } from '../color.js';
 import { layOver, takeOff } from '../look-over.js';
-import { holding } from './footing.js';
+import { fallDown } from '../travel.js';
 import { duelOn } from '../duel.js';
 import * as fx from '../particles.js';
 import { fireOf, flame } from './fire.js';
-import { drawSoul, soulPx } from './souls.js';
+import { slam } from './warleap.js';
+import { drawSoul, soulPx, soulBurst, smoke } from './souls.js';
 import { handPictures } from './shadowhand.js';
-import { emptyPlace, lastSeen, room } from './miss.js';
 
 const RUNS = 640, OPENS = 460, RISES = 2350, LOOMS = 900, CLOSES = 190, HOLDS = 430, PULLS = 540, SHUTS = 240, NOTHING = 1000, RUMBLES = 260, FLIES = 640;   // ms
 const UP = 41, DOWN = -9;              // where its wrist is, up there and closed around somebody (parts of its size over the ground)
@@ -40,16 +40,13 @@ const faded = color => {
   const [r, g, b] = hexToRgb(color), light = Math.round(0.3 * r + 0.59 * g + 0.11 * b), hex = v => v.toString(16).padStart(2, '0');
   return blendHex(`#${hex(light)}${hex(light)}${hex(light)}`, '#DDEBEA', 0.62) + color.slice(7);
 };
-function paled(o, shape, ms) {
-  const top = Math.min(-2, o.rig?.top ?? -(shape.bh + shape.leg)), t0 = { at: Infinity };
-  const pale = new Map();
+function paled(o, ms) {
+  const top = Math.min(-2, o.rig?.top ?? -(o.shape.bh + o.shape.leg)), t0 = { at: Infinity };
   const layer = { make(own) {
     const look = Object.create(own);
     look.color = (tag, c, r, now, ink) => {
       const color = own.color(tag, c, r, now, ink), up = r < 0 ? r / top : 0;                // (0 at its feet, 1 at the top of its head)
-      if (up + 0.12 * hash(c, 3, 7) < 1.15 * (clockNow() - t0.at) / ms) return color;
-      if (!pale.has(color)) pale.set(color, faded(color));
-      return pale.get(color);
+      return up + 0.12 * hash(c, 3, 7) < 1.15 * (clockNow() - t0.at) / ms ? color : faded(color);
     };
     Object.defineProperty(look, 'moves', { get: () => clockNow() < t0.at + ms || own.moves });
     return look;
@@ -63,24 +60,20 @@ function paled(o, shape, ms) {
 // move changes of each: runs (how far the light has got to it), faint (0 to 1, how much of the line has gone out again), open and light (of the gap),
 // limb (what the hand is like now, or the finger), flare (when it hit).
 function sceneOf(me, foes) {
-  const { W, H } = env, s = me.s, u = Math.max(2, s, Math.round(H / 104)), fire = fireOf(me), pictures = handPictures(fire, u);
+  const { W, H } = env, s = me.s, u = Math.max(2, s, Math.ceil(H / 135)), fire = fireOf(me), pictures = handPictures(fire, u);
   const holes = foes.map((foe, i) => {
-    const ground = groundUnder(foe), tall = clamp(ground.y - 2 * u, 0.62 * H, H);
-    // Keep the great hand as tall as the screen. In a crowd give the other
-    // gaps a share of the width each, with room for their fingers to curl.
-    const unit = i ? Math.min(tall / FAR, Math.max(s, W / foes.length / (2 * NARROW))) : tall / FAR;
-    const k = unit / u;
-    // (The hand closes right where its foe stands, even at the edge.)
+    const ground = groundUnder(foe), tall = clamp(ground.y - 2 * u, 0.62 * H, H), k = tall / u / FAR;
+    // (Not right on him, if his foe stands beside him, and not over the edge of the screen.)
     const away = Math.sign(foe.x - me.x) || 1, reach = ARCH * k * u;
     // (A finger stands beside its foe, where there's room for it, and closes over it.)
     const side = foe.x - away * 2 * reach < Math.max(ground.x1, 8 * k * u) || foe.x - away * 2 * reach > Math.min(ground.x2, W - 8 * k * u) ? -away : away;
-    const aside = i ? -side * reach : 0;
-    return { foe, hand: !i, k, away, side, aside, runs: 0, faint: 0, open: 0, light: 0, limb: null, flare: -Infinity, x: foe.x, y: ground.y, x1: ground.x1, x2: ground.x2, stays: null };
+    const aside = i ? -side * reach : clamp(24 * k * u - Math.abs(foe.x - me.x), 0, 9 * k * u) * away;
+    return { foe, hand: !i, k, away, side, aside, runs: 0, faint: 0, open: 0, light: 0, lit: 1, limb: null, flare: -Infinity, x: foe.x, y: ground.y, x1: ground.x1, x2: ground.x2, stays: null };
   });
   const where = hole => {
     if (hole.stays) { const g = hole.stays.ledge?.geom?.(); if (g) Object.assign(hole, { x: g.x1 + hole.stays.dx, y: g.y, x1: g.x1, x2: g.x2 }); return; }
-    const foe = hole.foe, ground = groundUnder(foe);
-    Object.assign(hole, { ...ground, x: hole.again ? foe.x : foe.x + hole.aside });
+    const foe = hole.foe, ground = groundUnder(foe), wide = hole.hand ? 15 * hole.k * u : 0;
+    Object.assign(hole, { ...ground, x: hole.again ? foe.x : clamp(hole.foe.x + hole.aside, Math.min(wide, W / 2), Math.max(W - wide, W / 2)) });
   };
   // It stays where it is from now on, on what is under it.
   const stay = hole => { const foe = hole.foe, ledge = foe.anchor && baseOf(foe.anchor), g = ledge?.geom?.(); hole.stays = g ? { ledge, dx: hole.x - g.x1 } : {}; };
@@ -91,7 +84,7 @@ function sceneOf(me, foes) {
 
   // The dark, in steps: the most of it at the bottom, nothing up there.
   function darkness(ctx, a) {
-    const n = 10, high = 0.48 * H / n;
+    const n = 16, high = 0.92 * H / n;
     ctx.fillStyle = DARK;
     for (let i = 0; i < n; i++) { ctx.globalAlpha = a * DARKEST * scene.dark * (1 - (i + 0.3) / n) ** 1.15; ctx.fillRect(0, Math.round(H - (i + 1) * high), W, Math.round(H - i * high) - Math.round(H - (i + 1) * high)); }
     ctx.globalAlpha = a;
@@ -166,17 +159,17 @@ function sceneOf(me, foes) {
     ctx.globalAlpha = a;
   }
   let painted = -Infinity;
-  const scene = { kind: 'handfrombelow', owner: me, aboveFloor: true, alpha: 1, u, fire, holes, dark: 0, victims: [], where, stay, again,
+  const scene = { kind: 'handfrombelow', owner: me, alpha: 1, u, fire, holes, dark: 0, victims: [], where, stay, again,
     seen: pictures.seen, cols: pictures.cols, size: hole => hole.k * u,                                                  // (one part of the hand's size, in screen pixels)
     draw(now) {
       const { ctx } = env, a = ctx.globalAlpha;
       for (const v of scene.victims) v.show(now);
       if (scene.dark > 0.01) darkness(ctx, a);
-      for (const hole of holes) { where(hole); shaft(hole, ctx, now, a); }
+      for (const hole of holes) { if (!hole.still) where(hole); shaft(hole, ctx, now, a); }
       if (now - painted >= 30) {
         painted = now;
         pictures.begin();
-        for (const hole of holes) if (hole.limb) pictures[hole.hand ? 'hand' : 'finger']({ ...hole.limb, k: hole.k * (hole.limb.size ?? 1), ground: hole.y }, now);
+        for (const hole of holes) if (hole.limb) hole.tips = [pictures[hole.hand ? 'hand' : 'finger']({ ...hole.limb, k: hole.k * (hole.limb.size ?? 1), ground: hole.y, lit: hole.lit }, now)].flat();
         pictures.done();
       }
       for (const hole of holes) flare(hole, ctx, now, a);
@@ -200,96 +193,51 @@ function soulsOf(me, n, k, back) {
     if (!last || Math.hypot(soul.x - last.x, soul.y - last.y) > k) soul.trail = [...soul.trail, { x: soul.x, y: soul.y }].slice(-5); else if (Math.random() < 0.3) soul.trail = soul.trail.slice(1);
     drawSoul(soul, k, fire, now);
   } };
-  const prop = { kind: 'souls', owner: me, aboveFloor: true, alpha: 1, souls, [back ? 'draw' : 'drawFront']: draw };
+  const prop = { kind: 'souls', owner: me, alpha: 1, souls, [back ? 'draw' : 'drawFront']: draw };
   props.add(prop);
   return prop;
 }
 
 // ---------- whoever it takes ----------
-// Take over from awe only when it notices the fingers. A change of run ends our hold permanently.
-// Keep the values actually put on it, since the scene can go away between moving and painting.
-function victim(me, foe, strike, hole, soul) {
-  const at = lastSeen(foe), tinted = foe.tint, duel = duelOn()?.ultra?.targets.includes(foe);
-  // The painter asks for every square. Mix each color once while the shade stays the same.
-  const colors = new Map();
-  let tint, sunk, home, shade;
-  function dark(c) {
-    if (c[0] !== '#') return c;
-    if (!colors.has(c)) colors.set(c, blendHex(c, DARK, shade) + c.slice(7));
-    return colors.get(c);
-  }
-  function uncover() {
-    if (tint && foe.tint === tint) foe.tint = tinted;
-    if (sunk && foe.sink === sunk) {
-      foe.sink = 0;
-      // The old box may be far below a window which covers the returning body.
-      if (foe.bbox?.t > env.H) foe.bbox = null;
-    }
-    tint = sunk = null;
-  }
-  const v = { foe, at, feels: false, turns: false, shade: 0, sink: 0,
-    get mine() { return !v.done && !v.lost && !v.gone && foe.alpha >= 0.5; },
-    get gone() { return !at().here; },
+// Whether it is still its own to be held: not once it does something else, is in somebody's hand, or has gone.
+const there = o => !o.held && o.alpha >= 0.5 && cast.includes(o);
+// What the move does with one of them. It is shown so right before it is drawn: the one it fights trembles all the while (awe in fights.js).
+//   feels, turns: it notices that it has got dark; and turns round.   shade: how much of the hand's shadow lies on it.
+//   sink: how far under the ground it is, 1 all of it (under). jump, rot: on its way back out.
+// What it has put on it is in `on`, and that is what is taken off again: the numbers up here can be further on than what was drawn last, when it is cut off.
+// (Only what is still as it was put on. Anything else is somebody else's by now.)
+function victim(me, foe) {
+  const gen = foe.gen, tinted = foe.tint, on = {}, put = (key, value) => { foe[key] = on[key] = value; }, off = (key, value) => { if (key in on && foe[key] === on[key]) foe[key] = value; delete on[key]; }, dark = k => c => (c[0] === '#' ? blendHex(c.slice(0, 7), DARK, k) + c.slice(7) : c);
+  const v = { foe, feels: false, turns: false, shade: 0, sink: 0, jump: 0, rot: 0, pale: null, done: false, lost: false,
+    get mine() { return !v.done && !v.lost && foe.gen === gen && there(foe); },
+    // It has left the screen, or does something else: nothing of this is its business any more.
+    get gone() { return foe.gen !== gen || foe.held || !cast.includes(foe); },
     show() {
-      if (v.lost) return;
-      if (v.gone) { v.lose(); return; }
-      if (v.done || !v.feels) return;
+      if (v.done || v.lost) return;
       if (!v.mine) { v.lose(); return; }
-      if (!v.claimed) { strike.claim?.(foe); v.claimed = true; }
-      if (v.shade) {
-        if (v.shade !== shade) { shade = v.shade; colors.clear(); }
-        foe.tint = tint = dark;
+      if (v.shade) put('tint', dark(v.shade)); else off('tint', tinted);
+      if (v.sink || (v.feels && foe.sink)) put('sink', v.sink < 1 ? v.sink * tallness(foe) : under(foe)); else off('sink', 0);
+      if (v.feels) {
+        Object.assign(foe.pose, v.jump || v.sink ? { eyes: 'closed', armL: 'up', armR: 'up' } : v.turns ? { eyes: 'up', armL: 'up', armR: 'up' } : { eyes: foe.x < me.x ? 'left' : 'right', armL: 'side', armR: 'side' });
+        put('rot', v.rot); foe.rotAround = v.rot ? 'center' : 'feet';
       }
-      if (v.sink) foe.sink = sunk = v.sink < 1 ? v.sink * tallness(foe) : under(foe);
-      Object.assign(foe.pose, home || v.sink ? { eyes: 'closed', armL: 'up', armR: 'up' } : v.turns ? { eyes: 'up', armL: 'up', armR: 'up' } : { eyes: foe.x < me.x ? 'left' : 'right', armL: 'side', armR: 'side' });
+      if (v.jump || (v.feels && foe.jump)) put('jump', v.jump); else off('jump', 0);
     },
-    // The light carries it up to the surface and sets it down. A cut leaves its actual feet
-    // for the duel to land. Outside a duel the strip puts it back on its mark.
-    lift(k) {
-      if (!home) {
-        home = { x: foe.x, y: foe.y, anchor: foe.anchor, moving: foe.moving };
-        v.sink = v.shade = 0;
-        uncover();
-        Object.assign(foe, { moving: true, anchor: null });
-        holding(foe, me);
-      }
-      const height = clamp(home.y - heightOf(foe) - 8 * me.s, 0, 30 * me.s);
-      foe.y = home.y - height * Math.sin(Math.PI * k);
-    },
-    release() {
-      uncover();
-      if (v.gone) return;
-      if (v.claimed) Object.assign(foe.pose, { eyes: 'center', armL: 'side', armR: 'side' });
-      if (home && (!duel || !v.lost)) {
-        const at = home.anchor && spotPoint(foe, home.anchor);
-        if (!duel || (at && Math.hypot(at.x - home.x, at.y - home.y) < 2)) Object.assign(foe, home);
-      }
-    },
-    lose() {
-      if (v.lost) return;
-      v.lost = true;
-      soul.alpha = 0;
+    // Not its own any more, or it's over: as if nothing had been.
+    lose(fighters = []) {
       v.pale?.off();
-      if (v.done) return;
-      if (!hole.stays) hole.stays = {};
-      if (hole.again) hole.open = hole.light = 0;
-      v.release();
-    },
-    lands() {
-      if (v.done) return;
-      if (v.mine) v.release(); else v.lose();
-      v.done = true;
-      v.hit = strike(foe);
-      const place = at();
-      if (!v.hit || !place.here || v.lost) { v.lose(); return; }
-      // The flash belongs to the landing, even if the window moves away.
-      Object.assign(hole, { flare: clockNow(), x: place.x, y: place.y, stays: {} });
-      burps(me, place.x, place.y, fireOf(me), hole.hand);
-      v.pale = paled(foe, place.shape, 1900);
-      v.pale.back();
-      Object.assign(soul, overHead(place, me.s), { alpha: 1, face: -hole.away });
-    },
-  };
+      if (v.done || v.lost) return;
+      const own = foe.gen === gen, up = on.jump && foe.jump === on.jump ? foe.jump : 0;
+      v.lost = true;
+      if ('rot' in on && foe.rot === on.rot) foe.rotAround = 'feet';
+      off('sink', 0); off('tint', tinted); off('rot', 0); off('jump', 0);
+      if (!own) return;
+      if (v.feels) Object.assign(foe.pose, { eyes: 'center', armL: 'side', armR: 'side' });
+      // (Up in the air on its way back: it falls from there. A fighter does by itself, fights.js: ending.)
+      if (!up || !there(foe) || fighters.includes(foe)) return;
+      Object.assign(foe, { anchor: null, y: foe.y - up });
+      fallDown({ me: foe, n: foe.gen }, { dropped: true }).catch(e => { if (!(e instanceof Cancelled)) console.error(e); });
+    } };
   return v;
 }
 
@@ -312,8 +260,8 @@ function looming(hole, now, t) {
   else Object.assign(hole.limb, { up: LONE, closed: lerp(0.3 + 0.08 * Math.sin(now / 160 + hole.x), 0.08, t) });
 }
 // Down and closed, `t` of the way; it comes nearer to whoever looks, and is a little larger.
-function closing(hole, t, from, size) {
-  if (hole.hand) Object.assign(hole.limb, { ahead: t > 0.35, wrist: lerp(from.wrist, DOWN, t * t), closed: from.closed.map((c, i) => lerp(c, i === 4 ? 0.95 : 1, clamp(t * 1.25 - 0.05 * i, 0, 1) ** 1.6)), size: lerp(1, size, size < 1 ? easeOut(part(t, 0, 0.35)) : t) });
+function closing(hole, t, from) {
+  if (hole.hand) Object.assign(hole.limb, { ahead: t > 0.35, wrist: lerp(from.wrist, DOWN, t * t), closed: from.closed.map((c, i) => lerp(c, i === 4 ? 0.95 : 1, clamp(t * 1.25 - 0.05 * i, 0, 1) ** 1.6)), size: lerp(1, 1.45, t) });
   else Object.assign(hole.limb, { ahead: t > 0.35, closed: lerp(from.closed, 1, t * t), up: lerp(LONE, LONE - 8, t) });
 }
 // Where that is on the screen.
@@ -323,13 +271,12 @@ function placed(scene, hole, lean = 0) {
   else Object.assign(limb, { x: hole.x - hole.side * ARCH * unit, y: hole.y + (LONE - limb.up) * unit, long: LONE, side: hole.side });
 }
 
-async function handFromBelow(g, targets, strike, slips = () => null) {
-  const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), fire = fireOf(me);
-  const toward = () => (!foes[0] || holes[0].x > me.x ? 'right' : 'left');
+async function handFromBelow(g, targets, strike) {
+  const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), fighters = duelOn()?.fighters ?? [], fire = fireOf(me);
+  const toward = () => (!foes[0] || foes[0].x > me.x ? 'right' : 'left');
   setShape(me, 'normal', 'front');
-  const scene = sceneOf(me, foes), { holes } = scene;
-  const wisps = soulsOf(me, holes.length ? Math.min(9, 4 + holes.length) : 0, Math.max(soulPx(me), Math.round(scene.u * 0.6)), true), sitters = soulsOf(me, foes.length, s, false);
-  const victims = scene.victims = foes.map((foe, i) => victim(me, foe, strike, holes[i], sitters.souls[i]));
+  const scene = sceneOf(me, foes), { holes } = scene, victims = scene.victims = foes.map(foe => victim(me, foe));
+  const wisps = soulsOf(me, holes.length ? Math.min(9, 4 + holes.length) : 0, Math.max(soulPx(me), Math.round(scene.u * 0.6)), true), sitters = soulsOf(me, victims.length, s, false);
   // Whispering souls that rise out of the gaps, round whatever comes out of them.
   const whisper = (now, k) => wisps.souls.forEach((soul, i) => {
     const hole = holes[i < 5 ? 0 : i - 4], unit = scene.size(hole), t = (now / 2300 + i * 0.37) % 1, wide = hole.hand ? 21 : 9;
@@ -345,88 +292,51 @@ async function handFromBelow(g, targets, strike, slips = () => null) {
     p.armR = 'side';
     pulse(me, 'squash');
     const butt = handPoint(me, 'R');
-    scatter(me, butt.x, me.y, ['#2A2436', '#3E3550', ...fire.slice(0, 3)], 14, 12, 10, 380);
+    fx.burst(butt.x, me.y, s, ['#2A2436', '#3E3550', ...fire.slice(0, 3)], 14, 12, 10, 380);
     // It gets quiet, and dark from below, and off goes the light.
     await animate(RUNS, g, t => { scene.dark = easeOut(t) * 0.75; for (const hole of holes) hole.runs = t * (0.45 + 0.55 * t); });
-    for (const hole of holes) hole.runs = 1;
+    for (const hole of holes) { hole.runs = 1; fx.burst(hole.x, hole.y, s, fire.slice(0, 3), 12, 12, 20, 380); }
     await animate(OPENS, g, t => { scene.dark = lerp(0.75, 1, t); for (const hole of holes) Object.assign(hole, { open: easeOut(t), light: t, faint: t }); whisper(clockNow(), t); });
-    // He raises his hand with it and sweeps it down to close the fingers.
+    // Slowly, finger by finger. He has seen it before.
     await animate(RISES, g, t => {
       const now = clockNow();
-      for (const hole of holes) { rising(hole, t, now); placed(scene, hole, 0.05 * Math.sin(now / 700) * t); if (Math.random() < 0.35) scatter(me, hole.x + rand(-14, 14) * scene.size(hole), hole.y - s, [DARK], 1, 4, -10, 620); }
+      for (const hole of holes) { rising(hole, t, now); placed(scene, hole, 0.05 * Math.sin(now / 700) * t); if (Math.random() < 0.35) smoke(me, hole.x + rand(-14, 14) * scene.size(hole), hole.y - s, 1, 3); }
       whisper(now, 1);
-      p.armR = 2.7 * easeInOut(t);
       p.eyes = t < 0.45 ? toward() : t < 0.62 ? 'up' : 'closed';
     });
-    // The fingers drum. Only when they spread for the grab does the other one notice.
-    const warning = 460, last = LOOMS + CLOSES - warning;
-    let asked = false, missed = false;
+    // There it stands. Everybody has seen it but the one it's for.
     await animate(LOOMS, g, t => {
       const now = clockNow();
-      const ms = t * LOOMS;
-      if (!asked && ms >= last && foes.length === 1) {
-        asked = true;
-        const place = emptyPlace(slips, foes[0], LOOMS + CLOSES - ms);
-        if (place) {
-          missed = true;
-          victims.length = 0;
-          foes[0] = place;
-          Object.assign(holes[0], { foe: place, x: place.x, y: place.y, stays: {} });
-        }
-      }
       for (const hole of holes) { looming(hole, now, part(t, 0.75, 1)); placed(scene, hole, 0.05 * Math.sin(now / 700) * (1 - t)); }
       whisper(now, 1);
-      for (const v of victims) if (ms >= last) { v.feels = true; v.shade = 0.5 * part(ms, last, last + 150); v.turns = ms > last + 100; }
-      p.armR = 2.7 + 0.36 * t;
+      for (const v of victims) { v.feels = t > 0.08; v.shade = 0.5 * part(t, 0, 0.3); v.turns = t > 0.62; v.rot = 0; }
       p.eyes = t < 0.5 ? 'closed' : toward();
     });
     // Down it comes, and closes.
     const from = holes.map(({ limb }) => ({ ...limb }));
-    // The fingers come to the front while the leap is still under way.
-    // Allow for the spread thumb and the distance still to go on either side.
-    // In a crowd the fist has to fit between the other fingers as it comes forward.
-    const space = holes.length ? env.W / holes.length / (2 * ARCH * scene.size(holes[0])) : 1;
-    const size = missed ? Math.min(1.45, room() / (40 * scene.size(holes[0]))) : clamp(space, 1, 1.45);
-    await animate(CLOSES, g, t => {
-      p.armR = 3.06 * (1 - easeOut(t));
-      holes.forEach((hole, i) => { closing(hole, t, from[i], size); placed(scene, hole); });
-    });
-    p.armR = 'side';
-    if (missed) {
-      const [hole] = holes, { limb } = hole, closed = limb.closed;
-      p.eyes = 'wide';
-      pulse(me, 'squash');
-      await animate(810, g, t => {
-        const opens = easeOut(part(t, 0.04, 0.52)), falls = part(t, 0.24, 1);
-        limb.closed = closed.map(c => lerp(c, 0.16, opens));
-        limb.wrist = DOWN + 5 * Math.sin(t * Math.PI) - 85 * falls ** 2;
-        limb.size = lerp(size, size * 0.55, opens);
-        placed(scene, hole, -0.12 * hole.away * Math.sin(t * Math.PI));
-        whisper(clockNow(), 1 - opens);
-        scene.dark = hole.light = 1 - falls;
-        hole.open = 1 - part(t, 0.7, 1);
-        p.eyes = t < 0.6 ? 'wide' : 'down';
-      });
-      return;
+    await animate(CLOSES, g, t => { holes.forEach((hole, i) => { closing(hole, t, from[i]); placed(scene, hole); }); });
+    for (const hole of holes) {
+      scene.stay(hole);
+      hole.flare = clockNow();
+      slam(me, hole.x, hole.y, hole.hand ? 2 : 1);
+      for (let i = 0; i < (hole.hand ? 26 : 8); i++) fx.emit({ kind: 'square', x: hole.x + rand(-18, 18) * scene.size(hole) * (hole.hand ? 1 : 0.4), y: hole.y - rand(0, 20) * scene.size(hole), vx: rand(-24, 24) * s, vy: -rand(20, 90) * s, g: 50 * s, life: rand(500, 900), size: rand(0.8, 1.8), color: pick(fire.slice(0, 3)), shrink: true, fade: 1 });
     }
-    for (const hole of holes) if (!hole.stays) scene.stay(hole);
     const fled = wisps.souls.map(({ x, y }) => ({ x, y, way: rand(-1, 1) }));
-    await animate(HOLDS + PULLS, g, t => {
-      const k = t * t * (1.4 - 0.4 * t), flee = part(t, 0, HOLDS / (HOLDS + PULLS));
-      for (const hole of holes) {
-        if (hole.hand) hole.limb.wrist = lerp(DOWN, -48, k);
-        else hole.limb.up = lerp(LONE - 8, 18, k);
-        placed(scene, hole, 0.02 * Math.sin(clockNow() / 31) * (1 - flee));
-        hole.light = 1 - 0.6 * k;
-      }
-      wisps.souls.forEach((soul, i) => Object.assign(soul, { x: fled[i].x + fled[i].way * flee * 60 * s, y: fled[i].y - easeOut(flee) * 0.7 * env.H, alpha: 1 - flee }));
-      for (const v of victims) v.sink = easeInOut(part(t, 0, 0.76));
-      p.eyes = t < 0.45 ? toward() : 'down';
+    await animate(HOLDS, g, t => {
+      holes.forEach(hole => { hole.limb.wrist = DOWN + 0.8 * Math.sin(clockNow() / 24) * (1 - t); placed(scene, hole, 0.02 * Math.sin(clockNow() / 31) * (1 - t)); });
+      wisps.souls.forEach((soul, i) => Object.assign(soul, { x: fled[i].x + fled[i].way * t * 60 * s, y: fled[i].y - easeOut(t) * 0.7 * env.H, alpha: 1 - t }));
+      for (const v of victims) Object.assign(v, { feels: true, turns: true, sink: 0.001 });
+    });
+    // And under it goes.
+    await animate(PULLS, g, t => {
+      const k = t * t * (1.4 - 0.4 * t);
+      for (const hole of holes) { if (hole.hand) hole.limb.wrist = lerp(DOWN, -48, k); else hole.limb.up = lerp(LONE - 8, 18, k); placed(scene, hole); hole.light = 1 - 0.6 * k; }
+      for (const v of victims) { v.sink = Math.max(0.001, easeInOut(part(t, 0.1, 0.7))); v.shade = 0.5; }
     });
     for (const hole of holes) hole.limb = null;
     for (const v of victims) v.sink = 1;
     await animate(SHUTS, g, t => { scene.dark = 1 - easeOut(t); for (const hole of holes) Object.assign(hole, { open: 1 - t * t, light: 0.4 * (1 - t) }); });
-    for (const hole of holes) hole.open = 0;
+    for (const hole of holes) { hole.open = 0; fx.burst(hole.x, hole.y, s, ['#D8CFC2', '#C4B9AA'], 8, 9, 20, 300); }
     pulse(me, 'squash');
     // Nothing. He looks at his nails.
     p.armL = 'reach'; p.eyes = 'left';
@@ -440,28 +350,31 @@ async function handFromBelow(g, targets, strike, slips = () => null) {
     // (Not for one that has gone meanwhile, or does something else: there is nobody down there.)
     victims.forEach((v, i) => { if (v.mine) scene.again(holes[i]); });
     await animate(RUMBLES, g, t => victims.forEach((v, i) => Object.assign(holes[i], v.mine ? { open: (0.24 + 0.1 * Math.sin(t * 40)) * t, light: t } : { open: 0, light: 0 })));
-    const each = Math.min(120, 520 / Math.max(1, foes.length)), all = FLIES + each * Math.max(0, foes.length - 1);
+    const each = Math.min(120, 520 / Math.max(1, foes.length)), high = foe => clamp(foe.y - heightOf(foe) - 8 * s, 0, 30 * s), all = FLIES + each * Math.max(0, foes.length - 1);
+    const out = victims.map(() => false);
     await animate(all, g, t => {
       victims.forEach((v, i) => {
+        const { foe } = v, hole = holes[i], k = part(t * all, i * each, i * each + FLIES);
         if (v.done) return;
-        const hole = holes[i], k = part(t * all, i * each, i * each + FLIES);
-        if (!v.mine) v.lose();
-        else if (k > 0) {
-          hole.open = 0.34 * (1 - part(k, 0.48, 1));
-          hole.light = 1 - part(k, 0.58, 1);
-          v.lift(k);
+        if (!v.mine) { v.lose(); Object.assign(hole, { open: 0, light: 0 }); sitters.souls[i].alpha = 0; if (k >= 1) lands(me, v, strike); return; }
+        if (k <= 0) return;
+        if (!out[i]) {
+          out[i] = true;
+          v.pale = paled(foe, 1900);
+          burps(me, foe.x, hole.y, fire, hole.hand);
         }
-        if (k >= 1) v.lands();
+        hole.open = 0.34 * (1 - part(k, 0.15, 0.5)); hole.light = 1 - part(k, 0.1, 0.5);
+        Object.assign(v, { shade: 0, sink: 0, jump: 4 * high(foe) * k * (1 - k) + 0.001, rot: -hole.away * 2 * Math.PI * k });
+        Object.assign(sitters.souls[i], { ...overHead(foe, s, k), alpha: part(k, 0.3, 0.6), face: -hole.away });
+        if (k >= 1) lands(me, v, strike);
       });
     });
-    for (const v of victims) v.lands();
-    if (!victims.some(v => v.hit && !v.lost)) return;
+    victims.forEach(v => lands(me, v, strike));
     // On each head sits a small soul. He whistles.
     const sits = () => victims.forEach((v, i) => {
-      const place = v.at();
-      if (!place.here || v.lost) { v.lose(); return; }
-      const soul = sitters.souls[i], q = overHead(place, s);
-      soul.x = lerp(soul.x, q.x, 0.3); soul.y = lerp(soul.y, q.y, 0.3); soul.alpha = place.alpha >= 0.5 ? 1 : soul.alpha * 0.9;
+      const { foe } = v, soul = sitters.souls[i], q = overHead(foe, s, 1);
+      if (v.gone || v.lost) { v.lose(); soul.alpha = 0; return; }
+      soul.x = lerp(soul.x, q.x, 0.3); soul.y = lerp(soul.y, q.y, 0.3); soul.alpha = there(foe) ? 1 : soul.alpha * 0.9;
     });
     await animate(620, g, sits);
     p.armL = 'head'; p.eyes = 'closed';
@@ -471,7 +384,7 @@ async function handFromBelow(g, targets, strike, slips = () => null) {
       if (t < next) return;
       next += 0.3;
       const way = toward() === 'right' ? 1 : -1;
-      fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: me.x + way * 5 * s, y: me.y - 0.55 * heightOf(me), vx: way * rand(12, 18) * s, vy: -rand(5, 10) * s, life: 460, size: 0.7, color: fire[0], fade: 0.9 });
+      fx.emit({ kind: 'square', x: me.x + way * 5 * s, y: me.y - 0.55 * heightOf(me), vx: way * rand(12, 18) * s, vy: -rand(5, 10) * s, life: 460, size: 0.7, color: fire[0], fade: 0.9 });
     });
     p.armL = 'side'; p.eyes = toward();
     const seats = sitters.souls.map(({ x, y }) => ({ x, y })), crown = () => ({ x: me.x, y: me.y - heightOf(me) - 2 * s });
@@ -480,37 +393,45 @@ async function handFromBelow(g, targets, strike, slips = () => null) {
       const k = easeInOut(clamp(t * 1.15 - 0.15 * (i / Math.max(1, seats.length)), 0, 1)), to = crown();
       Object.assign(soul, { x: lerp(seats[i].x, to.x, k), y: lerp(seats[i].y, to.y, k) - Math.sin(Math.PI * k) * 14 * s, face: Math.sign(to.x - seats[i].x) || 1, alpha: Math.min(soul.alpha, k > 0.95 ? 0 : 1) });
     }));
-    if (victims.some(v => !v.lost && !v.gone)) scatter(me, crown().x, crown().y, fire.slice(0, 3), 9, 8, -6, 380);
+    if (foes.length) soulBurst(me, crown().x, crown().y, 9);
     pulse(me, 'stretch');
     p.eyes = 'closed';
     await wait(240, g);
   } finally {
     for (const prop of [scene, wisps, sitters]) props.delete(prop);
-    for (const v of victims) v.lose();
+    for (const v of victims) v.lose(fighters);
     Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
     Object.assign(me, { bob: 0, rot: 0 });
   }
 }
 // A little over somebody's head, bobbing.
 const overHead = (o, s) => ({ x: o.bbox ? (o.bbox.l + o.bbox.r) / 2 : o.x, y: (o.bbox?.t ?? o.y - heightOf(o)) - 3.5 * s + Math.sin(clockNow() / 190) * 0.5 * s });
-function scatter(me, x, y, colors, n, speed, gravity, life) {
-  for (let i = 0; i < n; i++) {
-    const a = rand(0, Math.PI * 2), v = rand(0.4, 1) * speed * me.s;
-    fx.emit({ kind: 'square', owner: me, aboveFloor: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      g: gravity * me.s, life: rand(0.7, 1.1) * life, size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
-  }
-}
 // Out it comes: a ring of smoke, a cloud of it, and green sparks.
 function burps(me, x, y, fire, large) {
   const { s } = me, n = large ? 22 : 12;
   for (let i = 0; i < n; i++) {
     const a = Math.PI * (i + 0.5) / n;
-    fx.emit({ kind: 'square', owner: me, aboveFloor: true, x, y: y - s, vx: Math.cos(a) * 34 * s, vy: -Math.sin(a) * 16 * s, life: 520, size: 1.5, color: i % 3 ? '#4A4263' : fire[2], shrink: true, fade: 0.8 });
-    if (i % 2) fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: x + rand(-3, 3) * s, y: y - s, vx: rand(-9, 9) * s, vy: -rand(26, 64) * s, g: 60 * s, life: rand(420, 760), size: rand(0.7, 1.4), color: pick(fire.slice(0, 3)), shrink: true, fade: 1 });
+    fx.emit({ kind: 'square', x, y: y - s, vx: Math.cos(a) * 34 * s, vy: -Math.sin(a) * 16 * s, life: 520, size: 1.5, color: i % 3 ? '#4A4263' : fire[2], shrink: true, fade: 0.8 });
+    if (i % 2) fx.emit({ kind: 'square', x: x + rand(-3, 3) * s, y: y - s, vx: rand(-9, 9) * s, vy: -rand(26, 64) * s, g: 60 * s, life: rand(420, 760), size: rand(0.7, 1.4), color: pick(fire.slice(0, 3)), shrink: true, fade: 1 });
   }
 }
+// It comes down, and is let go of.
+function lands(me, v, strike) {
+  if (v.done) return;
+  const { foe, mine } = v;
+  if (mine) {
+    Object.assign(v, { jump: 0, rot: 0, shade: 0, sink: 0 });
+    v.show();
+    Object.assign(foe, { jump: 0, sink: 0 });
+    Object.assign(foe.pose, { eyes: 'center', armL: 'side', armR: 'side' });
+    slam(me, foe.x, foe.y, 0.5);
+    v.pale?.back();
+  } else v.lose();
+  v.done = true;
+  strike(foe);
+}
+
 export default {
   label: 'Hand from below',
   ultra: handFromBelow,
-  clear: (me, foe) => [{ side: foe.x < me.x ? -1 : 1 }, { side: foe.x < me.x ? 1 : -1 }],
 };

@@ -106,16 +106,18 @@ const assertLocked = async (made, id) => refused(await made.change(id, { name: '
 
 // ---------- something is there already ----------
 // What can be there: its text, what the question says it is, and which question it is.
-const there = kind => [
-  [`another ${kind}`, make[kind](A, 'Old', 7), { kind, name: 'Old' }, kind === 'companion' ? 'replace' : 'both'],
+const there = incoming => KINDS.flatMap(kind => [
+  [`another ${kind}`, make[kind](A, 'Old', 7), { kind, name: 'Old' }, incoming === 'companion' && kind === 'companion' ? 'replace' : 'both'],
   [`a locked ${kind}`, more(make[kind](A, 'Old', 7)), { kind, name: 'Old' }, 'newer'],
-];
-both('its id is taken: nothing is done before the person answered, and then it is kept beside that', async start => {
-  for (const kind of KINDS) for (const [what, old, was, ask] of KINDS.flatMap(there)) {
+]);
+both('all nine pairs of file kinds ask before writing, only two companions offer Replace', async start => {
+  for (const kind of KINDS) for (const [what, old, was, ask] of there(kind)) {
     const world = start(), page = await world.open(), other = await world.open(), text = make[kind](A), says = `${kind} and ${what}`;
     await other.made.takeIn(old);
     await agree(world);
     const wasOn = page.isOn(A);
+    const menu = await page.made.takeIn(text, { forMenu: true });
+    assert.deepEqual([menu.ask, menu.on?.rev], [ask, ask === 'replace' ? page.files.rev(A) : undefined], says);
     // (Whatever else it's asked for, there is no way to write over it.)
     for (const options of [undefined, { how: 'replace', on: page.files.rev(A) }]) assert.deepEqual(await page.made.takeIn(text, options), { ask, id: A, kind, name: NAMES[kind], was }, says);
     assert.deepEqual([page.asked, world.text(A), page.isOn(A)], [[], old, wasOn], says);
@@ -394,12 +396,13 @@ both('a name that is taken stays: it is their name', async start => {
 
 // ---------- one after the other ----------
 both('several at once for one id: in the order they came, and the first is what the others are asked about', async start => {
-  const world = start(), { made } = await world.open(), texts = [make.companion(A, 'One'), make['companion-skin'](A, 'Two'), make.companion(A, 'One')];
-  const [one, two, three, renamed, gone, four] = await Promise.all([...texts.map(text => made.takeIn(text)), made.change(A, { name: 'Ada' }), made.remove(A), made.takeIn(texts[1])]);
-  assert.deepEqual([one, three], [{ id: A, kind: 'companion', onScreen: true }, { id: A, kind: 'companion', same: true }]);
-  assert.deepEqual([two.ask, two.was], ['replace', { kind: 'companion', name: 'One' }]);
-  assert.deepEqual([renamed, gone.id, four], [{ id: A }, A, { id: four.id, kind: 'companion-skin' }]);
-  assert.deepEqual([four.id === A, world.text(A), world.text(four.id)], [false, null, withId(texts[1], four.id)], 'deleted by then');
+  const world = start(), { made } = await world.open(), texts = [make.companion(A, 'One'), make['companion-skin'](A, 'Two'), make.companion(A, 'One'), make.companion(A, 'Other')];
+  const [one, skin, same, other, renamed, gone, later] = await Promise.all([...texts.map(text => made.takeIn(text)), made.change(A, { name: 'Ada' }), made.remove(A), made.takeIn(texts[1])]);
+  assert.deepEqual([one, same], [{ id: A, kind: 'companion', onScreen: true }, { id: A, kind: 'companion', same: true }]);
+  assert.deepEqual([skin.ask, skin.was], ['both', { kind: 'companion', name: 'One' }]);
+  assert.deepEqual([other.ask, other.was], ['replace', skin.was]);
+  assert.deepEqual([renamed, gone.id, later], [{ id: A }, A, { id: later.id, kind: 'companion-skin' }]);
+  assert.deepEqual([later.id === A, world.text(A), world.text(later.id)], [false, null, withId(texts[1], later.id)], 'deleted by then');
   await agree(world);
 });
 

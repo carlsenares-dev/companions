@@ -1,11 +1,10 @@
 // How the player skins put on a set made of pieces (playerworn.js), one piece after the other, and how
-// it comes off again: for their armor (playerarmor.js) and what they find in the kitchen
-// (playerkitchen.js). Each piece says its way in the set's data ("way"). Not an ability itself.
+// it comes off again: for their armor (playerarmor.js). Each piece says its way in the set's data
+// ("way"). Not an ability itself.
 //
 // What it has on so far is me.over: { key, on: Map of the pieces → true, or 'L' or 'R' }; without `on`
 // it wears all of it. Cut short at any moment, what it has on by then falls off it (dropAll). `life` is
-// what the set does while it's worn (playerarmorlives.js); here only its as(), ways and off() count, and
-// room(me, w), when it has a say in where there's room beside it.
+// what the set does while it's worn (playerarmorlives.js); here only its as(), ways and off() count.
 
 import { clockNow } from '../clock.js';
 import { Cancelled, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
@@ -43,7 +42,7 @@ export function worn(me) { if (!me.over) throw new Cancelled(); return me.over; 
 const put = ({ me, piece }, how = true) => { worn(me).on.set(piece.id, how); };
 
 // ---------- the ways ----------
-// Each gets { g, me, p, s, set, piece, life, lands, and these: loose, homeOf, falls, put }. A set can bring ways of its
+// Each gets { g, me, p, s, set, piece, life, and these: loose, homeOf, falls, put }. A set can bring ways of its
 // own (life.ways).
 const WAYS = {
   // It clatters down round its feet; a look at it, and in it jumps.
@@ -150,8 +149,8 @@ const WAYS = {
   // It lands in front of its feet. One kick, and it doesn't even look: arms wide, eyes shut, and it comes down
   // just right. (Without room beside it, it falls straight onto its head.)
   async kick(way) {
-    const { g, me, p, s, piece, lands } = way;
-    const q = loose(way), home = homeOf(way), at = placeOf(piece, 0, seen(way.life, me).show), room = way.life?.room ? way.life.room(me, 9) : roomBeside(me, 9, { gap: 1 });
+    const { g, me, p, s, piece } = way;
+    const q = loose(way), home = homeOf(way), at = placeOf(piece, 0, seen(way.life, me).show), room = roomBeside(me, 9, { gap: 1 });
     if (room) {
       const d = room.side, low = me.y - at.h / 2 * s, x = me.x + d * (5 + at.w / 2 * 0.7) * s;
       p.eyes = d > 0 ? 'right' : 'left';
@@ -178,7 +177,6 @@ const WAYS = {
       await falls(g, q, home, 480, { spin: Math.PI * 2 });
     }
     me.rot = 0;
-    if (lands) return lands(way, q);
     props.delete(q); put(way);
     clack(me.x, me.y - 15 * s, s, 9);
     pulse(me, 'squash'); shaken(me, { flare: 7 });
@@ -205,13 +203,13 @@ const WAYS = {
 };
 
 // Puts a set on, piece by piece; `key`: under which name it's drawn (outfits.js: bringClothes).
-export async function putOn(g, set, { key = set.id, life = null, lands = null } = {}) {
+export async function putOn(g, set, { key = set.id, life = null } = {}) {
   const me = g.me, p = me.pose, s = me.s;
   me.over = { key, on: new Map() };
   let done = false;
   try {
     for (const piece of set.pieces) {
-      await (life?.ways?.[piece.way] || WAYS[piece.way])({ g, me, p, s, set, piece, life, lands, loose, homeOf, falls, put });
+      await (life?.ways?.[piece.way] || WAYS[piece.way])({ g, me, p, s, set, piece, life, loose, homeOf, falls, put });
       await wait(50, g);
     }
     worn(me);

@@ -79,10 +79,11 @@ await part('the search', async () => {
   check('the field stays where it is', [x, box(field)[0]], box(field)[0] === x);
   await me.click('clicks:explorer'); await pause(40);
   check('who is found can be switched, and stays there', isOn(me.on('clicks:explorer')), !isOn(me.on('clicks:explorer')));
-  await type('qqqq');
+  await type('qqqq'); await pause(700);
   const none = me.one('.nobody').textContent;
+  const heard = me.one('.said[role="status"]').textContent;
   await me.click('showAll'); await pause(40);
-  check('nobody found: it says so, and leads back to all', [none, me.focus()], none.startsWith(STRINGS['add.none']) && first(me)[0] === 'bit' && !!me.on('allOn') && me.focus() === 'find');
+  check('nobody found: it says so aloud, and leads back to all', [none, heard, me.focus()], heard === STRINGS['add.none'] && none.startsWith(heard) && first(me)[0] === 'bit' && !!me.on('allOn') && me.focus() === 'find');
   me.close();
 });
 

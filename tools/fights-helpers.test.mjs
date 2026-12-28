@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { live, ids } from './lib/live.mjs';
+import { live, ids, designs } from './lib/live.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { overlap } from './fights/squares.mjs';
 import { forget } from '../web/storage.js';
@@ -16,6 +16,9 @@ const { props } = await import('../engine/stage.js');
 const { tick, isCurrent } = await import('../engine/core.js');
 const wins = 'gods.wins';
 
+// Exercise the ordinary helper counter, even when the friends know a shared attack.
+designs.bit = { ...designs.bit, fight: { ...designs.bit.fight, with: {} } };
+
 test('friends are built in, mutual and listed only once', async () => {
   const { friendsOf } = await import('../engine/friends.js');
   let n = 0;
@@ -27,7 +30,8 @@ test('friends are built in, mutual and listed only once', async () => {
       n++;
     }
   }
-  assert.equal(n, 50);
+  assert.equal(n, 54);
+  assert.ok(friendsOf('apollo').includes('artemis'));
   assert.deepEqual(friendsOf('bit'), ['byte']);
   assert.ok(!friendsOf('bee').includes('frog'));
 });
@@ -113,19 +117,18 @@ test('a count is a whole decimal string, capped at 99, and works without storage
 });
 
 test('forgetting the website prefix clears the count only there', async () => {
-  const data = new Map(), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    get length() { return data.size; }, key: i => [...data.keys()][i], removeItem: name => data.delete(name),
-  } });
+  // (What is kept there are properties of its own, as in a browser.)
+  const data = Object.create({ removeItem(name) { delete this[name]; } }), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: data });
   try {
-    await match({ extras: [], storage: { set: (name, value) => data.set('one.' + name, value) } }, async ({ time, end }) => {
+    await match({ extras: [], storage: { set: (name, value) => { data['one.' + name] = value; } } }, async ({ time, end }) => {
       time();
       await end();
-      assert.equal(data.get('one.' + wins), '1');
-      data.set('two.' + wins, '5');
-      forget('one.');
-      assert.equal(data.has('one.' + wins), false);
-      assert.equal(data.get('two.' + wins), '5');
+      assert.equal(data['one.' + wins], '1');
+      data['two.' + wins] = '5';
+      forget('one.', new Set());
+      assert.equal('one.' + wins in data, false);
+      assert.equal(data['two.' + wins], '5');
     });
   } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
 });
@@ -174,7 +177,7 @@ for (const roll of [small, god]) for (const opts of [{}, { side: -1 }, { on: 'wi
 
 test('both carried targets land before they sit and the helper reaches its friend', async () => {
   await match({ roll: god }, async ({ world, D, A, B, H, time, end }) => {
-    const move = ability(A.design.fight.ultra), old = move.ultra, sat = new Set(), falling = new Set();
+    const move = ability(D.f.get(A).ultra), old = move.ultra, sat = new Set(), falling = new Set();
     let reached = false, airborne = false;
     move.ultra = async (g, targets, strike) => {
       for (const me of targets) {
@@ -504,6 +507,37 @@ for (const cut of ['click', 'pick up', 'taken off screen', 'window gone', 'sleep
       }
       await world.until(() => D.result, 14000);
       assert.ok(D.result.winner === B && !D.help.hit && !isCurrent(D.help.g));
+      assert.deepEqual(world.errors.map(String), []);
+    });
+  });
+}
+
+// A god whose big attack holds both up in the air: the friend's way down takes a moment longer. (`at`: how long it has been going on.)
+for (const [id, at] of [['cupid', 4000], ['anubis', 4500], ['persephone', 4400]]) for (const how of ['the opponent is clicked', 'the god is sent off']) {
+  test(`${id} has both up in the air and ${how}: the opponent comes down once`, async () => {
+    await match({ roll: god, pair: [id, 'bit'], surfaces: [] }, async ({ world, D, A, B, H, time, commands }) => {
+      time();
+      await world.until(() => D.ultra?.by === A, 40000);
+      await world.play(at);
+      const feet = me => me.y - me.jump + me.bob, floor = B.anchor?.ledge.geom().y ?? 880, before = feet(B);
+      assert.ok(Math.max(before, feet(H)) < floor - 60, `both are up there: ${before}, ${feet(H)}`);
+      if (how === 'the god is sent off') commands.remove(id);
+      else {
+        const { l, t, r, b } = B.bbox, where = { x: (l + r) / 2, y: (t + b) / 2, pointerId: 1 };
+        assert.ok(world.send({ type: 'down', ...where }));
+        world.send({ type: 'up', ...where });
+      }
+      const leaps = [];
+      let last = feet(B), since = Infinity;
+      await world.until(() => {
+        const now = feet(B);
+        if (Math.abs(now - last) > 40) leaps.push([Math.round(last), Math.round(now)]);
+        last = now;
+        // (The duel is over only when the friend is down, too, and the opponent has been for a while by then.)
+        if (D.result) since = Math.min(since, world.now);
+        return world.now - since > 1500 && now === floor && B.idle;
+      }, 12000);
+      assert.deepEqual(leaps, []);
       assert.deepEqual(world.errors.map(String), []);
     });
   });
