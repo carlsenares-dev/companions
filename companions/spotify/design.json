@@ -194,5 +194,6 @@
         "G": "#84BD00"
       }
     }
-  }
+  },
+  "wardrobe": { "cape": true }
 }

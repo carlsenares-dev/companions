@@ -5,6 +5,7 @@
 //   const under = createUnder(doc, dom, ours, now);   // ours(el): whether it's the companions' own; now(): ms
 //   under.topAt(x, y);          // the page's topmost element there
 //   under.controlAt(x, y);      // true: a control of the page takes the click there; false: none does; undefined: nothing is there
+//   under.corner(places);       // first free [left, top] for the settings button, if any
 //   under.frame(...);           // once a frame: a few questions. Where a control was found: [{ x, y }, ...], for the engine to
 //                               // keep off (runtime/README.md, `busy`)
 //   under.back();               // nobody was asked for a while (a pause): those who rest come first
@@ -53,6 +54,18 @@ export function createUnder(doc, dom, ours, now) {
     } catch { return true; }                                   // (a page that can't be asked: better not there)
   }
 
+  // The settings button needs a whole free corner before it can take clicks. On a page where
+  // even a few questions take too long, leave the button out until the next check.
+  function corner(places) {
+    const end = now() + START;
+    return places.find(([x, y]) => {
+      for (let i = 4; i < 36; i += 14) for (let j = 4; j < 36; j += 14) {
+        if (now() >= end || controlAt(x + i, y + j)) return false;
+      }
+      return true;
+    });
+  }
+
   // `view` changes with every scroll and look at the page (none while it scrolls). `resting`: { l, r, t, b }, the box of each
   // who stays where it is. `surfaces`: where somebody could go. `s`: the companions' scale.
   function frame(t, view, floor, resting, surfaces, s) {
@@ -95,5 +108,5 @@ export function createUnder(doc, dom, ours, now) {
     credit = end - now();
     return points.filter(q => q.busy);
   }
-  return { topAt, controlAt, frame, back: () => { back = true; } };
+  return { topAt, controlAt, corner, frame, back: () => { back = true; } };
 }

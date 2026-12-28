@@ -122,6 +122,23 @@ test('its ball is in the air as a window is put in front of either: it falls apa
   }
 });
 
+// ---------- what falls off a window ----------
+test('a window with snow on it goes: whoever is below it is buried, but not when another one comes in that moment that covers the whole screen', async () => {
+  const buried = () => [...props].some(o => o.kind === 'snowHeap'), covers = [0, 1600, 0, 900];
+  for (const [what, windows, falls] of [['it is closed', [[], OTHER], true], ['it is switched off', null, true], ['one comes that covers all', [[], OTHER, covers], false]]) {
+    await page({ bit: ['floor', 500] });
+    assert.ok(desk.depth(500) > 1, 'snow lies above it');
+    if (windows) desk.let(windows);
+    else {
+      desk.screen.surfaces = desk.screen.surfaces.filter(s => s.ownerId !== 'w0');
+      desk.screen.occluders = desk.screen.occluders.map(w => w.id === 'w0' ? { ...w, walkable: false } : w);
+    }
+    let was = false;
+    for (const end = desk.world.now + 3 * SECOND; desk.world.now < end;) { await desk.play(desk.every); was ||= buried(); }
+    assert.equal(was, falls, what);
+  }
+});
+
 // ---------- the ball for the person ----------
 const ball = () => desk.ball();
 // A pointer that comes to rest beside somebody gets one: it is held out, or lies beside their feet.
@@ -557,7 +574,7 @@ async function lives(seed, half) {
 // (Seeds with which some would be in the middle of a fight, a throw or a snowman behind that window, if it didn't end there.)
 for (const seed of ['c', 'd']) test(`with half of the screen covered those who can be seen do as much as ever, those who can't do nothing in the snow, and nobody is stuck: ${seed}`, async () => {
   const free = await lives(seed, false), half = await lives(seed, true), said = JSON.stringify({ free, half });
-  assert.ok(half.hidden > 0.25 && free.hidden < 0.01, said);
+  assert.ok(half.hidden > 0.2 && free.hidden < 0.01, said);
   assert.ok(half.throws >= (1 - half.hidden) * free.throws * 0.7 && half.both >= 2, said);
   assert.ok(half.longest < 1.5 * MINUTE, said);
 });

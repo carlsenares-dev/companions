@@ -13,7 +13,7 @@ async function until(done, what, most = 25000) {
 const style = document.createElement('style');
 style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
 document.head.append(style);
-const menu = document.querySelector('.companion-settings'), one = selector => menu.querySelector(selector), on = key => one(`[data-focus="${CSS.escape(key)}"]`);
+const menu = document.querySelector('.companions-menu'), one = selector => menu.querySelector(selector), on = key => one(`[data-focus="${CSS.escape(key)}"]`);
 async function click(key) { await until(() => on(key), key); on(key).click(); await pause(60); }
 
 // ---------- what is seen ----------
@@ -34,7 +34,7 @@ function apart(a, b) {
   return 400 * n / a.data.length;
 }
 const same = (a, b) => apart(a, b) < 2;
-const inSight = el => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && el.checkVisibility() && el.closest('button, .portrait, .brand, .ed-paper')?.contains(document.elementFromPoint(x, y)); };
+const inSight = el => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && el.checkVisibility() && el.closest('button, .draft, .ed-paper')?.contains(document.elementFromPoint(x, y)); };
 const pictures = () => [...menu.querySelectorAll('canvas')].filter(inSight).map(look);
 const all = () => { const seen = pictures(); return seen.length > 0 && seen.every(Boolean); };
 
@@ -56,7 +56,7 @@ async function lose() {
 const comesBack = () => { if (real) dispatchEvent(new Event('focus')); else engine.look(true); };
 
 try {
-  window.__companion.runtime.setOptions({ companions: ['bit'] });
+  window.__companion.runtime.setOptions({ companions: [...new Set(['bit', 'gingerbread', ...Object.keys(window.__companion.runtime.inspect.all).slice(0, 32)])] });
   window.__companion.runtime.setCompanion('bit', { activity: 'still' });   // (on its own it tries on other colors now and then: another picture)
   // Bit's page, with two skins of one's own in it: a tile, and the line of one that isn't finished. (All of it at once: WebKit
   // ends the page itself when that process ends a third time soon after.)
@@ -72,31 +72,33 @@ try {
   engine.look(true);
   await pause(500);
   await until(all, 'the pictures of that moment');
-  const page = look(one('.portrait canvas')), its = () => [on(`own:${used.id}`), on(unfinished).closest('.draft')].map(el => look(el.querySelector('canvas')));
+  const its = () => [on(`own:${used.id}`), on(unfinished).closest('.draft')].map(el => look(el.querySelector('canvas')));
   on(unfinished).scrollIntoView({ block: 'center' });
   on('roster:gingerbread').scrollIntoView({ block: 'center' });   // (Qubit, close to Bit in the list, shimmers)
   await until(() => all() && its().every(Boolean), 'the pictures of the menu');
+  // With ?timer the big picture is the menu's own canvas. The live frame has its check in scene.js.
+  const large = () => look(one('.little[data-still] .little-still')), portrait = large();
   const before = pictures(), worn = its(), entry = on('roster:gingerbread').querySelector('canvas');
   await lose();
-  const empty = pictures(), none = its();
+  const empty = pictures(), none = its(), gone = !large();
   check('it ends, and every picture in the menu is empty', `${empty.filter(one => !one).length} of ${empty.length}`, before.length > 10 && empty.length === before.length && !empty.some(Boolean));
   comesBack();
   await until(all, 'the pictures are there again');
   const after = pictures();
+  check('the large picture comes back as it was', apart(large(), portrait), gone && same(large(), portrait));
   check('somebody comes back: the menu has all of them again, the same ones', `${after.filter((one, i) => same(one, before[i])).length} of ${before.length}, at most ${Math.max(...after.map((one, i) => apart(one, before[i]))).toFixed(2)} % of one is different`, after.length === before.length && after.every((one, i) => same(one, before[i])));
   check('its list still has the entries it had', String(entry.isConnected), entry.isConnected && !!look(entry));
   await until(() => its().every(Boolean), 'the pictures of the skins again', 10000).catch(() => {});
   check('it has one’s own skins again, too', `${none.filter(one => !one).length} of 2 empty, then at most ${Math.max(...its().map((one, i) => apart(one, worn[i]))).toFixed(2)} % of one is different`, !none.some(Boolean) && its().every((one, i) => same(one, worn[i])));
-  one('.main').scrollTop = 0;
-  await until(() => same(look(one('.portrait canvas')), page), 'the big picture of the page');
-  const list = one('.list');
+  one('.body').scrollTop = 0;
+  const list = one('.them');
   list.scrollTop = list.scrollHeight;
   await pause(100);
   await until(all, 'the pictures at the end of the list');
   check('so have those that come into view later', `${pictures().length} pictures`, all());
 
   // The drawing somebody works on.
-  await click('makeentry'); await click('made:color'); await click('start:noLegs'); await click('start:empty');
+  await click('makeentry'); await click('make:companion'); await click('made:color'); await click('start:noLegs'); await click('start:empty');
   await until(() => one('.ed-paper canvas'), 'the grid');
   const paper = one('.ed-paper'), square = parseFloat(paper.style.getPropertyValue('--sq')), box = paper.getBoundingClientRect();
   const send = (type, c, r) => paper.dispatchEvent(new PointerEvent(type, { clientX: box.left + (c + .5) * square, clientY: box.top + (r + .5) * square, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true }));

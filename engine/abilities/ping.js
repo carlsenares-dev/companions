@@ -7,6 +7,7 @@
 
 import { clockNow } from '../clock.js';
 import { wait, tick, lerp, rand, chance, easeInOut } from '../core.js';
+import { recipient, glance, standingBy } from './recipient.js';
 import { cast, pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -55,17 +56,15 @@ function badgeLayer(me) {
 // Just above a companion's head, a little to the right, where a badge sits.
 const overHead = o => ({ x: o.x + 3 * o.s, y: (o.bbox ? o.bbox.t : o.y - 14 * o.s) - 4 * o.s });
 
-// Others it can ping: on screen and free (not on the move, carried, asleep, at home or dancing).
-const pingable = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
-
 // Badges fly from its hand to each friend's head one after another, stay a while and are read.
 async function pingFriends(g, friends) {
   const me = g.me, s = me.s, p = me.pose, near = friends[0], dir = Math.sign(near.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L';
   p.eyes = dir > 0 ? 'right' : 'left';
   if (friends.length > 1) { p.armL = p.armR = 'up'; } else p['arm' + arm] = 'reach';
+  const recipients = friends.map(recipient);
   await wait(260, g);
   const hand = me.rig?.hand[arm] || [dir * 8, -6], from = { x: me.x + (hand[0] + 0.5) * s, y: me.y + hand[1] * s };
-  const list = friends.map((o, i) => ({ o, t0: clockNow() + i * 160, landed: false, read: false }));
+  const list = friends.map((o, i) => ({ o, here: recipients[i], t0: clockNow() + i * 160, landed: false, read: false }));
   const layer = badgeLayer(me);
   try {
     for (;;) {
@@ -76,7 +75,7 @@ async function pingFriends(g, friends) {
       for (const b of list) {
         const age = now - b.t0;
         if (age < 0) { busy = true; continue; }
-        if (b.read) continue;
+        if (b.read || !b.here()) continue;
         busy = true;
         const to = overHead(b.o);
         if (age < FLY) {                                         // on its way, in an arc
@@ -87,12 +86,12 @@ async function pingFriends(g, friends) {
         if (!b.landed) {                                         // ping!
           b.landed = true;
           ripple(to.x, to.y, s);
-          if (pingable(me, b.o)) b.o.pose.eyes = 'up';           // it looks up at it
+          if (standingBy(me, b.o)) b.restore = glance(b.o, 'up');           // it looks up at it
         }
         if (age < FLY + HOLD) { layer.items.push({ n: 1, x: to.x, y: to.y + Math.round(Math.sin((age - FLY) / 160)) * 0.5 * s }); continue; }
         b.read = true;                                           // seen: gone in a little burst
         fx.burst(to.x, to.y, s, [RED, LIGHT, WHITE], 8, 6, 0, 300);
-        if (pingable(me, b.o) && b.o.pose.eyes === 'up') b.o.pose.eyes = 'center';
+        b.restore?.();
       }
       if (now - list[0].t0 > 300) p.armL = p.armR = 'side';
       if (!busy) return;
@@ -100,7 +99,7 @@ async function pingFriends(g, friends) {
   } finally {
     props.delete(layer);
     p.armL = p.armR = 'side';
-    for (const b of list) if (b.landed && !b.read && pingable(me, b.o) && b.o.pose.eyes === 'up') b.o.pose.eyes = 'center';   // cut short
+    for (const b of list) b.restore?.();   // cut short
   }
 }
 
@@ -140,7 +139,7 @@ export default {
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
-    const friends = cast.filter(o => pingable(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+    const friends = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
     if (!friends.length) await pingMe(g);
     else await pingFriends(g, friends.length > 1 && chance(0.3) ? friends : friends.slice(0, 1));   // now and then @everyone
     await wait(300, g);

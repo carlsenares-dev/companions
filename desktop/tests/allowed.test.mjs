@@ -1,5 +1,7 @@
 // What the pages may ask the app for (src-tauri/capabilities): hiding everyone and looking for a newer version is the
-// settings window's alone, and no page has the updater itself.
+// settings window's alone, and no page has the updater itself. And what they may load: only what comes with the app, also into a
+// frame, and the pages for a frame (the menu's big picture, the editor's preview) not even that much. In a real browser:
+// big-picture.test.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
@@ -11,6 +13,19 @@ test('what is allowed counts for the settings window, and for the overlays', () 
   const windows = file => { const { windows, webviews, remote } = JSON.parse(read(`capabilities/${file}`)); return { windows, webviews, remote }; };
   assert.deepEqual(windows('settings.json'), { windows: ['settings'], webviews: undefined, remote: undefined });
   assert.deepEqual(windows('overlay.json'), { windows: ['overlay-*'], webviews: undefined, remote: undefined });
+});
+
+test('both pages can answer, and only overlays can report designs, drawings and first-start messages', () => {
+  const overlay = permissions('overlay.json'), settings = permissions('settings.json');
+  for (const command of ['first_frame', 'made_ready', 'first_start', 'page_alive']) {
+    const permission = `allow-${command.replaceAll('_', '-')}`;
+    assert.ok(read('build.rs').includes(`"${command}",`), command);
+    assert.ok(read('src/lib.rs').includes(`overlay::${command},`), command);
+    assert.ok(overlay.includes(permission), command);
+    assert.equal(settings.includes(permission), command === 'page_alive', command);
+  }
+  assert.ok(!overlay.includes('allow-offer-accessibility'));
+  assert.ok(settings.includes('allow-settings-flush') && !overlay.includes('allow-settings-flush'));
 });
 
 test('the settings window alone may hide everyone, and ask whether there is a newer version', () => {
@@ -35,4 +50,28 @@ test("no page has the updater's own permissions: what is downloaded and installe
   const files = fs.readdirSync(new URL('../src-tauri/capabilities/', import.meta.url)).filter(file => file.endsWith('.json'));
   assert.deepEqual(files.sort(), ['overlay.json', 'settings.json']);
   for (const file of files) assert.deepEqual(permissions(file).filter(one => typeof one !== 'string' || !/^allow-[a-z-]+$/.test(one)), [], file);
+});
+
+// ---------- what may load ----------
+const ROOT = new URL('../../', import.meta.url), file = path => fs.readFileSync(new URL(path, ROOT), 'utf8');
+const rulesOf = text => Object.fromEntries(text.split(';').map(rule => rule.trim().split(/\s+/)).map(([what, ...from]) => [what, from]));
+
+test('a page loads what comes with the app and nothing else, and talks to nobody but the app', () => {
+  const { csp } = JSON.parse(read('tauri.conf.json')).app.security, own = ["'self'"];
+  // (Everything without a rule of its own goes by the first one: a frame, a worker, a font.)
+  assert.deepEqual(csp, { 'default-src': "'self'", 'script-src': "'self'", 'style-src': "'self'", 'img-src': "'self' data:", 'connect-src': "'self' ipc: http://ipc.localhost" });
+  assert.deepEqual(rulesOf(`frame-src ${csp['frame-src'] ?? csp['default-src']}`), { 'frame-src': own });
+});
+
+test('the pages for a frame have stricter rules of their own, and are locked before anything else runs in them', () => {
+  const pages = ['maker', 'ui', 'runtime', 'engine', 'companions', 'i18n'].flatMap(folder => fs.readdirSync(new URL(folder, ROOT), { recursive: true }).filter(name => name.endsWith('.html')).map(name => `${folder}/${name.replaceAll('\\', '/')}`));
+  assert.deepEqual(pages.sort(), ['maker/scene.html', 'maker/stage.html'], 'the pages the app has besides its own');
+  for (const page of pages) {
+    const html = file(page), [, rules] = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.deepEqual(rulesOf(rules), { 'default-src': ["'none'"], 'script-src': ["'self'"], 'style-src': ["'self'"], 'connect-src': ["'self'"], 'base-uri': ["'none'"], 'form-action': ["'none'"] }, page);
+    const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map(([tag]) => tag);
+    assert.equal(scripts[0], '<script src="stage-lock.js">', `${page}: the lock comes first`);
+    assert.ok(html.indexOf('http-equiv') < html.indexOf('<script'), `${page}: its rules come before its scripts`);
+    assert.ok(scripts.every(tag => tag.includes(' src="')), `${page}: no script written into it`);
+  }
 });
