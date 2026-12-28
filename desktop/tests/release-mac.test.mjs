@@ -9,9 +9,11 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-import { pickBuild } from '../scripts/release-build.mjs';
+import { IN_PIECES, pickBuild } from '../scripts/release-build.mjs';
 import { SECRETS } from '../scripts/release-check.mjs';
+import { appConfig } from '../scripts/release-files.mjs';
 import { checkApp, credentials, packMac, runTool } from '../scripts/release-mac.mjs';
+import { trialConfig } from '../scripts/release-trial.mjs';
 import { DESKTOP } from '../scripts/version.mjs';
 import { address, inFolder, installer, macArchive, program } from './release-fixtures.mjs';
 
@@ -358,6 +360,18 @@ test('each Mac architecture has the release version, public key and update addre
         assert.throws(take, new RegExp(`${arch} ${reason}`));
       }
     }
+  }));
+
+test('an update address that an Intel Mac may have in pieces is not looked for: the check says so', posix, () =>
+  inFolder((root) => {
+    const target = join(root, 'target'), short = `https://example.com/${'a'.repeat(IN_PIECES - 20)}`;
+    makeApp(join(target, 'universal-apple-darwin/release/bundle/macos'));
+    writeFileSync(join(target, 'universal-apple-darwin/release/companions'), macArchive());
+    buildSlices(target, macArchive());
+    assert.equal(short.length, IN_PIECES);
+    assert.throws(() => pickBuild({ system: 'macos', out: join(root, 'out'), target, ...ABOUT, endpoints: [short] }, thin), /too short to be looked for/);
+    // Those of a release and of a trial are long enough.
+    for (const { endpoints } of [appConfig(), { endpoints: trialConfig('KEY').plugins.updater.endpoints }]) assert.ok(endpoints[0].length > IN_PIECES, endpoints[0]);
   }));
 
 test("the Mac's build leaves the app as a tar, with its rights and links", posix, () =>

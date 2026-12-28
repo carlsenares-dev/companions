@@ -34,6 +34,10 @@ export function built(system, { product, version }, target = TARGET) {
   throw new Error(`no such system: ${system} (windows or macos)`);
 }
 
+/** Up to this long a text can be missing from an Intel Mac's program though the app has it: the compiler puts it into the code, eight
+ * letters at a time (seen with 60 and rustc 1.99; 82 stayed whole). */
+export const IN_PIECES = 64;
+
 // The version string used by Tauri's package_info (lib.rs), including the terminator so
 // that a prerelease or a longer patch number cannot pass as this version.
 function checkProgram(program, bytes, { pubkey, endpoints, version }) {
@@ -41,6 +45,7 @@ function checkProgram(program, bytes, { pubkey, endpoints, version }) {
   if (!pubkey || !bytes.includes(pubkey)) {
     throw new Error(`${program} doesn't have the updater's public key of this configuration in it: it would refuse this release's updates`);
   }
+  if (endpoints[0]?.length <= IN_PIECES) throw new Error(`the update address ${endpoints[0]} is too short to be looked for in the program: make it longer than ${IN_PIECES} letters`);
   if (endpoints.length !== 1 || !bytes.includes(endpoints[0])) throw new Error(`${program} lacks the configured update address`);
 }
 

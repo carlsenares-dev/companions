@@ -15,7 +15,7 @@ export const OTHER_SHA = 'd1'.repeat(20);
 export const VERSION = '0.2.0';
 
 // The fake 7-Zip reads a named member, and the fake version reader reads ProductVersion.
-export const address = 'https://example.com/latest.json';
+export const address = 'https://example.com/made-up/companions/releases/latest/download/latest.json';
 export const program = (version = VERSION, key = 'THE KEY', url = address) =>
   `code\0Companions/version/${version}\0${key}\0${url}\0__TAURI_BUNDLE_TYPE_VAR_UNK`;
 export const installer = (version = VERSION, exe = program(version)) =>
