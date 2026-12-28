@@ -565,7 +565,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (by === 'discard' || work.has(id)) return 'changed';
       w = null;
     }
-    let file = there(id), gone = null, isChanged = false;
+    let file = there(id), gone = null, isChanged = false, isElsewhere = false;
     // (Another program can have put a draft of something else here. That one stays: it isn't about what is being deleted.)
     if (file && !w) made.learn?.(id, file.source);
     if (by === 'remove' && ownerOf(id) !== owner) return no('others');
@@ -593,11 +593,13 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
         // (Another program wrote over the file this page's drawing was in, so the host has it no more: it isn't kept.)
         if (by === 'remove' && error?.code === 'changed' && w?.base?.text && there(id) && mark(there(id).source) !== mark(w.state.source)) w.unsent = true;
         if (there(id)) return no(error?.noRoom ? 'no-room' : error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
+        // (Somebody else took it away. The last deletion there can be that of another drawing by now, so the Undo of this one writes what is here.)
+        if (error?.code) its.unsent = isElsewhere = true;
       }
     }
     // (From here to the answer nothing can fail: what this page holds is either in `work` or in that answer.)
-    const on = file ? gone?.rev ?? files.get(id)?.rev ?? file.rev : undefined;
-    if (file) its.base = { rev: on, text: file.text };
+    const rev = file ? gone?.rev ?? files.get(id)?.rev ?? file.rev : undefined, on = isElsewhere ? undefined : rev;
+    if (file) its.base = { rev, text: file.text };
     if (asked && its.state !== state) return no('changed');
     if (w) work.delete(id);
     for (const resolve of its.waiting.splice(0)) resolve({ id, became: 'discarded' });

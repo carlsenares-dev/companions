@@ -865,9 +865,7 @@ function fateOf(D, me, foe, S, quick) {
 // quick; the one that decides the duel is its biggest, and it gathers itself for it. An attack that went past the other leaves it open.
 async function attackIt(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), o = fighterOf(D, foe), pays = f.counter; f.counter = null;
-  const S = standIn(D, me, foe), quick = !!pays || !!o.attack, asked = D.asks?.(me);
-  // (Whoever shows one certain attack asks for it on the duel: { move, fate }. No fight has that by itself.)
-  if (asked) { S.fate = asked.fate; return strike(D, g, pickMove(D, me, foe, asked.move), S); }
+  const S = standIn(D, me, foe), quick = !!pays || !!o.attack;
   S.fate = fateOf(D, me, foe, S, quick);
   const deciding = S.fate === 'hit' && !o.calm && foe !== D.favor?.winner, m = pickMove(D, me, foe, null, quick ? 'quick' : deciding && o.hp <= Math.max(...(movesOn(me, f) ?? [{ own: true }]).map(powerOf)) ? 'big' : null);
   if (m.odds) S.fate = chance(m.odds) ? 'hit' : 'out';
@@ -881,7 +879,7 @@ async function pushOff(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), S = standIn(D, me, foe), away = Math.sign(me.x - foe.x) || 1;
   S.fate = fateOf(D, me, foe, S, true);
   f.runAt = clockNow() + 1400;
-  await strike(D, g, { id: push.id, blow: push }, S);
+  await strike(D, g, pickMove(D, me, foe, push.id, 'push'), S);
   if (roomToward(me, away, D) > 18 * env.S) await backflip(D, g, away * Math.min(roomToward(me, away, D), 26 * env.S));
   f.next = clockNow() + rand(0, 250);
 }
@@ -906,6 +904,7 @@ async function strike(D, g, m, S, how = null) {
     await strike(D, g, { ...m, blow: next }, T, 'again');
     return true;
   };
+  if (m.slow && chance(m.slow)) S.fate = 'out';                          // (one that somebody drew, and it takes long: that is easier to get away from)
   // (Nowhere to go: it lands. What strikes once more goes past it even so, or on a narrow window each of them would land.)
   if (S.fate === 'out' && !(S.way ??= wayOut(D, foe, S) ?? (how === 'again' ? 'back' : null))) S.fate = 'hit';
   S.baits = !!blow?.baits && S.fate === 'hit' && !o.flies;
@@ -1023,15 +1022,15 @@ async function gather(g, foe, ms) {
 // running, and from afar only one that reaches that far ("reach"; all of a ranged attack's do). One with a single attack of its own
 // keeps that for a special moment: not at once, twice a duel at the most and never twice running, and rather when it decides the duel.
 // id: the one that was asked for (attackOnce): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes soonest,
-// 'big' for the strongest.
+// 'big' for the strongest, 'push' to push it off. drawn: one that somebody drew for a fight (fightMove in plays.js), for whoever has some.
 export const plains = (me, far) => blowsOf(me, weightOf(me), far).map(({ blow, w }) => ({ id: blow.id, blow, duel: w }));
 const ALL_BLOWS = [...BLOWS, ...SHOTS, push].map(blow => ({ id: blow.id, blow }));
 const powerOf = m => m.power ?? (m.blow ? PLAIN : m.own ? OWN : 1);
 function pickMove(D, me, foe, id = null, how = null) {
   const f = fighterOf(D, me), moves = movesOn(me, f), far = rangeOf(me) === 'far', own = moves ?? [{ id: 'own', own: true, move: { attack: attackOf(me) } }];
-  const asked = id && [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id);
+  const gap = gapBetween(me, foe) / env.S, drawn = playsFor(me.design)?.fightMove(D, me, foe, gap, far, id, how), asked = id && (drawn ?? [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id));
   if (asked) return asked;
-  const gap = gapBetween(me, foe) / env.S, soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
+  const soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
   let ok = own.filter(m => (f.kit ? f.kit.fits(m, foe, gap) : far || gap <= Math.max(DASH + 6, m.reach ?? 0)));
   if (how === 'quick') ok = ok.filter(m => soon(m) <= Math.max(900, Math.min(...ok.map(soon)) * 1.4));
   if (how === 'big' && moves) { const most = Math.max(...ok.map(m => m.power ?? 1)); ok = ok.filter(m => (m.power ?? 1) === most); }
@@ -1043,7 +1042,8 @@ function pickMove(D, me, foe, id = null, how = null) {
   // when it's about to lose, or nobody would ever see it.
   const share = !sum(ok) ? 0 : id || !plain.length ? 1 : moves ? (moves.length > 3 && !f.kit ? (far ? 1 : 0.88) : how === 'big' ? 0.85 : 0.66)
     : used >= 2 ? 0 : !used && (f.moves.length >= (how === 'quick' ? 3 : 2) || (f.hp <= OWN && how !== 'quick')) ? 1 : how === 'big' ? 0.8 : !f.moves.length || how === 'quick' ? 0.12 : used ? 0.35 : 0.5;
-  const m = chance(share) ? weighted(ok, weigh) : weighted(plain, weigh);
+  // (Beside several moves of its own a drawn one has its turn first. A single one, and what is to decide it, keep their place, and it comes in that of a plain blow.)
+  const m = drawn && moves && how !== 'big' ? drawn : chance(share) ? weighted(ok, weigh) : drawn ?? weighted(plain, weigh);
   return m ?? plain[0] ?? ok[0] ?? (f.kit ? all : own)[0];
 }
 
@@ -1698,14 +1698,14 @@ async function dizzy(g) {
 export async function attackOnce(gA, gB, { move = null, area = null, ledges = null, began = null, fate = 'hit', way = null, after = 0 } = {}) {
   const D = Object.assign(newDuel(gA, gB, { hits: [9, 9], area, ledges }), { began }), [A, B] = D.fighters, f = fighterOf(D, B);
   f.calm = true;
-  const away = () => f.heldBy || f.back || !B.anchor || B.alpha < 0.5;
+  const m = pickMove(D, A, B, move ?? 'any'), away = () => f.heldBy || f.back || !B.anchor || B.alpha < 0.5;
   const blow = async () => {
-    await perform(D, A, 'attacks', g => strike(D, g, pickMove(D, A, B, move ?? 'any'), Object.assign(standIn(D, A, B), { fate, way })), true);
+    await perform(D, A, 'attacks', g => strike(D, g, m, Object.assign(standIn(D, A, B), { fate, way })), true);
     while (fighting(D) && away()) await tick(gA);
     if (after) await wait(after, gA);
   };
   // (A plain blow never brings one over the other: they're kept apart as in a duel. Another attack may take hold of B.)
-  if (ALL_BLOWS.some(m => m.id === move) || movesOf(A)?.some(m => m.id === move && m.blow)) duelBegins(D);
+  if (m.blow && m.id === move) duelBegins(D);
   // (Over, also cut short, and nobody has won: whoever watched goes on with its own life.)
   try { await both(blow().finally(() => { D.stop = true; }), fighter(D, B)); } finally { D.result = { off: true }; duelEnds(D); }
   return D.hits;
