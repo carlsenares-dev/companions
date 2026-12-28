@@ -14,12 +14,13 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spanOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
+import { findWay, getAway } from '../../engine/getaway.js';
 import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
@@ -1722,6 +1723,9 @@ function drawWorld(ctx, world) {
   ctx.fillStyle = GROUND; ctx.fillRect(0, floorY(), world.w, 2);
 }
 
+// Where the pictures of a strip begin (ms): at its start, or where its run says so (world.begins()).
+let begins = 0;
+
 // Runs one recording from the start. onFrame(elapsed, draw) is called on every frame; draw(ctx)
 // paints the moment. A row can bring others along (row.with: [{ design, start }], put down at
 // their own starts): strip.run gets their run tokens too, run(g, world, others). Every frame is drawn (into a scratch canvas when nobody keeps it), because
@@ -1744,7 +1748,9 @@ async function play(strip, row, onFrame) {
   const others = (row.with || []).map(o => { const c = makeCompanion(o.design, world.S); putDown(c, o.start); return c; });
   const everyone = [...others, me];
   cast.splice(0, cast.length, ...everyone);           // they're the ones on screen (so they see each other)
-  const g = startRun(me);
+  const g = startRun(me), t0 = clock.now();
+  begins = 0;
+  world.begins = () => { begins = clock.now() - t0; };
   let done = false, failed = null;
   (async () => {
     try { await strip.run(g, world, others.map(startRun)); } catch (e) { if (!(e instanceof Cancelled)) failed = e; }
@@ -1758,7 +1764,6 @@ async function play(strip, row, onFrame) {
     drawStageFront(clock.now()); fx.draw(clock.now());
     letUp?.();
   };
-  const t0 = clock.now();
   let doneAt = null;
   for (;;) {
     const elapsed = clock.now() - t0;
@@ -1783,8 +1788,8 @@ async function play(strip, row, onFrame) {
 // length; the others across the whole action. The world sits on the bottom of each cell, so
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
-  const total = strip.ms ?? await play(strip, row, () => false);
-  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
+  const total = strip.ms ?? await play(strip, row, () => false), from = begins;
+  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : from + (i * (total - from)) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -2077,51 +2082,72 @@ const STRIPS = [
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.ares, label: 'Ares\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(wrath, 'wrath', 'Wrath of Ares', 'ares', 50, 210, 110,
+    'Another god sees the spear come and leaps out from under it at the last moment, each in its own way. The spear comes down on the bare ground, and the war god is gone sooner than he came.',
+    [['zeus', 135, 'vs Zeus'], ['hermes', 120, 'vs Hermes']]),
   { ...DUEL, id: 'heartquake', title: 'Crushing kiss', S: 2, w: 224, h: 124, frames: 24, whole: true, start: ['floor', 52], cast: ['aphrodite', 'terminal', 'clawd', 'duck'],
     about: 'Aphrodite checks her reflection and blows a kiss. It floats. It lands. Thump thump. Thump THUMP. She files a nail. Her admirers peel themselves off the floor, each quite sure the kiss was meant for them.',
     rows: ds => [{ design: ds.aphrodite, label: 'Aphrodite\nvs one', with: [{ design: ds.terminal, start: ['floor', 119] }] },
       { design: ds.aphrodite, label: 'Aphrodite\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 166] }, { design: ds.clawd, start: ['floor', 98] }, { design: ds.duck, start: ['floor', 132] }] }],
     run: (g, w, others) => heartquake.ultra(g, others.map(o => o.me), () => true) },
+  missedStrip(heartquake, 'heartquake', 'Crushing kiss', 'aphrodite', 52, 224, 124,
+    'The other god is gone before the kiss is there. It grows up in the air, comes down on nobody and breaks, and one petal of it finds its way back into her hand.',
+    [['ares', 130, 'vs Ares'], ['hades', 200, 'vs Hades']]),
   { ...DUEL, id: 'sunwheel', title: 'Sun wheel', S: 2, w: 240, h: 136, whole: true, frames: 24, start: ['floor', 80], cast: ['apollo', 'terminal', 'clawd', 'duck'],
     about: 'Apollo whistles. Four horses of fire gallop across the sky, pulling the sun. He catches the reins and swings aboard. One turn, the horses split and the sun rolls right over his opponent, or sometimes everyone. Evening falls. Apollo plays two notes.',
     rows: ds => [{ design: ds.apollo, label: 'Apollo\nvs one', with: [{ design: ds.terminal, start: ['floor', 164] }] },
       { design: ds.apollo, label: 'Apollo\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 202] }, { design: ds.clawd, start: ['floor', 24] }, { design: ds.duck, start: ['floor', 128] }] }],
     run: (g, w, others) => sunwheel.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(sunwheel, 'sunwheel', 'Sun wheel', 'apollo', 80, 240, 136,
+    'The other god leaps right over the sun and Apollo on top of it, and it rolls on over the bare ground and out.',
+    [['artemis', 164, 'vs Artemis'], ['aphrodite', 60, 'vs Aphrodite']]),
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
     about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
     rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
       { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
     run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(ultracode, 'ultracode', 'Clawd: ultracode', 'clawd', 80, 240, 136,
+    'All the little ones jump out at once, and there is nobody there: they bump into each other in the air and come down on a heap.',
+    [['ares', 170, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
   // The giant of the player skins (abilities/playergiantfight.js), their last resort: on an opponent, on everyone, and two of them.
   { ...DUEL, id: 'giant-fight', title: 'Player skins: the giant that fights', S: 2, w: 240, h: 146, frames: 30, whole: true, start: ['floor', 84], cast: ['clawd', 'terminal', 'duck'],
     about: 'A leap back, a hand in its pockets, and cushions fly together under its feet into a giant of cushions that looks just like it. From then on it stands on the giant\'s head and steers: whatever the small one does up there, the mountain of cushions does in the same moment. Two steps that shake the ground, a sweep that its opponent ducks under, a hand that scoops it up, and one great arc down to the ground. Then the giant sits down, holds its hand up to its head, and its builder rides down on it.',
     rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)\nvs one', with: [{ design: ds.clawd, start: ['floor', 150] }] },
       { design: testDesign('gardener'), label: 'Gardener\nvs everyone', with: [{ design: ds.clawd, start: ['floor', 146] }, { design: ds.terminal, start: ['floor', 20] }, { design: ds.duck, start: ['floor', 222] }] }],
-    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others)) },
   { ...DUEL, id: 'giant-fight-two', title: 'Player skins: two giants', S: 2, w: 310, h: 146, frames: 30, wrap: 5, whole: true, start: ['floor', 128],
     about: 'Two player skins, and both let their giant loose. One hits first, so hard that an arm of the other flies off. That one leans back out of the way of the next blow, takes a foot away with the arm it has left, and brings it up from below. The beaten one comes down in a heap of its own cushions, and the giant that still stands holds its hand out to it.',
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 182] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 182] }] }],
-    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
   { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
     about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
     rows: ds => [{ design: ds.poseidon, label: 'Poseidon\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.poseidon, label: 'Poseidon\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(whitehorses, 'whitehorses', 'White horses', 'poseidon', 60, 216, 114,
+    'The other god leaps ahead of the wave, or over it where there is no room. The hooves come down on the bare ground, and the whole wave falls after them.',
+    [['apollo', 114, 'vs Apollo'], ['zeus', 192, 'vs Zeus,\nat the edge']]),
   // Zeus's last resort (abilities/skybreak.js): on his opponent, and on everyone.
   { ...DUEL, id: 'skybreak', title: 'Skybreaker', S: 2, w: 170, h: 90, whole: true, start: ['floor', 70], cast: ['zeus', 'terminal', 'clawd', 'duck'],
     about: 'When Zeus is losing a fight he breaks the sky: he hurls his thunderbolt up, it sticks there, and cracks run out from it to above his opponent, or now and then above everyone on screen. He turns away and strokes his beard, and behind him the sky breaks open from top to bottom in the shape of a thunderbolt, with Olympus behind it. Then it closes, and his thunderbolt drops back into his hand.',
     rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(skybreak, 'skybreak', 'Skybreaker', 'zeus', 50, 200, 106,
+    'Zeus closes his eyes and strokes his beard a moment too long. The sky comes down where nobody is any more. He opens one eye.',
+    [['poseidon', 120, 'vs Poseidon'], ['clawd', 84, 'vs Clawd,\nclose by']]),
   // Artemis's last resort (abilities/moonbow.js): on her opponent, and on everyone.
   { ...DUEL, id: 'moonbow', title: 'Moon bow', S: 2, w: 200, h: 112, frames: 24, whole: true, start: ['floor', 70], cast: ['artemis', 'terminal', 'clawd', 'duck'],
-    about: 'When Artemis is losing a fight she calls the moon with one finger. It comes down out of the sky, a crescent as high as the screen, she leaps up into it, and it turns onto its side and is her bow. She lays on an arrow of moonlight, draws, and the moon bends with it. For one breath nothing moves. Then she lets go, and before the arrow runs a whole hunt, stags and hounds of silver light on a path of stars. They part around her opponent, and between them the arrow is there (now and then it goes through everyone on screen). It stands in the ground, trembling, and small white flowers grow out of it. One fawn is late.',
+    about: 'When Artemis is losing a fight she calls the moon with one finger. It comes down out of the sky, a crescent as high as the screen, she leaps up into it, and it turns onto its side and is her bow. She lays on an arrow of moonlight, draws, and the moon bends with it. For one breath nothing moves. Then she lets go, and at once the arrow is through her opponent (now and then through everyone on screen) and stands in the ground behind it, trembling. Out of its trail leaps a whole hunt, stags and hounds of silver light, and runs after it on a path of stars, over her opponent and past it, and away. Small white flowers grow out of the arrow. One fawn is late.',
     rows: ds => [{ design: ds.artemis, label: 'Artemis\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.artemis, label: 'Artemis\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => moonbow.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(moonbow, 'moonbow', 'Moon bow', 'artemis', 70, 220, 124,
+    'In the breath before she lets go the other god dives away, low under the arrow. It stands in the bare ground and trembles, and the hunt rushes on, after nobody.',
+    [['clawd', 140, 'vs Clawd'], ['apollo', 200, 'vs Apollo,\nat the edge']]),
   ...['bit', 'ares'].map(winner => ({
     ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
     S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
@@ -3827,14 +3853,38 @@ async function duelIn(g, foe, fan, world) {
   const fight = fights.duel(g, foe, { hits: [3, 3], area: pictureOf(world), ledges: () => [FLOOR] });
   await Promise.all([fight, fan && fights.watch(fan, fights.duelOn())]);
 }
-// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel. lands: once it's on something
-// again (one that is struck up in the air).
-const knockedOut = (tokens, lands = false) => target => {
+// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel.
+const knockedOut = tokens => target => {
   const g = tokens.find(t => t.me === target);
   if (!g) return false;
-  (async () => { while (lands && !target.anchor) await tick(g); await fights.goDown(g); })().catch(() => {});
+  fights.goDown(g).catch(() => {});
   return true;
 };
+// The big attack of one god on another, who gets away (getaway.js). The pictures begin right before that.
+async function missedBy(move, g, foe, world) {
+  const { me } = foe, S = env.S, here = () => ({ x: me.x, y: me.y });
+  const span = () => { const room = Math.max(...spanOf(me).map(Math.abs)) * me.s + 2 * S; return { lo: room, hi: world.w - room, g: FLOOR.geom() }; };
+  const face = (c, o) => { const dir = Math.sign(o.x - c.x) || 1; if (c.design.body.side?.art) setShape(c, 'side', 'side', dir); c.pose.eyes = dir > 0 ? 'right' : 'left'; };
+  const ways = move.clear(g.me, me), home = { x: g.me.x, y: g.me.y }, way = () => findWay(me, g.me, here(), ways, { span, crowded: () => false, home, ledges: [FLOOR] });
+  let gone = null;
+  if (!way()) throw new Error(`${me.design.name} has no way out`);
+  Object.assign(me.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
+  await move.ultra(g, [me], () => { throw new Error('It struck one that has got away'); }, (target, ms) => {
+    const place = here();
+    world.begins();
+    gone = getAway(foe, g.me, place, way(), ms, { face, drop: run => fallDown(run, { dropped: true }) });
+    gone.catch(() => {});
+    return place;
+  });
+  if (!gone) throw new Error('It never asked');
+  await gone;
+}
+// Its strip: `at` is where the one with the attack stands, and rows are [who gets away, where from, what the row is called].
+function missedStrip(move, id, title, who, at, w, h, about, rows) {
+  return { ...DUEL, id: `${id}-missed`, title: `${title}: missed`, S: 2, w, h, frames: 18, whole: true, start: ['floor', at], cast: [who, ...new Set(rows.map(([foe]) => foe))], about,
+    rows: ds => rows.map(([foe, from, label]) => ({ design: ds[who], label: `${ds[who].name}\n${label}`, with: [{ design: ds[foe], start: ['floor', from] }] })),
+    run: (g, world, [foe]) => missedBy(move, g, foe, world) };
+}
 // One row per attack (the first companion with it), the target close by or, for one that
 // attacks from afar, further off.
 function attackRows(ds) {
