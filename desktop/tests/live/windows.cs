@@ -142,6 +142,9 @@ public static class LiveWindows {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool EndMenu();
+    [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int Size; public IntPtr Window; public uint Message, Edge; public RECT At; public IntPtr More; }
+    [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint what, ref APPBARDATA data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string name, string title);
     [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int Size, Flags; public IntPtr Shape; public int X, Y; }
     [DllImport("user32.dll", SetLastError = true)] static extern bool GetCursorInfo(ref CURSORINFO info);
     [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr module, IntPtr which);
@@ -514,6 +517,8 @@ public static class LiveWindows {
             // As the mouse itself does it: Windows decides which window gets it.
             case "point":
                 Cursor.Position = new Point(Int(c, "x"), Int(c, "y"));
+                // (Putting it there is no movement of the mouse yet, and a hidden taskbar may wait for one.)
+                if (c.ContainsKey("moves")) mouse_event(0x0001u, 0, 1, 0, UIntPtr.Zero);
                 return new Dictionary<string, object>();
             case "button":
                 mouse_event((bool)c["down"] ? 0x0002u : 0x0004u, 0, 0, 0, UIntPtr.Zero);
@@ -644,6 +649,19 @@ public static class LiveWindows {
             case "scale": {
                 const uint SPI_SETLOGICALDPIOVERRIDE = 0x009F;
                 return SystemParametersInfo(SPI_SETLOGICALDPIOVERRIDE, unchecked((uint)Int(c, "steps")), IntPtr.Zero, 1) ? new Dictionary<string, object>() : Why("Windows refused it (error " + Marshal.GetLastWin32Error() + ")");
+            }
+            // Whether the taskbar hides itself, as the switch in Windows' settings has it: for all of the computer, too.
+            case "hideTaskbar": {
+                const uint ABM_GETSTATE = 0x4, ABM_SETSTATE = 0xA, ABS_AUTOHIDE = 0x1;
+                bool on = (bool)c["on"];
+                var bar = new APPBARDATA { Size = Marshal.SizeOf(typeof(APPBARDATA)), Window = FindWindow("Shell_TrayWnd", null), More = new IntPtr(on ? ABS_AUTOHIDE : 0) };
+                SHAppBarMessage(ABM_SETSTATE, ref bar);
+                bool hides = (SHAppBarMessage(ABM_GETSTATE, ref bar).ToUInt32() & ABS_AUTOHIDE) != 0;
+                return hides == on ? new Dictionary<string, object>() : Why("Windows did not take the setting for its taskbar");
+            }
+            case "taskbar": {   // where its upper edge really is
+                RECT its;
+                return GetWindowRect(FindWindow("Shell_TrayWnd", null), out its) ? new Dictionary<string, object> { { "top", its.Top } } : Why("there is no taskbar");
             }
             case "over":
                 if (f == null) break;

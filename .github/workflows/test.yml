@@ -41,6 +41,7 @@ jobs:
       web: ${{ steps.changes.outputs.web }}
       gallery: ${{ steps.changes.outputs.gallery }}
       desktop: ${{ steps.changes.outputs.desktop }}
+      by-hand: ${{ steps.changes.outputs.by-hand }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,9 +169,6 @@ jobs:
       - name: Check the runtime's contract with its hosts
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 20000 contract
-      - name: The same with the settings menu there was before
-        if: ${{ !cancelled() }}
-        run: node tools/livecheck.mjs 20000 contract old
       - name: Check the preview, left alone
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 60000 natural
@@ -285,7 +283,7 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     strategy: *systems
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 75        # (every text of the menu in ten languages, at four sizes, takes a quarter of an hour alone)
     steps:
       - *checkout
       - *node
@@ -294,12 +292,26 @@ jobs:
       - name: The settings menu, in the app's own engine
         if: ${{ !cancelled() }}
         run: node tools/check-menu.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
-      - name: The settings menu there was before, in the app's own engine
-        if: ${{ !cancelled() }}
-        run: node tools/check-menu.mjs --menu old --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
       - name: Companions somebody made, in Chrome and (macOS) WebKit
         if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
+
+  # The app's tests in Node play on Linux for every change (`checks`). On the systems the app is for they take half an
+  # hour, so there they play when everything is asked for by hand. A release needs that (desktop/scripts/release-check.mjs).
+  app-tests:
+    name: The app's tests in Node (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.by-hand == 'true'
+    strategy: *systems
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+        working-directory: web
+      - run: node desktop/scripts/stage.mjs
+      - run: node --test desktop/tests/*.test.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)
@@ -362,7 +374,7 @@ jobs:
   # Always, also when others failed or were left out: a job that was skipped would count as passed.
   all:
     name: All tests
-    needs: [changes, checks, idle, web, gallery, desktop-tests, menu, app]
+    needs: [changes, checks, idle, web, gallery, desktop-tests, menu, app, app-tests]
     if: always() && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

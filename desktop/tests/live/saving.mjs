@@ -5,7 +5,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { NotTested } from './driving.mjs';
 
-const SAVE = { do: 'press', on: 'made:save' };
+// (The button is on its companion's card, one of the kinds in the list on its page.)
+const CARD = { do: 'press', on: 'kind:made' }, SAVE = { do: 'press', on: 'made:save' };
 const LOOKS_EVERY = 200;
 
 // clock: { now(), sleep(ms) }; running(): the app that runs now (app.mjs); until: driving.mjs; windows: windows.mjs;
@@ -16,7 +17,7 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
 
   // What came of it: the app's line about it from that place in the log on, or null as long as there is none.
   const outcome = from => running().log.find(e => e.kind === 'save_as' && 'done' in e, from)?.entry ?? null;
-  const inWords = ({ done, code, error }) => (done ? `the app says "${done}"` : `the app says ${code} (${error})`);
+  const inWords = ({ done, code }) => (done ? `the app says "${done}"` : `the app says ${code}`);
   async function does(what, doing) {
     trace(what);
     const why = await doing();
@@ -53,12 +54,11 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
   }
 
   // The person's hand presses "Save as a file" in the settings window, so many `times` one right after the other, and the
-  // system's window comes. Returns the name the app has `proposed`, the folder the window says it is `at`, and the place in
-  // the log `from` which on something comes of it.
+  // system's window comes. Returns its folder and the place in the log from which on something comes of it.
   async function asksWhere(times = 1) {
-    const app = running(), from = app.log.read(), presses = () => app.log.since(from).filter(e => e.kind === 'settings_did' && e.does === 'press');
-    const asked = () => app.log.find(e => e.kind === 'save_as' && 'proposed' in e, from), what = '"Save as a file"';
-    app.command(...Array(times).fill(SAVE));
+    const app = running(), from = app.log.read(), presses = () => app.log.since(from).filter(e => e.kind === 'settings_did' && e.does === 'press' && e.on !== CARD.on);
+    const asked = () => app.log.find(e => e.kind === 'save_as' && 'asks' in e, from), what = '"Save as a file"';
+    app.command(CARD, ...Array(times).fill(SAVE));
     await until(what, () => (presses().length < times ? 'the page of the settings window did not answer' : null), 10000);
     const refused = presses().find(e => !e.done);
     if (refused) throw new Error(`${what}: ${refused.why}`);
@@ -69,11 +69,10 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
       came = true;
       // (It writes the proposed name into its field itself at first. What is typed before that would be lost, and "Save" would
       // go to a place nobody meant.)
-      const { proposed } = asked().entry;
-      await sees('the name for the file', ([one]) => (one?.name && proposed.startsWith(one.name) ? null : 'is not there'), 3000).catch(e => { if (e instanceof NotTested) throw e; });
+      await sees('the name for the file', ([one]) => (one?.name ? null : 'is not there'), 3000).catch(e => { if (e instanceof NotTested) throw e; });
       await sleep(500);
       const [one] = (await looks(app)).open;
-      return { proposed, at: one?.at ?? '', from: asked().at + 1 };
+      return { at: one?.at ?? '', from: asked().at + 1 };
     } catch (e) {
       if (!came) unable = e.message;
       throw e;

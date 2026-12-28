@@ -11,7 +11,7 @@
 // (the panda's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, chance, clamp, rand, easeOut, easeInOut, isCurrent } from '../core.js';
+import { env, wait, animate, chance, clamp, rand, easeOut, easeInOut, isCurrent, still } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -123,11 +123,11 @@ export async function fallInARow([g, ...others]) {
     await travelTo({ ledge: base, dx: seats[i], rest: 'stand' }, gg);
     gg.me.pose.eyes = dir > 0 ? 'left' : 'right';
   }));
-  const row = others.filter(gg => isCurrent(gg) && sameSurface(me, gg.me));
+  still(g);
   // A wink at you, a sway, and it goes.
   me.pose.eyes = 'center'; await wait(200, g);
   me.pose.blink = true; await wait(170, g); me.pose.blink = false; await wait(260, g);
-  const falls = [g, ...row];
+  const falls = [g, ...others.filter(gg => isCurrent(gg) && sameSurface(me, gg.me))];
   await Promise.allSettled(falls.map(async (gg, i) => {
     const o = gg.me;
     try {
@@ -135,8 +135,11 @@ export async function fallInARow([g, ...others]) {
       await topple(gg, dir);
       await wait(900 + (falls.length - i) * 180, gg);
       await upAgain(gg, dir);
-    } finally { Object.assign(o, { rot: 0, rotAround: 'feet', jump: 0 }); o.pose.eyes = 'center'; }
+    } finally {
+      if (isCurrent(gg)) { Object.assign(o, { rot: 0, rotAround: 'feet', jump: 0 }); o.pose.eyes = 'center'; }
+    }
   }));
+  still(g);
   const mid = falls.reduce((sum, gg) => sum + gg.me.x, 0) / falls.length;
   fx.heart(mid, me.y - 16 * s, s);
   for (const gg of falls) if (isCurrent(gg)) pulse(gg.me, 'stretch');

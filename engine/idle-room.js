@@ -7,11 +7,15 @@ import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
 import { hatHeight } from './outfits.js';
 import { isPlayName, playsFor } from './plays-here.js';
+import { ability } from './abilities.js';
 
 export function idleFitsRoom(me, id) {
   // One of its own animations (plays.js) that rests in the skin it wears isn't there to pick, wherever it is.
   const plays = playsFor(me.design), play = isPlayName(id) ? plays?.playOf(me, id) : null;
   if (isPlayName(id) && !play) return false;
+  // One that needs more than room above it and beside it on its surface (a balcony out over the end of it) says itself whether that is here.
+  const own = ability(id)?.room;
+  if (own) return own(me);
   const q = me.anchor && baseOf(me.anchor)?.geom(), hidden = unseen(me);
   if (!q || (q.room == null && !hidden)) return true;
   // (Companions made from a plan share its entry: their bodies all have its measures.)

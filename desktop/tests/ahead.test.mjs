@@ -27,6 +27,14 @@ test('a window that moves is as much further on as it goes in that time, with it
   assert.equal(again, SETTLES);
 });
 
+test('a moving window that loses its places still covers the whole distance', () => {
+  const before = win(100, 100, 400, 300), next = { ...win(120, 100, 420, 300), walkable: false };
+  const { world: w } = told([1000, world([before])], [1020, world([next], [])]);
+  assert.deepEqual(w.surfaces, []);
+  assert.equal(w.occluders[0].walkable, false);
+  assert.deepEqual(box(w.occluders[0].ahead), [120, 100, 420 + LAG, 300]);
+});
+
 test('the window that is dragged says where it really is and when it was seen there, not where we put it, and no other one does', () => {
   const ahead = createAhead(() => 4), other = win(900, 300, 1200, 600, 'win:2'), looks = w => w.occluders.map(o => o.look);
   const look = (at, x, y) => ({ id: 'win:1', at, x, y, w: 300, h: 200 }), dragged = (l, t, at) => ({ ...world([win(l, t, l + 300, t + 200), other]), look: look(at, l, t) });

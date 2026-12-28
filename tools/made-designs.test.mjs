@@ -35,6 +35,26 @@ test('one carried in from another screen stays when what was asked for before ha
   assert.deepEqual(ids().sort(), ['bit', 'clawd', 'clippy', 'duck']);
 });
 
+for (const how of ['remove', 'leave']) {
+  test(`a late list cannot bring back one handed to another screen by ${how}`, async () => {
+    live = await onDemand(['clawd'], ['clawd', 'duck'], ['clawd'], ['duck']);
+    const { commands } = live.runtime;
+    assert.ok(await live.until(() => live.all.clawd.idle));
+    live.runtime.setOptions({ companions: ['clawd', 'duck'] });
+    if (how === 'remove') commands.remove('clawd');
+    else {
+      const left = commands.leave('clawd', 'bottom');
+      assert.ok(await live.until(() => !ids().includes('clawd')));
+      assert.ok(await left);
+    }
+    assert.deepEqual(ids(), []);
+    live.arrive('duck');
+    assert.ok(await live.until(() => ids().includes('duck')));
+    assert.deepEqual(ids(), ['duck']);
+    assert.deepEqual(savedList(), ['duck']);
+  });
+}
+
 test('an unknown companion keeps its place in the saved list through a load and a save', async () => {
   live = await onDemand(['bit'], ['bit', 'duck', 'clippy'], ['bit', 'mine', 'duck']);
   assert.ok(await live.until(() => ids().includes('duck')), 'the saved one comes once it has loaded');

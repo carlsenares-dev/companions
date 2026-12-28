@@ -22,6 +22,7 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
+//! - `Processes`: how `programs.rs` asks which program a window is of (`programs::Ask`).
 //! - `installed_apps(own) -> Vec<InstalledApp>`: the apps installed on this computer, in no order and some
 //!   maybe twice (`installed::in_order` sorts that out), without our own (`own`: this copy's identifier). It reads
 //!   the disk: not on the main thread. What can't be read is missing; nothing on a network share is looked at.
@@ -37,7 +38,7 @@
 //!   the time since the last one. `None` where the system only knows of input as a whole (Windows).
 //! - `power() -> Power`: on battery, battery saver on.
 //! - `watch_session(on_event) -> SessionWatcher`: calls `on_event(SessionEvent)` on its own
-//!   thread when the session is locked or unlocked, when the computer goes to sleep or wakes
+//!   thread when the session locks, unlocks, disconnects or returns, when the computer sleeps or wakes
 //!   (hibernation included), when the power changes (`Power`: the source, battery or energy
 //!   saver; once right away with the current state) and when the display goes off or on.
 //!   Dropping the `SessionWatcher` stops it.
@@ -72,6 +73,14 @@
 //! In a world, a window is `win:<id in hex>` (owner and occluder id), its top edge
 //! `win:<id in hex>:top`, a taskbar `taskbar:<id in hex>`, a widget `widget:<id in hex>`, its top
 //! `widget:<id in hex>:top`.
+//!
+//! # Windows switched off
+//!
+//! Companions use the windows of every program but those that the person switched off ("Windows": all, or one program's;
+//! `SpotRules::window_on`). The watcher names each window's program and marks those windows in every snapshot (`programs.rs`,
+//! `Snapshot::barred`), with or without `WatchOptions::apps`, and looks again at once when the rules change
+//! (`AppsControl::on_rules`). In a world such a window is an occluder as ever, with `walkable: false`, and has no surface: neither its
+//! top nor any spot on it.
 //!
 //! # Spots inside apps
 //!
@@ -128,6 +137,7 @@
 //! hidden by what is in front of it, and text is reached from inside it); desktop icons belong to
 //! `desktop`, behind every window; a taskbar's spots to that taskbar.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde::Serialize;
@@ -143,6 +153,8 @@ pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, 
 #[cfg(windows)]
 pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
+use self::windows_apps::Processes;
+#[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
 #[cfg(target_os = "macos")]
@@ -152,6 +164,8 @@ pub use self::macos::{
     app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
     watch, watch_session, SessionWatcher, Watcher,
 };
+#[cfg(target_os = "macos")]
+use self::macos::Processes;
 /// For the overlays' own pointer, which knows the buttons too.
 #[cfg(target_os = "macos")]
 pub use self::macos::pointer_at;
@@ -165,18 +179,31 @@ pub use self::macos::{desktop_folder, desktop_path, open_folder, trusted, try_on
 
 mod covered;
 #[cfg(test)]
+mod f11;
+#[cfg(test)]
+mod windows_outside;
+#[cfg(test)]
 mod follow;
 pub mod installed;
+mod lines;
 #[cfg(any(windows, test))]
 mod long;
 mod picture;
+mod programs;
+#[cfg(any(windows, test))]
+pub(crate) mod shell;
 pub mod spots;
+#[cfg(any(windows, target_os = "macos"))]
+mod tab;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, any(windows, target_os = "macos")))]
+mod two_tabs;
 mod widgets;
 
 pub use crate::geometry::Rect;
-pub use self::spots::{app_key, AppsControl, AppsPace, Engine, SpotRules};
+pub use self::programs::{first_look, Program};
+pub use self::spots::{app_key, short_name, AppsControl, AppsPace, Engine, SpotRules};
 pub use self::widgets::Widget;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -280,15 +307,24 @@ pub struct Snapshot {
     /// Front to back.
     pub windows: Vec<AppWindow>,
     pub taskbars: Vec<Taskbar>,
-    /// The foreground window's id when it is one of `windows`.
+    /// The foreground window's id when it is one of `windows` (Windows: also while a bubble of it or the shell has the focus,
+    /// `shell::in_front`).
     pub foreground: Option<u64>,
     /// The foreground window's id whatever it is (also a tool window, a menu or the taskbar),
     /// so every change of focus gives a new snapshot. The app keeps its overlays on top with it.
     pub active: Option<u64>,
-    /// Ids of monitors where something fills the whole screen (a video, a game, a slide show):
-    /// the focused window there, or on a monitor without the focus a full-screen window that is
-    /// still in front. A heuristic; the app pauses the companions on these monitors.
+    /// Monitors with a full-screen window (even behind small windows), or every monitor in
+    /// Windows presentation mode. The overlays follow the user's full-screen setting.
     pub fullscreen: Vec<String>,
+    /// Native full-screen windows, including those below a menu bar.
+    #[serde(skip)]
+    pub fullscreen_owners: Vec<(String, u64)>,
+    /// The program of each window, by the window's id, in their order: of those whose program is known, and never of our own (`programs.rs`).
+    #[serde(skip)]
+    pub programs: Vec<(u64, Arc<Program>)>,
+    /// The windows nobody may use (`programs.rs`): they hide what is behind them, and nothing else.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub barred: Vec<u64>,
     /// Places inside apps, on desktop icons and on taskbars (`WatchOptions::apps`), as
     /// `spots::choose` keeps them. Only spots on windows and taskbars of this snapshot.
     pub spots: Vec<Spot>,
@@ -354,8 +390,7 @@ impl Snapshot {
 
 /// A window that shows web content (a browser, an app made with Electron, CEF or WebView2), told
 /// apart before anything in it is read. Its program's page has a switch of its own
-/// (`SpotRules::page_on`), and the app is listed in the settings once such a window was in front,
-/// even before companions have been in it.
+/// (`SpotRules::page_on`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebWindow {
@@ -423,10 +458,13 @@ pub struct Spot {
     pub y: i32,
     /// Free height above it (nothing it would cover), when known.
     pub room: Option<i32>,
-    /// `Bar`: the bar's rectangle (the companion leans in its rounded right end).
+    /// `Bar`: the bar's rectangle.
     pub bar: Option<Rect>,
     /// `Line`: the line's height (the companion's size there follows the text's).
     pub line: Option<i32>,
+    /// `Line`: the text is to the right of the seat. `Bar`: the companion leans on the left end.
+    #[serde(skip)]
+    pub at_left: bool,
     /// `Edge`: legs hanging over the edge would cover what is right under it: stand only.
     pub stand_only: bool,
     /// `Edge`: a companion covers something there, or it is one place too many on its window.
@@ -487,11 +525,11 @@ pub enum SpotKind {
     /// An edge nobody can say is drawn (a page's box that may only hold others): as `Edge`, and always `by_hand`, but only
     /// for who is let go right at it.
     Guess,
-    /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
-    /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
+    /// The inside of a round bar (a search box): it hops down inside and leans on its free end.
+    /// `bar` the bar's rectangle; `x1..x2` its free part beside its icon and placeholder.
     #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
     Bar,
-    /// A seat right after the end of a line of text (`x1` is just after the last letter), where
+    /// A seat beside the end of a line of text, where
     /// its body covers no other line. `line` the line's height (the companion's size there
     /// follows it), `room` the free height above, `y` a quarter of the line above its bottom.
     Line,
@@ -503,6 +541,9 @@ pub enum SpotKind {
 pub enum SessionEvent {
     Locked,
     Unlocked,
+    /// Another user has the console, or the remote session disconnected, independently of locking.
+    Inactive,
+    Active,
     /// Going to sleep or hibernating.
     Suspended,
     /// Back from sleep or hibernation (may come twice for one wake).
@@ -512,6 +553,19 @@ pub enum SessionEvent {
     /// The session's display went off (dimmed counts as on).
     DisplayOff,
     DisplayOn,
+}
+
+/// Reconcile known session facts without clearing an unknown one. Set new pauses before releasing old ones.
+fn session_status(active: Option<bool>, locked: Option<bool>, mut tell: impl FnMut(SessionEvent)) {
+    if active == Some(false) {
+        tell(SessionEvent::Inactive);
+    }
+    if let Some(locked) = locked {
+        tell(if locked { SessionEvent::Locked } else { SessionEvent::Unlocked });
+    }
+    if active == Some(true) {
+        tell(SessionEvent::Active);
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -591,6 +645,9 @@ pub struct Surface {
     pub scale: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub room: Option<f64>,
+    /// Physical space up to a cutout, even when placed by hand.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clearance: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sit: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -653,6 +710,7 @@ impl Surface {
             edge: None,
             scale: None,
             room: None,
+            clearance: None,
             sit: None,
             inside: None,
             at: None,
@@ -678,6 +736,12 @@ pub struct Bounds {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Occluder {
     pub id: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fullscreen: bool,
+    /// `false` on a window that nobody may use (`Snapshot::barred`): its sides and its bottom are no places either. Left out
+    /// everywhere else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub walkable: Option<bool>,
     pub z: u32,
     pub l: f64,
     pub t: f64,
@@ -727,7 +791,7 @@ pub fn widget_key(id: u64) -> String {
 /// included, in this monitor's coordinates; edges and rectangles are clipped to the monitor.
 /// Whether an edge is hidden behind another window is left to the engine, and so is whether a
 /// companion has room below the ceiling. No surface lets a companion reach into a monitor's
-/// cutout (`around_cutouts`).
+/// cutout (`around_cutouts`). A window nobody may use (`Snapshot::barred`) has its rectangle alone.
 #[cfg(test)]
 pub fn to_world(snapshot: &Snapshot, monitor_id: &str, inset: f64) -> Option<World> {
     let m = snapshot.monitors.iter().find(|m| m.id == monitor_id)?;
@@ -749,8 +813,8 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     let cutouts: Vec<_> = m.cutouts.iter().map(|c| [x(c.left), y(c.top), x(c.right), y(c.bottom)]).collect();
     let reach = CUTOUT_REACH * positive_or_one(m.scale) / scale;
 
-    // The floor: on top of a bottom taskbar that stays up, else the work area's bottom, which is the very edge of
-    // the monitor but for another bar that takes room there.
+    // The floor: on top of a bottom taskbar that stays up, all along the monitor however wide that is, else the work area's
+    // bottom, which is the very edge of the monitor but for another bar that takes room there.
     let floor_bar = snapshot.taskbars.iter().find(|t| {
         t.monitor == m.id && t.edge == Edge::Bottom && !t.auto_hide && m.bounds.intersect(&t.bounds).is_some()
     });
@@ -770,16 +834,18 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
 
     let mut surfaces = Vec::new();
     let mut occluders = Vec::new();
+    let barred = |id: u64| snapshot.barred.contains(&id);
     for w in &snapshot.windows {
         let Some(seen) = w.bounds.intersect(&m.bounds) else { continue };
         let key = window_key(w.id);
         // The top edge belongs to this monitor only if it lies on it.
-        if w.bounds.top >= m.bounds.top && w.bounds.top < m.bounds.bottom {
+        if !barred(w.id) && w.bounds.top >= m.bounds.top && w.bounds.top < m.bounds.bottom {
             let ends = [x(w.bounds.left) + inset, x(w.bounds.right) - inset];
             surfaces.extend(Surface::edge(format!("{key}:top"), key.clone(), ends, width, y(w.bounds.top), EDGE_WEIGHT));
         }
         let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
-        occluders.push(Occluder { id: key, z: w.z, l, t, r, b });
+        let fullscreen = snapshot.fullscreen_owners.iter().any(|(screen, id)| screen == &m.id && *id == w.id);
+        occluders.push(Occluder { id: key, fullscreen, walkable: barred(w.id).then_some(false), z: w.z, l, t, r, b });
     }
     // Taskbars hide things. The top of a bottom one is the floor, or, on one that hides itself, a surface
     // over the floor while it shows ("bar": it takes up whoever is there; `newWorld` in engine/edges.js).
@@ -792,7 +858,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         let bottom = y(seen.bottom);
         if bottom > top {
             let (l, r) = (x(seen.left), x(seen.right));
-            occluders.push(Occluder { id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
+            occluders.push(Occluder { fullscreen: false, walkable: None, id: taskbar_key(t.id), z: t.z, l, t: top, r, b: bottom });
             // (One on its way is no hidden one that keeps a strip: the page hears of it from the first look on that sees anything of it.)
             let least = if t.slide.is_some() { shows.min(1.0) } else { shows };
             if t.auto_hide && t.edge == Edge::Bottom && floor.y - top >= least {
@@ -813,7 +879,8 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             s.room = top.room.map(|r| (r as f64 / scale).floor());
             surfaces.push(s);
         }
-        occluders.push(Occluder { id: key, z: DESKTOP_Z, l: x(seen.left), t: y(seen.top), r: x(seen.right), b: y(seen.bottom) });
+        let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
+        occluders.push(Occluder { fullscreen: false, walkable: None, id: key, z: DESKTOP_Z, l, t, r, b });
     }
 
     // Spots inside apps, on desktop icons and taskbars: where the point they stand on lies on
@@ -821,7 +888,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     let mut on_desktop = false;
     for spot in &snapshot.spots {
         let owner = match spot.on {
-            On::Window(id) if snapshot.windows.iter().any(|w| w.id == id) => window_key(id),
+            On::Window(id) if !barred(id) && snapshot.windows.iter().any(|w| w.id == id) => window_key(id),
             On::Taskbar(id) if snapshot.taskbars.iter().any(|t| t.id == id && !hides_into(t, &m.bounds)) => taskbar_key(id),
             On::Desktop => DESKTOP_KEY.to_string(),
             _ => continue,
@@ -829,8 +896,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         // (Of an icon's top only what no widget lies over.)
         let along = if spot.on == On::Desktop { widgets::beside(spot.x1, spot.x2, spot.y, &snapshot.widgets) } else { Some((spot.x1, spot.x2)) };
         let Some((from, to)) = along else { continue };
-        let mid = from + (to - from) / 2;
-        if mid < m.bounds.left || mid >= m.bounds.right || spot.y < m.bounds.top || spot.y >= m.bounds.bottom {
+        if spot.y < m.bounds.top || spot.y >= m.bounds.bottom {
             continue;
         }
         let (x1, x2) = (x(from).max(0.0), x(to).min(width));
@@ -854,18 +920,21 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
                 if size < 2.0 {
                     continue;
                 }
-                let mut s = Surface::new(format!("{id}:top:inR"), owner, "pill", pill.l + 4.0, pill.r - 4.0, pill.b - 3.0, spot.weight);
+                let side = if spot.at_left { "L" } else { "R" };
+                let Some(mut s) = Surface::edge(format!("{id}:top:in{side}"), owner, [pill.l + 4.0, pill.r - 4.0], width, pill.b - 3.0, spot.weight) else { continue };
+                s.kind = "pill";
                 s.scale = Some(size);
                 s.pill = Some(pill);
-                s.wall_side = Some("R");
+                s.wall_side = Some(side);
                 s
             }
             SpotKind::Line => {
                 let line = spot.line.unwrap_or(16).max(1) as f64 / scale;
-                let mut s = Surface::new(format!("{id}:t"), owner, "text", x1, x2, y(spot.y), spot.weight);
+                let Some(mut s) = Surface::edge(format!("{id}:t"), owner, [x(from), x(to)], width, y(spot.y), spot.weight) else { continue };
+                s.kind = "text";
                 s.scale = Some((line / spots::LINE_PER_SCALE).round().clamp(2.0, 8.0));
                 s.inside = Some(true);
-                s.at = Some("x1");
+                s.at = Some(if spot.at_left { "x2" } else { "x1" });
                 s
             }
         };
@@ -878,7 +947,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
         surfaces.push(s);
     }
     if on_desktop {
-        occluders.push(Occluder { id: DESKTOP_KEY.to_string(), z: DESKTOP_Z, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
+        occluders.push(Occluder { fullscreen: false, walkable: None, id: DESKTOP_KEY.to_string(), z: DESKTOP_Z, l: 0.0, t: 0.0, r: 0.0, b: 0.0 });
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
@@ -930,6 +999,7 @@ fn around_cutouts(surfaces: Vec<Surface>, cutouts: &[[f64; 4]], reach: f64) -> V
                 }
                 let room = (p.y - bottom).floor();
                 let under = p.room.map_or(room, |r| r.min(room));
+                let clearance = Some(p.clearance.map_or(room, |r| r.min(room)));
                 let from = Some(p.from.unwrap_or(p.x1));
                 if p.kind == "edge" && p.at.is_none() {
                     if p.x1 < left {
@@ -938,13 +1008,13 @@ fn around_cutouts(surfaces: Vec<Surface>, cutouts: &[[f64; 4]], reach: f64) -> V
                     if under >= 1.0 {
                         let x1 = p.x1.max(left);
                         let from = if x1 > p.x1 { from } else { p.from };
-                        next.push(Surface { x1, x2: p.x2.min(right), room: Some(under), from, ..p.clone() });
+                        next.push(Surface { x1, x2: p.x2.min(right), room: Some(under), clearance, from, ..p.clone() });
                     }
                     if p.x2 > right {
                         next.push(Surface { x1: right, inside: Some(true), from, ..p });
                     }
                 } else if under >= 1.0 {
-                    next.push(Surface { room: Some(under), ..p });
+                    next.push(Surface { room: Some(under), clearance, ..p });
                 }
             }
             pieces = next;

@@ -85,6 +85,10 @@ function fortProp(me, big) {
   const roof = (big ? [0, -1, 1] : [0]).map((d, i) => part(2 + i, () => roofAt(d)));
   const pad = big ? null : part(0, () => ({ x: 0, up: HIGH / 2, rot: 0 }));
   Object.assign(fort, { walls, top: roof, pad });
+  fort.takes = () => {
+    const { x, y } = fort.base, { s } = me, half = (big ? HALF : LONG / 2) * s;
+    return { l: x - half, r: x + half, t: y - (big ? TALL : SMALL) * s, b: y };
+  };
 
   // A wall on edge, tipping over its inner lower edge (tip more than 0) or its outer one.
   function wallAt(d, w) {

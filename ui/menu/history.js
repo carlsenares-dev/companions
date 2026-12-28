@@ -1,76 +1,166 @@
-// Undo and Redo (⌘Z, ⇧⌘Z) for what is changed in the menu. A list of changes, each with its own way back, no pictures of everything.
+// Each press takes its place at once. One pull counts as one press.
+// Undo waits there for the answer. A refused press leaves no step.
+// Only an accepted change ends an earlier Redo.
+// A newer choice elsewhere retires the older steps for that setting.
+// A refused Undo or Redo stays on its side for another try.
 //
-//   { name, back(), again(), untouched(isBack) }
+//   { name, back(), again(), untouched(isBack), of }
 //   name          what was done, in the menu's language ("Bit: Rainbow", "Delete Pip")
 //   back, again   put it as it was, or as it was changed. A promise when somebody else does it; an answer with `refused` in it, or false,
 //                 says that nothing was done, and that it can be asked for again as often as one likes. Whether it will ever work needn't
 //                 be known: a step that is refused stays, but never bars the way to the others (step, below).
+//                 A notice says what is still missing instead of "Undone".
 //                 One that took something of the person's away (deleted, discarded, replaced) has no `again`: brought back, that step is over, and
 //                 Redo takes what was undone before it, as if this one had never been. Whoever wants it gone after all deletes it again: whatever Redo
 //                 compared first, it could still take something newer with it
 //   untouched     whether what this change set is still as it left it (isBack: as it was before, since it has been taken back). When something
 //                 else has changed it since, or it can't be put back any more, that step falls out and the one before it is taken: a newer
 //                 choice is never overwritten
-// changed(): something was changed just now, and is a step from here on.
+//   matches       for a step with keys: whether what they stand for is as this change left it (isBack: as it was before). undefined, or an
+//                 error: what it's about is away for the moment, a companion that was deleted. Then the step isn't over, it waits: nothing is
+//                 done with it, and the one before it is taken
+//   of            what it is about, as in `keys`, for a step without keys: 'bit skin'
+// changed(): something lasting was changed. A temporary step has Undo all the same. went(about): something was put back, or changed again:
+// what it's about, as in its keys ('clawd outfit head'), or null.
 const MOST = 60;
 
 export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-export function createHistory({ changed = () => {} } = {}) {
+export function createHistory({ changed = () => {}, went = () => {}, confirm = command => command() } = {}) {
   const before = [], after = [];
-  let pulled = null, work = Promise.resolve(), added = 0;   // pulled: the key of what is being pulled, whose steps are one. added: how many steps there have been
+  let pulled = null, work = Promise.resolve(), pressed = 0, kept = 0, writing = false;
 
-  function add(change) { before.push(change); if (before.length > MOST) before.shift(); after.length = 0; pulled = null; added++; changed(); }
-  const isUntouched = (change, isBack) => { try { return change.untouched(isBack); } catch { return false; } };   // (a companion that is gone)
+  function drop(list, entry) { const i = list.indexOf(entry); if (i >= 0) list.splice(i, 1); }
+  // A change, or a promise of one (nothing when the press didn't take).
+  function add(change, keys = null, previous = null) {
+    const entry = previous ?? { at: ++pressed, keys };
+    pulled = null;
+    if (!previous) before.push(entry);
+    let pending = null;
+    function keep(step) {
+      if (entry.pending !== pending) return;           // (the same pull went on)
+      entry.pending = null;
+      if (!before.includes(entry)) return;
+      if (!step) drop(before, entry);
+      else {
+        const first = !entry.change;
+        entry.change = step;
+        entry.keys = step.keys;
+        if (!first) return;
+        kept = Math.max(kept, entry.at);
+        for (const other of [...after]) if (other.undone < entry.at) drop(after, other);
+        if (!step.temporary) changed();
+      }
+      if (before.length > MOST) {
+        const ready = before.filter(one => !one.pending);
+        for (const old of ready.slice(0, Math.max(0, ready.length - MOST))) drop(before, old);
+      }
+    }
+    if (change.then) entry.pending = pending = change.then(keep, error => { console.error(error); keep(null); });
+    else { entry.pending = null; keep(change); }
+    return entry;
+  }
+  const holds = (test, isBack) => { try { return test(isBack); } catch { return false; } };   // (a companion that is gone)
+  // Only the newest step for a setting says what should hold. If it differs, even a matching older step is out.
+  const overlaps = (a, b) => a.some(key => b.includes(key));
+  function retire(keys, through) {
+    for (const entry of [...before, ...after]) {
+      if (entry.at > through || !entry.keys || !overlaps(keys, entry.keys)) continue;
+      if (pulled?.entry === entry) pulled = null;
+      drop(before, entry);
+      drop(after, entry);
+    }
+  }
+  function observe(keys) {
+    if (writing || before.some(entry => entry.pending && !entry.keys)) return;
+    for (const list of [before, after]) {
+      const seen = new Set(before.filter(entry => entry.pending).flatMap(entry => entry.keys));
+      for (const entry of [...list].reverse()) {
+        if (!entry.keys) continue;
+        const covered = entry.keys.some(key => seen.has(key));
+        for (const key of entry.keys) seen.add(key);
+        if (covered || (keys && !overlaps(keys, entry.keys))) continue;
+        try { if (entry.change.matches(list === after) === false) retire(entry.keys, pressed); } catch { /* gone for now */ }
+      }
+    }
+  }
   // The newest step is taken. One that is refused stays where it is, and that is all for this time: whoever tries again asks it again. Is it
   // refused then, too, the one before it is taken as well, and so on: a disk that is full for a while costs nobody a step, and one that is
   // refused each time is in nobody's way. (Before one that stays, those that were touched stay as well: it may be what touched them.)
   const refused = new WeakSet();
-  async function step(from, to, isBack) {
-    pulled = null;
-    const then = added;
+  async function step(from, to, isBack, then) {
     let stays = false;
-    for (const change of [...from].reverse()) {
-      if (!from.includes(change)) continue;            // (something new was changed meanwhile, and there is no Redo any more)
-      if (!isUntouched(change, isBack)) { if (!stays) from.splice(from.indexOf(change), 1); continue; }
+    const blocked = new Set();
+    for (const entry of [...from].reverse()) {
+      if (entry.at > then) continue;
+      if (entry.pending) await entry.pending;
+      if (isBack) for (const one of [...before]) if (one.pending && one.at > entry.undone) await one.pending;
+      if (!from.includes(entry)) continue;
+      const { change } = entry;
+      if (entry.keys?.some(key => blocked.has(key))) continue;
+      let is = true;
+      if (change.matches) try { is = change.matches(isBack); } catch { is = undefined; }
+      if (is === undefined) continue;                          // (away for now)
+      if (!is) {
+        if (!stays) {
+          if (change.keys) retire(change.keys, then); else drop(from, entry);
+        }
+        continue;
+      }
+      if (!holds(change.untouched, isBack)) { if (!stays) drop(from, entry); continue; }
       let done;
-      try { done = await (isBack ? change.again() : change.back()); } catch (error) { console.error(error); done = false; }
+      writing = true;
+      try { done = await confirm(() => isBack ? change.again() : change.back()); } catch (error) { console.error(error); done = false; }
+      finally { writing = false; }
       if (done === false || done?.refused) {
         if (!refused.has(change)) { refused.add(change); return false; }
         stays = true;
+        for (const key of entry.keys ?? []) blocked.add(key);
         continue;
       }
-      if (from.includes(change)) from.splice(from.indexOf(change), 1);
+      drop(from, entry);
       refused.delete(change);
       // (Without `again` it's over: Redo goes by it as if it had never been. So is what was undone while something new was changed: that ended Redo.)
-      if (change.again && (isBack || then === added)) to.push(change);
-      return change.name;
+      if (change.again && (isBack || then >= kept)) { entry.undone = then; to.push(entry); }
+      went(change.of ?? entry.keys?.[0] ?? null);
+      return done?.notice ? done : change.name;
     }
     return stays ? false : null;
   }
+  function queue(from, to, isBack) {
+    pulled = null;
+    const then = pressed;
+    return (work = work.then(() => step(from, to, isBack, then)));
+  }
 
   return {
-    add,
+    add, observe,
     // Changes something that can be read and written: read() gives what this change sets, and nothing beside it; write(value) sets that.
     // canBe(value): whether it can still be set to that. pull: a key for what is changed in many small steps, a slider: until settle()
-    // they are one change.
-    change(name, { read, write, canBe = () => true, pull = null }, does) {
-      const was = read();
-      does();
-      const now = read();
-      if (isSame(was, now)) return;
-      if (pull !== null && pulled === pull) { before.at(-1).now = now; return; }
-      const change = { name, was, now, back: () => write(change.was), again: () => write(change.now),
+    // they are one change. Gives what does() gave.
+    change(name, { read, write, canBe = () => true, pull = null, keys = null, temporary = false }, does) {
+      if (keys) observe(keys);
+      const was = read(), done = confirm(does), now = read();
+      if (done === false || done?.refused || (isSame(was, now) && !done?.then)) return done;
+      const last = pull !== null && pulled?.key === pull && before.includes(pulled.entry) ? pulled : null;
+      const change = { name, keys, temporary, was: last ? last.was : was, now, back: () => write(change.was), again: () => write(change.now),
+        matches: isBack => { const value = read(); return value === undefined && keys ? undefined : isSame(value, isBack ? change.was : change.now); },
         // (A slider that was pulled and put back where it was is no change either.)
-        untouched: isBack => !isSame(change.was, change.now) && isSame(read(), isBack ? change.was : change.now) && canBe(isBack ? change.now : change.was) };
-      add(change);
-      pulled = pull;
+        untouched: isBack => !isSame(change.was, change.now) && canBe(isBack ? change.now : change.was) };
+      const step = done?.then ? done.then(answer => {
+        if (answer === false || answer?.refused) return last?.step;
+        if (isSame(was, now)) change.now = read();     // (only visible once the host has answered)
+        return isSame(was, change.now) ? last?.step : change;
+      }) : change;
+      const entry = add(step, keys, last?.entry);
+      if (pull !== null) pulled = { key: pull, was: change.was, step, entry };
+      return done;
     },
     // The slider has been let go of: the next pull is another change.
     settle() { pulled = null; },
     // What was undone or redone, null when there is nothing (any more), false when nothing could be done. One after the other, also when
     // somebody presses faster than the app answers.
-    undo: () => (work = work.then(() => step(before, after, false))),
-    redo: () => (work = work.then(() => step(after, before, true))),
+    undo: () => queue(before, after, false),
+    redo: () => queue(after, before, true),
   };
 }

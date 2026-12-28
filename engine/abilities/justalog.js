@@ -8,7 +8,7 @@
 // Friends need the host's hooks.playWith (runtime/index.js), and only what every companion has.
 
 import { clockNow } from '../clock.js';
-import { tick, wait, animate, chance, isCurrent, pick } from '../core.js';
+import { tick, wait, animate, chance, isCurrent, still, pick } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -93,7 +93,7 @@ async function alone(g) {
 export async function nothingThere([g, gF]) {
   const me = g.me, F = gF.me, p = me.pose, order = [...GUISES].sort(() => Math.random() - 0.5);
   // The friend's part of it; should it be called away meanwhile, she goes on without it.
-  const friend = async play => { if (isCurrent(gF)) { try { await play(gF); } catch (e) { if (isCurrent(gF)) throw e; } } };
+  const friend = async play => { if (isCurrent(gF)) { try { await play(gF); } catch (e) { still(g); if (isCurrent(gF)) throw e; } } };
   const toward = () => (me.x < F.x ? 'left' : 'right'), away = () => (me.x < F.x ? 'right' : 'left');
   standHere(me);
   if (!me.anchor) return;

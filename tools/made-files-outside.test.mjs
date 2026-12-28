@@ -282,7 +282,7 @@ for (const undo of [false, true]) {
     assert.equal(isOn(beside), false, 'the old one was off the screen');
     const [row] = (await drafts.deleted()).rows;
     assert.equal(row.id, id);
-    assert.equal(row.draft.text, keptDraft);
+    assert.equal(row.draft.text.replace(',"wentAlong":true', ''), keptDraft);
     if (!undo) return;
     accepted(await drafts.restoreDeleted(row), id);
     assert.equal(world.made.files.get(id), old);
@@ -293,7 +293,7 @@ for (const undo of [false, true]) {
     const used = await drafts.use(id, work);
     assert.equal(used.refused, undefined, JSON.stringify(used));
     assert.equal(used.id, id);
-    assert.equal(world.made.files.get(id), writeMade({ design: { ...work.design, id }, source: work.source }));
+    assert.equal(world.made.files.get(id), writeMade({ design: { ...work.design, id }, source: work.source, built: true }));
   });
 }
 
@@ -340,7 +340,7 @@ test('the deleted list brings back paired and standalone drawings after a restar
   assert.equal(single.draft.text, draftTexts.get(alone));
   assert.equal(joined.name, drawnName(original));
   assert.equal(joined.design.id, pair);
-  assert.equal(joined.draft.text, draftTexts.get(pair));
+  assert.equal(joined.draft.text.replace(',"wentAlong":true', ''), draftTexts.get(pair));
   accepted(await fresh.drafts.restoreDeleted(joined), pair);
   accepted(await fresh.drafts.restoreDeleted(single), alone);
   assert.deepEqual(world.made.files, new Map([[pair, original]]));

@@ -90,13 +90,6 @@
       "dothop"
     ]
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "outfits": [
     "head",
     "body"
@@ -119,5 +112,6 @@
         "O": "#7289DA"
       }
     }
-  }
+  },
+  "wardrobe": { "cape": true }
 }

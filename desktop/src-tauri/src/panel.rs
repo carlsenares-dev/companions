@@ -1,5 +1,5 @@
 //! The settings window: a normal window (title bar, in the taskbar while open, the app's icon) on
-//! the primary monitor that shows the shared settings panel (`app/settings.html`, `ui/panel.js`).
+//! the primary monitor that shows the shared settings panel (`app/settings.html`, `ui/menu/`).
 //! It is made when asked for (the tray, launching the app again, a click on a companion whose
 //! switch says so) and destroyed when closed, so its memory comes back; asking again while it is
 //! open brings it to the front. A click on a companion opens it showing that companion
@@ -10,14 +10,15 @@
 //! `set_on_screen`; every other change is a setting (`settings::store_set`). The page hears what
 //! changes elsewhere over its channel (`PanelEvent`).
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::autostart::Autostart;
 use crate::identity::Identity;
@@ -26,7 +27,7 @@ use crate::look::Look;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
-use crate::settings::Settings;
+use crate::settings::{Settings, WriteStatus};
 use crate::system::Engine;
 use crate::updater::Real;
 use crate::updates::{Found, Updates};
@@ -48,10 +49,10 @@ const MIN_HEIGHT: f64 = 520.0;
 /// Free above the window where the screen allows it, so companions can stand on it: they show whole or
 /// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
 const ABOVE: f64 = 72.0;
-/// The page's background, also shown while it loads (no white flash): the menu's frame in its
-/// Blue colors (ui/theme.js), light or dark like the system.
-const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xdc, 0xe7, 0xf2, 0xff);
-const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x0a, 0x14, 0x20, 0xff);
+/// The page's background, also shown while it loads (no white flash): the ground of the menu's first
+/// color (ui/menu/css/look.js), light or dark like the system.
+const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xea, 0xf3, 0xfb, 0xff);
+const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x1a, 0x26, 0x32, 0xff);
 
 /// Sent to the settings page over the channel it passed to `settings_attach`.
 #[derive(Clone, Serialize)]
@@ -59,6 +60,8 @@ const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x0a, 0x14, 0
 pub enum PanelEvent {
     /// Another page changed a setting.
     Stored { key: String, value: String },
+    /// The disk refused a write, or the next save worked.
+    SettingsWrite(WriteStatus),
     /// Who is on screen now.
     Cast(OnScreen),
     /// A made companion was saved, new or changed (`made::made_save`), or came back: its whole file.
@@ -76,7 +79,7 @@ pub enum PanelEvent {
     /// after all, so nothing ends here. Asked again before it answered, only the last ticket counts.
     Closing { ticket: u64, wait: u64 },
     /// Starting with the system was switched (from the tray).
-    StartWithWindows { on: bool },
+    StartWithWindows { on: bool, blocked: bool },
     /// Everyone was hidden, or shown again: from here or from the tray (`tray::set_hidden`).
     Paused { on: bool },
     /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
@@ -128,6 +131,7 @@ pub const CLICK_HINT: &str = "Click me for settings";
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelConfig {
+    page: u64,
     /// The app's version, as About says it.
     version: String,
     store: BTreeMap<String, String>,
@@ -144,9 +148,15 @@ pub struct PanelConfig {
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
     saves_settings: bool,
+    /// They aren't, because a newer version of the app wrote the file: only an update helps.
+    newer_settings: bool,
+    /// The settings file was damaged, and this start kept it under this name.
+    settings_kept_aside: Option<String>,
+    settings_write: WriteStatus,
     /// Everyone is hidden.
     paused: bool,
     start_with_windows: bool,
+    start_blocked: bool,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
     /// companions of the first start.
     click_opens_by_default: &'static [&'static str],
@@ -176,26 +186,31 @@ pub struct PanelConfig {
 }
 
 /// The settings page's channel while the window is open, and the companion to show once it is.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Panel {
-    state: Mutex<PanelState>,
+    state: std::sync::Arc<Mutex<PanelState>>,
 }
 
 #[derive(Default)]
 struct PanelState {
     events: Option<Channel<PanelEvent>>,
+    fit: Option<WindowFit>,
+    present: Vec<String>,
+    page: u64,
     /// Asked for before the page was ready: it gets them when it attaches.
     show: Option<String>,
     reveal: Option<String>,
     /// The window, or the app that quits, waits for the page's answer to this `Closing`.
     closing: Option<u64>,
+    /// The tray's installer waits for this close. Dropping the sender cancels that attempt.
+    update: Option<mpsc::Sender<()>>,
     /// Its page had something to say first, and it stayed open for that (`keeps`).
     said: Option<Said>,
     /// The last ticket given. It goes on over every window, so an old answer never meets a new one.
     tickets: u64,
     /// The window is going, and nothing stops it any more.
     going: bool,
-    /// It was asked for since: it opens again once it is gone.
+    /// Asked for during startup or while going away. Opens when ready.
     again: bool,
     /// Quit was asked for, and the app ends unless the page has something to say first (`keeps`).
     quits: Option<Quit>,
@@ -206,6 +221,8 @@ struct PanelState {
 struct Quit {
     asked: Instant,
     by: Instant,
+    /// There was no page to check the settings write before Quit.
+    without_page: bool,
 }
 
 /// When the page had something to say, what was held for it, and whether everything was saved since (`all_saved`).
@@ -245,7 +262,11 @@ impl Panel {
     }
 
     fn send(&self, event: PanelEvent) {
-        if let Some(events) = self.lock().events.as_ref() {
+        let mut st = self.lock();
+        if let PanelEvent::Cast(list) = &event {
+            st.present.clone_from(&list.companions);
+        }
+        if let Some(events) = st.events.as_ref() {
             let _ = events.send(event);
         }
     }
@@ -293,13 +314,21 @@ impl Panel {
         self.send(PanelEvent::Stored { key: key.to_string(), value: value.to_string() });
     }
 
-    pub fn autostart(&self, on: bool) {
-        self.send(PanelEvent::StartWithWindows { on });
+    pub fn settings_write(&self, status: WriteStatus) {
+        self.send(PanelEvent::SettingsWrite(status));
+    }
+
+    pub fn autostart(&self, status: crate::autostart::Status) {
+        self.send(PanelEvent::StartWithWindows { on: status.on, blocked: status.blocked });
     }
 
     /// A companion stopped with an error on its overlay.
     pub fn failed(&self, who: Failed) {
         self.send(PanelEvent::Failed(who));
+    }
+
+    pub fn cast_changed(&self, now: OnScreen) {
+        self.send(PanelEvent::Cast(now));
     }
 
     /// Everyone was hidden, or shown again.
@@ -338,6 +367,32 @@ impl Panel {
         st.ask_page()
     }
 
+    /// "Install update" has a thread of its own. Give the page the usual chance to send
+    /// what was typed, and to keep the window open once if something couldn't be saved.
+    fn finish_for_update(&self, timeout: impl FnOnce(u64)) -> bool {
+        let (send, answer) = mpsc::channel();
+        let ticket = {
+            let mut st = self.lock();
+            if st.quits.is_some() || st.closing.is_some() {
+                return false;
+            }
+            if st.events.is_none() {
+                return true;
+            }
+            st.update = Some(send);
+            let Close::Asked(ticket) = st.ask_page() else { return false };
+            ticket
+        };
+        match answer.recv_timeout(CLOSE_WAIT) {
+            Ok(()) => true,
+            Err(mpsc::RecvTimeoutError::Disconnected) => false,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                timeout(ticket);
+                answer.try_recv().is_ok()
+            }
+        }
+    }
+
     /// The app should quit: asks the page the same way, also when the window closes already, and gives it more
     /// time. A second Quit goes through whatever the page says, and at once while the first still waits for it.
     /// A held key or a double press isn't a second one.
@@ -348,6 +403,7 @@ impl Panel {
                 return Close::Waiting;
             }
             quit.by = now;
+            quit.without_page = false;
             st.goes();
             return Close::Now;
         }
@@ -361,8 +417,24 @@ impl Panel {
                 st.said = None;
             }
         }
-        st.quits = Some(Quit { asked: now, by: now + QUIT_WAIT });
+        st.update = None;
+        st.quits = Some(Quit { asked: now, by: now + QUIT_WAIT, without_page: st.events.is_none() && !st.going });
         st.ask_page()
+    }
+
+    /// A tray Quit with no settings window discovered a write failure. Ask the
+    /// page as soon as it attaches, just once. A repeated Quit still gets through.
+    fn ask_after_failed_write(&self) -> Option<u64> {
+        let mut st = self.lock();
+        let quit = st.quits.as_mut()?;
+        if !quit.without_page {
+            return None;
+        }
+        quit.without_page = false;
+        st.going = false;
+        st.tickets += 1;
+        st.closing = Some(st.tickets);
+        Some(st.tickets)
     }
 
     /// How long whatever is still being written may take when the app ends (`save_all`): the rest of QUIT_WAIT,
@@ -394,6 +466,7 @@ impl Panel {
             return None;
         }
         st.closing = None;
+        st.update = None;
         let held = if st.quits.take().is_some() { Held::Quit } else { Held::Closing };
         st.said = Some(Said { at: now, held, saved: false });
         Some(held)
@@ -426,6 +499,7 @@ impl Panel {
             return false;
         }
         st.closing = None;
+        st.update = None;
         st.again = st.going;
         !st.going
     }
@@ -439,11 +513,23 @@ impl Panel {
             return None;
         }
         st.events = Some(events);
+        st.page += 1;
         st.said = None;
         if let Some(ticket) = st.closing {
             st.send_closing(ticket);
         }
         Some((st.show.take(), st.reveal.take()))
+    }
+
+    pub fn going(&self) -> bool {
+        self.lock().going
+    }
+
+    /// A dead renderer cannot answer Close. A window already going away must never be reloaded.
+    pub fn page_ended(&self) -> bool {
+        let mut st = self.lock();
+        st.events = None;
+        !st.going
     }
 
     /// Whether a new window waits for this one to be gone (for tests: `closed` says so when it is).
@@ -456,6 +542,7 @@ impl Panel {
     fn closed(&self) -> bool {
         let mut st = self.lock();
         let old = std::mem::take(&mut *st);
+        st.page = old.page;
         st.tickets = old.tickets;
         st.quits = old.quits;
         if old.again {
@@ -485,6 +572,9 @@ impl PanelState {
     fn ask_page(&mut self) -> Close {
         let ticket = self.tickets + 1;
         if !self.send_closing(ticket) {
+            if self.update.take().is_some() {
+                return Close::Waiting;
+            }
             self.goes();
             return Close::Now;
         }
@@ -495,15 +585,26 @@ impl PanelState {
 
     /// False when there is no page.
     fn send_closing(&self, ticket: u64) -> bool {
-        let wait = if self.quits.is_some() { ANSWER_TO_QUIT } else { ANSWER_TO_CLOSE };
+        let wait = if self.quits.is_some() || self.update.is_some() { ANSWER_TO_QUIT } else { ANSWER_TO_CLOSE };
         self.events.as_ref().is_some_and(|events| events.send(PanelEvent::Closing { ticket, wait }).is_ok())
     }
 
     /// The window goes, and its page with it: what is to be shown from now on is for the next one.
     fn goes(&mut self) {
+        if let Some(update) = self.update.take() {
+            let _ = update.send(());
+        }
         self.closing = None;
         self.going = true;
         self.events = None;
+    }
+}
+
+/// A second launch may have reached the plugin before setup finished.
+pub fn started(app: &AppHandle) {
+    let asked = std::mem::take(&mut app.state::<Panel>().lock().again);
+    if asked {
+        open(app);
     }
 }
 
@@ -511,9 +612,10 @@ impl PanelState {
 pub fn open(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        // Opened a second time while an update took the place of a version that didn't start properly
-        // (`updater::repair`): this copy only ends, and has no settings to show.
-        if handle.try_state::<Settings>().is_none() {
+        // Wait for setup, including a possible move or repair. A copy that just exits
+        // never opens a window.
+        if handle.try_state::<crate::Watching>().is_none() {
+            handle.state::<Panel>().lock().again = true;
             return;
         }
         #[cfg(target_os = "macos")]
@@ -587,7 +689,7 @@ fn say_first(app: &AppHandle, ticket: u64, held: Held) {
     });
 }
 
-/// The look the menu chose for the window (`settings_look`), or as long as there is none, the computer's theme on the menu's Blue.
+/// The look the menu chose for the window (`settings_look`), or as long as there is none, the computer's theme on the menu's first color.
 fn look(app: &AppHandle) -> Look {
     Look::kept(&app.state::<Settings>()).unwrap_or(Look { theme: None, light: BACKGROUND_LIGHT, dark: BACKGROUND_DARK })
 }
@@ -600,7 +702,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
         .title(app.state::<Identity>().name())
         .inner_size(width, height)
-        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
+        .min_inner_size(width.min(MIN_WIDTH), height.min(MIN_HEIGHT))
         .background_color(look.ground(tauri::Theme::Light))
         .additional_browser_args(crate::BROWSER_ARGS)
         // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
@@ -615,9 +717,12 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let builder = builder.theme(look.theme);
     let window = builder.build()?;
+    #[cfg(windows)]
+    crate::overlay::watch_page(&window);
     // Whether the computer is dark the window can tell once it's made (it isn't shown yet).
     look.wear(&window);
     let closing = app.clone();
+    let fit_queued = Arc::new(AtomicBool::new(false));
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             // It never goes by itself, not even with nothing to wait for: `gone` takes it down.
@@ -631,7 +736,23 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
                 self::look(&closing).follow(&window, *computer);
             }
         }
+        if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. })
+            && !fit_queued.swap(true, Ordering::Relaxed)
+        {
+            // Tauri runs main-thread tasks inline when called here. Post from another thread
+            // so the native event can finish applying its size and position first.
+            let app = closing.clone();
+            let queued = Arc::clone(&fit_queued);
+            tauri::async_runtime::spawn(async move {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    queued.store(false, Ordering::Relaxed);
+                    fit_open(&handle);
+                });
+            });
+        }
         if let WindowEvent::Destroyed = event {
+            closing.state::<Overlays>().window_closed(LABEL);
             let again = closing.state::<Panel>().closed();
             closing.state::<SaveAs>().settings_closed();
             closing.state::<Installed>().settings_closed();
@@ -646,6 +767,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     crate::overlay::no_full_screen(&window);
     place_on_primary(app, &window);
+    fit_open(app);
     come_forward(app, &window)?;
     // Which window it is, for the debug log: it can stand in the companions' world like any other.
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "window": crate::overlay::world_name(&window) }));
@@ -685,6 +807,19 @@ fn waits_for_page(app: &AppHandle) -> bool {
 /// had asked, and the window says so (`Panel::keeps`). What it takes to save the rest comes after that (`quit_by`).
 pub fn quit_waits(app: &AppHandle) -> bool {
     waits(app, app.state::<Panel>().ask_to_quit(Instant::now()))
+}
+
+pub fn warn_before_quit(app: &AppHandle) -> bool {
+    if !app.state::<Settings>().write_status().failed {
+        return false;
+    }
+    let Some(ticket) = app.state::<Panel>().ask_after_failed_write() else { return false };
+    open(app);
+    waits(app, Close::Asked(ticket))
+}
+
+pub fn finish_for_update(app: &AppHandle) -> bool {
+    app.state::<Panel>().finish_for_update(|ticket| go(app, ticket))
 }
 
 fn waits(app: &AppHandle, close: Close) -> bool {
@@ -735,19 +870,82 @@ fn gone(app: &AppHandle) {
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
-/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so it
-/// gets its size again there and the second pass places the final one.
+/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so the
+/// second pass centers it again at its new size.
 fn place_on_primary(app: &AppHandle, window: &WebviewWindow) {
     let Ok(Some(monitor)) = app.primary_monitor() else { return };
     let work = *monitor.work_area();
     let scale = monitor.scale_factor();
-    let (w, h) = size_on(&monitor);
-    let _ = window.set_size(tauri::LogicalSize::new(w, h));
     for _ in 0..2 {
         let Ok(outer) = window.outer_size() else { return };
-        let x = work.position.x + (work.size.width as i32 - outer.width as i32) / 2;
+        let x = work.position.x + (work.size.width as i32 - outer.width as i32).max(0) / 2;
         let y = work.position.y + room_above(work.size.height as i32 - outer.height as i32, scale);
         let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct WindowFit {
+    origin: PhysicalPosition<i32>,
+    area: PhysicalSize<u32>,
+    frame: PhysicalSize<u32>,
+    scale: f64,
+}
+
+impl WindowFit {
+    fn limit(self, inner: PhysicalSize<u32>) -> PhysicalSize<u32> {
+        PhysicalSize::new(
+            inner.width.min(self.area.width.saturating_sub(self.frame.width)).max(1),
+            inner.height.min(self.area.height.saturating_sub(self.frame.height)).max(1),
+        )
+    }
+
+    fn minimum(self) -> PhysicalSize<u32> {
+        self.limit(tauri::LogicalSize::new(MIN_WIDTH, MIN_HEIGHT).to_physical(self.scale))
+    }
+
+    fn position(self, pos: PhysicalPosition<i32>, inner: PhysicalSize<u32>) -> PhysicalPosition<i32> {
+        let spare_x = self.area.width.saturating_sub(inner.width + self.frame.width) as i32;
+        let spare_y = self.area.height.saturating_sub(inner.height + self.frame.height) as i32;
+        PhysicalPosition::new(
+            pos.x.clamp(self.origin.x, self.origin.x + spare_x),
+            pos.y.clamp(self.origin.y, self.origin.y + spare_y),
+        )
+    }
+}
+
+/// Refit an open settings window when its display, scale or usable area changes.
+pub(crate) fn fit_open(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else { return };
+    if window.is_minimized().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let Some(monitor) = window.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten()) else { return };
+    let (Ok(inner), Ok(outer), Ok(pos)) = (window.inner_size(), window.outer_size(), window.outer_position()) else { return };
+    let work = monitor.work_area();
+    let fit = WindowFit {
+        origin: work.position, area: work.size, scale: monitor.scale_factor(),
+        frame: PhysicalSize::new(outer.width.saturating_sub(inner.width), outer.height.saturating_sub(inner.height)),
+    };
+    let panel = app.state::<Panel>();
+    let area_changed = {
+        let mut state = panel.lock();
+        state.fit.replace(fit) != Some(fit)
+    };
+    if !area_changed && fit.limit(inner) == inner {
+        return;
+    }
+    let minimum = fit.minimum();
+    if area_changed {
+        let _ = window.set_min_size(Some(minimum));
+    }
+    let size = fit.limit(PhysicalSize::new(inner.width.max(minimum.width), inner.height.max(minimum.height)));
+    if size != inner {
+        let _ = window.set_size(size);
+    }
+    let position = fit.position(pos, size);
+    if position != pos {
+        let _ = window.set_position(position);
     }
 }
 
@@ -760,7 +958,7 @@ fn size_on(monitor: &tauri::Monitor) -> (f64, f64) {
 /// The page's size in a work area (all in logical pixels). 48: the title bar and a little space around.
 fn size_in(width: f64, height: f64) -> (f64, f64) {
     let most = height - 48.0;
-    (WIDTH.min(width - 16.0), HEIGHT.min(most).min((most - ABOVE).max(MIN_HEIGHT)))
+    (WIDTH.min(width - 16.0).max(1.0), HEIGHT.min(most).min((most - ABOVE).max(MIN_HEIGHT)).max(1.0))
 }
 
 /// How much of the `spare` height goes above the window: half, or what companions need.
@@ -820,18 +1018,30 @@ pub async fn settings_attach(
     let mut config = {
         let _still = made.hold();
         let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
+        let start = autostart.status();
+        let page = panel.lock().page;
+        overlays.page_attached(LABEL, page);
         PanelConfig {
+            page,
             version: window.app_handle().package_info().version.to_string(),
             store: settings.values(),
-            cast: overlays.cast(),
+            cast: {
+                let present = overlays.present();
+                panel.lock().present.clone_from(&present);
+                present
+            },
             made: made.whole(),
             made_problems: made.problems(),
             drafts: Listing::default(),
             draft_problems: Vec::new(),
             failed: overlays.failures(),
             saves_settings: settings.saves(),
+            newer_settings: settings.from_newer_app(),
+            settings_kept_aside: settings.kept_aside().map(str::to_owned),
+            settings_write: settings.write_status(),
             paused: overlays.is_paused(),
-            start_with_windows: autostart.is_on(),
+            start_with_windows: start.on,
+            start_blocked: start.blocked,
             click_opens_by_default: crate::cast::DEFAULT_CAST,
             over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
             fine_screen: overlays.fine_screen(),
@@ -854,10 +1064,22 @@ pub async fn settings_attach(
     config.drafts = drafts.whole();
     config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
-        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
+        "kind": "panel", "cast": config.cast.len(), "settings": config.store.len(), "autostart": { "on": config.start_with_windows, "blocked": config.start_blocked },
         "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,
     }));
     Ok(config)
+}
+
+/// Keep an open menu in step when a page stops answering or comes back. Membership on disk is unchanged.
+pub(crate) fn refresh_presence(parts: &Parts<'_>) {
+    if parts.panel.lock().events.is_none() {
+        return;
+    }
+    let _still = parts.made.hold();
+    let companions = parts.overlays.present();
+    if parts.panel.lock().present != companions {
+        parts.panel.send(PanelEvent::Cast(OnScreen { rev: parts.made.next_rev(), companions }));
+    }
 }
 
 /// A companion turned on or off in the settings, or on again after it stopped with an error. Answers
@@ -888,18 +1110,18 @@ pub(crate) fn switch(parts: &Parts<'_>, id: &str, on: bool) -> Result<OnScreen, 
 pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option<usize>) -> Result<OnScreen, Refused> {
     let Parts { settings, overlays, panel, made, .. } = parts;
     let mut stored = Ok(false);
-    let mut now = OnScreen::default();
-    overlays.set_on_screen(id, on, |companions| {
+    let present = overlays.set_on_screen(id, on, |companions, unavailable| {
         let mut before = settings.get(crate::cast::SAVED_KEY);
         if let Some(place) = place {
             before = Some(crate::cast::saved_with(before.as_deref(), id, place));
         }
         let removed = (!on).then_some(id);
-        let list = crate::cast::saved_after(before.as_deref(), companions, removed, |x| parts.is_companion(x));
+        let list = crate::cast::saved_after(before.as_deref(), companions, removed, |x| parts.is_companion(x) && !unavailable.contains(x));
         stored = settings.set(crate::cast::SAVED_KEY, &list);
-        now = OnScreen { rev: made.next_rev(), companions: companions.to_vec() };
-        panel.send(PanelEvent::Cast(now.clone()));
     });
+    // Made::hold orders this announcement with design changes and presence refreshes.
+    let now = OnScreen { rev: made.next_rev(), companions: present };
+    panel.cast_changed(now.clone());
     let saved = stored.map_err(|e| e.to_string()).and_then(|_| settings.flush().map_err(|e| e.to_string()));
     match saved {
         Ok(()) => Ok(now),
@@ -910,6 +1132,18 @@ pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option
 /// Where `id` is in the saved list of who is on screen, if it is in there.
 pub(crate) fn place_on_screen(parts: &Parts<'_>, id: &str) -> Option<usize> {
     crate::cast::place(parts.settings.get(crate::cast::SAVED_KEY).as_deref(), id)
+}
+
+/// Once the page has sent its last changes, wait for their write before it answers Closing.
+#[tauri::command]
+pub async fn settings_flush(window: WebviewWindow) -> Result<WriteStatus, String> {
+    check(&window)?;
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = app.state::<Settings>();
+        let _ = settings.flush();
+        settings.write_status()
+    }).await.map_err(|e| e.to_string())
 }
 
 /// The page's answer to `Closing`: everything it had to send is in the app, and the window goes, or the app quits.
@@ -963,7 +1197,7 @@ pub async fn open_settings(
     if let Some(part) = part.as_deref().filter(|p| !PARTS.contains(p)) {
         return Err(format!("{part} is not a part of the settings window"));
     }
-    overlays.logger()(serde_json::json!({ "kind": "panel", "open": "click", "show": id, "part": part, "overlay": window.label() }));
+    overlays.logger()(serde_json::json!({ "kind": "panel", "open": "click", "part": part, "overlay": window.label() }));
     match part {
         Some(part) => open_revealing(window.app_handle(), &part),
         None => open_showing(window.app_handle(), &id),
@@ -1054,7 +1288,13 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
         return Err(format!("no file known for {app}"));
     }
     let size = size.clamp(16, 256);
-    crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
+    seen_icon(move || crate::system::app_icon(&file, size)).await?
+        .map(tauri::ipc::Response::new).ok_or_else(|| "no icon".into())
+}
+
+async fn seen_icon<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    static ICONS: crate::installed::Lookups<4> = crate::installed::Lookups::new();
+    ICONS.run(work).await
 }
 
 #[cfg(test)]
@@ -1065,6 +1305,30 @@ mod outside_tests;
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_tray_update_waits_for_edits_and_a_refusal_keeps_the_window() {
+        for saved in [true, false] {
+            let panel = Panel::default();
+            assert!(panel.finish_for_update(|_| panic!("no page")));
+            let (asked, page) = mpsc::channel();
+            panel.lock().events = Some(Channel::new(move |_| {
+                asked.send(()).unwrap();
+                Ok(())
+            }));
+            std::thread::scope(|scope| {
+                let update = scope.spawn(|| panel.finish_for_update(|_| panic!("the page answered")));
+                page.recv_timeout(CLOSE_WAIT).unwrap();
+                assert!(!update.is_finished());
+                if saved {
+                    assert!(panel.may_go(1));
+                } else {
+                    assert_eq!(panel.keeps(1, Instant::now()), Some(Held::Closing));
+                }
+                assert_eq!(update.join().unwrap(), saved);
+            });
+        }
+    }
 
     #[test]
     fn the_closing_window_waits_for_its_page_and_goes_once() {
@@ -1209,6 +1473,27 @@ mod tests {
         assert_eq!(panel.lock().quits.unwrap().by, at(5000) + QUIT_WAIT);
         assert_eq!(panel.keeps(2, at(5100)), None);
         assert!(ends(&panel, 2));
+    }
+
+    #[test]
+    fn a_failed_write_on_quit_without_a_window_asks_the_new_page_once() {
+        let (panel, at) = (Panel::default(), clock());
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Now);
+        assert_eq!(panel.ask_after_failed_write(), Some(1));
+        let (send, receive) = mpsc::channel();
+        let events = Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(text) = body {
+                send.send(serde_json::from_str::<Value>(&text).unwrap()).unwrap();
+            }
+            Ok(())
+        });
+        assert!(panel.attached(events).is_some());
+        assert_eq!(receive.try_recv().unwrap(), json!({ "type": "closing", "ticket": 1, "wait": 1500 }));
+        assert_eq!(panel.keeps(1, at(500)), Some(Held::Quit));
+        assert_eq!(panel.ask_to_quit(at(2000)), Close::Asked(2));
+        assert_eq!(panel.keeps(2, at(2100)), None);
+        assert!(ends(&panel, 2));
+        assert_eq!(panel.ask_after_failed_write(), None);
     }
 
     #[test]
@@ -1537,5 +1822,20 @@ mod tests {
         assert_eq!((w, h), (784.0, 512.0));
         assert_eq!(room_above(16, 1.0), 16);
         assert_eq!(room_above(-20, 1.0), 0);
+    }
+
+    #[test]
+    fn the_open_window_fits_the_smaller_work_area_after_a_display_change() {
+        let fit = WindowFit {
+            origin: PhysicalPosition::new(-1280, 40), area: PhysicalSize::new(1280, 640),
+            frame: PhysicalSize::new(32, 80), scale: 2.0,
+        };
+        assert_eq!(fit.minimum(), PhysicalSize::new(1248, 560));
+        let inner = fit.limit(PhysicalSize::new(1520, 1040));
+        assert_eq!(inner, fit.minimum());
+        assert_eq!(fit.position(PhysicalPosition::new(-1000, 160), inner), fit.origin);
+        let fit = WindowFit { area: PhysicalSize::new(1920, 1080), scale: 1.0, ..fit };
+        assert_eq!(fit.minimum(), PhysicalSize::new(760, 520));
+        assert_eq!(fit.limit(inner), inner);
     }
 }

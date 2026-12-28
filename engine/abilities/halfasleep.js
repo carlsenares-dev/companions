@@ -10,6 +10,7 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has (its
 // eyes, a hop). caughtOut() is the scene with both run tokens (his own first).
 
+import { noBlink } from './temporary.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, chance, isCurrent } from '../core.js';
 import { cast, setShape, handPoint } from '../companion.js';
@@ -113,7 +114,7 @@ export async function caughtOut([g, gF]) {
     broom.held = 1;
     p.armR = 'up'; turn(me, 0); p.eyes = 'center'; p.variant = null;
     f.eyes = 'wide';
-    me.nextBlink = clockNow() + 5000;                    // he does not blink
+    noBlink(g, 5000);                    // he does not blink
     await wait(700, gF);
     f.eyes = look;
     await wait(900, gF);
@@ -168,7 +169,7 @@ async function statue(g) {
     p.eyes = 'left'; await wait(300, g);
     p.eyes = 'right'; await wait(300, g);
     p.eyes = 'center'; p.armR = 'up'; p.armL = 'side'; p.variant = 'smile';
-    me.nextBlink = clockNow() + 12000;
+    noBlink(g, 12000);
     await wait(1300, g);
     bird = birdVisit(me, () => (me.bbox ? { x: me.x + s, y: me.y - (me.shape.bh + me.shape.leg) * s - s / 2 } : null), { stay: 3200, from: chance(0.5) ? 1 : -1 });
     await wait(1500, g);
