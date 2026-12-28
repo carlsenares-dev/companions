@@ -178,7 +178,7 @@ doesn't count.
 | `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
 | `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
-| `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in the skin, the hat and the clothes that were chosen for it. |
+| `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in its current looks. |
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
 | `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them, and all of them while it is over a control it can't leave): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
@@ -744,7 +744,7 @@ viewport.
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion, cut to the parts of it that take clicks, and the round settings button. |
 | `sheet.js` | The settings sheet: the shared menu in a dialog, with its head: the Pause control, the language and close. |
 | `keep-inside.js` | What is pressed in the open sheet stays there: the page around it hears of no click, and of no key that is for the sheet. |
-| `sheet-head.js` | the head above the [settings menu](../ui/menu/README.md) |
+| `sheet-new.js`, `sheet-old.js` | Which menu the sheet shows, and how its head looks: `ui/menu/`, or the one there was before (`ui/panel.js`). `sheet.js` names one of them, a build has only that one, and `node web/build.mjs --menu old` builds the other. |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `on-demand.js` | Where the parts come from that only a page's own script asks for (`made.js`, `directed.js`): modules when unbundled; in the build, their own files. |
 | `made.js`, `made-moves.js` | The companions a page brings itself (`addDesign`): checked, with their moves, kept for the next start. |
@@ -768,6 +768,7 @@ cd web && npm ci && cd ..                # once: esbuild, pinned in package.json
 node web/build.mjs                       # web/dist/companions.min.js, its .map, web/dist/companions/ and LICENSES.txt
 node web/build.mjs --only clawd,chrome   # with just these
 node web/build.mjs --out <file>          # the script somewhere else (companions/ and LICENSES.txt next to it)
+node web/build.mjs --menu old            # with the settings menu there was before
 ```
 
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
@@ -875,6 +876,7 @@ opens nothing.
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP
 node web/check.mjs --no-build --shots <dir>  # with the file already built; screenshots there
+node web/check.mjs --menu old                # with the settings menu there was before
 node web/test/sheet.mjs                      # what is in the settings sheet; --shots <dir> takes pictures of its pages
 node web/test/sheet.mjs --only sizes         # which files its first opening and its tab Moves bring, and how large they are
 node web/check-world.mjs                     # the page world on every fixture page

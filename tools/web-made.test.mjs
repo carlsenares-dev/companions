@@ -91,7 +91,7 @@ test('a companion from a player skin gets its plan\'s moves, and what its looks 
   const { made, paints } = await page(), { design: skin } = await openSkin(await encodePng(TEST_SKINS.gardener.draw()));
   await assert.rejects(made.add({ ...skin, id: ID, name: 'Mia', body: { ...skin.body, gap: 1 } }), /it isn't one that was made with Companions/);
   assert.equal(await made.add({ ...skin, id: ID, name: 'Mia' }), true);
-  assert.deepEqual([paints.length, live.all[ID].design.moves.sleep, !!ability('playerbed')], [1, 'playerbed', true]);
+  assert.deepEqual([paints.length, live.all[ID].design.moves.sleep, !!ability('playerfort')], [1, 'playerfort', true]);
   live.runtime.setOnScreen(ID, true);
   await live.step(60);
   assert.deepEqual([live.cast.length, live.errors], [2, []]);

@@ -205,7 +205,7 @@ const looksOf = me => ({ alpha: me.alpha, tint: me.tint, outfit: JSON.stringify(
 async function leftBehind(me, before, stopped, clock, draw) {
   await stopped();
   const left = [], after = looksOf(me);
-  if (me.wornForNow) after.outfit = before.outfit;             // (the runtime gives back what was on its head)
+  if ('restoreHead' in me) after.outfit = before.outfit;             // (the runtime gives back what was on its head)
   for (const k of Object.keys(before)) if ((after[k] ?? null) !== (before[k] ?? null)) left.push(`leaves its ${k} changed${k === 'alpha' ? ` (${me.alpha.toFixed(2)})` : ''}`);
   const { outfit, tint } = me;
   for (const c of cast) clearProps(c);

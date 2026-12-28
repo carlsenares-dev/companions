@@ -125,14 +125,10 @@ test('its ball is in the air as a window is put in front of either: it falls apa
 // ---------- what falls off a window ----------
 test('a window with snow on it goes: whoever is below it is buried, but not when another one comes in that moment that covers the whole screen', async () => {
   const buried = () => [...props].some(o => o.kind === 'snowHeap'), covers = [0, 1600, 0, 900];
-  for (const [what, windows, falls] of [['it is closed', [[], OTHER], true], ['it is switched off', null, true], ['one comes that covers all', [[], OTHER, covers], false]]) {
+  for (const [what, windows, falls] of [['it is closed', [[], OTHER], true], ['one comes that covers all', [[], OTHER, covers], false]]) {
     await page({ bit: ['floor', 500] });
     assert.ok(desk.depth(500) > 1, 'snow lies above it');
-    if (windows) desk.let(windows);
-    else {
-      desk.screen.surfaces = desk.screen.surfaces.filter(s => s.ownerId !== 'w0');
-      desk.screen.occluders = desk.screen.occluders.map(w => w.id === 'w0' ? { ...w, walkable: false } : w);
-    }
+    desk.let(windows);
     let was = false;
     for (const end = desk.world.now + 3 * SECOND; desk.world.now < end;) { await desk.play(desk.every); was ||= buried(); }
     assert.equal(was, falls, what);

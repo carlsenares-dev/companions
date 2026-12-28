@@ -6,7 +6,7 @@ import { refuse } from './companions.js';
 
 export function withCompanion({ host, made, ask, live }) {
   const drafts = host.drafts;
-  const mark = ({ id, rev, ...file }, on) => ask(drafts.save(id, writeDraft({ ...file, withCompanion: on }), rev));
+  const mark = ({ id, rev, ...file }, on) => ask(drafts.save(id, writeDraft({ ...file, withCompanion: on }), rev, true));
 
   // The host can have more than fits in one answer. A draft that's back makes room for the next.
   async function recover(owner) {

@@ -94,9 +94,9 @@ test('whoever watches is never struck', async () => {
   assert.ok(watched > 10, `${watched} watched`);
 });
 
-// Picked up as soon as there is something of it to get hold of. (In the middle of its blocks there isn't, for a moment.)
+// Picked up as soon as there is something of it to get hold of. (In the middle of its blocks there isn't, for a moment, nor under the ground, where Hades keeps it for a second and a half.)
 async function grab(world, id) {
-  for (let frames = 0; ; frames++) try { return world.pickUp(id); } catch (e) { if (frames > 60) throw e; await world.frame(); }
+  for (let frames = 0; ; frames++) try { return world.pickUp(id); } catch (e) { if (frames > 120) throw e; await world.frame(); }
 }
 // What a person or a page can do in the middle of it.
 const CUTS = {

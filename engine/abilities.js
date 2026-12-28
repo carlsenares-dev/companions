@@ -13,8 +13,6 @@
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
 //     sleep: { fallAsleep: async g => { ... }, wakeUp: async g => { ... } },
 //     idle: async g => { ... },                             // something it does now and then on its own
-//     room: me => true,                                     // ... that says itself whether there's room for it where it is, before it is picked (idle-room.js): then
-//                                                           // nobody measures how far it reaches (tools/idle-reach.mjs). It asks the same again as it begins
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how

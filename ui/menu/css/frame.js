@@ -16,13 +16,10 @@ export default `
 & .ic svg { width: var(--icon); height: var(--icon); }
 
 /* the side bar */
-& .list { display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
+& .list { display: flex; flex-direction: column; min-height: 0; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
 & .item, & .row { flex: none; display: flex; align-items: center; }
 & .item { gap: var(--space-2); min-height: var(--item-high); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
 & .item > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }           /* (only a word that is longer than the row breaks: with large letters) */
-/* (how many are new stands beside the words where both fit, else under them: a word never breaks for it) */
-& .item:has(> small) { flex-wrap: wrap; row-gap: 0; }
-& .item:has(> small) > span:not(.ic) { flex: 1 1 min-content; max-width: calc(100% - 16px - var(--space-2)); overflow-wrap: break-word; }       /* (its longest word is what has to fit beside them) */
 & .item small { flex: none; margin-inline-start: auto; white-space: nowrap; color: var(--ink-2); font-weight: var(--bold); }
 & .item:hover, & .row:hover { --fill: var(--hover-on-ground); }
 & .list h2 { flex: none; padding: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-3); font-size: var(--text-small); }
@@ -30,7 +27,7 @@ export default `
 /* (room at both ends for a picture that reaches over its row: pics.js) */
 & .them { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-block: calc(-1 * var(--space-2)) 0; margin-inline: calc(-1 * var(--list-start)) calc(-1 * var(--list-end)); padding-block: var(--space-2) var(--space-0); padding-inline: var(--list-start) var(--list-end); }
 /* (WebKit before 18.2 doesn't know scrollbar-width) */
-& :is(.them, .list)::-webkit-scrollbar { display: none; }
+& .them::-webkit-scrollbar { display: none; }
 & .them p { padding: var(--space-2); color: var(--ink-3); }
 & .row { padding-inline-end: var(--space-2); }
 & .pick { flex: 1; min-width: 0; min-height: var(--row-high); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
@@ -72,20 +69,20 @@ export default `
 & .stage .head :is([class^="sign-"], .done > .ic) { filter: var(--halo-sign); }
 /* (what stands beside them goes under them where the words are too long for both) */
 & .tabs { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: var(--tabs-high); padding: 0 var(--side); }
-& .tabs > [role="tablist"] { display: flex; min-height: var(--tabs-high); }
+& .tabs > [role="tablist"] { display: flex; height: var(--tabs-high); }
 & .tabs [role="tab"] { position: relative; font-size: var(--text-head); color: var(--ink-2); }
 & .tabs [role="tab"].on { color: var(--ink); font-weight: var(--heavy); }
 & .aside { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-2); }
 & .back { flex: none; display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
-& .body { --above: var(--space-4); flex: 1; min-height: 0; padding: var(--above) var(--side) var(--space-5); }
+& .body { flex: 1; min-height: 0; padding: var(--space-4) var(--side) var(--space-5); }
 & .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
 /* (WebKit alone knows this font. When a bar comes that takes room, it keeps a grid's rows as high as they were before it, and a name that
    needs one more line then runs out of its tile. So its place is there from the start: empty as long as there is nothing to scroll.) */
 @supports (font: -apple-system-body) { & .scroll { overflow-y: scroll; } }
 /* (what goes on beyond the edge fades out there) */
-& :is(.scroll, .them, .list)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
-& :is(.them, .list)[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
-& :is(.them, .list)[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
+& :is(.scroll, .them)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+& .them[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
+& .them[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
 
 /* a smaller window */
 @container menu (width < 900px) {
@@ -95,13 +92,11 @@ export default `
 @container menu (height < 620px) {
   &.tree { --item-high: 32px; --row-high: 36px; --head-high: 50px; --text-title: 22px; --tabs-high: 38px; --line-high: 40px; --sign-big: 96px; }
   & .list h2 { padding-top: var(--space-2); }
-  & .body { --above: var(--space-3); }
+  & .body { padding-top: var(--space-3); }
 }
-/* (so low that the ways around alone fill it: then the whole side bar scrolls, not only those on the screen. And where what stands over
-   a page's content leaves no room for that, the whole page scrolls, until there is enough of it to scroll in) */
+/* (so low that the ways around alone fill it: then the whole side bar scrolls, not only those on the screen) */
 @container menu (height < 400px) {
-  &.tree { --body-least: max(30cqh, 120px); }
-  & .list, & .page { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
+  & .list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
   & .them { flex: none; overflow: visible; }
 }
 

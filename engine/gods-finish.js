@@ -9,7 +9,7 @@ import { clockNow } from './clock.js';
 import { findWay, getAway } from './getaway.js';
 
 const MISSES = 0.3;                       // how often the one that is losing tries it first
-const LOOKS = 500, AT_LEAST = 200;        // ms: how long the two look at each other then, from when it is over (whoever got away may still be glad about that)
+const LOOKS = 500;                        // ms: how long the two look at each other then, while the last of it goes
 
 export default function godsFinish(moves) {
   const { foeOf, fighterOf, span, crowded, face, drop, both, perform, awe, unleash, guard, mark, popBack, dazed } = moves;
@@ -34,8 +34,6 @@ export default function godsFinish(moves) {
       goes = { place, by: clockNow() + ms, way: way(place) ?? (spotPoint(winner, planned.spot) && planned) };
       return place;
     };
-    let over = 0;
-    const tries = async me => { await perform(D, me, 'tries it first', act => unleash(D, act, null, slips), true); over = clockNow(); };
     const dodges = async () => {
       const looks = awe(D, g);
       looks.catch(() => {});
@@ -44,14 +42,14 @@ export default function godsFinish(moves) {
       while (D.ultra.on) await guard(D, g, 80);
       await looks;
     };
-    await both(theirs(tries)(loser), theirs(dodges)(winner));
+    await both(theirs(me => perform(D, me, 'tries it first', act => unleash(D, act, null, slips), true))(loser), theirs(dodges)(winner));
     if (!D.live()) return;
     // It has missed. A look at each other.
     face(loser, winner);
     face(winner, loser);
     loser.pose.eyes = 'wide';
     mark(loser);
-    await wait(Math.max(LOOKS - (clockNow() - over), AT_LEAST), g);
+    await wait(LOOKS, g);
     loser.pose.eyes = 'center';
   }
 

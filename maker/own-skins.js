@@ -19,7 +19,7 @@
 // kept but couldn't be put on, the answer has both, the id and refused.
 //
 // Where they are: one of ours has a file for each (ourPlace in kept-things.js; writeSkin in engine/own-file.js), and those of one that somebody
-// drew are in its file, in the drawing (theirPlace in skins-in-drawing.js). The runtime gets them from there by itself (runtime/made.js). A chosen one that
+// made are in its drawing (theirPlace in skins-in-drawing.js). The runtime gets them from there by itself (runtime/made.js). A chosen one that
 // isn't here, or doesn't fit any more, stays chosen, and is worn as soon as it's there again. A choice that couldn't be saved is taken
 // back, so what is seen is what is kept (choices.js, with what isn't solved there).
 //

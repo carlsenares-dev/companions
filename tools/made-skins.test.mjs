@@ -492,7 +492,7 @@ test('in the editor: a step there is no room for changes nothing beside the draw
 
 test('one that is too large all the same isn\'t saved, neither as a draft nor as a companion, and what is there stays', async t => {
   const full = filledTo(300), over = addSkin(full, coloredFor(bit, 1)), text = fileOf(full), { host, texts, writes } = await pretendHost({ made: { [ID]: text } }), { made, drafts } = await windowOn(t, host);
-  for (const answer of [await made.changeSkins(ID, () => over), await drafts.changeSkins(ID, () => over)]) {
+  for (const answer of [await made.changeSkins(ID, () => over), await drafts.changeSkins(ID, () => over), await made.changeDrawn(ID, { design: build(full).design, source: full, own: over.skins }, () => true)]) {
     assert.deepEqual([answer.refused.code, answer.refused.text], ['too-big', STRINGS['made.draft.no.too-big']]);
   }
   const huge = withSkins(bit, ...[100000, 100000, 62000].map((size, i) => filler(size, skinId(i)))), kept = drafts.keep(OTHER, huge);

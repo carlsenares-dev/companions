@@ -1,6 +1,6 @@
-// A page of the menu (ui/menu/), as small as one can be that does everything a page does: it draws, tries things on, changes them with
+// A page of the new menu (ui/menu/), as small as one can be that does everything a page does: it draws, tries things on, changes them with
 // Undo, pulls a slider, opens a small menu, plays a move, opens an editor and has something in it that another module made. ui/menu/README.md
-// goes through it, and page-frame.js opens it in the place of a companion's page and has the frame prove itself there.
+// goes through it, and new-frame.js opens it in the place of a companion's page and has the frame prove itself there.
 // (Its words stand here because nobody translates them. A page of the menu has them in ui/menu/texts/ and asks for them with t().)
 import { companionName } from '/ui/content.js';
 import { lookFor } from '/engine/skins.js';

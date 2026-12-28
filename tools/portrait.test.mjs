@@ -7,8 +7,7 @@ import test, { beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { design as read } from './live-runtime.mjs';
 import { makeCompanion } from '../engine/companion.js';
-import { lazyPicture, sprite, sprites } from '../ui/portrait.js';
-import { pic, EVEN } from '../ui/menu/pics.js';
+import { lazyPicture, mainColor, sprite, sprites } from '../ui/portrait.js';
 import { seenOn } from '../ui/recolor.js';
 import { glance, whenLost } from '../ui/lost.js';
 
@@ -97,6 +96,13 @@ test('one that is no longer on the page is not tried again', async () => {
   look([canvas]);
   await passes(60000);
   assert.equal(reads, 2);
+});
+
+test('the color of a page is found the next time', async () => {
+  const its = sprite(design, lookOf('color'));
+  next = ['error'];
+  assert.equal(mainColor(its), null);
+  assert.equal(mainColor(its), '#c82828');
 });
 
 test('what can be clicked to recolor it is read once more, and else found the next time', async () => {
@@ -198,17 +204,4 @@ test('when it never works, it is not tried for ever', async () => {
   await passes(1);
   assert.equal(draws, 4);
   unheard();
-});
-
-test('a side bar picture that could not be read is tried again when it comes into view', async () => {
-  const canvas = document.createElement('canvas'), me = makeCompanion(design, 1);
-  document.body.append(canvas);
-  pic(me, { ...EVEN.row, look: lookOf('side bar') }).props.paint(canvas);
-  await null;
-  next = ['error', 'error'];
-  comes(canvas);
-  assert.deepEqual([watched.has(canvas), reads], [true, 2]);
-  comes(canvas);
-  assert.deepEqual([watched.has(canvas), reads], [false, 3]);
-  assert.ok(canvas.getContext('2d').colors.size);
 });

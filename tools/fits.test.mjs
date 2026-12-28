@@ -180,7 +180,7 @@ test('the Cheshire Cat\'s hat goes with its ears and comes back with them, and n
     try {
       world.place('cheshire-cat', 'window', 800);
       const me = world.me('cheshire-cat'), red = ofHat('cheshire-cat', 'tophat');
-      world.runtime.setCompanion('cheshire-cat', { outfit: { head: 'tophat' } });
+      me.outfit = { ...me.outfit, head: 'tophat' };
       await world.play(100);
       assert.ok(red.size && hatShows(me, red), 'it has one on');
       let over = false, grins = 0, hung = 0, awake = false, grin = false;
@@ -194,7 +194,7 @@ test('the Cheshire Cat\'s hat goes with its ears and comes back with them, and n
       await world.play(100);
       assert.ok(grins > 200, `only the grin for ${grins} frames`);
       assert.equal(hung, 0, 'frames with a hat over it');
-      assert.ok(me.outfit.head === 'tophat' && me.wornForNow === null && hatShows(me, red), 'it has it on again');
+      assert.ok(me.outfit.head === 'tophat' && !('restoreHead' in me) && hatShows(me, red), 'it has it on again');
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }
@@ -207,7 +207,7 @@ test('while the Kitsune looks like a friend its own hat is gone, and then it is 
       world.place('kitsune', 'window', 700);
       world.place('clawd', 'window', 800);
       const [me, F] = ['kitsune', 'clawd'].map(world.me), red = ofHat('kitsune', 'tophat');
-      world.runtime.setCompanion('kitsune', { outfit: { head: 'tophat' } });
+      me.outfit = { ...me.outfit, head: 'tophat' };
       await world.play(100);
       let over = false, copied = 0, hung = 0;
       world.runtime.commands.runPair(me, F, async (g, gF) => { try { await trick(g, gF); } finally { over = true; } });
@@ -218,7 +218,7 @@ test('while the Kitsune looks like a friend its own hat is gone, and then it is 
       await world.play(100);
       assert.ok(copied > 60, `the friend's double for ${copied} frames`);
       assert.equal(hung, 0, 'frames with two hats');
-      assert.ok(me.outfit.head === 'tophat' && me.wornForNow === null && hatShows(me, red), 'it has it on again');
+      assert.ok(me.outfit.head === 'tophat' && !('restoreHead' in me) && hatShows(me, red), 'it has it on again');
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }
@@ -246,7 +246,7 @@ test('what it got from a friend to wear is gone, too, while the Kitsune looks li
       const [me, F, giver] = ['kitsune', 'clawd', from].map(world.me);
       await world.play(100);
       await give(world, me, giver);
-      world.runtime.setCompanion('kitsune', { outfit: { head: chosen } });
+      me.outfit = { ...me.outfit, head: chosen };
       const gift = [...props].find(p => ['worn', 'papercrown'].includes(p.kind) && p.me === me);
       assert.ok(gift, `${from}: it got something`);
       if (chosen === 'none') assert.ok(shows(gift), `${from}: and wears it`);
