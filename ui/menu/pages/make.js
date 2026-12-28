@@ -3,7 +3,7 @@
 // "bin" (make-yours.js). A page leads only to what this host has (does.has).
 //
 // What came of files that were chosen or dropped is said on the first page, over everything else: whoever drops one anywhere on the menu is led here
-// (../../made.js). There is one key for what does the same on today's page: "made:choose", "made:color", "made:app", "made:bin" and "made:where".
+// (../../made.js).
 import { companionName } from '../../content.js';
 import { t } from '../../strings.js';
 import { find, foundBy } from '../find.js';
@@ -26,7 +26,7 @@ function first(place, does) {
   const { has, around: { mine, maker } } = does, files = mine.files(maker), { rows } = theirsOf(place, does), kept = rows.filter(one => !one.gone), unfinished = kept.find(one => one.isUnfinished && !one.locked);
   const big = (kind, press) => tile({ focus: `make:${kind}`, sign: SIGNS[kind](does), text: t(CALLED[kind]), press, cls: 'big' });
   return page(place, does, { title: t('made.entry'), kind: 'making' },
-    ...said(files),
+    ...fileRows(files),
     h('button', { type: 'button', key: 'star', 'data-focus': 'made:choose', class: 'tile star', onclick: files.choose }, h('span', { class: 'becomes', 'aria-hidden': 'true' }, flat(), icon('open'), figure({ w: 104, h: 112, most: 8 })),
       h('span', { class: 'words' }, h('b', {}, t('make.star')), h('span', { class: files.answers.some(one => one.asked) ? 'btn' : 'btn primary' }, t('make.choose')))),
     h('div', { class: 'tiles three', key: 'three' }, big('companion', () => step(does, 'new')), has.skins ? big('skin', () => step(does, 'who', { kind: 'skin' })) : null, has.animations ? big('animation', () => step(does, 'who', { kind: 'animation' })) : null),
@@ -39,7 +39,7 @@ function first(place, does) {
       place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null));
 }
 // What there is to say of files, as `files` in made.js gives it.
-function said({ isOpening, tooMany, answers, problems }) {
+export function fileRows({ isOpening, tooMany, answers, problems }) {
   const answer = ({ key, file, asked, text, isBusy, buttons }) => h('div', { key, class: 'note answer', role: asked ? 'group' : null, 'aria-label': asked, tabindex: '-1', 'data-focus': key, 'aria-busy': isBusy ? 'true' : null },
     h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file), h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? ' ' : null, text),
     buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => btn(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }))) : null);
@@ -63,7 +63,7 @@ function begins(place, does) {
     has.copy ? from('copy', 'make:copy', () => step(does, 'who', { kind: 'copy' })) : null,
     from('file', 'make:file', files.choose)].filter(Boolean);
   // (All in one row, or in two that are full.)
-  return page(place, does, { title: t('make.new'), kind: 'making' }, ...said({ ...files, answers: [], tooMany: null, problems: [] }), h('div', { class: `tiles ${ways.length > 5 ? 'three' : 'five'}`, key: 'from' }, ways));
+  return page(place, does, { title: t('make.new'), kind: 'making' }, ...fileRows({ ...files, answers: [], tooMany: null, problems: [] }), h('div', { class: `tiles ${ways.length > 5 ? 'three' : 'five'}`, key: 'from' }, ways));
 }
 
 // Which one is copied, or for whom it is: those on the screen first, as it was when the page was opened. A click goes straight into the editor.

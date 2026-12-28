@@ -1,6 +1,6 @@
 // What Clawd's ultracode (ultracode.js) puts on the screen, each drawn once and put down as often as it takes: its little ones in all their
 // poses (crewSheet), lines of code (codeLines), a small terminal window (windowPicture), the spark it thinks with (sparkOf), and the giant
-// its little ones make (giantOf). Not an ability itself.
+// its little ones make (giantOf). And the ways out of either of its big attacks (waysOut). Not an ability itself.
 //
 // Every picture has one pixel for a square and is put on the screen enlarged, so it is small however large the screen is.
 
@@ -11,6 +11,7 @@ import { blit, colorOf } from '../pixels.js';
 import { blendHex } from '../color.js';
 import { emit } from '../particles.js';
 import { props } from '../stage.js';
+import { floorY } from '../world.js';
 import { clockNow } from '../clock.js';
 import { TINY } from './crabparts.js';
 
@@ -18,6 +19,13 @@ export const RAINBOW = ['#FF5D5D', '#FF8A3D', '#FFB52E', '#FFD93B', '#B8E04A', '
 export const LIGHT = '#FFF1C2', GOLD = '#FFD25A', BACK = '#26211E', EDGE = '#5A4E47', INK = '#F0936F', DONE = '#7FE0A2';
 const HUES = RAINBOW.length;
 export const hueOf = i => ((Math.floor(i) % HUES) + HUES) % HUES;
+
+// Beside whoever it is for, for one that gets away (clear in miss.js): on a window only away from Clawd, and on one in the upper part of the
+// screen low over it, since a leap would go out over the top.
+export function waysOut(me, foe) {
+  const side = Math.sign(foe.x - me.x) || 1, base = floorY();
+  return foe.y < base ? [{ side, low: foe.y < 0.55 * base }] : [{ side }, { side: -side }];
+}
 
 // A landing shakes the ground only. A second reaction could touch somebody whose blow was refused.
 export function impact(me, x, y, power) {

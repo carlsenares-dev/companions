@@ -16,8 +16,7 @@ const { findSpots } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js');
 const { wardrobe, wornNow } = await import('../engine/outfits.js');
 const { duel } = await import('../engine/fights.js');
-// (In its duels it has nothing else along: tools/skins-extras.test.mjs.)
-(await import('../engine/abilities/playerextras.js')).DRAWN.id = null;
+const { aliveLoop } = await import('../engine/acts.js');
 
 const skins = Object.keys(TEST_SKINS).map(testDesign);
 await loadAbilities(Object.fromEntries(skins.map(d => [d.id, d])));
@@ -125,7 +124,7 @@ test('it needs room for its helmet, a hat takes the helmet\'s place, and other c
   const stage = makeStage({ s: 3 }), me = stage.add(skins[0], 'floor', 60), plain = heightOf(me);
   me.over = { key: 'moonarmor' };
   assert.equal(heightOf(me), plain + SETS[0].high * me.s);
-  me.outfit = { body: 'none', head: 'nightcap' };
+  applySettings(me, { outfit: { head: 'nightcap' } });
   assert.ok(!wears(me).includes('helmet') && wears(me).includes('chest'));
   assert.deepEqual(settingsOf(me).outfit, { body: 'none', head: 'nightcap' }, 'what it puts on itself is no setting');
   applySettings(me, { outfit: { body: 'suit' } });
@@ -212,6 +211,28 @@ test('other armor chosen in the middle of a duel: that one loses its pieces from
   if (stage.errors.length) throw stage.errors[0];
   assert.ok(done && changed, 'it was hit, and changed its armor');
   stage.done();
+});
+
+test('its own armor stays on for a minute or so, and comes off before it does anything else of its own', async () => {
+  const wore = [];
+  for (let n = 0; n < 5; n++) {
+    const stage = makeStage({ s: 3, seed: `a day in armor, ${n}` }), me = stage.add(skins[n % skins.length], 'floor', 400);
+    me.does = Object.fromEntries(['playerhide', 'playerpillows', 'playerrace'].map(id => [id, false]));   // (nobody else is here)
+    let on = 0, off = 0, live = false;
+    stage.run(me, dress);
+    await stage.play(240000, () => {
+      if (!live && me.over?.until) { live = true; on = stage.now(); stage.run(me, g => aliveLoop(g, { alive: () => true, chatOpen: () => false, idleFor: () => 0, wakeUp: () => true })); }
+      if (live && !me.over) off ||= stage.now();
+      return off > 0;
+    });
+    if (stage.errors.length) throw stage.errors[0];
+    assert.ok(on && off, `${me.design.id}: on, and off again`);
+    wore.push(Math.round((off - on) / 1000));
+    stage.done();
+  }
+  console.log(`worn for ${wore.join(', ')} s`);
+  assert.ok(Math.min(...wore) >= 45 && Math.max(...wore) <= 180, `${wore}`);
+  assert.ok(wore.filter(s => s <= 120).length >= 4, `mostly not much longer than it means to: ${wore}`);
 });
 
 test('with everything at rest nothing grows where it stands', async () => {

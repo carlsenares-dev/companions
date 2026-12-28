@@ -285,7 +285,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   }
   function go(back) {
     if (back && anew) { anew = false; return; }
-    if (select.unpasted() || !history.can()[back ? 'undo' : 'redo']) return;
+    if ((back && select.unpasted()) || !history.can()[back ? 'undo' : 'redo']) return;
     const left = now();
     history[back ? 'undo' : 'redo']();
     const { before, after } = places.get(back ? left : now());

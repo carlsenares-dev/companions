@@ -45,7 +45,6 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ ...work.result(about).out, name: about.name }); },
     design: about => work.result(about).design, reason: about => wrong(work.result(about)), knows: work.known, show,
     draw, line, beside: words, describe, locked: () => (work.state().begins ? t('play.no.none') : null), mirrors: () => work.state().mirrors, hat: work.hat, plays,
-    grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), hold: id => work.hold(id), away: id => work.away(id) },
     holds(on) { if (on) roomy = null; }, escape, keys });
   const telling = createTelling(about => {
     const { out, draft, problem, begun } = work.result(about), answer = onChange(out ?? draft ?? null, about.name, problem, begun);

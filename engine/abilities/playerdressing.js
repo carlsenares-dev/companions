@@ -8,7 +8,7 @@
 
 import { clockNow } from '../clock.js';
 import { Cancelled, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
-import { cast, setShape, pulse } from '../companion.js';
+import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { roomBeside } from './roombeside.js';
@@ -222,9 +222,9 @@ export async function putOn(g, set, { key = set.id, life = null } = {}) {
 }
 
 const has = (me, id) => (me.over ? !me.over.on || me.over.on.get(id) : false);
-// All it has on falls off it at once. (Off the screen by now, it is all gone with it.)
+// All it has on falls off it at once.
 export function dropAll(me, set, life = null) {
-  if (me.over && cast.includes(me)) for (const { id } of set.pieces) if (has(me, id)) comesOff(me, set, id, seen(life, me));
+  if (me.over) for (const { id } of set.pieces) if (has(me, id)) comesOff(me, set, id, seen(life, me));
   me.over = null;
 }
 // Off with it: it shakes itself like a wet dog, and the pieces fly.

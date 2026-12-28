@@ -59,6 +59,41 @@ test('while they are juggled each of them stays on the screen and is seen, every
   }
 });
 
+const FLASH = ['#FFFFFF', '#FFF3A0', '#FFD84A'], plain = '#C06040', colored = c => (typeof c.tint === 'function' ? c.tint(plain) : plain);
+test('every hit of a little one flashes where it hits and sparks fly off, and each of those who are hit is pale for a moment', async () => {
+  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) for (const what of ['to its right', 'three']) {
+    const said = `${size}, ${what}`, seen = new Set(), was = hooks.effectBehind;
+    let pen = null, squares = [], sparks = [], all = 0, pale = null, lit = null;
+    hooks.effectBehind = (x, y) => { sparks.push([x, y]); };          // (asked for each of them: particles.js)
+    const got = await play({ ...screen, ...PLACES[what], watch(S, now, others) {
+      const { u, hold } = S;
+      if (!pen) {
+        pen = env.ctx;
+        const fill = pen.fillRect;
+        pen.fillRect = (x, y, w, h) => { if (FLASH.includes(pen.fillStyle) && w === 2 * u && h === w) squares.push([x + u, y + u]); fill(x, y, w, h); };
+      }
+      all = hold.reduce((n, { hits }) => n + hits.length, 0);
+      for (const { foe, from, landed, wide, high, hits } of hold) for (const hit of hits) {
+        if (!from || landed || now < hit.at || now - hit.at >= 130) continue;
+        const flew = sparks.filter(at => Math.hypot(at[0] - foe.x, at[1] - foe.y + high / 2) < 1).length;
+        assert.ok(seen.has(hit) || flew >= 3, `${said}: ${flew} sparks with a hit (${hit.kind})`);
+        seen.add(hit);
+        // (From below at its feet, from above on its head, else at the side it comes from.)
+        const x = foe.x + (['under', 'head'].includes(hit.kind) ? 0 : hit.d * wide), y = foe.y - ({ under: 0, head: high }[hit.kind] ?? 0.45 * high);
+        const near = squares.filter(at => Math.hypot(at[0] - x, at[1] - y) < 5.5 * u).length;
+        assert.ok(near >= 8, `${said}: ${near} squares ${now - hit.at} ms after a hit (${hit.kind})`);
+      }
+      pale ??= others.map(() => []); lit ??= others.map(() => 0);
+      if (now < S.litAt) others.forEach((o, i) => { if (colored(o) !== plain) lit[i] += 16; else if (lit[i]) { pale[i].push(lit[i]); lit[i] = 0; } });
+      squares = []; sparks = [];
+    } }).finally(() => { hooks.effectBehind = was; });
+    assert.ok(all >= 30 && seen.size === all, `${said}: ${seen.size} of ${all} hits`);
+    // (About 70 ms, a picture more or less, and again and again.)
+    assert.equal(pale.length, got.others.length, said);
+    for (const each of pale) assert.ok(each.length >= 4 && each.every(ms => ms >= 64 && ms <= 80), `${said}: pale for ${pale.map(each => `[${each}]`)} ms`);
+  }
+});
+
 test('on its way up it goes over the head of whoever stands right beside it, not through them, on the ground and on a window near the top', async () => {
   for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) for (const [what, on] of [['on the ground', 'floor'], ['high up', HIGH]]) for (const [x, foe] of [[0.35, 0.42], [0.62, 0.55], [0.35, 0.6]]) {
     let nearest = Infinity, went = 0;
@@ -68,6 +103,24 @@ test('on its way up it goes over the head of whoever stands right beside it, not
       assert.ok(S.owner.y - S.owner.jump - 5 * S.owner.s > -screen.S, `${size}, ${what}: it stays on the screen`);
     } });
     assert.ok(went > 0 && nearest > -1.5 * screen.S, `${size}, ${what}, from ${x} with one at ${foe}: ${Math.round(nearest)} pixels between them`);
+  }
+});
+
+test('one on a window who may get away and stays is struck as ever, and Clawd gets to the head of the giant without passing before it', async () => {
+  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) for (const [x, foe] of [[0.28, 0.4], [0.7, 0.6]]) {
+    const said = `${size}, from ${x} with one at ${foe}`, near = [];
+    let beside = null, off = null, room = Infinity;
+    const got = await play({ ...screen, x, on: HIGH, foes: [[foe, HIGH]], slips: () => null, watch(S, now, [other]) {
+      if (now < S.fullAt) beside = (S.owner.x - other.x) * (x - foe) > 0;
+      if (now >= S.standsAt) off ??= Math.abs(S.owner.x - S.stage.middle);
+      if (now >= S.fullAt && !S.hold[0].landed) room = Math.min(room, between(S.owner, other));
+      near.push(S.owner.x);
+    } });
+    assert.ok(beside && off < 1, `${said}: at first on the side it comes from, then ${off} pixels from the middle of the giant`);
+    assert.ok(room > -2 * screen.S, `${said}: ${-room} pixels over each other`);
+    assert.ok(near.slice(1).every((at, i) => Math.abs(at - near[i]) < 8 * screen.S), `${said}: never somewhere else from one picture to the next`);
+    assert.equal(got.struck.length, 1, said);
+    nothingLeft(got, said);
   }
 });
 
@@ -109,9 +162,8 @@ test('before the giant each of them is seen, the darkest, one as orange as Clawd
   }
 });
 
-const plain = '#C06040', colored = c => (typeof c.tint === 'function' ? c.tint(plain) : plain);
-test('one who watches and is picked up as the giant lights up or stands, has its own colors again', async () => {
-  for (const light of ['building', 'the giant']) for (const which of [1, 2]) {
+test('one who watches and is picked up as it is hit, or as the giant lights up or stands, has its own colors again', async () => {
+  for (const light of ['a hit', 'building', 'the giant']) for (const which of [1, 2]) {
     let taken = null, spots = 0;
     const said = `${light}, ${which}`, got = await play({ ...LARGE, ...PLACES.three, foes: [0.1, 0.6, 0.8], watch(S, now, others) {
       const one = others[which];
@@ -120,7 +172,7 @@ test('one who watches and is picked up as the giant lights up or stands, has its
         if (++spots > 8) assert.equal(colored(one), plain, `${said}: and the light has gone out`);
         return;
       }
-      if (colored(one) === plain || (light === 'the giant' && now < S.standsAt)) return;
+      if (colored(one) === plain || now < { building: S.litAt + 80, 'the giant': S.standsAt }[light]) return;
       Object.assign(one, { held: true, gen: one.gen + 1 }); taken = [one.x, one.y];
     } });
     assert.ok(taken && spots > 60, `${said}: it was picked up, and it goes on without it`);
@@ -130,7 +182,7 @@ test('one who watches and is picked up as the giant lights up or stands, has its
 
 test('the crew and its flashes stop at a change of run, even while the companion stays on screen', async () => {
   for (const take of [false, true]) {
-    let taken = false, arrived = false, flashes = 0, bursts = 0, following = 0, pen;
+    let taken = false, arrived = false, hits = 0, flashes = 0, bursts = 0, following = 0, pen;
     const got = await play({ ...LARGE, foes: [0.7], accepts() { arrived = true; return !take; }, watch(S, now, [foe]) {
       if (!pen) {
         pen = env.ctx;
@@ -139,19 +191,20 @@ test('the crew and its flashes stop at a change of run, even while the companion
           if (arrived && args.length === 4 && image.width === image.height && args[2] > 100) bursts++;
           draw(image, ...args);
         };
-        env.ctx = new Proxy(pen, { set(to, k, v) {
-          if (k === 'fillStyle' && v === '#FFF3A0') { assert.ok(arrived); flashes++; }
-          to[k] = v; return true;
-        } });
+        const fill = pen.fillRect;
+        pen.fillRect = (x, y, w, h) => {
+          if (pen.fillStyle === FLASH[1] && w === 2 * S.u && h === w) { if (taken) following++; else if (arrived) flashes++; else hits++; }
+          fill(x, y, w, h);
+        };
       }
-      const { hits } = S.hold[0];
+      const [{ hits: due }] = S.hold;
       if (taken && S.crew.some(k => k.seen)) following++;
-      if (take && !taken && hits.length > 6 && now > hits[2].at + 60) {
+      if (take && !taken && due.length > 6 && now > due[2].at + 30) {
         taken = true;
         Object.assign(foe, { gen: foe.gen + 1, x: 120, y: 380 });
       }
     } });
-    assert.deepEqual([got.errors.map(String), got.struck.length, taken, flashes > 0, bursts > 0, following], [[], 1, take, !take, !take, 0]);
+    assert.deepEqual([got.errors.map(String), got.struck.length, taken, hits > 0, flashes > 0, bursts > 0, following], [[], 1, take, true, !take, !take, 0]);
   }
 });
 
@@ -204,7 +257,7 @@ test('on a refusal the arm finishes its swing without a landing flash, burst, cr
         };
         env.ctx = new Proxy(pen, { set(to, k, v) {
           if (k === 'fillStyle' && v === '#2FA45B') ticks++;
-          if (k === 'fillStyle' && v === '#FFF3A0') assert.ok(calls && yes);
+          if (k === 'fillStyle' && v === FLASH[1] && S.front) assert.ok(calls && yes);
           to[k] = v; return true;
         } });
       }

@@ -114,8 +114,8 @@ test('a move that throws in the middle', async () => {
   await onlyGone('duck', [bit], /a broken move/);
 });
 
-// The setup of a run (settle) reads this only when it's there.
-const breakSetup = me => Object.defineProperty(me, 'restoreHead', { configurable: true, get: sayBroken });
+// The setup of a run (settle) reads this, and nothing that draws it does.
+const breakSetup = me => Object.defineProperty(me, 'wornForNow', { configurable: true, get: sayBroken });
 
 test('a move whose setup throws', async () => {
   const { bit, duck } = await stage(['bit', 'duck']);

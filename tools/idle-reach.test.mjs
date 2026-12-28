@@ -9,7 +9,7 @@ import { contexts } from './lib/idle-contexts.mjs';
 const { idleFitsRoom } = await import('../engine/idle-room.js');
 const { IDLE_REACH } = await import('../engine/idle-reach-data.js');
 const { env, wait } = await import('../engine/core.js');
-const { registerAbilities } = await import('../engine/abilities.js');
+const { ability, registerAbilities } = await import('../engine/abilities.js');
 const fx = await import('../engine/particles.js');
 const { makeCompanion, cast } = await import('../engine/companion.js');
 const { applyPlan, PLANS } = await import('../engine/plans.js');
@@ -104,8 +104,20 @@ test('picker preserves unknown room and checks missing data, scale, span, hats',
   assert.equal(idleFitsRoom(me, 'hamsterwheel'), false, 'text shrinking must cover screen-sized props');
 });
 
+test('one that says itself whether there is room is asked, whatever is above it and with no row in the table', () => {
+  let yes = true;
+  const me = makeCompanion(designs.hamster, 4), asked = [], q = { x1: 0, x2: 1000, y: 500, room: 1 };
+  registerAbilities({ 'says-itself': { idle: async () => {}, room: me => { asked.push(me); return yes; } } });
+  me.x = 500; me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
+  cast.splice(0, cast.length, me);
+  assert.equal(idleFitsRoom(me, 'says-itself'), true);
+  yes = false; assert.equal(idleFitsRoom(me, 'says-itself'), false);
+  q.room = null; assert.equal(idleFitsRoom(me, 'says-itself'), false);
+  assert.deepEqual(asked, [me, me, me]);
+});
+
 test('companions made from a plan are found by it, whatever their id', () => {
-  for (const [plan, { adds }] of Object.entries(PLANS)) assert.deepEqual(Object.keys(IDLE_REACH[plan]), adds.moves.idle);
+  for (const [plan, { adds }] of Object.entries(PLANS)) assert.deepEqual(Object.keys(IDLE_REACH[plan]), adds.moves.idle.filter(id => !ability(id)?.room));
   const me = makeCompanion(player('knight'), 4), entry = IDLE_REACH.player.playerlikeness;
   env.S = 4; me.x = 500; me.s = 4;
   const q = { x1: 0, x2: 1000, y: 500, room: entry.up*4 };
@@ -131,8 +143,8 @@ test('at both ends of a text line that names its room, one from a plan does only
 });
 
 test('the plan\'s entry has room for every skin, slim arms, the old layout and a drawn-on hat too', async () => {
-  // (One that needs other places than its own isn't played where a surface names its room.)
-  const moves = PLANS.player.adds.moves.idle.filter(move => IDLE_REACH.player[move].local);
+  // (One that needs other places than its own isn't played where a surface names its room. One that says itself where there's room has no entry.)
+  const moves = PLANS.player.adds.moves.idle.filter(move => IDLE_REACH.player[move]?.local);
   for (const id of ['gardener', 'keeper', 'courier', 'reefling']) for (const move of moves) for (const seed of [0, 1]) {
     const [up, left, right] = await recordIdle(player(id), move, { seed }), entry = IDLE_REACH.player[move];
     assert.ok(up <= entry.up && left <= entry.left && right <= entry.right, `${id} ${move} ${[up, left, right]}`);

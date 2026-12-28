@@ -2,7 +2,8 @@
 // and a clock that's stepped by hand.
 
 const nothing = () => {};
-globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };   // (the engine makes its canvases as it loads)
+const blank = () => new Proxy({ globalAlpha: 1 }, { get: (t, k) => (k in t ? t[k] : nothing), set: (t, k, v) => { t[k] = v; return true; } });
+globalThis.document = { createElement: () => { const ctx = blank(); return { getContext: () => ctx }; } };   // (the engine makes its canvases as it loads)
 const { env, startRun } = await import('../../engine/core.js'), { useClock } = await import('../../engine/clock.js');
 const { initWorld, discoverLedges, refreshWorld } = await import('../../engine/world.js'), { props, drawStage, drawStageFront, clearProps } = await import('../../engine/stage.js');
 const { cast, makeCompanion, morph, resetPose, applyRest, snapShape, spotPoint } = await import('../../engine/companion.js'), { arrive } = await import('../../engine/travel.js');
@@ -23,7 +24,7 @@ export async function pass(ms, each = nothing, step = 16) {
     each();
   }
 }
-env.ctx = new Proxy({ globalAlpha: 1 }, { get: (t, k) => (k in t ? t[k] : nothing), set: (t, k, v) => { t[k] = v; return true; } });
+env.ctx = blank();
 
 export const S = 4;
 const body = { kind: 'art', main: 'A', art: ['AAAAAAAA', ...Array(7).fill('ACCCCCCA'), ...Array(5).fill('BBBBBBBB')], palette: { A: '#604020', B: '#2F7D3A', C: '#E8B890' }, eyes: { style: 'none', at: [] },

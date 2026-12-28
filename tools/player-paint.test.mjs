@@ -269,7 +269,8 @@ let start = 1e9;
 async function played(design, move, block, friend = null) {
   const stage = makeStage({ seed: move, start, fps: 20, windows: [{ id: 'w', x1: 20, x2: 140, rise: 40 }] }), frames = [];
   try {
-    const me = stage.add(design, 'floor', 210, { skin: 'original', block }), other = friend && stage.add(friend, 'floor', 240), of = ability(move), to = name => ({ ledge: stage.ledge(name), dx: 60 * stage.s, rest: 'stand' });
+    const me = stage.add(design, ...(move === 'playerbalcony' ? ['w', 110] : ['floor', 210]), { skin: 'original', block }),   // (that one needs an edge that ends)
+      other = friend && stage.add(friend, 'floor', 240), of = ability(move), to = name => ({ ledge: stage.ledge(name), dx: 60 * stage.s, rest: 'stand' });
     stage.run(me, { walk: async g => { await walkOn(me.anchor.ledge, me.x + 60, g); await walkOn(me.anchor.ledge, me.x - 60, g); }, sleep: g => { const until = stage.now() + 9000; return sleep(g, () => stage.now() > until, { minMs: 0 }); } }[move]
       || (of.idle ? g => of.idle(g) : async g => { await of.travel(to('w'), g); me.anchor = to('w'); await of.travel(to('floor'), g); }));
     log.list = [];
@@ -285,7 +286,7 @@ test('its own moves show the paint, also where they take it apart or build with 
   const parts = partsOf('knight'), { patch } = parts.eyes, spot = THIRTEENTH(parts), eye = (part, r) => part === 'head' && r >= patch.r && r < patch.r + patch.h;
   const design = applyPlan(named(build(parts, { painted: paintedBy(parts, (view, part, r, c) => (eye(part, r) ? '.' : spot(view, part, r, c))), colors: { a: DULL } }).design)), other = lettered(design), { idle, travel } = design.moves;
   assert.deepEqual(mainColors(design), mainColors(other));
-  const friend = testDesign('gardener'), together = ['playerbed', 'playerhide', 'playerpillows', 'playerrace'];
+  const friend = testDesign('gardener'), together = ['playerhide', 'playerpillows', 'playerrace'];
   await loadAbilities({ [ID]: design, [friend.id]: friend });
   for (const move of ['walk', 'sleep', ...idle, ...travel]) {
     start += 1e7;

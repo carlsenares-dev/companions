@@ -6,7 +6,7 @@
 //   node tools/fights/count.mjs --gods 6 --among 20 --part 2 --of 5   only a part of them, where all would take too long
 //   node tools/fights/count.mjs --skins 2                             how often a companion made from a player skin wins (the test skins, against the same 40), so many times each
 //   node tools/fights/count.mjs --skins 2 --weapon mace               ... with that one of its weapons only, or none (--weapon none)
-//   node tools/fights/count.mjs --skins 2 --extra charm               ... with that beside its weapons every time: armor, quick, high, unseen, charm, or none
+//   node tools/fights/count.mjs --beds 200                            two player skins with their beds: beds.mjs beside this
 //   node tools/fights/count.mjs --equals 20                           two gods who end it with a big attack, so many times each pair: who wins, and how often the other's goes past first
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
 //   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
@@ -97,9 +97,6 @@ async function fight({ live }, { duelOn }, { rangeOf }, { randomFrom, seedOf }, 
       const kit = D?.f.get(me).kit, count = (all, name, hit) => { const [n, of] = all[name] ?? [0, 0]; all[name] = [n + hit, of + 1]; };
       if (!kit) continue;
       r.kit = kit.moves.filter(m => m.later).map(m => m.id).sort().join('+') || 'none'; r.hits = {};
-      // (What it had beside those, whether it made use of it, and who else settled the fight.)
-      if (kit.extra) Object.assign(r, { extra: kit.extra.id ?? 'none', used: kit.extra.used });
-      r.settled = D.help ? 'a helper' : D.favor ? 'a god' : null;
       for (const [at, one] of seen) if (one.by === me.design.id) count(r.hits, at.id, one.hit); else if (at.way === 'block') count(r.hits, 'cushions held up', !!at.missed);
     }
     if (storage) Object.assign(r, { before: D?.favor?.wins, after: storage.get('gods.wins'), helped: !!D?.help, landed: !!D?.help?.hit });
@@ -231,11 +228,6 @@ function tellSkins(l) {
     for (const [move, [hit, of]] of Object.entries(r.hits ?? {})) { const q = hits.get(move) ?? [0, 0, 0]; hits.set(move, [q[0] + hit, q[1] + of, q[2] + 1]); }
   }
   for (const [kit, its] of [...kits].sort()) console.log(`  with ${kit}: ${its.length} fights, won ${pct(its.filter(r => r.winner === r.skin).length, its.length)}, lost ${pct(its.filter(r => r.winner && r.winner !== r.skin).length, its.length)}`);
-  // What it had beside its weapons: in the fights that were up to the two, then in those that a god or a helper settled.
-  for (const settled of [null, 'a god', 'a helper']) for (const extra of ['armor', 'quick', 'high', 'unseen', 'charm', 'none', undefined]) for (const used of [true, false]) {
-    const its = l.filter(r => (r.settled ?? null) === settled && r.extra === extra && !!r.used === used);
-    if (its.length) console.log(`  ${settled ? `settled by ${settled}, ` : ''}${extra ?? 'not told'}${used || !extra || extra === 'none' ? '' : ' (no use for it)'}: ${its.length} fights, won ${pct(its.filter(r => r.winner === r.skin).length, its.length)}, seconds ${(its.reduce((n, r) => n + r.ms, 0) / its.length / 1000).toFixed(1)}`);
-  }
   for (const [move, [hit, of, fights]] of [...hits].sort()) console.log(`  ${move}: ${of} times in ${fights} fights, hit ${pct(hit, of)}`);
 }
 function tell(every) {
@@ -268,7 +260,8 @@ async function who({ live, ids }, _, { plains, rangeOf }) {
   console.log(JSON.stringify(many), `${sets.size} different sets, the one most have: ${Math.max(...sets.values())}`);
 }
 
-if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
+if (option('beds', 0)) await (await import('./beds.mjs')).default({ option, arg });
+else if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
 else {
   const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
   if (WHO) { await who(...tools); process.exit(0); }
@@ -309,7 +302,6 @@ else {
   if (option('skins', 0)) {
     const { TEST_SKINS } = await import('../skin/test-skins.mjs'), { testDesign } = await import('../skin/test-design.mjs'), skins = Object.keys(TEST_SKINS).map(testDesign), all = [];
     for (const design of skins) designs[design.id] = design;
-    if (arg('extra')) (await import('../../engine/abilities/playerextras.js')).DRAWN.id = arg('extra') === 'none' ? null : arg('extra');
     const by = randomFrom(seedOf('others')), others = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).map(([, id]) => id).slice(0, 40);
     const only = arg('weapon'), { MOVES } = await import('../../engine/abilities/playerfight.js'), does = only && Object.fromEntries(MOVES.filter(m => m.later && m.id !== only).map(m => [`attack.playerfight.${m.id}`, false]));
     for (let k = 0; k < option('skins', 0); k++) for (const id of others) for (const { id: skin } of skins) all.push([...(k % 2 ? [id, skin] : [skin, id]), 5000 + from + k, { brief: true, ...(only && { off: { [skin]: does } }) }, { skin }]);

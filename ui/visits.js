@@ -95,11 +95,13 @@ export function createVisits(ctx) {
   const isNo = answer => !!answer.refused || answer.became === 'refused';
   // How the bar says what became of a step (maker/editor/editor.js: onChange). Why it isn't kept stands above the menu.
   const inBar = answer => (isNo(answer) ? false : answer.became === 'empty' || answer.became === 'discarded' ? null : true);
-  const isLast = (v, about) => v.last[v.kind.what] === about[v.kind.what] && v.last.name === about.name;
+  // (The wish that "Use it" turns on a switch can come with a step that changes nothing else: `why`, or in what onDone was given.)
+  const isLast = (v, about) => v.last[v.kind.what] === about[v.kind.what] && v.last.name === about.name && (!v.last.why?.enablePointer || !!about.enablePointer);
 
   // ---------- opening one ----------
   function begin(kind, given) {
     leave();
+    if (visit) return null;
     const v = visit = { ...given, kind, last: null, isOut: false, count: 0, known: 0, no: null, note: null, moved: null }, waits = unsentOf(v).find(({ text }) => text);
     if (waits) v.no = { why: null, refused: waits, isTried: true };
     v.el = h('section', { class: 'companion-maker', 'aria-label': v.label });
@@ -178,7 +180,7 @@ export function createVisits(ctx) {
     v.no = isNo(answer) ? { why, refused: answer.refused, isTried: isTried(v, answer) } : why && { why };
     if (visit !== v) sayLoss(v); else if (had || v.no) redraw();
   }
-  const lossOf = v => v.editor?.loss?.() || (v.no && v.known === v.count && !v.no.isTried && v.kind.lost?.(v, v.no)) || null;
+  const lossOf = v => (v.no && v.known === v.count && !v.no.isTried && v.kind.lost?.(v, v.no)) || v.editor?.loss?.() || null;
   // (While "Use it" is under way, what is on the grid can still be kept with that.)
   function sayLoss(v) {
     const words = uses.has(v) ? null : lossOf(v);
@@ -194,15 +196,15 @@ export function createVisits(ctx) {
     if (!no?.refused || no.isTried || v.known < count || uses.get(v) === count) return;
     step(v, last[v.kind.what], last.name, last.why).then(bar => { if (visit === v && v.count === count + 1) v.editor.kept(bar); });
   }
-  // Ends it, whichever way somebody goes: what is open is kept, and sent right away. Says whether there was one.
-  function leave(back = false) {
+  // What won't fit in a draft stays open, unless the menu itself is being destroyed.
+  function leave({ destroying = false } = {}) {
     turn++;
     const v = visit;
     if (!v) return false;
     const hadFocus = v.el.contains(v.el.getRootNode().activeElement);
     takeOver(v);
     if (visit !== v) return true;            // (whoever was told of the last step has left already)
-    if (back && v.editor.loss?.()) return false;
+    if (!destroying && v.editor.loss?.()) return false;
     visit = null;
     v.editor.destroy();
     v.off();
@@ -214,7 +216,7 @@ export function createVisits(ctx) {
   // One back, with Escape and with the editor's Back.
   function goBack(v) {
     if (visit !== v || v.kind.stepBack?.(v)) return;
-    if (leave(true)) v.kind.back(v);
+    if (leave()) v.kind.back(v);
   }
 
   // ---------- "Use it" ----------
@@ -251,8 +253,7 @@ export function createVisits(ctx) {
       redraw();
       return;
     }
-    leave();
-    kind.used(v);
+    if (leave()) kind.used(v);
   }
 
   // ---------- what there is to say ----------

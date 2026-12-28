@@ -84,7 +84,7 @@ for (const end of ['wake', 'interrupted', 'no room for a cap']) test(`a hat chos
     world.place('clawd', tight ? 'line' : 'floor', 500);
     let awake = false;
     runtime.commands.run(me, g => sleep(g, () => awake, { bed: false, minMs: 0 }));
-    await world.until(() => tight ? 'restoreHead' in me : me.sleeping);
+    await world.until(() => tight ? me.pose.eyes === 'closed' : me.sleeping);
     runtime.setCompanion('clawd', { outfit: { head: 'crown' } });
     await world.until(() => me.sleeping);
     assert.equal(me.outfit.head, tight ? 'crown' : 'nightcap');

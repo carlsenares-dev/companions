@@ -30,7 +30,7 @@ const settle = async () => { for (let turns = 4; turns; turns--) await new Promi
 const OPEN = {
   preview() {
     const world = tabs(), entries = (key, form) => [...world.values].filter(([at]) => at.startsWith(key)).map(([at, entry]) => [at.slice(key.length), entry.match(form)?.[1]]).filter(([, text]) => text);
-    const THERE = /^\d+ ([^]*)$/, GONE = /^-\d+ \d+ ([^]*)$/;
+    const THERE = /^\d+ ([^]*)$/, GONE = /^-\d+ [1-9]\d* ([^]*)$/;   // (with 0 it was used, and no list has it)
     return { open: () => world.open(), kept: () => entries('draft.', THERE), bin: () => entries('draft.', GONE), companions: () => entries('made.', THERE),
       heard: async pages => { for (const { host } of pages) { await host.list(); await host.drafts.list(); } } };
   },
@@ -117,10 +117,10 @@ for (const [way, back] of WAYS) {
     const gone = await fiveAndSeven(w, page);
     w.refuse.add('drafts.save');
     assert.equal((await back(page, gone)).id, A);
-    assert.deepEqual([shown(page), page.drafts.unsent().map(({ id }) => id), w.bin(), hasCompanion(w)], [[[A, 7]], [A], [5], true]);
+    // (It was kept before it went. The preview has one deleted file of an id, so there the discarded one is only here.)
+    assert.deepEqual([shown(page), page.drafts.unsent(), w.bin(), hasCompanion(w)], [[[A, 7]], [], w.kind === 'app' ? [5] : [], true]);
     w.refuse.clear();
     assert.equal(await there(w, page), '7');
-    if (w.kind === 'app') assert.deepEqual(w.bin(), [5]);      // (the preview keeps one deleted file of an id)
     await page.drafts.undoDiscard(A);
     assert.equal(await there(w, page), '7 +5');
   });
@@ -131,7 +131,7 @@ for (const [way, back] of WAYS) {
     await discard(page);
     assert.equal((await back(page, gone)).id, A);
     assert.equal(await there(w, page), '7');
-  });
+  }, ['app']);
 
   both(`the same, by ${way}, when the discarded one came back by its row and was used`, async (w, page) => {
     const gone = await fiveAndSeven(w, page);
@@ -142,7 +142,7 @@ for (const [way, back] of WAYS) {
     assert.equal((await back(page, gone)).id, A);
     assert.equal(await there(w, page), '7');
     assert.deepEqual(new Map(w.companions()), new Map([[A, 1], [id, 5]]));
-  });
+  }, ['app']);
 }
 
 both('the row of a discarded one that is refused is still there, and takes nothing from the companion’s row', async (w, page) => {
@@ -153,10 +153,9 @@ both('the row of a discarded one that is refused is still there, and takes nothi
   assert.ok(await rowOf(page, 5));
   assert.equal((await page.made.restoreDeleted(await itsRow(page))).id, A);
   assert.equal(await there(w, page), '7');
-  if (w.kind !== 'app') return;
   await discard(page);
   assert.ok(await rowOf(page, 5), 'listed again as soon as nothing else has its place');
-});
+}, ['app']);
 
 both('of one that was discarded and one that went with the companion, each comes back by its own Undo', async (w, page) => {
   await color(w, page, 7, { saved: false });
@@ -170,12 +169,40 @@ both('of one that was discarded and one that went with the companion, each comes
   assert.equal(await there(w, page), '8 +7');
 });
 
-both('what was still waiting to be saved when its companion was deleted comes back with it, and hears that it went', async (w, page) => {
+both('what was still waiting to be saved when its companion was deleted is kept first, and comes back with it', async (w, page) => {
   await color(w, page, 5);
   const late = page.drafts.keep(A, colored(7)), { rev } = await page.made.remove(A);
-  assert.equal((await late).became, 'discarded');
+  assert.equal((await late).became, 'kept');
   assert.equal((await page.made.restore(A, rev)).id, A);
   assert.equal(await there(w, page), '7');
+});
+
+for (const isBefore of [false, true]) both(`what only this page has is kept before its companion goes, and as long as that is refused nothing goes${isBefore ? ' (an earlier one was kept)' : ''}`, async (w, page) => {
+  if (isBefore) await color(w, page, 5);
+  await color(w, page, 7, { saved: false });
+  w.refuse.add('drafts.save');
+  assert.deepEqual((await page.made.remove(A)).refused, { code: 'not-deleted', text: STRINGS['made.no.not-deleted'] });
+  assert.deepEqual([hasCompanion(w), shown(page), w.kept(), page.drafts.unsent().map(({ id }) => id)], [true, [[A, 7]], isBefore ? [[A, 5]] : [], [A]]);
+  w.refuse.clear();
+  assert.equal((await page.made.remove(A)).id, A);
+  assert.deepEqual([hasCompanion(w), w.kept(), page.drafts.unsent()], [false, [], []]);
+  page = await w.restart();
+  assert.equal((await page.made.restoreDeleted(await itsRow(page))).id, A);
+  assert.equal(await there(w, page), '7');
+});
+
+// Refused here and undone. Then another window draws just the same, and that is its work.
+both('what a refused save would have written is another window’s work once that one has kept the same', async (w, page) => {
+  await color(w, page, 5);
+  const other = await w.open();
+  await color(w, page, 7, { saved: false });
+  await color(w, page, 5);
+  await w.settled();
+  await color(w, other, 7);
+  await w.settled();
+  const answer = page.drafts.keep(A, colored(8), 'Try 8');
+  assert.equal(await there(w, page), '7 +8');
+  assert.equal((await answer).became, 'as-new');
 });
 
 // ---------- one companion that was deleted twice ----------
@@ -196,7 +223,9 @@ both('what went with a deletion still waits for that one when another window bro
   const other = await w.open();
   await color(w, page, 7, { saved: false });
   const first = await page.made.remove(A);
+  w.refuse.add('drafts.restore');                              // (its drawing stays where it is)
   assert.equal((await other.made.restoreDeleted(await itsRow(other))).id, A);
+  w.refuse.clear();
   await w.settled();
   const second = await page.made.remove(A);
   assert.equal((await page.made.restore(A, second.rev)).id, A);
@@ -255,7 +284,7 @@ both('a companion that could not be deleted and whose drawing could not be put b
   for (const late of [false, true]) for (const again of [false, true]) {
     await color(w, page, 5);
     if (late) await color(w, page, 7, { saved: false });
-    for (const what of ['made.remove', 'drafts.restore', 'drafts.save']) w.refuse.add(what);
+    for (const what of ['made.remove', 'drafts.restore']) w.refuse.add(what);
     const { refused, draft } = await page.made.remove(A);
     assert.deepEqual([refused.code, draft.code, hasCompanion(w)], ['not-deleted', 'write-failed', true]);
     w.refuse.clear();
@@ -319,15 +348,18 @@ both('a companion comes back by its row, its drawing can not: the answer says so
 });
 
 for (const [way, back] of WAYS) both(`a page that closes while several drawings come back waits for all of them, also for one whose turn hasn't come, by ${way}`, async (w, page) => {
-  // 7, which only this page has, should be back since a Delete that failed, and is discarded. Then 8 is begun, and Delete takes both.
-  await color(w, page, 5);
-  await color(w, page, 7, { saved: false });
-  for (const what of ['made.remove', 'drafts.restore', 'drafts.save']) w.refuse.add(what);
-  assert.equal((await page.made.remove(A)).draft.code, 'write-failed');
+  // 7 should be back since a Delete that failed. The host hasn't got it any more, so only this page has it, and it's discarded. Then 8 is
+  // begun, and Delete takes both.
+  const of = page.host.drafts, { restore } = of;
+  await color(w, page, 7);
+  w.refuse.add('made.remove');
+  of.restore = async () => { w.refuse.add('drafts.save'); throw { code: 'not-found' }; };
+  assert.ok((await page.made.remove(A)).draft);
+  of.restore = restore;
   w.refuse.clear();
   await discard(page);
   await color(w, page, 8);
-  const gone = await page.made.remove(A), of = page.host.drafts, { restore } = of, row = await itsRow(page);
+  const gone = await page.made.remove(A), row = await itsRow(page);
   let open, isSent = false;
   const gate = new Promise(resolve => { open = resolve; });
   of.restore = async (...args) => { await gate; return restore(...args); };
@@ -396,6 +428,91 @@ both('the number 0 says nothing about which drawing went with which companion: t
   await page.made.restoreDeleted(second);
   assert.deepEqual((await rows(page)).map(({ name, draft }) => [name, which(draft.source)]), [['Second', 6], ['Nova', 5]]);
 }, ['app']);
+
+// Within the same minute, and nobody knows of it any more but the files.
+for (const [what, then] of [['the next one was used', 'use'], ['the next one is unfinished', 'color'], ['nothing was drawn since', null]]) both(`after another start a discarded drawing doesn’t come back with its companion: it has a row of its own (${what})`, async (w, page) => {
+  await color(w, page, 5);
+  await discard(page);
+  if (then) await color(w, page, 7);
+  if (then === 'use') assert.deepEqual(await page.drafts.use(A, { design: build(colored(7)).design, source: colored(7), name: 'Nova' }), { id: A, became: 'kept' });
+  assert.equal((await page.made.remove(A)).id, A);
+  page = await w.restart();
+  const row = await itsRow(page);
+  assert.deepEqual([row.id, row.draft && which(row.draft.source), !!await rowOf(page, 5)], [A, then === 'color' ? 7 : null, !then || w.kind === 'app']);   // (the preview keeps one deleted file of an id)
+  assert.equal((await page.made.restoreDeleted(row)).id, A);
+  assert.deepEqual([await there(w, page), w.companions()], [then === 'color' ? '7' : '', [[A, then === 'use' ? 7 : 1]]]);
+  const { from, source: now } = await page.drafts.open(A);
+  assert.deepEqual([from, which(now)], then === 'color' ? ['draft', 7] : ['companion', then ? 7 : 1]);
+});
+
+both('the row of a companion that is pressed once more when it’s back changes nothing', async (w, page) => {
+  await color(w, page, 7);
+  await page.made.remove(A);
+  page = await w.restart();
+  const row = await itsRow(page);
+  for (let times = 2; times; times--) await page.made.restoreDeleted(row);
+  assert.deepEqual([await there(w, page), w.companions()], ['7', [[A, 1]]]);
+});
+
+both('a drawing that can’t be told to have gone with its companion goes all the same, and is in the list', async (w, page) => {
+  await color(w, page, 7);
+  w.refuse.add('drafts.save');
+  const { rev } = await page.made.remove(A);
+  assert.deepEqual([w.kept(), w.companions()], [[], []]);
+  assert.equal((await page.made.restore(A, rev)).id, A, 'its Undo knows it anyway');
+  assert.deepEqual(shown(page), [[A, 7]]);
+  await page.made.remove(A);
+  w.refuse.clear();
+  page = await w.restart();
+  assert.equal((await itsRow(page)).draft, null);
+  assert.equal((await page.made.restoreDeleted(await rowOf(page, 7))).id, A);
+  assert.equal(await there(w, page), '7');
+});
+
+// (With a full disk what is there can still be deleted and brought back, but nothing can be written.)
+async function backOnAFullDisk(w, page) {
+  await color(w, page, 7);
+  const { rev } = await page.made.remove(A);
+  w.refuse.add('drafts.save');
+  assert.equal((await page.made.restore(A, rev)).id, A);
+  assert.deepEqual(w.kept(), [[A, 7]]);
+}
+both('one that came back with its companion can be discarded also while nothing can be written, and has its Undo', async (w, page) => {
+  await backOnAFullDisk(w, page);
+  await discard(page);
+  assert.deepEqual([w.kept(), hasCompanion(w)], [[], true]);
+  await page.drafts.undoDiscard(A);
+  w.refuse.clear();
+  assert.equal(await there(w, page), '7');
+});
+
+both('one that came back while nothing could be written, and is discarded once that works again, doesn’t come along with its companion later', async (w, page) => {
+  await backOnAFullDisk(w, page);
+  w.refuse.clear();
+  await discard(page);
+  await page.made.remove(A);
+  page = await w.restart();
+  assert.deepEqual([(await itsRow(page)).draft, !!await rowOf(page, 7)], [null, true]);
+});
+
+// Somebody is asked whether a file may take the companion's place, and says yes to what they saw then.
+for (const [isWaiting, isBefore, when] of [[false, true, 'just before it goes'], [false, false, 'while it goes'], [true, false, 'right after what was waited for here']]) both(`Replace leaves a drawing alone that another window has kept ${when}`, async (w, page) => {
+  const other = await w.open();
+  await color(w, page, 7, { saved: !isWaiting });
+  await w.settled();
+  const { on } = (page.making ?? page.made).replacement(A, 'companion'), { drafts } = page.host, { save } = drafts;
+  const writes = rev => other.host.drafts.save(A, writeDraft({ source: colored(9), name: 'Nine' }), rev);
+  drafts.save = async (...args) => {
+    drafts.save = save;
+    if (isBefore) await writes(args[2]);
+    const answer = await save(...args);
+    if (!isBefore) await writes(answer.rev);
+    return answer;
+  };
+  assert.equal((await page.made.remove(A, on)).refused?.code, 'changed');
+  assert.equal(drafts.save, save, 'it was kept meanwhile');
+  assert.deepEqual([w.kept().filter(([id]) => id === A), hasCompanion(w)], [[[A, 9]], true]);
+});
 
 // ---------- "Use it", and the draft it leaves behind ----------
 for (const isOpen of [false, true]) both(`a draft that could not be taken away when it was used as a new companion ${isOpen ? 'stays once it is open again' : 'goes with a later save of that one'}`, async (w, page) => {

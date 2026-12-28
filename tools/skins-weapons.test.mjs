@@ -10,11 +10,12 @@ const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability }
 const { env } = await import('../engine/core.js'), { spanOf } = await import('../engine/companion.js'), { baseOf } = await import('../engine/travel.js');
 const { attackOnce, plains, rangeOf } = await import('../engine/fights.js'), { attackMoves, attacksOn, can } = await import('../engine/catalog.js'), { attackOf } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js'), { pressed } = await import('../ui/menu/pages/moves-list.js');
-const { MOVES } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js'), { DRAWN } = await import('../engine/abilities/playerextras.js');
+const { MOVES, DRAWN } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js');
 const { default: box } = await import('../engine/abilities/playerbox.js'), { default: sword } = await import('../engine/abilities/swing.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
+DRAWN.beds = false;             // (their duel with two beds has a test of its own: skins-bedfight.test.mjs)
 
 const WEAPONS = MOVES.filter(m => m.later).map(m => m.id), id = move => `attack.playerfight.${move}`, off = (...moves) => Object.fromEntries(moves.map(move => [id(move), false]));
 const wide = me => Math.max(...spanOf(me).map(Math.abs)) * me.s;
@@ -140,7 +141,6 @@ test('between two windows just as high only the mace and the bow begin, and the 
 // one never beginning anything.
 async function begins(seed, roll, moves, screen, x1, x2) {
   const world = await desk([gardener.id, keeper.id], seed, screen), real = Math.random;
-  DRAWN.id = null;                              // (with nothing else along: tools/skins-extras.test.mjs)
   try {
     const me = world.me(gardener.id), foe = world.me(keeper.id);
     applySettings(me, { does: Object.fromEntries(MOVES.map(m => [id(m.id), moves.includes(m.id)])) });
@@ -153,7 +153,7 @@ async function begins(seed, roll, moves, screen, x1, x2) {
     Math.random = () => roll;
     await world.until(() => { D.f.get(foe).next = Infinity; return f.attack || f.doing === 'clash'; }, 30000);
     return { move: f.attack?.id ?? 'clash', fate: f.attack?.fate, apart: Math.abs(me.y - foe.y) > 4 * env.S };
-  } finally { Math.random = real; DRAWN.id = undefined; await world.close(); }
+  } finally { Math.random = real; await world.close(); }
 }
 
 test('two that stand on windows of different height never clash: it shoots', async () => {

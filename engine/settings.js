@@ -15,10 +15,14 @@
 // applySettings checks everything against what exists, so old or broken settings fall back to
 // the defaults instead of breaking the companion.
 //
-// skin and parachute.color are what was chosen. A skin somebody made ("my-...") can be chosen and not be there: its file
-// comes later, is gone for now, or another window has it. Then the choice is kept (me.chosen) and written back, and
-// meanwhile the companion wears "original", its parachute the color of what it wears ("match"). wornOf says what it wears
-// (runtime/follow-own.js asks it again when such a skin comes or goes).
+// skin, outfit and parachute are what was chosen (me.chosen), and only that is ever shown as chosen, copied or saved. What it wears
+// can be something else, for two reasons:
+// - It can be chosen and not be there: a skin somebody made ("my-..."), whose file comes later, is gone for now, or another window has it;
+//   a hat, clothes or a pattern of a newer version, or gone from this one. Then the choice is kept and written back, and meanwhile the
+//   companion wears "original", no hat, no clothes, and its parachute is plain and has the color of what it wears ("match"). wornOf says
+//   what there is of it (runtime/follow-own.js asks it again when such a skin comes or goes).
+// - It can have something else on for a while: a nightcap, a dance's top hat, a hat it has stolen. wearForNow puts that on and wearChosen
+//   takes it off again, to whatever is chosen by then. Nothing else writes a companion's outfit or its parachute.
 //
 // activity and does are what was chosen, too: what it goes by is in me.activity and me.does, where a page can have laid
 // something of its own over them for a while (goBy; forNow in the runtime). That is never among its settings.
@@ -35,7 +39,7 @@
 // everyone, that keeps this one out.
 
 import { lookFor, skinsFor } from './skins.js';
-import { wardrobe } from './outfits.js';
+import { outfitHere } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { ability } from './abilities.js';
 import { actionsFor, attackMoves, attackStyle, canByDefault, cleanEvents, eventOf, hasSwitch, possible } from './catalog.js';
@@ -44,6 +48,8 @@ import { OWN_LEVELS } from './activity.js';
 import { choice, sizeStep } from './setting-values.js';
 
 const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'], MOST_OFF = 100;
+// A hat, clothes or a pattern, also one there is only elsewhere.
+const isName = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,39}$/i.test(key) && !(key in Object.prototype);
 const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
 
 // A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
@@ -71,16 +77,16 @@ const cameLater = (design, id) => attackMoves(design).some(one => one.id === id 
 const keptSwitch = (design, id, on) => knownSwitch(design, id, on) && (on !== canByDefault(design, id) || (on ? cameLater(design, id) : !!eventOf(id)));
 const knownPlay = (moment, id) => MOMENTS.includes(moment) && isOwnSkin(id);
 
-// What it wears of what was chosen: { skin, chute }.
-export function wornOf({ design, chosen }) {
-  const skins = skinsFor(design), there = (key, none) => (skins.includes(key) ? key : none);
-  return { skin: there(chosen.skin, 'original'), chute: there(chosen.chute, 'match') };
+// What there is of what was chosen: { skin, chute, outfit, pattern }.
+export function wornOf(me) {
+  const { design, chosen } = me, skins = skinsFor(design), there = (key, none) => (skins.includes(key) ? key : none);
+  return { skin: there(chosen.skin, 'original'), chute: there(chosen.chute, 'match'), outfit: outfitHere(me), pattern: choice(CHUTE_PATTERNS, chosen.pattern, 'plain') };
 }
 
 export function settingsOf(me) {
-  const head = 'restoreHead' in me ? me.restoreHead : me.outfit.head;     // not the nightcap it sleeps in
-  return { skin: me.chosen.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.chosen.activity, parachute: { ...me.parachute, color: me.chosen.chute },
-    ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...me.chosen.does } };
+  const { skin, chute: color, outfit, pattern, activity, does } = me.chosen;
+  return { skin, paint: { ...me.paint }, outfit: { ...outfit }, size: me.size || 0, activity, parachute: { color, pattern },
+    ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), plays: { ...me.plays }, does: { ...does } };
 }
 
 // Keep unfamiliar choices only on the way back to storage. Outfit and parachute change one
@@ -145,22 +151,31 @@ export function wear(me, look) {
   for (const b of me.babies) b.c.look = look;
 }
 
+// Its hat, its clothes and its parachute from now on: what was chosen, and over it what it has on for a while.
+export function dress(me) {
+  const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow };
+  if (body !== me.outfit.body) me.over = null;                       // other clothes: what it had put on itself comes off
+  if (body !== me.outfit.body || head !== me.outfit.head) me.outfit = { body, head };
+  me.parachute = { color, pattern };
+}
+// Something on for a while, { head } or { body }, in the place of what it had on for a while before.
+export function wearForNow(me, outfit) { me.wornForNow = outfit; dress(me); }
+export function wearChosen(me) {
+  if (!me.wornForNow) return;
+  me.wornForNow = null;
+  dress(me);
+}
+
 export function applySettings(me, s = {}) {
   const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key);
-  const color = s.parachute?.color, pattern = s.parachute?.pattern;
-  me.chosen = { skin: known(s.skin) ? s.skin : 'original', chute: known(color) ? color : 'match' };
+  const color = s.parachute?.color, pattern = s.parachute?.pattern, inSlot = slot => (design.outfits?.includes(slot) && isName(s.outfit?.[slot]) ? s.outfit[slot] : 'none');
+  me.chosen = { skin: known(s.skin) ? s.skin : 'original', chute: known(color) ? color : 'match', outfit: { body: inSlot('body'), head: inSlot('head') }, pattern: isName(pattern) ? pattern : 'plain' };
   me.paint = checkPaint(s.paint);
-  const worn = wornOf(me);
-  wear(me, lookFor(design, worn.skin, me.paint));
-  const outfit = { body: 'none', head: 'none' };
-  for (const slot of design.outfits || []) if (typeof s.outfit?.[slot] === 'string' && Object.hasOwn(wardrobe(design, slot), s.outfit[slot])) outfit[slot] = s.outfit[slot];
-  if ('restoreHead' in me) { me.restoreHead = outfit.head; outfit.head = me.outfit.head; }   // asleep: the nightcap stays on
-  if (outfit.body !== me.outfit.body) me.over = null;                // other clothes chosen: what it had put on itself comes off
-  me.outfit = outfit;
+  wear(me, lookFor(design, wornOf(me).skin, me.paint));
+  dress(me);
   me.size = sizeStep(s.size, SIZES);
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
   me.chosen.activity = choice(OWN_LEVELS, s.activity, null);
-  me.parachute = { color: worn.chute, pattern: choice(CHUTE_PATTERNS, pattern, 'plain') };
   if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
   // (What is off of the animations that aren't here, the last ones first: a choice goes to the end.)
