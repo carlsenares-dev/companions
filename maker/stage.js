@@ -1,8 +1,6 @@
 // The live preview's end inside its frame (stage.html): what the frame looks like, and the messages from and
 // to the editor (stage-link.js has the other end, and STAGE.md the list). What the companion
 // does is in stage-show.js.
-import { PREVIEW } from '../ui/menu/css/look.js';
-import { addStyles } from '../ui/styles.js';
 import { ARROW, drawArrow } from './arrow.js';
 import { checkDesign } from './stage-check.js';
 import { createShow } from './stage-show.js';
@@ -23,7 +21,6 @@ const unit = unitNow();
 function view() {
   return { width: Math.round(page.clientWidth * unit), height: Math.round(page.clientHeight * unit), dpr: unit === 1 ? devicePixelRatio : 1, unit };
 }
-addStyles(document.head, `html { ${PREVIEW} }`);
 canvas.style.transform = `scale(${1 / unit})`;
 const place = (el, box) => { for (const [side, value] of Object.entries(box)) el.style[side] = `${value / unit}px`; };
 function scenery({ floor, shelves }) {

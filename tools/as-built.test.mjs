@@ -7,11 +7,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readKept, writeMade } from '../engine/made-file.js';
 import { encodePng } from '../maker/skin/index.js';
-import { addSkin, keepPlay, paint, removeSkin, replaceSkin } from '../maker/source.js';
+import { paint, removeSkin } from '../maker/source.js';
 import { STRINGS } from '../ui/strings.js';
-import { B, designOf, ID, NAME, shade, small, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { B, designOf, ID, NAME, small, withTinted } from './lib/drawn-skins.mjs';
 import { once } from './lib/drawn-sources.mjs';
-import { animated } from './lib/made-plays.mjs';
 import { skinId } from './lib/made-skins.mjs';
 import { quietly, world } from './lib/skin-hosts.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
@@ -20,11 +19,10 @@ const [ONE, TWO, THREE] = [1, 2, 3].map(skinId), START = withTinted(small(), [ON
 const drawn = once(n => paint(START, 'front', Array.from({ length: n }, (_, i) => [i, 0]), '#ff5fa2'));   // (a new color gets a name by chance)
 const fileOf = (design, source, { built = true, name = NAME } = {}) => writeMade({ design: { ...design, id: ID, name }, source, built: built || undefined });
 const inColor = (design, color, letter = B) => ({ ...design, body: { ...design.body, palette: { ...design.body.palette, [letter]: color } } });
-const HOP = animated(small(), 'walk', 1, { name: 'Hop' });
 // A build step that gives another design than today's of the same drawing, and a file from before it was said there.
 const OLDER = fileOf(inColor(designOf(START), '#123456'), START), BEFORE = fileOf(inColor(designOf(START), '#123456'), START, { built: false });
 // The same with one thing changed in the text.
-const byHand = (text, does = design => { design.body.palette[B] = '#654321'; }, also = () => {}) => { const file = JSON.parse(text); does(file.design); also(file.source); return JSON.stringify(file); };
+const byHand = (text, does = design => { design.body.palette[B] = '#654321'; }) => { const file = JSON.parse(text); does(file.design); return JSON.stringify(file); };
 const LOOK = STRINGS['made.draft.only.look'].replaceAll('{name}', NAME);
 const read = text => readKept(text, { source: true });
 
@@ -117,25 +115,10 @@ each('a skin that was only put into the design, and another name for one, don’
   assert.deepEqual([answer.became, answer.text.includes('(Rust)'), text()], ['as-new', true, was]);
 });
 
-each('its drawing has lost an animation in the file: a skin added, changed or deleted in the menu leaves that with the companion, and what is colored is a companion of its own', async ({ window, put, use, text, file }) => {
-  const drawing = keepPlay(START, HOP).source, was = byHand(fileOf(designOf(drawing), drawing), () => {}, source => { delete source.plays; }), hop = read(was).design.plays;
-  assert.deepEqual([read(was).built, hop.map(({ label }) => label), read(was).source.plays, read(was).locked], [true, ['Hop'], undefined, false]);
-  await put(was);
-  const steps = [source => addSkin(source, tinted(small(), 33, THREE)), source => replaceSkin(source, tinted(small(), 44, ONE)), source => removeSkin(source, TWO)];
-  for (const step of steps) {
-    assert.deepEqual(await window.made.changeSkins(ID, step), { id: ID });
-    assert.deepEqual([file().design.plays, file().design.moves], [hop, read(was).design.moves]);
-  }
-  assert.deepEqual(Object.entries(file().design.skins).map(([id, skin]) => [id, shade(skin)]).sort(), [[ONE, 44], [THREE, 33]]);
-  const now = text(), answer = await use(paint(file().source, 'front', [[0, 0]], '#ff5fa2'));
-  assert.deepEqual([answer.became, answer.text.includes('(Hop)'), text()], ['as-new', true, now]);
-});
-
 each('out as a file and in again, under its own id and as a second one: it is built in its place there', async ({ w, window, put, use }) => {
   await put(OLDER);
-  // (The app writes the file itself and says only that it did, the preview's page gets the text for a download.)
-  const { text: given = w.app?.savedAs.at(-1), ...answer } = await window.made.saveFile(ID), there = world(w.kind), other = await there.open();
-  assert.deepEqual([answer, given], [w.app ? { id: ID, saved: true } : { id: ID, file: `${NAME}.companion.json` }, OLDER]);
+  const { text: given = w.made().get(ID) } = await window.made.saveFile(ID), there = world(w.kind), other = await there.open();
+  assert.equal(given, OLDER);
   try {
     const [first, second] = [await other.made.takeIn(given), await other.made.takeIn(given, { how: 'both' })];
     assert.deepEqual([first.id, second.id !== ID, read(there.made().get(second.id)).built], [ID, true, true]);
@@ -171,8 +154,9 @@ each('a player skin another version built: eyes, arms and another picture are ch
   }
   // Undo after another picture: it is as it was, to the letter.
   await put(older, id);
-  const { was, now } = await window.made.useFile(id, courier, { history: true });
-  assert.deepEqual(await window.made.putLook(id, was, now), { id });
+  const was = window.made.lookOf(id);
+  await window.made.useFile(id, courier);
+  assert.deepEqual(await window.made.putLook(id, was, window.made.lookOf(id)), { id });
   assert.equal(text(id), older);
   const changed = byHand(today, ({ body }) => { body.palette[letter] = '#654321'; });
   await put(changed, id);

@@ -14,7 +14,7 @@ use objc2_core_graphics::{
 
 use super::super::Rect;
 use super::display::rect;
-use super::{ICONS_LAYER, NORMAL_LAYER, OVER_LAYERS, WIDGETS_LAYER};
+use super::{ICONS_LAYER, NORMAL_LAYER, WIDGETS_LAYER};
 
 /// One entry of the window list.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,10 +33,9 @@ pub(super) struct Listed {
     pub exe: String,
 }
 
-/// The layers whose windows are told apart by their program: apps' windows, those above them that our overlays still
-/// cover, and the desktop's icons and widgets.
+/// A game above the ordinary windows must be told from system UI even above our overlays.
 pub(super) fn names_program(layer: i32) -> bool {
-    layer == NORMAL_LAYER || OVER_LAYERS.contains(&layer) || layer == ICONS_LAYER || layer == WIDGETS_LAYER
+    layer >= NORMAL_LAYER || layer == ICONS_LAYER || layer == WIDGETS_LAYER
 }
 
 /// Executable names by pid from the last listing (about 5 us each to ask).

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { textsWith } from '../maker/editor/kit.js';
 
-Object.assign(globalThis, { devicePixelRatio: 2, matchMedia: () => Object.assign(new EventTarget(), { matches: false }), ResizeObserver: class { observe() {} disconnect() {} } });
+Object.assign(globalThis, { devicePixelRatio: 2, matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} disconnect() {} } });
 const { createPlayStart } = await import('../maker/editor/play-start.js'), { createRow } = await import('../maker/editor/picture-row.js'), { createPlayCard } = await import('../maker/editor/play-card.js');
 
 const t = textsWith(), at = name => `[data-focus="${name}"]`, COLORS = { A: '#3db4f5' };

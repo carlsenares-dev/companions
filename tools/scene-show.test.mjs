@@ -533,6 +533,23 @@ test('the pointer: a companion plays with ours until the person\'s is there, and
   assert.deepEqual([over().at(-1), last('over').box], [null, null]);
 });
 
+test('whoever plays with a pointer of ours comes to it: alone between the windows, and in a row behind one that is smaller', async t => {
+  const { put, shows, step, play, arrow, me } = await open(t), ids = ['bit', 'robin-hood', 'fox'];
+  put(...names(ids));
+  // Whether it was right under it at some time, and how it ended.
+  async function comes(id, key, asked) {
+    let under = false;
+    const { played, reason } = await play(asked, key, {}, () => { const at = arrow(), { x, s } = me(id); under ||= !!at && Math.abs(x - at.x) < 3 * s; });
+    return { played, reason, under };
+  }
+  for (const id of ids) {
+    await shows('wide', [id]); await step(5);
+    assert.deepEqual(await comes(id, 'pointer', id), { played: true, reason: null, under: true }, id);
+  }
+  await shows('line', ['bit', 'fox'], { size: 4 }); await step(5);
+  for (const id of ['bit', 'fox']) assert.deepEqual(await comes(id, 'pointer', null), { played: true, reason: null, under: true }, `${id}, in the row`);
+});
+
 test('at rest nothing is drawn, a move asked for then isn\'t played, and one that was on goes on afterwards', async t => {
   const { put, shows, step, play, plays, show, told, until, me } = await open(t);
   put(design('bit'));

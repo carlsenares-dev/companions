@@ -1,6 +1,20 @@
 // What a host brings only once it's needed, as the website does (the fights, parties and games, the colors a person chose, ...).
 import { clockNow } from '../engine/clock.js';
 
+// A download runs on the browser's clock, even while animation is paused. Stop
+// waiting on teardown or after 30 seconds. Another caller can still use the file.
+export async function waitForFile(file, signal, timeout = 30000) {
+  let timer, cancel;
+  const stopped = new Promise(resolve => {
+    cancel = () => resolve(null);
+    if (signal?.aborted) return cancel();
+    signal?.addEventListener('abort', cancel);
+    if (timeout) timer = setTimeout(cancel, timeout);
+  });
+  try { return await Promise.race([file, stopped]); }
+  finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel); }
+}
+
 // A function that loads it when it's called. It answers with a promise that never rejects: true once it's here, false when it
 // can't be had. While it loads, everybody who asks gets the same promise; after a failure the next one who asks tries again.
 //

@@ -1,4 +1,5 @@
 // Closing the vault for the night: a small violet notebook folds around its lower facets.
+import { napTint, endDrawing } from './temporary.js';
 import { env, wait, animate } from '../core.js';
 import { props } from '../stage.js';
 import { setShape } from '../companion.js';
@@ -7,9 +8,11 @@ import { colorsOf } from './obsidianparts.js';
 import * as fx from '../particles.js';
 
 const naps = new WeakMap();
+
 export default {
   label: 'Notebook nap',
   sleep: {
+    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me, col = colorsOf(me);
       setShape(me, 'normal', 'front');
@@ -26,7 +29,7 @@ export default {
         }
       } };
       naps.set(me, vault); props.add(vault);
-      me.tint = c => props.has(vault) ? dim(c, vault.dim) : c;
+      napTint(me, c => props.has(vault) ? dim(c, vault.dim) : c);
       await animate(600, g, t => { vault.shut = t; vault.dim = t * 0.6; });
       await wait(200, g);
     },
@@ -38,7 +41,7 @@ export default {
         await animate(420, g, t => { vault.shut = 1 - t; vault.dim = 0.6 * (1 - t); });
         fx.star(me.x + 2 * me.s, (me.bbox?.t ?? me.y - 17 * me.s) - me.s, 450);
       } finally {
-        props.delete(vault); naps.delete(me); me.tint = null; me.pose.sit = false;
+        props.delete(vault); naps.delete(me); endDrawing(me); me.pose.sit = false;
       }
     }
   }

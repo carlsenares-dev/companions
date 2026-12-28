@@ -24,9 +24,9 @@ export const shownOf = (place, does) => shownAmong(does.runtime.inspect.all, kin
 export function add(place, does) {
   const { all } = does.runtime.inspect, { kinds, chosen, parts } = shownOf(place, does);
   const count = parts.reduce((n, { ids }) => n + ids.length, 0);
-  // (One that was found by a hat has its hats open then. The switch of a part's first one is the Tab key's second stop there.)
+  // (The switch of a part's first one is the Tab key's second stop there.)
   const tile = (id, i, why) => {
-    const me = all[id], name = companionName(me.design), { on } = does.around.onScreen(me), says = t(on ? 'takeOff' : 'putOn', { name }), open = () => does.companion(id, parts[0].looks?.get(id)), tabindex = i ? '-1' : null;
+    const me = all[id], name = companionName(me.design), { on } = does.around.onScreen(me), says = t(on ? 'takeOff' : 'putOn', { name }), open = () => does.companion(id), tabindex = i ? '-1' : null;
     return hinted({ class: 'tile', key: id },
       pickOf(me, EVEN.tile, { key: 'pick', 'data-focus': `add:${id}`, tabindex, onclick: open }),
       h('div', { class: 'tile-foot', key: 'foot' }, h('span', { class: 'name', onclick: open }, name, foundBy(why, id)), sw({ focus: `put:${id}`, on, label: `${t('onScreen')}: ${name}`, title: says, tabindex, toggle: next => does.put(id, next) })));
