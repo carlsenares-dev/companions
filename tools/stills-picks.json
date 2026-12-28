@@ -89,7 +89,7 @@
     "cerberus": { "flameleap": 1.0, "firedash": 1.1, "serpenttail": 1.7 },
     "athena": { "starfall": 0.7, "attack.strategist.spearthrow": 1.7, "pointer": 3.6, "nap": 7.1 },
     "artemis": { "bound": 0.7, "attack.huntress.silvershot": 2.3, "attack.huntress.splitshot": 1.8, "attack.huntress.volley": 3.7, "fight.ultra": null },
-    "hermes": { "crossroads": 0.5, "attack.caduceus.swifttap": 1.2, "fight.ultra": 5.2 },
+    "hermes": { "crossroads": 0.5, "attack.caduceus.swifttap": 1.2 },
     "apollo": { "pests:bug": 3.4, "healinglight": 2.8, "fight.ultra": 5 },
     "persephone": { "bloomring": 1.3, "attack.despoina.seedspray": 2.4, "pests:bug": 3.3 },
     "bastet": { "catfall": 1.0, "catleap": 1.3, "hook": 1.1, "text": 3.3, "attack.protectress.kittens": 2.3, "attack.protectress.pawswat": 3.9 },
