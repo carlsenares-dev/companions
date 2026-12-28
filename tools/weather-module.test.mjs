@@ -1389,6 +1389,47 @@ test('where windows leave nothing to see of it, it snows no flakes, asks for no 
     assert.equal(flakes(page) > 0, settles, `asked for here: ${settles}, ${flakes(page)}`);
   }
 });
+// A window that covers the whole page, with one behind it; and a small one in front of that.
+const FULL = { behind: A, full: [0, 0, W, H] }, DIALOG = { dialog: [600, 300, 1000, 500] };
+test('in front of a window that covers the whole page it snows once that is switched on: as many flakes as where there is none, also with a small one in front of it', () => {
+  const falls = (windows, more) => {
+    const page = open(windows); let drawn = 0;
+    page.snow({ bottom: false, ...more }); page.play(40 * SECOND, 100);
+    for (let i = 0; i < 50; i++) { page.play(200, 100); drawn += flakes(page) / 50; }
+    const level = page.weather.level(), hears = hooks.weather.falling(), lies = page.heaps().length;
+    page.weather.destroy();
+    return { drawn, level, hears, lies };
+  };
+  const bare = falls({}), off = falls(FULL), on = falls(FULL, { overFull: true });
+  assert.deepEqual([off.drawn, off.level, off.hears, off.lies], [0, 'still', false, 0]);
+  assert.ok(bare.drawn > 50 && Math.abs(on.drawn - bare.drawn) < 0.05 * bare.drawn, `${on.drawn} a frame, without any window ${bare.drawn}`);
+  assert.deepEqual([on.level, on.hears, on.lies], ['drift', true, 0]);
+  const alone = falls(DIALOG), thin = falls({ ...FULL, ...DIALOG }), before = falls({ ...FULL, ...DIALOG }, { overFull: true });
+  assert.ok(Math.abs(before.drawn - alone.drawn) < 0.1 * alone.drawn, `${before.drawn} a frame, without the large one ${alone.drawn}`);
+  assert.ok(thin.drawn < 0.3 * alone.drawn, `${thin.drawn} a frame when it is off`);
+  assert.equal(before.lies, 1, 'and it lies on the small one only');
+});
+
+test('that is switched on and off in the middle of a snowfall, and no window has to move for it', () => {
+  const page = open(FULL), started = page.wall;
+  const falls = () => [many(page) > 20, page.weather.level()];
+  page.snow({ started, bottom: false }); page.play(25 * SECOND, 100);
+  assert.deepEqual(falls(), [false, 'still']);
+  page.snow({ started, bottom: false, overFull: true }); page.play(5 * SECOND, 100);
+  assert.deepEqual(falls(), [true, 'drift']);
+  page.snow({ started, bottom: false }); page.play(5 * SECOND, 100);
+  assert.deepEqual([many(page), page.weather.level()], [0, 'still']);
+});
+
+test('in front of such a window it settles at the bottom of the screen only with both switches on, and lies no higher there than before any window', () => {
+  for (const [bottom, overFull] of [[true, true], [false, true], [true, false]]) {
+    const page = open(FULL);
+    page.snow({ bottom, overFull }); page.pass(5 * MINUTE);
+    const most = Math.max(...page.tall(FLOOR)), what = `up to ${most} units, at the bottom: ${bottom}, over full-screen windows: ${overFull}`;
+    if (bottom && overFull) assert.ok(most >= 1 && most <= heights.under + 0.5, what); else assert.equal(most, 0, what);
+    page.weather.destroy();
+  }
+});
 function nextOften() { for (let wall = NOON; ; wall += MINUTE) { const next = shower(wall, 'often', 0); if (next) return next.start; } }
 
 test('nobody is woken when nobody was there for 5 minutes, or where no flakes are drawn, nor one that is awake or sleeps in a way of its own', () => {

@@ -129,10 +129,14 @@ const PARTS = {
   },
 
   async moves() {
+    // Somebody's own, without a way to travel of its own: it goes by the general ones.
+    const [{ emptySource, paint }, { build }] = await Promise.all(['/maker/source.js', '/maker/plans/free.js'].map(file => import(file))), nova = 'my-000000000001';
+    const square = paint(emptySource('legs', 16, 16), 'front', Array.from({ length: 64 }, (_, i) => [4 + i % 8, 4 + Math.floor(i / 8)]), '#3db4f5');
+    designs[nova] = { ...build(square, { name: 'Nova' }).design, id: nova };
     const view = open(), moves = [
-      ['a walk', 'bit', 'near', {}, s => s.x > 200], ['a trip through the air', 'bit', 'jetpack', {}, s => s.up > 60], ['a nap', 'bit', 'nap', {}, s => s.slept], ['the deck chair', 'bit', 'lounge', {}, s => s.up > 20],
+      ['a walk', 'bit', 'near', {}, s => s.x > 200], ['a trip through the air', nova, 'jetpack', {}, s => s.up > 60], ['a nap', 'bit', 'nap', {}, s => s.slept], ['the deck chair', 'bit', 'lounge', {}, s => s.up > 20],
       ['something in its free time', 'clawd', null, {}, () => true], ['an attack', 'bit', 'attack', {}, s => s.pest], ['one move of an attack made of several', 'ares', 'attack', { attack: null }, s => s.pest],
-      ['down by parachute', 'bit', 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['the last resort', 'ares', 'fight.ultra', {}, s => s.others.has('bit') && s.sat], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
+      ['down by parachute', nova, 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['the last resort', 'ares', 'fight.ultra', {}, s => s.others.has('bit') && s.sat], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
     ];
     for (const [what, id, asked, how, saw] of moves) {
       if (!await view.shows(wants('wide', [id]))) { check(`${what}: the scene comes`, false, { said: said(view) }); continue; }

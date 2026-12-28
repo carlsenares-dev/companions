@@ -12,7 +12,7 @@ test('every hat sits on the head of what is drawn, and above the eyes, in every 
   let seen = 0;
   for (const id of read('companions/index.json')) {
     const design = read(`companions/${id}/design.json`);
-    const clear = places(design.body).every(([, head]) => above(design.body, head));   // (not the snail's or the mantis shrimp's: their eyes are on stalks above the head)
+    const clear = places(design.body).every(([, head]) => above(design.body, head));   // (not the snail's or the mantis shrimp's, with their eyes on stalks: the snail's hat is on its shell, beside them)
     for (const [skin, own] of [['its own colors', {}], ...Object.entries(design.skins ?? {}).map(([key, s]) => [key, s.body ?? {}])]) {
       const body = { ...design.body, ...own };
       if (!body.art) continue;   // a plain block: a hat sits on top of it

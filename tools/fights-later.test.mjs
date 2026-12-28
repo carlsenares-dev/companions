@@ -191,6 +191,41 @@ test('what was asked for later isn\'t taken over by a duel that had to wait', as
   assert.ok(nap);
 });
 
+for (const id of ['duck', 'bit']) {
+  test(`a late duel yields to a newer Show me of ${id} even after it finished`, async () => {
+    const host = sender();
+    await start(['duck', 'bit'], host.from);
+    const duel = live.runtime.showMe.play('duck', 'fight.duel', { with: 'bit' });
+    await live.step(5);
+    const think = live.runtime.showMe.play(id, 'think');
+    assert.ok(await live.until(() => live.all[id].think));
+    await live.step(400);
+    assert.equal((await think).played, true);
+    host.arrive();
+    assert.deepEqual(await answer(duel), { played: false, reason: 'replaced' });
+    assert.equal(duelOn(), null);
+  });
+}
+
+for (const how of ['picked up and dropped', 'removed and returned']) {
+  for (const show of [true, false]) {
+    test(`a delayed ${show ? 'Show me' : 'host command'} cannot start a duel after its partner was ${how}`, async () => {
+      const host = sender();
+      await start(['duck', 'bit'], host.from);
+      const { runtime, all } = live;
+      const duel = show ? runtime.showMe.play('duck', 'fight.duel', { with: 'bit' }) : runtime.commands.startDuel(all.duck, all.bit);
+      await live.step(10);
+      if (how === 'picked up and dropped') (await pickUp('bit'))();
+      else { runtime.commands.remove('bit'); runtime.setOnScreen('bit', true); }
+      assert.ok(await live.until(() => all.bit.idle && !all.bit.held));
+      host.arrive();
+      if (show) assert.deepEqual(await answer(duel), { played: false, reason: 'replaced' });
+      await live.step(25);
+      assert.deepEqual([duelOn(), live.errors], [null, []]);
+    });
+  }
+}
+
 test('nor is what was asked of its partner alone', async () => {
   const host = sender();
   await start(['duck', 'bit'], host.from);

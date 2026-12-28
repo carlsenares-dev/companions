@@ -120,13 +120,6 @@
     ],
     "attack": "closetab"
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "outfits": [
     "head",
     "body"
@@ -163,5 +156,25 @@
         "glasses": true
       }
     }
+  },
+  "wardrobe": {
+    "suit": { "arms": "j", "legs": "p",
+      "front": { "on": ["jj........jj", "jjjlwwwwljjj", "jjjjlkkljjjj", "jjjjjttjjjjj", "jjjjjttjjjjj"] },
+      "side": { "on": ["jj......j", "jjjjlwwwj", "jjjjjlkkj", "jjjjjjttj", "jjjjjjtjj"] } },
+    "hoodie": { "arms": "m",
+      "front": { "on": ["hh........hh", "hhhh....hhhh", "mmmhhhhhhmmm", "mmmmsppsmmmm", "mmmmppppmmmm"] },
+      "side": { "behind": [-1, 0, ["h.", "hh"]], "on": ["hh......h", "hhhh...hh", "mmmhhhhhm", "mmmmpppsm", "mmmmmpppm"] } },
+    "cape": {
+      "front": { "behind": [-3, 0, ["..oiiiiiiiiiiiio..", "..oiiiiiiiiiiiio..", ".ooiiiiiiiiiiiioo.", ".ooiiiiiiiiiiiioo.", "oooiiiiiiiiiiiiooo", "oooiiiiiiiiiiiiooo"]], "on": ["ooo.......oo", "oo........go", "............", "............", "............"] },
+      "side": { "behind": [-4, 0, ["...ooooo.", "..oooooo.", "..oooiii.", ".ooooiii.", ".ooooiii.", "oooooiii."]], "on": ["oo.......", "oog......", ".........", ".........", "........."] } },
+    "armor": { "arms": "m", "legs": "p",
+      "front": { "on": ["ll........mm", "lld......dmd", "dddllllmmddd", "mmdlmmmmddmm", "mmmddddddmmm"] },
+      "side": { "on": ["ll......m", "lld....dm", "dddlllmdd", "mmdlmmmdm", "mmmddddmm"] } },
+    "scarf": {
+      "front": { "on": ["............", "rrr......rrr", "ddrrrrrrrrdd", "..dddddddd..", "............"], "over": [8, 3, ["rd", "ws", "rd"]] },
+      "side": { "on": [".........", "rrr....rr", "ddrrrrrrd", "..ddddddd", "........."], "over": [6, 3, ["rd", "ws", "rd"]] } },
+    "chain": { "give": 2,
+      "front": { "on": ["g..........g", ".d........d.", "..gd....dg..", "....gddg....", ".....ll....."] },
+      "side": { "on": ["g........", ".d......g", "..gd...d.", "....gdg..", ".....l..."] } }
   }
 }

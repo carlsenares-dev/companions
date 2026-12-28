@@ -814,7 +814,7 @@ test('the largest, the smallest, one picture and twenty-four: what fits is shown
   assert.ok(Object.keys(whys).every(why => REASONS.includes(why)), JSON.stringify(whys));
 });
 
-test('a picture of fewer than four columns or two rows keeps its size', { todo: 'it is stretched to 4 by 2: a line of one row shows twice as high (files can have such pictures; the beginnings never do)' }, () => {
+test('a picture of fewer than four columns or two rows keeps its size', () => {
   const bad = [];
   for (const [design, w, h] of [[paper(), 8, 1], [paper(), 2, 5], [paper(sheet(9, 6)), 3, 4], [ours('bit'), 6, 1]]) { const file = fileOf(design, [sheet(w, h, 'X')], { colors: { X: '#123456' } }), { design: laid, left } = layOwn(design, [file]); assert.deepEqual(left, []); bad.push(...wrong(laid, [file])); }
   none(bad, 'small ones');
