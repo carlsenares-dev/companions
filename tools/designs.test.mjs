@@ -7,7 +7,7 @@ import { ACTIONS, attackStyle, hasSwitch, sleepStyle, walkStyle } from '../engin
 
 const companions = new URL('../companions/', import.meta.url);
 // Lists of names, palette letters or colors. Every other list of strings is a drawing.
-const WORDS = new Set(['moves', 'outfits', 'cycle', 'paint', 'keep', 'dress', 'overHat', 'letters', 'colors', 'trail', 'gold', 'ultra']);
+const WORDS = new Set(['moves', 'outfits', 'cycle', 'paint', 'keep', 'dress', 'overHat', 'letters', 'colors', 'trail', 'gold']);
 
 function* drawings(value, path) {
   if (Array.isArray(value) && value.length && value.every(row => typeof row === 'string')) yield [path, value];

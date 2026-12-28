@@ -39,7 +39,10 @@ export function sprites(list) {
   });
   for (let tries = 2, isRead = false; tries && !isRead; tries--) {
     glance();
-    const missing = wanted.filter(({ ready, key }) => !ready && !kept.has(key));
+    // A tile often asks for the same picture twice: as dressed and for the size of its body.
+    const needed = new Map();
+    for (const one of wanted) if (!one.ready && !kept.has(one.key)) needed.set(one.key, one);
+    const missing = [...needed.values()];
     isRead = true;
     for (let i = 0; i < missing.length && isRead; i += AT_ONCE) isRead = drawTogether(missing.slice(i, i + AT_ONCE));
   }

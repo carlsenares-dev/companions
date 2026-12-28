@@ -2,13 +2,12 @@
 // catalog and its design, never by what it's called: its own ways to travel, its own things to do, its attacks, and the actions
 // everybody has, by their ids below. Every switch has one place and every Show me can be played from here, which
 // tools/menu-moves.test.mjs holds for all companions: an action that is new in engine/catalog.js needs a place in here.
-import { actionsFor, attackMoves, attacksOn, can, canByDefault, eventOf, hasSwitch } from '../../../engine/catalog.js';
-import { ability, readyUltras } from '../../../engine/abilities.js';
+import { actionsFor, attackMoves, attacksOn, can, canByDefault, eventOf, hasSwitch, turn } from '../../../engine/catalog.js';
+import { ability } from '../../../engine/abilities.js';
 import { isPlayName } from '../../../engine/plays-here.js';
 import { asChosen } from '../../../engine/settings.js';
 import { actionName, attackMoveName, attackName, sleepName, walkName } from '../../content.js';
 import { t } from '../../strings.js';
-import { turn } from '../../turn.js';
 
 // (File basketball has no switch, and everybody plays it. It's shown where the files go.)
 const BASKETBALL = 'recycle-bin';
@@ -46,7 +45,7 @@ export function movesOf(runtime, me, theirs = []) {
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
   const attacks = several.length ? several.map(one => ({ id: one.id, key: one.id, label: attackMoveName(one), on: left.includes(one.id), isSwitch: true, locked: left.length === 1 && left[0] === one.id ? t('moves.keepOne') : null }))
     : [always('attack', 'pests:bug', attackName(design))];
-  const [ultra] = readyUltras(design), last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [], beds = always('beds', 'fight.beds', t('moves.beds'));       // (of the player skins)
+  const ultra = design.fight?.ultra, last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [];
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
   return [
@@ -55,21 +54,20 @@ export function movesOf(runtime, me, theirs = []) {
     { key: 'travel', title: t('moves.travel'), rows: [...own('travel'), ...general(true)] },
     { key: 'free', title: t('moves.free'), rows: [...own('idle'), ...these('babies', 'pointer'), ...ball] },
     { key: 'dances', title: t('editor.when.dance'), rows: [] },
-    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), beds, ...last] },
+    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), ...last] },
     { key: 'basics', title: t('moves.basics'), rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'party.host', 'party.join', 'fight.evil', 'weather', 'bed')] },
     // (What this host has no Show me for isn't there at all: snow, without the weather.)
   ].map(group => ({ ...group, moments: MOMENTS[group.key] ?? [], rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, group.key)] }));
 }
 const hostRows = (theirs, group) => theirs.flatMap(({ group: its, label, buttons = [] }, i) => (THEIRS[group].includes(its) ? buttons.map((button, at) => ({ id: `host:${i}:${at}`, label: buttons.length > 1 ? `${label}: ${button.label}` : label, on: true, run: button.run })) : []));
 
-// What a press on a switch changes among its `does` (does.set): that one, and with an attack those that came later, which are written down
-// with it as they are (turn).
+// What a press on a switch changes among its `does` (does.set): only that one.
 export function pressed(me, { id }, on) {
-  const { design } = me, { does } = asChosen(me), change = {}, now = { ...does }, attacks = attackMoves(design);
-  turn(design, now, id, on);
-  change[id] = now[id] ?? null;
-  for (const one of attacks) if (one.move.later && now[one.id] !== does[one.id]) change[one.id] = now[one.id];
+  const { design } = me, does = {}, change = {};
+  turn(design, does, id, on);
+  change[id] = does[id] ?? null;
   // (With every single attack saved as off all of them count, attacksOn. Then one that is switched off leaves the others on.)
-  if (!on && attacks.some(one => one.id === id) && attacks.every(one => !can(asChosen(me), one.id))) for (const one of attacks) if (one.id !== id) change[one.id] = one.move.later || null;
+  const attacks = attackMoves(design);
+  if (!on && attacks.some(one => one.id === id) && attacks.every(one => !can(asChosen(me), one.id))) for (const one of attacks) if (one.id !== id) change[one.id] = null;
   return change;
 }

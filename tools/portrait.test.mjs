@@ -48,6 +48,14 @@ mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e6 });
 const passes = async ms => { for (; ms > 0; ms -= 500) { mock.timers.tick(500); await null; await null; } };
 beforeEach(async () => { inView.clear(); next = []; isGone = false; await passes(70000); glance(); reads = 0; });
 
+test('a row of tiles asking for each picture twice fits on one sheet', () => {
+  const tiles = Array.from({ length: 25 }, (_, i) => lookOf('tile ' + i));
+  const drawn = sprites(tiles.flatMap(look => [[design, look], [design, look, { head: 'none', body: 'none' }]]));
+  assert.equal(reads, 1);
+  assert.equal(new Set(drawn).size, tiles.length);
+  tiles.forEach((look, i) => assert.equal(drawn[i * 2], drawn[i * 2 + 1]));
+});
+
 for (const how of ['nothing', 'error']) {
   test(`${how} once: it is drawn and read once more, and that picture is kept`, async () => {
     next = [how];

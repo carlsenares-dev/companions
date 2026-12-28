@@ -546,7 +546,8 @@ function drawingOf(me, now) {
   const look = lookNow(me), pose = drawnPose(me, look, wornNow(me, look.wear, now)), design = look.design || me.design;   // (a skin with drawings of its own: an outfit)
   const at = idleIsHeld(me) ? 0 : now, last = drawings.get(me);
   // What a move gives as a function (pose.swap) counts by what it says now. (pose.fly is asked by the time, where it's drawn: flown in rig.js.)
-  for (const key in pose) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
+  // (Object.keys, here and below: a page may have given every object something of its own, which is none of a pose.)
+  for (const key of Object.keys(pose)) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
   if (last && last.design === design && !pose.outfit?.own && isSame(last.pose, pose, DEEP) && answersAsBefore(last.answers, at)) return last;
   const { rig, answers } = buildToKeep(design, pose, at), layers = [...(rig.layers || [{ px: rig.px }])], { px } = rig;
   let all = px;
@@ -563,14 +564,14 @@ function drawingOf(me, now) {
 const DEEP = 3, isList = v => typeof v === 'object' && v !== null;
 function isSame(a, b, deep) {
   if (a === b || !deep || !isList(a) || !isList(b)) return a === b;
-  for (const key in b) if (!(key in a)) return false;
-  for (const key in a) if (!isSame(a[key], b[key], deep - 1)) return false;
+  for (const key of Object.keys(b)) if (!Object.hasOwn(a, key)) return false;
+  for (const key of Object.keys(a)) if (!isSame(a[key], b[key], deep - 1)) return false;
   return true;
 }
 function copyOf(v, deep) {
   if (!deep || !isList(v)) return v;
   const copy = { ...v };
-  for (const key in copy) copy[key] = copyOf(copy[key], deep - 1);
+  for (const key of Object.keys(copy)) copy[key] = copyOf(copy[key], deep - 1);
   return copy;
 }
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
