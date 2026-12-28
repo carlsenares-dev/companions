@@ -343,7 +343,7 @@ test('what was undone in there and then left can’t come back as something else
 
 // ---------- what can't be kept ----------
 const wipe = me => { const [w, h] = me.size(), all = Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => [r % 2 ? w - 1 - c : c, r])).flat(); me.click('tool:eraser'); if (me.find('tip:1')) me.click('tip:1'); me.stroke(...all); };
-test('a picture with nothing left to see isn’t kept, and what was good before it is, whichever way somebody leaves', async t => {
+test('a picture with nothing left to see stays erased, whichever way somebody leaves', async t => {
   for (const way of ['Back', 'the key Escape', 'the window that closes', 'an end without a word', 'a page that is hidden']) for (const before of ['new', 'picked']) {
     const start = before === 'new' ? walker() : given(walker(), { play: flat('idle', [ROWS]), colors: walker().colors, follows: {} }), what = `${way}, ${before}`, me = await open(t, start);
     await me.tab(); await me.row('idle');
@@ -355,10 +355,12 @@ test('a picture with nothing left to see isn’t kept, and what was good before 
     assert.equal(at(playIn(good, id), 0, [0, 0]), RED);
     wipe(me);
     await until(() => me.says().includes(words('play.no.empty', { n: 1, at: '1' })), 'the words for it');
-    assert.ok(alike(me.last(), good) && alike(me.now(), good), `${what}: the last good one stays`);
+    const erased = me.now();
+    assert.equal(squares(playIn(erased, id), 0).length, 0, what);
+    assert.ok(alike(me.last(), erased) && isKept(erased), what);
     assert.ok(me.off('use'), 'it can’t be used like that');
     await WAYS[way](me);
-    assert.deepEqual([playIn(me.last(), id), pickedIn(me.last())], [playIn(good, id), before === 'picked' ? [id] : []], what);
+    assert.deepEqual([playIn(me.last(), id), pickedIn(me.last())], [playIn(erased, id), before === 'picked' ? [id] : []], what);
     me.close();
   }
 });
@@ -379,7 +381,7 @@ test('emptied and then colored again it’s kept as it is then', async t => {
 
 // A companion whose files have room for about so many bytes more, full of animations that aren't played.
 function nearlyFull(left, source = walker()) {
-  const sizeOf = one => bytesIn(writeMade({ design: { id: playId(0), ...build(one, { name: 'Pebble' }).design }, source: one }));
+  const sizeOf = one => bytesIn(writeMade({ design: { id: playId(0), ...build(one, { name: 'Pebble' }).design }, source: one, built: true }));
   let next = source, n = 100;
   const add = arts => { next = { ...given(next, { play: flat('sleep', arts, { n: ++n }), colors: source.colors, follows: {} }), picks: source.picks }; };
   while (LIMITS.file - sizeOf(next) - left > 60000) add(Array(24).fill(Array(48).fill('B'.repeat(48))));
@@ -501,20 +503,21 @@ async function stands(t, start) {
   return me;
 }
 const FEWER = {
-  'taken back, everything is as it was': [async (me, start) => { await me.undoAll(); me.click('back'); await me.home(); assert.equal(me.last() ?? start, start); }],
-  'with only the red its legs have it’s kept': [async me => {
+  'taken back, everything is as it was': async (me, start) => { await me.undoAll(); me.click('back'); await me.home(); assert.equal(me.last() ?? start, start); },
+  'with only the red its legs have it’s kept': async (me, start) => {
     wipe(me); me.click('tool:pencil'); me.color(RED);
     for (let r = 1; r < 6; r++) me.stroke(...[1, 2, 3, 4, 5].map(c => [c, r]));
-    await keptAsThree(me);
-  }, 'With all colors taken, one that its legs and another animation have already is still said to be too many.'],
+    // The host can have the empty picture already.
+    await until(() => { const third = playsOf(me.last() ?? {})[2]; return third && squares(third, 0).length === 25; }, 'the red squares to be kept');
+    const good = playsOf(me.last());
+    assert.ok(squares(good[2], 0).every(where => at(good[2], 0, where) === RED));
+    assert.deepEqual(good.slice(0, 2), playsOf(start));
+    assert.deepEqual(me.last().follows, start.follows);
+    me.click('back'); await me.home();
+    assert.deepEqual(playsOf(me.last()), good);
+  },
 };
-async function keptAsThree(me) {
-  await until(() => playsOf(me.last() ?? {}).length === 3, 'kept', 1500).catch(() => { throw new Error(isTight(me) ? 'it still says there are too many' : `it says ${[...new Set(me.says().split('\n'))].join(' | ')}`); });
-  const good = playsOf(me.last());
-  me.click('back'); await me.home();
-  assert.deepEqual(playsOf(me.last()), good);
-}
-for (const [what, [then, todo]] of Object.entries(FEWER)) test(`too many colors from the first picture on: that’s said, nobody leaves unawares, and ${what}`, { todo }, async t => {
+for (const [what, then] of Object.entries(FEWER)) test(`too many colors from the first picture on: that’s said, nobody leaves unawares, and ${what}`, async t => {
   const wrong = [];
   let met = 0;
   for (const left of [0, 2, 4]) {
@@ -523,7 +526,7 @@ for (const [what, [then, todo]] of Object.entries(FEWER)) test(`too many colors 
     met++;
     assert.ok(alike(me.last() ?? start, start), `${left} left: the host has nothing half done`);
     for (const key of ['back', 'use']) if (!me.off(key)) { me.click(key); await pause(60); assert.ok(me.pictures() && isTight(me), `${left} left: ${key} waits, and it still says why`); }
-    await then(me, start, t).catch(e => wrong.push(`with ${left} left: ${e.message}`));
+    await then(me, start).catch(e => wrong.push(`with ${left} left: ${e.message}`));
     me.close();
   }
   assert.ok(met, 'met at all');

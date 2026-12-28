@@ -14,6 +14,8 @@ import { MOST_OF, bindMade } from '../runtime/made.js';
 import { effective } from '../runtime/own.js';
 import { addSkin } from '../maker/source.js';
 import { STRINGS } from '../ui/strings.js';
+import { createOwnName } from '../ui/own-name.js';
+import { createHistory } from '../ui/menu/history.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
 const pass = async ms => { mock.timers.tick(ms); await settle(); };
@@ -46,6 +48,35 @@ function each(name, run, { kinds = ['skins', 'animations'], hosts = ['preview', 
       asked: () => window.asked.filter(([what]) => what === 'made.saveFile').map(([, id]) => id) }));
   });
 }
+
+each('Undo and Redo follow the two names separately, also when a draft begins later', async ({ its, kind, write, step }) => {
+  const history = createHistory(), find = () => its.list('bit')[kind][0];
+  let calls = 0;
+  const things = { rename(...args) { calls++; return its.rename(...args); } };
+  const menu = createOwnName({ things, during: p => p, once: f => f, find, hasPage: () => true,
+    did: history.add, forget() {}, redraw() {}, fail: assert.fail });
+  const rename = name => menu.rename({ ...find(), for: 'bit' }, name);
+  const names = () => [find().name, its.asItIs('bit', A).unfinished.name];
+  await write(A, textOf(kind, 1, A, 'Sun'));
+  await rename('Moon');
+  await its.open('bit', { [kind.slice(0, -1)]: A });
+  await step(A, 2, 'Dusk');
+  await history.undo();
+  assert.deepEqual(names(), ['Sun', 'Dusk']);
+  await history.redo();
+  assert.deepEqual(names(), ['Moon', 'Dusk']);
+  assert.equal(calls, 3, 'each write goes through the host');
+  await rename('Star');
+  await history.undo();
+  assert.deepEqual(names(), ['Moon', 'Dusk']);
+  await history.redo();
+  await step(A, 3, 'Night');
+  await history.undo();
+  assert.deepEqual(names(), ['Moon', 'Night']);
+  await rename('Night');
+  await history.undo();
+  assert.deepEqual(names(), ['Moon', 'Night']);
+});
 
 each('it is what is kept, to the letter, under its name; what is unfinished of it isn\'t in it', async ({ its, kind, isApp, write, step, save, asked }) => {
   const text = textOf(kind, 1, A, 'Big / wave');

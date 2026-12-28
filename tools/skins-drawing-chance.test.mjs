@@ -24,18 +24,20 @@ const PLAIN = small(), OTHERS = ['#ff5fa2', '#1fa3a0', '#ffe08a'];
 const numberOf = ({ front: { art: [[ch]] }, colors }) => (colors[ch] === PLAIN.colors[PLAIN.front.art[0][0]] ? 0 : parseInt(colors[ch].slice(1), 16));
 const skinsOf = source => (source?.skins ?? []).map(skin => [skin.id, shade(skin)]);
 const read = (kind, text) => (kind === 'made' ? (isTaken(text) ? readTaken(text) : readKept(text, { source: true })) : readDraft(text));
-const numbersIn = (kind, text) => { const { source, skin } = read(kind, text); return skin ? [shade(skin)] : source.plan === 'skin' ? [shade(source.skin)] : [numberOf(source), ...skinsOf(source).map(([, n]) => n)]; };
+// What is kept in a file. The skins in the draft of a drawing that was used are only a copy: they are the companion's.
+const numbersIn = (kind, text) => { const { source, skin, was } = read(kind, text), isCopy = kind === 'drafts' && was !== null; return skin ? [shade(skin)] : source.plan === 'skin' ? [shade(source.skin)] : [numberOf(source), ...(isCopy ? [] : skinsOf(source).map(([, n]) => n))]; };
 
 const told = (kind, text) => { if (!text) return '-'; const its = read(kind, text); return its.skin ? `gone ${shade(its.skin)}` : its.source.plan === 'skin' ? `skin ${its.source.skin.id.slice(-3)}:${shade(its.source.skin)}` : `${numberOf(its.source)}[${skinsOf(its.source).map(([id, n]) => `${id.slice(-3)}:${n}`)}]${kind === 'drafts' ? (its.was === null ? ' new' : ' its') : ''}`; };
 
 // Everything is painted on what its window had. At each step whatever was confirmed as kept is on the disk, itself or what was painted
 // on it, or it can be brought back. Nothing is written over what it wasn't painted on. A drawing that is written takes no skin with it
-// and brings none back that somebody has deleted.
+// and brings none back that somebody has deleted. Skins are only made, changed and deleted in a companion: a drawing that never was used
+// says no, and the skins it came with are those of the companion it becomes.
 async function byChance(seed, host) {
   byId = randomFrom(seedOf(`ids ${seed}`));
   const random = randomFrom(seedOf(`skins in drawings ${seed}`)), chance = p => random() < p, one = list => list[Math.floor(random() * list.length)];
   const trail = [], waiting = [];                              // waiting: { key, go }, what can happen next; those with the same key in order
-  let calm = false;
+  let calm = false, opening = false;
   const sometime = (key = null) => (calm && !waiting.length ? Promise.resolve() : new Promise(go => waiting.push({ key, go })));
   const next = () => { const it = one(waiting.filter(({ key }, i) => key === null || waiting.findIndex(other => other.key === key) === i)); waiting.splice(waiting.indexOf(it), 1); it.go(); };
   const names = new Map(), deaf = new Set(), w = world(host, {
@@ -48,7 +50,7 @@ async function byChance(seed, host) {
       if (!calm && name !== 'deleted' && chance(0.12)) { await sometime(); throw refusal('write-failed'); }
       let error = null;
       const answer = await go().catch(e => { error = e; });
-      if (!calm && chance(0.02)) { deaf.add(window); return new Promise(() => {}); }   // (it's done, and nobody ever hears of it)
+      if (!calm && !opening && chance(0.02)) { deaf.add(window); return new Promise(() => {}); }   // (it's done, and nobody ever hears of it)
       await sometime();
       if (error) throw error;
       return answer;
@@ -56,7 +58,7 @@ async function byChance(seed, host) {
     tells(give, window, what) { if (what === 'settings') { give(); return; } for (let times = chance(0.15) ? 2 : 1; times; times--) sometime().then(give); },
   });
 
-  const parent = new Map(), confirmed = new Set(), asked = new Set(), out = new Set(), thrown = new Set(), seen = { kept: 0, used: 0, skins: 0, deleted: 0, back: 0, first: 0 };
+  const parent = new Map(), confirmed = new Set(), asked = new Set(), out = new Set(), away = new Map(), lost = new Set(), seen = { kept: 0, used: 0, skins: 0, deleted: 0, back: 0, first: 0 };
   let colors = 0;
   const mark = on => { parent.set(++colors, on); return colors; };
   const isOn = (n, of) => { for (; n != null; n = parent.get(n)) if (n === of) return true; return false; };
@@ -65,11 +67,18 @@ async function byChance(seed, host) {
   async function check() {
     const now = disk();
     for (const key of new Set([...before.keys(), ...now.keys()])) if (before.get(key) !== now.get(key)) trail.push(`{${key.replace(/my-0+/, '')} ${told(key.split(' ')[0], before.get(key))} > ${told(key.split(' ')[0], now.get(key))}}`);
-    // (The preview has one deleted text for each id, and says nothing of it while another draft with that id is there. So what was among
-    // the deleted ones once counts for it. Nothing else has the id of a deleted skin's file.)
+    // (The preview has one deleted text for each id, and says nothing of it while something else with that id is there. So it's remembered here
+    // until it's back. When the next one takes its place, or goes for good, it isn't there any more: that is how that host is.)
     const gone = await w.gone();
-    if (host === 'preview') for (const text of gone.drafts) for (const n of numbersIn('drafts', text)) thrown.add(n);
-    const all = new Set([...thrown, ...[...now].flatMap(([key, text]) => numbersIn(key.split(' ')[0], text)), ...['made', 'drafts'].flatMap(kind => gone[kind].flatMap(text => numbersIn(kind, text)))]);
+    if (host === 'preview') {
+      for (const [key, text] of away) if (now.get(key) === text) away.delete(key);
+      for (const [kind, all] of Object.entries(await w.goneIds())) for (const [id, text] of all) {
+        const key = `${kind} ${id}`, last = away.get(key);
+        if (last && last !== text) for (const n of numbersIn(kind, last)) lost.add(n);
+        away.set(key, text);
+      }
+    }
+    const all = new Set([...lost, ...[...away].flatMap(([key, text]) => numbersIn(key.split(' ')[0], text)), ...[...now].flatMap(([key, text]) => numbersIn(key.split(' ')[0], text)), ...['made', 'drafts'].flatMap(kind => gone[kind].flatMap(text => numbersIn(kind, text)))]);
     for (const n of confirmed) assert.ok([...all].some(it => isOn(it, n)), `${n} was kept, and is gone`);
     for (const [key, text] of now) {
       const was = before.get(key), [kind, id] = key.split(' ');
@@ -78,12 +87,9 @@ async function byChance(seed, host) {
       if (source.plan === 'skin') { assert.ok(isOn(shade(source.skin), shade(old.skin)), `the draft ${id}: written over`); continue; }
       assert.ok(isOn(numberOf(source), numberOf(old)), `${key}: ${numberOf(source)} was written over ${numberOf(old)}`);
       if (kind === 'drafts' && on !== null) continue;          // (the skins are in the companion)
-      // (One that is being used for the first time gets the skins of its draft, as they are by then. One of them can have another id there:
-      // two were colored on the same one, and both are kept.)
-      const first = before.get(`drafts ${id}`), isFirst = kind === 'made' && !!first && readDraft(first).was === null;
       const skins = new Map(skinsOf(source)), had = new Map(skinsOf(old));
-      for (const [skin, n] of had) assert.ok((skins.has(skin) && isOn(skins.get(skin), n)) || (isFirst && [...skins.values()].some(it => isOn(it, n))) || (!skins.has(skin) && (isFirst || asked.has(`${id} ${skin}`))), `${key}: its skin ${skin.slice(-3)} was ${n} and is ${skins.get(skin)}`);
-      if (!isFirst) for (const skin of skins.keys()) assert.ok(had.has(skin) || !out.has(`${id} ${skin}`), `${key}: ${skin.slice(-3)} was deleted, and is back`);
+      for (const [skin, n] of had) assert.ok(skins.has(skin) ? isOn(skins.get(skin), n) : kind === 'made' && asked.has(`${id} ${skin}`), `${key}: its skin ${skin.slice(-3)} was ${n} and is ${skins.get(skin)}`);
+      for (const skin of skins.keys()) assert.ok(had.has(skin) || (kind === 'made' && !out.has(`${id} ${skin}`)), `${key}: ${skin.slice(-3)} ${kind === 'made' ? 'was deleted, and is back' : 'was made in a drawing that never was used'}`);
     }
     before = now;
   }
@@ -94,7 +100,9 @@ async function byChance(seed, host) {
   function sit(window) {
     const { drafts, skins, made } = window;
     let has = null, skin = null;                               // { id, source, name } and { for, id, n, name }
-    const ids = () => [...new Set([...w.made().keys(), ...w.drafts().keys()])].filter(id => drafts.holding(id)), any = () => (isAboutFirst || (w.made().has(ID) && chance(0.6)) ? (drafts.holding(ID) ? ID : one([...ids(), null])) : one([...ids(), null]));
+    // Those this window has: any drawing, or (has: skins.canHave) those that can have skins.
+    const isHere = id => !!made.drawing(id) || drafts.all({ every: true }).some(one => one.id === id), ids = (has = isHere) => [...new Set([...w.made().keys(), ...w.drafts().keys()])].filter(has);
+    const any = has => { const all = ids(has); return (isAboutFirst || (w.made().has(ID) && chance(0.6))) && all.includes(ID) ? ID : one([...all, null]); }, anyWithSkins = () => any(skins.canHave);
     const says = text => trail.push(`(${w.windows.indexOf(window)} ${text})`), short = id => id?.slice(-3);
     const heard = (n, mine, answer) => { says(`${n} ${answer?.became} ${short(answer?.id)}`); if (answer?.became === 'as-new') mine.id = answer.id; if (['kept', 'as-new'].includes(answer?.became)) { confirmed.add(n); seen.kept++; } return answer; };
     const colored = () => {
@@ -113,12 +121,12 @@ async function byChance(seed, host) {
         const mine = has, { source, name } = mine, n = numberOf(source), isFirst = !w.made().has(mine.id);
         drafts.use(mine.id, { source, name, design: designOf(source) }).then(answer => { heard(n, mine, answer); if (answer.became === 'kept') { seen.used++; if (isFirst) seen.first++; } });
       },
-      openSkin() { const id = any(), its = id && kept(id); if (id) { skin = null; skins.open(id, { skin: its }).then(({ id: at, editor }) => { if (editor) skin = { for: id, id: at, n: editor.skin ? shade(editor.skin) : null, name: editor.name || 'Dusk' }; says(`has ${short(at)}:${skin?.n} of ${short(id)}`); }); } },
+      openSkin() { const id = anyWithSkins(), its = id && kept(id); if (id) { skin = null; skins.open(id, { skin: its }).then(({ id: at, editor }) => { if (editor) skin = { for: id, id: at, n: editor.skin ? shade(editor.skin) : null, name: editor.name || 'Dusk' }; says(`has ${short(at)}:${skin?.n} of ${short(id)}`); }); } },
       tint() { if (skin) tint(); else does.openSkin(); },
       useSkin() { if (!skin?.skin) { does.tint(); return; } const mine = skin, { n } = mine; skins.use(mine.for, mine.id, { skin: { ...mine.skin, id: mine.id }, name: mine.name }).then(answer => { heard(n, mine, answer); if (answer.became !== 'refused') seen.skins++; }); },
-      renameSkin() { const id = any(), its = id && kept(id); if (its) skins.rename(id, its, one(['Dusk', 'Moss', 'Dawn'])); },
+      renameSkin() { const id = anyWithSkins(), its = id && kept(id); if (its) skins.rename(id, its, one(['Dusk', 'Moss', 'Dawn'])); },
       removeSkin() {
-        const id = any(), its = id && kept(id), key = `${id} ${its}`;
+        const id = anyWithSkins(), its = id && kept(id), key = `${id} ${its}`;
         if (!its) return;
         asked.add(key);
         says(`removes ${short(its)} of ${short(id)}`);
@@ -139,10 +147,25 @@ async function byChance(seed, host) {
     };
     return does;
   }
-  // Every other sequence is about the first use of a drawing, with skins that are colored and used in both windows at the same time.
-  const isAboutFirst = seed % 2 === 1, FIRST = ['stroke', 'use', 'use', 'use', 'openSkin', 'openSkin', 'tint', 'useSkin', 'useSkin', 'useSkin', 'useSkin', 'removeSkin', 'restoreSkin'];
+  // Every other sequence is about the first use of a drawing, with skins that are colored in both windows from the moment they can be.
+  const isAboutFirst = seed % 2 === 1, FIRST = ['stroke', 'stroke', 'flush', 'use', 'use', 'use', 'openSkin', 'openSkin', 'tint', 'useSkin', 'useSkin', 'useSkin', 'useSkin', 'removeSkin', 'restoreSkin'];
   const DOES = isAboutFirst ? FIRST : ['open', 'open', 'open', 'fresh', 'stroke', 'stroke', 'stroke', 'stroke', 'use', 'use', 'use', 'openSkin', 'openSkin', 'openSkin', 'tint', 'tint', 'tint', 'useSkin', 'useSkin', 'useSkin', 'renameSkin', 'removeSkin', 'removeSkin', 'removeSkin', 'restoreSkin', 'restoreSkin', 'restoreSkin', 'rename', 'remove', 'restore', 'restore', 'discard', 'undoDiscard', 'flush'];
-  const people = new Map(), start = async () => { const window = await w.open(); people.set(window, sit(window)); return window; };
+  const people = new Map(), start = async () => {
+    // (A window that opens asks for what was deleted, too, and brings back what was left half done. All that comes by chance as well, but it does come.)
+    let window = null, failed = null;
+    opening = true;
+    w.open().then(one => { window = one; }, error => { failed = error; });
+    for (let i = 0; !window && !failed; i++) {
+      assert.ok(i < 1000, 'a window never opens');
+      if (waiting.length) next(); else mock.timers.tick(100);
+      await settle(4);
+      await check();
+    }
+    opening = false;
+    if (failed) throw failed;
+    people.set(window, sit(window));
+    return window;
+  };
   const calmDown = async () => { for (let i = 0; i < 25; i++) { while (waiting.length) { next(); await settle(3); await check(); } mock.timers.tick(5000); await settle(4); await check(); } };
   const { error } = console;
   console.error = () => {};                                    // (what fails is said there)
@@ -152,6 +175,7 @@ async function byChance(seed, host) {
     await calmDown();
     calm = false;
     before = disk();
+    for (const n of parent.keys()) confirmed.add(n);           // (the skins it has at the start)
     for (let step = 0; step < (isAboutFirst ? STEPS / 2 : STEPS); step++) {
       const luck = random();
       if (waiting.length && luck < 0.66) { trail.push('next'); next(); } else if (luck < 0.7) { trail.push('time'); mock.timers.tick(one([100, 800, 5000])); }
