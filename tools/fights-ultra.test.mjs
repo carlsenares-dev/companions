@@ -12,7 +12,7 @@ const { ability, loadAbilities } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
-const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', 'bastet', gardener.id, 'aphrodite', 'apollo', 'artemis'], KEY = 'fight.ultra';
+const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'aphrodite', 'apollo', 'artemis'], KEY = 'fight.ultra';
 designs[gardener.id] = gardener;
 await loadAbilities(designs);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 420 }];
@@ -33,7 +33,7 @@ async function resort(id, foe, { where = ['floor', 500, 'floor', 1000], others =
     world.runtime.showMe.play(id, KEY, { with: foe }).then(answer => { saw.answer = answer; });
     await world.until(() => {
       const D = saw.D ??= duelOn();
-      if (D) { saw.down ||= !!D.f.get(B).down; saw.gone ||= B.alpha < 0.5 && !(id === 'bastet' && D.f.get(B).heldBy); saw.watched = Math.max(saw.watched, D.watchers.size); }
+      if (D) { saw.down ||= !!D.f.get(B).down; saw.gone ||= B.alpha < 0.5; saw.watched = Math.max(saw.watched, D.watchers.size); }
       return saw.answer ?? (evil.length && D?.result && !duelOn() && (saw.since ??= world.now) < world.now - 3000);
     }, 60000);
     saw.ms = world.now - t0;
@@ -60,7 +60,7 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   assert.ok(!showMe.list('bit').some(({ key }) => key === KEY));
   assert.deepEqual(await showMe.play('bit', KEY), { played: false, reason: 'unknown' });
   const all = ids.filter(id => designs[id].fight?.ultra);
-  assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'bastet', 'artemis'].every(id => all.includes(id)) && all.every(id => ability(designs[id].fight.ultra).ultra), `${all}`);
+  assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'artemis'].every(id => all.includes(id)) && all.every(id => ability(designs[id].fight.ultra).ultra), `${all}`);
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
 });
 

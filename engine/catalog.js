@@ -51,14 +51,6 @@ export const walks = design => walkStyle(design) !== 'none';
 // then (wander.js) and rests hovering, never lounging.
 export const airborne = design => walkStyle(design) === 'none' && design.body.legs?.style === 'none' && (design.body.legs.length || 0) > 0;
 
-export const GROUPS = {
-  travel: 'Getting around',
-  idle: 'On its own',
-  sleep: 'Sleeping',
-  together: 'Together',
-  dance: 'Dance moves',
-};
-
 const canOpen = design => !!design.body.variants?.open;
 // A general way to travel, for everyone: what a companion's own ways replace.
 const general = (id, label) => ({ id, group: 'travel', label, general: true });
@@ -177,20 +169,16 @@ const onByDefault = (design, action) => (action.general && ownTravel(design).len
 // checks that every action the code asks about is there).
 export function can(me, id) {
   if (!possible(me.design, id) || forEveryone(id) === false) return false;
-  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? canByDefault(me.design, id));
+  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? (canByDefault(me.design, id) && !staysOff(me, id)));
 }
+// An attack that came to be when many had already chosen among the others ("later" in the ability's moves): for whoever has a choice of its own
+// among those it stays off until it is switched on.
+const staysOff = ({ design, does = {} }, id) => attackMoves(design).some(one => one.id === id && one.move.later) && attackMoves(design).some(one => !one.move.later && one.id in does);
 
 // What it would do without the person's settings.
 export function canByDefault(design, id) {
   if (!possible(design, id)) return false;
   return IS_ALWAYS.has(id) || (design.does?.[id] ?? onByDefault(design, actionOf(design, id)));
-}
-
-// Turns a switch in `does`, a companion's own ones as they are saved (setCompanion). What it does without a choice of its own isn't
-// one: switched back to that, the choice goes, and the companion follows what is on for everyone again.
-export function turn(design, does, id, on) {
-  delete does[id];                                         // (the newest is the last: settings.js)
-  if (on !== (forEveryone(id) || canByDefault(design, id))) does[id] = on;
 }
 
 // The attacks that are on, of one that has several. All of them if none is.
