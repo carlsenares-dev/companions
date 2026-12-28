@@ -114,7 +114,7 @@ for (const [who, name] of Object.entries(ATTACKS)) test(`${name}: asks once for 
   assert.deepEqual(no.touched, [], 'and it is left alone from then on');
 });
 
-// One of two is picked up and carried off, far beside the screen, as soon as `when` says so. Then nothing goes there after it.
+// One of two is picked up and carried off, far beside the screen, as soon as `when` says so (null: never). Then nothing goes there after it.
 const OFF = -3000;
 async function carriedOff(who, which, when, says = () => true) {
   const { w, h } = SIZES['1920 by 1080'], stage = makeStage({ ...SIZES['1920 by 1080'], canvas: new LoggedCanvas(), seed: `${who} loses ${which}`, windows: [{ id: 'shelf', x1: 0.6 * w, x2: 0.95 * w, rise: 0.4 * h }] });
@@ -125,12 +125,13 @@ async function carriedOff(who, which, when, says = () => true) {
     const me = stage.add(designs[who], 'floor', 0.3 * w), others = [stage.add(designs.terminal, 'shelf', 0.78 * w), stage.add(designs.duck, 'floor', 0.52 * w)], its = others[which];
     await stage.play(300);
     let over = false;
+    const from = stage.now();
     stage.run(me, async g => { await ability(ATTACKS[who]).ultra(g, others, target => { struck.add(target); return says(target, its); }); over = true; });
     assert.ok(await stage.play(20000, () => {
-      if (!taken && when({ its, struck })) { taken = true; stage.pickUp(its); its.x = OFF; }
+      if (!taken && when?.({ its, struck, ms: stage.now() - from })) { taken = true; stage.pickUp(its); its.x = OFF; }
       return over;
     }), `${ATTACKS[who]} never ended`);
-    assert.ok(taken, `${ATTACKS[who]}: it was never carried off`);
+    assert.ok(taken || !when, `${ATTACKS[who]}: it was never carried off`);
     return { after, errors: stage.errors.map(e => e.stack ?? String(e)) };
   } finally { delete hooks.effectBehind; stage.done(); }
 }
@@ -153,6 +154,20 @@ test('the sky breaks open, and a spear comes down, where somebody was last, not 
     const { errors } = await carriedOff(who, which, () => { if (!aimed(which)) return false; before = at(which); return true; }, (target, its) => { if (target === its) blow = at(which); return target !== its; });
     assert.deepEqual(errors, []);
     assert.ok(Math.abs(blow - before) < 2, `${who}, ${which ? 'on the floor' : 'on the window'}: ${Math.round(before)} before, ${Math.round(blow)} at the blow`);
+  }
+  // Also when it is carried off long before that: it comes down where it does with nobody carried off.
+  for (const [who, { aimed, at }] of Object.entries(HOW)) for (const which of [0, 1]) {
+    const comesDown = async when => {
+      let blow = null;
+      const { errors } = await carriedOff(who, which, when, (target, its) => { if (target === its) blow = at(which); return target !== its || !when; });
+      assert.deepEqual(errors, []);
+      return blow;
+    };
+    const stays = await comesDown(null);
+    for (const early of [100, 1000, 2500]) {
+      const blow = await comesDown(({ ms }) => { if (ms < early) return false; assert.ok(!aimed(which), 'not aimed at yet'); return true; });
+      assert.ok(Math.abs(blow - stays) < 2, `${who}, ${which ? 'on the floor' : 'on the window'}, carried off after ${early} ms: at ${Math.round(blow)}, not at ${Math.round(stays)}`);
+    }
   }
 });
 

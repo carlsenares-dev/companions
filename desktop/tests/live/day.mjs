@@ -30,7 +30,8 @@ export function seeded(seed) {
 // The frame of a window in the middle of the work area ({ x, y, width, height }), with room around it on all sides.
 export const deskOf = work => ({ x: Math.round(work.x + work.width * 0.3), y: Math.round(work.y + work.height * 0.42), width: Math.round(work.width * 0.4), height: Math.round(work.height * 0.33) });
 // What the app's settings hold at the start of a run: what it asks once has been asked.
-export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
+// (activity: a computer that asks for less motion, as GitHub's Macs do, would have them all stand still.)
+export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', activity: 'normal' };
 // A day on which it snows again and again.
 export const SNOWY = { ...SETTINGS, 'weather.often': 'often', weather: 'snow' };
 
@@ -208,14 +209,15 @@ export async function liveDay({ day, startApp, windows, clock, settings: starts 
     async openSettings() { await openSettings(); },
     // Switches off and on in the open settings window whoever is there and shouldn't be, or the other way round.
     async cast({ ids }) {
-      const press = id => byHand({ do: 'press', on: `onscreen:${id}` }), there = expected.at(-1).ids;
+      // (Whoever isn't on the screen stands in Add companions, and the list has the others.)
+      const press = on => byHand({ do: 'press', on }), there = expected.at(-1).ids;
       for (const id of there.filter(x => !ids.includes(x))) {
         must(expected.at(-1).ids.filter(x => x !== id));
-        if (isThere(id)) await press(id);
+        if (isThere(id)) await press(`onscreen:${id}`);
         await until(`${id} is switched off`, () => (isThere(id) ? 'it is still there' : null), 20 * SECOND);
       }
       for (const id of ids.filter(x => !there.includes(x))) {
-        if (!isThere(id)) await press(id);
+        if (!isThere(id)) for (const on of ['add', `put:${id}`]) await press(on);
         await until(`${id} is switched on`, () => (isThere(id) ? null : 'it is not there'), 30 * SECOND);
         must([...expected.at(-1).ids, id]);
       }

@@ -10,13 +10,36 @@ import { clockNow } from '../clock.js';
 import { tick, wait, clamp, lerp, rand, chance, isCurrent } from '../core.js';
 import { setShape, spotPoint } from '../companion.js';
 import { baseOf } from '../travel.js';
+import { onCut } from './temporary.js';
 import { filled } from './percent.js';
 
 const SHORT = 4;                 // how far from the end it gets stuck, its pixels
 const FAST = 17, SLOW = 5.5;     // its pixels a second, over the first half and at the very end
 const LEAST = 12;                // on a shorter way than this it isn't stuck
 const LONG = 0.3;                // how often it's stuck for long
-const trips = new WeakMap();     // companion -> { dest, pct, total, walking }: the way it's on
+const trips = new WeakMap();     // companion -> progress over all legs of this trip
+
+// Keep the same fill through a hop. Landing right on the destination skips
+// the last walk, so the first drawing at rest can be the end of the trip too.
+function progress(g, total) {
+  const me = g.me, dest = me.dest, old = trips.get(me);
+  if (dest && old?.dest === dest) return old;
+  old?.end();
+  const trip = { dest, pct: 0, total };
+  const clear = filled(g, () => {
+    if (trip.walking || (dest && me.dest === dest)) return trip;
+    trip.end();
+    return null;
+  });
+  const forget = onCut(g, () => trip.end());
+  trip.end = () => {
+    forget();
+    clear();
+    if (trips.get(me) === trip) trips.delete(me);
+  };
+  trips.set(me, trip);
+  return trip;
+}
 
 export default {
   label: 'Fills up',
@@ -29,10 +52,8 @@ export default {
     // What is left after this surface, when there's more to come.
     const end = me.dest && baseOf(me.dest).id !== ledge.id ? spotPoint(me, me.dest) : null;
     const beyond = end ? Math.hypot(end.x - toX, end.y - geo.y) : 0;
-    let trip = trips.get(me);
-    if (!trip || !me.dest || trip.dest !== me.dest) trips.set(me, trip = { dest: me.dest, pct: 0, total: len + beyond });
+    const trip = progress(g, len + beyond);
     trip.walking = true;
-    filled(g, () => (trips.get(me) === trip && (trip.walking || (me.dest && me.dest === trip.dest)) ? trip : null));
     const stuck = !beyond && !stayTurned && !me.hurry && len > LEAST * s, stop = stuck ? len - SHORT * s : len;
     const quick = (me.hurry ? 2 : 1) * (me.design.moves?.pace ?? 1);
     let d = 0;
@@ -79,6 +100,7 @@ export default {
       }
     } finally {
       trip.walking = false;
+      if (!beyond || !isCurrent(g)) trip.end();
       if (isCurrent(g)) Object.assign(p, { variant: null, eyes: 'center', legs: 'stand', stride: 0 });
     }
     if (!stayTurned) { setShape(me, 'normal', 'front'); await wait(120, g); }

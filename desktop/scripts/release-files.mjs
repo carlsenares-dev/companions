@@ -2,7 +2,7 @@
 // (.github/workflows/release-desktop.yml) to the next: each job tells the hashes of what it leaves,
 // and the next one takes exactly those files, or none.
 //
-//   node scripts/release-files.mjs take <windows|macos|mac|trial-config|trial-key> <folder>
+//   node scripts/release-files.mjs take <windows|macos|mac|trial-config|trial-key|trial-release> <folder>
 //                                       [--into <folder>] [--config <file>]
 //
 // checks the folder an artifact was unpacked into against SHA256 and ATTEMPT (environment variables:
@@ -57,19 +57,33 @@ export const downloadUrl = (repo, version) => `https://github.com/${repo}/releas
 
 /** What each job leaves for the next ones, by the name `take` knows it under. */
 export function parcel(name, version, product = 'Companions') {
-  const { installer, diskImage, macUpdate } = releaseFiles(version, product);
+  const release = releaseFiles(version, product);
+  const { installer, diskImage, macUpdate } = release;
   const parcels = {
     windows: [installer],               // the build on Windows, unsigned
     macos: [`${product}.app.tar`],      // the build on macOS, unsigned
     mac: [diskImage, macUpdate],        // the Mac app, signed and packed
     'trial-config': ['trial.json'],
     'trial-key': ['key', 'password'],
+    'trial-release': Object.values(release),
   };
   if (!Object.hasOwn(parcels, name)) throw new Error(`no such files: ${name} (one of ${Object.keys(parcels).join(', ')})`);
   return parcels[name];
 }
 
 export const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+// Only the native jobs can compare the packaged programs with their builds. Their outputs
+// travel separately from the artifacts. Check the actual bytes again at each use on Linux.
+export function checkedPackages(env = process.env) {
+  return { ...JSON.parse(env.WINDOWS_SHA256 || '{}'), ...JSON.parse(env.MAC_SHA256 || '{}') };
+}
+
+export function checkPackage(name, data, checked) {
+  if (createHash('sha256').update(data).digest('hex') !== checked[name]) {
+    throw new Error(`${name} does not match a package checked by the native build`);
+  }
+}
 
 /** Throws unless the folder holds exactly these names, each a plain file. */
 export function holdsExactly(folder, names) {

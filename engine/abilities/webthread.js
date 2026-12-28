@@ -22,10 +22,16 @@ export function strand(s, a, b, sag = 0) {
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y) + Math.abs(sag) * 2) / u));
   for (const [color, off] of [[SHADE, u], [SILK, 0]]) {
     ctx.fillStyle = color;
+    // (Squares in a row, or right under each other, go in one piece.)
+    let l = null, r, t, d;
+    const piece = () => { if (l !== null) ctx.fillRect(l, t, r - l + u, d - t + u); };
     for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      ctx.fillRect(Math.round(lerp(a.x, b.x, t) + (flat ? 0 : off)), Math.round(lerp(a.y, b.y, t) + sag * 4 * t * (1 - t) + (flat ? off : 0)), u, u);
+      const k = i / n, x = Math.round(lerp(a.x, b.x, k) + (flat ? 0 : off)), y = Math.round(lerp(a.y, b.y, k) + sag * 4 * k * (1 - k) + (flat ? off : 0));
+      const joins = l !== null && ((t === d && y === t && x >= l - u && x <= r + u) || (l === r && x === l && y >= t - u && y <= d + u));
+      if (joins) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); d = Math.max(d, y); }
+      else { piece(); l = r = x; t = d = y; }
     }
+    piece();
   }
 }
 

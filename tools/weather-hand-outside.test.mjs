@@ -348,9 +348,9 @@ test('four hills take a press at the most, with two boxes each, however much sno
   });
 });
 
-test('nothing takes a press at the bottom of the screen while a window covers all of it, and there again when it is gone', async () => {
-  for (const [size, unit] of [[3, 1], [5, 2]]) {
-    const desk = await handDesk({ size, unit, windows: {}, ago: 4.5 * MINUTE, chosen: { bottom: true } });
+test('nothing takes a press at the bottom of the screen while a window covers all of it, also when it snows in front of that, and there again when it is gone', async () => {
+  for (const [size, unit, overFull] of [[3, 1, false], [5, 2, false], [5, 2, true]]) {
+    const desk = await handDesk({ size, unit, windows: {}, ago: 4.5 * MINUTE, chosen: { bottom: true, overFull } });
     try {
       await desk.until(() => desk.regions().some(isHill), 10 * SECOND);
       assert.deepEqual(look(desk), []);
