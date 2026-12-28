@@ -678,17 +678,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return recruit(me, others, script, alone);
     };
 
-    // Some who lay down together (gs, the run tokens of their meeting) sleep on, each by itself from now on: in a nap run of
-    // its own that goes on where it lies, with its own wake-up signal, and that something else ends for it alone.
-    // how(me): as nap in acts.js has it.
-    // Only while all of them are still there; true when they do.
-    function napApart(gs, how) {
-      if (!gs.every(g => g.n === g.me.gen)) return false;
-      for (const { me } of gs) run(me, g => acts.nap(g, state, how(me)), { settling: () => {} });
-      return true;
-    }
-    acts.hooks.napApart = napApart;
-
     // A host can place companions itself where the runtime would move them on its own (options.place):
     // a newcomer ('new'), one whose spot went away, stopped showing it or leaving it room, or is floor
     // it may not stay on ('lost'), one the visitor let go of ('dropped'), and, while Alive is off, one of two that stand over
@@ -1278,6 +1267,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
+        me.placedIn = me.gen;                                  // (when it comes back it has a new place: putSince in core.js)
         if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me);
         endGroup(me);
@@ -1688,7 +1678,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take(); leavesAll(me);
-      me.anchor = null; restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
+      me.anchor = me.dest = me.along = me.landing = null; me.moving = false; me.jump = me.bob = 0;   // (nor is it on its way anywhere any more)
+      restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
+      me.placedIn = me.gen;                                    // (it goes on from here, whatever it did until now: putSince in core.js)
       return me;
     }
     // Off screen at once without a trace (handed to another runtime).
@@ -1791,7 +1783,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];

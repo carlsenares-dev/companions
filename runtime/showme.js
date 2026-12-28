@@ -36,7 +36,7 @@
 // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
-import { actionsFor, attackMoves, attackStyle, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
+import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
@@ -47,12 +47,13 @@ import { comesLater, waitForFile } from './later.js';
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
   'fight.ultra': 'fight.duel',            // its last resort: one it strikes
-  'fight.beds': 'fight.duel',             // a duel with their beds: another of its kind (abilities/playerbedfight.js)
   'basketball.throw': 'basketball.catch', // throwing files: one that catches
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
-};                                        // (and an attack that takes another companion, from when it is listed)
-const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.beds', 'fight.evil']);   // what needs the fights (fights.js)
+};
+// (An attack that takes another companion: one who fights, too.)
+const roleOf = (me, key) => ROLES[key] ?? (attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
+const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
@@ -68,7 +69,7 @@ export function createShowMe(rt, source) {
   // ---------- what there is to show ----------
   function list(id) {
     const me = rt.companion(id), keys = [];
-    const add = (key, action, way) => keys.push({ key, action, ...(ROLES[key] && { partner: true }), ...(way && { way }) });
+    const add = (key, action, way) => keys.push({ key, action, ...(roleOf(me, key) && { partner: true }), ...(way && { way }) });
     add('near', null); add('far', null);
     for (const as of ['hop', 'win', 'lose']) if (me.design.plays?.some(play => play.as === as)) add(as, null);
     for (const a of actionsFor(me.design)) {
@@ -76,14 +77,10 @@ export function createShowMe(rt, source) {
       if (a.id !== 'pests') {
         add(a.id, a.id, a.group === 'travel');
         if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
-        if (a.id === 'fight.duel' && withBeds(me.design) && candidates(me, 'fight.beds').length) add('fight.beds', null);   // (as that; only with another one it could do it with)
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');
-      for (const { id: one, move } of attackMoves(me.design)) {                // (each on a bug, or on another companion, who fights)
-        if (move.partner) ROLES[one] = 'fight.duel';
-        add(one, one);
-      }
+      for (const { id: one } of attackMoves(me.design)) add(one, one);         // (each on a bug, or on another companion, who fights)
     }
     // File basketball, once: it throws, or it catches if it has nothing to throw with.
     const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
@@ -99,12 +96,12 @@ export function createShowMe(rt, source) {
   // designs are here (a host that brings them later readies every design before its menu shows
   // them). For an own thing done with a particular friend (an ability's `partners`: the elf
   // helps Santa), those friends, the ones on screen first.
-  const onScreen = id => rt.cast.includes(rt.all[id]), withBeds = design => !!ability(attackStyle(design))?.beds;
+  const onScreen = id => rt.cast.includes(rt.all[id]);
   function candidates(me, key) {
-    const role = ROLES[key];
+    const role = roleOf(me, key);
     if (role) {
       const rank = o => (rt.cast.includes(o) ? (rt.joins(o) ? 0 : 1) : 2) * 2 + (can(o, role) ? 0 : 1);
-      return rt.order().map(id => rt.all[id]).filter(o => o && o !== me && possible(o.design, role) && (key !== 'fight.beds' || withBeds(o.design)))
+      return rt.order().map(id => rt.all[id]).filter(o => o && o !== me && possible(o.design, role))
         .map((o, i) => [o.design.id, rank(o), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([id]) => id);
     }
     if (ownIdle(me.design).includes(key)) {
@@ -115,7 +112,7 @@ export function createShowMe(rt, source) {
   }
   // Who can be named for one: for the snow anybody (whether that one plays along is known once it is due: showme-play.js), else a candidate. (For the snow it isn't among the candidates: nobody has to be chosen for that.)
   const mayName = (me, key, id) => (key === 'weather' ? id !== me.design.id && rt.known(id) && !rt.barred(id) : candidates(me, key).includes(id));
-  const partners = (id, key) => (ROLES[key] ? candidates(rt.companion(id), key) : []);
+  const partners = (id, key) => { const me = rt.companion(id); return roleOf(me, key) ? candidates(me, key) : []; };
   const partnerOf = (me, key, away = new Set()) => candidates(me, key).find(id => !away.has(id)) ?? null;
 
   // ---------- asking for one ----------
@@ -130,7 +127,7 @@ export function createShowMe(rt, source) {
   // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
   // the companion's own is known once its design is here (`me`).
   const sky = { bring: bringSky };
-  const partFor = (key, me) => (FIGHTS.has(ROLES[key] ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
+  const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {
@@ -156,7 +153,7 @@ export function createShowMe(rt, source) {
       if (away.has(chosen) || !mayName(me, key, chosen)) return no('partner');
       partner = chosen;
     } else partner = partnerOf(me, key, away);
-    if (ROLES[key] && !partner) return no('partner');          // a duel needs someone to fight
+    if (roleOf(me, key) && !partner) return no('partner');     // a duel needs someone to fight
     // Record the request now. Answer once the load settles, when we also know if the runtime stopped.
     rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
     bring(partFor(key, me));

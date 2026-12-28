@@ -26,7 +26,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 export function createPlayer(rt) {
   const { sessions, intoSight } = rt;
   const waiting = new Set();              // promises waiting for a frame condition
-  const lastUltra = new Map();            // design id -> which of its ultras was shown last
+  const lastUltra = new WeakMap();        // companion -> which of its ultras was shown last
   let snow = null;                        // the weather's code, once a Show me needed it
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
@@ -232,11 +232,13 @@ export function createPlayer(rt) {
     const at = px => ({ ledge: base, dx: px - x1, rest: 'stand' });
     // (What it does can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
     await Promise.all([to(gA, at(x)), to(gB, at(x + side * room)), Promise.race([move.ready?.(), wait(PARTNER_WAIT, gA)])]);
-    if (![gA, gB].every(isCurrent) || !me.anchor || !o.anchor) return;
+    // (Where one of them has got something else to do, that is the end of it: another blow would take the place of a duel it is in by now.)
+    const there = () => isCurrent(gA) && isCurrent(gB);
+    if (!there() || !me.anchor || !o.anchor) return;
     if (move.ready && !move.blow) { couldnt(me, 'failed'); return; }
     if (move.show) await move.show(gA, gB, attackOnce); else await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-    await attackOnce(gA, gB, { move: move.id, after: 700 });
-    await acts.happyHop(gA);
+    if (there()) await attackOnce(gA, gB, { move: move.id, after: 700 });
+    if (there()) await acts.happyHop(gA);
   }
   // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
   const ownThing = key => async g => {
@@ -263,9 +265,9 @@ export function createPlayer(rt) {
   }
 
   // Which of its last resorts is shown: one after the other, the first one first.
-  function nextUltra({ design }) {
-    const all = readyUltras(design), next = all[(all.indexOf(lastUltra.get(design.id)) + 1) % all.length];
-    lastUltra.set(design.id, next);
+  function nextUltra(me) {
+    const all = readyUltras(me.design), next = all[(all.indexOf(lastUltra.get(me)) + 1) % all.length];
+    lastUltra.set(me, next);
     return next;
   }
 
@@ -281,7 +283,6 @@ export function createPlayer(rt) {
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
       case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
       case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me) })));
-      case 'fight.beds': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true, beds: true })));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
@@ -300,7 +301,7 @@ export function createPlayer(rt) {
         });
       default: {
         const attack = partner && attackOf(me, key);
-        if (attack?.partner) return rt.runPair(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
+        if (attack?.partner) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
         const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
@@ -349,7 +350,8 @@ export function createPlayer(rt) {
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
     const members = new Set([me, partner].filter(Boolean));
     if (ended() || !rt.request([...members], turn)) return no('replaced');
-    if (/^fight\.(duel|ultra|beds)$/.test(key) && !rt.canDuel(me, partner)) return no('partner');
+    // (One duel at a time, and an attack on another companion is one, too: a new one only takes the place of its own two's.)
+    if ((key === 'fight.duel' || key === 'fight.ultra' || attackOf(me, key)?.partner) && !rt.canDuel(me, partner)) return no('partner');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)

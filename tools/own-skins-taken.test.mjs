@@ -38,8 +38,6 @@ async function color(w, window, n, { saved = true } = {}) {
   w.refuse.delete('drafts.save');
   await settle();
 }
-// Somebody else writes over whatever is there under this id. (A host's list can be as old as the page, so its number comes with the refusal.)
-const writeOver = (part, id, text) => part.save(id, text, 0).catch(({ now }) => part.save(id, text, now.rev));
 const colors = w => [...w.drafts().values()].map(inDraft).sort((a, b) => a - b);
 // What is unfinished once everything is sent: "7" as the changes of the skin, "+5" as a skin of its own.
 async function there(w, window) {
@@ -71,7 +69,7 @@ for (const [way, back] of WAYS) {
     const gone = await fiveAndSeven(w, window);
     w.refuse.add('drafts.save');
     assert.equal((await back(window, gone)).id, A);
-    assert.deepEqual([window.skins.unsent(), colors(w), !!await rowOf(window, 5), isThere(w)], [[], [7], true, true]);   // (they were kept before they went)
+    assert.deepEqual([window.skins.unsent().map(({ id }) => id), colors(w), !!await rowOf(window, 5), isThere(w)], [[A], [], true, true]);
     w.refuse.clear();
     assert.equal(await there(w, window), '7');
     const { id, ...answer } = await window.skins.undoDiscard(BIT, A);
@@ -131,20 +129,6 @@ both('of some that were discarded and some that went with the skin, each comes b
 });
 
 // ---------- one skin that was deleted twice ----------
-for (const isBefore of [false, true]) both(`what only this window has is kept before its skin goes, and as long as that is refused nothing goes${isBefore ? ' (earlier ones were kept)' : ''}`, async (w, window) => {
-  if (isBefore) await color(w, window, 5);
-  await color(w, window, 7, { saved: false });
-  w.refuse.add('drafts.save');
-  assert.equal((await remove(window)).refused.code, 'not-deleted');
-  assert.deepEqual([isThere(w), colors(w), window.skins.unsent().length], [true, isBefore ? [5] : [], 1]);
-  w.refuse.clear();
-  assert.equal((await remove(window)).id, A);
-  assert.deepEqual([isThere(w), colors(w), window.skins.unsent()], [false, [], []]);
-  window = await w.restart();
-  assert.deepEqual(await window.drafts.restoreDeleted(await itsRow(window)), { id: A });
-  assert.equal(await there(w, window), '7');
-});
-
 both('the number of an earlier deletion brings back nothing of a later one', async (w, window) => {
   await color(w, window, 7, { saved: false });
   const first = await remove(window);
@@ -162,9 +146,7 @@ both('what went with a deletion still waits for that one when another window bro
   const other = await w.open();
   await color(w, window, 7, { saved: false });
   const first = await remove(window);
-  w.refuse.add('drafts.restore');                              // (they stay where they are)
-  assert.equal((await other.drafts.restoreDeleted(await itsRow(other))).id, A);
-  w.refuse.clear();
+  assert.deepEqual(await other.drafts.restoreDeleted(await itsRow(other)), { id: A });
   await settle();
   const second = await remove(window);
   assert.deepEqual(await window.skins.restore(BIT, A, second.rev), { id: A });
@@ -211,7 +193,7 @@ both('a skin that could not be deleted and whose changes could not be put back: 
   for (const late of [false, true]) for (const again of [false, true]) {
     await color(w, window, 5);
     if (late) await color(w, window, 7, { saved: false });
-    for (const what of ['made.remove', 'drafts.restore']) w.refuse.add(what);
+    for (const what of ['made.remove', 'drafts.restore', 'drafts.save']) w.refuse.add(what);
     const { refused, draft } = await window.skins.remove(BIT, A);
     assert.deepEqual([refused.code, draft.code, isThere(w)], ['not-deleted', 'write-failed', true]);
     w.refuse.clear();
@@ -296,12 +278,11 @@ both('the answer to an Undo says the same when somebody has asked for the list a
 both('a window that closes while its changes are brought back waits until they are kept', async (w, window) => {
   await color(w, window, 5);
   await color(w, window, 7, { saved: false });
-  await discard(window);
-  const { hook } = window;
+  const { rev } = await remove(window), { hook } = window;
   let open, isSent = false;
   const gate = new Promise(resolve => { open = resolve; });
   window.hook = async (go, what) => { if (what === 'drafts.restore') await gate; return go(); };
-  const back = window.skins.undoDiscard(BIT, A);
+  const back = window.skins.restore(BIT, A, rev);
   await settle();
   assert.deepEqual(window.skins.unsent().map(({ id }) => id), [A]);
   const sent = window.skins.flush().then(left => { isSent = true; return left; });
@@ -333,19 +314,6 @@ both('two deletions of one skin from before the start: each row has its own chan
   assert.deepEqual([await there(w, window), inSkin(w.made().get(A))], ['5', 1]);
 }, ['app']);
 
-// Within the same minute, and nobody knows of it any more but the files.
-for (const [what, then] of [['the next ones were used', 'use'], ['the next ones are unfinished', 'color'], ['nothing was colored since', null]]) both(`after another start discarded changes don’t come back with their skin: they have a row of their own (${what})`, async (w, window) => {
-  await color(w, window, 5);
-  await discard(window);
-  if (then) await color(w, window, 7);
-  if (then === 'use') assert.equal((await window.skins.use(BIT, A, { skin: colored(7, A), name: 'Sunset' })).became, 'kept');
-  assert.equal((await remove(window)).id, A);
-  window = await w.restart();
-  assert.deepEqual([inRow(await itsRow(window)), !!await rowOf(window, 5)], [then === 'color' ? 7 : null, true]);
-  assert.deepEqual(await window.drafts.restoreDeleted(await itsRow(window)), { id: A });
-  assert.deepEqual([await there(w, window), inSkin(w.made().get(A))], [then === 'color' ? '7' : '', then === 'use' ? 7 : 1]);
-});
-
 // (Whoever looks at the deleted ones hears which skin those drafts were about, and that their ids are free.)
 for (const isListed of [false, true]) both(`after another start what is colored has a draft of its own, so what was discarded before can still come back${isListed ? ', also when the deleted ones were looked at first' : ''}`, async (w, window) => {
   await color(w, window, 5);
@@ -363,31 +331,31 @@ for (const isListed of [false, true]) both(`after another start what is colored 
 
 // ---------- a draft that is something else by now ----------
 // Another program has written a drawing under the id of the skin's draft. When it's heard of: before Delete, or as the host is
-// asked to write in the draft that it goes along, or to take it away, which it refuses then. (What isn't kept yet is kept first, and with that place taken it's a skin of its own.)
+// asked to take the draft away, which it refuses then.
 const drawing = writeDraft({ name: null, was: null, source: JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')).source });
-for (const [isHeard, foundAt] of [[true], [false, 'drafts.save'], [false, 'drafts.remove']]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now ${isHeard ? 'are a skin of their own once their skin is deleted, and it comes back' : `go with their skin and come back, when that is found only then (${foundAt})`}, by ${way}`, async (w, window) => {
+for (const isHeard of [true, false]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now go with their skin and come back, by ${way}${isHeard ? '' : ', when that is found only then'}`, async (w, window) => {
   await color(w, window, 5);
   const [draft] = w.drafts().keys(), late = isHeard ? window.skins.keep(BIT, A, colored(7, A), 'Sunset') : null, { hook } = window;
-  const write = () => writeOver(window.host.drafts, draft, drawing);
+  const write = async () => window.host.drafts.save(draft, drawing, (await window.host.drafts.list()).files.find(({ id }) => id === draft)?.rev);
   if (isHeard) await write(); else window.hook = async (go, what) => {
-    if (what !== foundAt) return go();
+    if (what !== 'drafts.remove') return go();
     window.hook = hook;
     throw refusal('changed', await write());
   };
-  const gone = await remove(window), own = await late;
-  assert.deepEqual([gone.id, own?.became, own?.from], isHeard ? [A, 'as-new', A] : [A, undefined, undefined]);
+  const gone = await remove(window);
+  assert.deepEqual([gone.id, (await late)?.became], [A, isHeard ? 'discarded' : undefined]);
   const { id, beside } = await back(window, gone);
-  assert.deepEqual([id, beside?.from, isThere(w)], [A, isHeard ? undefined : A, true]);
+  assert.deepEqual([id, beside?.from, isThere(w)], [A, A, true]);
   await window.skins.flush();
   await settle();
   assert.equal(w.drafts().get(draft), drawing, 'nothing is written over it');
-  assert.deepEqual(window.skins.list(BIT).drafts.map(one => [one.id, which(one.skin)]), isHeard ? [[own.id, 7]] : [[beside.id, 5]]);
+  assert.deepEqual(window.skins.list(BIT).drafts.map(one => [one.id, which(one.skin)]), [[beside.id, isHeard ? 7 : 5]]);
 });
 
 // ---------- "Use it", and the draft it leaves behind ----------
 for (const isOpen of [false, true]) both(`a draft that could not be taken away when it was used as a new skin ${isOpen ? 'stays once it is open again' : 'goes with a later step in that one'}`, async (w, window) => {
   await color(w, window, 5);
-  await writeOver(window.host, A, file(3));                    // (the skin)
+  await window.host.save(A, file(3), (await window.host.list()).files.find(({ id }) => id === A)?.rev);   // (somebody else has changed the skin)
   await settle();
   w.refuse.add('drafts.remove');
   const { id, became } = await window.skins.use(BIT, A, { skin: colored(5, A), name: 'Sunset' });

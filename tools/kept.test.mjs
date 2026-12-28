@@ -266,7 +266,7 @@ async function shown(t, values) {
   const copy = browser(), opens = async () => making(t, copy.tab().kept);
   for (const [key, entry] of values) copy.values.set(key, entry);
   const look = async here => {
-    const files = [...(await here.host.list()).files, ...(await here.host.drafts.list()).files.map(file => ({ ...file, isDraft: true }))].map(({ id: at, text, isDraft }) => `${isDraft ? 'draft ' : ''}${at} ${text.replace(',"wentAlong":true', '')}`).sort();   // (that is only for the list of the deleted ones)
+    const files = [...(await here.host.list()).files, ...(await here.host.drafts.list()).files.map(file => ({ ...file, isDraft: true }))].map(({ id: at, text, isDraft }) => `${isDraft ? 'draft ' : ''}${at} ${text}`).sort();
     return { files, rows: (await here.drafts.deleted()).rows };
   };
   const here = await opens(), { files, rows } = await look(here);
