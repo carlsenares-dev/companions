@@ -1,8 +1,10 @@
-// Time per frame of a big attack on a large screen.
+// Time per frame of a big attack on a large screen (hidden WebKit). ?who=ares&w=2560&h=1440&size=5&scale=1&all=1&windows=1 (&foe=zeus: against that one; &clash=1: both big attacks against each other)
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
+import * as fights from '/engine/fights.js';
+const { ultraOnce } = fights;
 import { ability } from '/engine/abilities.js';
 import * as fx from '/engine/particles.js';
 
@@ -51,10 +53,10 @@ window.measure = async () => {
   let over = false, wrong = null;
   const began = at;
   if (old) runtime.commands.startDuel(...pair);
-  else {
+  else if (foes.length) {
     const struck = target => { fx.burst(target.x, target.y - 30, target.s, '#ffd75e', 16, 14, 0, 420); return true; };
     runtime.commands.run(pair[0], async g => { try { await ability(g.me.design.fight.ultra).ultra(g, foes.map(id => all[id]), struck); } catch (e) { wrong = String(e); throw e; } finally { over = true; } });
-  }
+  } else runtime.commands.runPair(...pair, async (gA, gB) => { try { await (q.get('clash') ? fights.clashOnce : ultraOnce)(gA, gB); } catch (e) { wrong = String(e); throw e; } finally { over = true; } });
   const rows = [];
   while (rows.length < hz * 30 && (old ? at - began < 9000 : !over)) { const r = await frame(); rows.push([...r, Math.round(at - began)]); }
   const worst = [...rows].sort((a, b) => b[1] - a[1]).slice(0, 5).map(r => `${r[1].toFixed(0)} ms at ${r[2]}`);
