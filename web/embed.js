@@ -31,15 +31,16 @@ import { swatchBackground } from '../ui/swatches.js';
 import { catalog, load } from './designs.js';
 import { loadLanguage } from './languages.js';
 import { report } from '../runtime/clock.js';
-import { waitForFile } from '../runtime/later.js';
 import { frameClock, guardFrames } from './clock.js';
 import { namespaced, forget, prefixOf } from './storage.js';
 import { createOverlay } from './overlay.js';
 import { loadMenu } from './menu.js';
-import { loadDirected, loadMade } from './on-demand.js';
+import { loadDirected, loadMade, loadSnow, weather } from './on-demand.js';
+import { forget as forgetStands, stands } from './snow-later.js';
+import { request } from './snow-wish.js';
 import paint from '../runtime/paint-source.js';
 import { createPageWorld } from './page-world.js';
-import { reading } from './dom.js';
+import { reading, runningScript } from './dom.js';
 import { createStill } from './still.js';
 import { createBuilds } from './builds.js';
 
@@ -153,7 +154,9 @@ function install() {
   let made = null;
   const ofPage = { runtime: () => current?.runtime, starting: () => starting, paint };
   const madePart = () => (made ??= loadMade().then(m => m.createMade(ofPage), e => { made = null; throw e; }));
-  const tag = document.currentScript;               // the bundle's own <script>; null in an ES module
+  const bringSnow = () => loadSnow().catch(e => { report(e); });
+  const forNow = (id, wants) => need().runtime.forNow(id, wants);
+  const tag = runningScript(document);              // the bundle's own <script>; null in an ES module
   const fromTag = tagOptions(tag);
 
   function emit(name, value) {
@@ -170,6 +173,7 @@ function install() {
   // one of them, and it's over when the slowest is (the runtime waits for what everyone is doing).
   async function takeAway(undo) {
     const ended = await Promise.allSettled(undo.splice(0).reverse().map(async off => off()));
+    forgetStands();                 // also if the runtime failed partway through startup
     for (const { reason } of ended) if (reason) report(reason);
   }
   // A start that fails on its way leaves nothing behind.
@@ -184,7 +188,7 @@ function install() {
       current = instance;
       emit('start', api);
       return api;
-    } catch (e) { await takeAway(undo); throw e; }
+    } catch (e) { controller.abort(); await takeAway(undo); throw e; }
     finally { clearTimeout(timer); signal.onabort = null; }
   }
   // The page can't be worked with: the companions leave it, and come back only when it calls start().
@@ -193,8 +197,8 @@ function install() {
     destroy();
   }
 
-  async function build(options, undo, bootSignal, waitForStart, reset) {
-    if (document.readyState === 'loading') await waitForStart(new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true, signal: bootSignal })));
+  async function build(options, undo, signal, waitForStart, reset) {
+    if (document.readyState === 'loading') await waitForStart(new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true, signal })));
     const prefix = prefixOf(options.storage), builtIn = await waitForStart(catalog());
     if (reset) forget(prefix, new Set(builtIn.map(c => c.id)));
     const store = namespaced('localStorage', prefix), visit = namespaced('sessionStorage', prefix);
@@ -214,18 +218,22 @@ function install() {
     let regions = [], sheet = null, menu = null, sheetWanted = false, gone = false, focus;
     const orders = Object.create(null);              // companion -> the latest setOnScreen() for it
     const holds = new Set(), builds = createBuilds();
-    const listeners = new AbortController(), signal = listeners.signal;
     // The overlay takes the runtime's own (with the parts of each that take clicks), but of nobody who is in the way of a
     // control; the page hears of the boxes of all.
-    const showRegions = list => { regions = list.map(r => regionOf(r)); overlay.setRegions(list.filter(r => !inTheWay(all[r.id]))); emit('hitRegions', regions); };
+    // (`exact`: a thing to grab, the snow's, and no companion.)
+    const showRegions = list => {
+      regions = list.filter(r => !r.exact).map(regionOf);
+      overlay.setRegions(list.filter(r => r.exact || !inTheWay(all[r.id])));
+      emit('hitRegions', regions);
+    };
     // (Without a good frame nobody knows where they are: the pointer is the page's again.)
-    const active = () => showing.size || count() || runtime.inspect.props.size;
+    const active = () => showing.size || count() || runtime.inspect.props.size || /^(active|fast)$/.test(runtime.inspect.weatherLevel());   // (a snowball in the hand, also in Still)
     const quiet = () => motion === 'still' && !active() && pageWorld.quiet() && cast.every(me => (me.idle || !me.alpha) && !me.held);
     const frames = guardFrames(frameClock(30, quiet), { missed: () => showRegions([]), over: leave });
 
     const dom = reading(document);                      // (a form's fields can hide the document's own properties)
     const overlay = createOverlay({ nonce: options.nonce, mount: options.mount, body: () => dom.body(document), button: options.settingsButton !== false,
-      nameOf: id => all[id].design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener), warn });
+      nameOf: id => all[id]?.design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener), warn });
     undo.push(() => overlay.destroy());
     overlay.canvas.addEventListener('contextlost', () => showRegions([]), { signal });
     // Whoever isn't on its way somewhere is asked about, whatever it does there (a nap; in a duel nobody is on its way).
@@ -264,16 +272,20 @@ function install() {
     // Newcomers start on the page's own spots (the floor only when there are none); in Still
     // without the puff and the hop.
     const runtime = await createRuntime({
-      canvas: overlay.canvas, designs, catalog: list, load, world, storage: store, clock: frames.clock, languages, waitForStart,
-      // (Presses on the companions' own targets, not on all of the overlay: the settings are in it, too, and what is pressed there is
+      canvas: overlay.canvas, designs, catalog: list, load, world, storage: store, clock: frames.clock, languages, weather, waitForStart,
+      // (Presses on the companions' own targets and the snow's, not on all of the overlay: the settings are in it, too, and what is pressed there is
       // theirs, also where a companion stands on the page behind them.)
       input: createBrowserInput({ target: overlay.targets }),
       options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
         alive: motion === 'moving', startOn: 'surfaces', place: still.place },
     });
     undo.push(() => runtime.destroy(), () => { for (const order of Object.values(orders)) order.cancel?.(); },
-      () => { gone = true; listeners.abort(); builds.stop(); sheet?.destroy(); });
+      () => { gone = true; sheet?.destroy(); });
     const { all, cast, free } = runtime.inspect;
+    // The snow is the page's (Companions.snow): no menu offers any, nor what they do in it.
+    const { list: showsOf } = runtime.showMe;
+    runtime.showMe.list = id => showsOf(id).filter(({ key }) => key !== 'weather');
+    runtime.hasWeather = false;
 
     // Only the last release restarts the clock and discovery. Focus can move inside a
     // shadow tree during a pause, while its ordinary listeners are disconnected.
@@ -347,7 +359,7 @@ function install() {
       pageRun(me, g => waveAct(g));
       return true;
     }
-    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, asleep: !!me.sleeping, free: free(me), onHold: onHold(me) }; };
+    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, asleep: !!me.sleeping, free: free(me), held: !!me.held, onHold: onHold(me) }; };
 
     // Show me from the sheet (runtime/showme.js). Moving: it plays. Still: it plays, with the
     // moving skins and the drawings' own motion let go for it; then they hold still again, each
@@ -363,7 +375,7 @@ function install() {
       pauseFor('hidden', motion === 'hidden' && !showing.size);
     }
     // Resolves to { played, reason } (runtime/showme.js): the menu has words for some reasons. A page's script hears only whether it played.
-    async function play(id, key, { with: partner = null, step, ended } = {}) {
+    async function play(id, key, { with: partner, what, step, ended } = {}) {
       const show = {}, asked = hiddenAt;
       const wake = () => {
         if (gone || (motion === 'hidden' && asked !== hiddenAt)) return;
@@ -371,7 +383,7 @@ function install() {
         motionHolds();
       };
       try {
-        return await runtime.showMe.play(id, key, { with: partner, puff: motion !== 'moving', step, ended, wake });
+        return await runtime.showMe.play(id, key, { with: partner, what, step, ended, puff: motion !== 'moving', wake });
       } finally {
         if (showing.delete(show) && !gone) {
           motionHolds();
@@ -403,7 +415,7 @@ function install() {
         if (change.type !== 'options') paintOpener();          // last: a face that can't be drawn keeps nobody from hearing of it
       }),
       runtime.on('drawn', now => { painted = now; }),
-      runtime.on('hitRegions', list => { hits = list; }),
+      runtime.on('hitRegions', list => { hits = list; overlay.dropThings(list); }),
       runtime.on('frame', now => frames.drawn(() => {
         // (While the browser has lost its pictures nobody is there to be clicked at, and the frame isn't a bad one: it brings them back.)
         const lost = overlay.canvas.getContext('2d').isContextLost?.();
@@ -500,9 +512,11 @@ function install() {
 
     return {
       runtime, orders, signal, builds, phone, world: pageWorld, canvas: overlay.canvas, emit, on: api.on,
+      stands,
       scroll,
       get motion() { return motion; },
-      get regions() { return regions; },
+      // (Where the last picture had them, and how they are at this very moment: one can have been picked up since.)
+      get regions() { return regions.filter(r => all[r.id]).map(regionOf); },
       setMotion, pauseFor, keep, wave, showMe,
       openSheet, closeSheet,
       destroy: () => takeAway(undo),
@@ -523,7 +537,8 @@ function install() {
     if (!starting) return destroying || Promise.resolve();
     const was = starting, instance = current;
     starting = current = null;
-    if (!instance) startup.abort();
+    startup.abort();
+    instance?.builds.stop();
     destroying = (async () => {
       try { await was; } catch { return; }           // it never started
       await instance.destroy();
@@ -545,15 +560,8 @@ function install() {
     return id;
   };
   const instance = id => need().runtime.inspect.all[loaded(id)];
-  async function directed(action, ...args) {
-    const page = need();
-    const signal = action === 'goTo' && args[1] === 'snowman' ? page.builds.signal : page.signal;
-    if (action === 'snowman') args.push(page.builds.stop());
-    let part;
-    try { part = await waitForFile(loadDirected(), signal); }
-    catch (e) { if (page === current) throw e; }
-    return part && !signal.aborted && page === current ? part[action](page, ...args) : action === 'party' ? [] : false;
-  }
+  const directed = async (...args) => request(need(), loadDirected, ...args);
+  const snow = options => request(current, bringSnow, 'snow', options);
 
   const api = {
     version: VERSION,
@@ -581,16 +589,34 @@ function install() {
     },
     // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.
     party: options => directed('party', options),
-    // The snowman that two built (showMe with 'snowman'): snowman(false) takes it away; with none there it only loads what the next one needs.
-    snowman: () => directed('snowman'),
+    async snow(on) {
+      if (arguments.length > 1 || (arguments.length && typeof on !== 'boolean')) throw new TypeError('Use snow(), snow(true) or snow(false).');
+      if (on !== false) return snow();
+      current?.builds.stop('snow');
+      return true;
+    },
+    // Only for our own page, built with this script. None of these names,
+    // options or messages (tell, scoped to a single request) are promised.
+    ours: {
+      bringSnow: async () => !!await bringSnow(), bringSnowman: () => directed('bringSnowman'),
+      snow,
+      build: (id, options) => directed('build', options, id),
+      endSnowman: async () => need().builds.stop('build')?.remove() ?? true,
+      play: async (id, options) => current?.builds.current?.play?.(id, options) ?? false,
+      forNow,
+    },
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),
     getCompanion: id => need().runtime.getCompanion(loaded(id)),
     // A level and switches the page wants of it for a while, never saved and not in its settings; null takes them back.
-    forNow: (id, wants) => need().runtime.forNow(id, wants),
+    forNow(id, wants) {
+      if (wants?.does?.weather !== undefined) throw new Error('weather is not a switch for forNow.');
+      forNow(id, wants);
+    },
     getCompanions: () => need().runtime.getCompanions(),
-    getOptions: () => ({ ...need().runtime.getOptions(), motion: need().motion, scroll: need().scroll }),
+    // (Nothing of the weather, either way: snow is the page's to ask for, and none of the options. What getOptions() gave would switch it off.)
+    getOptions() { const { weather, ...options } = need().runtime.getOptions(); return { ...options, motion: need().motion, scroll: need().scroll }; },
     setOptions(next = {}) {
-      const { motion, alive, ...rest } = next, run = need();
+      const { motion, alive, weather, ...rest } = next, run = need();
       if (motion !== undefined) run.setMotion(motion);
       else if (typeof alive === 'boolean') run.setMotion(alive ? 'moving' : 'still');
       if (Object.hasOwn(rest, 'size')) rest.size = sizeFrom(rest.size, run.phone);
@@ -636,8 +662,8 @@ function install() {
       return size;
     },
     // Where they are now, in viewport pixels, and how they are: [{ id, x, y, width, height, asleep,
-    // free, onHold }] (also the hitRegions event). free: on the page, idle, awake and not picked up.
-    regions: () => need().regions.map(r => ({ ...r })),
+    // free, held, onHold }] (also the hitRegions event). free: on the page, idle, awake and not picked up. held: in the visitor's hand.
+    regions: () => need().regions,
     // Waves, if it's on screen and free (or on hold: then it stays on hold). True when it does.
     wave: id => need().wave(instance(id)),
     // hold(id): it stays where it is and starts nothing new of its own (a bubble over it, say) until
@@ -653,9 +679,10 @@ function install() {
     // still again; in Hidden they show for it and are hidden again.
     // With { place } it goes to that point by one of its ways to travel (true once it's there).
     showMe(id, key, options) {
+      if (key === 'snowman' || key === 'weather') return Promise.resolve(false);
       if (!options?.place) return need().showMe(id, key, options);
       const was = !!current?.runtime.inspect.cast.some(me => me.design.id === id);
-      if (key !== 'snowman') current?.runtime.showMe.bring();   // (beside the part for the place, not after it)
+      current?.runtime.showMe.bring();   // (beside the part for the place, not after it)
       return directed('goTo', id, key, options, was);
     },
   };

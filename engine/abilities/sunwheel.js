@@ -417,12 +417,13 @@ function saved(me) {
   const { jump, moving, rot, view, face, target, nextMorph, anchor } = me;
   const shape = { ...me.shape }, pose = { ...me.pose };
   return (inFlight = false) => {
-    const home = anchor && anchor === me.anchor && spotPoint(me, anchor);
+    // (On another place by now, that one is his: the host has put him there.)
+    const same = anchor && anchor === me.anchor, home = same && spotPoint(me, anchor);
     Object.assign(me, { rot, view, face, target, nextMorph, shape });
     Object.assign(me.pose, pose);
     if (!inFlight) Object.assign(me, { jump, moving }, home);
     // On removal the group can already have released him. Leave the fall to the duel or the new run.
-    else if (!me.fall && !me.held && me.anchor) {
+    else if (same && !me.fall && !me.held) {
       Object.assign(me, { y: me.y - me.jump, jump: 0, anchor: null });
     }
   };

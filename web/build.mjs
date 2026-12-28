@@ -3,12 +3,12 @@
 // name, group); and next to it the folder companions/ with one file per companion (its design and
 // the abilities it uses), one with every design (for the pictures and descriptions in menus), one
 // with the settings sheet and its menu (web/sheet.js, ui/), one with the fights (engine/fights.js), one
-// with parties and games (engine/together.js), one with what plays a Show me (runtime/showme-play.js), one per language (its texts, i18n/<code>.json) and the parts they
+// with parties and games (engine/together.js), one with what plays a Show me (runtime/showme-play.js), one with the snow a page can ask for (web/snow.js), two per language (its texts, i18n/<code>.json) and the parts they
 // share, and a folder per companion with the still pictures of its moves (companions/<id>/stills.png and .json).
 // The script loads a companion's file only when it's put on screen, the designs only when a menu needs them, the
 // menu when the visitor reaches for the settings (web/menu.js), the still pictures of one companion when its tab Moves opens there
 // (ui/menu/stills.js), the fights, parties and games when one is due
-// (runtime/fights.js, together.js), what plays a Show me with the first one or the menu (runtime/showme.js) and a language only when it's the one in use, so a companion more adds only its line
+// (runtime/fights.js, together.js), what plays a Show me with the first one or the menu (runtime/showme.js), the snow with the first Companions.snow() and a language only when it's the one in use, so a companion more adds only its line
 // in the list and the name of its file (some 25 bytes of gzip). Next to the script also
 // goes LICENSES.txt, every license text and credit (tools/licenses.mjs).
 // Needs `npm ci` in web/ once (esbuild, pinned in package.json).
@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
 import { airborne, ownTravel } from '../engine/catalog.js';
 import { packedTimes } from './packed-times.mjs';
@@ -67,14 +68,13 @@ const licenseTexts = licenses();                 // (stops here when one is miss
 // Two fields of a design need code of their own (engine/careful.js), and few companions have one of them: the script has
 // WITHOUT_CARE instead (web/parts.mjs).
 const CARE = 'engine/careful.js';
-// What no website has, and the script something in its place that answers the runtime.
+// What the snow of a page brings (web/snow.js), and what of it the script has something in its place for that passes on to it.
+const SNOW_LATER = { 'runtime/weather': 'createWeatherSlot, WEATHER_GONE', 'runtime/things': 'createThings', 'runtime/strike': 'createStrikes', 'runtime/work': 'createWork' };
+// What no website has, or not from the start, and the script something in its place that answers the runtime.
 const LEFT_OUT = {
-  // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for.
-  'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, overFull: false }),
-  set() {}, begins: () => 0, adds: () => null, stops: () => null, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
-export const WEATHER_GONE = {};`,
-  'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, wheel() {}, any: () => false });',
-  'runtime/strike': `export const createStrikes = () => ({ hittable: () => 'no', reacts: () => false, strike: () => false, putBack() {} });`,
+  // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for: until a page
+  // wants its snow (web/snow-later.js).
+  ...Object.fromEntries(Object.entries(SNOW_LATER).map(([file, made]) => [file, `export { ${made} } from './snow-later.js';`])),
   // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
   'runtime/shake': WITHOUT_SHAKE,
@@ -83,14 +83,13 @@ export const WEATHER_GONE = {};`,
   'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver;',
   'engine/thrown': 'export const tumble = async () => {};',
   'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
-  'runtime/work': 'export const createWork = () => ({ at: () => 0, heard() {} });',
-  // (Of the weather's choices only which plays a Show me can ask for: none. The menu has a copy of the real ones: COPIED.)
-  'engine/weather-options': 'export const WEATHER_PLAYS = [];',
+  // (Of the weather's choices only which plays a Show me can ask for. The menu and the snow have a copy of the real ones: COPIED.)
+  'engine/weather-options': `export const WEATHER_PLAYS = ${JSON.stringify(WEATHER_PLAYS)};`,
   // Where a bubble goes that has to be read: only the snowball's (as any other bubble then: engine/speech.js).
   'engine/hint': 'export const hintAt = () => ({ way: null });',
   // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
-  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes;`,
+  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
@@ -160,6 +159,7 @@ for (const name of [...ids.filter(id => !ownTravel(designs[id]).length), 'made']
   entries[name] += `\nimport { ${THEIRS} } from './${GENERAL}';\nexport const ways = { ${THEIRS} };`;
 }
 addPart('directed', "export * from './web/directed.js';");
+addPart('snow', "export * from './web/snow.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
@@ -176,6 +176,9 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
+    // (What the script lists for the parts of one of its modules.)
+    b.onResolve({ filter: /^taken:/ }, a => ({ path: a.path.slice(6), namespace: 'taken' }));
+    b.onLoad({ filter: /.*/, namespace: 'taken' }, a => ({ contents: `export { ${taken.get(a.path).join(', ')} } from ${JSON.stringify('../' + a.path)};`, loader: 'js', resolveDir: WEB }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
     for (const [name, contents] of Object.entries({ ...LEFT_OUT, ...sources })) {
       b.onLoad({ filter: new RegExp(String.raw`[\\/]` + name.replace('/', String.raw`[\\/]`) + String.raw`\.js$`) }, () => ({ contents, loader: 'js', resolveDir: WEB }));
@@ -192,7 +195,7 @@ const scriptAlone = await build({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
     'web/menu': 'export const loadMenu = async () => null;',
-    'web/on-demand': 'export const loadMade = async () => null; export const loadDirected = async () => null;',
+    'web/on-demand': 'export const loadMade = async () => null; export const loadDirected = async () => null; export const loadSnow = async () => null; export { loadSnow as weather };',
     'runtime/fights-source': 'export default async () => null;',
     'runtime/together-source': 'export default async () => null;',
     'runtime/showme-source': 'export default async () => null;',
@@ -203,28 +206,32 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 
 // The parts import the engine (core.js, companion.js, ...) from the script, not a copy of their
 // own: one engine, one state. Each such import becomes a small module that takes the script's
-// own module (it lists them on globalThis under SHARED).
+// own module (it lists them on globalThis under SHARED), with those of its names that any part uses.
 const SHARED = 'companions.modules';
-// Stateless helpers that the script needs little or none of. The parts can keep just the exports they use.
-const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js']);
+// For these the parts bring their own code, including the real modules behind the script's stand-ins.
+const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
+  ...Object.keys(SNOW_LATER).map(name => name + '.js')]);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
 const WITHOUT_SNOW = `export const isSnowy = () => false;
 export { nothing as snowUnder, nothing as pinned, nothing as flakeFalls, nothing as snowOn, nothing as lumpPx, nothing as onHead };
 const nothing = () => null;`;
-const shared = new Map();                        // the engine's modules the parts use, relative to ROOT, and their exports
+// The engine's modules the parts use, relative to ROOT, each with the names they use of it. Known from a first build of the parts, in which a name is
+// what a call answers that nobody would miss (PURE): so of all names of a module only those are left in what comes out that something there uses.
+let taken = null;
+const ASKS = 'companionsTakes', PURE = '/* @__PURE__ */';
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
   'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
-  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels itemAt wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
-  'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale coversAll discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld standing viewport wallOf windowOf writing',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
+  'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove letGo seatX',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove seatX',
   'engine/core.js': 'faultOf startRun',
-  'engine/rig.js': 'FARTHEST answersAsBefore buildToKeep isNear squareAt',
-  'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut soleArm',
+  'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
+  'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',
   'engine/outfits.js': 'clothesOf drawOutfit hatHeight hatRow',
   'engine/skins.js': 'holdSkins skinEffects',
   'engine/abilities.js': 'BUILT_IN forgetDesign importMoves loadAbilities loadWanted',
@@ -265,10 +272,6 @@ const partsPlugin = {
     build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
       contents: "export const bringWeapons = () => import('./playerweapons.js').then(m => m.weapons);", loader: 'js', resolveDir: path.dirname(a.path),
     }));
-    // And their duel with two beds.
-    build.onLoad({ filter: /[\\/]abilities[\\/]playerbedfight-source\.js$/ }, a => ({
-      contents: "export const bringBeds = () => import('./playerbedfight.js').then(m => m.bedfight);", loader: 'js', resolveDir: path.dirname(a.path),
-    }));
     build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
@@ -281,19 +284,24 @@ const partsPlugin = {
       const rel = relative(file), no = notYours(a);
       if (no) return no;
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
-      return { path: rel, namespace: 'shared' };
+      return { path: rel, namespace: 'shared', sideEffects: false };
     });
     build.onLoad({ filter: /.*/, namespace: 'shared' }, async a => {
+      // (Those nobody uses stay a call in the second build, too: they may still be named in an import.)
+      const names = taken?.get(a.path) ?? [], plain = names.filter(n => n !== 'default');
       const skip = PRIVATE[a.path]?.split(' ');
-      const names = (await exportsOf(path.join(ROOT, a.path))).filter(n => !skip?.includes(n)), plain = names.filter(n => n !== 'default');
-      shared.set(a.path, names);
-      return {
+      const asked = (await exportsOf(path.join(ROOT, a.path))).filter(n => !skip?.includes(n) && !names.includes(n)).map(n => {
+        const asks = `${PURE} ${ASKS}(${JSON.stringify(a.path)}, ${JSON.stringify(n)});`;
+        return n === 'default' ? `export default ${asks}` : `export const ${n} = ${asks}`;
+      });
+      return names.length === 0 ? { loader: 'js', contents: asked.join('\n') } : {
         loader: 'js',
         contents: [
           `const m = globalThis[Symbol.for(${JSON.stringify(SHARED)})]?.[${JSON.stringify(a.path)}];`,
           `if (!m) throw new Error(${JSON.stringify(`Companions: ${a.path} is missing from the script (an older or newer companions.min.js?)`)});`,
           plain.length ? `export const { ${plain.join(', ')} } = m;` : '',
           names.includes('default') ? 'export default m.default;' : '',
+          ...asked,
         ].join('\n'),
       };
     });
@@ -320,16 +328,21 @@ async function noWarnings(...results) {
 }
 
 // ---------- the parts ----------
-const buildParts = (names, chunkNames) => build({
+const buildParts = (names, chunkNames, more = { minify: true, sourcemap: 'linked', sourcesContent: true, metafile: true }) => build({
   entryPoints: names.map(name => ({ in: 'entry:' + name, out: name })),
-  format: 'esm', splitting: true, outdir: partsDir, entryNames: '[name]-[hash]', chunkNames,
-  minify: true, sourcemap: 'linked', sourcesContent: true, metafile: true, plugins: [partsPlugin],
+  format: 'esm', splitting: true, outdir: partsDir, entryNames: '[name]-[hash]', chunkNames, ...more, plugins: [partsPlugin],
 });
+const uses = new Map();
+for (const { text } of (await buildParts(Object.keys(entries), 'shared-[hash]', {})).outputFiles) {
+  for (const [, file, name] of text.matchAll(new RegExp(String.raw`\b${ASKS}\("([^"]+)", "([^"]+)"\)`, 'g'))) uses.set(file, (uses.get(file) ?? new Set()).add(name));
+}
+taken = new Map([...uses].map(([file, names]) => [file, [...names].sort()]));
 // (What plays a Show me, too: it takes other things from the script than the companions do, and would split what they share for that.)
-const apart = ['made', 'directed', 'showme'], parts = [await buildParts(Object.keys(entries).filter(name => !apart.includes(name)), 'shared-[hash]')];
+const apart = ['made', 'directed', 'showme', 'snow'], parts = [await buildParts(Object.keys(entries).filter(name => !apart.includes(name)), 'shared-[hash]')];
 for (const name of apart) parts.push(await buildParts([name], name + '-[name]-[hash]'));
 await noWarnings(...parts);
 const partFiles = parts.flatMap(part => part.outputFiles);
+for (const { path: file, text } of partFiles) if (file.endsWith('.js') && text.includes(ASKS)) throw new Error(`${file} uses a name that the script doesn't list (web/build.mjs, taken).`);
 // Which file is whose, and what each one imports (to count a companion's whole part).
 const files = {}, imports = {};
 for (const [file, o] of parts.flatMap(part => Object.entries(part.metafile.outputs))) {
@@ -354,12 +367,12 @@ const table = rows => rows.map(row => {
 }).join(';');
 const catalog = table(ids.map(id => [id, designs[id].name, groups.indexOf(designs[id].group || 'Others'), lettersOf(id)]));
 const others = table(Object.keys(files).filter(name => !ids.includes(name)).map(name => [name, lettersOf(name)]));
-const modules = [...shared.keys()].sort();
+const modules = [...taken.keys()].sort();
 // The files take the same objects and functions for the whole run. Only modules with
 // changing exports (and those replaced in the script) need a module namespace.
 function sharedEntry(rel, i) {
   const live = ['engine/stage.js', 'engine/block-shape.js'].includes(rel) || Object.hasOwn(LEFT_OUT, rel.slice(0, -3));
-  const value = live ? 'm' + i : '{' + shared.get(rel).map(name => `${name}:m${i}.${name}`).join(',') + '}';
+  const value = live ? 'm' + i : '{' + taken.get(rel).map(name => `${name}:m${i}.${name}`).join(',') + '}';
   return JSON.stringify(rel) + ':' + value;
 }
 const registry = [
@@ -367,9 +380,10 @@ const registry = [
   "import { registerAbilities, registerDesigns } from '../engine/abilities.js';",
   "import { IDLE_REACH } from '../engine/idle-reach-data.js';",
   "import { takeFlight } from './wander-later.js';",
+  "import { runningScript, scriptsOf } from './dom.js';",
   "import { takeWays } from './ways-later.js';",
   `import { takeCare } from '../${CARE}';`,
-  ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('../' + rel)};`),
+  ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('taken:' + rel)};`),
   // (Made when the first file is asked for: this module is there before some of the engine's are done, travel.js for one, and what
   // they have at that moment would be missing in the files. ??=: a second copy of the script on the page doesn't run, so the files go
   // on taking the first one's.)
@@ -378,7 +392,7 @@ const registry = [
   `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
-  `const SRC = document.currentScript?.src || [...document.scripts].map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
+  `const SRC = runningScript(document)?.src || scriptsOf(document).map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
   // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
   // `reach`, lines for the table of reaches.)
   `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
@@ -432,6 +446,8 @@ const onDemandLoader = [
   "import { loadPart } from './designs.js';",
   "export const loadMade = () => loadPart('made');",
   "export const loadDirected = () => loadPart('directed');",
+  "export const loadSnow = () => loadPart('snow');",
+  'export { loadSnow as weather };',
 ].join('\n');
 const script = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', outfile: out,
@@ -494,6 +510,7 @@ console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with wha
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
+console.log(`the snow ${kB(partSize('snow')).trim()} gzip, loaded when a page wants it`);
 console.log(`two building a snowman on a page ${kB([...sizeOf].find(([file]) => file.startsWith('directed-scene-'))[1]).trim()} gzip, loaded with the first one`);
 console.log(`languages besides English: ${languages.length ? languages.map(code => `${code} ${kB(partSize('lang-' + code)).trim()} + ${kB(partSize('lang-' + code + '-menu')).trim()} with the menu`).join(', ') + ' gzip' : 'none yet'}`);
 if (scriptGz > BUDGET) { console.error(`The script is over budget by ${kB(scriptGz - BUDGET).trim()}.`); process.exit(1); }

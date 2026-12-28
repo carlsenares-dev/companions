@@ -11,7 +11,6 @@ const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await 
 const [gardener, keeper] = ['gardener', 'keeper'].map(testDesign);
 for (const design of [gardener, keeper]) designs[design.id] = design;
 await loadAbilities(designs);
-(await import('../engine/abilities/playerfight.js')).DRAWN.beds = false;     // (their duel with two beds has none: skins-bedfight.test.mjs)
 
 // One duel to its end: whose big attack there was, how many giants were up at once, who won, how everybody stands afterwards.
 async function duel(a, b, seed, screen) {
