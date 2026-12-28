@@ -335,7 +335,8 @@
   },
   "fight": {
     "god": true,
-    "tempo": 0.7
+    "tempo": 0.7,
+    "ultra": "greatpaw"
   },
   "skins": {
     "sekhmet": {
