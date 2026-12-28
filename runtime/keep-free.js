@@ -39,7 +39,7 @@ export async function hideAway(g) {
 // Whether there may be a place for it by now. Asked every frame; it looks for one once something has changed and windows stand still, and now and then in any case.
 export function mayComeBack(me) {
   const was = isAway(me) && away.get(me), now = clockNow();
-  if (!was || now - was.at < (calm() ? AGAIN : LONG) || Math.abs(now - last) < GAP) return false;   // (abs: another runtime's clock may begin anew)
+  if (!was || now - was.at < (calm() ? AGAIN : LONG)) return false;   // (abs: another runtime's clock may begin anew)
   const as = asNow(me);
   was.at = now;
   if (as === was.as && now - was.looked < LONG) return false;
