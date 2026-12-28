@@ -16,7 +16,6 @@ const glows = now => (Math.sin(now / 1400) > 0.82 && hash(Math.floor(now / 160),
 export default {
   label: 'Lights out',
   sleep: {
-    cutShort(me) { naps.get(me)?.done(); naps.delete(me); },
     zeds: me => { const q = wickOf(me); return { x: q.x + 4 * me.s, y: q.y - 6 * me.s }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose;

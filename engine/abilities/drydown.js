@@ -13,8 +13,7 @@
 // (dustdrift.js); how dry it is, and where, is drawn over it in its own colors faded to parchment, so any
 // skin dries up.
 
-import { laterIn } from './recipient.js';
-import { clockNow } from '../clock.js';
+import { clockNow, later } from '../clock.js';
 import { env, wait, animate, rand, pick, lerp, clamp, easeOut, easeInOut, onPixel } from '../core.js';
 import { setShape, snapShape, drawCompanion, pulse } from '../companion.js';
 import { blendHex } from '../color.js';
@@ -204,7 +203,7 @@ export async function plumpUp(g, dry, { tempo = 1, bow = true } = {}) {
   });
   setShape(me, 'normal', 'front'); snapShape(me);
   p.eyes = 'center';
-  for (let k = 0; k < 3; k++) laterIn(g, () => fx.star(me.x + rand(-7, 7) * s, me.y - rand(9, 17) * s, 460), k * 150);
+  for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-7, 7) * s, me.y - rand(9, 17) * s, 460), k * 150);
 }
 
 // Back to itself at once, when it was interrupted.

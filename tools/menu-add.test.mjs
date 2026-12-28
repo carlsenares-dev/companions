@@ -26,7 +26,7 @@ function computer({ all = { ...EVERYBODY }, on = ['bit'], saved = {}, atOnce = t
       const runtime = { inspect: { get all() { return at.all; } }, getCompanions: () => Object.keys(at.all), getPreference: (key, fallback = null) => store.get(key) ?? fallback, setPreference: (key, value) => { store.set(key, value); } };
       const place = createPlace(), known = createKnown(runtime, { atOnce }), did = [];
       const does = { place, runtime, known, onScreen: () => at.on, isHidden: () => false, isNarrow: () => false, notices: () => [], around: { onScreen: me => ({ on: at.on.includes(me.design.id) }) },
-        put(id, on) { at.on = on ? [...at.on, id] : at.on.filter(one => one !== id); draw(); }, companion(id) { did.push(id); place.into('one', { id }); draw(); }, turn(more) { place.turn(more); draw(); }, goTo: key => did.push(key), along() {}, redraw() {}, back() {} };
+        put(id, on) { at.on = on ? [...at.on, id] : at.on.filter(one => one !== id); draw(); }, companion(id, looks) { did.push(id); place.into('one', { id, ...(looks && { looks }) }); draw(); }, turn(more) { place.turn(more); draw(); }, goTo: key => did.push(key), along() {}, redraw() {}, back() {} };
       const draw = () => known.note(at.on, place.page === 'one' ? place.id : null);
       draw();
       const go = (...where) => { place.go(...where); draw(); };
@@ -319,6 +319,16 @@ test('the picture and switch say what matched, including a skin or something it 
   setLanguage('de', { 'skin.poseidon.neptune': 'Neptun der Römer', 'menu.skin': 'Haut', 'hat.fedora': 'Filzhut' });
   for (const query of ['römer', 'neptune']) assert.equal(reason(query, 'poseidon'), 'Haut: Neptun der Römer');
   assert.equal(reason('filzhut', 'poseidon'), 'Hat: Filzhut');
+});
+
+test('one that was found by a hat, by clothes or by a skin has those open on its page; by its name or a tile of a kind it’s as it was left', () => {
+  const menu = computer().open(), opened = (query, id) => { menu.go('add'); menu.find(query); control(menu.tree(), `add:${id}`).props.onclick(); const { page, looks } = menu.place; assert.deepEqual([page, menu.place.id], ['one', id]); return looks; };
+  assert.deepEqual([opened('fedora', 'poseidon'), opened('hoodie', 'clawd'), opened('neptune', 'poseidon'), opened('poseidon', 'poseidon'), opened('', 'clawd')], ['hat', 'clothes', 'skin', 'skin', 'skin']);
+  menu.go('one', { id: 'clawd', looks: 'hat' });
+  menu.place.into('add');
+  menu.find('clawd');
+  control(menu.tree(), 'add:clawd').props.onclick();
+  assert.equal(menu.place.looks, 'hat');
 });
 
 test('the search finds one by a skin that only it has, in the menu’s language and in English', t => {

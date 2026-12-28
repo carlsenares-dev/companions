@@ -14,7 +14,6 @@ import { servePages, startApp } from './fake-app.mjs';
 const BETWEEN = `
 import { mountSettings as mount } from './menu/menu.js';
 import { hostRows } from './menu/host-rows.js';
-export const isNew = true;
 export const groundsOf = () => ({ light: '#ffffff', dark: '#000000' });
 export const mountSettings = options => { window.given = options; return mount(options); };
 const plain = row => Object.fromEntries(Object.entries(row).map(([name, is]) => [name, name === 'rows' ? is().map(plain) : is instanceof Element ? { element: is.tagName } : typeof is === 'function' ? 'a function' : is]));
@@ -34,7 +33,7 @@ window.drawn = part => {
   return list;
 };
 `;
-const server = await servePages({ instead: { 'ui/menu-new.js': BETWEEN } });
+const server = await servePages({ instead: { 'ui/menu.js': BETWEEN } });
 const browser = await launchBrowser();
 test.after(async () => { await browser.close(); server.close(); });
 
@@ -166,15 +165,6 @@ test('what another page saves is what a row says when it is asked for the next t
     await until(async () => switches(await page.rows())[path] === on, `${path} says ${on}`);
   }
   assert.deepEqual(page.asked('store_set'), [], 'and none of it is sent back');
-});
-
-test('a different Windows startup command leaves the switch off and says why it is unavailable', { timeout: 60000 }, async t => {
-  const page = await open(t, 'Windows', { config: { startBlocked: true } });
-  const [row] = (await page.rows()).computer;
-  assert.deepEqual([row.on, row.off, row.hint], [false, 'Can’t start with Windows', 'Can’t start with Windows']);
-  page.win.send({ type: 'startWithWindows', on: true, blocked: false });
-  await until(async () => !(await page.rows()).computer[0].off, 'the conflict cleared');
-  assert.equal((await page.rows()).computer[0].on, true);
 });
 
 test('starting with the computer: refused by the system, the row says what is so', { timeout: 60000 }, async t => {
@@ -344,16 +334,6 @@ async function wrongly(page, answers) {
   return wrong;
 }
 
-test('Settings answers regularly with the current page number even while idle', { timeout: 60000 }, async t => {
-  const page = await open(t, 'Windows');
-  const answers = () => page.asked('page_alive').map(call => call.args);
-  await until(() => answers().length >= 2, 'two answers');
-  assert.deepEqual(answers().slice(0, 2), Array(2).fill({ page: 1, world: null }));
-  await page.win.close();
-  await page.app.openSettings();
-  await until(() => answers().some(answer => answer.page === 2), 'the new page answers');
-});
-
 test('the three answers about a newer version come through, and nothing but the question goes to the app', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS');
   await sleep(100);
@@ -362,7 +342,7 @@ test('the three answers about a newer version come through, and nothing but the 
     page.app.newer = answer;
     assert.equal(await look(page), says);
   }
-  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command) && command !== 'page_alive');
+  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command));
   assert.deepEqual(asked.map(({ from, command, args }) => [from, command, args]), Array(4).fill(['settings', 'check_for_updates', {}]));
 });
 

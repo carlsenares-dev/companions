@@ -1,11 +1,11 @@
 // Runs inside the preview (tools/check-menu.mjs): somebody makes a skin of their own for a companion on its page, leaves, goes on
 // with it, puts it on, changes, renames, deletes it and brings it back, all through the events a person causes, in windows of their
-// own (menu-window.js). In the new menu, and with --menu old in the one before, which is asked for the same (`its` says where that is).
+// own (menu-window.js).
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { createFigures } = await import('/maker/editor/figure.js'), { openColoring } = await import('/maker/coloring.js');
-const { isNew } = await import('/preview/menu-here.js'), { check, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
+const { check, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
 const RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f', GOLD = '#ffd34e', ORANGE = '#f58f3c', ANY = 'my-000000000000';
 const say = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 
@@ -19,16 +19,14 @@ const JACKET = { key: 'front', letter: 'B' };
 // What the browser has kept as somebody's draft of this skin, or null.
 const draftOf = skin => Object.keys(localStorage).map(key => key.match(/(?:^|\.)draft\.(my-[a-z0-9]{12})$/)?.[1]).filter(Boolean).map(sourceOf).find(source => source?.id === skin)?.skin ?? null;
 const idOf = me => me.focus().match(/^own:(my-.+)$/)?.[1] ?? null;
-// Where the same thing is in each of the two menus. worn: the name of the skin that is on, as the page says it. inPlace: whether the way to
+// worn: the name of the skin that is on, as the page says it. inPlace: whether the way to
 // a new one stands in the row or part "Skin", and isn't one of the skins.
-const its = isNew ? { tiles: '[data-focus^="own:my-"]', lines: '.drafts .draft', gold: 'skin:gold', card: '.box', page: '.body', gone: '.tile.gone', backs: 2, make: button => button.getAttribute('aria-label'),
-  worn: me => me.one('.choice.on:is([data-focus^="skin:"], [data-focus^="own:"])').textContent, inPlace: button => button.closest('[data-part]').dataset.part === STRINGS.skin && !button.matches('.choice') }
-  : { tiles: '.look-body .chute[data-focus^="own:my-"]', lines: '.look-body .draft', gold: 'swatch::gold', card: '.card', page: '.main', gone: '.bin .draft', backs: 1, make: button => button.textContent,
-    worn: me => me.one('.look-label small').textContent, inPlace: button => button.parentNode.classList.contains('look-body') && !button.closest('.strip') };
-// The companion as its page shows it: a picture, or in the new menu a frame in which it lives.
-const portrait = me => (isNew ? me.one('.little:not([data-still]) iframe')?.contentDocument?.querySelector('canvas') ?? me.one('.little canvas') : me.one('.portrait canvas'));
-// "Recently deleted": a part of "Make your own" that opens, or a page of its own.
-const openBin = async me => { await until(() => me.on('made:bin'), '“Recently deleted”'); if (isNew || !me.on('made:bin').closest('details').open) await me.click('made:bin'); };
+const its = { tiles: '[data-focus^="own:my-"]', lines: '.drafts .draft', gold: 'skin:gold', card: '.kind', page: '.body', gone: '.tile.gone', backs: 2, make: button => button.getAttribute('aria-label'),
+  worn: me => me.on('kind:skin').querySelector('small').textContent, inPlace: button => button.closest('.kind').getAttribute('aria-label') === STRINGS.skin && !button.matches('.choice') };
+// The companion as its page shows it: a picture or a frame in which it lives.
+const portrait = me => (me.one('.little:not([data-still]) iframe')?.contentDocument?.querySelector('canvas') ?? me.one('.little canvas'));
+// "Recently deleted" under "Make your own".
+const openBin = async me => { await until(() => me.on('made:bin'), '“Recently deleted”'); await me.click('made:bin'); };
 const tiles = me => me.all(its.tiles).map(b => `${b.textContent}${b.querySelector('.stillmark') ? ' (unfinished)' : ''}${b.classList.contains('on') ? ' (on)' : ''}`);
 const lines = me => me.all(its.lines).map(one => one.querySelector('.draft-name').textContent);
 const worn = (me, id = 'bit') => me.runtime.getCompanion(id).skin;
@@ -55,8 +53,16 @@ await part('a new one for Bit', async () => {
   me = await openWindow();
   me.runtime.setCompanion('bit', { activity: 'still' });       // (on its own it tries on other colors now and then, and a page drawn meanwhile shows those)
   me.panel.choose('bit'); await pause(60);
+  await me.kind('skin');
   const button = me.on('skins:make');
-  check('in the row “Skin” there is the way to one of one’s own, in no strip', { text: its.make(button), last: button.parentNode.className }, its.make(button) === STRINGS['made.skin.make'] && its.inPlace(button) && !tiles(me).length && !lines(me).length);
+  check('under “Skin” there is the way to one of one’s own, in no strip', { text: its.make(button), last: button.parentNode.className }, its.make(button) === STRINGS['made.skin.make'] && its.inPlace(button) && !tiles(me).length && !lines(me).length);
+  const { noMore } = me.skins, why = say('made.skin.no.too-many', { name: 'Bit', n: 100 });
+  me.skins.noMore = () => ({ code: 'too-many', text: why });
+  me.panel.refresh(); await pause(40);
+  await me.click('skins:make');
+  check('a click on the locked button says why and opens nothing', me.one('.told').textContent, !me.editor() && me.one('.told').textContent === why);
+  me.skins.noMore = noMore;
+  me.panel.refresh(); await pause(40);
   await me.click('skins:make'); await grid(me);
   const box = me.editor().getBoundingClientRect();
   check('its editor is over the list and the page, and is called after whose skin it is', `${me.editor().getAttribute('aria-label')}; ${me.focus()}`, me.editor().getAttribute('aria-label') === 'A skin for Bit' && box.left === 0 && box.width === 1040 && !me.seen(me.one('.list')));
@@ -160,30 +166,22 @@ me.close(); me = await openWindow();
 if (!me.skins.list('bit').skins.length) await me.drafts.restoreDeleted((await me.drafts.deleted()).rows.find(row => row.id === id && row.rev !== null));
 me.panel.choose('bit'); await until(() => tiles(me).length, 'Sunset on its page');
 
-const removed = [];
 await part('in two windows', async () => {
   const other = window.__companion;
   await until(() => other.skins.list('bit').skins.some(one => one.id === id), 'it in the other window');
   await me.click(`skin:change:bit:${id}`); await grid(me);
   await color(me, ORANGE); await me.stroke(spot(me, 'bit', JACKET)); await me.kept();
-  removed.push(await other.skins.remove('bit', id));
+  await other.skins.remove('bit', id);
   await until(() => !me.skins.list('bit').skins.length, 'that it’s gone here'); await pause(100);
   check('deleted in another window while it’s colored: nothing moves and nothing is said', me.notices(), !!me.editor() && !me.notices().length);
   await use(me);
   const now = idOf(me);
-  check('“Use it” makes one of its own of it, and says so', { id, focus: me.focus(), worn: worn(me), words: me.notices(), tiles: tiles(me) }, now !== id && worn(me) === now && tiles(me).join() === 'Sunset (on)' && me.notices().join() === STRINGS['made.skin.usedAsNew']);
+  check('“Use it” makes one of its own of it, and says so', { words: me.notices(), tiles: tiles(me) }, now !== id && worn(me) === now && tiles(me).join() === 'Sunset (on)' && me.notices().join() === STRINGS['made.skin.usedAsNew']);
   await until(() => other.skins.list('bit').skins.some(one => one.id === now), 'the new one in the other window');
-  removed.push(await other.skins.remove('bit', now));
+  await other.skins.remove('bit', now);
   await until(() => !tiles(me).length, 'it to go from the page');
   check('one that goes in another window goes from the page', { tiles: tiles(me), lines: lines(me) }, !lines(me).length && its.worn(me) !== 'Sunset');
   await me.click(me.one('.notices button'));
-}, () => {
-  const ids = list => list.map(one => one.id);
-  const state = win => {
-    const { skins, drafts } = win.skins.list('bit');
-    return { skins: ids(skins), changed: ids(skins.filter(one => one.draft)), drafts: ids(drafts), worn: worn(win) };
-  };
-  return { id, removed, here: state(me), other: state(window.__companion), editor: !!me.editor(), bar: me.bar(), focus: me.focus(), notices: me.notices(), tiles: tiles(me) };
 });
 
 await part('with the keyboard alone', async () => {

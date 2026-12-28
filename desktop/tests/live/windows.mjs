@@ -99,9 +99,7 @@ export async function openHelper(tmp, { args = [] } = {}) {
     async hasKeyboard(window) { return (await ask({ do: 'hasKeyboard', id: window.id })).keyboard; },
     // The real pointer: moved to a place (a drag while its button is down), its left button pressed or let go, and where
     // it is now ({ x, y }, and `why` when the system lets this program neither move it nor press the button).
-    // (`moves`: with a real movement of the mouse, down by a pixel.)
-    async point({ x, y, moves }) { await ask({ do: 'point', x, y, ...(moves && { moves }) }); },
-    async taskbar() { return (await ask({ do: 'taskbar' })).top; },
+    async point({ x, y }) { await ask({ do: 'point', x, y }); },
     async button(down) { await ask({ do: 'button', down }); },
     pointer: () => ask({ do: 'pointer' }),
     // Puts the pointer there without a hand's movement, which macOS lets every program do, and answers when, as `drag`.
@@ -175,8 +173,6 @@ export async function openHelper(tmp, { args = [] } = {}) {
     // Has Windows show everything so many steps larger than it recommends for this screen (100, 125, 150 %), for all of the
     // computer. Answers null, or why not.
     async scale(steps) { return (await ask({ do: 'scale', steps })).why ?? null; },
-    // Whether Windows' taskbar hides itself, for all of the computer. Answers null, or why not.
-    async hideTaskbar(on) { return (await ask({ do: 'hideTaskbar', on })).why ?? null; },
 
     // The system's windows for saving a file that belong to the process `app`: { open, saw }. Each of `open` has the `name`
     // it proposes, the folder it is `at` as it says it itself, whether it is `above` the window `own` (its key) and `how` that

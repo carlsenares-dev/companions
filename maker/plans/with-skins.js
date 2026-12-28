@@ -3,10 +3,9 @@
 //
 //   drawnWith({ source, design, … }, skins)         the same with these skins in the place of the drawing's own. When nothing
 //                                                    changes it's the very same source and design
-//   joined(skins, own, base)                        these, and those of `own` that aren't among them: null when they are too many. One
+//   joined(skins, own)                              these, and those of `own` that aren't among them: null when they are too many. One
 //                                                    that is there and looks otherwise comes beside it, as a skin of its own: once,
-//                                                    also when this is done again. With a common starting list (base), a change
-//                                                    or removal on just one side wins over the unchanged original
+//                                                    also when this is done again
 //   reskinned({ source, design }, next)             the design for its source with other skins (next)
 //   canRebuild(file)                                whether its drawing may be built again: nothing of the companion that's there
 //                                                    would be lost then, but for the skins that only this has
@@ -34,18 +33,13 @@ export function drawnWith(what, skins = []) {
   return next === source ? what : { ...what, source: next, ...(design && { design: build(next, { name: design.name }).design }) };
 }
 
-export function joined(skins, own, base) {
-  if (base?.length) {
-    const before = new Map(base.map(one => [one.id, one])), edited = new Map(own.map(one => [one.id, one]));
-    const unchanged = one => same(one, before.get(one.id));
-    skins = skins.map(one => unchanged(one) ? edited.get(one.id) : one).filter(Boolean);
-    own = own.filter(one => !unchanged(one));
-  }
+export function joined(skins, own) {
   const isThere = id => skins.some(one => one.id === id), more = missingIn(skins, own).map(one => (isThere(one.id) ? { ...one, id: newMadeId() } : one));
   return skins.length + more.length > MOST.skins ? null : [...skins, ...more];
 }
 
-// Its file says so itself (`built` in engine/made-file.js), whatever version built it. Else it has to be what the build step gives
+// Its file says so itself (`built` in engine/made-file.js), whatever version built it. That is about the design alone, so one with an
+// animation that its drawing has lost since (somebody changed the file) isn't built again. Else it has to be what the build step gives
 // today. For one from before files said it: an earlier drawing had no marks for the mouth, and a skin no paint on an animation's
 // pictures. The name of a skin alone doesn't change what was colored.
 const checked = new WeakMap();                                 // one answer per kept file
@@ -56,7 +50,7 @@ export function canRebuild(file) {
 function agrees({ design, source, built: said }) {
   const { id, group, skins: worn = {}, ...kept } = design, built = build(source, { name: design.name }).design;
   if (!built) return false;
-  if (said === true) return true;
+  if (said === true) return (kept.plays ?? []).every(({ id: play }) => source.plays?.some(one => one.id === play));
   const had = new Set((source.skins ?? []).map(one => one.id)), skins = Object.fromEntries(Object.entries(worn).filter(([key]) => had.has(key)));
   const { skins: made = {}, ...drawn } = built;
   if (!said && !kept.body.mouths && !kept.body.side?.mouths) {

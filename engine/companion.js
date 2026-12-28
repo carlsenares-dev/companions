@@ -9,8 +9,8 @@ import { canSee, clickable } from './clickable.js';
 import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
-import { hatHeight, hatRow, clothesOf, hatOn, outfitHere, wornNow } from './outfits.js';
-import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges, windowOf } from './world.js';
+import { hatHeight, hatRow, clothesOf, hatOn, wornNow } from './outfits.js';
+import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges } from './world.js';
 import { placesHeld, piecesUnder } from './edges.js';
 import { playsFor } from './plays-here.js';
 import { ability } from './abilities.js';
@@ -58,10 +58,9 @@ export function makeCompanion(design, s) {
     chute: 0,
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
-    // What was chosen for it (settings.js). `look` and `outfit` above and the parachute below are what it wears of that: a
-    // skin somebody made can be chosen and not be there, and a nightcap is on for the night only (wornForNow, else null).
-    chosen: { skin: 'original', chute: 'match', outfit: { body: 'none', head: 'none' }, pattern: 'plain', activity: null, does: {} },
-    wornForNow: null,
+    // What was chosen for it (settings.js). `look` above and the parachute's color below are what it wears of that: a
+    // skin somebody made can be chosen and not be there.
+    chosen: { skin: 'original', chute: 'match', activity: null, does: {} },
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, fall: null, win: null, atop: false, rig: null, babies: [], chair: null, bed: null,
   };
@@ -179,9 +178,9 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 // nor the hat it wears (its own, its skin's, or the nightcap while it sleeps).
 const rowsOf = (me, own) => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me, own);
 export const heightOf = (me, s = me.s) => Math.max(rowsOf(me) + 2, drawnReach(me).up) * s;   // (steam or a string may rise higher than its body)
-// `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: wearForNow).
+// `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: restoreHead).
 export function hatAbove(me, own = false) {
-  const worn = (own && me.wornForNow ? outfitHere(me) : me.outfit).head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
+  const worn = own && 'restoreHead' in me ? me.restoreHead : me.outfit.head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
   const { cols: [L0, R0], top = 0 } = me.design.body.head || { cols: [0, 0] }, capDown = !own && me.pose.capDown;
   const hat = head ? Math.max(0, hatHeight(head, capDown) - hatRow(head, { L0, R0, top, eyes: me.design.body.eyes?.at }, { capDown })) : 0;
   const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)
@@ -202,9 +201,8 @@ export function fitsWearing(me, ledge, head) {
 // world's ceiling, if the host gives one. (Hanging under something, its body is below that anyway.
 // The floor always counts: there is nothing further down to go to.)
 export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
-  const g = ledge === FLOOR ? null : ledge.geom();
-  if (g?.clearance != null && heightOf(me, s) > g.clearance) return false;
-  return !g || ceiling() === null || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
+  const g = ceiling() === null || ledge === FLOOR ? null : ledge.geom();
+  return !g || (g.told ?? g.y) >= (ledge.kind === 'under' ? ceiling() : highest(me, s));
 }
 // How high its feet can be for all of it to be below that.
 export const highest = (me, s = me.s) => (ceiling() ?? 0) + Math.max(rowsOf(me), drawnReach(me).up) * s;
@@ -226,7 +224,7 @@ export const bodyHere = me => bodyAt(me, me.x, me.y, me.s, me.anchor?.rest);
 // Whether it fits where it is on this surface. When its window is dragged along, it can come to stand under a camera notch or halfway beside it.
 export function fitsHere(me, ledge) {
   const { l, r } = bodyHere(me);
-  return piecesUnder(ledge, l, r).every(piece => fits(me, piece, me.s));
+  return piecesUnder(ledge, l, r).every(piece => fits(me, piece));
 }
 
 // The box around these pixels of it, which ends FARTHEST from the middle of its feet to every side, however far out
@@ -257,11 +255,10 @@ function drawnReach(me) {
   }
   return reach;
 }
-const standingPose = me => ({ ...restPose(), ...me.shapes.normal, view: 'front', face: 1, extra: me.look.extra, outfit: { body: 'none', head: 'none' } });
 function measureReach(me, design, reach) {
   const { look } = me;
   const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
-  const plain = standingPose(me);
+  const plain = { ...restPose(), ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
   for (const sit of [false, true]) for (const now of frames) {
     const pose = { ...plain, sit };
     const { px, swings = [] } = buildCompanion(design, pose, now), b = seenBox(px, look, now), shown = swings.filter(q => q.px.some(canSee(look, now)));
@@ -295,68 +292,16 @@ export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : Math.max
 // body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
 // a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
 // there may be no other.)
-export const onScreen = (me, s, lo, hi) => withinScreen(reachOf(me) * s, lo, hi);
-function withinScreen(half, lo, hi) {
-  const a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
+export function onScreen(me, s, lo, hi) {
+  const half = reachOf(me) * s, a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
   return a <= b ? [a, b] : [(a + b) / 2, (a + b) / 2];
-}
-// A place to stay also has to fit what it wears standing up (a player's antlers, for instance).
-// On a stretch too short for that, keep the old choices: first as far on screen as possible,
-// then anywhere between the margins (also for a fixed seat or a place by the pointer).
-export function restOnScreen(me, s, lo, hi, margin, anywhere = false) {
-  const half = standingReach(me) * s;
-  if (hi - lo + 2 * margin < 2 * half) return anywhere ? [lo, hi] : onScreen(me, s, lo, hi);
-  return withinScreen(half, lo, hi);
-}
-// Keep the last dressed width with the reach of this skin. Measure the complete outfit at rest,
-// even if it is only half on, without advancing the clothes' animation or using the pose of a move.
-function standingReach(me) {
-  const reach = drawnReach(me), { look } = me, { form } = me.pose;
-  const body = me.over?.key ?? me.outfit.body, head = hatOn(me, look.wear), glasses = !!look.wear?.glasses;
-  if (body === 'none' && head === 'none' && !glasses && !form) return reach.side;
-  const last = reach.worn;
-  if (last && last.body === body && last.head === head && last.form === form) return last.side;
-  const pose = { ...standingPose(me), outfit: { body, head }, glasses, form, eyeColors: look.eyes };
-  const { px } = buildCompanion(look.design || me.design, pose, 0), b = seenBox(px, look, 0);
-  const side = Math.max(reach.side, -b.c0, b.c1 + 1);
-  reach.worn = { body, head, form, side };
-  return side;
 }
 // A surface can be a seat at one end rather than a stretch to walk along (`at: 'x1'` or `'x2'`: right
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.
 export function seatX(me, g, s) {
   if (g.at !== 'x1' && g.at !== 'x2') return null;
-  const half = marginOn(me, g, s), lo = g.x1 + half, hi = g.x2 - half;
-  return clamp(g.at === 'x2' ? hi : lo, ...restOnScreen(me, s, lo, hi, half, true));
-}
-
-// A line can reflow under a resting companion. Keep a seat at its end, even when the old
-// offset would now be outside the line. A seat too small to land on is gone.
-export function followRest(me) {
-  const a = me.anchor;
-  if (a.ledge === FLOOR || a.rest === 'hang' || a.rest === 'lean') return true;
-  const g = a.ledge.geom();
-  if (!g) return true;
-  me.s = spotScale(me, a);
-  const x = seatX(me, g, me.s);
-  if (x != null) {
-    if (!landsOn(me, a.ledge)) return false;
-    a.dx = x - g.x1;
-  } else if (!import.meta.companionsEmbed && me.atop && me.win && me.win.id === a.ledge.ownerId) {
-    // Keep a resting rider inside the new end of a narrower window. A piece
-    // shortened by clipping or a notch is still part of the same long edge.
-    const now = windowOf(me.win.id);
-    if (now && now.t === g.y && now.r - now.l < me.win.r - me.win.l && g.to == null) {
-      const half = marginOn(me, g, me.s), lo = g.x1 + half, hi = g.x2 - half;
-      if (hi >= lo && g.x2 >= now.r - half) a.dx = clamp(g.x1 + a.dx, ...restOnScreen(me, me.s, lo, hi, half)) - g.x1;
-    }
-  }
-  if (sits(a.rest) && standOnly(a)) {
-    a.rest = 'stand';
-    if (me.sleeping) me.pose.sit = false;
-    else applyRest(me, a);
-  }
-  return true;
+  const half = marginOn(me, g, s);
+  return g.at === 'x2' ? g.x2 - half : g.x1 + half;
 }
 // Whether its place, and the one it is going to, are taken for the others: it is on screen, or on its way unseen (in
 // a wormhole, behind sky windows). Everything that looks for a place asks this: where one part offers a place that
@@ -581,14 +526,7 @@ export function drawCompanion(me, now) {
     blit(ch.strings, X, Y, s, now, null);
     blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
-  // blit rounds to whole screen coordinates. A window edge can lie between them.
-  const dpr = density(), dy = me.anchor && !turned && Y === me.y ? Math.round(Y * dpr) / dpr - Math.round(Y) : 0;
-  const paint = layers => {
-    if (turned) return drawTurned({ layers, whole: drawing.whole }, at, s, now, look, me);
-    if (dy) { ctx.save(); ctx.translate(0, dy); }
-    paintLayers(ctx, layers, X, Y, s, now, look, me.tint);
-    if (dy) ctx.restore();
-  };
+  const paint = layers => (turned ? drawTurned({ layers, whole: drawing.whole }, at, s, now, look, me) : paintLayers(ctx, layers, X, Y, s, now, look, me.tint));
   // In snow nothing of it shows below the edge it is on (engine/weather/heaps.js), but what hangs down there from it.
   const edge = sunk ? null : hooks.weather?.downTo?.(me, X + b.c0 * s, X + (b.c1 + 1) * s) ?? null;
   if (edge === null) paint(drawing.layers);
