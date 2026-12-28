@@ -46,11 +46,10 @@ const NEAR = 14;                 // so far apart are two of them, from middle to
 //   most    ms from the bow on until it is over          rest    ms from one beat of the beater to the next, which itself takes 680
 //   raids   ms until the first try to get at the other one's bed while that one is up, and between two of them; and at the most how many
 //   parcel  how often it takes the parcel, where it could     both    ... and how often the other one goes for its bed as well at that time
-//   late    ms until whoever's bed that is comes for it
-//   angry   how much quicker whoever has lost its bed is, heals: so many hits it has left then at least, rage: so many cushions fall to one beat of it
+//   angry   how much quicker whoever has lost its bed is
 //   pace    how quick both are                          beds     so many beats at the bed itself in one go while the other one is away, and while that one is up
 //   spares  how often a bed that has had a beat is left alone while its owner is on the way back into it
-export const RULES = { hits: 1.25, left: 0.75, most: 33000, rest: 300, raids: [2000, 4000, 5], late: 950, parcel: 0.7, both: 0.35, angry: 1.3, heals: 2, rage: 2, pace: 1, beds: [2, 2], spares: 0 };
+export const RULES = { hits: 2, left: 0.75, most: 36000, rest: 300, raids: [3500, 8000, 3], parcel: 0.5, both: 0.35, angry: 1.15, pace: 1, beds: [1, 2], spares: 0 };
 const SPEED = 82;                // how fast they run (pixels at screen size a second)
 const FLIES = 220, BURNS = 1200; // ms until a parcel stands there, and that its cord burns
 const ASKS = 500;                // ms between two looks at who else is in the way
@@ -150,7 +149,7 @@ function begin(D, place) {
   // ----- each of the two -----
   //   state     'up', or 'out' from the blow that would have beaten it until it stands again
   const sides = new Map(place.sides.map(({ me, dir, at, s }) => [me, { me, dir, at, s, f: D.f.get(me), foe: null, bed: null, wall: null, state: 'up', since: 0, leaps: false, cracked: false,
-    parcel: true, blown: null, grief: false, light: null, spared: false, raids: 0, raiding: false, rages: false, raidAt: Infinity, sat: false }])), pair = [...sides.values()], [left, right] = pair;
+    parcel: true, blown: null, grief: false, light: null, spared: false, raids: 0, raiding: false, raidAt: Infinity, sat: false }])), pair = [...sides.values()], [left, right] = pair;
   left.foe = right; right.foe = left;
   // (Blankets that tell from afar whose bed is whose.)
   [left.cloth, right.cloth] = clothsFor(left.me, right.me);
@@ -275,13 +274,7 @@ function begin(D, place) {
     const power = S.power ?? 1;
     // (On its way there already: that one goes through thin air.)
     if (q.state === 'out') { f.hp = power + RULES.left; queueMicrotask(() => { f.hurt = null; }); return true; }
-    if (!stands(q)) {
-      // (Both of them in one exchange, and no bed for either: nobody has won.)
-      if (q.foe.state === 'down' && clockNow() - q.foe.since < 120) { D.settled = { draw: true }; f.hp = 0; }
-      Object.assign(q, { state: 'down', since: clockNow() });
-      tell('beaten', q);
-      return false;
-    }
+    if (!stands(q)) { q.state = 'down'; tell('beaten', q); return false; }
     // (The blow takes its hits from it next. What it wears for how many it has left goes on from there.)
     Object.assign(f, { max: f.max - f.hp + 1 + RULES.left, hp: power + RULES.left, dodging: true });
     Object.assign(q, { state: 'out', since: clockNow(), leaps: false, spared: q.cracked && chance(RULES.spares) });
@@ -393,7 +386,7 @@ function begin(D, place) {
     if (o.leaps) return false;                             // (it is out of there already)
     D.hits++;
     lookAt(bedAt(o) + o.dir * 12 * o.s, base.geom()?.y ?? 0);
-    if (b) { const list = o.foe.rages ? cushions(o).sort((a, b) => a.row - b.row).slice(0, RULES.rage) : [b]; for (const _ of list) tell('cushion', o); takes(o, list); return false; }
+    if (b) { tell('cushion', o); takes(o, [b]); return false; }
     if (!stands(o)) return false;
     if (o.cracked) { breaks(o); return true; }
     o.cracked = true;
@@ -625,7 +618,7 @@ function begin(D, place) {
       await vaults(g, () => to, 540);
       dust(me, () => me, 0, 5);
     }
-    if (o.state === 'up' && !both && stands(q) && chance(RULES.both)) { both = true; o.raidAt = 0; } else if (o.state === 'up') { mark(o.me, BANG); o.f.next = Math.min(o.f.next, clockNow() + RULES.late); }
+    if (o.state === 'up' && !both && stands(q) && chance(RULES.both)) { both = true; o.raidAt = 0; } else if (o.state === 'up') { mark(o.me, BANG); o.f.next = Math.min(o.f.next, clockNow() + 350); }
     await siege(g, q, 2);
   }
   // (At each other's bed at the same time: once in a duel at the most.)
@@ -640,11 +633,8 @@ function begin(D, place) {
     Object.assign(me, { rot: 0, jump: 0 });
     handsOf(me, 'side');
     face(me, q.foe.me);
-    // (Angry, and all the quicker for it: now the other one's bed.)
-    const more = Math.max(0, RULES.heals - f.hp);
-    f.hp += more; f.max += more;
+    // (Angry, and all the quicker for it.)
     f.quick *= RULES.angry; f.next = clockNow(); D.calm = clockNow();
-    q.rages = true; q.raidAt = clockNow();
   }
 
   // ----- whose go it is -----

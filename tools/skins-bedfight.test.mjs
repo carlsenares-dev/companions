@@ -100,28 +100,6 @@ test('without a bed the next one is the last, also when it goes while its owner 
   });
 });
 
-test('both beaten in one exchange: each comes back whose bed stands; one of them alone has won, and with neither nobody has', async () => {
-  for (const [beds, end] of [[2, null], [1, 'one'], [0, 'draw']]) await begun(`both ${beds}`, async run => {
-    const { world, D, left, right } = run;
-    await fighting(run);
-    await world.until(() => [left, right].every(q => q.me.anchor && !q.f.heldBy && q.state === 'up'), 9000);
-    if (beds < 2) left.bed.breaks();
-    if (!beds) right.bed.breaks();
-    const saved = [left, right].map(q => blow(D, q.me));
-    assert.deepEqual(saved, [beds > 1, beds > 0]);
-    [left, right].forEach((q, i) => { if (!saved[i]) { q.f.hp = 0; D.decided ??= world.now; } });
-    if (!end) {
-      await world.until(() => said(D).filter(what => what === 'back').length === 2, 9000);
-      assert.ok(!D.result && [left, right].every(q => q.me.alpha === 1 && q.state === 'up'));
-    } else {
-      await world.until(() => D.result, 15000);
-      assert.deepEqual([D.result.winner ?? null, !!D.result.draw], end === 'one' ? [right.me, false] : [null, true]);
-    }
-    await over(world, left.me, right.me);
-    assert.deepEqual([ours(), left.me.alpha, right.me.alpha, !!left.me.anchor, !!right.me.anchor], [[], 1, 1, true, true], end);
-  });
-});
-
 test('the wall opens from the ground up, what lies on it comes down, and only then it is the bed\'s turn: two beats', async () => {
   await begun('wall', async run => {
     const { world, D, left, right } = run;
@@ -130,7 +108,7 @@ test('the wall opens from the ground up, what lies on it comes down, and only th
     left.parcel = right.parcel = false;
     const hits = [], { wall, bed } = right, was = wall.hit, hit = b => { hits.push([b.row, world.now]); return was(b); };
     wall.hit = hit;
-    for (let k = 0; k < 9 && props.has(bed); k++) {
+    for (let k = 0; k < 6 && props.has(bed); k++) {
       await world.until(() => right.state === 'up' && right.me.anchor && !right.f.heldBy, 9000);
       right.f.hp = 2;
       blow(D, right.me);
