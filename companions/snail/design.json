@@ -3,7 +3,7 @@
   "name": "Dewdrop",
   "group": "Critters",
   "kind": "snail",
-  "about": "Dewdrop, a little snail that leaves a sparkly trail. It climbs up the sides of windows, lets itself down on a silvery thread, and rides a leaf on the breeze when it's far. It loves the rain and brings a little cloud for it. It sleeps in its shell, with a tiny sign on the door.",
+  "about": "Dewdrop, a little snail with a round swirled shell, a soft lilac body and big shiny eyes on its eye stalks. It glides along slowly, leaving a sparkly trail that fades, climbs up the sides of windows, its belly to the wall, and lets itself down on a silvery thread. For a long way it rides a leaf on the breeze, or hitches a ride on a friend's head; coming down, it tucks into its shell and drops, and hops in its shell too. It munches lettuce, and loves the rain: a little cloud drizzles on it and it beams. Startled, it hides in its shell, and a pest slips on its slick and goes flying. It sleeps tucked up in its shell with a tiny sign on its door. With Nugget the baby dragon about, the dragon lights a tiny campfire to warm it in the rain.",
   "body": {
     "kind": "art",
     "art": [
@@ -41,7 +41,7 @@
     "faces": "right",
     "eyes": { "style": "none", "at": [[9, 0], [12, 0]], "closed": { "L": "b", "K": "b" } },
     "legs": { "style": "none", "length": 0 },
-    "head": { "cols": [0, 5], "top": 2 },
+    "head": { "cols": [8, 13], "top": 5 },
     "clothesRow": 7,
     "mouths": [[11, 7]],
     "nose": [12, 6],
@@ -93,7 +93,7 @@
           "..rrrrabbd"
         ],
         "eyes": [],
-        "head": { "cols": [0, 5], "top": 2 }
+        "head": { "cols": [1, 6], "top": 2 }
       },
       "peek": {
         "art": [
@@ -110,7 +110,7 @@
           "..rrrrabbd"
         ],
         "eyes": [],
-        "head": { "cols": [0, 5], "top": 2 }
+        "head": { "cols": [1, 6], "top": 2 }
       }
     },
     "side": {
@@ -129,7 +129,7 @@
         ".ddddddddddd.."
       ],
       "eyes": [[11, 0]],
-      "head": { "cols": [0, 5], "top": 2 },
+      "head": { "cols": [8, 12], "top": 5 },
       "back": { "col": 1, "rows": [3, 9] },
       "mouths": [[13, 8]],
       "nose": [13, 7],
@@ -197,7 +197,7 @@
             "..rrrrabbd"
           ],
           "eyes": [],
-          "head": { "cols": [0, 5], "top": 2 }
+          "head": { "cols": [1, 6], "top": 2 }
         },
         "peek": {
           "art": [
@@ -214,7 +214,7 @@
             "..rrrrabbd"
           ],
           "eyes": [],
-          "head": { "cols": [0, 5], "top": 2 }
+          "head": { "cols": [1, 6], "top": 2 }
         }
       }
     },
@@ -251,7 +251,7 @@
           "bbssssbbbbbbb.",
           ".ddddddddddd.."
         ],
-        "head": { "cols": [0, 5], "top": 1 },
+        "head": { "cols": [8, 13], "top": 5 },
         "variants": {
           "munch": {
             "art": [
@@ -300,7 +300,7 @@
               "..ssssabbd"
             ],
             "eyes": [],
-            "head": { "cols": [0, 5], "top": 1 }
+            "head": { "cols": [1, 6], "top": 1 }
           },
           "peek": {
             "art": [
@@ -317,7 +317,7 @@
               "..ssssabbd"
             ],
             "eyes": [],
-            "head": { "cols": [0, 5], "top": 1 }
+            "head": { "cols": [1, 6], "top": 1 }
           }
         },
         "side": {
@@ -399,7 +399,7 @@
                 "..ssssabbd"
               ],
               "eyes": [],
-              "head": { "cols": [0, 5], "top": 1 }
+              "head": { "cols": [1, 6], "top": 1 }
             },
             "peek": {
               "art": [
@@ -416,10 +416,9 @@
                 "..ssssabbd"
               ],
               "eyes": [],
-              "head": { "cols": [0, 5], "top": 1 }
+              "head": { "cols": [1, 6], "top": 1 }
             }
-          },
-          "head": { "cols": [0, 5], "top": 1 }
+          }
         }
       }
     },
@@ -441,7 +440,7 @@
           "bb.cccbbbbbbb.",
           ".ddddddddddd.."
         ],
-        "head": { "cols": [0, 5], "top": 1 },
+        "head": { "cols": [8, 13], "top": 5 },
         "variants": {
           "munch": {
             "art": [
@@ -490,7 +489,7 @@
               "...cccabbd"
             ],
             "eyes": [],
-            "head": { "cols": [0, 5], "top": 1 }
+            "head": { "cols": [1, 6], "top": 1 }
           },
           "peek": {
             "art": [
@@ -507,7 +506,7 @@
               "...cccabbd"
             ],
             "eyes": [],
-            "head": { "cols": [0, 5], "top": 1 }
+            "head": { "cols": [1, 6], "top": 1 }
           }
         },
         "side": {
@@ -589,7 +588,7 @@
                 "...cccabbd"
               ],
               "eyes": [],
-              "head": { "cols": [0, 5], "top": 1 }
+              "head": { "cols": [1, 6], "top": 1 }
             },
             "peek": {
               "art": [
@@ -606,10 +605,9 @@
                 "...cccabbd"
               ],
               "eyes": [],
-              "head": { "cols": [0, 5], "top": 1 }
+              "head": { "cols": [1, 6], "top": 1 }
             }
-          },
-          "head": { "cols": [0, 5], "top": 1 }
+          }
         }
       }
     },
@@ -631,7 +629,7 @@
           "bbrrrrbbbbbbb.",
           ".ddddddddddd.."
         ],
-        "head": { "cols": [0, 5], "top": 2 },
+        "head": { "cols": [8, 13], "top": 5 },
         "variants": {
           "munch": {
             "art": [
@@ -680,7 +678,7 @@
               "..rrrrabbd"
             ],
             "eyes": [],
-            "head": { "cols": [0, 5], "top": 2 }
+            "head": { "cols": [1, 6], "top": 2 }
           },
           "peek": {
             "art": [
@@ -697,7 +695,7 @@
               "..rrrrabbd"
             ],
             "eyes": [],
-            "head": { "cols": [0, 5], "top": 2 }
+            "head": { "cols": [1, 6], "top": 2 }
           }
         },
         "side": {
@@ -779,7 +777,7 @@
                 "..rrrrabbd"
               ],
               "eyes": [],
-              "head": { "cols": [0, 5], "top": 2 }
+              "head": { "cols": [1, 6], "top": 2 }
             },
             "peek": {
               "art": [
@@ -796,7 +794,7 @@
                 "..rrrrabbd"
               ],
               "eyes": [],
-              "head": { "cols": [0, 5], "top": 2 }
+              "head": { "cols": [1, 6], "top": 2 }
             }
           }
         },

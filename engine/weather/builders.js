@@ -66,13 +66,12 @@ export function wayBy(me, { l, t, r, b }, { s = me.s, off = false } = {}) {
 }
 
 // ---------- its head and its mouth ----------
-// The row of its drawing something on its head lies on, in the middle of that: between its ears, but on what stands up there, and never before its eyes (a mantis
-// shrimp's; a snail's are far from the shell that things lie on).
+// The row of its drawing something on its head lies on, in the middle of that: between its ears, but on what stands up there, and never before its eyes (a snail's).
 const seats = new WeakMap();
 function seatOf(body) {
   if (!seats.has(body)) {
     const { art, head, eyes } = body, c = (head.cols[0] + head.cols[1]) / 2, high = art.findIndex(row => /[^.]/.test(row.slice(Math.ceil(c - 1), Math.floor(c + 1) + 1)));
-    seats.set(body, [c, Math.min(head.top, high < 0 ? head.top : high, ...(eyes?.at ?? []).filter(([col]) => col > head.cols[0] - 5 && col < head.cols[1] + 3).map(([, row]) => row))]);
+    seats.set(body, [c, Math.min(head.top, high < 0 ? head.top : high, ...(eyes?.at ?? []).map(([, row]) => row))]);
   }
   return seats.get(body);
 }

@@ -766,7 +766,7 @@ function designTests() {
         assert.notStrictEqual(dressed, design, label);
         assert.deepEqual(design, original, label);
         assert.equal(dressed.moves?.walk, 'profile', label);
-        for (const field of ['items', 'outfits', 'clothes']) {
+        for (const field of ['items', 'outfits', 'clothes', 'does']) {
           assert.ok(Object.hasOwn(dressed, field), `${label}: missing ${field} after adding the plan`);
         }
         const dressedOnce = structuredClone(dressed);

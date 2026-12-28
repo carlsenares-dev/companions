@@ -53,11 +53,6 @@ export function leaveTrail(me) {
     t = { kind: 'pointerTrail', owner: me, ghosts: [], draw(now) {
       const ctx = env.ctx;
       t.ghosts = t.ghosts.filter(q => now - q.t < LIFE);
-      if (!t.ghosts.length) {
-        props.delete(t);
-        if (trails.get(me) === t) trails.delete(me);
-        return;
-      }
       for (const q of t.ghosts) {
         ctx.globalAlpha = 0.4 * (1 - (now - q.t) / LIFE);
         blit(q.px, q.x, q.y, q.s, now, q.look);

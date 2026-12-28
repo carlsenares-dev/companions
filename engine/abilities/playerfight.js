@@ -1,25 +1,86 @@
-// How a player skin deals with pests: it puts them in a box of cushions and sits on it, or takes its
-// sword. Mostly the box, and never the same one twice running. In a duel both come up; the first
-// cushion reaches the other from further off.
+// How a player skin fights. A pest it puts in a box of cushions and sits on it, or it takes its sword: mostly the box, and never
+// the same one twice running.
+//
+// In a duel it has the plain blows everybody has, those two, and up to two weapons, which it draws anew for every duel (kit): a
+// mace, a bow, a fishing rod, or its cushions to stand on and to hide behind. So two duels of the same skin are seldom alike. Each
+// weapon is a file of its own (playerweapons.js) and is only ever used on another companion.
 
-import { weighted } from '../core.js';
+import { env, hash, weighted } from '../core.js';
+import { can } from '../catalog.js';
 import playerbox from './playerbox.js';
 import swing from './swing.js';
+import source from './playerweapons-source.js';
 
-// Each move: how likely it is on a pest, and in a duel (where the box still lands this far apart: reach).
+let weapons = null;
+// (Where they are a file of their own that comes later: until it is here they stay in the box.)
+function bring() {
+  if (weapons) return null;
+  const found = source();
+  if (found.then) return found.then(all => { weapons = all; }, () => {});
+  weapons = found;
+  return null;
+}
+
+// ---------- which may begin from here ----------
+// far: how much air there is between the two, across, on the same surface; drop: how much lower the other one stands (both in pixels at
+// screen size); room: how much there is over its own head.
+const close = most => ({ far, drop }) => !drop && far <= most;
+const SKY = 44, FITS = {
+  // (It needs the sky over it: from the ground, or off a window onto one lower down.)
+  mace: ({ far, drop, room }) => room > SKY && (drop ? drop > 20 && drop < 170 && far < 60 : far <= 40),
+  bow: ({ far, drop }) => (drop ? Math.abs(drop) < 90 && far > 14 && far < 120 : far <= 120),
+  rod: ({ far, drop }) => !drop && far >= 9 && far <= 70,
+  blocks: ({ far, drop, room }) => !drop && far >= 4 && far <= 38 && room > 40,
+};
+
+// Each move: how likely it is on a pest, and in a duel (where the box still lands this far apart: reach). later: one that came to
+// be when many had already chosen among the others (engine/catalog.js). partner: it takes another companion to show it. odds: how often it
+// hits, whoever it is for (else that is the other one's doing: fateOf in engine/fights.js). sky: how much room it needs over its head.
+const weapon = (id, label, duel, more) => ({ id, pest: 0, duel, power: 1, ...more, later: true, partner: true, fits: FITS[id], get blow() { return weapons?.[id]; }, ready: bring,
+  move: { label, attack: (g, mite) => fight.attack(g, mite) } });
 export const MOVES = [
-  { id: 'box', move: playerbox, pest: 2, duel: 1, reach: 44 },
-  { id: 'sword', move: swing, pest: 1, duel: 1.4 },
+  { id: 'box', move: playerbox, pest: 2, duel: 1, reach: 44, fits: close(44) },
+  { id: 'sword', move: swing, pest: 1, duel: 1.4, fits: close(34) },
+  weapon('mace', 'Mace', 1.8, { odds: 0.6, sky: SKY }),
+  weapon('bow', 'Bow', 1.3),
+  weapon('rod', 'Fishing rod', 1.3),
+  // (Shown with a blow coming in first, which it stops.)
+  weapon('blocks', 'Blocks', 2.4, { show: (g, foe, attackOnce) => attackOnce(foe, g, { move: 'punch', fate: 'out', way: 'block', after: 500 }) }),
 ];
+const MOST = 2;                  // weapons in one duel
+const SNIPES = 0.7;              // so often it begins something from further off, or over to another window, when it could
 
-export default {
+// ---------- a duel ----------
+// What it brings along, drawn once from what is switched on: { moves, fits(move, foe, far), may(foe, far), guards(S), guard(k) }. f: its
+// side of the duel (engine/fights.js), where a number drawn for something else decides all of this too, so that nothing else changes.
+// (What needs more sky than there is over it here is the last thing it takes along.)
+const above = y => y / env.S - 16;
+function kit(me, f) {
+  bring();
+  const seed = Math.floor(f.sway * 1e6), on = MOVES.filter(({ id }) => can(me, `attack.playerfight.${id}`)), extras = on.filter(m => m.later);
+  const drawn = extras.map((m, i) => [hash(seed, i, 5) + (above(me.y) > (m.sky ?? 0) ? 0 : 1), m]).sort(([a], [b]) => a - b).slice(0, MOST).map(([, m]) => m);
+  const moves = on.filter(m => !m.later || drawn.includes(m)), drop = foe => (Math.abs(foe.y - me.y) <= 4 * env.S ? 0 : (foe.y - me.y) / env.S);
+  const fits = (m, foe, far) => (!m.later || !!m.blow) && m.fits({ far, drop: drop(foe), room: above(Math.min(me.y, foe.y)) });
+  return { moves, fits,
+    // Whether it may begin one of them from here, further off than anything else begins. (Not every time.)
+    may: (foe, far) => hash(seed, f.moves.length, 11) < SNIPES && moves.some(m => m.later && m.id !== f.lastMove && fits(m, foe, far)),
+    // Whether it can hold its cushions up against that one: not against several one after the other, nor what comes along the ground
+    // and on; and over its head only where that comes down on them (tops).
+    guards: S => !!weapons && drawn.some(m => m.id === 'blocks') && !S.more && !S.low && !S.ways?.vault && (!S.hits?.flat || !!S.hits.tops),
+    guard: k => weapons.guard(k) };
+}
+
+const fight = {
   label: 'Box and sword',
   range: 'near',
   moves: MOVES,
-  showcase: MOVES.map(m => [m.move.label, m.move.attack]),
+  kit,
+  showcase: MOVES.filter(m => m.pest).map(m => [m.move.label, m.move.attack]),
   async attack(g, mite) {
     const me = g.me, m = weighted(MOVES, ({ id, pest }) => (id === me.lastMove ? 0 : pest));
     me.lastMove = m.id;
     await m.move.attack(g, mite);
   },
 };
+export default fight;
+for (const one of ((globalThis.process?.argv ?? []).find(a => a.startsWith('tune=')) ?? 'tune=').slice(5).split(',').filter(Boolean)) { const [id, key, v] = one.split(':'); MOVES.find(m => m.id === id)[key] = Number(v); console.log('tuned', id, key, v); }

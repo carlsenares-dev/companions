@@ -19,7 +19,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { free, beside, sameSurface } from './company.js';
-import { coat, spread } from './paintover.js';
+import { coat } from './paintover.js';
 import { confetti } from './confetti.js';
 import { topAt } from './ontop.js';
 
@@ -130,7 +130,7 @@ export async function knighted([g, gF]) {
     crown.high = 0;
     pulse(F, 'squash');
     const role = roleFor(F);
-    if (role) spread(700, gF, F, coat(F, role, 16000)).catch(() => {});
+    if (role) { const c = coat(F, role, 16000); animate(700, gF, t => { c.progress = t; }).catch(() => {}); }
     confetti(F.x, top(F) - 4 * s, s, 22, PARTY);
     f.eyes = 'wide';
     await wait(420, g);
@@ -183,7 +183,7 @@ async function alone(g) {
     crown = crownProp(me);
     await animate(480, g, t => { crown.alpha = Math.min(1, t * 3); crown.high = 14 * (1 - t * t); });
     crown.high = 0;
-    if (role) spread(700, g, me, coat(me, role, 14000)).catch(() => {});
+    if (role) { const c = coat(me, role, 14000); animate(700, g, t => { c.progress = t; }).catch(() => {}); }
     confetti(me.x, top(me) - 3 * s, s, 14, PARTY);
     p.eyes = 'closed';
     await wait(950, g);
