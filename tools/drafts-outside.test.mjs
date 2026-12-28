@@ -27,7 +27,7 @@ const picture = (source, name = 'Pebble') => {
 const draftText = (source, name = 'Pebble', was = null) => writeDraft({ source, name, was });
 const madeText = (key, source, name = 'Pebble') => {
   const { design } = picture(source, name);
-  return writeMade({ source, design: { ...design, id: key } });
+  return writeMade({ source, design: { ...design, id: key }, built: true });
 };
 const sorted = rows => [...rows].sort((a, b) => a.id.localeCompare(b.id));
 const live = entry => entry?.text != null;
