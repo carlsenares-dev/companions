@@ -339,7 +339,7 @@ test('the page, the tray and refusals in any order: in the end the page says wha
 
 // ---------- looking for a newer version ----------
 const look = page => page.evaluate(`press(['about', 'version'])`);
-// Which of these answers of the app are taken for one of the three, or for nothing at all, and what stands there then.
+// Which unrecognized answers of the app are shown as an unknown answer.
 async function wrongly(page, answers) {
   const wrong = {};
   for (const answer of answers) {
@@ -360,16 +360,24 @@ test('Settings answers regularly with the current page number even while idle', 
   await until(() => answers().some(answer => answer.page === 2), 'the new page answers');
 });
 
-test('the three answers about a newer version come through, and nothing but the question goes to the app', { timeout: 60000 }, async t => {
+test('the answers about a newer version come through, and nothing but the question goes to the app', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS');
   await sleep(100);
   const { length } = page.app.asked;
-  for (const [answer, says] of [['newest', TEXTS['settings.newest']], ['newer', TEXTS['settings.newer']], ['unknown', TEXTS['settings.unknown']], ['newest', TEXTS['settings.newest']]]) {
+  const answers = [
+    ['newest', TEXTS['settings.newest']],
+    ['newer', TEXTS['settings.newer']],
+    ['system', 'There is a newer version, but it needs a newer system'],
+    ['computer', 'There is a newer version, but not for this computer'],
+    ['unknown', TEXTS['settings.unknown']],
+    ['newest', TEXTS['settings.newest']],
+  ];
+  for (const [answer, says] of answers) {
     page.app.newer = answer;
     assert.equal(await look(page), says);
   }
   const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command) && command !== 'page_alive');
-  assert.deepEqual(asked.map(({ from, command, args }) => [from, command, args]), Array(4).fill(['settings', 'check_for_updates', {}]));
+  assert.deepEqual(asked.map(({ from, command, args }) => [from, command, args]), Array(answers.length).fill(['settings', 'check_for_updates', {}]));
 });
 
 test("anything else, or an error, is \"couldn't check\"", { timeout: 60000 }, async t => {
@@ -381,7 +389,7 @@ test("anything else, or an error, is \"couldn't check\"", { timeout: 60000 }, as
   assert.equal(await look(page), TEXTS['settings.newer'], 'and the next time it hears the answer');
 });
 
-test('an answer that is no word of the three is none, whatever it is called or packed in', { timeout: 60000 }, async t => {
+test('an unrecognized word or a wrapped answer is unknown', { timeout: 60000 }, async t => {
   assert.deepEqual(await wrongly(await open(t, 'macOS'), ['constructor', 'toString', '__proto__', ['newer']]), {});
 });
 

@@ -1,4 +1,4 @@
-// page-add: 46 checks, on the preview
+// page-add: 49 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Add companions. Who counts as new or used, the order of the kinds and
 // what the search finds are menu-add.test.mjs in Node; what stands around the page is page-frame.js. Here is what needs a browser: clicks,
 // keys, the focus, what scrolls, and that only the pictures somebody sees are made. Returns a JSON list of { what, saw, ok }.
@@ -16,14 +16,18 @@ async function open(size) {
     // (A canvas nobody drew in is 300 wide.) Those whose place is in what the page shows of itself.
     drawn: () => me.all('.tile canvas').filter(node => node.width !== 300), inView: () => { const [, top, , high] = box(me.body()); return me.all('.tile canvas').filter(node => { const [, y, , h] = box(node); return y + h > top && y < top + high; }); },
     // A letter as a keyboard gives it: the key goes to what has the focus, and the letter into the field that has it after that.
+    // Gives the longest time in ms from one letter to what comes after it: a busy machine can stand still in between.
     async type(text) {
+      let longest = 0;
       for (const letter of text) {
-        const event = me.key(letter), at = me.d.activeElement;
+        const from = performance.now(), event = me.key(letter), at = me.d.activeElement;
         if (event.defaultPrevented || at?.localName !== 'input') continue;
         at.setRangeText(letter, at.selectionStart, at.selectionEnd, 'end');
         at.dispatchEvent(new me.w.InputEvent('input', { bubbles: true, data: letter }));
         await me.frames();
+        longest = Math.max(longest, performance.now() - from);
       }
+      return longest;
     },
   });
 }
@@ -45,9 +49,19 @@ await part('the page', async () => {
   check('everybody is there', me.tiles().length, me.tiles().length === all && new Set(me.tiles()).size === all);
   check('what is seen of it is there soon', `${took} ms until ${me.inView().length} pictures were drawn`, took < 4000);
   check('and only the pictures near it are drawn', `${me.drawn().length} of ${all}`, me.drawn().length >= me.inView().length && me.drawn().length < all / 2);
+  const masked = () => me.w.getComputedStyle(me.body()).maskImage !== 'none', atStart = masked();
   me.body().scrollTop = me.body().scrollHeight;
   await until(() => me.inView().every(node => node.width !== 300), 'the pictures at the end');
   check('the others come when somebody scrolls there', me.inView().length, me.inView().length > 5 && me.body().scrollTop > 1000);
+  const body = me.body(), tree = me.one('.tree');
+  let scans = 0;
+  for (const node of [tree, body]) node.querySelectorAll = selector => { scans++; return me.w.Element.prototype.querySelectorAll.call(node, selector); };
+  body.removeAttribute('data-above');
+  body.dispatchEvent(new me.w.Event('scroll'));
+  for (const node of [tree, body]) delete node.querySelectorAll;
+  check('scrolling updates the edges without searching the page', scans, !scans && body.hasAttribute('data-above') && !body.hasAttribute('data-below'));
+  const changes = Number(atStart !== masked());
+  check('scrolling to the end keeps the grid masked', changes, atStart && !changes);
   me.body().scrollTop = 0;
   check('each picture is of one scale: a small one is lower than a large one', me.inView().slice(0, 3).map(node => node.height), new Set(me.drawn().map(node => node.height)).size === 1);
   const [, , wide, high] = box(me.one('.tile'));
@@ -103,15 +117,18 @@ await part('to its page and back', async () => {
 await part('the search', async () => {
   const said = me.one('.said[role="status"]'), heard = [], changes = new MutationObserver(records => heard.push(...records.map(() => said.textContent)));
   changes.observe(said, { childList: true });
-  await me.type('bit');
+  // (Whoever stops for 600 ms has stopped typing, and hears the count for what is there by then: so does this one, where the machine stood still.)
+  const stood = ms => ms > 500;
+  const first = stood(await me.type('bit'));
   const n = me.tiles().length;
   await pause(700);
   me.panel.refresh(); await pause(40); me.panel.refresh(); await pause(700);
-  check('when typing stops the count is heard once, even through redraws', heard, n > 1 && heard.join() === `${n} companions found`);
-  await me.type('qqqq'); await pause(700);
+  check('when typing stops the count is heard once, even through redraws', [...heard], n > 1 && heard.at(-1) === `${n} companions found` && (first || heard.length === 1));
+  heard.length = 0;
+  const second = stood(await me.type('qqqq')); await pause(700);
   me.key('Escape'); await pause(700);
   changes.disconnect();
-  check('no matches and clearing the search are each heard once', heard, heard.length === 3 && heard[1] === STRINGS['add.none'] && heard[2] === `${me.tiles().length} companions found`);
+  check('no matches and clearing the search are each heard once', heard, heard.at(-1) === `${me.tiles().length} companions found` && heard.length > 1 && heard.slice(0, -1).every(one => one === STRINGS['add.none']) && (second || heard.length === 2));
   me.body().scrollTop = 0;
   me.on('kind:all').focus();
   await me.type('crab');
@@ -177,6 +194,16 @@ await part('a picture under the pointer', async () => {
   await until(() => canvas.toDataURL() !== still, 'it hops');
   point('pointerleave'); await me.frames();
   check('one that rests on a picture lets it hop, and when it goes the picture is as it was', String(canvas.toDataURL() === still), canvas.toDataURL() === still);
+  point('pointerenter');
+  await until(() => canvas.toDataURL() !== still, 'it hops again');
+  me.panel.hide();
+  let paints = 0;
+  const watch = new me.w.MutationObserver(changes => { paints += changes.length; });
+  watch.observe(canvas, { attributeFilter: ['width'] });
+  await me.frames(); await me.frames();
+  watch.disconnect();
+  me.panel.show();
+  check('closing with the pointer still there stops drawing and leaves the still picture', paints, !paints && canvas.toDataURL() === still);
   me.w.matchMedia = media;
 });
 

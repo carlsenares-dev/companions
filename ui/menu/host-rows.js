@@ -49,8 +49,11 @@ async function press(does, { key, go, meanwhile = null }) {
   tell({ isBusy: false, says: typeof says === 'string' ? says : null });
 }
 
-// look() resolves to 'newest' (there is no newer version), 'newer' (there is one), or anything else: it couldn't find out.
-const FOUND = { newest: 'settings.newest', newer: 'settings.newer' };
+// look() resolves to one of these words, or anything else when it couldn't find out.
+const FOUND = {
+  newest: 'settings.newest', newer: 'settings.newer',
+  system: 'settings.newerSystem', computer: 'settings.newerComputer',
+};
 export const versionRow = ({ version, look }) => ({ key: 'version', label: t('settings.version', { version }), text: t('settings.look'), meanwhile: t('settings.looking'),
   async go() {
     let found = null;

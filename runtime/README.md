@@ -379,9 +379,10 @@ Clawd, whose body is a block, gets them on the drawing there is of him (`engine/
 `side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
-`setOwn` throws there, and `setSkins` answers `false`, so a companion somebody made on Try it is replaced when its skins change and
-begins anew. A choice of a skin or an animation that isn't here is kept there too.
+`runtime/follow-own.js` does all this. The website's script goes without it, because no website keeps such files: `setOwn` throws
+there, and `setSkins` answers `false`, so a companion somebody made is replaced when its skins change and begins anew. A choice of
+a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody has. Until then `setSkins`
+answers `false` there as well.)
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`

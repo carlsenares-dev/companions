@@ -380,7 +380,16 @@ const registry = [
   `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
-  `const SRC = runningScript(document)?.src || scriptsOf(document).map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
+  `const SRC = runningScript(document)?.src ?? (() => {
+    let found;
+    for (const { src } of scriptsOf(document)) {
+      try { if (!/^companions.*\\.js$/.test(new URL(src).pathname.split('/').pop())) continue; }
+      catch { continue; }
+      if (found && found !== src) return;
+      found = src;
+    }
+    return found;
+  })();`,
   // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
   // `reach`, lines for the table of reaches.)
   `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,

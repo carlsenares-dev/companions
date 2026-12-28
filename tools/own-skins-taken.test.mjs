@@ -363,16 +363,18 @@ for (const isListed of [false, true]) both(`after another start what is colored 
 
 // ---------- a draft that is something else by now ----------
 // Another program has written a drawing under the id of the skin's draft. When it's heard of: before Delete, or as the host is
-// asked to write in the draft that it goes along, or to take it away, which it refuses then. (What isn't kept yet is kept first, and with that place taken it's a skin of its own.)
+// asked to write in the draft that it goes along (which can fail in itself, too), or to take it away, which it refuses then. (What isn't kept yet is kept first, and with that place taken it's a skin of its own.)
 const drawing = writeDraft({ name: null, was: null, source: JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')).source });
-for (const [isHeard, foundAt] of [[true], [false, 'drafts.save'], [false, 'drafts.remove']]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now ${isHeard ? 'are a skin of their own once their skin is deleted, and it comes back' : `go with their skin and come back, when that is found only then (${foundAt})`}, by ${way}`, async (w, window) => {
+for (const [isHeard, foundAt, code = 'changed'] of [[true], [false, 'drafts.save'], [false, 'drafts.save', 'write-failed'], [false, 'drafts.remove']]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now ${isHeard ? 'are a skin of their own once their skin is deleted, and it comes back' : `go with their skin and come back, when that is found only then (${foundAt}: ${code})`}, by ${way}`, async (w, window) => {
   await color(w, window, 5);
   const [draft] = w.drafts().keys(), late = isHeard ? window.skins.keep(BIT, A, colored(7, A), 'Sunset') : null, { hook } = window;
   const write = () => writeOver(window.host.drafts, draft, drawing);
   if (isHeard) await write(); else window.hook = async (go, what) => {
     if (what !== foundAt) return go();
     window.hook = hook;
-    throw refusal('changed', await write());
+    const now = await write();
+    await settle();
+    throw code === 'changed' ? refusal(code, now) : refusal(code);
   };
   const gone = await remove(window), own = await late;
   assert.deepEqual([gone.id, own?.became, own?.from], isHeard ? [A, 'as-new', A] : [A, undefined, undefined]);
@@ -383,6 +385,31 @@ for (const [isHeard, foundAt] of [[true], [false, 'drafts.save'], [false, 'draft
   assert.equal(w.drafts().get(draft), drawing, 'nothing is written over it');
   assert.deepEqual(window.skins.list(BIT).drafts.map(one => [one.id, which(one.skin)]), isHeard ? [[own.id, 7]] : [[beside.id, 5]]);
 });
+
+// The same with the draft of another skin, B: that skin and its draft aren't what is being deleted. Pressed again, only A goes.
+const B = 'my-000000000002', draftOfB = writeDraft({ name: null, was: null, source: skinWork({ for: BIT, skin: colored(4, B, 'Dusk') }) });
+for (const [when, isOpen, isHeard, isTwo] of [['found only as it goes', false], ['found only as it goes, and the changes are open', true], ['heard of before, and the changes are open', true, true], ['found once another draft of it has gone', true, false, true]]) {
+  both(`a skin isn't deleted, nor is another one in its place, when its draft is the other one's by now: ${when}`, async (w, window) => {
+    await window.made.takeIn(writeSkin({ for: BIT, skin: colored(3, B, 'Dusk') }));
+    await (isTwo ? twoDrafts(w, window) : color(w, window, 5));
+    const [draft] = [...w.drafts()].find(([, text]) => inDraft(text) === 5);
+    if (!isOpen) window = await w.restart();
+    const { hook } = window;
+    if (isHeard) { await writeOver(window.host.drafts, draft, draftOfB); await settle(); } else window.hook = async (go, what, [id]) => {
+      if (what !== 'drafts.save' || id !== draft) return go();
+      window.hook = hook;
+      await writeOver(window.host.drafts, draft, draftOfB);
+      await settle();
+      throw refusal('write-failed');
+    };
+    const all = () => [w.made().has(A), w.made().has(B), w.drafts().get(draft) === draftOfB];
+    assert.equal((await remove(window)).refused?.code, 'changed');
+    assert.deepEqual(all(), [true, true, true]);
+    if (isTwo) assert.ok(colors(w).includes(6), 'what went before is back');
+    assert.equal((await remove(window)).id, A);
+    assert.deepEqual(all(), [false, true, true]);
+  });
+}
 
 // ---------- "Use it", and the draft it leaves behind ----------
 for (const isOpen of [false, true]) both(`a draft that could not be taken away when it was used as a new skin ${isOpen ? 'stays once it is open again' : 'goes with a later step in that one'}`, async (w, window) => {

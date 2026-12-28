@@ -41,8 +41,10 @@ credits, and the license texts some of them come with. Copy the script, the whol
 `LICENSES.txt` (those licenses ask for their text to go along with every copy), or build them
 yourself (see [Building](#building)). The script loads its files from the folder next to wherever it was loaded
 from, so keep them together. (With a relative address in the tag, a `<base>` has to stand before it: the browser works out where
-the script came from by the `<base>` there is when it runs.) Serving them from your own site is best: it keeps working when GitHub
-doesn't, and a strict Content-Security-Policy needs nothing more.
+the script came from by the `<base>` there is when it runs.) If you let visitors write HTML, put an absolute address in the tag
+or restrict `<base>` with `base-uri` in your policy, because a `<base>` added later can send the script to fetch its other files from there.
+Serving them from your own site is best: it keeps working when GitHub doesn't, and a strict
+Content-Security-Policy needs nothing more.
 
 For self-hosted upgrades, upload each complete build to a fresh version folder. Switch
 the script tag only after the upload finishes. Keep older folders available for open
@@ -491,8 +493,6 @@ Content-Security-Policy: script-src 'self' 'nonce-r4nd0m'; style-src 'self' 'non
 
 The nonce must be new on every page load, like any nonce.
 
-The settings can't open on a page that enforces Trusted Types (`require-trusted-types-for 'script'`).
-
 ## Privacy
 
 No cookies, no tracking, and no choice or drawing of a visitor leaves their browser. All the script asks for are its own files,
@@ -673,6 +673,11 @@ Known limits:
 - A gap between controls along the bottom edge counts as up to 16 pixels narrower on each side, so a large
   companion may wait out of sight although it would just fit.
 - One text of tens of thousands of lines that keeps changing costs up to 50 ms a frame.
+- If an older tab puts a companion at a point that goes away before its first picture, the failed placement can erase that companion from the list saved in another tab.
+- If you call `destroy()` while plain `setOnScreen(id, true)` is loading a companion, the call can stay open until the file comes or fails.
+- If the page moves the overlay with `translate`, snow can take clicks from a control because it looks for the control in the wrong place.
+- Playing a Show me in Still can make snow fall again while the move plays.
+- If you take a custom mount off the page, `snow()` can answer `true` before anyone can see a snowy picture.
 
 ## As a module
 

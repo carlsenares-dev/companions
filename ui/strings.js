@@ -83,7 +83,7 @@ export const STRINGS = {
   'made.sinceOn': 'It’s on your screen. You’ve changed it since.',
   'made.sinceOff': 'It’s saved, but not on your screen. You’ve changed it since.',
   'made.opening': 'Opening…',
-  'made.worksWith': 'Works with Minecraft skin files (64 x 64 PNG). Not an official Minecraft product.',
+  'made.worksWith': 'Works with Minecraft skin files (PNG). Not an official Minecraft product.',
   'made.stays': 'The file stays on this computer.',
   'made.where': 'Where is my skin file?',
   'made.whereSaved': 'It’s the small PNG picture you gave the game so that your character looks the way it does, with all its sides laid out flat.',

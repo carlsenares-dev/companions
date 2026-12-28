@@ -1153,3 +1153,15 @@ test('a hint that can not be saved: not due again here, and the next throw tries
   hintDone();
   assert.equal(live.saved.get('weather.hinted'), 'true');
 });
+
+test('what a page has given every object is none of the weather\'s settings: nothing of it is asked for or saved', async () => {
+  const { createWeatherSlot } = await import('../runtime/weather.js'), asked = [], kept = [];
+  Object.prototype.each = function () {};
+  try {
+    const slot = createWeatherSlot({ load: () => new Promise(() => {}), store: { get: key => { asked.push(key); return null; }, set: key => kept.push(key) }, idle: () => false, resting: () => false, saving: () => false, things: () => ({}), hittable: () => false, strike: () => {} });
+    slot.set({ kind: 'snow', bottom: true });
+    slot.destroy();
+  } finally { delete Object.prototype.each; }
+  assert.ok(asked.includes('weather') && kept.includes('weather') && kept.includes('weather.bottom'));
+  for (const key of [...asked, ...kept]) assert.match(String(key), /^weather(\.\w+)?$/);
+});

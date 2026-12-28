@@ -590,6 +590,19 @@ test('another size of the picture: they are drawn for it and stand in their plac
   assert.deepEqual(feet(me('bit')), [293, 184]);
 });
 
+test('resizing a covered picture starts no runs until it comes back', async t => {
+  const { put, shows, show, step, me, space } = await open(t);
+  put(design('bit'));
+  await shows('close', ['bit']); await step(5);
+  const { gen } = me('bit');
+  Object.assign(space, { width: 0, height: 0 }); show.refit();
+  show.rest(true);
+  Object.assign(space, { width: 586, height: 202 }); show.refit();
+  assert.equal(me('bit').gen, gen);
+  show.rest(false);
+  assert.deepEqual(feet(me('bit')), [293, 184]);
+});
+
 test('a friend that comes along takes part: whoever climbs onto it stands on it for a while', async t => {
   const { put, shows, me, step, play } = await open(t);
   put(design('snail'));

@@ -229,7 +229,7 @@ fn check_log(events: &[Event], context: &str) {
                 asking = false;
                 match reply {
                     Feed::Offers(offer, _) => latest = Some((*at, offer)),
-                    Feed::Nothing => latest = None,
+                    Feed::Nothing | Feed::Incompatible(_) => latest = None,
                     Feed::Unknown => {}
                 }
             }
@@ -434,6 +434,8 @@ fn quit_only_installs_the_waiting_offer_after_a_bounded_check() {
         (offered(&release(3, 0)), Duration::ZERO, false, false),
         (offered(&release(2, 1)), Duration::ZERO, false, false),
         (Feed::Nothing, Duration::ZERO, false, false),
+        (Feed::Incompatible(Incompatible::System), Duration::ZERO, false, false),
+        (Feed::Incompatible(Incompatible::Computer), Duration::ZERO, false, false),
         (Feed::Unknown, Duration::ZERO, false, false),
         (offered(&a), ASK_AT_QUIT * 2, false, false),
         (offered(&a), Duration::ZERO, true, false),
@@ -564,7 +566,10 @@ fn two_thousand_update_histories() {
                 .iter()
                 .any(|event| matches!(event, Event::Answered(_, Feed::Unknown)))
                 && !step_events.iter().any(|event| {
-                    matches!(event, Event::Answered(_, Feed::Nothing | Feed::Offers(..)))
+                    matches!(
+                        event,
+                        Event::Answered(_, Feed::Nothing | Feed::Incompatible(_) | Feed::Offers(..))
+                    )
                 })
             {
                 no_install(step_events);
@@ -636,8 +641,34 @@ fn a_copy_that_cannot_be_replaced_neither_downloads_nor_installs() {
 }
 
 #[test]
+fn a_background_look_drops_the_old_download_when_the_newer_release_is_incompatible() {
+    for reason in [Incompatible::System, Incompatible::Computer] {
+        let world = World::new(offered(&release(2, 0)));
+        let updates = Updates::new(world.clone());
+        assert_eq!(updates.look(), Look::Ready);
+        let before = world.events().len();
+        world.state().feed = Feed::Incompatible(reason);
+        assert_eq!(updates.look(), Look::Newest);
+        assert_eq!(updates.waiting(), None);
+        let events = world.events();
+        assert!(matches!(
+            &events[before..],
+            [Event::Asking(_), Event::Answered(_, Feed::Incompatible(_)), Event::Shown(Shown::Nothing)]
+        ), "{events:?}");
+        check_log(&events, "incompatible release");
+        check_tray(&updates, &events, "incompatible release");
+    }
+}
+
+#[test]
 fn a_settings_check_can_cancel_even_a_fresh_download() {
-    for reply in [Feed::Nothing, offered(&release(3, 0)), offered(&release(2, 1))] {
+    for reply in [
+        Feed::Nothing,
+        Feed::Incompatible(Incompatible::System),
+        Feed::Incompatible(Incompatible::Computer),
+        offered(&release(3, 0)),
+        offered(&release(2, 1)),
+    ] {
         for when in [When::Quit, When::Quiet, When::Tray] {
             let world = World::new(offered(&release(2, 0)));
             let updates = Updates::new(world.clone());

@@ -14,7 +14,7 @@ Windows SmartScreen may warn about the installer while it isn't code-signed yet:
 
 To uninstall: Settings > Apps > Installed apps, the ⋯ next to Companions, **Uninstall**. Your settings are kept unless you tick "Delete the application data".
 
-**On a website:** put `companions.min.js` and the folder `companions/` next to it on your site, and add one line:
+**On a website:** put `companions.min.js` on your site, with the folder `companions/` and `LICENSES.txt` next to it, and add one line:
 
 ```html
 <script defer src="/companions/companions.min.js" data-companions="bit,chrome"></script>
@@ -22,7 +22,9 @@ To uninstall: Settings > Apps > Installed apps, the ⋯ next to Companions, **Un
 
 [`web/README.md`](web/README.md) says where to get the files, and has the options, the API for a menu of your own, what a Content-Security-Policy needs, and what is kept in the visitor's browser.
 
-**On macOS:** later.
+**On a Mac with macOS 13 or later, Apple silicon or Intel:** download `Companions_<version>_universal.dmg` from the [latest release](https://github.com/carlsenares-dev/companions/releases/latest), open it, drag Companions to Applications and open it from there. The icon in the menu bar opens the settings. The release's text says what to do if macOS doesn't open it at once.
+
+To uninstall: quit Companions and move it from Applications to the Trash. Your settings are kept.
 
 ## Try it
 
@@ -67,7 +69,7 @@ It needs Node 22 or newer and Chrome, Edge or Chromium. `GALLERY_PROGRESS=1` lis
 | `i18n/` | The texts in each language but English, one table per language by key (`de.json`, `fr.json`, ...); English is in the code (`ui/strings.js`), the designs and the abilities. `source/` is made by `tools/strings.mjs`: all the English in one file for the translators (`en.json`), and the English each translation was made from. |
 | `web/` | The website embed: one script tag (`embed.js`), the page world that finds places to stand on any web page (`page-world.js`, `page-scan.js`), the release build (`build.mjs`), its checks in headless Chrome and the demo page (`demo/`). [Docs](web/README.md). |
 | `preview/` | The fake desktop host (`index.html`, `main.js`), DOM world provider (`world.js`), fake writing/chat (`writing.js`), and gallery (`gallery.html`, `gallery/`). |
-| `desktop/` | The Windows app (Tauri v2): an overlay per monitor, the tray, the settings window, the installer and updates. [Building and releasing it](desktop/README.md). |
+| `desktop/` | The app for Windows and macOS (Tauri v2): an overlay per monitor, the tray, the settings window, the installer and updates. [Building and releasing it](desktop/README.md). |
 | `companions/` | `index.json` lists the companions. One folder per companion, each with a `design.json`: its look (a resizable block, or a pixel-art drawing), where its eyes, arms and legs go, and what it can do. Beside it `stills.png` and `stills.json`, a small picture of each of its moves for the menu, made by `tools/stills.mjs`. |
 | `gallery/` | The pictures, made by `tools/gallery.mjs`. Don't edit them by hand. |
 | `tools/` | `serve.py`, a local web server without caching, and `gallery.mjs`, which makes the pictures (`gallery-changes.mjs` lists those a change alters, `rig-changes.mjs` within seconds and without a browser which companions the engine draws differently); `stills.mjs` makes the small pictures of the moves for the menu (`--only <id>` a companion's after a change, `--check` says which are missing or out of date); `livecheck.mjs` checks the live preview and runtime contract in headless Chrome; `strings.mjs` collects every English text for the translators and checks each language; `licenses.mjs` puts together the `LICENSES.txt` every build carries. `soak/` plays random sky-window trips (`sky.mjs`) and cuts moves short at random moments (`interrupt.mjs`) for as long as `--for` says; `scroll.mjs` scrolls and changes the website's test pages under companions on their way, in headless Chrome; `crowd.mjs` measures there what companions cost for each frame, from one to all of them at once. |

@@ -270,16 +270,25 @@ test('a list the host can’t give leaves the others and the page', t => {
 
 // ---------- a button and its answer ----------
 const answerOf = tree => textOf(every(tree, props => props.role === 'status' && props.key === 'answer')[0]);
-test('Check for updates: that it is looking, then one of three answers, or that it couldn’t look when the host fails', async t => {
+test('Check for updates: that it is looking, then what the host found', async t => {
   t.mock.method(console, 'error', () => {});
-  for (const [answer, says] of [['newest', 'settings.newest'], ['newer', 'settings.newer'], ['unknown', 'settings.unknown'], [undefined, 'settings.unknown'], ['fails', 'settings.unknown']]) {
+  const answers = [
+    ['newest', STRINGS['settings.newest']],
+    ['newer', STRINGS['settings.newer']],
+    ['system', 'There is a newer version, but it needs a newer system'],
+    ['computer', 'There is a newer version, but not for this computer'],
+    ['unknown', STRINGS['settings.unknown']],
+    [undefined, STRINGS['settings.unknown']],
+    ['fails', STRINGS['settings.unknown']],
+  ];
+  for (const [answer, says] of answers) {
     const one = later(), { row, on, press } = begin({ rows: { about: () => [versionRow({ version: '1.2', look: () => one.promise })] } });
     assert.deepEqual([textOf(row('version')), answerOf(row('version'))], ['Version 1.2 Check for updates', '']);
     press('version');
     assert.deepEqual([answerOf(row('version')), on('version')['aria-busy']], [STRINGS['settings.looking'], 'true']);
     if (answer === 'fails') one.fail(new Error('offline')); else one.done(answer);
     await settled();
-    assert.deepEqual([answerOf(row('version')), on('version')['aria-busy']], [STRINGS[says], null], String(answer));
+    assert.deepEqual([answerOf(row('version')), on('version')['aria-busy']], [says, null], String(answer));
   }
 });
 
