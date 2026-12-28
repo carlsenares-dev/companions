@@ -991,12 +991,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // waits for a host who is asleep or at home, and is over once there was one, or once the host found no place for it
     // (on a small screen, or a floor over content, there never is one). Cut short before the music (the host was picked up)
     // it has one more try, whatever comes of that. With nobody on screen who throws parties their turns pass (one who rides
-    // along out of sight is nobody, and so is one the page has no place for), so a game comes only every other time; with
+    // along out of sight is nobody, and so is one that has no place on the page or the screen), so a game comes only every other time; with
     // nobody to catch, all turns are the parties'.
     // While a host still has to bring the code for both (together.js) whatever is due stays due, and begins with those who
     // are free once it's here. For one alone it isn't brought, and the time doesn't count.
     const hosts = ok => cast.filter(me => ok(me) && can(me, 'party.host'));
-    const staysAway = me => me.riding || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
+    const staysAway = me => me.riding || isAway(me) || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
     const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
     const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
     function director(now) {

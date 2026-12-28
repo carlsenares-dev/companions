@@ -980,7 +980,7 @@ and for whoever comes to rest somewhere without having looked (dropped, fallen, 
   (`over`) and what is on the desktop: `icons`, and the occluders at `z: 0` (widgets). An occluder with `cuts: false` isn't. The floor
   counts as in front of what its `z` says, or of nothing.
 - **Free** in a window is only the `room` above a surface in it, from its `x1` to its `x2`, for whoever is on that surface (and three of its
-  pixels below, where its legs hang, unless it says `sit: false`); a pill is free as a whole. A surface without `room`
+  pixels below, where its legs hang, unless it says `sit: false`), but not where something of `over` lies on it; a pill is free as a whole. A surface without `room`
   has none, and neither has one with `byHand: true`, which a host also says of a place that it isn't sure of any more. The icon or widget
   it is on is no obstacle to a companion: an icon with the `id` of that surface, an occluder at `z: 0` with its `ownerId`.
 - **One that covers something** goes to the nearest free place, on the same surface or another one, once that has been so for half a

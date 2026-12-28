@@ -3,29 +3,36 @@
 // but nobody sees it, presses it or asks it along. It looks again when something has changed, and fades in at a place where it may stay.
 import { FLOOR } from '../engine/world.js';
 import { animate, clamp } from '../engine/core.js';
-import { anyPlace, closest } from '../engine/acts.js';
-import { arrive, cast, marginOn, scaleOf, snapShape } from '../engine/companion.js';
+import { anyPlace, closest, isOver } from '../engine/acts.js';
+import { arrive, cast, marginOn, scaleOf, snapShape, takesPlace } from '../engine/companion.js';
 import { clockNow } from '../engine/clock.js';
 import { calm, keepsFree, worldNow } from '../engine/occupied.js';
+import { aloft, inOpenAir } from '../engine/wander.js';
 
 const FADE = 400;                                          // ms
 const AGAIN = 1500, LONG = 10000;                          // ms between two looks for a place; and while some window is on the move all the time
+const ROUGH = 20;                                          // its pixels: how exactly it counts where somebody is who is passing
 
 const away = new WeakMap();                                // a companion -> { as, at }: how things were when it last looked, and when that was
 export const isAway = me => !!me.atHome && away.has(me);
 
-// How it was when it looked: the world, its size, and where the others are.
-const asNow = me => [worldNow(), keepsFree(), scaleOf(me), ...cast.filter(o => o !== me && o.anchor && !o.moving).map(o => `${o.design.id} ${Math.round(o.x)} ${Math.round(o.y)}`)].join('|');
+// How it was when it looked: the world, its size, and where the others are: all who take up room (freeBeside), so also those that are in the
+// hand or on the way, as one of them can be over the only place there is. Of these only roughly where, about as far as one is wide: somebody
+// who walks about doesn't make it another answer with every step.
+const at = (o, exact = o.anchor && !o.moving, step = exact ? 1 : ROUGH * o.s) => `${o.design.id} ${exact ? 'rests' : 'passes'} ${Math.round(o.x / step)} ${Math.round(o.y / step)}`;
+const asNow = me => [worldNow(), keepsFree(), scaleOf(me), ...cast.filter(o => o !== me && takesPlace(o)).map(o => at(o))].join('|');
 
 // From now on, wherever it is. `as`: how things were when it found no place.
 export function goesAway(me, as = asNow(me)) {
   Object.assign(me, { atHome: true, alpha: 0, anchor: null });
   away.set(me, { as, at: clockNow() });
 }
+// Whether it may stay where it is after all: what was under it is gone meanwhile, or nobody minds any more.
+const mayStay = me => (aloft(me) ? inOpenAir(me, me.x, me.y) : !isOver(me));
 export async function hideAway(g) {
   const { me } = g, as = asNow(me);
   await animate(FADE, g, t => { me.alpha = 1 - t; });
-  goesAway(me, as);
+  if (mayStay(me)) await animate(FADE, g, t => { me.alpha = t; }); else goesAway(me, as);
 }
 // Whether there may be a place for it by now. Asked every frame; it looks for one only once something has changed and windows stand still.
 export function mayComeBack(me) {

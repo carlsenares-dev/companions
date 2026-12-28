@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { live } from './lib/live.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { arrive, bodyAt } from '../engine/companion.js';
-import { chooseSpot, findSpots, isOver } from '../engine/acts.js';
+import { chooseSpot, findSpots, isOver, restless } from '../engine/acts.js';
 import { clear } from '../engine/keep-free.js';
 import { calm } from '../engine/occupied.js';
-import { busyIn, discoverLedges, FLOOR, floorFree, floorRest, refreshWorld } from '../engine/world.js';
+import { busyIn, discoverLedges, FLOOR, floorFree, floorRest, floorStretches, refreshWorld, restsOnFloor } from '../engine/world.js';
 import { hangSpot } from '../engine/abilities/hang.js';
 
 const W = 1600, H = 900, FLOOR_Y = 880, FRONT = 90;                              // the floor lies in front of every window
@@ -26,7 +26,7 @@ function desk(windows = [], { places = [], icons = [], over = [], keepFree = tru
   return Object.assign(it, { host: { world: { snapshot: () => it.world } } });
 }
 
-// What the body of one at rest is over, looked at point by point: the frontmost thing at each that isn't in front of what it is on.
+// What the body of one at rest is over, looked at point by point: the frontmost thing at each that isn't in front of what it is on, or a palette.
 function coveredBy(me, { occluders, icons, over }) {
   const a = me.anchor, on = a.base ?? a.ledge.base ?? a.ledge, inFront = on.id === 'floor' || ['chair', 'bed', 'air'].includes(on.kind);
   if (a.ledge.kind === 'top') return null;
@@ -34,7 +34,7 @@ function coveredBy(me, { occluders, icons, over }) {
   const within = (q, x, y) => x > q.l && x < q.r && y > q.t && y < q.b;
   for (let x = box.l + 2; x < box.r - 2; x += 2) for (let y = box.t + 2; y < box.b - 2; y += 2) {
     if (occluders.some(w => w.z > z && within(w, x, y))) continue;                 // (hidden there itself)
-    const under = [...occluders, ...icons.filter(q => q.id !== on.id), ...over].filter(q => within(q, x, y));
+    const under = [...occluders, ...icons.filter(q => q.id !== on.id), ...over.map(q => ({ ...q, z: Infinity }))].filter(q => within(q, x, y));
     const free = g.room != null && x > g.x1 - 1 && x < g.x2 + 1 && y > g.y - g.room - 1 && y < g.y + 3 * me.s + 1;
     const front = under.sort((p, q) => (q.z ?? 0) - (p.z ?? 0))[0];
     if (front && !(front.id === on.ownerId && free)) return front.id ?? 'over';
@@ -138,6 +138,19 @@ test('a palette in front of all windows counts, the strip of a Dock does not', (
   w.place('clawd', 'floor', 800); assert.equal(isOver(me), true);
 }));
 
+test('inside an app a palette over the free room of a place is under whoever is there, what is behind the app is not', async () => {
+  const app = win('app', 2, 100, 100, 1500, 800), palette = { l: 700, t: 420, r: 860, b: 496 };
+  const d = desk([win('behind', 1, 200, 300, 1000, 700), app], { places: [line('app', 'free', 300, 900, 500, 100)], over: [palette] });
+  await scene(['clawd'], d, async (w, me) => {
+    w.place('clawd', 'app:free:top', 450); assert.equal(isOver(me), false, 'beside the palette, whatever is behind the app');
+    w.place('clawd', 'app:free:top', 780); assert.equal(isOver(me), true, 'over the palette');
+    await w.until(() => settled(me) && coveredBy(me, d.world) === null, 30000);
+    assert.equal(me.anchor.ledge.id, 'app:free:top');
+    assert.ok(bodyAt(me, me.x, me.y).r <= palette.l + 1, `it is at ${me.x}`);
+    assert.equal((await watch(w, me, 5000)).trips, 0);
+  });
+});
+
 test('up in the air it hovers over free desktop only', () => scene(['spark'], desk([BACK]), async () => {
   assert.equal(busyIn({ l: 700, r: 740, t: 300, b: 340 }), true);
   assert.equal(busyIn({ l: 100, r: 140, t: 300, b: 340 }), false);
@@ -237,6 +250,48 @@ test('nowhere to stay: it fades out once, stays one of those on screen, and is b
     for (const who of [me, other]) assert.deepEqual([who.alpha, who.atHome, isOver(who)], [1, false, false]);
     assert.ok(Math.abs(me.x - other.x) > 8 * me.s || me.anchor.ledge.id !== other.anchor.ledge.id, 'not one over the other');
   });
+});
+
+test('one held in the only gap there is keeps it taken: once that one is somewhere else, still in the hand, or gone, whoever is out of sight comes', async () => {
+  // Two windows down to the floor with 90 px between them.
+  const gap = [win('left', 1, 0, 30, 1000, 895, { walkable: false }), win('right', 2, 1090, 30, W, 895, { walkable: false })];
+  for (const how of ['elsewhere', 'gone']) {
+    const d = desk([]);
+    await scene(['clawd', 'bit'], d, async (w, me) => {
+      const other = w.me('bit'), { bh, leg } = other.shapes.normal, hold = (x, y) => w.send({ type: 'move', pointerId: 1, x, y: y - (bh + leg) * other.s });
+      w.place('clawd', 'floor', 400); w.place('bit', 'floor', 1045);
+      await w.play(500);
+      w.pickUp('bit');
+      hold(1045, FLOOR_Y);
+      await w.play(500);
+      assert.deepEqual([other.held, Math.round(other.x), Math.round(other.y)], [true, 1045, FLOOR_Y]);
+      d.show(gap);
+      await w.until(() => me.alpha === 0, 10000);
+      assert.deepEqual(await watch(w, me, 6000), { fades: 0, back: 0, trips: 0 }, 'no place while it is held there');
+      if (how === 'gone') w.runtime.setOnScreen('bit', false); else hold(300, 300);
+      await w.until(() => me.alpha === 1 && rests(me), 6000);
+      assert.ok(me.x > 1000 && me.x < 1090, `it is at ${me.x}`);
+      assert.equal(!!other.held, how === 'elsewhere');
+    });
+  }
+});
+
+test('what it covers goes while it fades out, or the switch is put off: it is there again at once, where it was', async () => {
+  for (const [what, ...now] of [['closed', []], ['off', [MAX], { keepFree: false }]]) {
+    const d = desk([]);
+    await scene(['clawd'], d, async (w, me) => {
+      w.place('clawd', 'floor', 800);
+      await w.play(1000);
+      d.show([MAX]);
+      await w.until(() => me.alpha < 0.6, 6000);
+      assert.ok(me.alpha > 0, 'in the middle of it');
+      d.show(...now);
+      let away = 0;
+      for (let i = 0; i < 65; i++) { await w.play(16); if (me.atHome) away++; }
+      assert.deepEqual([away, me.alpha, me.x, me.anchor?.ledge.id], [0, 1, 800, 'floor'], what);
+      assert.deepEqual(await watch(w, me, 3000), { fades: 0, back: 0, trips: 0 }, what);
+    });
+  }
 });
 
 test('one that lives its own life, too: it does nothing while there is no place', async () => {
@@ -397,9 +452,28 @@ test('the inside of a window it came down in is no place: it goes on from there'
     await w.play(300);
     d.show([win('lower', 1, 200, 450, 1200, 895, { walkable: false })]);
     await w.until(() => me.anchor?.ledge === FLOOR && !me.moving, 6000);
-    await w.until(() => settled(me) && !isOver(me), 30000);
+    assert.equal(coveredBy(me, d.world), 'lower', 'it came down in it');
+    await w.until(() => settled(me) && coveredBy(me, d.world) === null, 30000);
     assert.equal((await watch(w, me, 5000)).trips, 0);
   });
+});
+
+test('one that has no place throws no party, so nobody waits for its turn: the others play file basketball', async () => {
+  // All there is to stand on is a line with 34 px above it: too few for a huge Clawd, who throws the parties, and enough for two tiny ones.
+  const d = desk([]);
+  await scene(['clawd', 'terminal', 'explorer'], d, async (w, me) => {
+    const { clocks } = w.runtime.inspect, others = ['terminal', 'explorer'].map(id => w.me(id));
+    Object.assign(clocks, { fightDue: Infinity, evilDue: Infinity, playDue: Infinity });
+    w.runtime.setCompanion('clawd', { size: 2 });
+    for (const id of ['terminal', 'explorer']) w.runtime.setCompanion(id, { size: -2 });
+    d.show([MAX], { places: [line('max', 'low', 100, 1500, 500, 34)] });
+    w.touch();
+    await w.until(() => me.atHome && me.alpha === 0 && others.every(o => settled(o) && !isOver(o)), 60000);
+    w.touch();
+    Object.assign(clocks, { played: null, play: 0, playDue: 0 });
+    await w.until(() => clocks.played === 'ball', 40000);
+    assert.equal(me.alpha, 0, 'and it is still away');
+  }, { alive: true });
 });
 
 // ---------- between two screens ----------
@@ -471,7 +545,7 @@ for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
 }
 
 // ---------- off ----------
-test('without `keepFree` they do what they did, whatever else the world tells', async () => {
+test('without `keepFree` it makes no difference whether the world tells of icons and says that it is off, or neither', async () => {
   const some = dice('off'), [windows, more] = anyDesk(some), paths = [];
   for (const icons of [undefined, more.icons]) {
     const d = desk(windows, { places: more.places, keepFree: false });
@@ -484,4 +558,67 @@ test('without `keepFree` they do what they did, whatever else the world tells', 
     }, { alive: true, seed: 'same' });
   }
   assert.deepEqual(paths[0], paths[1]);
+});
+
+const OFF = { keepFree: false }, floorWith = rest => ({ x1: 0, x2: W, y: FLOOR_Y, z: FRONT, weight: 0.6, ...(rest && { rest }) });
+// The surface and the x it chooses closest to a point, and whether it is over something and goes because of that, at once.
+const chosen = (me, x, y) => { const { ledge, dx } = chooseSpot(me, { lean: false, near: { x, y } }); return [ledge.id, Math.round(ledge.geom().x1 + dx)]; };
+const goes = me => [isOver(me), restless(me)];
+
+test('without `keepFree` windows, icons and palettes under it are nothing to a companion', async () => {
+  const d = desk([win('back', 1, 200, 100, 1400, 800), win('low', 2, 500, 400, 1100, 895)], { ...OFF, icons: [{ id: 'desktop:a:top', l: 100, t: 820, r: 180, b: 900 }], over: [{ l: 1200, t: 820, r: 1500, b: 895 }] });
+  await scene(['clawd'], d, async (w, me) => {
+    for (const x of [140, 800, 1350]) { w.place('clawd', 'floor', x); assert.deepEqual([...goes(me), busyIn(bodyAt(me, x, FLOOR_Y))], [false, false, false], `at ${x}`); }
+    assert.deepEqual([floorFree(), floorStretches(0, W, 0, 16), restsOnFloor(700, 900)], [null, [[0, W]], true]);
+    assert.deepEqual([chosen(me, 800, FLOOR_Y), chosen(me, 800, 400)], [['floor', 800], ['low:top', 800]]);
+    w.place('clawd', 'floor', 800);
+    assert.deepEqual([await watch(w, me, 5000), me.x, me.alpha], [{ fades: 0, back: 0, trips: 0 }, 800, 1]);
+  });
+});
+
+test('without `keepFree` a `busy` point counts as ever: in its body, at once, and then all of the floor is left out for a place right there', async () => {
+  const d = desk([win('back', 1, 200, 100, 1400, 800), win('low', 2, 500, 400, 1100, 895)], OFF);
+  await scene(['clawd'], d, async (w, me) => {
+    await w.play(500);
+    d.world = { ...d.world, busy: [{ x: 800, y: 870 }] };
+    refreshWorld();
+    w.place('clawd', 'floor', 880); assert.deepEqual([...goes(me), busyIn(bodyAt(me, 880, FLOOR_Y))], [false, false, false]);
+    w.place('clawd', 'floor', 800); assert.deepEqual([...goes(me), busyIn(bodyAt(me, 800, FLOOR_Y))], [true, true, true]);
+    assert.deepEqual([chosen(me, 800, FLOOR_Y), chosen(me, 1000, FLOOR_Y)], [['low:top', 800], ['floor', 1000]]);
+    await w.until(() => me.moving, 400);
+  });
+});
+
+test('without `keepFree` the floor\'s own `rest` counts as ever, and with nowhere to go one fades out where it is, not as one that is at home', async () => {
+  const d = desk([], { ...OFF, floor: floorWith([[0, 300], [700, W]]) });
+  await scene(['clawd'], d, async (w, me) => {
+    assert.deepEqual(floorFree(), [[0, 300], [700, W]]);
+    assert.deepEqual([floorStretches(100, 900, 150), floorStretches(100, 900, 250), floorStretches(100, 900, 0, 16)], [[[100, 300], [700, 900]], [], [[100, 300], [700, 900]]]);
+    assert.deepEqual([restsOnFloor(650, 750), restsOnFloor(710, 800)], [false, true]);
+    assert.deepEqual([chosen(me, 450, FLOOR_Y), chosen(me, 520, FLOOR_Y)], [['floor', 264], ['floor', 736]]);
+    w.place('clawd', 'floor', 500); assert.deepEqual(goes(me), [true, true]);
+    w.place('clawd', 'floor', 900); assert.deepEqual(goes(me), [false, false]);
+    d.world = { ...d.world, floor: floorWith([]) };
+    await w.until(() => me.alpha === 0, 10000);
+    assert.deepEqual([me.atHome, me.anchor?.ledge.id], [false, 'floor']);
+    d.world = { ...d.world, floor: floorWith() };
+    await w.until(() => me.alpha === 1 && rests(me), 6000);
+  });
+});
+
+test('without `keepFree` one is there from the start in front of a window as large as the screen, and stays where it is let go', async () => {
+  await scene(['clawd'], desk([MAX], OFF), async (w, me) => {
+    await w.play(100);
+    assert.deepEqual([me.alpha, me.atHome], [1, false]);
+    await w.until(() => settled(me), 5000);
+    w.place('clawd', 'floor', 800);
+    await w.play(100);
+    const drop = w.pickUp('clawd');
+    w.send({ type: 'move', pointerId: 1, x: 1000, y: 700 });
+    await w.play(600);
+    drop();
+    await w.until(() => settled(me), 20000);
+    assert.ok(Math.abs(me.x - 1000) < 60, `it is at ${me.x}`);
+    assert.equal((await watch(w, me, 5000)).trips, 0);
+  });
 });

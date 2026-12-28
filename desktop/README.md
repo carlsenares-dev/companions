@@ -1101,8 +1101,15 @@ anything, and what they are in the middle of (a nap, a fight, a Show me) goes on
 
 Whoever has no place left on its screen fades out and comes back when there is one; the menu still shows it as on screen. While it is out
 of sight it may go to another display, as companions do on their own (`runtime/README.md`, `leave` and `enter`). With the switch off nothing of this is asked, told or worked out.
-Known limits: the names under a Mac's icons can be covered; a window that is maximized leaves nobody a place but in it, and most apps have few;
-where a page is read again, or its window goes behind another one, its places go and whoever is there moves on.
+Known limits:
+- The names under a Mac's icons can be covered.
+- A window that is maximized leaves nobody a place but in it, and most apps have few.
+- Where a page is read again, or its window goes behind another one, its places go and whoever is there moves on.
+- A fall or a trip can end over content; whoever came down there goes on after half a second.
+- A Show me brings out one that is out of sight in any case, also where there is no free place for it.
+- Another display that is free isn't gone to at once, only when one would go there anyway.
+- A place inside an app is as good as its last reading: what the app shows there since then can be covered until the next one.
+- A gap that a body fits into only by the pixel that two things may overlap isn't found.
 
 **While it falls** a window can catch it: one dragged in under it, one that comes up from below, or the next one down
 when the one it was falling to is closed or moved (`fallOn` in `engine/travel.js`), as long as it would be seen there (Dropped by hand, above).

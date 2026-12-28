@@ -6,7 +6,7 @@
 //   inside it (`room` above it, and its legs' below one they may sit on), and that counts only for whoever is on that surface. A place the
 //   world isn't sure of, or no longer (`byHand`), has none.
 //   the desktop's own things (`icons`, and widgets: occluders behind every window, at z 0), but for the one a companion is on.
-//   what lies in front of all windows (`over`).
+//   what lies in front of all windows (`over`), also over free room inside one of them.
 // Not the strip of a Dock (`cuts: false`), which is wider than the Dock. And a window in front of what a companion is on covers the companion
 // there (cover.js), and not the other way round.
 //
@@ -23,7 +23,7 @@ const LEGS = 3;                // pixels of a companion: so deep is the room bel
 const MOMENT = 500;            // ms without a window moving
 const LOW = 8;                 // pixels of a companion above the floor: what stands there is this high at least
 
-let seen = null, kept = null;  // the host's last world, and what is occupied in it: { id, z, l, t, r, b } each; null: nobody asked for it
+let seen = null, kept = null;  // the host's last world, and what is occupied in it: { id, z, l, t, r, b } each (`front`: before all windows); null: nobody asked for it
 let movedAt = -Infinity, turn = 0;
 let floors = new Map();        // how high (px) -> the floor's free stretches in that world
 
@@ -35,7 +35,7 @@ export function lookAt(world) {
   seen = world;
   if (!world.keepFree) { kept = null; return; }
   const was = kept;
-  kept = [...(world.occluders ?? []).filter(w => w.cuts !== false), ...(world.icons ?? []).map(q => ({ z: 0, ...q })), ...(world.over ?? []).map(q => ({ id: 'over', z: -Infinity, ...q }))]
+  kept = [...(world.occluders ?? []).filter(w => w.cuts !== false), ...(world.icons ?? []).map(q => ({ z: 0, ...q })), ...(world.over ?? []).map(q => ({ ...q, id: 'over', z: -Infinity, front: true }))]
     .filter(q => q.r > q.l && q.b > q.t);
   floors = new Map(); turn++;
   if (!was || !same(was, kept)) movedAt = clockNow();
@@ -71,9 +71,11 @@ export function covers(box, ledge, floor, zOf) {
   if (!under.length) return false;
   const shows = without(box, kept.filter(q => q.z > z && over(q, box))), own = on?.ownerId ? under.find(q => q.id === on.ownerId) : null;
   if (!own) return shows.some(part => under.some(q => over(q, part)));
-  // In its own window it is over the room there or over something. What lies behind that window is under the rest of it only.
+  // In its own window it is over the room there or over something. What lies behind that window is under the rest of it only, what lies in
+  // front of all windows is over that room, too.
   const room = roomOf(on), rest = shows.flatMap(part => without(part, [own]));
-  return shows.some(part => over(part, own) && without(common(part, own), room ? [room] : []).some(seenOf)) || rest.some(part => under.some(q => q !== own && over(q, part)));
+  return shows.some(part => (over(part, own) && without(common(part, own), room ? [room] : []).some(seenOf)) || under.some(q => q.front && over(q, part)))
+    || rest.some(part => under.some(q => q !== own && over(q, part)));
 }
 // The stretches of the floor with nothing over them up to so many pixels of a companion; null: nobody asked for that.
 export function clearFloor(floor, zOf, tall = LOW) {
