@@ -13,7 +13,6 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { whileHere } from './recipient.js';
 import { crownOf, friendToDress, wearAWhile } from './wearawhile.js';
 
 const NEAR = 60;                 // a friend this close gets the old gill as a flower (its pixels)
@@ -75,13 +74,12 @@ async function keepsake(g, gill) {
   }
   // Up in an arc onto its head, where it stays a while, whatever the friend does.
   p.eyes = friend.x > me.x ? 'right' : 'left';
-  const here = whileHere(friend);
   gill.px = UP;
   await animate(620, g, t => {
     const top = crownOf(friend);
     gill.x = x0 + (top.x - x0) * t; gill.y = y0 + (top.y - y0) * t - 40 * s * t * (1 - t);
   });
-  if (!wearAWhile(me, friend, UP, WORN, me.look, here)) return;
+  wearAWhile(me, friend, UP, WORN, me.look);
   if (chance(0.8)) fx.heart(friend.x, crownOf(friend).y - 7 * s, s);
   p.eyes = 'closed';
   await wait(700, g);

@@ -16,7 +16,7 @@ export default `
 & .ic svg { width: var(--icon); height: var(--icon); }
 
 /* the side bar */
-& .list { display: flex; flex-direction: column; min-height: 0; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
+& .list { display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
 & .item, & .row { flex: none; display: flex; align-items: center; }
 & .item { gap: var(--space-2); min-height: var(--item-high); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
 & .item > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }           /* (only a word that is longer than the row breaks: with large letters) */
@@ -27,7 +27,7 @@ export default `
 /* (room at both ends for a picture that reaches over its row: pics.js) */
 & .them { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-block: calc(-1 * var(--space-2)) 0; margin-inline: calc(-1 * var(--list-start)) calc(-1 * var(--list-end)); padding-block: var(--space-2) var(--space-0); padding-inline: var(--list-start) var(--list-end); }
 /* (WebKit before 18.2 doesn't know scrollbar-width) */
-& .them::-webkit-scrollbar { display: none; }
+& :is(.them, .list)::-webkit-scrollbar { display: none; }
 & .them p { padding: var(--space-2); color: var(--ink-3); }
 & .row { padding-inline-end: var(--space-2); }
 & .pick { flex: 1; min-width: 0; min-height: var(--row-high); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
@@ -69,20 +69,22 @@ export default `
 & .stage .head :is([class^="sign-"], .done > .ic) { filter: var(--halo-sign); }
 /* (what stands beside them goes under them where the words are too long for both) */
 & .tabs { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: var(--tabs-high); padding: 0 var(--side); }
-& .tabs > [role="tablist"] { display: flex; height: var(--tabs-high); }
+& .tabs > [role="tablist"] { display: flex; min-height: var(--tabs-high); }
 & .tabs [role="tab"] { position: relative; font-size: var(--text-head); color: var(--ink-2); }
 & .tabs [role="tab"].on { color: var(--ink); font-weight: var(--heavy); }
 & .aside { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-2); }
 & .back { flex: none; display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
-& .body { flex: 1; min-height: 0; padding: var(--space-4) var(--side) var(--space-5); }
+& .body { --above: var(--space-4); flex: 1; min-height: 0; padding: var(--above) var(--side) var(--space-5); }
 & .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
 /* (WebKit alone knows this font. When a bar comes that takes room, it keeps a grid's rows as high as they were before it, and a name that
    needs one more line then runs out of its tile. So its place is there from the start: empty as long as there is nothing to scroll.) */
 @supports (font: -apple-system-body) { & .scroll { overflow-y: scroll; } }
 /* (what goes on beyond the edge fades out there) */
-& :is(.scroll, .them)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
-& .them[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
-& .them[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
+& :is(.scroll, .them, .list)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+/* Keep the grid masked at the end too, so WebKit needn't lay out its layers again. */
+& .scroll.pictures[data-above]:not([data-below]) { mask-image: linear-gradient(#000, #000); }
+& :is(.them, .list)[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
+& :is(.them, .list)[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
 
 /* a smaller window */
 @container menu (width < 900px) {
@@ -92,21 +94,19 @@ export default `
 @container menu (height < 620px) {
   &.tree { --item-high: 32px; --row-high: 36px; --head-high: 50px; --text-title: 22px; --tabs-high: 38px; --line-high: 40px; --sign-big: 96px; }
   & .list h2 { padding-top: var(--space-2); }
-  & .body { padding-top: var(--space-3); }
+  & .body { --above: var(--space-3); }
 }
-/* (so low that the ways around alone fill it: then the whole side bar scrolls, not only those on the screen) */
+/* (what stands around those on the screen would leave no room for them, and be cut off itself: here the whole side bar scrolls) */
 @container menu (height < 400px) {
-  & .list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
-  & .them { flex: none; overflow: visible; }
+  & .them { flex: none; overflow-y: visible; }
 }
 
 /* ---------- what the menu stands in ---------- */
-/* (clip: nothing in it can push it aside, as what is brought into sight does with a hidden overflow; an older browser takes that) */
-.companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; overflow: clip; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }
+.companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }
 .companions-menu[hidden], .companions-menu .editing[hidden] { display: none; }
 .companions-menu > .menu { position: relative; height: 100%; container: menu / size; -webkit-user-select: none; user-select: none; }
 .companions-menu input { -webkit-user-select: text; user-select: text; }   /* (without it nobody can type in WebKit) */
-.companions-menu > .said { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.companions-menu > .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* From right to left what moves or points along a line does it the other way. (Two rules: an older browser that doesn't know the second leaves it out alone.) */
 [dir="rtl"] & { --dir: -1; --to: to left; }
 &:dir(rtl) { --dir: -1; --to: to left; }

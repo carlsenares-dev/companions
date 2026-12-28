@@ -3,8 +3,7 @@
 // The host's side of runtime/made.js and maker/drafts.js, which answers like the desktop app does (the codes in
 // runtime/README.md). Both are kept in the same way (createStore), each with its own entries, numbers and limits, and one lock for both.
 // setOnScreen(id, on): puts one on the screen or takes it off, and keeps that.
-// storage: a localStorage; without one (a browser that allows none) they are here until the page is loaded again. One that says
-// of every write whether it worked, wrote(worked, key, error), says last that this one didn't when there was no room for it.
+// storage: a localStorage; without one (a browser that allows none) they are here until the page is loaded again.
 // page: where the storage events of other tabs come in (window).
 // locks: navigator.locks, so only one tab at a time reads what is kept and changes it. Without them (a page that
 // isn't served securely) that holds only within this tab.
@@ -43,21 +42,19 @@ function read(entry) {
   return { rev: Number(rev), text, was: gone ? { text: before, at: Number(at) } : null };
 }
 
-// A skin's or animation's draft has an id of its own, and says whose it is.
-const ownerOf = (id, text) => readDraft(text).source?.id ?? id, companionOf = (id, text) => readDraft(text).source?.for ?? id;
-// Whether this draft would come back with that one: its companion, its skin or animation, or the companion that took it along.
-const goesWith = (id, text, one) => ownerOf(id, text) === one || (!!readDraft(text).withCompanion && companionOf(id, text) === one);
+// A skin's or animation's draft has an id of its own.
+const ownerOf = (id, text) => readDraft(text).source?.id ?? id;
 // The keys of what was deleted and still has its text, of these kinds, the longest ago first.
 function goneIn(storage, kinds = Object.values(KEYS), spare = null) {
   const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(key => kinds.some(kind => key?.startsWith(kind) && isMadeId(key.slice(kind.length))));
   return keys.map(key => [key, read(storage.getItem(key) ?? '')]).filter(([, { was }]) => was)
     .sort(([, a], [, b]) => a.was.at - b.was.at || a.rev - b.rev)
-    .filter(([key, { was }]) => !spare || !key.startsWith(KEYS.drafts) || !goesWith(key.slice(KEYS.drafts.length), was.text, spare)).map(([key]) => key);
+    .filter(([key, { was }]) => !spare || !key.startsWith(KEYS.drafts) || ownerOf(key.slice(KEYS.drafts.length), was.text) !== spare).map(([key]) => key);
 }
 const withoutText = (storage, key) => storage.setItem(key, write({ ...read(storage.getItem(key)), was: null }));
 const quota = error => /quota/i.test(error?.name);
 // Writes an entry, where the storage is full in the place of what was deleted longest ago. When that isn't enough either,
-// that stays. A companion's deletion must leave room for the drafts that went with it: whose are spared, spare() says.
+// that stays. A companion's deletion must leave room for the draft that went with it.
 function put(storage, key, entry, spare) {
   const out = [];
   for (;;) {
@@ -69,7 +66,6 @@ function put(storage, key, entry, spare) {
         out.push([oldest, was]);
       } catch {
         for (const [its, was] of out) try { storage.setItem(its, was); } catch (e) { console.error(e); }
-        if (out.length) storage.wrote?.(false, key, error);    // (putting them back worked, and this didn't)
         throw error;
       }
     }
@@ -122,15 +118,16 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     for (const fn of [...listeners]) fn(now(id));
     return now(id);
   }
-  // was: { text, at } of one that is deleted. together: it's one of several that go as one, a companion with what is unfinished for it.
+  // was: { text, at } of one that is deleted.
   function keep(id, text, was = null, together = false) {
     const file = { rev: last + 1, text, was };
     function spare() {
-      if (wrongIn) return together ? companionOf(id, was?.text ?? text) : was && ownerOf(id, was.text);
+      if (wrongIn) return was && ownerOf(id, was.text);
       return readTaken(was?.text ?? text)?.skin.id ?? (was && id);
     }
     if (storage) try {
-      if (text === null && !was) storage.setItem(KEY + id, write(file));
+      // A group must keep every text, including those just deleted by the same step.
+      if (together || (text === null && !was)) storage.setItem(KEY + id, write(file));
       else put(storage, KEY + id, write(file), spare);
     } catch (error) { throw Object.assign(no('write-failed', String(error), id), { noRoom: quota(error) }); }
     last = file.rev;                                           // (only now: a number that was never kept isn't one)
@@ -224,8 +221,7 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       roomFor(id, text);
       return keep(id, text, null, together);
     }),
-    // used: what is in it was kept elsewhere, so its text goes. (The app keeps the last one of an id beside the deleted
-    // ones, and lists it as little: there's room for one text in an entry here.)
+    // used: what is in it was kept elsewhere, so its text goes.
     remove: (id, on, used = false, together) => inTurn(() => {
       const text = checkRemoval(id, anyChange && on === undefined ? now(id).rev : on);
       // Check under the lock, too: a tab that just opened can have put a draft back.

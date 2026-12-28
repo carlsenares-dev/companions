@@ -10,7 +10,6 @@
 //
 // Not an ability itself.
 
-import { laterIn } from './recipient.js';
 import { clockNow, later } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
@@ -381,7 +380,7 @@ async function bloom(g) {
     await wait(260, g);
     // Arms wide, and it's spring all round it.
     setShape(me, 'tall'); p.legs = 'spread'; p.eyes = 'center'; shaken(me, { flare: 16 }); leaves(me, 14);
-    [[-10, 0], [10, 90], [-14, 200], [14, 290], [-18, 400], [18, 490]].forEach(([dx, late]) => laterIn(g, () => { if (me.alpha > 0.5) flowerAt(me, dx, 2600 - late); }, late));
+    [[-10, 0], [10, 90], [-14, 200], [14, 290], [-18, 400], [18, 490]].forEach(([dx, late]) => later(() => { if (me.alpha > 0.5) flowerAt(me, dx, 2600 - late); }, late));
     await animate(300, g, t => { p.armL = p.armR = lerp(0.2, 2, easeOut(t)); });
     setShape(me, 'normal');
     for (let k = 0; k < 5; k++) { petals(me, me.x + [-9, 9, -4, 5, 0][k] * s, me.y - [25, 25, 24, 20, 27][k] * s, 5); await wait(190, g); }

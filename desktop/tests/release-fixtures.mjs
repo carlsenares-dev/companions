@@ -14,19 +14,6 @@ export const SHA = 'c0'.repeat(20);
 export const OTHER_SHA = 'd1'.repeat(20);
 export const VERSION = '0.2.0';
 
-// The fake 7-Zip reads a named member, and the fake version reader reads ProductVersion.
-export const address = 'https://example.com/made-up/companions/releases/latest/download/latest.json';
-export const program = (version = VERSION, key = 'THE KEY', url = address) =>
-  `code\0Companions/version/${version}\0${key}\0${url}\0__TAURI_BUNDLE_TYPE_VAR_UNK`;
-export const installer = (version = VERSION, exe = program(version)) =>
-  Buffer.from(JSON.stringify({ ProductVersion: version, 'companions.exe': exe.replace('VAR_UNK', 'VAR_NSS') }));
-export const macArchive = (version = VERSION) => Buffer.from(JSON.stringify({ arm64: program(version), x86_64: program(version) }));
-export function checkedFixture(version = VERSION, product) {
-  const names = releaseFiles(version, product);
-  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-  return { [names.installer]: digest(installer(version)), [names.macUpdate]: digest(macArchive(version)) };
-}
-
 const base64 = (...parts) => Buffer.concat(parts.map((part) => Buffer.from(part))).toString('base64');
 
 /**
@@ -64,13 +51,13 @@ export async function inFolder(use) {
 /** Writes a whole release's files into `folder`, signed with `key`; returns their names. */
 export function writeRelease(folder, key, { version = VERSION, repo = REPO, product } = {}) {
   const names = releaseFiles(version, product);
-  writeFileSync(join(folder, names.installer), installer(version));
+  writeFileSync(join(folder, names.installer), 'the installer');
   writeFileSync(join(folder, names.diskImage), 'the disk image');
-  writeFileSync(join(folder, names.macUpdate), macArchive(version));
+  writeFileSync(join(folder, names.macUpdate), 'the Mac app');
   for (const [file, signature] of [[names.installer, names.installerSignature], [names.macUpdate, names.macUpdateSignature]]) {
     writeFileSync(join(folder, signature), key.sign(readFileSync(join(folder, file)), { version, file }));
   }
-  writeLatestJson(folder, { version, pubkey: key.pubkey, url: downloadUrl(repo, version), checked: checkedFixture(version, product) });
+  writeLatestJson(folder, { version, pubkey: key.pubkey, url: downloadUrl(repo, version) });
   return names;
 }
 
@@ -94,12 +81,9 @@ export const protectedEnvironment = ({ policies = [MAIN, TAGS], reviewers = 1, b
  * `releases` are there already. `spoil(request, answer)` may throw for a request or change its answer.
  * `asked` has every request, `releases` what there is afterwards.
  */
-/** A run of the workflow Test: by default all of it, by hand on main, passed. */
-export const testRun = (how = {}) => ({ head_sha: SHA, head_branch: 'main', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', html_url: 'https://github.com/the-tests', ...how });
-
 export function fakeGitHub({
   repo = REPO, tags = {}, comparison = 'identical', releases = [], environments = { release: protectedEnvironment(), 'release-apple': protectedEnvironment({ reviewers: 0 }) },
-  runs = [testRun()], spoil = (_request, answer) => answer,
+  spoil = (_request, answer) => answer,
 } = {}) {
   const asked = [];
   const files = new Map();
@@ -126,8 +110,6 @@ export function fakeGitHub({
     }
     if ((found = /^git\/tags\/tag of (.*)$/.exec(what))) return { object: { type: 'commit', sha: found[1] } };
     if (/^compare\/main\.\.\./.test(what)) return { status: comparison };
-    // (Whatever is asked for, all of them come: the script looks for itself.)
-    if (what === 'actions/workflows/test.yml/runs') return { total_count: runs.length, workflow_runs: runs };
     if ((found = /^environments\/([\w-]+)(\/deployment-branch-policies)?$/.exec(what))) {
       const environment = environments[found[1]] ?? missing();
       return found[2] ? { branch_policies: environment.policies } : environment;

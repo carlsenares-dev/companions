@@ -1153,8 +1153,8 @@ for (const [moment, isThere] of Object.entries(MOMENTS)) test(`asked for a snowm
     else if (begun || why === 'the snow off') assert.deepEqual(it.answer, PLAYED, why);
     else assert.ok(!it.answer.played && ['nothing', 'room'].includes(it.answer.reason), `${why}: ${JSON.stringify(it.answer)}`);
     const there = () => pair.filter(id => desk.runtime.inspect.cast.includes(desk.me(id)) && !desk.me(id).atHome);
-    // (Twice: the snow of the window that closed can come down on one of them a moment later, and it has to dig itself out.)
-    for (let i = 0; i < 2; i++) { await desk.until(() => idle(...there()) && there().every(id => !desk.me(id).moving), 60 * SECOND); await desk.play(300); }
+    await desk.until(() => idle(...there()) && there().every(id => !desk.me(id).moving), 60 * SECOND);
+    await desk.play(300);
     for (const id of there()) { const me = desk.me(id); assert.deepEqual([leftOn(me), me.pose.armL, me.pose.armR, me.pose.eyes], [[], 'side', 'side', 'center'], `${why}: ${id}`); }
     assert.ok(men().men.every(one => one.site === null && (one.n === 3 || one.clears !== null)), `${why}: no half one stands`);
     if (begun && !stands && why !== 'the snow off') assert.equal(men().men.length, 0, why);

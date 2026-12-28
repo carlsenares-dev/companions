@@ -9,7 +9,6 @@
 // (walking, a hop, sitting). company() is the visit itself, with every run token (its own first),
 // for the gallery.
 
-import { asOne } from '../pointer.js';
 import { clockNow } from '../clock.js';
 import { wait, rand, chance, clamp, isCurrent, still } from '../core.js';
 import { cast, setShape, spotScale } from '../companion.js';
@@ -45,8 +44,7 @@ export const sameSurface = (a, b) => !!(a.anchor && b.anchor) && baseOf(a.anchor
 // pointer.js. With one friend it's that way by itself (shared in runtime/index.js). With more it goes on without a
 // friend that leaves, like Rattle's dance; where each has a part of its own that the others need (Cupid's two, a
 // letter's sender), hooks.playWith(me, friends, asOne(([g, ...gs]) => ...)).
-export { asOne };
-export const together = asOne(tokens => tokens);
+export { asOne } from '../pointer.js';
 
 // How far from its middle that place beside it is (screen pixels). `guest`: who is to stand there. When that one is
 // drawn at a bigger scale its own width counts too, or it would stand over it: front or side, or `wide` (its pixels),

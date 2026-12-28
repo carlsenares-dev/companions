@@ -244,14 +244,7 @@
           "...vVVAVVVVv...",
           "..wvVVVVVVVvw.."
         ],
-        "eyes": [],
-        "head": {
-          "cols": [
-            5,
-            9
-          ],
-          "top": 13
-        }
+        "eyes": []
       },
       "ashes2": {
         "art": [
@@ -272,14 +265,7 @@
           "...vVCVVVAVv...",
           "..wvVVVOVVVvw.."
         ],
-        "eyes": [],
-        "head": {
-          "cols": [
-            5,
-            9
-          ],
-          "top": 13
-        }
+        "eyes": []
       },
       "chick": {
         "art": [
@@ -748,9 +734,6 @@
         "A": "#E8642A",
         "C": "#B8341C",
         "Z": "#6A1A12"
-      },
-      "eyes": {
-        "iris": "#FFC83A"
       }
     },
     "ice": {
@@ -981,14 +964,7 @@
               "...vVVLVVVVv...",
               "..wvVVVVVVVvw.."
             ],
-            "eyes": [],
-            "head": {
-              "cols": [
-                5,
-                9
-              ],
-              "top": 13
-            }
+            "eyes": []
           },
           "ashes2": {
             "art": [
@@ -1009,14 +985,7 @@
               "...vVLVVVLVv...",
               "..wvVVVLVVVvw.."
             ],
-            "eyes": [],
-            "head": {
-              "cols": [
-                5,
-                9
-              ],
-              "top": 13
-            }
+            "eyes": []
           },
           "chick": {
             "art": [
@@ -1522,14 +1491,7 @@
               "...vVVAVVVVv...",
               "..wvVVVVVVVvw.."
             ],
-            "eyes": [],
-            "head": {
-              "cols": [
-                5,
-                9
-              ],
-              "top": 13
-            }
+            "eyes": []
           },
           "ashes2": {
             "art": [
@@ -1550,14 +1512,7 @@
               "...vVCVVVAVv...",
               "..wvVVVOVVVvw.."
             ],
-            "eyes": [],
-            "head": {
-              "cols": [
-                5,
-                9
-              ],
-              "top": 13
-            }
+            "eyes": []
           },
           "chick": {
             "art": [
@@ -2117,14 +2072,7 @@
               "...vVVAVVVVv...",
               "..wvVVVVVVVvw.."
             ],
-            "eyes": [],
-            "head": {
-              "cols": [
-                5,
-                9
-              ],
-              "top": 13
-            }
+            "eyes": []
           },
           "ashes2": {
             "art": [
@@ -2145,14 +2093,7 @@
               "...vVCVVVAVv...",
               "..wvVVVOVVVvw.."
             ],
-            "eyes": [],
-            "head": {
-              "cols": [
-                5,
-                9
-              ],
-              "top": 13
-            }
+            "eyes": []
           },
           "chick": {
             "art": [

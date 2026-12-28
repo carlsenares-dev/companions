@@ -379,6 +379,7 @@ test('a player skin is asked about, and an icon of the same size isn’t', () =>
   const skin = TEST_SKINS.gardener.draw();
   const given = [], files = { 'skin.png': { picture: skin }, 'icon.png': { picture: icon } };
   const page = pictures({ files, onSkin: file => given.push(file.name) });
+  page.way.focus();
   page.choose(await skinFile());
   await until(() => page.find(key('picture:asSkin')), 'the question');
   assert.deepEqual([page.find('.ed-says').textContent, page.focus()], [words('picture.skin'), 'picture:asPicture']);
@@ -715,6 +716,18 @@ test('with the keys the arrows move the frame, and with Shift they change its si
   assert.equal(told.at(-1), null, 'as large as the picture it’s none');
   crop.show([10, 10, 20, 20]);
   assert.equal(frame.style.left, '2.5%');
+});
+
+test('up to 256 pixels an arrow moves one pixel of the picture', () => {
+  for (const [width, height] of [[200, 100], [256, 128], [128, 256]]) {
+    const { frame, told, crop } = framed(width, height);
+    for (let by = 1; by <= 3; by++) {
+      press(frame, 'ArrowLeft', { shiftKey: true });
+      assert.deepEqual(told.at(-1), [0, 0, width - by, height]);
+    }
+    press(frame, 'ArrowRight');
+    assert.equal(crop.element.querySelector('[role="status"]').textContent, `Column 2, row 1: ${width - 3} × ${height}`);
+  }
 });
 
 test('the frame says where the part begins and how large it is in the picture', () => {

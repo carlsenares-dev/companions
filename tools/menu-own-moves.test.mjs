@@ -234,9 +234,9 @@ for (const ways of ['tiles', 'groups']) {
     assert.deepEqual([page.isOn('does:' + A), page.lines()], [true, []]);
   });
 
-  onBoth(FILE, `${ways}: twelve trips of one’s own leave the general ways alone`, async its => {
-    const files = Array.from({ length: 12 }, (_, n) => [n + 1, 'travel', 'Way ' + n]), { moves: { travel, ...moves }, ...rest } = designOf(BIT);   // (without a way of its own it goes by the general ones)
-    const { page } = await begin(its, files, { ways, window: { bases: { [BIT]: { ...rest, moves } } } });
+  onBoth(FILE, `${ways}: twelve trips of one’s own leave the ways everybody has alone`, async its => {
+    const files = Array.from({ length: 12 }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page } = await begin(its, files, { ways, chosen: 'coffee', window: { here: ['coffee'] } });
     if (ways === 'groups') await page.click('moves:travel');
     assert.deepEqual([page.isOn('does:jetpack'), page.why('does:jetpack')], [true, null]);
     await page.click('does:jetpack');
@@ -341,6 +341,9 @@ onBoth(FILE, 'one of them each: a click picks, the companion’s own is one of t
 onBoth(FILE, 'those for now and then and the dances have a switch each', async its => {
   const { page, chosen } = await begin(its, [[1, 'idle', 'Hop'], [2, 'idle', 'Roll'], [3, 'dance', 'Spin']]);
   assert.deepEqual([page.theirs('free'), page.theirs('dances')], [['(Hop)', '(Roll)'], ['(Spin)']]);
+  await page.click(`own:${C}`);
+  const [{ key, how, design }] = page.played;
+  assert.deepEqual([key, how, design.plays.map(one => one.id)], [`bit.${C}`, { own: C }, [C]]);
   await page.click(`does:${A}`); await page.click(`does:${C}`);
   assert.deepEqual([page.theirs('free'), page.theirs('dances'), chosen(A), chosen(B), chosen(C)], [['Hop', '(Roll)'], ['Spin'], false, true, false]);
   assert.deepEqual([await page.back(), chosen(C), await page.back(), chosen(A), await page.again(), chosen(A)], ['Bit: Spin', true, 'Bit: Hop', true, 'Bit: Hop', false]);

@@ -444,15 +444,5 @@
       "grip": [1, 5]
     }
   },
-  "evil": { "eyes": { "white": "#FFC9BE" } },
-  "wardrobe": {
-    "suit": { "arms": "j", "legs": "p",
-      "front": { "on": ["....lwwwwl....", "....jlkklj....", "....jjttjj...."] },
-      "side": { "on": [".....jjjlww..", ".....jjjjlk..", ".....jjjjjt.."] } },
-    "hoodie": true,
-    "cape": {
-      "front": { "behind": [0, 0, [".ooiiiiiiiioo.", ".ooiiiiiiiioo.", ".oiiiiiiiiiio.", "ooiiiiiiiiiioo", "ooiiiiiiiiiioo"]], "on": ["....oo..go....", "..............", ".............."] },
-      "side": { "behind": [0, 0, ["...ooii......", "...ooii......", "..oooii......", "..oooii......", ".ooooii......"]], "on": [".....og......", ".............", "............."] } },
-    "armor": true
-  }
+  "evil": { "eyes": { "white": "#FFC9BE" } }
 }

@@ -11,10 +11,8 @@ import { blit, bounds } from '../pixels.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
 import { slam } from './warleap.js';
-import { lastSeen, room } from './miss.js';
 
 const LEAN = 0.16;                     // how far the great spears lean toward where it hovers (radians)
-const FASTER = 1.7;                    // how much faster it all is over around one that hits nobody
 export const ASH = ['#2A2226', '#3D3337', '#54484C', '#76686C'];   // clouds of ash and smoke, dark to light
 const STONE = ['#54484C', '#6E5F51', '#8C7B6B', '#A89584'];
 
@@ -97,33 +95,30 @@ function tongues(x, y, u, n, high, fire, now, wide = 1) {
   }
 }
 
-// The great spear for one foe (`seen`, foe(): where that one is, lastSeen in miss.js): `k` (0..1) how far the clouds have torn open over it, `peek` how far its point is out of them, `fall`
+// The great spear for one foe: `k` (0..1) how far the clouds have torn open over it, `peek` how far its point is out of them, `fall`
 // how far it has fallen, `sink` how far the rocks are back in the ground. It goes through where the foe stands and on down to the
 // bottom of the screen. `made`: the drawings all of them share. `reach`: how far the fire races along the ground.
-// misses(place): its foe is gone, and it goes down on the empty place (emptyPlace in miss.js).
-function greatBlow(me, seen, fire, size, made, reach) {
+function greatBlow(me, foe, fire, size, made, reach) {
   const { u, rows, blade, half, sunk, many } = size, s = me.s;
-  const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, missed: false, landed: null, foe: seen, x: seen().x, angle: 0, floor: floorY() };
-  const age = now => (blow.landed === null ? -1 : (now - blow.landed) * (blow.missed ? FASTER : 1)), whole = () => blow.floor / Math.cos(blow.angle);   // (from the ground to the top of the screen, along it)
+  const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, landed: null, x: foe.x, angle: 0, floor: floorY() };
+  const ground = () => (foe.meeting ? foe.y : floorY());          // (against another god's big attack it only comes down to that: godsclash.js)
+  const age = now => (blow.landed === null ? -1 : now - blow.landed), whole = () => blow.floor / Math.cos(blow.angle);   // (from the ground to the top of the screen, along it)
   // Where it will be: leaning toward where Ares hovers, unless its end or its point would be off the screen then.
   const aim = () => {
-    const foe = blow.foe(), side = Math.sign(me.x - foe.x) || -me.face, floor = blow.floor = floorY();
-    const slant = Math.tan(side * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
+    const floor = blow.floor = ground(), slant = Math.tan((Math.sign(me.x - foe.x) || -me.face) * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
     const leans = Math.min(x, end) > half * u && Math.max(x, end) < env.W - half * u;
     blow.x = leans ? x : foe.x; blow.angle = leans ? Math.atan(slant) : 0;
   };
   // How far its point is from the ground, along itself, and a place on it so far up. (Before it falls, the point waits over the foe's
   // head, however high up that one is.)
-  const waits = () => { const { y, s, shape } = blow.foe(); return clamp((blow.floor - y + (shape.bh + shape.leg + 2) * s) / Math.cos(blow.angle), whole() - 0.62 * blade * u, whole() + u); };
+  const waits = () => clamp((blow.floor - foe.y + (foe.shape.bh + foe.shape.leg + 2) * foe.s) / Math.cos(blow.angle), whole() - 0.62 * blade * u, whole() + u);
   const left = () => {
     if (!blow.fall) blow.out = waits();
     const out = blow.out ?? waits();
-    return blow.fall ? lerp(out, -sunk * u, blow.fall ** 2) : lerp(whole() + u, out, blow.peek);
+    return blow.fall ? lerp(out, foe.meeting ? 0 : -sunk * u, blow.fall ** 2) : lerp(whole() + u, out, blow.peek);
   };
   blow.at = q => ({ x: blow.x + Math.sin(blow.angle) * q, y: blow.floor - Math.cos(blow.angle) * q });
-  blow.point = () => blow.at(left());
-  blow.passed = () => blow.point().y >= blow.foe().y || blow.fall >= 1;
-  blow.misses = place => { blow.foe = lastSeen(place); blow.missed = true; reach = Math.min(reach, room() / u); };
+  blow.passed = () => blow.at(left()).y >= foe.y || blow.fall >= 1;
   // The fire that bursts up as it lands: a pillar, and a crown thrown outward, that fall back again.
   const burst = now => {
     const t = age(now), up = Math.min(1, t / 90), falls = (from, ms) => up * rows * Math.min(1, Math.exp((from - t) / ms));
@@ -143,11 +138,11 @@ function greatBlow(me, seen, fire, size, made, reach) {
   blow.draw = now => {
     const t = age(now), ctx = env.ctx, a = ctx.globalAlpha;
     ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, blow.floor + 1e5); ctx.clip();   // (what is in the ground doesn't show)
-    if (t >= 0) SLABS.slice(0, blow.missed ? 1 : many ? 2 : 4).forEach(([off, which, tilt], i) => {
+    if (t >= 0) SLABS.slice(0, many ? 2 : 4).forEach(([off, which, tilt], i) => {
       const it = made.slabs[which], out = easeOut(clamp((t - 30 - i * 40) / 140, 0, 1)) * (1 - blow.sink ** 2);
       if (out > 0) for (const side of [-1, 1]) it.draw(blow.x + side * (half / 2 + off * rows / 90) * u, blow.floor + 2 * u + (1 - out) * it.tall * 1.1, side * tilt, side < 0);
     });
-    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
+    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (foe.meeting && blow.fall === 1 ? 0.014 * Math.sin(now / 21) : t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
     ctx.restore();
     if (t >= 300 && t < 1700) burst(now);                          // (behind the foe by now: it's to be seen going down)
     if (blow.k > 0) {
@@ -164,10 +159,10 @@ function greatBlow(me, seen, fire, size, made, reach) {
   };
   // It has landed: the ground shakes and breaks, rocks and sparks fly.
   blow.land = () => {
-    const { x, floor } = blow, foe = blow.foe(), n = many || blow.missed ? 8 : 24, far = floor / s;
+    const { x, floor } = blow, n = many ? 8 : 24, far = floor / s;
     blow.landed = clockNow();
-    slam(me, x, floor, blow.missed ? 0.5 : many ? 1.1 : 1.45, true);
-    if (blow.struck && floor - foe.y > 3 * u) slam(me, foe.x, foe.y, blow.missed ? 0.5 : 1, true);    // (and what the foe stands on, further up)
+    slam(me, x, floor, many ? 1.1 : 1.45, true);
+    if (floor - foe.y > 3 * u) slam(me, foe.x, foe.y, 1, true);    // (and what the foe stands on, further up)
     for (let i = 0; i < n; i++) {
       bit(s, x + rand(-half, half) * u, floor - s, rand(-0.45, 0.45) * far, -rand(0.5, 1.5) * far, 1250, 3.4, STONE, { g: 2.2 * far * s, shrink: false });
       bit(s, x + rand(-half, half) * u, floor - rand(0, 10) * u, rand(-0.5, 0.5) * far, -rand(0.2, 0.9) * far, 900, 1.8, fire.slice(0, 3), { g: 0.9 * far * s });
@@ -184,13 +179,13 @@ function greatBlow(me, seen, fire, size, made, reach) {
   return blow;
 }
 
-// A spear for each of the foes (all: where each of them is, lastSeen in miss.js), their squares u screen pixels big. gate(x, now, k): draws the clouds one comes out of, k of the way
+// A spear for each of the foes, their squares u screen pixels big. gate(x, now, k): draws the clouds one comes out of, k of the way
 // torn open. Returns { blows: one for each foe, as greatBlow says, half: how wide a blade is to either side, in squares, burn(part):
 // burns them away, from the end down, so far (0..1) }.
-export function skySpears(me, all, { fire, u, many, gate }) {
+export function skySpears(me, foes, { fire, u, many, gate }) {
   const size = measure(u, many), { rows, half, sunk } = size;
   const spear = kept(greatSpear(me, fire, size), u), slabs = [0.23, 0.15, 0.085].map(k => kept(slab(Math.max(4, Math.round(rows * k * (many ? 0.65 : 1))), fire), u));
-  const blows = all.map(seen => greatBlow(me, seen, fire, size, { spear, slabs, gate }, env.W / u / (many ? 4 : 1.6)));
+  const blows = foes.map(foe => greatBlow(me, foe, fire, size, { spear, slabs, gate }, env.W / u / (many ? 4 : 1.6)));
   const n = spear.px.length, goes = spear.px.map(([c, r], i) => [c, r, 0.8 * (1 - i / n) + 0.2 * hash(c, r, 2)]).sort((a, b) => a[2] - b[2]);
   let gone = 0;
   return { blows, half, burn(part) {

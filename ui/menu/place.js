@@ -3,6 +3,8 @@
 //
 //   page      'everyone', 'add', 'one' (a companion), 'make', 'settings', 'clicks'
 //   id, tab   on 'one': whose page, and 'looks' or 'moves'
+//   looks     on 'one', on the tab Looks: which kind is open there ('skin', 'hat' …: pages/looks.js). It stays for the next companion somebody goes on
+//             to, also by way of Add companions; one that hasn't got that kind has its skins open
 //   step      on 'make': null for its first page, else { name, … }, a page inside it with whatever it needs to know
 //   kind, query       on 'add' and 'clicks': the kind that is chosen, and what is searched for
 //   pop       the key of the button whose small menu is open, or null
@@ -11,7 +13,7 @@
 //
 // Everything a page can be left with is in the list of ways back: it comes again as it was, at the height it was scrolled to, and with what
 // it had worked out (still).
-const START = { page: 'everyone', id: null, tab: 'looks', step: null, kind: 'all', query: '' };
+const START = { page: 'everyone', id: null, tab: 'looks', looks: 'skin', step: null, kind: 'all', query: '' };
 const WHERE = Object.keys(START);
 
 export function createPlace() {
@@ -31,14 +33,14 @@ export function createPlace() {
     go(page, more = {}) {
       leave();
       way = [];
-      Object.assign(place, START, { page }, more, { isList: false });
+      Object.assign(place, START, { page, ...(page === 'one' && place.page === 'one' && { looks: place.looks }) }, more, { isList: false });
     },
     // To a page that belongs to this one: Back leads here again. from: { top, focus }, how far the page is scrolled and the control that
     // led there.
     into(page, more = {}, from = {}) {
       way.push({ ...Object.fromEntries(WHERE.map(key => [key, place[key]])), ...from, kept });
       leave();
-      Object.assign(place, START, { page }, more, { isList: false });
+      Object.assign(place, START, { page, looks: place.looks }, more, { isList: false });
     },
     // Gives where one was, with its `top` and `focus`, or null when there is nothing to go back to (then in a narrow window it's the side
     // bar). isThere(id): whether this companion is still here.
@@ -47,7 +49,7 @@ export function createPlace() {
       while (way.length) {
         const was = way.pop();
         if (was.page === 'one' && !isThere(was.id)) continue;
-        for (const key of WHERE) place[key] = was[key];
+        for (const key of WHERE) if (key !== 'looks' || was.page === 'one') place[key] = was[key];
         kept = was.kept;
         return was;
       }

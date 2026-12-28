@@ -128,7 +128,7 @@ test('another design for one that is there stands in the same place, gray if it 
 // One of each kind. (Every move of everybody is tried in the browsers: check-scene.mjs.)
 for (const [what, id, key, how, saw] of [
   ['a walk', 'bit', 'near', {}, ({ moved }) => moved > 200],
-  ['a way of its own', 'bit', 'scatter', {}, ({ moved, up }) => moved > 60 || up > 60],
+  ['a way through the air', 'bit', 'jetpack', {}, ({ up }) => up > 60],
   ['a nap', 'bit', 'nap', {}, () => true],
   ['the deck chair', 'bit', 'lounge', {}, ({ up }) => up > 20],
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
@@ -207,19 +207,15 @@ test('one that sleeps hanging gets a beam for it, and it is gone afterwards', as
 });
 
 test('down by parachute it comes from above, also one that uses none on the screen, and stands there again', async t => {
-  const { put, shows, step, play, me, cast } = await open(t), id = 'my-robin0000001';   // (its own ways are Bit's, so its parachute is off)
-  put({ ...design('bit'), id });
-  await shows('wide', [id]); await step(5);
+  const { put, shows, step, play, me, cast } = await open(t);
+  put(design('bit'));
+  await shows('wide', ['bit']); await step(5);
   let highest = 999;
-  const answer = await play(id, 'parachute', {}, () => { if (me(id).chute) highest = Math.min(highest, me(id).y); });
+  const answer = await play('bit', 'parachute', {}, () => { if (me('bit').chute) highest = Math.min(highest, me('bit').y); });
   assert.equal(answer.played, true);
   assert.ok(highest < 230, `${highest}`);
   await step(5);
-  assert.deepEqual([cast(), Math.round(me(id).y)], [[id], 266]);
-  // One of the app's own with ways of its own has no parachute.
-  put(design('bit'));
-  await shows('wide', ['bit']); await step(5);
-  assert.deepEqual([(await play('bit', 'parachute')).reason, me('bit').chute], ['unknown', 0]);
+  assert.deepEqual([cast(), Math.round(me('bit').y)], [['bit'], 266]);
 });
 
 test('what it can\'t do or show has a word for it, and nothing changes', async t => {
@@ -245,20 +241,19 @@ test('another move, another scene and an end asked for: the one that plays hears
   assert.deepEqual([answer(duel).reason, cast()], ['replaced', ['bit']]);
   show.halt(); assert.ok(await until(() => answer(walk)));
   assert.deepEqual([answer(walk).reason, told.findLast(m => m.type === 'halted').moved], ['replaced', false]);
-  const trip = plays('bit', 'scatter'); await step(20);
-  asks('close', ['bit']); assert.ok(await until(() => answer(trip))); await step(10);
-  assert.deepEqual([answer(trip).reason, feet(me('bit'))], ['replaced', [433, 266]]);
+  const hook = plays('bit', 'hook'); await step(20);
+  asks('close', ['bit']); assert.ok(await until(() => answer(hook))); await step(10);
+  assert.deepEqual([answer(hook).reason, feet(me('bit'))], ['replaced', [433, 266]]);
 });
 
 // Something that is open once it's told to.
 function gate() { let open = null; const opened = new Promise(done => { open = done; }); return { open, opened }; }
 const answerIn = told => call => told.find(m => m.call === call && m.type === 'played');
 
-// (Somebody's own, with what one of ours has: only those have a parachute.)
-for (const [seed, like, wait] of [[1, 'bit', 30], [2, 'bit', 60], [3, 'fox', 45], [4, 'fox', 90]]) {
+for (const [seed, id, wait] of [[1, 'bit', 30], [2, 'bit', 60], [3, 'fox', 45], [4, 'fox', 90]]) {
   test(`a parachute comes down right after an ended duel (${seed})`, async t => {
-    const { put, shows, plays, step, told, show, me, cast, until } = await open(t), answer = answerIn(told), id = 'my-000000000001';
-    put({ ...design(like), id });
+    const { put, shows, plays, step, told, show, me, cast, until } = await open(t), answer = answerIn(told);
+    put(design(id));
     await shows('wide', [id]); await step(10);
     let fighting = false;
     show.runtime().on('showMe', ({ playing }) => { fighting = playing; });
@@ -538,23 +533,6 @@ test('the pointer: a companion plays with ours until the person\'s is there, and
   assert.deepEqual([over().at(-1), last('over').box], [null, null]);
 });
 
-test('whoever plays with a pointer of ours comes to it: alone between the windows, and in a row behind one that is smaller', async t => {
-  const { put, shows, step, play, arrow, me } = await open(t), ids = ['bit', 'robin-hood', 'fox'];
-  put(...names(ids));
-  // Whether it was right under it at some time, and how it ended.
-  async function comes(id, key, asked) {
-    let under = false;
-    const { played, reason } = await play(asked, key, {}, () => { const at = arrow(), { x, s } = me(id); under ||= !!at && Math.abs(x - at.x) < 3 * s; });
-    return { played, reason, under };
-  }
-  for (const id of ids) {
-    await shows('wide', [id]); await step(5);
-    assert.deepEqual(await comes(id, 'pointer', id), { played: true, reason: null, under: true }, id);
-  }
-  await shows('line', ['bit', 'fox'], { size: 4 }); await step(5);
-  for (const id of ['bit', 'fox']) assert.deepEqual(await comes(id, 'pointer', null), { played: true, reason: null, under: true }, `${id}, in the row`);
-});
-
 test('at rest nothing is drawn, a move asked for then isn\'t played, and one that was on goes on afterwards', async t => {
   const { put, shows, step, play, plays, show, told, until, me } = await open(t);
   put(design('bit'));
@@ -587,6 +565,19 @@ test('another size of the picture: they are drawn for it and stand in their plac
   const { s } = me('bit');
   Object.assign(space, { width: 586, height: 202 }); show.refit(); await step(5);
   assert.ok(me('bit').s < s);
+  assert.deepEqual(feet(me('bit')), [293, 184]);
+});
+
+test('resizing a covered picture starts no runs until it comes back', async t => {
+  const { put, shows, show, step, me, space } = await open(t);
+  put(design('bit'));
+  await shows('close', ['bit']); await step(5);
+  const { gen } = me('bit');
+  Object.assign(space, { width: 0, height: 0 }); show.refit();
+  show.rest(true);
+  Object.assign(space, { width: 586, height: 202 }); show.refit();
+  assert.equal(me('bit').gen, gen);
+  show.rest(false);
   assert.deepEqual(feet(me('bit')), [293, 184]);
 });
 

@@ -31,12 +31,11 @@ test('they go along with it, ahead of where it was told to be', { timeout: 12000
   const before = await quick();
   await win.evaluate('pictures.length = 0');
   let l = 200;
-  // (On, if need be, until there are enough pictures: a slow machine draws fewer of them, however fast they may come.)
-  for (let k = 0; k < 20 || (k < 50 && await quick() - before <= 8); k++) { l += 12; show(l); await sleep(16); }
+  for (let k = 0; k < 20; k++) { l += 12; show(l); await sleep(16); }
   assert.equal(await rate(), 'fast');
   await win.until(`me.x === ${l + 150}`, 'it is on its place again');
   const pictures = await win.evaluate('pictures'), last = l;
-  assert.ok(await quick() - before > 8, `${await quick() - before} of ${pictures.length} at the fast rate`);
+  assert.ok(await quick() - before > 8, 'at the fast rate');
   assert.ok(pictures.every(([x, at]) => Math.abs(x - at - 150) < 0.01), 'always on its place on the window');
   // (A headless page gets the moves when it gets them: how far ahead isn't the same each time.)
   assert.ok(pictures.some(([, at]) => at > last + 3), `the furthest is ${Math.max(...pictures.map(([, at]) => at))}, and the window ends at ${last}`);

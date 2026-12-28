@@ -84,8 +84,7 @@
           "....WWwwS....",
           "....vvvvS...."
         ],
-        "eyes": [[3, 8], [7, 8]],
-        "head": { "cols": [3, 8], "top": 1 }
+        "eyes": [[3, 8], [7, 8]]
       },
       "point": {
         "art": [
@@ -108,8 +107,7 @@
           "....WWWwwS...",
           "....vvvvvS..."
         ],
-        "eyes": [[3, 8], [7, 8]],
-        "head": { "cols": [6, 11], "top": 4 }
+        "eyes": [[3, 8], [7, 8]]
       },
       "grab": {
         "art": [
@@ -132,8 +130,7 @@
           "....WWWwwS...",
           "....vvvvvS..."
         ],
-        "eyes": [[3, 8], [7, 8]],
-        "head": { "cols": [4, 9], "top": 4 }
+        "eyes": [[3, 8], [7, 8]]
       },
       "ibeam": {
         "art": [
@@ -158,8 +155,7 @@
           "...WWWvvwwS..",
           "..vvvv..vvSS."
         ],
-        "eyes": [[4, 6], [7, 6]],
-        "head": { "cols": [3, 9], "top": 0 }
+        "eyes": [[4, 6], [7, 6]]
       },
       "resizeV": {
         "art": [
@@ -185,8 +181,7 @@
           ".....vWS.....",
           "......v......"
         ],
-        "eyes": [[4, 9], [7, 9]],
-        "head": { "cols": [3, 9], "top": 2 }
+        "eyes": [[4, 9], [7, 9]]
       },
       "resizeH": {
         "art": [
@@ -204,8 +199,7 @@
           ".....S.........S.....",
           "....................."
         ],
-        "eyes": [[8, 4], [11, 4]],
-        "head": { "cols": [7, 13], "top": 4 }
+        "eyes": [[8, 4], [11, 4]]
       },
       "hourglass1": {
         "art": [
@@ -226,8 +220,7 @@
           "WWWWWWWWWwS",
           "vvvvvvvvvvS"
         ],
-        "eyes": [],
-        "head": { "cols": [0, 9], "top": 0 }
+        "eyes": []
       },
       "hourglass2": {
         "art": [
@@ -248,8 +241,7 @@
           "WWWWWWWWWwS",
           "vvvvvvvvvvS"
         ],
-        "eyes": [],
-        "head": { "cols": [0, 9], "top": 0 }
+        "eyes": []
       },
       "hourglass3": {
         "art": [
@@ -270,8 +262,7 @@
           "WWWWWWWWWwS",
           "vvvvvvvvvvS"
         ],
-        "eyes": [],
-        "head": { "cols": [0, 9], "top": 0 }
+        "eyes": []
       }
     },
     "side": {
@@ -409,8 +400,7 @@
               "....WWWWh....",
               "....vvvvh...."
             ],
-            "eyes": [[3, 8], [7, 8]],
-            "head": { "cols": [3, 8], "top": 1 }
+            "eyes": [[3, 8], [7, 8]]
           },
           "point": {
             "art": [
@@ -433,8 +423,7 @@
               "....WWWWhh...",
               "....vvvvvh..."
             ],
-            "eyes": [[3, 8], [7, 8]],
-            "head": { "cols": [6, 11], "top": 4 }
+            "eyes": [[3, 8], [7, 8]]
           },
           "grab": {
             "art": [
@@ -457,8 +446,7 @@
               "....WWWWhh...",
               "....vvvvvh..."
             ],
-            "eyes": [[3, 8], [7, 8]],
-            "head": { "cols": [4, 9], "top": 4 }
+            "eyes": [[3, 8], [7, 8]]
           },
           "ibeam": {
             "art": [
@@ -483,8 +471,7 @@
               "...WWWvvWhh..",
               "..vvvv..vvhh."
             ],
-            "eyes": [[4, 6], [7, 6]],
-            "head": { "cols": [3, 9], "top": 0 }
+            "eyes": [[4, 6], [7, 6]]
           },
           "resizeV": {
             "art": [
@@ -510,8 +497,7 @@
               ".....vWh.....",
               "......v......"
             ],
-            "eyes": [[4, 9], [7, 9]],
-            "head": { "cols": [3, 9], "top": 2 }
+            "eyes": [[4, 9], [7, 9]]
           },
           "resizeH": {
             "art": [
@@ -529,8 +515,7 @@
               ".....h.........h.....",
               "....................."
             ],
-            "eyes": [[8, 4], [11, 4]],
-            "head": { "cols": [7, 13], "top": 4 }
+            "eyes": [[8, 4], [11, 4]]
           },
           "hourglass1": {
             "art": [
@@ -551,8 +536,7 @@
               "WWWWWWWWWWh",
               "vvvvvvvvvvh"
             ],
-            "eyes": [],
-            "head": { "cols": [0, 9], "top": 0 }
+            "eyes": []
           },
           "hourglass2": {
             "art": [
@@ -573,8 +557,7 @@
               "WWWWWWWWWWh",
               "vvvvvvvvvvh"
             ],
-            "eyes": [],
-            "head": { "cols": [0, 9], "top": 0 }
+            "eyes": []
           },
           "hourglass3": {
             "art": [
@@ -595,8 +578,7 @@
               "WWWWWWWWWWh",
               "vvvvvvvvvvh"
             ],
-            "eyes": [],
-            "head": { "cols": [0, 9], "top": 0 }
+            "eyes": []
           }
         },
         "side": {

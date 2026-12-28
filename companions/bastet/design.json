@@ -68,7 +68,7 @@
     },
     "head": {
       "cols": [2, 10],
-      "top": 3
+      "top": 2
     },
     "clothesRow": 11,
     "side": {
@@ -335,8 +335,7 @@
   },
   "fight": {
     "god": true,
-    "tempo": 0.7,
-    "ultra": "greatpaw"
+    "tempo": 0.7
   },
   "skins": {
     "sekhmet": {
@@ -1085,8 +1084,7 @@
               "eyes": [[14, 5]]
             }
           }
-        },
-        "head": { "cols": [2, 10], "top": 2 }
+        }
       }
     }
   }

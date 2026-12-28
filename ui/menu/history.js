@@ -4,7 +4,7 @@
 // A newer choice elsewhere retires the older steps for that setting.
 // A refused Undo or Redo stays on its side for another try.
 //
-//   { name, back(), again(), untouched(isBack) }
+//   { name, back(), again(), untouched(isBack), of }
 //   name          what was done, in the menu's language ("Bit: Rainbow", "Delete Pip")
 //   back, again   put it as it was, or as it was changed. A promise when somebody else does it; an answer with `refused` in it, or false,
 //                 says that nothing was done, and that it can be asked for again as often as one likes. Whether it will ever work needn't
@@ -16,12 +16,14 @@
 //   untouched     whether what this change set is still as it left it (isBack: as it was before, since it has been taken back). When something
 //                 else has changed it since, or it can't be put back any more, that step falls out and the one before it is taken: a newer
 //                 choice is never overwritten
-// changed(): something lasting was changed. A temporary step has Undo all the same.
+//   of            what it is about, as in `keys`, for a step without keys: 'bit skin'
+// changed(): something lasting was changed. A temporary step has Undo all the same. went(about): something was put back, or changed again:
+// what it's about, as in its keys ('clawd outfit head'), or null.
 const MOST = 60;
 
 export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-export function createHistory({ changed = () => {}, confirm = command => command() } = {}) {
+export function createHistory({ changed = () => {}, went = () => {}, confirm = command => command() } = {}) {
   const before = [], after = [];
   let pulled = null, work = Promise.resolve(), pressed = 0, kept = 0, writing = false;
 
@@ -114,6 +116,7 @@ export function createHistory({ changed = () => {}, confirm = command => command
       refused.delete(change);
       // (Without `again` it's over: Redo goes by it as if it had never been. So is what was undone while something new was changed: that ended Redo.)
       if (change.again && (isBack || then >= kept)) { entry.undone = then; to.push(entry); }
+      went(change.of ?? entry.keys?.[0] ?? null);
       return done?.notice ? done : change.name;
     }
     return stays ? false : null;
