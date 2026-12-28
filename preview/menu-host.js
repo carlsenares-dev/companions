@@ -21,7 +21,7 @@ export function menuHost({ runtime, canvas }) {
     restore(saved) { ({ rule, own } = saved); },
   };
 
-  const now = { sharp: false, login: true, full: false, attacks: true, icons: true, dock: true, windows: true, inside: true, off: new Set(['Mail']), outside: new Set(), pages: true, byHand: true };
+  const now = { sharp: false, login: true, full: false, attacks: true, icons: true, dock: true, windows: true, inside: true, off: new Set(['Mail']), outside: new Set(), pages: true, keepFree: false };
   const row = (key, label, more) => ({ key, label, on: now[key], set(on) { now[key] = on; }, ...more });
   // Each app has one choice, as in the app: everywhere, only its windows, or never, and without the first while they go inside none.
   // (Notes is one that shows a web page.)
@@ -47,7 +47,7 @@ export function menuHost({ runtime, canvas }) {
     computer: () => [row('login', t('startMac')), row('attacks', t('bigAttacksOver'), { hint: t('bigAttacksOverAbout') })],
     walk: () => [row('full', t('overFullScreen')), row('icons', t('placeIconsMac')), row('dock', t('placeDock')), row('windows', t('placeWindows')),
       ...(now.windows ? [row('inside', t('placeApps'))] : []), { key: 'apps', label: t('chooseApps'), says: summary(), rows: () => APPS.map(app) },
-      row('byHand', t('placeByHand'), { hint: t('placeByHandIs') })],
+      row('keepFree', t('keepFree'), { hint: t('keepFreeIs') })],
     about: () => [versionRow({ version: '0.9', look }), { key: 'licenses', label: t('licenses'), hint: t('licensesHint'), text: t('settings.open'), go: () => 'In the app, a window with the licenses opens' }],
   };
   return { everyone, opens, settings, storesAtOnce: true };

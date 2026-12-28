@@ -66,7 +66,7 @@ impl Engine {
 /// Where companions may go: the user's switches ("Where companions go" in the settings window,
 /// read from the settings by `places.rs`). The one place these rules live: the finder reads
 /// nothing they leave out, and `choose` keeps nothing they leave out. All on by default, also the
-/// web pages of every program (`Engine::pages_on`).
+/// web pages of every program (`Engine::pages_on`), but `keep_free`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SpotRules {
     /// Desktop icons (`On::Desktop`).
@@ -76,9 +76,9 @@ pub struct SpotRules {
     /// Inside apps' windows (`On::Window`: boxes and the ends of lines), for every program but
     /// those in `off_apps`.
     pub apps: bool,
-    /// Clear lines inside apps where a companion covers something (`Spot::by_hand`): a person may
-    /// put one there, nobody goes there on its own.
-    pub by_hand: bool,
+    /// Nobody stays over text and controls ("Keep text free"; `keepFree` in engine/occupied.js). Then no place is one by hand
+    /// (`by_hand`), and the snapshots say where the desktop's icons and widgets are (`Snapshot::icons`), also with `icons` off.
+    pub keep_free: bool,
     /// Apps' windows at all, from the outside as well: for every program but those in `off_windows`. Nobody goes inside one
     /// whose outside is switched off. (`window_on`; what follows it is `Snapshot::barred`.)
     pub windows: bool,
@@ -95,7 +95,7 @@ pub struct SpotRules {
 impl Default for SpotRules {
     fn default() -> Self {
         SpotRules {
-            icons: true, taskbar: true, apps: true, by_hand: true, windows: true,
+            icons: true, taskbar: true, apps: true, keep_free: false, windows: true,
             off_windows: Vec::new(), off_apps: Vec::new(), pages: Vec::new(), pages_off: Vec::new(),
         }
     }
@@ -128,10 +128,21 @@ impl SpotRules {
         SpotRules { icons, taskbar, apps, off_apps: keys(off_apps), ..SpotRules::default() }
     }
 
-    /// The same rules with the places by hand switched on or off.
-    pub fn with_by_hand(mut self, on: bool) -> SpotRules {
-        self.by_hand = on;
+    /// The same rules with "Keep text free" switched on or off.
+    pub fn with_keep_free(mut self, on: bool) -> SpotRules {
+        self.keep_free = on;
         self
+    }
+
+    /// Whether a person may put a companion where it covers something: the clear lines inside apps where it does (`Spot::by_hand`)
+    /// are places then. Nobody goes there on its own.
+    pub fn by_hand(&self) -> bool {
+        !self.keep_free
+    }
+
+    /// Whether anybody has to know where the desktop's icons are: they are places, or are to be kept free.
+    pub fn looks_at_icons(&self) -> bool {
+        self.icons || self.keep_free
     }
 
     /// The same rules with apps' windows switched on or off, all of them.
@@ -217,13 +228,13 @@ impl SpotRules {
         match spot.on {
             On::Desktop => self.icons,
             On::Taskbar(_) => self.taskbar,
-            On::Window(_) => self.app_on(&spot.app) && (self.by_hand || !spot.by_hand),
+            On::Window(_) => self.app_on(&spot.app) && (self.by_hand() || !spot.by_hand),
         }
     }
 
     /// Everything the finder looks for is switched off: nothing is looked at.
     pub fn nowhere(&self) -> bool {
-        !self.icons && !self.taskbar && !self.inside()
+        !self.looks_at_icons() && !self.taskbar && !self.inside()
     }
 }
 
@@ -2075,7 +2086,7 @@ mod tests {
         assert!(!kept.iter().any(|s| s.id == "x" || s.id.starts_with('d')));
         assert_eq!(kept.len(), 6 + 3 + 10 + 200);
         // Without those by hand they are gone.
-        assert_eq!(choose(kept, &rules.with_by_hand(false), &[]).len(), 6 + 10 + 200);
+        assert_eq!(choose(kept, &rules.with_keep_free(true), &[]).len(), 6 + 10 + 200);
     }
 
     #[test]
@@ -2098,6 +2109,9 @@ mod tests {
         assert_eq!(kept(&SpotRules::new(true, true, false, Vec::<String>::new())), ["icon0", "search"]);
         let none = SpotRules::new(false, false, false, ["chrome.exe"]);
         assert!(kept(&none).is_empty() && none.nowhere());
+        // To keep them free somebody has to know where the icons are, and still none of them is a place.
+        let free = none.with_keep_free(true);
+        assert!(kept(&free).is_empty() && !free.nowhere() && free.looks_at_icons() && !free.by_hand());
         assert!(!SpotRules::default().nowhere() && !SpotRules::default().some_apps_off());
         // The list is kept sorted and without doubles, so equal switches compare equal.
         assert_eq!(SpotRules::new(true, true, true, ["b.exe", "A.exe", "a.exe", " "]), SpotRules::new(true, true, true, ["a.exe", "b.exe"]));
@@ -2937,7 +2951,7 @@ mod tests {
         assert_eq!(over.len(), 4);
         assert!(over.iter().all(|s| s.weight == 0.0 && s.room != Some(0)));
         // Switched off: the six, and nothing by hand.
-        let kept = choose(on, &SpotRules::default().with_by_hand(false), &[]);
+        let kept = choose(on, &SpotRules::default().with_keep_free(true), &[]);
         assert!(kept.len() == MAX_EDGES && kept.iter().all(|s| !s.by_hand));
     }
 
@@ -3184,7 +3198,7 @@ mod tests {
         let kept = choose(all.clone(), &SpotRules::default(), &[]);
         assert_eq!(kept.iter().filter(|s| s.kind == SpotKind::Guess).count(), MAX_GUESSES);
         assert_eq!(kept.len(), MAX_BY_HAND + MAX_GUESSES);
-        assert!(choose(all, &SpotRules::default().with_by_hand(false), &[]).is_empty());
+        assert!(choose(all, &SpotRules::default().with_keep_free(true), &[]).is_empty());
     }
 
     #[test]

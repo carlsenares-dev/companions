@@ -285,8 +285,8 @@
   "menu.placeWindows": "창",
   "menu.placeApps": "앱 안",
   "menu.windowAppsNone": "앱을 열면 여기에 표시돼요.",
-  "menu.placeByHand": "직접 놓는 곳 어디든",
-  "menu.placeByHandIs": "무언가를 가리는 곳에도",
+  "menu.keepFree": "글자 가리지 않기",
+  "menu.keepFreeIs": "글자, 버튼, 그림 위에는 머물지 않아요",
   "menu.chooseApps": "앱 선택",
   "menu.chooseAppsChanged": {
     "other": "{n}개 변경됨"
