@@ -32,7 +32,7 @@ export function createAbove(kind, plays) {
       if (was) was.run = g;
       if (was?.its.owner === heap.owner && Math.abs(was.x - x) < aside * wide) return;
       if (was) was.run = null;
-      const its = lend(field, heap, from, to, deep), n = Math.min(most, Math.round(many * wide)), units = each * wide * (H / S + 2) / speed / n;      // (so much for each column in a second, by all that come down in it)
+      const its = lend(field, heap, from, to, deep), n = Math.round(Math.min(many * wide, Math.max(wide, most - inAll()))), units = each * wide * (H / S + 2) / speed / n;      // (so much for each column in a second, by all that come down in it)
       const set = createFlakes(flaky, S, W, H, 0, { n, from, wide: to - from, down: (on, x) => brings(field, its, on, x, units) });
       startFlakes(set, 0, true, field, Math.floor(field.at));
       all.push({ run: g, its, set, x });

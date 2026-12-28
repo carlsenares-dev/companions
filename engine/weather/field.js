@@ -700,6 +700,7 @@ function lumpsOff({ S, H, kind: { lumps: { most, wide }, windows: { least, remai
   for (let c = 0; c < n; c++) {
     const lies = h[c] + heap.trod[c], its = heap.lent[c];
     setHeight(heap, c, keeps(c), heap.trod[c] * (1 - share));
+    if (its) heap.lent[c] = its * (h[c] + heap.trod[c]) / lies;
   }
   staysSo(heap);
   if (heap.dirty) redraw(heap);                            // (what falls isn't seen lying there any more)
@@ -773,7 +774,7 @@ export const fineAt = ({ strip }, k) => strip?.fine[k] ?? 0;
 // where it should have landed (its window moved or is gone).
 export function land(field, { x, units, lent = 0, got, to, toY, spare }) {
   const heap = field.heaps.get(to), { leaves, spread } = field.kind.lumps;
-  const at = heap && heap.goneAt == null && heap.y === toY ? columnAt(field, heap, x) : -1, own = units;
+  const at = heap && heap.goneAt == null && heap.y === toY ? columnAt(field, heap, x) : -1, own = units - lent;
   if (at < 0) return false;
   if (!spare && own > TINY) for (let i = 0; i < spread.length; i++) {
     const c = at + i - (spread.length >> 1);
@@ -848,8 +849,8 @@ export function take(field, heap, x, units) {
   const c = columnAt(field, heap, x), taken = c < 0 ? 0 : Math.min(units, heap.h[c]);
   if (!(taken > 0)) return 0;
   const its = Math.min(taken, heap.lent[c]);               // (what was only lent there first; and no more than still lies there is lent: setHeight)
-  setHeight(heap, c, heap.h[c] - taken);
   heap.lent[c] -= its; heap.carried += its;
+  setHeight(heap, c, heap.h[c] - taken);
   return taken;
 }
 // What comes down over `n` columns, most of it in the middle: the share of the i-th of them (all together 1).
@@ -864,7 +865,7 @@ export function put(field, heap, x, units, got) {
 }
 // So much was put on that column. As long as some is lent on this edge, what was taken up of that is lent again, wherever it comes down there; whatever is more than that (somebody else's ball) lies there as any other snow.
 function lentAgain(field, heap, c, units) {
-  const its = units;
+  const its = Math.min(heap.carried, units);
   if (its > 0 && field.lends.some(({ owner }) => owner === heap.owner)) { heap.lent[c] += its; heap.carried -= its; }
 }
 // (Whatever doesn't fall from the sky can end up too steep at an end of the edge: ends.js.)
