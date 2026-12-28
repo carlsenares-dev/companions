@@ -115,7 +115,7 @@ impl<P: Default + PartialEq> Tab<P> {
             _ => return Ok(false),
         };
         // (The last one is for another title.)
-        let most = if why == Why::Title { CHECKS.0 } else { CHECKS.0 - 1.0 };
+        let most = if why == Why::Title { CHECKS.0 } else { CHECKS.0 };
         if self.behind() || self.page == P::default() || !self.checks.left((most, CHECKS.1), slower, now) {
             return Ok(false);
         }

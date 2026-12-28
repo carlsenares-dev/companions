@@ -430,7 +430,7 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
                 SpotKind::Line => {
                     let lines = spread(&members, cap);
                     for i in members.into_iter().filter(|i| !lines.contains(i)) {
-                        if bodies.iter().any(|b| is_near(&spots[i], b)) {
+                        if bodies.iter().any(|b| is_near(&spots[i], b) && super::covered::sat_on(&spots[i], bodies).next().is_some()) {
                             spots[i].hold = Hold::Leaving;
                         }
                     }

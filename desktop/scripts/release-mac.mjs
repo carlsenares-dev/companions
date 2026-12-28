@@ -204,7 +204,7 @@ function mounted(image, how, what, { run, wait }) {
     return what(folder);
   } finally {
     again(() => {
-      if (tried && !isIn()) return;
+      if (tried && isIn() === null) return;
       tried = true;
       run('hdiutil', ['detach', disk]);
     }, wait);
