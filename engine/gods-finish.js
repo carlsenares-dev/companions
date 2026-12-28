@@ -21,17 +21,16 @@ export default function godsFinish(moves) {
     const kit = { span: (me, base) => span(me, base, D), crowded, face, drop: g => drop(D, g), home: { x: loser.x, y: loser.y }, ledges: D.ledges().filter(l => l.kind === 'edge' || l.kind === 'floor') };
     if (!attack?.clear || saved) return;
     // (As the attack sees it, from where both stand when it begins.)
-    const ways = attack.clear(loser, winner), here = () => ({ x: winner.x, y: winner.y }), way = place => findWay(winner, loser, place, ways, kit), planned = way(here());
-    if (!planned || !(D.gods.tries ?? chance(MISSES))) return;
+    const ways = attack.clear(loser, winner), here = () => ({ x: winner.x, y: winner.y }), way = place => findWay(winner, loser, place, ways, kit);
+    if (!way(here()) || !(D.gods.tries ?? chance(MISSES))) return;
     const { g } = fighterOf(D, winner);
     let goes = null;
-    // (The attack asks. From here on the one that was there is gone, wherever to: with no way left now, by the one there was at the start; and with
-    // that place gone as well, straight up.)
+    // (The attack asks. From here on the one that was there is gone, wherever to: the way it had may have gone meanwhile, then it's straight up.)
     const slips = (target, ms) => {
       const U = D.ultra, place = here();
       if (target !== winner || goes || !U.on || !D.live() || !isCurrent(fighterOf(D, loser).g)) return null;
       U.claimed.add(winner);                            // (its awe has no say any more, nor has what keeps the two apart)
-      goes = { place, by: clockNow() + ms, way: way(place) ?? (spotPoint(winner, planned.spot) && planned) };
+      goes = { place, by: clockNow() + ms, way: way(place) };
       return place;
     };
     const dodges = async () => {
