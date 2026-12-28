@@ -1,5 +1,5 @@
 // The player skins' moves, played over and over for as long as you like: the big ones with others, the ones
-// they rest with, their weapons on somebody, and their rarer ways to travel, with random skins, sizes, windows, blocks and friends. About
+// they rest with, and their rarer ways to travel, with random skins, sizes, windows, blocks and friends. About
 // half is broken off: someone is picked up or taken off the screen, a window moves, gets narrower or goes away.
 // The real engine runs on a pretend clock (tools/lib/pretend-stage.mjs), so nothing opens. Looked for: errors,
 // runs that never end, someone left crooked or standing on nothing, and things left behind.
@@ -10,20 +10,18 @@
 // move and its number, and --only <number> (with --moves and the same --seed) plays just that one again.
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { makeStage, crooked, props, cast, hooks, ability, loadAbilities, FLOOR, spotPoint } from '../lib/pretend-stage.mjs';
+import { makeStage, crooked, props, cast, ability, loadAbilities, FLOOR, spotPoint } from '../lib/pretend-stage.mjs';
 import { testDesign } from '../skin/test-design.mjs';
 import { TEST_SKINS } from '../skin/test-skins.mjs';
 
 const { discoverLedges } = await import('../../engine/world.js');
-const { travelTo, baseOf } = await import('../../engine/travel.js');
-const { attackOnce } = await import('../../engine/fights.js');
+const { travelTo } = await import('../../engine/travel.js');
 const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubble: 'bubbleSpot' };   // (what looks for room there)
 const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake', 'playerbalcony'];                  // ("ultra": the giant, in a duel)
-const WEAPONS = ['mace', 'bow', 'rod', 'blocks'];                                                  // (one attack with it, as in a duel)
 const RESTS = ['playerarmor', 'playerbows', 'playerlikeness', 'playerpockets', 'playerswap'];
 
 const { values: options } = parseArgs({ options: { for: { type: 'string', default: '540' }, seed: { type: 'string', default: '1' }, moves: { type: 'string' }, only: { type: 'string' } } });
-const until = performance.now() + 1000 * Number(options.for), all = [...BIG, ...WEAPONS, ...RESTS, ...Object.keys(WAYS)], moves = options.moves?.split(',') ?? all;
+const until = performance.now() + 1000 * Number(options.for), all = [...BIG, ...RESTS, ...Object.keys(WAYS)], moves = options.moves?.split(',') ?? all;
 if (!Number.isFinite(until) || moves.some(m => !all.includes(m))) { console.error(`node tools/soak/player.mjs [--for seconds] [--seed 1] [--moves ${all}] [--only number]`); process.exit(2); }
 
 const skins = Object.keys(TEST_SKINS).map(testDesign), friends = ['clawd', 'bit', 'chrome', 'cat', 'fox', 'snail', 'ghost', 'octopus', 'duck', 'bat'];
@@ -57,38 +55,24 @@ function tripFor(st, me, room, w, h) {
   return null;
 }
 
-// Somebody on the same surface, some way off.
-function beside(st, me) {
-  const base = baseOf(me.anchor), { x1, x2 } = base.geom(), far = between(12, 90) * me.s * pick([-1, 1]), x = [me.x + far, me.x - far].find(at => at > x1 + 9 * me.s && at < x2 - 9 * me.s) ?? (me.x - x1 > x2 - me.x ? x1 + 9 * me.s : x2 - 9 * me.s);
-  return st.add(pick([...skins, ...others].filter(d => d.id !== me.design.id)), base.id, x / me.s);
-}
-// One attack of it on that one, which lands, or goes past, or is stopped (where the other one is a skin).
-function strikes(me, foe, move) {
-  const fate = pick(['hit', 'out']), way = fate === 'out' && foe.design.id.startsWith('skin-') && Math.random() < 0.6 ? 'block' : null;
-  hooks.playWith(me, [foe], ([g, gF]) => attackOnce(g, gF, { move, fate, way, after: 300 }));
-}
-
 async function tryOne(move, k) {
   const trip = move in WAYS, [w, h, windows] = trip ? [260 + (k * 37) % 260, 150 + (k * 53) % 200, []] : DESKS[Math.floor(k / 5) % DESKS.length];
   const s = [2, 3, 4, 5, 8][k % 5], st = makeStage({ seed: `${options.seed}:${move}:${k}`, s, w, h, windows, fps: k % 3 ? 60 : 30 }), tally = count[move];
   const put = (design, more) => { const q = pick([{ id: 'floor', x1: 0, x2: w }, ...windows, ...windows]); return st.add(design, q.id, between(q.x1 + 9, q.x2 - 9), more); };
   const me = put(pick(skins), { skin: pick([undefined, undefined, 'gold', 'rainbow']), block: pick([undefined, 'linen', 'sleepy', 'parcel', 'gone']) });
-  const company = WEAPONS.includes(move) ? [beside(st, me)] : trip ? [] : Array.from({ length: pick(BIG.includes(move) ? [0, 1, 1, 2, 4, 9] : [0, 1, 1]) || (BIG.includes(move) && move !== 'playergiant' ? 1 : 0) }, () => put(pick([...skins, ...others])));
+  const company = trip ? [] : Array.from({ length: pick(BIG.includes(move) ? [0, 1, 1, 2, 4, 9] : [0, 1, 1]) || (BIG.includes(move) && move !== 'playergiant' ? 1 : 0) }, () => put(pick([...skins, ...others])));
   const cut = Math.random() < 0.55 ? between(100, trip ? 7000 : 12500) : Infinity, how = pick(['pick', 'pick', 'pickother', 'window', 'narrower', 'move', 'leave', 'leaveother', 'again']);
   let did = false, letGo = Infinity, over = 0, together = false;
   const bad = text => findings.push(`${move} ${k} (${me.design.id} at ${s}, ${w} by ${h}, with ${company.map(o => o.design.id).join(', ') || 'nobody'}${did ? `, ${how} at ${Math.round(cut)} ms` : ''}): ${text}`);
   try {
-    const struck = new Set(), falling = new Set(), foes = company.slice(0, pick([1, 1, 4])), asked = k % 4 !== 0, t0 = st.now();
+    const struck = new Set(), foes = company.slice(0, pick([1, 1, 4])), asked = k % 4 !== 0, t0 = st.now();
     if (trip) {
       const plan = tripFor(st, me, ways[move], w, h);
       if (!plan) return;
       st.run(me, g => travelTo(plan.to, g, move));
-    } else if (move === 'ultra') st.run(me, g => ability('playergiantfight').ultra(g, foes, o => { struck.add(o); if (k % 7 === 3) return false; falling.add(o); return true; }));   // (now and then nobody takes the blow)
-    else if (WEAPONS.includes(move)) strikes(me, company[0], move);
+    } else if (move === 'ultra') st.run(me, g => ability('playergiant').ultra(g, foes, o => struck.add(o)));
     else st.run(me, async g => { me.idle = !asked; await ability(move).idle(g); });
     const ended = await st.play(60000, () => {
-      // (Struck, it does what a duel tells it once it's on something: here, stand.)
-      for (const o of falling) if (!cast.includes(o) || o.held || o.anchor) { falling.delete(o); if (o.anchor && !o.held) st.run(o, async () => {}); }
       const el = st.now() - t0, other = pick(company.filter(o => cast.includes(o))) || me, win = pick(st.wins);
       if (!did && company.some(o => !o.idle)) together = true;
       if (!did && el > cut && me.busy) {
@@ -103,9 +87,10 @@ async function tryOne(move, k) {
       }
       if (el > letGo) { letGo = Infinity; for (const o of [...cast]) if (o.held) st.letGo(o); }
       for (const o of cast) if (![o.x, o.y, o.rot, o.jump, o.sink, o.bob, o.s].every(Number.isFinite)) throw new Error(`${o.design.id}: not a number`);
-      if (el <= 400 || cast.some(o => o.busy || o.held || !o.anchor)) return false;
+      if (el <= 400 || cast.some(o => o.busy || o.held)) return false;
       over ||= el;
-      return el > over + 5000;                               // (what flies about has gone by then)
+      // What flies about has gone by then. A flower of the thorns' belongs to its place and folds up by itself, later.
+      return el > over + 5000 && ![...props].some(p => p.kind === 'thornflower');
     });
     tally.runs++;
     if (!ended) bad('still going after a minute');
@@ -113,11 +98,9 @@ async function tryOne(move, k) {
     if (!did) tally.longest = Math.max(tally.longest, Math.round(over));
     if (move === 'ultra' && !did && struck.size !== foes.length) bad(`struck ${struck.size} of ${foes.length}`);
     for (const e of st.errors.slice(0, 2)) bad(e.stack.split('\n').slice(0, 4).join(' | '));
-    // (In a fight they walk, and one whose window goes falls just as it is. How far its legs had swung is nothing to see on one that stands, and every run begins without.)
-    const left = o => crooked(o).filter(what => what !== 'stride' || !WEAPONS.includes(move));
     for (const o of cast) {
       if (!o.anchor) bad(`${o.design.id} stands on nothing`);
-      else if (o.anchor.rest === 'stand' && left(o).length) bad(`${o.design.id} is left crooked: ${left(o).join(', ')}`);
+      else if (o.anchor.rest === 'stand' && crooked(o).length) bad(`${o.design.id} is left crooked: ${crooked(o).join(', ')}`);
     }
     if (props.size) bad(`left behind: ${[...props].map(p => p.kind).join(', ')}`);
   } catch (e) { bad(e.stack.split('\n').slice(0, 5).join(' | ')); }

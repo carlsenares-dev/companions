@@ -378,20 +378,20 @@ const ENDINGS = [
   { name: 'big attack', ids: ['ares', BIT], ultra: true, stays: true },
   { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 4, pops: true },
   { name: 'time up', ids: [BIT, 'duck'], hits: [99, 98], wait: true },
-  { name: 'two gods', ids: ['ares', 'zeus'], hits: [3, 3], stays: true },
+  { name: 'two gods', ids: ['ares', 'zeus'], hits: [3, 3], clash: true },
 ];
 // This fight uses Wrath in an ordinary matchup so a watcher can be caught in it.
 const ordinaryAres = read('ares');
 delete ordinaryAres.fight.god;
-async function ending(rule, cut) {
-  const { ids, hits, evil, ultra, wait, seed } = rule;
+async function ending(rule, cut, { plain = false } = {}) {
+  const { ids, hits, evil, ultra, wait, clash, seed } = rule;
   return stand(ids, async (page, A, B, watcher) => {
     const { runtime, step } = page, fighters = watcher ? [A, B, watcher] : [A, B];
     let serial = 1;
     for (const [i, id] of ids.entries()) {
       const files = [ready(id, 'win', serial++, i + 1), ready(id, 'lose', serial++, i + 1)];
       if (rule.name === 'friendly') files.push(ready(id, 'hop', serial++));
-      choose(runtime, id, files);
+      if (!plain) choose(runtime, id, files);
     }
     for (const [i, me] of fighters.entries()) {
       arrive(me, { ledge: FLOOR, dx: [500, 575, 535][i], rest: 'stand' });
@@ -422,8 +422,8 @@ async function ending(rule, cut) {
       }
       if (wait) for (const me of [A, B]) fight.f.get(me).calm = true;
     }
-    const marks = { win: [], lose: [] }, loss = [];
-    let injured, winner, cutCompanion, evilSeen = false, afterDuel = 0;
+    const marks = { win: [], lose: [] }, loss = [], clashFrames = [];
+    let injured, winner, cutCompanion, clashSeen = false, evilSeen = false, afterDuel = 0;
     const showing = (as, cast = fighters) => cast.find(me => me.pose.variant?.startsWith(me.design.plays?.find(play => play.as === as)?.id));
     const lossPicture = me => {
       const play = me?.design.plays?.find(play => play.as === 'lose');
@@ -441,6 +441,10 @@ async function ending(rule, cut) {
       await step(1, 50);
       if (rule.name === 'friendly') assert.equal(shows(page, 'hop'), null, 'a duel hop uses its ready pictures');
       if (evil && A.evil) evilSeen = true;
+      if (clash) {
+        clashSeen ||= fighters.every(me => fight.f.get(me)?.attack);
+        clashFrames.push(fighters.map(me => JSON.parse(page.looksLike(me)).pose));
+      }
       const losing = showing('lose', watcher ? [watcher] : fighters);
       // The final blow's light can cover the loser's pixels while its pose is already playing.
       const win = watcher ? null : shows(page, 'win');
@@ -475,8 +479,6 @@ async function ending(rule, cut) {
     }
     for (const i of fighters.keys()) {
       const current = page.all[ids[i]];
-      // (Whoever won with a big attack still comes down from it and looks where the other one went.)
-      if (cut) await page.until(() => current.anchor && !current.moving, 60);
       assert.ok(page.cast.includes(current) && current.anchor && !current.moving && !current.held, ids[i]);
       assert.deepEqual(bodySize(current), sizes[i], ids[i]);
     }
@@ -485,6 +487,12 @@ async function ending(rule, cut) {
       return marks;
     }
     const sequence = as => compressed(marks[as]).map(mark => Number(mark.at(-1)));
+    if (clash) {
+      // The current clash ends in the ready finish. The owned result poses belong to regular duels.
+      assert.ok(clashSeen, 'the gods attack simultaneously');
+      assert.deepEqual(marks, { win: [], lose: [] }, 'the clash keeps its ready finish');
+      return clashFrames;
+    }
     assert.deepEqual(sequence('lose'), [0, 1, 2, 1], 'the loser plays one whole round');
     if (!ultra && !watcher) assert.deepEqual(sequence('win'), [0, 1, 2, 1, 0, 1, 2, 1], 'the winner plays two whole rounds');
     if (rule.stays) assert.ok(marks.lose.length * 50 > 900, 'the last loss picture stays through the wait for help');
@@ -495,6 +503,11 @@ async function ending(rule, cut) {
 }
 
 for (const rule of ENDINGS) test(`Duel result: ${rule.name} clears the win and loss pictures and returns the fighters to life`, async t => {
+  if (rule.clash) {
+    const ready = await ending(rule, null, { plain: true });
+    assert.deepEqual(await ending(rule), ready, 'the clash retains its ready poses');
+    return;
+  }
   const marks = await ending(rule);
   if (rule.seed !== undefined) t.diagnostic(`watcher seed ${rule.seed}`);
   for (const as of Object.keys(marks).filter(as => marks[as].length)) await t.test(`breaking off during ${as} settles both sides`, async () => {

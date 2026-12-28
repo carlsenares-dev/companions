@@ -1,16 +1,11 @@
 // Two companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
-// film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3 (&ultra=wrath: only that ultra of the first one)
-// big=hits or big=misses: only the end of two gods' fight, on the whole desk: the first one wins, and the other's big attack goes past first, or doesn't.
-// (skin-gardener and the like: one of the test skins, tools/skin/test-skins.mjs.)
-// big=hits or big=misses: only the end of two gods' fight, on the whole desk: the first one wins, and the other's big attack goes past first, or doesn't.
+// film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
-import { loadAbilities } from '/engine/abilities.js';
-import { testDesign } from '/tools/skin/test-design.mjs';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
-import { bigAttack, duelOn } from '/engine/duel.js';
-import { attackOnce, ultraOnce } from '/engine/fights.js';
+import { duelOn } from '/engine/duel.js';
+import { attackOnce } from '/engine/fights.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
 
@@ -19,9 +14,8 @@ Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
 const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
-const failed = [], big = q.get('big'), isSkin = id => id.startsWith('skin-'), skins = Object.fromEntries(ids.filter(isSkin).map(id => [id, testDesign(id.slice(5))]));
-await loadAbilities(skins);
-const runtime = await createRuntime({ canvas, designs: { ...await loadDesigns(ids.filter(id => !isSkin(id))), ...skins }, world: createPreviewWorld(document.getElementById('scene')),
+const failed = [];
+const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world: createPreviewWorld(document.getElementById('scene')),
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
   options: { companions: ids, size: 3, pixelScale: 2, alive: false, gatherings: 'never', language: 'en',
@@ -29,22 +23,15 @@ const runtime = await createRuntime({ canvas, designs: { ...await loadDesigns(id
 runtime.on('change', c => { if (c.type === 'failed') failed.push(`${c.id}: ${c.text}`); });
 runtime.start();
 const settle = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
-let fight = null;                                                     // the one there is, or was last
 async function frame() {
   at += 1000 / 60; date += 1000 / 60;
   const due = frames; frames = new Map();
   for (const fn of due.values()) fn(at);
   await settle();
-  fight = duelOn() ?? fight;
-  const D = big && duelOn();
-  if (!D?.gods || D.endAt === Infinity || D.gods.tries !== undefined) return;
-  Object.assign(D.gods, { tries: big === 'misses' });
-  pair.forEach((me, i) => { D.f.get(me).hp = 3 - i; });
-  D.endAt = at;
 }
 const { all } = runtime.inspect, pair = ids.map(id => all[id]);
 const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
-const ultra = q.get('ultra'), begin = () => { began = at; if (ultra) runtime.commands.runPair(...pair, (gA, gB) => ultraOnce(gA, gB, { ultra })); else runtime.commands.startDuel(...pair); };
+const begin = () => { began = at; runtime.commands.startDuel(...pair); };
 const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
 
 // (One frame, so that they are drawn.)
@@ -60,13 +47,13 @@ const shoot = (x, y, w, h, X, Y, W1, H1) => { to.imageSmoothingEnabled = true; t
 let left = 2;
 async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
   if (began === null) { for (let k = 0; k < BEFORE; k++) await frame(); begin(); }
-  while (now() < from || big && !bigAttack() && !done()) await frame();
+  while (now() < from) await frame();
   if (left <= 0 || now() > until) return null;
   sheet.width = cols * (w + 4); sheet.height = rows * (h + 4);
   to.fillStyle = '#000'; to.fillRect(0, 0, sheet.width, sheet.height);
   for (let k = 0; k < cols * rows && left > 0 && now() <= until; k++) {
     const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), [A, B] = pair;
-    const cw = big ? W : Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
+    const cw = Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
     const x = Math.min(W - cw, Math.max(0, (A.x + B.x) / 2 - cw / 2)), y = Math.min(H - ch, Math.max(0, (A.y + B.y) / 2 - ch * 0.62));
     shoot(x, y, cw, ch, X, Y, w, h);
     const D = duelOn(), says = D ? pair.map(me => { const f = D.f.get(me); return `${f.hp}${f.doing ? ' ' + f.doing : ''}`; }).join(' | ') : '';
@@ -140,6 +127,5 @@ async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
   const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(new Blob(parts)); });
   return { data: url.slice(url.indexOf(',') + 1), over, pictures: n, codec };
 }
-window.desk = { hide, desk, page, moves, film, failed, whole: async () => { for (let k = 0; k < BEFORE; k++) await frame(); begin(); while (!done() && now() < 90000) await frame(); },
-  tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), winner: fight?.result?.winner?.design.id }) };
+window.desk = { hide, desk, page, moves, film, failed, tell: () => ({ ms: Math.round(now()), over: done(), failed }) };
 window.ready = true;

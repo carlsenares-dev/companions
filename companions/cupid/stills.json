@@ -10,14 +10,13 @@
   "pointer": {"at":8,"of":"8504e3cf"},
   "pests:bug": {"at":9,"of":"8afe7023"},
   "fight.duel": {"at":10,"of":"f4a9fe1e"},
-  "fight.ultra": {"at":11,"of":"eaabb1d0"},
-  "wander": {"at":12,"of":"f4a9fe1e"},
-  "text": {"at":13,"of":"9a69989c"},
-  "sunglasses": {"at":14,"of":"51116797"},
-  "chair": {"at":15,"of":"c886d6f1"},
-  "think": {"at":16,"of":"f4a9fe1e"},
-  "party.host": {"at":17,"of":"f4a9fe1e"},
-  "party.join": {"at":18,"of":"f4a9fe1e"},
-  "fight.evil": {"at":19,"of":"c42fb93a"},
-  "weather": {"at":20,"of":"8504e3cf"}
+  "wander": {"at":11,"of":"f4a9fe1e"},
+  "text": {"at":12,"of":"9a69989c"},
+  "sunglasses": {"at":13,"of":"51116797"},
+  "chair": {"at":14,"of":"c886d6f1"},
+  "think": {"at":15,"of":"f4a9fe1e"},
+  "party.host": {"at":16,"of":"f4a9fe1e"},
+  "party.join": {"at":17,"of":"f4a9fe1e"},
+  "fight.evil": {"at":18,"of":"c42fb93a"},
+  "weather": {"at":19,"of":"8504e3cf"}
 }
