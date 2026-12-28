@@ -128,6 +128,8 @@ const STRIKE_GAP = 3;          // up close: how far apart it gets to attack
 const REACH = 11;              // ... and how far apart a blow still lands
 const MEASURE = 18;            // ... how far apart they eye each other
 const DASH = 28;               // ... and from how far it goes in
+const MORE = 24;               // ... and how much further than that it goes after one that moves on meanwhile (about a body and a half)
+const PAST = 6;                // ... and how far apart they are when a blow goes past in front of whoever got back out of its way in time
 const CLOSE = 13;              // shooting: so close, and it's caught
 const SHOT = 160;              // ... and how far it can shoot
 const OFF = 8;                 // ... and how far off the other has to be for it
@@ -796,13 +798,14 @@ async function windUp(g, foe, ms) {
   await animate(ms, g, t => { me.rot = lerp(r0, -toward * 0.13, easeOut(t)); });
 }
 
-// A quick move along what it stands on, straight there: dx in ms, `lift` of its pixels up on the way, leaning into it.
+// A quick move along what it stands on, straight there: dx in ms (a function is asked in every frame: all of the way, for what moves
+// meanwhile), `lift` of its pixels up on the way, leaning into it.
 async function dart(D, g, dx, ms, lift = 0) {
-  const me = g.me, x0 = me.x, r0 = me.rot, j0 = me.jump, dir = Math.sign(dx) || 1;
+  const me = g.me, x0 = me.x, r0 = me.rot, j0 = me.jump, way = typeof dx === 'function' ? dx : () => dx, dir = Math.sign(way()) || 1;
   me.rotAround = 'feet';
   let done = 0;
   await animate(ms, g, t => {
-    const k = easeOut(t) * dx;
+    const k = easeOut(t) * way();
     step(D, me, k - done); done = k;
     me.rot = lerp(r0, dir * 0.16, Math.min(1, t * 3)) * (t > 0.7 ? (1 - t) / 0.3 : 1);
     me.jump = j0 * (1 - t) + 4 * lift * me.s * t * (1 - t);
@@ -829,14 +832,14 @@ async function guard(D, g, ms) {
 
 // ---------- an attack ----------
 // What an attack does and how long it takes (fight-times.js): its first blow after `first` ms and all of it after `all`, at its
-// own pace; whether it goes over to the other by itself (goes), comes along the ground (low) or is several shots one after the
-// other (more). One that somebody drew takes as long as its pictures do, and keeps its own pace (drawn).
+// own pace; whether it goes over to the other by itself (goes), comes along the ground (low), is several shots one after the
+// other (more) or strikes only right in front of it (short). One that somebody drew takes as long as its pictures do, and keeps its own pace (drawn).
 function timesOf(me, m, gap = 0) {
   if (m?.blow) { const first = typeof m.blow.first === 'function' ? m.blow.first(gap) : m.blow.first; return { first, all: (m.move && TIMES[`${attackStyle(me.design)}.${m.id}`]?.[1]) || first + 500, goes: true }; }
   const own = (!m || m.own) && !movesOf(me) ? playsFor(me.design) : null, play = own?.playNow(me, 'attack'), time = play && own.attackTime(me, play);
   if (time) return { first: time[0], all: time[1], drawn: true };
   const move = m && !m.own ? m.id : null, style = attackStyle(me.design), [first, all, how = ''] = TIMES[move ? `${style}.${move}` : style] ?? [900, 2000];
-  return { first, all, goes: how.includes('g'), low: how.includes('l'), more: how.includes('s') };
+  return { first, all, goes: how.includes('g'), low: how.includes('l'), more: how.includes('s'), short: how.includes('n') };
 }
 
 // How the other will take it: whether it gets out of the way depends on how quick it is, on whether it's open just now, on
@@ -881,8 +884,14 @@ async function pushOff(D, g) {
 // (m: which of its moves, or a plain blow.)
 async function strike(D, g, m, S, how = null) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), o = fighterOf(D, foe), toward = Math.sign(foe.x - me.x) || 1, near = rangeOf(me) === 'near', { blow } = m;
-  const S0 = env.S, pace = g.tempo, gap = gapBetween(me, foe), T = timesOf(me, m, gap / S0), k = blow && kitOf(D, g, S, toward);
-  Object.assign(S, { reach: m.reach, power: powerOf(m), hits: blow?.hits, ways: blow?.ways, low: T.low, more: T.more, close: blow ? !blow.far : near });
+  const S0 = env.S, pace = g.tempo, gap = gapBetween(me, foe), T = timesOf(me, m, gap / S0);
+  // Nobody strikes at the air: once the other one is further off from where the attack began than that gets (it runs, was thrown, is somewhere
+  // else), it is broken off, up to its first blow. (Not what flies, nor a weapon of a kit, which says itself from where it strikes.)
+  const strikes = !D.began && !o.calm && (blow ? !blow.far && !m.move : near), from = { x: me.x, y: me.y, most: gap / S0 + MORE };
+  const away = () => !level(from, foe) || Math.abs(from.x - foe.x) - half(me) - half(foe) > from.most * S0 || (blow && toward * (foe.x - me.x) < -half(foe));   // (or behind it)
+  const gone = () => { if (strikes && !S.broken && S.firstAt === undefined && S.mode === 'on' && away()) S.broken = { ...me.pose, rot: me.rot }; return !!S.broken; };
+  const reaching = stoppable(g, gone), k = blow && kitOf(D, reaching, S, toward);
+  Object.assign(S, { reach: m.reach, power: powerOf(m), hits: blow?.hits, ways: blow?.ways, low: T.low, more: T.more, short: T.short, close: blow ? !blow.far : near });
   // (It strikes once more out of the same attack, and the other one has the time and the ways out that this one gives it. False when the
   // duel is decided already, or the other one is down to its last stand: another blow wouldn't cost it anything.)
   if (k) k.again = async (next, odds) => {
@@ -897,9 +906,9 @@ async function strike(D, g, m, S, how = null) {
   S.baits = !!blow?.baits && S.fate === 'hit' && !o.flies;
   // Its pace: the first blow comes about so soon, and the quick ones sooner.
   const tempo = D.began || blow || T.drawn ? 1 : clamp((how === 'quick' ? 480 : how === 'big' ? 1100 : 760) / T.first, 0.45, f.tempo < 1 ? f.tempo : 1);
-  const over = near && !T.goes && !D.began && gap > (STRIKE_GAP + 1) * S0 && !(m.reach && gap <= m.reach * 0.8 * S0);
+  const goes = near && !T.goes && !D.began, over = q => goes && q > (STRIKE_GAP + 1) * S0 && !(m.reach && q <= m.reach * 0.8 * S0), quickly = q => (over(q) ? clamp(q / S0 * 8, 90, Math.max(230, q / S0 * 6)) : 0);
   const gathers = how === 'big' ? 620 : S.final ? 340 : 0, winds = blow ? blow.wind * (how === 'quick' ? 0.5 : clamp(1 / f.quick, 0.85, 1.3)) : 0;
-  const ready = blow ? gathers + winds : gathers || (how === 'quick' ? 110 : rand(230, 330)), dash = over ? clamp(gap / S0 * 8, 90, 230) : 0;
+  const ready = blow ? gathers + winds : gathers || (how === 'quick' ? 110 : rand(230, 330)), dash = quickly(gap);
   const blowAt = clockNow() + (ready + dash + T.first * tempo) * pace;
   S.overAt = blowAt + (T.all - T.first) * Math.max(1, tempo) + OVERDUE;
   S.answerAt = S.baits ? blowAt - T.first + 60 : S.fate === 'hit' ? blowAt - 430 : blowAt - LEAD[S.way] * o.pace;
@@ -919,8 +928,14 @@ async function strike(D, g, m, S, how = null) {
       }
     } else {
       if (S.final) await gather(g, foe, ready); else await windUp(g, foe, ready);
-      if (over) await dart(D, g, toward * Math.max(0, Math.min(gapBetween(me, foe), gap) - STRIKE_GAP * S0), dash, 1.5);
+      // (All the way to where the other one is by then, when that moved on meanwhile, and the blow comes so much later.)
+      if (gone()) throw new Cancelled();
+      const now = gapBetween(me, foe), x0 = me.x, ms = quickly(now), later = Math.max(0, ms - dash) * pace;
+      S.answerAt += later; S.overAt += later;
+      if (ms) await dart(D, g, () => toward * clamp(toward * (me.x - x0) + gapBetween(me, foe) - STRIKE_GAP * S0, 0, gap + MORE * S0), ms, 1.5);
       if (me.jump > 2 * S0 && near) { const j0 = me.jump; await animate(130, g, t => { me.jump = j0 * (1 - t * t); }); }   // (one that flies swoops down)
+      if (!T.goes) Object.assign(from, { x: me.x, y: me.y, most: m.reach ?? REACH });
+      if (gone()) throw new Cancelled();
       // (An attack begins as it does with a pest: facing you, standing there.)
       Object.assign(me, { rot: 0, jump: 0, bob: 0 });
       resetPose(me);
@@ -928,16 +943,18 @@ async function strike(D, g, m, S, how = null) {
       lookAt(me, foe);
       D.began?.({ S, at: clockNow(), tempo });
       g.tempo = tempo * pace;
-      await m.move.attack(g, S);
+      await m.move.attack(reaching, S);
     }
+  } catch (e) {
+    if (!S.broken || !(e instanceof Cancelled) || !isCurrent(g)) throw e;
   } finally {
     g.tempo = pace;
     S.done = true;
     if (k) settled(k);
     if (f.attack === S) f.attack = null;
-    const now = clockNow(), missed = !(S.last ?? S).connected;
+    const now = clockNow(), missed = !S.broken && !(S.last ?? S).connected;
     f.open = missed ? now + 420 / f.quick : 0;
-    f.next = now + rand(500, 1300) / f.bold;
+    f.next = now + (S.broken ? rand(250, 500) : rand(500, 1300)) / f.bold;
     f.high = now + 500;
     if (missed) D.calm = Math.max(D.calm, now + rand(300, 700));
     o.next = Math.min(o.next, now + rand(200, 800));                      // (now it's rather the other's go)
@@ -947,7 +964,8 @@ async function strike(D, g, m, S, how = null) {
       if (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 20 * S0) Object.assign(f, { leaves: spot, leftAt: now });
     }
   }
-  if (!S.connected && !D.peace && !S.fell) await overreach(g, toward);
+  if (S.broken) await letBe(D, g, S.broken);
+  else if (!S.connected && !D.peace && !S.fell) await overreach(g, toward);
 }
 // What a plain blow is given (blows.js).
 function kitOf(D, g, S, dir, foe = foeOf(D, g.me), feet) {
@@ -964,6 +982,19 @@ async function overreach(g, toward) {
   me.pose.eyes = 'wide';
   await animate(300, g, t => { me.rot = toward * 0.16 * Math.sin(Math.PI * t); });
   me.rot = 0;
+}
+
+// The other one is off, and it doesn't strike: down go its arm and what it holds, as they were, and it looks after it.
+async function letBe(D, g, { holdArm, hold, grip, wrist, armL, armR, rot }) {
+  const me = g.me, turned = typeof armR === 'number';
+  tidy(D, me);
+  if (!me.anchor) return;                                                  // (up in the air: down first)
+  const j0 = me.jump;
+  Object.assign(me.pose, { holdArm, hold, grip, wrist, armL, armR });
+  try {
+    await animate(200, g, t => { if (turned) me.pose.armR = lerp(armR, 0, easeOut(t)); me.rot = lerp(rot, 0, t); me.jump = j0 * (1 - t * t); });
+  } finally { resetPose(me); me.jump = 0; }
+  lookAt(me, foeOf(D, me));
 }
 
 // Before the blow that decides it: it draws itself together, longer than ever before, and gold gathers round it.
@@ -1128,7 +1159,7 @@ async function dodge(D, g, S) {
     else if (S.way === 'block') await f.kit.guard(kitOf(D, g, S, -away));
     else if (S.way === 'over') await leapOver(D, g);
     else if (S.way === 'up') {
-      const j0 = me.jump, x0 = me.x, by = clamp(roomToward(me, away, D), 0, 9 * env.S) * away;
+      const j0 = me.jump, x0 = me.x, by = clamp(roomToward(me, away, D), 0, 7 * env.S) * away;
       let done = 0;
       await animate(330, g, t => { me.jump = lerp(j0, 19 * env.S, easeOut(t)); const k = by * easeOut(t); step(D, me, k - done); done = k; me.rot = away * 0.18 * Math.sin(Math.PI * t); });
       me.rot = 0; f.high = 0;
@@ -1137,15 +1168,18 @@ async function dodge(D, g, S) {
       // Straight up, knees to its chest, over the one that comes along the ground.
       await hopAside(D, g, 0, (height(from) * 1.05 + 4 * env.S) / me.s, 600);
     } else if (S.way === 'through' && near) {
-      // Under the one in the air, to where that came from.
-      await dart(D, g, -away * (Math.abs(me.x - from.x) + 5 * env.S), 330, 0);
+      // Out under the one in the air, that comes down right behind it.
+      await dart(D, g, -away * Math.min(Math.abs(me.x - from.x) + 5 * env.S, half(me) + half(from) + PAST * env.S), 330, 0);
     } else if (S.way === 'hop' && near) {
       await hopAside(D, g, 0, 11, 460);
     } else {
       // Back, with a hop; or forward over a shot, and closer; or either way for one that shoots itself.
       const gap = gapBetween(me, from), room = roomToward(me, away, D), aside = (S.hits?.flat ? 17 : 11) * env.S;   // (what comes down on it needs more of it)
+      // (Up close just out of the blow's way, so that it goes past right in front of it. An attack that closes round where it stood, or strikes
+      // further, needs all of it to be gone from there.)
+      const back = S.hits?.flat ? half(me) + half(from) + PAST * env.S : S.hits ? 12 * env.S : S.short ? Math.max(3 * env.S, PAST * env.S - gap) : (REACH + 9) * env.S;
       const dx = S.way === 'through' ? -away * clamp(gap - 7 * env.S, 6 * env.S, 20 * env.S)
-        : near ? away * Math.min(room, Math.max((REACH + 9) * env.S, S.hits?.flat ? half(me) + half(from) + 8 * env.S : 0))   // (one that comes down there needs room)
+        : near ? away * Math.min(room, back)
           : room > aside ? away * aside : -away * clamp(gap - 20 * env.S, 0, aside);
       await hopAside(D, g, dx, near ? 5 : 11, near ? 300 : 440);
     }
@@ -1569,18 +1603,18 @@ function spotAround(me, foe, D, lo, hi, away) {
   return weighted(cands, c => c.w)?.spot || null;
 }
 
-// A leap right over the other with a somersault, with air between its feet and the other's head, landing behind it (if
-// there's room there): up first, then across, then down.
+// A leap right over the other with a somersault, with air between its feet and the other's head, landing right behind it, wherever that
+// has got to by then (if there's room there): up first, then across, then down.
 async function leapOver(D, g) {
   const me = g.me, foe = foeOf(D, me), side = Math.sign(foe.x - me.x) || 1, base = baseUnder(me), sp = span(me, base, D);
-  const x0 = me.x, x1 = foe.x + side * (half(foe) + half(me) + STRIKE_GAP * env.S);
+  const x0 = me.x, behind = () => foe.x + side * (half(foe) + half(me) + STRIKE_GAP * env.S), x1 = behind();
   if (!sp || x1 < sp.lo || x1 > sp.hi || !level(me, foe) || me.anchor.rest === 'lean') return guard(D, g, 200);
   const high = height(foe) + Math.max(0, foe.jump) + 5 * env.S + Math.max(0, half(me) - height(me) / 2);   // (turned on its side it reaches lower)
   Object.assign(me, { moving: true, anchor: null, rotAround: 'center' });
   try {
     await animate(clamp(Math.abs(x1 - x0) / env.S * 11, 420, 620), g, t => {
       const q = base.geom() || sp.g;
-      me.x = lerp(x0, x1, t * t * (3 - 2 * t)); me.y = q.y;
+      me.x = lerp(x0, clamp(behind(), sp.lo, sp.hi), t * t * (3 - 2 * t)); me.y = q.y;
       me.jump = high * (1 - (2 * t - 1) ** 4);
       me.rot = side * 2 * Math.PI * clamp((t - 0.12) / 0.76, 0, 1);
     });

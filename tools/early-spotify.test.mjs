@@ -60,7 +60,7 @@ for (const [id, move] of each) {
         const own = me.look.coat?.own || me.look;
         await world.play(ms);
         world.runtime.commands.run(me, async () => {});
-        await world.play(900);                                 // (up in the air as it's cut, it falls first)
+        await world.play(400);
         plain(me, `${move} after ${ms} ms`);
         assert.equal(me.look.coat?.own || me.look, own, `in its own colors after ${ms} ms`);
       }

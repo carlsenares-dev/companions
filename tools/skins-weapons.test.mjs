@@ -331,7 +331,7 @@ test('the bow: with the one it hit picked up, what stuck in it is gone and doesn
     const far = Math.hypot(B.x - from.x, B.y - B.jump - from.y);
     assert.ok(far > 15, `in the hand it has moved by ${far}`);
     assert.ok(Math.hypot(q.x - x, q.y - y) < 5, `and what stuck in it by ${q.x - x}, ${q.y - y}`);
-    assert.ok(!needle());
+    assert.equal(needle(), undefined);
     drop();
     await world.play(5000);
     clean(world, 'the needle');
@@ -348,7 +348,7 @@ test('the bow: a shot cut short while the needle is still on its way takes it al
     await world.until(() => needle() && !needle().on, 4000);
     me.gen++;                                   // (its run is over, and nobody clears up behind it)
     await world.play(40);
-    assert.ok(!needle());
+    assert.equal(needle(), undefined);
     world.pickUp(gardener.id)();
     await world.play(5000);
     clean(world, 'the shot cut short');
@@ -426,7 +426,7 @@ test('Show me leaves a duel of two others alone, and calls one of its own two of
       assert.deepEqual([answer, shown.size > 0, meanwhile], old ? [{ played: true, reason: null }, true, 0] : [{ played: false, reason: 'partner' }, false, 0], says);
       assert.equal(D.live(), !old, says);
       await world.until(() => D.result && world.runtime.inspect.cast.every(me => me.idle), 60000);
-      if (old) assert.deepEqual([D.result.off, D.result.winner?.design.id], [true, undefined], says);
+      if (old) assert.deepEqual(D.result, { off: true }, says);
       else assert.ok(pair.includes(D.result.winner?.design.id), `${says}: somebody wins it`);
       assert.equal(world.runtime.inspect.cast.length, 4);
       clean(world, says);
@@ -451,7 +451,7 @@ test('a duel that begins with one of the two while a weapon is being shown goes 
       await world.until(() => {
         const now = duelOn();
         if (!D) { if (now?.fighters.includes(P)) D = now; else return false; }
-        else if (!D.result) assert.ok(now === D, `${says}: it is still the duel that goes on`);   // (two duels compared would be written out with all there is)
+        else if (!D.result) assert.equal(now, D, `${says}: it is still the duel that goes on`);
         for (const me of [P, Z]) {
           const x = me.x, y = me.y - me.jump + me.bob, was = at.get(me);
           if (was && me.alpha > 0.5) far = Math.max(far, Math.hypot(x - was[0], y - was[1]));
