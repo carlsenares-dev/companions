@@ -4,9 +4,10 @@
 // The host decides from the boxes given out last who gets a press: we, or the program underneath. So a press is judged
 // by the same boxes, never by newer ones: a thing nobody was told of takes none.
 import { clockNow } from '../engine/clock.js';
-import { insideBoxes as inside } from '../engine/clickable.js';
 import { report } from './clock.js';
 
+const EDGE = 0.01;                           // pixels: a point's place reaches a page as a rounded number
+const inside = (boxes, p) => !!boxes?.some(b => p.x >= b.x - EDGE && p.x <= b.x + b.width + EDGE && p.y >= b.y - EDGE && p.y <= b.y + b.height + EDGE);
 const isBox = b => b && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k])) && b.width > 0 && b.height > 0;
 
 // ms: a pointer that is on it within this time was there first. The host tells where it is a moment late, and nobody aims
@@ -121,8 +122,6 @@ export function createThings({ gesture, shown, release, changed, gaveWay }) {
       add(thing) {
         if (closed || of(thing)) return;
         drop(list.filter(it => it.thing.id === thing.id));
-        // Letting go can end this owner or bring another replacement of its own.
-        if (closed || list.some(it => it.thing.id === thing.id)) return;
         list.push({ thing, group: mine, given: null, since: 0, late: null, under: false, gave: null });
       },
       remove(thing) { drop(list.filter(it => it === of(thing))); },

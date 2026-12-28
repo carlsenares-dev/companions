@@ -1,6 +1,6 @@
 // Where each companion is, for the debug log (COMPANIONS_DEBUG=log) and the tests that read it
 // (tests/live/): a line at once when something about one changes (what it stands on, whether it
-// is on its way, held, thrown off a window or asleep, whether its body reaches off the screen), a few a second while one
+// is on its way, held or asleep, whether its body reaches off the screen), a few a second while one
 // is on its way, and one a second otherwise. Everything is in the page's pixels, like the worlds in
 // the log.
 
@@ -25,7 +25,7 @@ export function looksOf(design, write) {
 
 // One companion's line. `on` is the surface it rests on and `owner` what that belongs to (a window
 // `win:1f`), with `edge` where that surface is now; none of them while it's on its way or in the air.
-// `about`: the drawing fingerprint of a companion somebody made.
+// `about`: what else there is to say about one ({ name, looks } of one a person made, whose id says nothing).
 export function whereabouts(me, view, about = null) {
   const base = me.anchor && (me.anchor.base || me.anchor.ledge.base || me.anchor.ledge), edge = base?.geom?.();
   const goal = me.dest && (me.dest.base || me.dest.ledge.base || me.dest.ledge);
@@ -37,7 +37,6 @@ export function whereabouts(me, view, about = null) {
     edge: edge ? { x1: round(edge.x1), x2: round(edge.x2), y: round(edge.y) } : null,
     moving: Boolean(me.moving), to: goal?.id ?? null, idle: Boolean(me.idle), held: Boolean(me.held),
     asleep: Boolean(me.sleeping), shown: me.alpha > 0 && Boolean(me.bbox),
-    ...(me.fall?.thrown && { thrown: true }),
     ...about,
   };
 }
@@ -49,7 +48,7 @@ export function createReporter({ cast, view, send, about = () => null }) {
   function report(now, atLeast) {
     const { width, height, paused } = view(), companions = cast().map(me => whereabouts(me, { width, height }, about(me)));
     const state = JSON.stringify([width, height, paused, companions.map(c =>
-      [c.id, c.on, c.rest, c.moving, c.to, c.held, c.asleep, c.shown, c.outside > 1, c.thrown, c.looks])]);
+      [c.id, c.on, c.rest, c.moving, c.to, c.held, c.asleep, c.shown, c.outside > 1, c.name, c.looks])]);
     if (state === sent && now - last < atLeast) return;
     last = now; sent = state;
     send({ kind: 'where', width, height, paused, companions });

@@ -2,7 +2,7 @@
   "id": "gingerbread",
   "name": "Gingerbread Man",
   "group": "Holidays",
-  "about": "The Gingerbread Man, a warm brown gingerbread cookie with raisin eyes, a white icing smile, icing squiggles on his arms and legs and two gumdrop buttons. \"Run, run, as fast as you can!\": he runs everywhere as fast as he can, leaning into it, runs straight up the sides of windows, and comes down from high up with a somersault and a ta-da. Now and then he teases a friend into a chase it can never win (\"You can't catch me, I'm the Gingerbread Man!\"), leaping right over its head; with the Kitsune on screen it's the old tale: a river in his way, the fox offers him a ride across, and he's off its nose just before its snap. A bite goes missing now and then, and he pipes icing to mend it. He throws a gumdrop button at pests (it bounces back and goes back on) or squirts them with icing, and naps on a baking tray or curled up in a cookie jar. Own skins: Frosted, Chocolate, Burnt, Christmas sweater, Gingerbread girl and Sugar cookie.",
+  "about": "\"Run, run, as fast as you can!\" The Gingerbread Man runs everywhere, straight up the sides of windows, too, and teases friends into a chase they can never win. Now and then a bite of him goes missing, and he mends it with icing. He naps on a baking tray, or curled up in a cookie jar.",
   "body": {
     "kind": "art",
     "art": [
@@ -733,6 +733,5 @@
     "attack": "gumdrop",
     "sleep": "cookienap",
     "idle": ["catchme", "foxride", "mendbite"]
-  },
-  "wardrobe": { "suit": true, "hoodie": true, "cape": true, "armor": true, "scarf": true }
+  }
 }

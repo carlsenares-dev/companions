@@ -66,7 +66,8 @@ if (says.split(at).length !== 2) throw new Error('stage: app/which-menu.js says 
 writeFileSync(word, says.replace(at, `MENU = '${menu}'`));
 const either = new Set(Object.values(MENUS).flat()), pages = ['app/settings.js', 'app/drops.js', 'app/overlay.js'];
 const other = Object.keys(MENUS).filter(one => one !== menu).flatMap(one => MENUS[one]), stays = comesWith([...pages, ...MENUS[menu]]);
-for (const file of comesWith(other)) if (!stays.has(file) && /^(ui|app)\//.test(file)) rmSync(join(dist, file));
+// Neither menu uses the website's separate picker.
+for (const file of comesWith([...other, 'ui/menu/picker.js'])) if (!stays.has(file) && /^(ui|app)\//.test(file)) rmSync(join(dist, file));
 // These files, the ones they import, and so on. (A file that is there for only one of the menus is named above, and not gone through.)
 function comesWith(files) {
   const all = new Set(files);

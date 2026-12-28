@@ -140,8 +140,7 @@
           ".BAAhHhAAB.",
           ".bAAAhAAAb."
         ],
-        "eyes": [],
-        "hat": { "head": { "cols": [1, 9], "top": 8 } }
+        "eyes": []
       },
       "bare": {
         "art": [
@@ -242,8 +241,7 @@
             ".BBBBhHHhA.",
             ".bbbAAhhAA."
           ],
-          "eyes": [],
-          "hat": { "head": { "cols": [1, 9], "top": 8 } }
+          "eyes": []
         },
         "bare": {
           "art": [

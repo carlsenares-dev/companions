@@ -96,7 +96,7 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     const { runtime } = live;
     runtime.setOwn('bit', { animations: all(files) });
     assert.deepEqual([can(me, name), runtime.getCompanion('bit').does], [true, {}], 'on from the start, and that is no entry');
-    runtime.setCompanion('bit', { does: { [name]: false, 'party.host': true } });
+    runtime.setCompanion('bit', { does: { [name]: false, jetpack: true } });
     const text = textOf(live, 'bit').does;
     assert.deepEqual([can(me, name), text[name]], [false, false]);
     assert.deepEqual(await play(live, 'bit', as, { name: files[as].play.id }), [`${as} 1`], 'Show me has it all the same');
@@ -114,9 +114,9 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     const { runtime } = live;
     runtime.setCompanion('bit', { size: 0 });
     runtime.setOwn('bit', { animations: all(files) });
-    assert.deepEqual([can(me, name), textOf(live, 'bit').does[name], runtime.getCompanion('bit').does['party.host']], [false, false, true]);
+    assert.deepEqual([can(me, name), textOf(live, 'bit').does[name], runtime.getCompanion('bit').does.jetpack], [false, false, true]);
     runtime.setCompanion('bit', { does: { ...runtime.getCompanion('bit').does, [name]: true } });
-    assert.deepEqual([can(me, name), name in textOf(live, 'bit').does, textOf(live, 'bit').does['party.host']], [true, false, true]);
+    assert.deepEqual([can(me, name), name in textOf(live, 'bit').does, textOf(live, 'bit').does.jetpack], [true, false, true]);
     runtime.setOwn('bit', { animations: [] });
     runtime.setOwn('bit', { animations: all(files) });
     assert.equal(can(me, name), true, 'on again it stays on, too');
@@ -167,7 +167,7 @@ const STRANGE = {
   'nothing': undefined, 'null': null, 'a number': 7, 'a text': A, 'an empty text': '', 'yes': true, 'a list': [A, B], 'a list of lists': [['walk', A]], 'an empty list': [],
   'ids that are none': { walk: 'my-', fly: 'my-00000000000', sleep: 'my-0000000000001', attack: 'MY-000000000001' }, 'ids with a line behind': { walk: `${A}\n`, sleep: ` ${A}`, attack: `${A} ` },
   'big letters': { walk: 'my-00000000000A', sleep: 'my-ÄÖÜ000000001' }, 'other types': { walk: 1, fly: null, sleep: [A], attack: { id: A } }, 'one good among them': { walk: A, fly: 3, sleep: 'gold', attack: B },
-  'moments that are none': { idle: A, hop: A, Walk: A, 'walk ': A, '': A, 0: A }, 'another companion\'s name': { walk: `bit.${A}`, sleep: 'bit' },
+  'moments that are none': { idle: A, travel: A, jump: A, Walk: A, 'walk ': A, '': A, 0: A }, 'another companion\'s name': { walk: `bit.${A}`, sleep: 'bit' },
   'a hundred thousand': many(i => [`walk${i}`, A]), 'a hundred thousand and a good one': { ...many(i => [`m${i}`, madeId(i)]), sleep: B }, 'very long': { walk: 'my-'.padEnd(3e6, '0'), attack: B },
   'what every object has': { constructor: A, toString: A, hasOwnProperty: A, valueOf: A, sleep: A }, 'deep': JSON.parse(`${'{"walk":'.repeat(3000)}"${A}"${'}'.repeat(3000)}`),
 };

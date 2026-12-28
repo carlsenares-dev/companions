@@ -13,22 +13,22 @@ import { nextStep } from '../runtime/steps.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
-import { speak } from '../engine/speech.js';
+import { say } from '../engine/speech.js';
 import { redraws as effects } from '../engine/particles.js';
 import { cutOff, unseen } from '../engine/cover.js';
-import { env, isCurrent, wait } from '../engine/core.js';
+import { env } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { MENU } from './which-menu.js';
-import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
+import { createMotion, createPacer, RATES } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
 import { createOffer, SAY_FOR } from './offer.js';
-import { motionMargins, toRegions } from './regions.js';
+import { toRegions } from './regions.js';
 import { createLease } from './lease.js';
 import { createHand } from './hand.js';
 import { languages } from './languages.js';
@@ -43,35 +43,19 @@ const canvas = document.getElementById('stage');
 for (const type of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(type, e => e.preventDefault());
 
 // Host events can come while the runtime is still starting: they wait, in order.
-let onHostEvent = null, receivedWorld = null;
+let onHostEvent = null;
 const early = [];
 const hostEvents = new Channel();
-// The channel brings a plain event. On a Mac a script can outlive its page, so fromApp gets [page, event]
-// (as_data in overlay/mod.rs). Check even the ones that came before attach answered, when we know our number.
-function receive(message) {
-  if (!onHostEvent) early.push(message);
-  else if (!Array.isArray(message)) onHostEvent(message);
-  else if (message[0] === config.page) onHostEvent(message[1]);
-}
-globalThis.fromApp = hostEvents.onmessage = receive;
+hostEvents.onmessage = event => (onHostEvent ? onHostEvent(event) : early.push(event));
 const config = await invoke('attach', { events: hostEvents });
 const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-// (When the monitors change, this page's overlay can be gone in the app before its window is. What the page still says then is
-// refused, which is no error: `overlay_index` in overlay/mod.rs.)
-const gone = `${config.label} is not an overlay`;
-const report = (error, message) => {
-  if (error === gone) return;
-  if (debug) debug({ kind: 'error', source: 'overlay', ...(message && { message }) });
-  else console.error(error);
-};
+const report = error => (debug ? debug({ kind: 'error', message: String(error?.stack || error) }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 // For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
 const timing = debug && config.debug.measure ? createTiming() : null;
 if (config.world) timing?.startsWithWorld();
-// The debug log says once a minute how much there is of what the page keeps to draw with (kept.js, only loaded for that).
-const { countCanvases, oldestMarker } = debug ? await import('./kept.js') : {}, canvases = countCanvases?.(), marker = oldestMarker?.();
-debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { unit: config.unit, debug: { fps: config.debug.fps } } });
+debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { ...config, world: undefined } });
 
 // The host makes this page's CSS pixels the monitor's device pixels (its webview draws at scale
 // 1), sends the world in them, and the runtime's sizes become whole device pixels (pixelScale:
@@ -112,14 +96,14 @@ const world = {
 const ahead = createAhead(dpr);
 let stands = null;   // the timer for when a window that moved stands still
 function setWorld(next) {
-  const { world: there, again } = ahead(next, performance.now(), runtime?.inspect.cast);
+  const { world: there, again } = ahead(next, performance.now());
   current = fit(there);
   for (const changed of watchers) changed();
   clearTimeout(stands);
   stands = again === null ? null : setTimeout(() => {
-    const was = hidesSome(), previous = current;
+    const was = hidesSome();
     setWorld(next);
-    if (carried(previous) || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
+    if (carried() || was || hidesSome() || givesWay) pacer.boost(WORLD_BOOST, 'active');
   }, again + 1);
 }
 
@@ -161,9 +145,6 @@ const input = () => hand.input(createBrowserInput({ target: canvas }), {
 
 // Where clicks are ours: the parts of everyone that take them (regions.js), for as long as this page lives (lease.js).
 const lease = createLease({ page: config.page, send: list => invoke('set_hit_regions', list).catch(report) });
-let lost = false;
-canvas.addEventListener('contextlost', () => { lost = true; lease.give([]); });
-canvas.addEventListener('contextrestored', () => { lost = false; });
 
 // Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
@@ -180,8 +161,8 @@ const motion = createMotion({
   nextStep,
 });
 const level = timing ? timing.timed('pacing', motion) : motion;
-const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: motion.due, ceiling: motion.ceiling,
-  mode: config.power, cap: config.debug.fps || Infinity, onError: error => report(error, 'pacing-failed') });
+const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: () => motion.due(),
+  mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
 // ... and the next frame comes at once for a canvas with other pixels (sharpen, above).
@@ -194,7 +175,7 @@ let givesWay = false;
 const hidesSome = () => (runtime?.inspect.weatherCounts()?.heaps ?? 0) > 0 || !!runtime?.inspect.behind();
 // Whether a window somebody stands on has moved since the last frame: the next one comes at once then, and at the fast rate, for in one that
 // comes late they are beside their place on it.
-const carried = previous => !!runtime?.inspect.cast.some(me => supportChanged(me, previous, current));
+const carried = () => !!runtime?.inspect.cast.some(me => { const win = me.win && current.occluders.find(o => o.id === me.win.id); return win && (win.l !== me.win.l || win.t !== me.win.t); });
 // The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
 // cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
 const NEAR = 240, NEAR_BOOST = 300;
@@ -238,20 +219,7 @@ const made = bindMade(runtime, {
 });
 const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
 await made.ready;
-for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
-function reportMade(files) {
-  if (!config.reportMade || !files.length) return;
-  invoke('made_ready', { page: config.page, files: files.map(({ id, rev }) => ({ id, rev, ready: runtime.isReady(id) })) }).catch(report);
-}
-// A retained page can become primary while a save is still loading. Let the host queue
-// carry on, and report only revisions that are still current when the designs settle.
-function reportWhenSettled(files) {
-  if (!config.reportMade) return;
-  Promise.all(files.map(({ id }) => made.settled(id))).then(() => {
-    reportMade(files.filter(({ id, rev }) => made.rev(id) === rev));
-  }).catch(report);
-}
-reportMade(config.made?.files ?? []);
+for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
 runtime.setOptions({ companions: config.companions });         // everyone of this monitor, now that all of them are known
 // One that belongs here and whose design isn't here (its file is still on the way, or couldn't be shown) comes on
 // screen with its next design.
@@ -292,20 +260,7 @@ function update() {
 }
 
 // Who could say something now, where all of it can be read.
-const showsHere = me => me.bbox && me.alpha > 0 && !cutOff(me);
-const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && showsHere(c));
-const firstStart = (kind, shown = false) => invoke('first_start', { page: config.page, kind, shown });
-
-async function sayFirst(g, text, ms, shown) {
-  const bubble = await speak(g, text);
-  const off = runtime.on('drawn', () => {
-    if (paused || lost || !isCurrent(g) || !showsHere(g.me) || !runtime.inspect.props.has(bubble)) return;
-    off();
-    shown();
-  });
-  try { await wait(ms, g); } finally { off(); }
-  await bubble.close();
-}
+const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && !cutOff(c));
 
 // At the app's first start: once a companion here has been on screen a few seconds, it says once
 // how to find the settings, and that is remembered. One whose click opens them invites the click;
@@ -313,25 +268,21 @@ async function sayFirst(g, text, ms, shown) {
 const HINT_AFTER = 3500, HINT_FOR = 7000;
 let hinting = false;   // the hint is still to come or being said
 function hintOnce(hint) {
-  if (hinting) return;
   let since = null;
   hinting = true;
   const off = runtime.on('frame', now => {
     since ??= now;
     if (now - since < HINT_AFTER) return;
-    if (!freeHere().length) return;
+    const free = freeHere();
+    const opener = free.find(c => store.opensSettings(c.design.id));
+    const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
+    if (!me) return;
     off();
+    store.set(KEYS.hinted, '1');
     const done = () => { hinting = false; };
-    firstStart('hint').then(wanted => {
-      const free = wanted && !paused ? freeHere() : [], opener = free.find(c => store.opensSettings(c.design.id));
-      const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
-      if (!me) { done(); return; }
-      runtime.commands.run(me, async g => {
-        try { await sayFirst(g, text, HINT_FOR, () => firstStart('hint', true).catch(report)); } finally { done(); }
-      });
-      me.running.then(done, done);                             // (it may never get to say it)
-      debug?.({ kind: 'hint', id: me.design.id, text });
-    }).catch(e => { done(); report(e); });
+    runtime.commands.run(me, async g => { try { await say(g, text, HINT_FOR); } finally { done(); } });
+    me.running.then(done, done);                               // (it may never get to say it)
+    debug?.({ kind: 'hint', id: me.design.id, text });
   });
 }
 
@@ -341,28 +292,18 @@ function hintOnce(hint) {
 let idleMs = 0;        // the whole computer's, from the host
 let offer = null;      // { plan, part } once the page has one
 function offerOnce({ text, afterMs, part }) {
-  if (offer && offer.plan.state !== 'done') return;
   const plan = createOffer({ after: afterMs });
   offer = { plan, part };
   const off = runtime.on('frame', now => {
     if (!plan.due(now, { idleMs, busy: hinting || !freeHere().length })) return;
     off();
-    firstStart('accessibility').then(wanted => {
-      const me = wanted && !paused ? freeHere()[0] : null;
+    invoke('offer_accessibility').then(wanted => {
+      const me = wanted ? freeHere()[0] : null;
+      plan.answer(me?.design.id, clockNow());
       debug?.({ kind: 'offer', wanted, id: me?.design.id ?? null, text });
-      if (!me) { plan.answer(null, clockNow()); return; }
-      runtime.commands.run(me, g => sayFirst(g, text, SAY_FOR, () => {
-        plan.answer(me.design.id, clockNow());
-        firstStart('accessibility', true).catch(report);
-      }));
-      const done = () => plan.answer(null, clockNow());       // (only while it was waiting for a bubble)
-      me.running.then(done, done);
+      if (me) runtime.commands.run(me, async g => { await say(g, text, SAY_FOR); });
     }).catch(e => { plan.answer(null, clockNow()); report(e); });
   });
-}
-function firstStartMessages({ hint, offer }) {
-  if (hint) hintOnce(hint);
-  if (offer) offerOnce(offer);
 }
 
 // A click on a companion whose switch says so (the settings window's "Clicking it opens the
@@ -414,7 +355,7 @@ runtime.on('change', change => {
     hand.lost(change.id);
     invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
   }
-  if (change.type === 'weather-failed') debug?.({ kind: 'error', source: 'weather' });
+  if (change.type === 'weather-failed') debug?.({ kind: 'error', message: `The weather ended: ${change.text}` });   // (the runtime put it in the console)
   // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
   if (change.type === 'designs') hand.lost(change.id);
 });
@@ -451,21 +392,6 @@ function intoTheHand(event) {
   update();
 }
 
-// The desktop as the app sees it now, and how soon a picture of that is needed.
-function takeWorld(event) {
-  const previous = current;
-  const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
-  timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
-  // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
-  if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
-  // Typing changes lines on every key. Only an occupied line needs a quick frame.
-  const moved = carried(previous);
-  if (!moved && windows() === before) return;
-  // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
-  // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
-  if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
-}
-
 async function hostEvent(event) {
   // A person's own companion is as the app said last before anything happens to it.
   const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
@@ -480,7 +406,7 @@ async function hostEvent(event) {
       await runtime.ready(about);
     } catch (e) {
       if (event.type === 'showMe') shown(event);
-      return report(e, 'load-failed');
+      throw e;
     }
   }
   switch (event.type) {
@@ -492,23 +418,18 @@ async function hostEvent(event) {
       update();
       break;
     case 'resume': paused = false; lease.begin(event.stretch); update(); break;
-    case 'firstStart':
-      firstStartMessages(event);
-      if (event.revisions) {
-        config.reportMade = true;
-        reportWhenSettled(Object.entries(event.revisions).map(([id, rev]) => ({ id, rev })));
-      }
+    case 'world': {
+      const windows = () => JSON.stringify([current.occluders.map(({ ahead: _, look: __, ...o }) => o), current.over]), before = windows(), was = hidesSome();
+      timing?.worldCame(); slide.told(event.world, performance.now()); setWorld(event.look ? { ...event.world, look: event.look } : event.world);
+      // (Whoever rests on the floor where a Dock comes up gets few pictures otherwise.)
+      if (slide.moves()) pacer.boost(WORLD_BOOST, 'fast');
+      // (Not when only something inside a window is new, a line of text: that comes with every letter somebody types.)
+      if (windows() === before) break;
+      // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
+      // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
+      if (carried() || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
       break;
-    case 'world':
-      // Its receipt goes out once it was applied, also when that failed (the error is reported): the app sends neither the next
-      // world nor the end of a pause before it. Repeated on a heartbeat if that call went missing.
-      try { takeWorld(event); } finally {
-        if (event.serial != null) {
-          receivedWorld = event.serial;
-          invoke('page_alive', { page: config.page, world: receivedWorld }).catch(report);
-        }
-      }
-      break;
+    }
     case 'idle':
       idleMs = event.ms;
       feed({ type: 'idle', ms: event.ms, worked: event.worked });
@@ -530,10 +451,7 @@ async function hostEvent(event) {
     case 'power': pacer.setMode(event.mode); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
-    case 'madeSaved':
-      tellMade({ id: event.id, rev: event.rev, text: event.text });
-      reportWhenSettled([event]);
-      break;
+    case 'madeSaved': tellMade({ id: event.id, rev: event.rev, text: event.text }); break;
     case 'madeRemoved': tellMade({ id: event.id, rev: event.rev, text: null }); break;
     case 'go': goTo(event.id, event.to); break;
     default: break;
@@ -545,13 +463,7 @@ async function hostEvent(event) {
 }
 
 if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
-const marginsFor = motionMargins(config.pixelScale);
-let margins;
-runtime.on('drawn', () => {
-  if (!lost) lease.drawn();
-  margins = marginsFor(runtime.inspect.cast);
-});
-runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list, margins)); });
+runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list)); });
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
@@ -567,7 +479,7 @@ onHostEvent = event => {
 if (debug) {
   const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
     view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }),
-    about: ({ design }) => (isMadeId(design.id) ? { looks: looksOf(design, writeMade) } : null) });
+    about: ({ design }) => (isMadeId(design.id) ? { name: design.name, looks: looksOf(design, writeMade) } : null) });
   const balls = createBallReporter({ ball: () => hooks.weather?.ball?.(), unit: () => env.S, send: debug });
   if (!timing) runtime.on('frame', () => { reporter.frame(performance.now()); balls.frame(performance.now()); });
   setInterval(() => reporter.beat(performance.now()), 1000);
@@ -586,14 +498,6 @@ if (debug) {
     if (Object.values(frames).some(n => n > 0)) debug({ kind: 'frames', mode: pacer.mode, ms: 10000, ...frames, why: motion.reasons() });
   }, 10000);
 }
-if (debug) {
-  const tell = () => {
-    const { made, there, bytes, by } = canvases();
-    debug({ kind: 'kept', counts: { canvases: there, 'canvas bytes': bytes, 'canvases made': made, things: runtime.inspect.props.size }, canvases: by, marker: Math.round(marker()) });
-  };
-  tell();
-  setInterval(tell, 60000);
-}
 if (timing) {
   setInterval(() => debug({ kind: 'timing', ...timing.take(), snow: runtime.inspect.weatherCounts() }), 2000);
   // Once each of those it began with has been drawn.
@@ -603,24 +507,9 @@ if (timing) {
     if (!waiting.size) { off(); debug({ kind: 'everyone' }); }
   });
 }
-// A page can attach before even the catalog has loaded. A move into Applications
-// waits for the runtime to draw a companion on this page.
-if (config.reportFirstFrame) {
-  const off = runtime.on('drawn', () => {
-    if (paused || lost || !runtime.inspect.cast.some(me => me.alpha > 0 && me.bbox)) return;
-    off();
-    invoke('first_frame', { page: config.page }).catch(report);
-  });
-}
-firstStartMessages(config);
-for (const message of early.splice(0)) receive(message);
+for (const event of early.splice(0)) onHostEvent(event);
 update();
-// An empty monitor can take a handoff too. Answer independently of drawing and hit regions.
-async function alive() {
-  try { await invoke('page_alive', { page: config.page, world: receivedWorld }); }
-  catch (error) { if (error === gone) return; report(error); }
-  setTimeout(alive, 1000);
-}
-alive();
-debug?.({ kind: 'started', companions: config.companions.length, designs: Object.keys(designs).length,
+if (config.hint) hintOnce(config.hint);
+if (config.offer) offerOnce(config.offer);
+debug?.({ kind: 'started', companions: config.companions, designs: Object.keys(designs).length,
   ms: { designs: Math.round(loaded - loading), runtime: Math.round(created - loaded), page: Math.round(created) } });

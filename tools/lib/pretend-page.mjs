@@ -97,7 +97,7 @@ class Element extends Target {
   }
   get textContent() { return this.childNodes.map(one => one.textContent).join(''); }
   set textContent(text) { this.replaceChildren(...text === '' ? [] : [new Text(String(text))]); }
-  set innerHTML(html) { this.replaceChildren(); }              // (only the icons' own drawings)
+  set innerHTML(html) { throw new TypeError('This page takes no markup, like one with Trusted Types'); }   // (ui/svg.js draws the icons)
   #take(nodes) { return nodes.map(one => { const node = typeof one === 'object' ? one : new Text(String(one)); if (node.parentNode) leave(node); node.parentNode = this; return node; }); }
   append(...nodes) { this.childNodes.push(...this.#take(nodes)); }
   prepend(...nodes) { this.childNodes.unshift(...this.#take(nodes)); }
@@ -142,18 +142,28 @@ const document = Object.assign(new Target(), { nodeType: 9, hidden: false, defau
   createElement: tag => (tag === 'canvas' ? new Canvas() : new Element(tag)), createElementNS: (_, tag) => new Element(tag), createTextNode: text => new Text(text) });
 const view = Object.assign(new Target(), { document, CustomEvent, KeyboardEvent: PageEvent });
 document.defaultView = view;
+// Nothing comes into view by itself. Each observer keeps its targets until told to let go.
+const watching = new Set();
+class IntersectionObserver {
+  targets = new Set();
+  observe(node) { this.targets.add(node); watching.add(this); }
+  unobserve(node) { this.targets.delete(node); if (!this.targets.size) watching.delete(this); }
+  disconnect() { this.targets.clear(); watching.delete(this); }
+}
 Object.assign(globalThis, { document, CSS: { escape: String }, CustomEvent, getComputedStyle: () => ({ direction: 'ltr' }),
   requestAnimationFrame: does => setTimeout(does), cancelAnimationFrame: clearTimeout, ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
-  IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} } });   // (nothing ever comes into view, so the list's pictures aren't drawn)
+  IntersectionObserver });
 // The repo's own files, which the page asks for.
 const fromWeb = globalThis.fetch;
 globalThis.fetch = async url => (String(url).startsWith('file:') ? { ok: true, json: async () => JSON.parse(await readFile(new URL(url), 'utf8')) } : fromWeb(url));
 
 export function openPage() {
   document.forget(); view.forget();                            // (what an earlier one listened to)
+  for (const observer of watching) observer.disconnect();
   document.body = Object.assign(new Element('body'), { parentNode: document });
   document.activeElement = document.body;
-  return { body: document.body, find: selector => document.body.querySelector(selector), all: selector => document.body.querySelectorAll(selector), focus: () => document.activeElement.dataset?.focus ?? null };
+  return { body: document.body, find: selector => document.body.querySelector(selector), all: selector => document.body.querySelectorAll(selector), focus: () => document.activeElement.dataset?.focus ?? null,
+    observed: () => [...watching].flatMap(observer => [...observer.targets]) };
 }
 export const click = el => { if (!el?.isConnected) throw new Error('A click on what isn’t there'); if (el.tabIndex >= -1) el.focus(); el.click(); };
 export function send(el, type, more = {}) { const event = new PageEvent(type, { bubbles: true, cancelable: true, ...more }); el.dispatchEvent(event); return event; }

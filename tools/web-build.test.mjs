@@ -16,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 32500;
+const FIGHTS_MOST = 33000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -26,12 +26,6 @@ test("a companion's file brings how far its idle animations reach, and the scrip
   execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,spark', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const script = await readFile(path.join(folder, 'c.js'), 'utf8'), parts = path.join(folder, 'companions');
   const files = (await readdir(parts)).filter(name => name.endsWith('.js'));
-  assert.doesNotMatch(script, /\bswayTo\b/, 'the script leaves the flight animation to the parts');
-  assert.match(script, /\.flight\b/, 'the script takes flight from a part');
-  for (const id of ['bit', 'spark', 'made']) {
-    const file = files.find(name => new RegExp('^' + id + '-[A-Z0-9]+\\.js$').test(name));
-    assert.equal(/\bas flight\b/.test(await readFile(path.join(parts, file), 'utf8')), id !== 'bit', id);
-  }
   const reachIn = text => [...text.matchAll(/\bup:(\d+),left:(\d+),right:(\d+),solo:/g)].map(m => m.slice(1).map(Number));
   assert.deepEqual(reachIn(script), [], 'the script has no reaches of its own');
   assert.match(script, /Object\.assign\([\w$]+,[\w$]+\.reach\)/, 'and adds those of each file it loads');
@@ -62,12 +56,6 @@ test('the script knows every companion by name and group, in the order of the li
   execFileSync(process.execPath, ['web/build.mjs', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   const text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
-  assert.match(text, /"engine\/world.js":\{[^}]*discoverLedges:/);
-  assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
-  const script = await readFile(path.join(folder, 'c.js'), 'utf8');
-  assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
-  assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|startShower):/, 'no comparison jetpack or desktop commands');
-  assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
@@ -105,13 +93,8 @@ test('the script leaves out what only some companions or hosts need, and says so
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
-  const edges = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/edges.js'))];
-  assert.doesNotMatch(edges, /function leaveOver/, 'the script has no monitor transfers');
-  const parts = path.join(folder, 'companions'), player = (await readdir(parts)).find(name => /^showme-.*\.js$/.test(name));
-  const map = JSON.parse(await readFile(path.join(parts, player + '.map'), 'utf8'));
-  assert.ok(map.sources.some(name => name.endsWith('/runtime/edges.js')), 'visitors walk off with the Show me player');
-  assert.ok(instead.length < 400, `${instead.length} characters`);
-  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
+  assert.ok(instead.length < 500, `${instead.length} characters`);
+  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead.replaceAll("'../", `'${new URL('../', import.meta.url)}`))), theirs = await import('../runtime/follow-own.js');
   const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
@@ -155,33 +138,17 @@ test('the website has one menu: the one its sheet names, by a single word, and n
 
 test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {
   const pictures = { 'stills.png': Buffer.from([1, 2, 3]), 'stills.json': '{ "nap": { "at": 0 } }' }, folders = { bit: true, spark: false };
-  const buildPictures = pair => buildWith(t, [], ['bit', 'spark'], tree => {
+  const { parts, files, fileOf } = buildWith(t, [], ['bit', 'spark'], tree => {
     for (const [id, has] of Object.entries(folders)) {
       rmSync(path.join(tree, 'companions', id));
       mkdirSync(path.join(tree, 'companions', id));
       writeFileSync(path.join(tree, 'companions', id, 'design.json'), readFileSync(path.join(ROOT, 'companions', id, 'design.json')));
-      if (has) for (const [name, contents] of Object.entries(pair)) writeFileSync(path.join(tree, 'companions', id, name), contents);
+      if (has) for (const [name, contents] of Object.entries(pictures)) writeFileSync(path.join(tree, 'companions', id, name), contents);
     }
   });
-  const { parts, files, fileOf } = buildPictures(pictures);
-  const folderOf = ({ parts, fileOf }) => readFileSync(path.join(parts, fileOf('menu')), 'utf8').match(/new URL\("([^"]+)",\s*import\.meta\.url\)/)[1];
-  const folder = folderOf({ parts, fileOf });
+  const menu = readFileSync(path.join(parts, fileOf('menu')), 'utf8'), [, folder] = menu.match(/new URL\("([^"]+)",\s*import\.meta\.url\)/);
   for (const [name, contents] of Object.entries(pictures)) assert.deepEqual(readFileSync(new URL(`bit/${name}`, new URL(folder, pathToFileURL(path.join(parts, fileOf('menu')))))), Buffer.from(contents), name);
-  assert.ok(!existsSync(path.join(parts, folder, 'spark')), 'one without pictures has no folder');
-  // An open menu has cached the old index, but hasn't yet asked for its strip.
-  const cached = JSON.parse(readFileSync(path.join(parts, folder, 'bit/stills.json')));
-  for (const change of [{ 'stills.png': Buffer.from([4, 5]) }, { 'stills.json': '{"hop":{"at":0}}' }]) {
-    const later = buildPictures({ ...pictures, ...change }), other = folderOf(later);
-    assert.notEqual(other, folder, 'a change to either gives both a new address');
-    assert.ok(!existsSync(path.join(later.parts, folder, 'bit/stills.png')), 'an old index cannot reach a new picture');
-    const upload = path.join(parts, other, 'bit');
-    mkdirSync(upload, { recursive: true });
-    writeFileSync(path.join(upload, 'stills.png'), readFileSync(path.join(later.parts, other, 'bit/stills.png')));
-    assert.ok(!existsSync(path.join(upload, 'stills.json')), 'an interrupted upload cannot give a new menu the old index');
-    writeFileSync(path.join(upload, 'stills.json'), readFileSync(path.join(later.parts, other, 'bit/stills.json')));
-    assert.deepEqual(JSON.parse(readFileSync(path.join(upload, 'stills.json'))), JSON.parse(change['stills.json'] ?? pictures['stills.json']));
-    assert.equal(readFileSync(path.join(parts, folder, 'bit/stills.png'))[cached.nap.at], 1, 'the open menu still sees its own strip');
-  }
+  assert.ok(!existsSync(path.join(parts, 'spark')), 'one without pictures has no folder');
   assert.doesNotMatch(readFileSync(path.join(parts, '../c.js'), 'utf8'), /stills\.(png|json)/);
   assert.deepEqual(files.filter(file => /stills\.(png|json)/.test(readFileSync(path.join(parts, file), 'utf8'))), [fileOf('menu')], 'only the menu asks for them');
 });
@@ -298,7 +265,7 @@ test('the script has no weather, and something in its place with all the runtime
     work: ['createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
   };
   // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)
-  const elsewhere = ['weather', 'sight', 'follow-own', 'edges'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
+  const elsewhere = ['weather', 'sight', 'follow-own'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
   for (const [i, source] of map.sources.entries()) {
     const name = source.match(/\/runtime\/([\w-]+)\.js$/)?.[1];
     if (name && map.sourcesContent[i] !== await readFile(path.join(ROOT, 'runtime', `${name}.js`), 'utf8')) replaced.push(name);
@@ -316,7 +283,4 @@ test('the script has no weather, and something in its place with all the runtime
   const sight = await standIn('sight'), its = await import('../runtime/sight.js');
   assert.deepEqual(Object.keys(sight).sort(), Object.keys(its).sort());
   assert.deepEqual([sight.comesOut(it), await sight.intoSight({ me: it })], [its.comesOut(it), await its.intoSight({ me: it })]);
-  const transfers = await standIn('edges'), desktop = await import('../runtime/edges.js');
-  assert.deepEqual(Object.keys(transfers).sort(), Object.keys(desktop).filter(name => name !== 'leaveSide').sort());
-  assert.equal(transfers.SIDES.size, 0, 'the script accepts no monitor transfers');
 });

@@ -10,7 +10,7 @@ const ID = 'my-000000000001', art = Array.from({ length: 8 }, () => 'SSSSSSSS'),
 // Everything the card is made from, as it is at first; `change` makes one thing in it another.
 function begin(change = () => {}) {
   const has = { source: { arms: 'auto', eyes: 'auto' }, notes: { eyes: 'found', patch: BOX }, locked: false }, is = { canSave: true, isFromIcon: false, changed: new Set(), plan: 'player', name: 'Pip' };
-  const state = { notes: new Map(), halfBack: new Set(), eyesOpen: new Map(), draft: null, asked: null, name: null };
+  const state = { notes: new Map(), halfBack: new Map(), eyesOpen: new Map(), draft: null, asked: null, name: null };
   change({ has, is, state });
   const nothing = () => {}, ctx = { state, made: { get: () => has, canSave: () => is.canSave, isFromIcon: () => is.isFromIcon }, goesWithout: id => is.changed.has(id),
     change: nothing, pickEyes: nothing, useFile: nothing, remove: nothing, saveFile: nothing, draftBack: nothing, redraw: nothing, hold: nothing, focus: nothing, chooseOther: nothing };
@@ -22,9 +22,10 @@ const isSame = (a, b) => a.length === b.length && a.every((fact, i) => Object.is
 
 const CHANGES = {
   'a newer version of the app made it': ({ has }) => { has.locked = true; },
+  'the picture in its file cannot be opened': ({ has }) => { has.unreadable = true; },
   'something didn’t work': ({ state }) => state.notes.set(ID, 'No room.'),
   'something else didn’t work': ({ state }) => state.notes.set(ID, 'It’s gone.'),
-  'its unfinished changes aren’t back': ({ state }) => state.halfBack.add(ID),
+  'its unfinished changes aren’t back': ({ state }) => state.halfBack.set(ID, 'Try again.'),
   'other arms': ({ has }) => { has.source.arms = 'slim'; },
   'their part is open': ({ state }) => state.eyesOpen.set(ID, true),
   'another file asks something': ({ state }) => { state.asked = { id: ID, bytes: new Uint8Array(4), on: 1 }; },
@@ -53,6 +54,15 @@ test('whatever the card shows is in its facts', () => {
     assert.ok(!isSame(was.facts, facts), `${name}: and the facts are others`);
     assert.ok(isSame(facts, now.facts()), `${name}: only once`);
   }
+});
+
+test('a different reason to try again changes the card', () => {
+  openPage();
+  const now = begin(({ state }) => state.halfBack.set(ID, 'No room.'));
+  const card = now.card(), facts = now.facts();
+  now.state.halfBack.set(ID, 'There may be more.');
+  assert.notDeepEqual(now.card(), card);
+  assert.ok(!isSame(facts, now.facts()));
 });
 
 test('what is about another companion makes no other card', () => {

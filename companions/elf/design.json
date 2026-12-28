@@ -2,7 +2,7 @@
   "id": "elf",
   "name": "Elf",
   "group": "Holidays",
-  "about": "One of Santa's workshop elves: a green tunic with a red pointed collar and a belt, a pointy hat with a little gold bell on its floppy tip, pointy ears, rosy cheeks, red and white striped stockings and curly-toed shoes with bells, so it jingles wherever it goes. It builds toys at its workbench and wraps them, or winds one up and sends it marching off, strings up Christmas lights, clicks its heels, and brings Santa presents for his sack. It pogos about on a candy cane and slides down strings of Christmas lights that light up as it passes, wraps pests up as presents and sends them off, and naps in a stocking hung on an edge or curled up in a gift box. Outfits of its own: Red elf, Workshop apron and Winter elf; in Gold it's a little golden ornament.",
+  "about": "One of Santa's workshop elves, with bells on its hat and its shoes, so it jingles wherever it goes. It builds toys and wraps them, strings up lights and brings Santa presents for his sack. It gets about on a candy cane like on a pogo stick, wraps up bugs, too, and naps in a stocking.",
   "body": {
     "kind": "art",
     "art": [
@@ -444,15 +444,5 @@
       "grip": [1, 5]
     }
   },
-  "evil": { "eyes": { "white": "#FFC9BE" } },
-  "wardrobe": {
-    "suit": { "arms": "j", "legs": "p",
-      "front": { "on": ["....lwwwwl....", "....jlkklj....", "....jjttjj...."] },
-      "side": { "on": [".....jjjlww..", ".....jjjjlk..", ".....jjjjjt.."] } },
-    "hoodie": true,
-    "cape": {
-      "front": { "behind": [0, 0, [".ooiiiiiiiioo.", ".ooiiiiiiiioo.", ".oiiiiiiiiiio.", "ooiiiiiiiiiioo", "ooiiiiiiiiiioo"]], "on": ["....oo..go....", "..............", ".............."] },
-      "side": { "behind": [0, 0, ["...ooii......", "...ooii......", "..oooii......", "..oooii......", ".ooooii......"]], "on": [".....og......", ".............", "............."] } },
-    "armor": true
-  }
+  "evil": { "eyes": { "white": "#FFC9BE" } }
 }

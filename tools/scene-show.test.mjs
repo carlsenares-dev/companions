@@ -4,6 +4,7 @@ import { design } from './live-runtime.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { open } from './lib/open-scene.mjs';
 import { testDesign } from './skin/test-design.mjs';
 import { props } from '../engine/stage.js';
@@ -127,7 +128,7 @@ test('another design for one that is there stands in the same place, gray if it 
 // One of each kind. (Every move of everybody is tried in the browsers: check-scene.mjs.)
 for (const [what, id, key, how, saw] of [
   ['a walk', 'bit', 'near', {}, ({ moved }) => moved > 200],
-  ['a way of its own', 'bit', 'scatter', {}, ({ moved, up }) => moved > 60 || up > 60],
+  ['a way through the air', 'bit', 'jetpack', {}, ({ up }) => up > 60],
   ['a nap', 'bit', 'nap', {}, () => true],
   ['the deck chair', 'bit', 'lounge', {}, ({ up }) => up > 20],
   ['an attack', 'bit', 'attack', {}, ({ bug }) => bug],
@@ -206,19 +207,15 @@ test('one that sleeps hanging gets a beam for it, and it is gone afterwards', as
 });
 
 test('down by parachute it comes from above, also one that uses none on the screen, and stands there again', async t => {
-  const { put, shows, step, play, me, cast } = await open(t), id = 'my-robin0000001';   // (its own ways are Bit's, so its parachute is off)
-  put({ ...design('bit'), id });
-  await shows('wide', [id]); await step(5);
+  const { put, shows, step, play, me, cast } = await open(t);
+  put(design('bit'));
+  await shows('wide', ['bit']); await step(5);
   let highest = 999;
-  const answer = await play(id, 'parachute', {}, () => { if (me(id).chute) highest = Math.min(highest, me(id).y); });
+  const answer = await play('bit', 'parachute', {}, () => { if (me('bit').chute) highest = Math.min(highest, me('bit').y); });
   assert.equal(answer.played, true);
   assert.ok(highest < 230, `${highest}`);
   await step(5);
-  assert.deepEqual([cast(), Math.round(me(id).y)], [[id], 266]);
-  // One of the app's own with ways of its own has no parachute.
-  put(design('bit'));
-  await shows('wide', ['bit']); await step(5);
-  assert.deepEqual([(await play('bit', 'parachute')).reason, me('bit').chute], ['unknown', 0]);
+  assert.deepEqual([cast(), Math.round(me('bit').y)], [['bit'], 266]);
 });
 
 test('what it can\'t do or show has a word for it, and nothing changes', async t => {
@@ -244,14 +241,37 @@ test('another move, another scene and an end asked for: the one that plays hears
   assert.deepEqual([answer(duel).reason, cast()], ['replaced', ['bit']]);
   show.halt(); assert.ok(await until(() => answer(walk)));
   assert.deepEqual([answer(walk).reason, told.findLast(m => m.type === 'halted').moved], ['replaced', false]);
-  const trip = plays('bit', 'scatter'); await step(20);
-  asks('close', ['bit']); assert.ok(await until(() => answer(trip))); await step(10);
-  assert.deepEqual([answer(trip).reason, feet(me('bit'))], ['replaced', [433, 266]]);
+  const hook = plays('bit', 'hook'); await step(20);
+  asks('close', ['bit']); assert.ok(await until(() => answer(hook))); await step(10);
+  assert.deepEqual([answer(hook).reason, feet(me('bit'))], ['replaced', [433, 266]]);
 });
 
 // Something that is open once it's told to.
 function gate() { let open = null; const opened = new Promise(done => { open = done; }); return { open, opened }; }
 const answerIn = told => call => told.find(m => m.call === call && m.type === 'played');
+
+for (const [seed, id, wait] of [[1, 'bit', 30], [2, 'bit', 60], [3, 'fox', 45], [4, 'fox', 90]]) {
+  test(`a parachute comes down right after an ended duel (${seed})`, async t => {
+    const { put, shows, plays, step, told, show, me, cast, until } = await open(t), answer = answerIn(told);
+    put(design(id));
+    await shows('wide', [id]); await step(10);
+    let fighting = false;
+    show.runtime().on('showMe', ({ playing }) => { fighting = playing; });
+    const duel = plays(id, 'fight.duel');
+    assert.ok(await until(() => fighting), 'the duel began');
+    await step(wait);
+    assert.equal(fighting, true);
+    show.halt();
+    const chute = plays(id, 'parachute');
+    await setImmediate();                                      // the next request can reach the picture before the next frame
+    let opened = false;
+    await until(() => { opened ||= me(id).chute === 1; return answer(chute); }, 300);
+    const { played, reason, moved } = answer(chute) ?? {};
+    assert.equal(answer(duel)?.reason, 'replaced');
+    assert.deepEqual({ played, reason, moved }, { played: true, reason: null, moved: false });
+    assert.deepEqual([opened, cast(), Math.round(me(id).y)], [true, [id], 266]);
+  });
+}
 
 // Each of the ways a move is ended, once somebody is evil. The hunt goes on by itself for as long as one is.
 for (const [how, ends, there] of [
@@ -331,6 +351,68 @@ test('a move that is ended while its friend still loads: nobody comes any more, 
   show.halt(); comes(); await step(40);
   assert.ok(await until(() => answerIn(told)(call), 100));
   assert.deepEqual([answerIn(told)(call).reason, cast(), feet(me('fox')), me('fox').activity], ['replaced', ['fox'], at, 'still']);
+});
+
+test('a friend that never answers fails the move after nine seconds and can be asked for again', async t => {
+  const late = gate(), asked = [], { put, shows, plays, step, until, told, me } = await open(t, undefined, { bring: ([id]) => {
+    asked.push(id);
+    return asked.length === 1 ? late.opened : { [id]: design(id) };
+  } });
+  const answer = answerIn(told);
+  put(design('fox'));
+  await shows('wide', ['fox']);
+  const call = plays('fox', 'fight.duel');
+  assert.ok(await until(() => asked.length, 20));
+  await step(260);
+  assert.equal(answer(call), undefined, 'the friend still has time to arrive');
+  await until(() => answer(call), 30);
+  assert.equal(answer(call)?.reason, 'failed');
+  const next = plays('fox', 'fight.duel');
+  assert.ok(await until(() => me('bit') || answer(next), 100));
+  assert.deepEqual(asked, ['bit', 'bit']);
+  late.open({ bit: { ...design('bit'), name: 'Late Bit' } });
+  assert.ok(await until(() => answer(next), 3000));
+  assert.deepEqual([answer(next).played, me('bit').design.name], [true, design('bit').name]);
+});
+
+test('a row is shown even when a move was still waiting for one of its designs', async t => {
+  let asked = false;
+  const { put, shows, asks, plays, step, until, told, cast } = await open(t, undefined, { bring: () => { asked = true; return new Promise(() => {}); } });
+  put(design('fox'));
+  await shows('wide', ['fox']);
+  const move = plays('fox', 'fight.duel');
+  assert.ok(await until(() => asked, 20));
+  put(design('bit'));
+  const call = asks('line', ['fox', 'bit']), shown = () => told.find(m => m.type === 'shown' && m.call === call);
+  await step(100);
+  assert.deepEqual([answerIn(told)(move)?.reason, shown()], ['replaced', undefined]);
+  await until(shown, 190);
+  assert.deepEqual([shown()?.missing, cast().sort()], [[], ['bit', 'fox']]);
+});
+
+for (const how of ['rests', 'goes away']) test(`a friend still loading when the picture ${how} is dropped`, async t => {
+  const late = gate(), asked = [], { put, shows, plays, step, until, told, show, me } = await open(t, undefined, { bring: ([id]) => {
+    asked.push(id);
+    return asked.length === 1 ? late.opened : { [id]: design(id) };
+  } });
+  put(design('fox'));
+  await shows('wide', ['fox']);
+  const call = plays('fox', 'fight.duel');
+  assert.ok(await until(() => asked.length, 20));
+  if (how === 'rests') {
+    show.rest(true);
+    await step(2);
+    assert.equal(answerIn(told)(call)?.reason, 'paused');
+    show.rest(false);
+    plays('fox', 'fight.duel');
+    assert.ok(await until(() => asked.length === 2, 20), 'it asks again before the old design arrives');
+  } else {
+    await show.destroy();
+  }
+  late.open({ bit: { ...design('bit'), name: 'Late Bit' } });
+  if (how === 'rests') assert.ok(await until(() => me('bit'), 100));
+  await step(3);
+  assert.equal(me('bit')?.design.name, how === 'rests' ? design('bit').name : undefined);
 });
 
 test('two moves that need the same friend, and a row that has it: it is loaded once, and all of them have it', async t => {

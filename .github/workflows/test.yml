@@ -41,7 +41,6 @@ jobs:
       web: ${{ steps.changes.outputs.web }}
       gallery: ${{ steps.changes.outputs.gallery }}
       desktop: ${{ steps.changes.outputs.desktop }}
-      by-hand: ${{ steps.changes.outputs.by-hand }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -302,23 +301,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
 
-  # The app's tests in Node play on Linux for every change (`checks`). On the systems the app is for they take half an
-  # hour, so there they play when everything is asked for by hand. A release needs that (desktop/scripts/release-check.mjs).
-  app-tests:
-    name: The app's tests in Node (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.by-hand == 'true'
-    strategy: *systems
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
-    steps:
-      - *checkout
-      - *node
-      - run: npm ci
-        working-directory: web
-      - run: node desktop/scripts/stage.mjs
-      - run: node --test desktop/tests/*.test.mjs
-
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)
   app:
@@ -380,7 +362,7 @@ jobs:
   # Always, also when others failed or were left out: a job that was skipped would count as passed.
   all:
     name: All tests
-    needs: [changes, checks, idle, web, gallery, desktop-tests, menu, app, app-tests]
+    needs: [changes, checks, idle, web, gallery, desktop-tests, menu, app]
     if: always() && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

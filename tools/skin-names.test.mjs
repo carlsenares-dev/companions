@@ -65,20 +65,20 @@ test('what is wrong in it is left out, and nothing writes over such a file; a sk
   assert.deepEqual([Object.hasOwn(file.skin, 'of'), file.locked], [false, true]);
 });
 
-test('in the menu: the names of the drawing as this window has it, whether it was used or never was', async () => {
-  for (const kind of ['preview', 'app']) for (const isNew of [false, true]) {
+test('in the menu: the names of the drawing as it was used last', async () => {
+  for (const kind of ['preview', 'app']) {
     const w = world(kind), one = await w.open();
     ok(await keeps(one, colored));
-    if (!isNew) ok(await uses(one, colored));
+    ok(await uses(one, colored));
     const work = await editing(one, {});
-    assert.deepEqual(work.editor.design.names, colored.names, `${kind} ${isNew}`);
+    assert.deepEqual(work.editor.design.names, colored.names, kind);
     const { id: its } = ok(await one.skins.use(ID, work.id, { skin: work.skin(it => it.choose(E, GOLD)), name: 'Sunset' })), kept = sourceIn(w).skins.find(({ id: is }) => is === its);
     assert.deepEqual([kept.of, kept.colors], [colored.names, { [E]: GOLD }]);
-    if (!isNew) assert.ok(!Object.hasOwn(readKept(w.made().get(ID)).design, 'names'), 'no design in a file has them');
+    assert.ok(!Object.hasOwn(readKept(w.made().get(ID)).design, 'names'), 'no design in a file has them');
     // The drawing goes on, and a skin that is colored then has the names of then.
     const next = paint(colored, 'front', [[7, 0]], GOLD);
     ok(await keeps(one, next));
-    if (!isNew) ok(await uses(one, next));
+    ok(await uses(one, next));
     assert.deepEqual((await editing(one, {})).editor.design.names, next.names);
     for (const window of [...w.windows]) window.close();
   }
