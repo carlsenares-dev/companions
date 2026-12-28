@@ -18,6 +18,7 @@ import { sameSurface } from './company.js';
 import { friendNear, nextTo } from './gentlefive.js';
 import { seat } from './hitchhike.js';
 import { itsTurn } from './nowandthen.js';
+import { headFree, wearsHats } from './wearawhile.js';
 import { CROWN, FLOWERS, NOTE, NOTE_BITS, butterfly, inside, remakes, rim, thing, toss } from './binparts.js';
 import { everyFrame } from './footing.js';
 
@@ -88,7 +89,7 @@ function crownOn(F, s) {
   for (const o of [...props]) if (o !== crown && o.kind === 'papercrown' && o.wearer === F) props.delete(o);     // (one at a time)
   crown.drawFront = now => {
     if (!cast.includes(F)) props.delete(crown);                                    // (off the screen: it goes along)
-    if (!cast.includes(F) || F.alpha < 0.5) return;
+    if (!cast.includes(F) || F.alpha < 0.5 || !headFree(F)) return;
     const at = seat(F);
     crown.s = s; crown.x = at.x; crown.y = at.y + F.s; crown.turn = F.rot;
     draw(now);
@@ -164,7 +165,7 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.remadeAt ?? -Infinity) > AGAIN * gatherings().wait;
-    const friend = due && chance(me.idle ? 0.6 : 1) ? friendNear(me) : null;
+    const friend = due && chance(me.idle ? 0.6 : 1) ? friendNear(me, wearsHats) : null;
     if (friend && hooks.playWith?.(me, [friend], remade)) { me.remadeAt = clockNow(); return; }     // together from here
     if (itsTurn(me, 'goodasnew', 3, 7)) await alone(g);
   },

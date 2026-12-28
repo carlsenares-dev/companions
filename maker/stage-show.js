@@ -18,11 +18,10 @@ import { STILL } from '../engine/activity.js';
 import { clockNow, later } from '../engine/clock.js';
 import { Cancelled, clamp, rand, still, wait } from '../engine/core.js';
 import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { OUTFITS, outfitHere } from '../engine/outfits.js';
 import { plays } from '../engine/play-pictures.js';
 import { withPlays } from '../engine/plays.js';
 import { clearOf } from '../engine/pointer.js';
-import { settingsOf } from '../engine/settings.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
@@ -178,7 +177,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     }
     fit = fitStage(space, body, sizes);
     world.set(space, fit);
-    if (loop) world.offer([]);
+    if (loop && playOf(me(), loop.id)?.as !== 'travel') world.offer([]);
     draw();
     runtime.setOptions({ size: sizes.option(fit.size) });
     run();
@@ -200,7 +199,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
-    Object.assign(still, { look: me().look, outfit: settingsOf(me()).outfit, x: Math.round(width / 2), y: fit.floor.y });
+    Object.assign(still, { look: me().look, outfit: outfitHere(me()), x: Math.round(width / 2), y: fit.floor.y });
     try { drawCompanion(still, 0); } catch (e) { failed(String(e?.message ?? e)); return; }
     drawn();
   }
@@ -295,9 +294,11 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       letGo(); hold(); shelves(false);
     } else {
       tellCaller('replaced');
-      if (isNew) { loop.picture = picture; if (loop.c) goOn(); }
+      // Restart after drawing the current frame. Cancelling between frames can take
+      // off the old picture before the new run has put its first one on.
+      if (isNew) { loop.picture = picture; loop.seen = false; }
     }
-    if (loop.told) answer(); else loop.call = call;            // (it goes on)
+    if (loop.told && loop.seen) answer(); else loop.call = call;
   }
   const playOf = ({ design }, id) => design.plays?.find(play => play.id === id);
   // That picture, if the animation has one with that number.
@@ -313,7 +314,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   function look() {
     const c = me();
     if (!c) return;
-    if (loop.c !== c || !loop.run) { goOn(); return; }
+    if (loop.c !== c || !loop.run || loop.picture !== undefined) { goOn(); return; }
     const on = lookOn(c, loop);
     if (on && !loop.seen) {
       loop.seen = true;
@@ -342,9 +343,19 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       await ready;
       still(g);
       mine.over = fit.over;
-      world.offer([]);                                         // (the floor is all there is then)
-      const why = await goRound(g, play, mine);
-      if (loop === mine) end(why);
+      shelves(play.as === 'travel');
+      world.offer(play.as === 'travel' ? null : []);
+      if (play.as === POINTER) {
+        const at = besideIt();
+        hear?.({ type: 'move', pointerType: 'mouse', ...at });
+        pretend(at);
+      }
+      try {
+        const why = await goRound(g, play, mine);
+        if (loop === mine) end(why);
+      } finally {
+        if (play.as === POINTER) { hear?.({ type: 'out' }); pretend(null); }
+      }
     }, { snap: false });
     const run = mine.run = c.running;
     run.then(() => { if (mine.run === run) mine.run = null; });
@@ -395,7 +406,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     const spot = c.anchor;
     if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
     const to = ACROSS.has(c.design.moves?.hop) ? aside(c, spot) : spot;
-    await hopTo(() => spotPoint(c, to), g, spotScale(c, to));
+    await hopTo(() => spotPoint(c, to), g, spotScale(c, to), true);
     arrive(c, to);
   }
   // Along the floor, to the end that is farther away.

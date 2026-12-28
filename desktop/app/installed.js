@@ -11,17 +11,25 @@
 //
 // The list is made anew each time it's asked for: an app may have been installed since.
 const SMALLEST = 16, LARGEST = 256;
+const LIST_TIMEOUT = 14000; // expires before the picker offers another try
 const APP_FILE = /\.(app|lnk|exe|url)$/i;
 // (A Mac gives a file's accents as letters of their own.)
 const plain = name => name.normalize('NFC').toLowerCase();
 
-export function createInstalled({ invoke }) {
+export function createInstalled({ invoke, listTimeout = LIST_TIMEOUT }) {
   let last = [], asking = null;            // the list that came last; the one on its way
 
   async function list() {
-    asking ??= invoke('installed_apps').finally(() => { asking = null; });
-    last = await asking;
-    return [...last];
+    if (!asking) {
+      let timer;
+      const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('the app list took too long')), listTimeout);
+      });
+      asking = Promise.race([Promise.resolve().then(() => invoke('installed_apps')), late])
+        .then(apps => { last = apps; return apps; })
+        .finally(() => { clearTimeout(timer); asking = null; });
+    }
+    return [...await asking];
   }
 
   async function picture(id, size = LARGEST) {

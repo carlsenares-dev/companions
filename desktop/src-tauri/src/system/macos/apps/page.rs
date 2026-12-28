@@ -214,16 +214,37 @@ pub(super) enum Glance {
     Moved,
 }
 
-/// Those to look at: of the elements that show whole and aren't the size of the page, one from each
+/// Those to look at: prefer an occupied edge, then one from each
 /// third of them (in the page's order), the closest to the middle of what shows. (A list at the side
-/// or a bar often stays while the rest of the page scrolls, however many elements it has.)
-pub(super) fn to_watch(els: &[El]) -> Vec<Watched> {
+/// or a bar often stays while the rest of the page scrolls, however many elements it has.) One of them is a picture where
+/// there are any, no more: those down the side of a chat stay as well.
+pub(super) fn to_watch(els: &[El], bodies: &[Rect]) -> Vec<Watched> {
     let Some(page) = els.first().and_then(|e| e.rect) else { return Vec::new() };
     let whole = |r: &Rect| !r.is_empty() && page.contains(r) && r.height() * 2 < page.height();
     let from_middle = |r: &Rect| (r.left + r.right - page.left - page.right).abs() + (r.top + r.bottom - page.top - page.bottom).abs();
-    let whole: Vec<(&El, Rect)> = els[1..].iter().filter_map(|e| Some((e, e.rect.filter(whole)?))).collect();
-    let thirds = whole.chunks(whole.len().div_ceil(WATCHED).max(1));
-    let chosen = thirds.filter_map(|third| third.iter().min_by_key(|(_, r)| from_middle(r)));
+    let occupied = |r: &Rect| bodies.iter().any(|b| b.left < r.right && b.right > r.left &&
+        ((b.bottom - r.top).abs() <= MOVED || (b.bottom - r.bottom).abs() <= MOVED));
+    // A tall or cropped element can take the place of a fixed header.
+    // Keep the number of calls of the original sample of whole elements.
+    let mut count = 0usize;
+    let candidates: Vec<(&El, Rect)> = els[1..].iter().filter_map(|e| {
+        let r = e.rect?;
+        if whole(&r) {
+            count += 1;
+        } else if (e.role != "AXImage" && !occupied(&r)) || page.intersect(&r).is_none() {
+            return None;
+        }
+        Some((e, r))
+    }).collect();
+    let slots = count.div_ceil(count.div_ceil(WATCHED).max(1));
+    if slots == 0 { return Vec::new(); }
+    let thirds = candidates.chunks(candidates.len().div_ceil(slots));
+    let mut pictured = false;
+    let chosen = thirds.filter_map(|third| {
+        let best = third.iter().min_by_key(|(e, r)| (!occupied(r), !pictured && e.role != "AXImage", from_middle(r)));
+        pictured |= best.is_some_and(|(e, _)| e.role == "AXImage");
+        best
+    });
     chosen.filter_map(|(e, at)| Some(Watched { element: e.element.clone()?, at: *at })).collect()
 }
 
@@ -241,8 +262,15 @@ impl Watched {
             Err(_) => None,
         };
         let Some(now) = now else { return Ok(Glance::Changed) };
-        let was = std::mem::replace(&mut self.at, now);
-        Ok(moved(&was, &now))
+        Ok(self.observe(now))
+    }
+
+    fn observe(&mut self, now: Rect) -> Glance {
+        let change = moved(&self.at, &now);
+        if change != Glance::Still {
+            self.at = now;
+        }
+        change
     }
 }
 
@@ -474,7 +502,7 @@ mod tests {
             els.extend((0..pictures).map(|k| el("AXImage", Rect::new(320, 110 + 30 * k, 1000, 130 + 30 * k), Some(0))));
             els.extend((0..buttons).map(|k| el("AXButton", Rect::new(300 + 60 * k, 760, 350 + 60 * k, 790), Some(0))));
             els.iter_mut().for_each(|e| e.element = Some(element.clone()));
-            to_watch(&els).iter().map(|w| w.at).collect::<Vec<_>>()
+            to_watch(&els, &[]).iter().map(|w| w.at).collect::<Vec<_>>()
         };
         let scrolls = |at: &Rect| at.left == 320;
         for (links, pictures, buttons) in [(40, 8, 0), (12, 20, 6), (0, 20, 0), (40, 3, 4), (2, 3, 12)] {
@@ -482,6 +510,30 @@ mod tests {
             assert!(at.len() == WATCHED && at.iter().any(scrolls), "{links} links, {pictures} pictures, {buttons} buttons: {at:?}");
         }
         assert_eq!((watched(1, 0, 0).len(), watched(0, 0, 0).len()), (1, 0));
+    }
+
+    #[test]
+    fn a_chat_with_a_picture_beside_every_few_lines_is_watched_by_its_lines_too() {
+        let mut els = vec![el("AXWebArea", WINDOW, None)];
+        for k in 0..WATCHED as i32 {
+            els.push(el("AXImage", Rect::new(110, 120 + 200 * k, 150, 160 + 200 * k), Some(0)));
+            els.extend((0..5).map(|n| el("AXStaticText", Rect::new(320, 110 + 200 * k + 30 * n, 1000, 130 + 200 * k + 30 * n), Some(0))));
+        }
+        els.iter_mut().for_each(|e| e.element = Some(ax::some_element(1)));
+        let pictures: Vec<_> = to_watch(&els, &[]).iter().map(|w| w.at.left == 110).collect();
+        assert_eq!(pictures, [true, false, false]);
+    }
+
+    #[test]
+    fn one_point_steps_on_a_cropped_photo_add_up_below_a_fixed_header() {
+        let photo = Rect::new(200, 300, 900, 1200);
+        let mut els = vec![el("AXWebArea", WINDOW, None), el("AXButton", Rect::new(200, 120, 500, 160), Some(0)), el("AXImage", photo, Some(0))];
+        for e in &mut els { e.element = Some(ax::some_element(1)); }
+        let mut watched = to_watch(&els, &[Rect::new(300, 250, 350, 300)]);
+        assert_eq!(watched.len(), 1);
+        let w = watched.iter_mut().find(|w| w.at == photo).unwrap();
+        assert_eq!(w.observe(Rect::new(200, 299, 900, 1199)), Glance::Still);
+        assert_eq!(w.observe(Rect::new(200, 298, 900, 1198)), Glance::Moved);
     }
 
     #[test]

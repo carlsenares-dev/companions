@@ -3,7 +3,7 @@
   "nap": {"at":1,"of":"a056c81a"},
   "lazyriver": {"at":2,"of":"d2e145ab"},
   "onsen": {"at":3,"of":"4a1d5739"},
-  "company": {"at":4,"of":"89a771a6"},
+  "company": {"at":4,"of":"9362323a"},
   "graze": {"at":5,"of":"852c6152"},
   "nodoff": {"at":6,"of":"7329f81b"},
   "pointer": {"at":7,"of":"ee8739a3"},
@@ -14,13 +14,8 @@
   "sunglasses": {"at":12,"of":"92a1907f"},
   "chair": {"at":13,"of":"bcc9b5c6"},
   "think": {"at":14,"of":"462d0607"},
-  "jetpack": {"at":15,"of":"462d0607"},
-  "hook": {"at":16,"of":"462d0607"},
-  "wormhole": {"at":17,"of":"462d0607"},
-  "skywindows": {"at":18,"of":"1d240ace"},
-  "parachute": {"at":19,"of":"7275a6cc"},
-  "party.host": {"at":20,"of":"462d0607"},
-  "party.join": {"at":21,"of":"462d0607"},
-  "fight.evil": {"at":22,"of":"382ae026"},
-  "weather": {"at":23,"of":"4a1d5739"}
+  "party.host": {"at":15,"of":"462d0607"},
+  "party.join": {"at":16,"of":"462d0607"},
+  "fight.evil": {"at":17,"of":"382ae026"},
+  "weather": {"at":18,"of":"8aef32df"}
 }

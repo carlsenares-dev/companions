@@ -2,11 +2,12 @@
 // step and a kick this way, a step and a kick that way, a turn on its heel, taps clicking, and a big finish:
 // down on the cane, hat off to you. "Ta-da!"
 //
-// The hat is an outfit it wears for the dance (restoreHead gives its own back if it's cut short).
+// The hat is an outfit it wears for the dance (wearForNow; what was chosen comes back also if it's cut short).
 
 import { env, wait, animate, lerp, rand, easeOut, easeInOut } from '../core.js';
 import { setShape, handPoint, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
+import { wearChosen, wearForNow } from '../settings.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
@@ -59,17 +60,16 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
-    const base = baseOf(me.anchor), keep = me.outfit.head, x0 = me.x, q = base.geom(), { bw, bh, leg } = me.shapes.normal, tall = bh + leg, half = bw / 2, long = longFor(tall);
+    const base = baseOf(me.anchor), x0 = me.x, q = base.geom(), { bw, bh, leg } = me.shapes.normal, tall = bh + leg, half = bw / 2, long = longFor(tall);
     // Room for a step either way; without it it dances on the spot.
     const wide = q && x0 - (SIDE + half + 3) * s > q.x1 && x0 + (SIDE + half + 3) * s < q.x2 ? SIDE * s : 0;
     let cane = null;
     me.moving = true; me.rotAround = 'feet';
     try {
       // Hat and cane.
-      me.restoreHead = keep;
       p.armL = 'up'; p.eyes = 'up';
       await wait(200, g);
-      me.outfit = { ...me.outfit, head: 'tophat' };
+      wearForNow(me, { head: 'tophat' });
       fx.star(me.x + 3 * s, me.y - (tall + 1) * s, 380);
       cane = caneProp(me, long);
       Object.assign(p, { armL: 'side', armR: 1, eyes: 'center' });
@@ -110,20 +110,20 @@ export default {
       const floor = me.y;
       cane.at = { x: me.x + (half + 3) * s, y: floor - (long - 1) * s };
       p.armR = 1.05;
-      me.outfit = { ...me.outfit, head: 'none' };
+      wearForNow(me, { head: 'none' });
       const hat = { kind: 'hat', owner: me, drawFront(now) { const h = handPoint(me, 'L'); blit(HAT, h.x - s / 2, h.y, s, now, null); } };
       props.add(hat);
       await animate(220, g, t => { p.armL = lerp(0.4, 2.1, easeOut(t)); me.rot = 0.1 * easeOut(t); });
       for (let i = 0; i < 4; i++) note(me, i, me.x + (i - 1.5) * 5 * s, me.y - (tall - 2) * s);
       await say(g, 'Ta-da!', 1000);
       props.delete(hat);
-      me.outfit = { ...me.outfit, head: 'tophat' };
+      wearForNow(me, { head: 'tophat' });
       await animate(180, g, t => { me.rot = 0.1 * (1 - t); p.armL = lerp(2.1, 0, t); });
       await wait(200, g);
       fx.puff(me.x, me.y - (tall - 1) * s, s * 0.6);
     } finally {
       if (cane) props.delete(cane);
-      me.outfit = { ...me.outfit, head: keep }; delete me.restoreHead;
+      wearChosen(me);
       Object.assign(me, { rot: 0, jump: 0, moving: false });
       Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', variant: null, eyes: 'center' });
       const now = base.geom();

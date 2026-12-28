@@ -13,7 +13,7 @@
   "attack.enchantress.dazzle": {"at":11,"of":"32edd6ef"},
   "attack.enchantress.blownkiss": {"at":12,"of":"39475517"},
   "attack.enchantress.thornvine": {"at":13,"of":"7fbe0704"},
-  "attack.enchantress.eros": {"at":14,"of":"42eedbd8"},
+  "attack.enchantress.eros": {"at":14,"of":"5dcce7c8"},
   "fight.duel": {"at":15,"of":"c3c27e9c"},
   "lounge": {"at":16,"of":"3f67f32d"},
   "lean": {"at":17,"of":"c3c27e9c"},
@@ -21,14 +21,9 @@
   "sunglasses": {"at":19,"of":"cfd8fee7"},
   "chair": {"at":20,"of":"3264f5c9"},
   "think": {"at":21,"of":"c3c27e9c"},
-  "jetpack": {"at":22,"of":"c3c27e9c"},
-  "hook": {"at":23,"of":"c3c27e9c"},
-  "wormhole": {"at":24,"of":"c3c27e9c"},
-  "skywindows": {"at":25,"of":"22f1e775"},
-  "parachute": {"at":26,"of":"6ade16aa"},
-  "pests:bug": {"at":27,"of":"c2188ac3"},
-  "party.host": {"at":28,"of":"c3c27e9c"},
-  "party.join": {"at":29,"of":"c3c27e9c"},
-  "fight.evil": {"at":30,"of":"a63a7d36"},
-  "weather": {"at":31,"of":"edf1def3"}
+  "pests:bug": {"at":22,"of":"dc4fee71"},
+  "party.host": {"at":23,"of":"c3c27e9c"},
+  "party.join": {"at":24,"of":"c3c27e9c"},
+  "fight.evil": {"at":25,"of":"a63a7d36"},
+  "weather": {"at":26,"of":"edf1def3"}
 }

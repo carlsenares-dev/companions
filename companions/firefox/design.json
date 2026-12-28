@@ -124,6 +124,13 @@
         ],
         "head": { "cols": [4, 9], "top": 4 }
       }
+    },
+    "head": {
+      "cols": [
+        2,
+        11
+      ],
+      "top": 3
     }
   },
   "moves": {
@@ -239,5 +246,6 @@
         ]
       }
     }
-  }
+  },
+  "wardrobe": { "suit": true, "hoodie": true, "cape": true, "armor": true }
 }

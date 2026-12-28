@@ -7,7 +7,7 @@
 // world are in the canvas's pixels.
 import { clamp, env } from '../engine/core.js';
 import { edgesIn, makeCompanion, marginOn, drawCompanion } from '../engine/companion.js';
-import { settingsOf } from '../engine/settings.js';
+import { outfitHere } from '../engine/outfits.js';
 import { can, ownTravel, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability, BUILT_IN } from '../engine/abilities.js';
 import { differ } from '../engine/arms.js';
@@ -40,7 +40,7 @@ const FINDS_ROOM = new Set(['parachute', 'wormhole', 'skywindows']);
 // nightcap. `rise`: what it needs above that to get onto a shelf, in the way it gets about. `edge`: what the engine keeps from
 // the ends of the floor for it.
 export function measure(me) {
-  const { design } = me, outfit = settingsOf(me).outfit, c = makeCompanion(design, 1);
+  const { design } = me, outfit = outfitHere(me), c = makeCompanion(design, 1);
   Object.assign(c, { look: me.look, x: 0, y: 0 });
   const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
   const pictures = document.createElement('canvas').getContext('2d'), before = env.ctx;
