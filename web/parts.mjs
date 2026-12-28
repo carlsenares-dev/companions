@@ -74,7 +74,7 @@ export async function companionParts(ids, { snow = false } = {}) {
   const designs = {}, entries = {};
   for (const id of ids) designs[id] = await readDesign(id, { snow });
   for (const id of ids) {
-    const names = [...new Set(abilityNames(designs[id]))].sort();                      // includes attacks with a friend
+    const names = [...new Set(abilityNames(designs[id]))].sort();
     for (const name of names) await fs.access(path.join(ABILITIES, name + '.js'));
     const extra = {};
     for (const other of await drawnBy(names)) {

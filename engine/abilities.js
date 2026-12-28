@@ -17,8 +17,7 @@
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how
 //                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself
-//     ultra: async (g, targets, strike) => { ... },         // a duel's last resort, once ("ultra" in its design's "fight", one name or a list to pick from: fights.js)
-//     together: { stand, play: async (g, gF, targets, strike) => { ... } }, // a friend's last blow together ("with" in "fight")
+//     ultra: async (g, targets, strike) => { ... },         // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
 //     meets: { lands, clash },                              // ... that can meet another god's (godsclash.js): about how many ms until it lands,
 //     comes: async (g, foe, hold) => { ... },               // ... as the one that goes first, held right before its foe until the other's goes through it,
 //     through: async (g, from, foe, hit) => { ... },        // ... and as the one that answers
@@ -40,18 +39,11 @@ export const BUILT_IN = new Set(['sword', 'bed', 'sit']);
 const WALKS = new Set(['walk', 'profile', 'hop', 'fly', 'roll', 'none']);   // the engine's own walk styles
 const loaded = new Map();
 
-// A design's last resorts in a duel, by name: "ultra" in its "fight" is one name, or a list of them. A duel picks one as it begins
-// (fights.js); the first is the one that stands for them all (its name in the menu, its picture, what a helper takes from it).
-export const ultrasOf = design => [design.fight?.ultra ?? []].flat();
-// ... and those that can be played now.
-export const readyUltras = design => ultrasOf(design).filter(name => ability(name)?.ultra);
-
 // The abilities a design names that aren't built into the engine. (A name with a dot is an animation of its own, registered
 // from its design: withPlays in plays.js. There is no file for it.)
 export function abilityNames(design) {
   const m = design.moves || {};
-  const fight = design.fight;
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, ...ultrasOf(design), fight?.fall, ...Object.values(fight?.with ?? {})].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
 }
 
 export async function loadAbilities(designs) {

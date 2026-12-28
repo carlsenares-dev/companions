@@ -1,6 +1,5 @@
 // All-target ultras on a pretend screen. One design at a time:
 //   node tools/ultra-bystanders.test.mjs --attack=ares
-// (Or one ultra of a design with several, by its name: --attack=ultrathink.)
 // For slower designs, split the ten cuts with --part=1 and --part=2.
 // Add --cut=attacker-remove --mutation=tint (or sink, anchor) to check a broken copy.
 import assert from 'node:assert/strict';
@@ -11,7 +10,7 @@ import { attacks, bodyHeight, feet, FRAME, scene, trace } from './lib/ultra-byst
 const { spotPoint } = await import('../engine/companion.js');
 const argument = name => process.argv.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1];
 const attack = argument('attack'), onlyCut = argument('cut'), mutation = argument('mutation');
-const chosen = attacks.filter(({ id, name }) => !attack || attack === id || attack === name);
+const chosen = attacks.filter(id => !attack || attack === id);
 assert.ok(chosen.length, `no ultra for ${attack}`);
 const idOf = me => me.design.id;
 // As in gods-clash.test.mjs. Only short-lived marks get time to fade.
@@ -257,11 +256,11 @@ function recoveryAt({ D, B }, me, state, elapsed, end) {
   return Math.max(ordinary, Math.min(state.struck + 7000, (state.back ?? Infinity) + 544));
 }
 
-async function trial({ id, name }, cut, ms, span) {
+async function trial(id, cut, ms, span) {
   return scene(id, async s => {
     const { world, runtime, D, A, B, C, E, at } = s;
     const cast = [A, B, C, E], failures = new Map();
-    const label = `${id}/${name} ${cut} at ${ms} ms`;
+    const label = `${id}/${designs[id].fight.ultra} ${cut} at ${ms} ms`;
     const record = (who, kind, message, elapsed) => {
       const faults = failures.get(who) ?? new Map();
       if (!faults.has(kind)) faults.set(kind, `${message} (+${elapsed} ms)`);
@@ -280,22 +279,17 @@ async function trial({ id, name }, cut, ms, span) {
     });
     if (ms) await world.play(ms);
     assert.ok(world.now === at + ms && D.ultra.on, 'replayed the cut inside the ultra');
-    const beforeCut = new Set(runtime.inspect.props), descentBeams = new Set();
     for (const me of cast) states.get(me).gen = me.gen;
     if (await cuts[cut](s) === false) return { skipped: true };
     const resumedAt = world.now;
     const latestEnd = span - ms + 2000;
-    let remaining = 8000, ultraEnd, descentEnded;
+    let remaining = 8000, ultraEnd;
     // Check exactly what was on screen, with the click regions from that
     // frame, before the next animation step runs in a microtask.
     s.observing = true;
     const stop = runtime.on('frame', () => {
       const elapsed = world.now - resumedAt;
       if (!D.ultra.on) ultraEnd ??= elapsed;
-      if (A.fall?.own) for (const prop of runtime.inspect.props) {
-        if (prop.owner === A && prop.kind === 'moonshaft' && !beforeCut.has(prop)) descentBeams.add(prop);
-      }
-      else if (descentBeams.size) descentEnded ??= elapsed;
       const end = ultraEnd ?? latestEnd;
       remaining = end + 8000;
       for (const me of cast) {
@@ -317,10 +311,8 @@ async function trial({ id, name }, cut, ms, span) {
         }
       }
       if (ultraEnd !== undefined && elapsed >= end + 3000) {
-        // Artemis's descent beam fades for 500 ms after she reaches the surface.
-        const descending = prop => descentBeams.has(prop) && elapsed - (descentEnded ?? elapsed) <= 600;
         const props = [...runtime.inspect.props].filter(prop => prop.owner === A &&
-          (marks.has(prop.kind) || elapsed >= end + 6000) && !descending(prop));
+          (marks.has(prop.kind) || elapsed >= end + 6000));
         const kinds = [...new Set(props.map(prop => prop.kind))].join(', ');
         if (props.length) record(id, 'props', 'attack left ' + kinds, elapsed);
       }
@@ -363,21 +355,20 @@ async function trial({ id, name }, cut, ms, span) {
     return {
       failures: [...failures], errors: world.errors, label, handoffs: s.handoffs, windowUnder: s.windowUnder,
     };
-  }, { defect: defects[mutation], name });
+  }, { defect: defects[mutation] });
 }
 
-for (const one of chosen) {
-  const { id, name } = one;
+for (const id of chosen) {
   let sampled;
   for (const cut of selected) {
-    test(`${id}/${name} ${cut}`, { timeout: 60000 }, async t => {
-      sampled ??= trace(id, name);
+    test(`${id}/${designs[id].fight.ultra} ${cut}`, { timeout: 60000 }, async t => {
+      sampled ??= trace(id);
       const { span, moments } = await sampled;
       const times = mutation ? [moments[2]] : moments;
       let failed = 0, handoffs = 0, under = 0;
       for (const ms of times) {
         try {
-          const result = await trial(one, cut, ms, span);
+          const result = await trial(id, cut, ms, span);
           if (result.skipped) { t.skip('runtime has no pause and resume'); return; }
           const { failures, errors, label } = result;
           handoffs += result.handoffs;
@@ -387,7 +378,7 @@ for (const one of chosen) {
           for (const [who, faults] of failures) t.diagnostic(`${label} ${who} — ${[...faults.values()].join(', ')}`);
         } catch (error) {
           failed++;
-          t.diagnostic(`${id}/${name} ${cut} at ${ms} ms fixture — ${String(error).replace(/\s+/g, ' ')}`);
+          t.diagnostic(`${id}/${designs[id].fight.ultra} ${cut} at ${ms} ms fixture — ${String(error).replace(/\s+/g, ' ')}`);
         }
       }
       t.diagnostic(`${times.length} cuts across ${span} ms${handoffs ? `, ${handoffs} host drag handoffs` : ''}${cut === 'window-close' ? `, ${under} with the spectator still on that window` : ''}`);
