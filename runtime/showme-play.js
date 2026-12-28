@@ -208,23 +208,6 @@ export function createPlayer(rt) {
     nap: g => nap(g, false),
     bed: g => nap(g, true),
   };
-  const attackOf = (me, key) => attackMoves(me.design).find(({ id }) => id === key)?.move;
-  // An attack that takes another companion: they stand there with some room between them, the other one gets out of the way once, and then
-  // it doesn't. (Its own `show` has the first of the two where it is there to answer with, too.)
-  async function onAnother(gA, gB, move) {
-    const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
-    // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
-    const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
-    let base = me.anchor ? baseOf(me.anchor) : FLOOR, ends = endsOf(base);
-    if (!ends || ends[1] - ends[0] < room + 40 * U || move.fits?.({ far: 26, drop: 0, room: base.geom().y / U - 16 }) === false) ends = endsOf(base = FLOOR);
-    const x1 = base.geom().x1, side = Math.sign(o.x - me.x) || 1, x = clamp(me.x, ...(side > 0 ? [ends[0] + 14 * U, ends[1] - room - 14 * U] : [ends[0] + room + 14 * U, ends[1] - 14 * U]));
-    const at = px => ({ ledge: base, dx: px - x1, rest: 'stand' });
-    await Promise.all([to(gA, at(x)), to(gB, at(x + side * room)), move.ready?.()]);
-    if (!me.anchor || !o.anchor) return;
-    if (move.show) await move.show(gA, gB, attackOnce); else await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-    await attackOnce(gA, gB, { move: move.id, after: 700 });
-    await acts.happyHop(gA);
-  }
   // What it does for a key that it plays alone: one of the above, its own way to travel (one that
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
@@ -232,7 +215,8 @@ export function createPlayer(rt) {
     const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
     if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
-    if (attackOf(me, key)) return pest('bug', acts.oneOf([attackOf(me, key)]));
+    const attack = attackMoves(me.design).find(({ id }) => id === key);
+    if (attack) return pest('bug', acts.oneOf([attack.move]));
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
     if (isPlayName(key) && !plays()) return rests;
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
@@ -265,8 +249,6 @@ export function createPlayer(rt) {
           await rt.together.code.danceAlong(g, partyOn());
         });
       default: {
-        const attack = partner && attackOf(me, key);
-        if (attack?.partner) return rt.runPair(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
         const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);

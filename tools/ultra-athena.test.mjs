@@ -1,0 +1,313 @@
+// Night Watch with real rigs and an action clock. Count screen rectangles and
+// pictures, including companions and effects, the same way for both attacks.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { designs, ids, live } from './lib/live.mjs';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
+
+const { env, startRun, Cancelled } = await import('../engine/core.js');
+const { useClock } = await import('../engine/clock.js');
+const { ability, loadAbilities } = await import('../engine/abilities.js');
+const { cast, makeCompanion, arrive, snapShape, morph, drawCompanion, rigOf, spotPoint } = await import('../engine/companion.js');
+const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
+const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
+const { lookFor, skinsFor } = await import('../engine/skins.js');
+const { OUTFITS } = await import('../engine/outfits.js');
+const { duelOn } = await import('../engine/duel.js');
+const { watch } = await import('../engine/fights.js');
+const fx = await import('../engine/particles.js');
+await loadAbilities(designs);
+
+const screens = [[760, 480, 3], [1920, 1080, 5]];
+const places = [[0.18, 0.8], [0.83, 0.17], [0.48, 0.53], [0.3, 0.7, 1], [0.8, 0.16, 2], [0.48, 0.02], [0.01, 0.98]];
+function state(o) {
+  const { x, y, jump, rot, rotAround, tint, moving, anchor, dest, carrier, sink, alpha, s, pose, target } = o;
+  return { x, y, jump, rot, rotAround, tint, moving, anchor, dest, carrier, sink, alpha, s, pose: { ...pose }, target };
+}
+
+let time = 0;
+async function flight({ screen: [W, H, S] = screens[0], place: [left, right, high] = places[0], n = 1, who = 'athena',
+  cut = Infinity, remove = false, change = Infinity, pickUp = false, count = false, skin, evil, every = 32, refuse = -1 } = {}) {
+  const random = Math.random, ctx = document.createElement('canvas').getContext('2d');
+  Math.random = randomFrom(seedOf('flight'));
+  let frames = [], timers = [], over = false, error, calls = 0, peak = 0, darkest = 0, changed;
+  const stack = [], claims = [], sound = [], signals = [];
+  ctx.save = () => stack.push(ctx.globalAlpha);
+  ctx.restore = () => { assert.ok(stack.length); ctx.globalAlpha = stack.pop(); };
+  ctx.fillRect = (x, y, w, h) => {
+    assert.ok(Number.isFinite(x + y + w + h + ctx.globalAlpha));
+    if (w === W && ctx.fillStyle === '#0b0b37') darkest = Math.max(darkest, ctx.globalAlpha);
+    if (time - began >= 6020 && time - began < 6450 && ctx.fillStyle === '#fffff4') sound.push(time);
+    calls++;
+  };
+  ctx.drawImage = (image, ...args) => { assert.ok(image.width && image.height && args.every(Number.isFinite)); calls++; };
+  Object.assign(env, { W, H, S, ctx });
+  props.clear(); fx.clear();
+  time += 100000;
+  const began = time, hits = [], lifted = new Set();
+  useClock({ now: () => time, frame: cb => frames.push(cb), later: (cb, ms = 0) => timers.push({ cb, at: time + ms }) });
+  try {
+    const top = { id: 'top', ownerId: 'desk', kind: 'edge', x1: 0, x2: W, y: H * 0.22 };
+    initWorld({ snapshot: () => ({ viewport: { width: W, height: H }, floor: { x1: 0, x2: W, y: H - 34 }, surfaces: [top], occluders: [] }) });
+    const stand = (id, x, up) => {
+      const o = makeCompanion(designs[id], S);
+      const ledge = up ? discoverLedges().find(l => l.id === 'top') : FLOOR;
+      arrive(o, { ledge, dx: x * W - ledge.geom().x1, rest: 'stand' }); snapShape(o);
+      return o;
+    };
+    const me = stand(who, left, high === 2);
+    if (skin) me.look = lookFor(me.design, skin);
+    if (evil) me.evil = { until: Infinity, chased: new Set() };
+    const foes = Array.from({ length: n }, (_, i) => stand(['terminal', 'clawd', 'duck'][i % 3], i ? 0.04 + i * 0.12 : right, !i && high === 1));
+    cast.splice(0, cast.length, me, ...foes);
+    const before = cast.map(state);
+    const action = ability(me.design.fight.ultra);
+    let impact, origin, rays = 0;
+    if (pickUp) {
+      ctx.translate = (x, y) => { origin = [x, y]; };
+      ctx.scale = (x, y) => {
+        if (changed && x === H / 132 && y === x) {
+          assert.deepEqual(origin, impact, 'the peal stays on the shield');
+          rays++;
+        }
+      };
+    }
+    const strike = o => {
+      if (who === 'athena' && o !== changed?.o) {
+        assert.ok(o.x >= 0 && o.x <= W && o.y <= H - 34 && o.y > H * 0.7);
+        assert.ok(lifted.has(o));
+      }
+      hits.push([foes.indexOf(o), time - began]);
+      if (pickUp) impact = [o.x, o.y];
+      return foes.indexOf(o) !== refuse;
+    };
+    strike.claim = o => {
+      assert.ok(o.anchor && !o.moving && !o.carrier, 'claimed before leaving its place');
+      claims.push(foes.indexOf(o));
+    };
+    action.ultra(startRun(me), foes, strike).then(() => { over = true; }, e => { error = e; over = true; });
+    const frame = async ms => {
+      time += ms;
+      for (const due of timers.filter(e => e.at <= time)) { timers.splice(timers.indexOf(due), 1); due.cb(); }
+      for (const cb of frames.splice(0)) cb(time);
+      await setImmediate();
+      for (const o of cast) morph(o, time);
+      if (time - began >= change && !changed) {
+        const o = pickUp ? foes[0] : foes[1];
+        startRun(o);
+        if (pickUp) o.held = true;
+        Object.assign(o, { rot: 0.75, jump: 5, x: 113, y: 207, moving: true, carrier: null });
+        changed = { o, was: state(o) };
+      }
+      if (remove && time - began >= cut && cast.includes(me)) { cast.shift(); clearProps(me); me.gen++; }
+      calls = 0;
+      if (who === 'athena') for (const p of props) assert.equal(p.owner, me);
+      drawStage(time);
+      if (time - began >= 1200 && time - began < 4440) signals.push([me.pose.armR, me.pose.eyes, me.rot]);
+      for (const o of foes) if (o.carrier?.by === me && o.moving && !o.anchor && o.y < H * 0.65) lifted.add(o);
+      if (count) for (const o of cast) drawCompanion(o, time);
+      drawStageFront(time); fx.draw(time);
+      assert.equal(stack.length, 0);
+      if (hits.some(([i]) => i === refuse)) assert.deepEqual(state(foes[refuse]), before[refuse + 1], 'set down at once');
+      if (changed) assert.deepEqual(state(changed.o), changed.was);
+      peak = Math.max(peak, calls);
+    };
+    while (!over && time - began < Math.min(cut, 14000)) await frame(every);
+    const ms = time - began;
+    if (!over && !remove) me.gen++;
+    const delivered = hits.length;
+    await frame(every);
+    if (error && (!(error instanceof Cancelled) || cut === Infinity)) throw error;
+    assert.ok(over);
+    if (pickUp) assert.ok(rays > 20, 'the peal carries on after the pickup');
+    if (who === 'athena') {
+      assert.equal(hits.length, delivered);
+      assert.equal(props.size, 0);
+      assert.equal(fx.count(), 0);
+      [me, ...foes].forEach((o, i) => { if (o !== changed?.o) assert.deepEqual(state(o), before[i]); });
+      if (cut === Infinity) {
+        assert.ok(ms >= 7000 && ms <= 11000);
+        assert.deepEqual(hits.map(([i]) => i), foes.map((_, i) => i));
+        assert.ok(hits.every(([, when], i) => when > 0.58 * ms && when < 0.77 * ms && (!i || hits[i - 1][1] < when)));
+        assert.ok(darkest > 0.2 && darkest <= 1 / 3);
+      }
+    }
+    return { peak, ms, hits, claims, signals, sound: sound.length };
+  } finally { cast.length = 0; props.clear(); fx.clear(); useClock(null); Math.random = random; }
+}
+
+for (const screen of screens) test(`one catch and a peal each at ${screen[0]} × ${screen[1]}`, async () => {
+  for (const place of places) for (const n of [1, 3, 8]) await flight({ screen, place, n });
+});
+
+test('Athena calls the owl, points her spear along the dive and draws it back', async () => {
+  const { signals } = await flight();
+  assert.ok(signals.some(([arm, eyes, lean]) => arm > 2.3 && eyes === 'up' && lean < 0));
+  assert.ok(signals.some(([arm, , lean]) => arm > 1.5 && lean > 0.15));
+  assert.ok(signals.at(-1)[0] < 0.1);
+  for (let i = 0; i + 12 < signals.length; i++) {
+    const arms = signals.slice(i, i + 12).map(([arm]) => arm);
+    assert.ok(Math.max(...arms) - Math.min(...arms) > 0.01, 'still directing the owl');
+  }
+});
+
+test('the owl claims each passenger once and leaves a new run alone', async () => {
+  assert.deepEqual((await flight({ n: 3 })).claims, [0, 1, 2]);
+  assert.deepEqual((await flight({ n: 3, change: 3000 })).claims, [0, 2]);
+});
+
+test('a refused blow lets go at once and the shield stays silent', async () => {
+  const yes = await flight(), no = await flight({ refuse: 0 });
+  assert.ok(yes.sound > 0);
+  assert.equal(no.sound, 0);
+  await flight({ n: 3, refuse: 1 });
+});
+
+for (const remove of [false, true]) test(remove ? 'taken off screen before paint' : 'cut short after paint', async () => {
+  const cuts = Array.from({ length: 60 }, (_, i) => 16 + i * 160);
+  for (const at of [3840, 5440, 5990, 6153, 6316, 7150, 7476]) for (let i = -2; i <= 2; i++) cuts.push(at + i * 16);
+  for (const cut of cuts) await flight({ cut, remove, every: 16, n: 3, place: places[3] });
+});
+
+test('a new run before or during the flight keeps its own position and pose', async () => {
+  for (const change of [700, 3820, 4090, 5510, 6180, 6300]) await flight({ change, n: 3 });
+});
+
+test('picking up the passenger just after impact leaves the peal on the shield', async () => {
+  await flight({ pickUp: true, change: 6032, every: 16 });
+});
+
+test('Athena in each outfit and in a rage', async () => {
+  for (const skin of Object.keys(designs.athena.skins)) await flight({ skin });
+  await flight({ evil: true });
+});
+
+test('the claws clear even a tall crest or hat on the smallest screen', t => {
+  let looks = 0, tallest = 0;
+  Object.assign(env, { W: 760, H: 480, S: 5 });
+  for (const id of ids) {
+    const o = makeCompanion(designs[id], 5);
+    const check = () => {
+      const rig = rigOf(o, time), tall = -rig.hatTop * o.s;
+      assert.ok(tall >= -rig.top * o.s && 0.36 * env.H + tall < env.H - 34 - 12 * env.W / 262, id);
+      tallest = Math.max(tall, tallest); looks++;
+    };
+    for (const head of Object.keys(OUTFITS.head)) for (const body of Object.keys(OUTFITS.body)) {
+      o.outfit = { head, body }; check();
+    }
+    o.outfit = { head: 'none', body: 'none' };
+    for (const skin of skinsFor(o.design)) { o.look = lookFor(o.design, skin); check(); }
+  }
+  t.diagnostic(`${looks} looks, tallest ${tallest} px`);
+});
+
+test('screen rectangles and pictures per frame beside the storm of Ares', async t => {
+  for (const screen of screens) for (const n of [1, 8]) {
+    const both = { screen, n, every: 16, count: true };
+    const mine = await flight(both), his = await flight({ ...both, who: 'ares' });
+    t.diagnostic(`${screen[0]} × ${screen[1]} with ${n}, peak Athena ${mine.peak}, Ares ${his.peak}, first hit ${mine.hits[0][1]} of ${mine.ms} ms`);
+    assert.ok(mine.peak < 3000 && mine.peak < his.peak * 1.2);
+  }
+});
+
+test('the gods’ advantage, a spectator in the wings and a fall if Athena leaves', async t => {
+  for (const [roll, cut] of [[0.09, false], [0.11, false], [0.8, true]]) {
+    const world = await live(['athena', 'terminal', 'duck'], { seed: 'night watch', options: { gatherings: 'never' } });
+    try {
+      const [me, foe, fan] = ['athena', 'terminal', 'duck'].map(world.me);
+      world.place('athena', 'floor', 520); world.place('terminal', 'floor', 980); world.place('duck', 'floor', 160);
+      await world.play(200);
+      const random = Math.random;
+      Math.random = () => roll;
+      world.runtime.commands.startDuel(me, foe);
+      await world.until(() => duelOn());
+      Math.random = random;
+      const D = duelOn();
+      assert.equal(D.favor?.god, me);
+      assert.equal(D.favor.winner, roll < 0.1 ? foe : me);
+      if (roll < 0.1) continue;
+      world.runtime.commands.run(fan, g => watch(g, D));
+      await world.until(() => D.watchers.has(fan) && D.endAt < Infinity);
+      D.f.get(me).hp = D.f.get(foe).hp = 1;
+      D.endAt = world.now;
+      Math.random = () => 0.3;
+      await world.until(() => D.ultra);
+      Math.random = random;
+      await world.until(() => fan.moving && fan.carrier?.by === me && foe.carrier?.by === me, 7000);
+      if (cut) {
+        await world.play(980);
+        const height = fan.y;
+        world.runtime.setOnScreen('athena', false);
+        await world.frame();
+        assert.ok(Math.abs(fan.y - height) < 70, 'falls from the last visible height');
+      }
+      await world.until(() => !duelOn() && fan.idle && foe.idle, 25000);
+      assert.deepEqual([...D.ultra.struck], cut ? [] : [foe, fan]);
+      if (cut) {
+        assert.ok(D.result.off);
+        // Watching ends with the duel. touchDown clears fall before the
+        // landing squash finishes and arrive puts both feet on the window.
+        const delay = await world.until(() => fan.anchor && !fan.moving, 4000);
+        assert.equal(fan.anchor.ledge.id, 'window');
+        t.diagnostic(`Spectator settled ${delay} ms after both actions finished`);
+      } else assert.equal(D.result.winner, me);
+      assert.deepEqual(world.errors.map(String), []);
+      for (const o of [foe, fan]) {
+        const spot = o.anchor && spotPoint(o, o.anchor);
+        assert.ok(spot && !o.moving && Math.abs(spot.y - o.y) < 1,
+          `${o.design.id} at ${o.y}, ground ${spot?.y}, moving ${o.moving}, falling ${!!o.fall}, cut ${cut}`);
+      }
+      assert.ok(![...props].some(p => p.kind === 'nightWatch'));
+    } finally { await world.close(); }
+  }
+});
+
+for (const evil of [null, 'athena', 'zeus', 'helper']) {
+  test(`Night Watch lets go before the knockout (${evil ?? 'friendly'})`, async () => {
+    const helper = evil === 'helper', ids = helper ? ['athena', 'bit', 'byte'] : ['athena', 'zeus'];
+    const world = await live(ids, { alive: !helper && !!evil, storage: new Map([['gods.wins', '4']]), options: { gatherings: 'never' }, seed: 'owl lands' });
+    const random = Math.random;
+    try {
+      ids.forEach((id, i) => world.place(id, 'floor', [740, 930, 310][i]));
+      await world.play(250);
+      const [me, ...others] = ids.map(world.me), [foe] = others;
+      if (evil && !helper) world.me(evil).evil = { until: Infinity, chased: new Set() };
+      if (helper) Math.random = () => 0.5001;
+      world.runtime.commands.startDuel(me, foe);
+      await world.until(() => duelOn());
+      Math.random = random;
+      const D = duelOn();
+      await world.until(() => Number.isFinite(D.endAt), 6000);
+      if (D.gods) D.gods.tries = false;
+      D.f.get(me).hp = 3;
+      D.f.get(foe).hp = 2;
+      D.endAt = world.now;
+      const carried = new Set(), sat = new Set(), errors = new Set();
+      let popped = false;
+      world.runtime.on('drawn', () => {
+        if (D.ultra?.by !== me) return;
+        for (const o of others) {
+          if (o.carrier?.by === me) {
+            carried.add(o);
+            if (!D.ultra.claimed.has(o) || D.ultra.struck.has(o) || o.jump || o.pose.sit || o.alpha < 1) errors.add('wrong hold');
+          }
+          if (!D.ultra.struck.has(o)) continue;
+          if (o.alpha === 0) popped = true;
+          if (o.pose.sit && D.ultra.on && evil !== 'zeus') {
+            sat.add(o);
+            if (!o.anchor || o.jump || Math.abs(spotPoint(o, o.anchor)?.y - o.y) > 1) errors.add('sat in the air');
+          }
+        }
+      });
+      await world.until(() => D.result && !duelOn(), 36000);
+      assert.equal(D.result.winner?.design.id, 'athena');
+      assert.equal(carried.size, others.length);
+      assert.equal(D.ultra.struck.size, others.length);
+      assert.equal(sat.size, evil === 'zeus' ? 0 : others.length);
+      assert.equal(popped, evil === 'zeus');
+      if (helper) assert.ok(D.help.up);
+      assert.deepEqual([...errors, ...world.errors.map(String)], []);
+    } finally { Math.random = random; await world.close(); }
+  });
+}
