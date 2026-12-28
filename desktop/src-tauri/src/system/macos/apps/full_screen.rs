@@ -142,7 +142,7 @@ fn places(looker: &mut Looker, pid: u32) -> Places {
         objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
         let Some(front) = snap.foreground else { continue };
         let found = looker.found(&snap);
-        place(&found, &mut snap, &looker.control.rules());
+        place(&found, &mut snap, &looker.control.rules(), &[]);
         let view = looker.seen.get(&front).and_then(|s| s.area.as_ref()).map(|a| a.view);
         let ours: Vec<_> = snap.spots.iter().filter(|s| s.on == On::Window(front)).collect();
         let page = ours.iter().filter(|s| view.is_some_and(|v| s.y > v.top + 2 && s.y < v.bottom)).count();

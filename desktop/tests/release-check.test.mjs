@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { SECRETS, checkRun, environmentProblems, github, noRelease, tagCommit, visibleSecrets } from '../scripts/release-check.mjs';
 import { DESKTOP, currentVersion } from '../scripts/version.mjs';
-import { OTHER_SHA, REPO, SHA, VERSION, fakeGitHub, inFolder, protectedEnvironment } from './release-fixtures.mjs';
+import { OTHER_SHA, REPO, SHA, VERSION, fakeGitHub, inFolder, protectedEnvironment, testRun } from './release-fixtures.mjs';
 
 const NONE_VISIBLE = Object.fromEntries(Object.values(SECRETS).flat().map((name) => [`HAS_${name}`, 'false']));
 const TAG = `v${VERSION}`;
@@ -52,6 +52,19 @@ test('a release of this version that exists stops it, a draft too, wherever it i
   only(check({}, { releases: [...others, { id: 900, tag_name: TAG, draft: false }] }), /published already: set a new version/);
   only(check({}, { releases: [{ id: 900, tag_name: TAG, draft: true, html_url: 'https://github.com/x' }] }), /draft release .*https:\/\/github\.com\/x.*Delete the draft/);
   noRelease({ repo: REPO, tag: TAG }, fakeGitHub({ releases: others }).ask);
+});
+
+test('without all tests passed for this very commit there is no release', () => {
+  const nobody = /nobody has run all tests for the commit/;
+  only(check({}, { runs: [] }), nobody);
+  // Another commit's, one of a push or a pull request (they leave out what didn't change), or on another branch.
+  for (const other of [{ head_sha: OTHER_SHA }, { event: 'push' }, { event: 'pull_request' }, { head_branch: 'feature' }]) only(check({}, { runs: [testRun(other)] }), nobody);
+  only(check({}, { runs: [testRun({ status: 'in_progress', conclusion: null })] }), /still running \(https:\/\/github\.com\/the-tests\)/);
+  for (const conclusion of ['failure', 'timed_out', 'skipped', 'neutral', 'action_required', null]) only(check({}, { runs: [testRun({ conclusion }), testRun()] }), /did not pass/);
+  // The newest counts, one that was called off doesn't.
+  assert.deepEqual(check({}, { runs: [testRun({ conclusion: 'cancelled' }), testRun(), testRun({ conclusion: 'failure' })] }).problems, []);
+  // A trial may be any commit.
+  assert.deepEqual(check({ trial: true }, { runs: [] }).problems, []);
 });
 
 test('an app that looks for updates elsewhere is not released here', () => {

@@ -104,6 +104,8 @@ pub(super) struct Text {
     glance: Option<Glance>,
     /// The number of the first line that shows, in the whole text.
     first: isize,
+    /// It could be read the last time.
+    pub told: bool,
     pub lines: Lines,
 }
 

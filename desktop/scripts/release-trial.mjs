@@ -30,7 +30,8 @@ import { currentVersion } from './version.mjs';
 export const TRIAL_ORIGIN = 'http://127.0.0.1:8765';
 export const BASELINE = '0.0.0';
 export const OLDER = `${BASELINE}-older`;
-export const trialFeed = version => `/${version}/latest.json`;
+// (Longer than it has to be: scripts/release-build.mjs, IN_PIECES.)
+export const trialFeed = version => `/a-trial-release-that-nobody-gets/${version}/latest.json`;
 
 /** The trial's changes to tauri.conf.json. */
 export const trialConfig = (pubkey) => ({

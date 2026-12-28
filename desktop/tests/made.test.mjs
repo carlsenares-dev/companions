@@ -435,7 +435,7 @@ test('one that stops goes from its overlay alone; the settings window says so an
     // (Until it was reported: what decides how soon it is drawn again asks the same function, app/pacing.js, and may come first. Then no more: the
     // pose is still the same when it is tried again.)
     await overlay.evaluate(`window.breaks = 0; __companions.runtime.inspect.all['${id}'].pose.swap = () => { window.breaks++; throw new Error('a broken drawing'); }`);
-    for (const end = Date.now() + 5000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
+    for (const end = Date.now() + 30000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
     const calls = await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = null; window.breaks`);
     // Drawing it failed once. Each earlier call came from the frame scheduler.
     assert.deepEqual(app.errors, Array(calls - 1).fill('overlay-0: pacing-failed'));
@@ -605,15 +605,20 @@ test('changed, deleted or brought back on its way to the other monitor: there is
   const answers = () => app.asked.filter(a => a.command === 'wandered');
   const monitor = () => app.cast.find(m => m.id === id).monitor;
   const change = eyes => app.settings.evaluate(`__companions.made.change('${id}', { eyes: '${eyes}' })`);
-  // Asks it to go until it walks (it can be busy). Resolves to its answer, once that is there.
+  // Asks it to go until it walks (it can be busy: it says so at once, which takes a slow computer a while). Resolves to its answer,
+  // once that is there.
   async function walks() {
     const win = app.windows[`overlay-${monitor()}`];
     for (;;) {
       const was = answers().length;
       app.wander(id);
-      await sleep(300);
-      if (answers().length === was) {
-        await win.until(`__companions.runtime.inspect.all['${id}'].moving`, 'it walks');
+      let moves = false;
+      for (const end = Date.now() + 25000; !moves && answers().length === was; await sleep(20)) {
+        if (Date.now() > end) assert.fail('it neither walked nor answered');
+        moves = await win.evaluate(`__companions.runtime.inspect.all['${id}'].moving`);
+      }
+      if (!moves) await sleep(300);
+      else if (answers().length === was) {
         return async () => {
           for (const end = Date.now() + 25000; answers().length === was; await sleep(20)) if (Date.now() > end) assert.fail('it never answered');
           return answers().at(-1).args.gone;

@@ -394,6 +394,9 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await refused('overlay-30 is not an overlay');
     assert.ok((await errors()).length > 0);
     for (const entry of await errors()) assert.deepEqual(entry, { kind: 'error', source: 'overlay' });
+    // (None is refused from here on, and the last one that was has been told when two more have gone through.)
+    await p.evaluate(`bridge.refused.delete('set_hit_regions'); window.said = ${said}`);
+    await p.until(`${said} > window.said + 1`);
     await p.evaluate(`bridge.calls = bridge.calls.filter(c => c.command !== 'debug_log' || c.args.entry.kind !== 'error')`);
     await p.clean();
   });

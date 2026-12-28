@@ -78,7 +78,7 @@ test('the builds and the trial have no secret, and the first job hears only whet
 test('only the job that makes the draft may write, and the one that only looks for one', () => {
   assert.deepEqual(workflow.permissions, {});
   for (const [name, { permissions }] of Object.entries(jobs)) {
-    assert.deepEqual(permissions, { contents: ['publish', 'drafts'].includes(name) ? 'write' : 'read' }, name);
+    assert.deepEqual(permissions, { contents: ['publish', 'drafts'].includes(name) ? 'write' : 'read', ...(name === 'check' && { actions: 'read' }) }, name);
   }
   // (GitHub shows drafts only to a token that may write.) No package, no artifact, one command.
   assert.deepEqual(steps('drafts').map(({ uses, run }) => run ?? uses.split('@')[0]), ['actions/checkout', 'actions/setup-node', 'node scripts/release-check.mjs drafts']);

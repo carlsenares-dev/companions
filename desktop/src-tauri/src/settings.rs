@@ -809,7 +809,7 @@ pub async fn store_set(
     if !settings.set_from_page(&key, &value).map_err(|e| format!("{}: {e}", short(&key)))? {
         return Ok(());
     }
-    follow(&key, || overlays.set_places(crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
+    follow(&key, || overlays.set_places(|| crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
     overlays.stored(from, &key, &value);
     app.state::<Panel>().stored(from, &key, &value);
     Ok(())

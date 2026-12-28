@@ -405,8 +405,9 @@ pub const MAX_DESKTOP_ICONS: usize = 200;
 /// icons in order, a taskbar's icons spread along it). An edge in a window that is one too many
 /// stays as a place by hand, and of those the first so many are kept. What nobody is sure of is
 /// counted as what it is otherwise, and one that is gone but for whoever is on it isn't counted
-/// (`Hold`). Keeps the given order otherwise.
-pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
+/// (`Hold`). `bodies`: where companions are. Which lines are kept is another choice whenever there are more of them, as while a long
+/// text is read bit by bit, and that takes none from under anybody. Keeps the given order otherwise.
+pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<Spot> {
     let mut groups: HashMap<(On, u8), Vec<usize>> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
         if rules.keeps(s) && !s.by_hand && s.hold != Hold::Leaving {
@@ -426,7 +427,12 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
         };
         if members.len() > cap {
             members = match kind {
-                SpotKind::Line => spread(&members, cap),
+                // (Beside the ten and not in place of one of them, or the others would change with everybody who sits down.)
+                SpotKind::Line => {
+                    let mut lines = spread(&members, cap);
+                    lines.extend(members.iter().filter(|i| super::covered::sat_on(&spots[**i], bodies).next().is_some()));
+                    lines
+                }
                 _ if on == On::Desktop => members[..cap].to_vec(),
                 // A taskbar's icons (the Dock's): spread along it.
                 SpotKind::Edge if matches!(on, On::Taskbar(_)) => spread(&members, cap),
@@ -2016,7 +2022,7 @@ mod tests {
         for i in 0..36 {
             spots.push(spot(&format!("d{i}"), On::Taskbar(9), SpotKind::Edge, 0.2, "com.apple.dock"));
         }
-        let kept = choose(spots.clone(), &SpotRules::default());
+        let kept = choose(spots.clone(), &SpotRules::default(), &[]);
         let ids = |kind: char| kept.iter().filter(|s| s.id.starts_with(kind)).map(|s| s.id.clone()).collect::<Vec<_>>();
         // Edges: the six heaviest, in their original order; the others are left to a person's hand.
         let edges = |by_hand: bool| kept.iter().filter(|s| s.id.starts_with('e') && s.by_hand == by_hand).map(|s| s.id.as_str()).collect::<Vec<_>>();
@@ -2026,6 +2032,17 @@ mod tests {
         let lines = ids('l');
         assert_eq!(lines.len(), MAX_LINES);
         assert_eq!((lines[0].as_str(), lines[9].as_str()), ("l0", "l22"));
+        // Whoever sits at one that isn't among them keeps it, and the others are the same.
+        let mut with = spots.clone();
+        for (k, line) in with.iter_mut().filter(|s| s.kind == SpotKind::Line).enumerate() {
+            line.y = 1000 + 100 * k as i32;
+        }
+        let at = with.iter().find(|s| s.id == "l1").unwrap();
+        let body = Rect::new(at.x1, at.y - 40, at.x1 + 40, at.y);
+        let kept = choose(with, &SpotRules::default(), &[body]);
+        let now: Vec<_> = kept.iter().filter(|s| s.kind == SpotKind::Line).map(|s| s.id.clone()).collect();
+        assert_eq!((now[1].as_str(), now.len()), ("l1", MAX_LINES + 1));
+        assert_eq!(now.into_iter().filter(|id| id != "l1").collect::<Vec<_>>(), lines);
         // The desktop's icons: all of them, up to two hundred.
         let icons = ids('i');
         assert_eq!((icons.len(), icons[0].as_str(), icons[199].as_str()), (MAX_DESKTOP_ICONS, "i0", "i199"));
@@ -2036,11 +2053,11 @@ mod tests {
         assert!(kept.iter().any(|s| s.id == "x"));
         // A program switched off (any case): none of its spots; the taskbar's by its own switch.
         let rules = SpotRules::new(true, false, true, ["b.exe"]);
-        let kept = choose(spots, &rules);
+        let kept = choose(spots, &rules, &[]);
         assert!(!kept.iter().any(|s| s.id == "x" || s.id.starts_with('d')));
         assert_eq!(kept.len(), 6 + 3 + 10 + 200);
         // Without those by hand they are gone.
-        assert_eq!(choose(kept, &rules.with_by_hand(false)).len(), 6 + 10 + 200);
+        assert_eq!(choose(kept, &rules.with_by_hand(false), &[]).len(), 6 + 10 + 200);
     }
 
     #[test]
@@ -2052,7 +2069,7 @@ mod tests {
             spot("omnibox", On::Window(6), SpotKind::Edge, 3.0, "chrome.exe"),
             spot("line", On::Window(7), SpotKind::Line, 0.8, "Notepad.exe"),
         ];
-        let kept = |rules: &SpotRules| choose(spots.clone(), rules).into_iter().map(|s| s.id).collect::<Vec<_>>();
+        let kept = |rules: &SpotRules| choose(spots.clone(), rules, &[]).into_iter().map(|s| s.id).collect::<Vec<_>>();
         assert_eq!(kept(&SpotRules::default()), ["icon0", "search", "address", "omnibox", "line"]);
         // File Explorer switched off: its windows only, not the desktop's icons or the taskbar,
         // which Explorer draws too. Names compare without case.
@@ -2101,7 +2118,7 @@ mod tests {
             Spot { hold: Hold::Leaving, ..spot("gone", On::Window(5), SpotKind::Edge, 1.0, "explorer.exe") },
             spot("omnibox", On::Window(6), SpotKind::Edge, 3.0, "chrome.exe"),
         ];
-        let kept = |rules: &SpotRules| choose(spots.clone(), rules).into_iter().map(|s| s.id).collect::<Vec<_>>();
+        let kept = |rules: &SpotRules| choose(spots.clone(), rules, &[]).into_iter().map(|s| s.id).collect::<Vec<_>>();
         assert_eq!(kept(&on).len(), spots.len());
         let no_explorer = SpotRules::default().with_windows_off(["explorer.exe"]);
         assert_eq!(kept(&no_explorer), ["icon0", "search", "omnibox"], "the desktop's icons and the taskbar have their own switches");
@@ -2528,7 +2545,7 @@ mod tests {
             .collect();
         let found: Vec<Spot> = spots_of(&many).into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
         assert_eq!(found.len(), 9);
-        assert_eq!(choose(found, &SpotRules::default()).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
+        assert_eq!(choose(found, &SpotRules::default(), &[]).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
     }
 
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
@@ -2895,14 +2912,14 @@ mod tests {
         // four stay as places by hand, with the room they have.
         let on: Vec<Spot> = found.into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
         assert_eq!(on.iter().filter(|s| !s.by_hand).count(), 10);
-        let kept = choose(on.clone(), &SpotRules::default());
+        let kept = choose(on.clone(), &SpotRules::default(), &[]);
         let (hand, free): (Vec<&Spot>, Vec<&Spot>) = kept.iter().partition(|s| s.by_hand);
         assert_eq!((free.len(), hand.len()), (MAX_EDGES, MAX_BY_HAND));
         let over: Vec<&&Spot> = hand.iter().filter(|s| s.y == 60).collect();
         assert_eq!(over.len(), 4);
         assert!(over.iter().all(|s| s.weight == 0.0 && s.room != Some(0)));
         // Switched off: the six, and nothing by hand.
-        let kept = choose(on, &SpotRules::default().with_by_hand(false));
+        let kept = choose(on, &SpotRules::default().with_by_hand(false), &[]);
         assert!(kept.len() == MAX_EDGES && kept.iter().all(|s| !s.by_hand));
     }
 
@@ -3146,10 +3163,10 @@ mod tests {
         assert_eq!(guesses.len(), MAX_GUESSES);
         let lines = (0..60).map(|k| Spot { by_hand: true, on: On::Window(1), ..edge(format!("edge{k:x}+0"), 0, 100, 10 * k, 0, true, 0.0, ("app", "App")) });
         let all: Vec<Spot> = lines.chain(guesses.clone()).collect();
-        let kept = choose(all.clone(), &SpotRules::default());
+        let kept = choose(all.clone(), &SpotRules::default(), &[]);
         assert_eq!(kept.iter().filter(|s| s.kind == SpotKind::Guess).count(), MAX_GUESSES);
         assert_eq!(kept.len(), MAX_BY_HAND + MAX_GUESSES);
-        assert!(choose(all, &SpotRules::default().with_by_hand(false)).is_empty());
+        assert!(choose(all, &SpotRules::default().with_by_hand(false), &[]).is_empty());
     }
 
     #[test]

@@ -248,12 +248,12 @@ impl Apps {
     /// desktop's and the Dock's; and the Dock's frame while a Dock that hides itself shows or slides.
     pub(super) fn place(&self, snapshot: &mut Snapshot) {
         let found = Arc::clone(&self.shared.lock().found);
-        place(&found, snapshot, &self.control.rules());
+        place(&found, snapshot, &self.control.rules(), &self.control.bodies());
     }
 }
 
 /// `Apps::place` (pure, for the tests).
-fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
+fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules, bodies: &[Rect]) {
     let mut out = Vec::new();
     for w in &snapshot.windows {
         let Some(p) = found.windows.get(&w.id) else { continue };
@@ -275,7 +275,7 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules) {
     let front = |w: &WebWindow| snapshot.foreground == Some(w.id);
     snapshot.web = found.web.iter().filter(|x| snapshot.windows.iter().any(|w| w.id == x.id)).map(|x| WebWindow { front: front(x), ..x.clone() }).collect();
     out.extend(found.desktop.iter().filter(|s| icons_always() || icons::shows(s, snapshot)).cloned());
-    snapshot.spots = choose(out, rules);
+    snapshot.spots = choose(out, rules, bodies);
     snapshot.by_hand = rules.by_hand;
 }
 
@@ -1463,8 +1463,11 @@ impl Looker {
         let Some(app) = self.apps.get_mut(&w.pid) else { return };
         let Some(seen) = self.seen.get_mut(&w.id) else { return };
         let (deadline, program) = (t0 + BUDGET, (app.program.bundle.as_str(), app.program.name.as_str()));
+        let mut went = false;
         let failed = lines::turn(&mut seen.docs, &mut seen.first_doc, deadline, |d| &mut d.text.lines, |e| ax::timed_out(*e), |k, d| {
-            if d.text.read(&d.element, &w.bounds, &d.area, deadline)? {
+            let read = d.text.read(&d.element, &w.bounds, &d.area, deadline);
+            went |= std::mem::replace(&mut d.text.told, read.is_ok()) && read.is_err();
+            if read? {
                 d.text.lines.tell(&d.shown, S, k, program);
             }
             Ok(())
@@ -1476,8 +1479,9 @@ impl Looker {
             self.stats.failures += 1;
             if ax::timed_out(e) {
                 app.strike();
-            } else {
-                // A text view that went away: the next look finds what is there now.
+            } else if went {
+                // A text view that went away: the next look finds what is there now. (One that never told anything is no reason:
+                // the window would be looked at with every pass.)
                 seen.looked = None;
             }
         } else if took > SLOW && !first {

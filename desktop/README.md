@@ -113,7 +113,8 @@ If the file changes outside the app while it is running, the next save leaves th
 and puts the app's pending version in a free `settings.corrupt*.json` recovery slot. A later save of the same run
 takes the place of that recovery file, unless somebody changed it. The settings
 window reports a failed save and the log gives the recovery filename. To use the external settings,
-reopen the app.
+reopen the app. Known limit: nothing removes those files, and there are five names. With all of them taken, what is changed in a run whose
+file somebody else changes is kept nowhere (the window says that it couldn't be saved): remove the old ones by hand.
 To start over, quit the app and delete the file (the first-start hint shows again). While the app runs, the next
 save writes it anew.
 
@@ -1318,7 +1319,8 @@ a thumbnail of Stage Manager's) has no places until both agree.
   left alone because it was slow nobody asks: its page's places go with the title. Between two tabs with the same title those of the one behind
   stay until the page's regular read (10 s, on battery 20, with the energy saver 30), and longer if the browser then still says that it is on
   screen. The live test has the same name there (the command without `-f system=macos`): Chrome and Edge, each with a profile of its own, whichever
-  is installed. It also prints which WinEvents come in the seconds after a switch and, in one more switch, UI Automation's own events.
+  is installed. It also prints which WinEvents come in the seconds after a switch and, in one more switch, UI Automation's own events. (Seen there: the places gone
+  after 0.14 to 0.17 s in both, on mains and on battery; the title changes when the window's tree has the new page already.)
 - **Known limits.** With "The Dock's icons" off, a Dock that hides by itself isn't followed. A tall picture that is cropped can leave somebody on
   an edge until the next look. Windows hands over an app's whole tree of elements in one call, so a very large one takes a moment. Text that
   runs from right to left gives fewer places.
@@ -1628,25 +1630,29 @@ settings below; then each one goes like this:
    `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
    fails if they disagree). Commit, and get it onto `main`. A version with a hyphen (`0.2.0-rc.1`)
    becomes a prerelease: installed copies don't update to it.
-3. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
+3. **Test.** Run all tests on that commit by hand (Actions > Test > Run workflow, on `main`) and wait until they have passed:
+   without that the release stops at once. (A push tests only what it changed, and plays the app's tests in Node on Linux
+   alone; by hand they play on Windows and macOS, too.)
+4. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
    Release desktop app > Run workflow, "trial" not ticked); publishing then makes the tag.
-4. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
+5. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
    deployments > `release` > Approve and deploy. Look first whether it is the run you started, on
    the commit you meant. This is the only moment the updater's key is used. (Other runs wait until
    this one is done, or its approval refused.)
-5. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
+6. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
    disk image, the `.app.tar.gz` Macs update from, the signatures (`.sig`) of the installer and of that
    one, and `latest.json`. It has checked them as an installed copy will. Install the first two.
-6. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
+7. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
    within a few hours, at their next quiet moment. A published release is never changed: what is wrong
    with it is put right by the next version.
 
 What the jobs do, one after the other:
 
 - **check** stops a run whose tag isn't the app's version, whose commit isn't on `main`, whose version
-  has a tag on another commit or a published release, a secret or an environment that isn't kept as below
-  (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
-- **build** runs `npm test` and builds on Windows and macOS, unsigned. `scripts/release-build.mjs`
+  has a tag on another commit or a published release, for which not all tests have passed, or a secret or an environment
+  that isn't kept as below (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
+- **build** runs `npm run test:build` (what the build itself needs, and the native tests on that system) and builds on
+  Windows and macOS, unsigned. `scripts/release-build.mjs`
   extracts `companions.exe` with 7-Zip and compares it with the build, allowing only
   [Tauri's NSIS marker change](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.4/crates/tauri-bundler/src/bundle.rs#L35-L90).
   It checks the Windows product versions and compares both Mac slices with their separate builds.
@@ -2344,7 +2350,7 @@ gh workflow run soak.yml --ref <a branch with it> -f kind=electron [-f commit=<a
 The table in the run's summary has for each part how often Electron said yes and from when on, what it told of by itself, what
 Chromium had switched on (`app.getAccessibilitySupportFeatures()`), how many places the window had and how often its page was
 read. The answer is a result, never a failure: red is only a run in which the page wasn't read, or something broke.
-Measured on 2026-12-25 with Electron 43.8.13 (Chromium 150) on macOS and on Windows: always no, with its page off, on and off
+Measured with Electron 43.8.13 (Chromium 150) on macOS and on Windows: always no, with its page off, on and off
 again. With the page on, Chromium had `nativeAPIs` and `webContents` switched on, on Windows `extendedProperties` too, and kept
 them. On Windows it was the same whether the window's own controls were asked about text or not; they no longer are.
 

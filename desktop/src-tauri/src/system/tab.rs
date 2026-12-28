@@ -2,7 +2,8 @@
 //! that is asked is each system's (`macos/apps/tab.rs`; `Looker::follow_tab` in `windows_apps/mod.rs`).
 //!
 //! It is asked only when the window's title changed, as it does with the tab. It changes at many other times, too (a song, a clock, a
-//! count of messages), so there is a limit (`CHECKS`). Which title it is nobody asks.
+//! count of messages), so there is a limit (`CHECKS`). Which title it is nobody asks. It can be there before the other page is, so a
+//! window that still shows its page is asked once more (`ONCE_MORE`).
 
 use std::time::{Duration, Instant};
 
@@ -16,12 +17,17 @@ const QUIET: Duration = Duration::from_millis(1500);
 /// It waits no longer for that: the title of some pages never rests.
 const LATEST: Duration = Duration::from_secs(4);
 
+/// So long after a title that was still over the same page.
+const ONCE_MORE: Duration = Duration::from_millis(800);
+
 /// `P`: what the page is known by. Its default stands for none.
 #[derive(Default)]
 pub struct Tab<P> {
     page: P,
     /// The title changed, and the window wasn't asked since.
     retitled: bool,
+    /// It was asked and still showed its page: when it is asked once more.
+    again: Option<Instant>,
     checks: Allowance,
     /// Another page is in front.
     behind: Option<Behind>,
@@ -82,11 +88,13 @@ impl<P: Default + PartialEq> Tab<P> {
     /// Asks the window, if its title changed and the limit allows it, whether another page is in front by now. `there`: whether it
     /// still shows this one. An error: its app didn't answer in time; it is asked again then.
     pub fn gone<E>(&mut self, slower: u32, now: Instant, there: impl FnOnce(&P) -> Result<bool, E>) -> Result<bool, E> {
-        if !self.retitled || self.behind() || self.page == P::default() || !self.checks.left(CHECKS, slower, now) {
+        let again = self.again.is_some_and(|due| now >= due);
+        if !(self.retitled || again) || self.behind() || self.page == P::default() || !self.checks.left(CHECKS, slower, now) {
             return Ok(false);
         }
         self.checks.spend();
         let there = there(&self.page)?;
+        self.again = (there && self.retitled).then(|| now + ONCE_MORE);
         self.retitled = false;
         self.behind = (!there).then_some(Behind { since: now, titled: now });
         Ok(!there)

@@ -144,6 +144,14 @@ mod tests {
     }
 
     #[test]
+    fn a_title_that_is_there_before_its_page_is_asked_about_once_more() {
+        // The page three tenths of a second later: noticed with the second question, and looked for a moment after that.
+        assert_eq!(minute(1, |k| usize::from(k >= 3), |k| k == 0), (2, 4, vec![23]));
+        // The same page all the time: no third one.
+        assert_eq!(minute(1, |_| 0, |k| k == 0), (2, 4, Vec::new()));
+    }
+
+    #[test]
     fn going_through_ten_tabs_takes_two_questions_and_two_looks_the_second_after_the_last() {
         let front = |k: u64| (k.min(90) / 10 + 1) as usize % 2;
         assert_eq!(minute(1, front, |k| k < 100 && k % 10 == 0), (2, 4, vec![40, 90]));

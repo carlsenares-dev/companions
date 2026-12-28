@@ -367,7 +367,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // The settings window closes (asked in the log after `from`), and the name typed there is kept, `as` says how. Returns
   // how many ms after the last command `since` that was.
   async function closesAndKeeps(as, from, since) {
-    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
+    // (It stays open once when its page has something to say first, also that a request took longer than ANSWER_TO_CLOSE in panel.rs.)
+    const why = () => (app.log.find(e => e.kind === 'panel' && e.says_first, from) ? `to say something first; the new name is ${savedAfter(app.log.since(from), since, mine) === null ? 'not saved' : 'saved'}` : 'and says nothing');
+    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : `it is still open, ${why()}`), 10000);
     const ms = () => savedAfter(app.log.since(from), since, mine);
     await until('the new name', () => (ms() === null ? 'nothing was saved' : null), 5000);
     const problem = notKept(as);

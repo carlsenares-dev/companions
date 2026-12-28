@@ -1114,7 +1114,7 @@ stand-in (`tools/lib/stand-in-thing.mjs`), `desktop/tests/regions.test.mjs` the 
 does: the one exception to "companions act on their own" (`runtime/showme.js`). Everything else
 they still decide themselves.
 
-- `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
+- `list(id)` → `[{ key, action, partner, way }]` (`way: true` for its ways to travel), every Show me it has: one for each action it can do
   (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
   `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
   action `pests`, `'fight.duel'`, `'fight.evil'`; for one that has several, each of them on a bug, `'attack.hoplite.thrust'`, on an

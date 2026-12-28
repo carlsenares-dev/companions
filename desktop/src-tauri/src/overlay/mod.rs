@@ -989,6 +989,8 @@ impl State {
 pub struct Overlays {
     shared: Arc<Shared>,
     reloads: Mutex<reloads::Reloads>,
+    /// Whoever puts the user's switches in place (`set_places`).
+    turn: Mutex<()>,
 }
 
 struct Shared {
@@ -1054,7 +1056,7 @@ impl Overlays {
             apps,
             stopping: AtomicBool::new(false),
         };
-        Overlays { shared: Arc::new(shared), reloads: Mutex::default() }
+        Overlays { shared: Arc::new(shared), reloads: Mutex::default(), turn: Mutex::default() }
     }
 
     /// A line for a companion on the primary monitor to say once, when its page starts.
@@ -1245,8 +1247,11 @@ impl Overlays {
 
     /// The user's switches for where companions go (`places::rules`): the finder and the watcher
     /// follow them at once, and every snapshot from then on (so every overlay's world) keeps only
-    /// what they allow. Set at start, before the watcher, and whenever one of them changes.
-    pub fn set_places(&self, rules: SpotRules) {
+    /// what they allow. Set at start, before the watcher, and whenever one of them changes. `rules` reads what is saved now. Two
+    /// changes at once take turns at that: else the first one's rules could be put in place last, and stay.
+    pub fn set_places(&self, rules: impl FnOnce() -> SpotRules) {
+        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let rules = rules();
         let logged = json!({
             "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
             "by_hand": rules.by_hand,
@@ -2426,13 +2431,38 @@ mod tests {
     }
 
     #[test]
+    fn of_two_changes_at_once_the_rules_read_last_are_put_in_place_last() {
+        let mut config = Config::from_env();
+        config.log = None;
+        let overlays = Overlays::new(config);
+        let (first, second) = (SpotRules::new(true, true, true, ["one"]), SpotRules::new(true, true, true, ["one", "two"]));
+        std::thread::scope(|both| {
+            let (reads, read) = mpsc::channel();
+            let (goes_on, go_on) = mpsc::channel::<()>();
+            let (of, rules) = (&overlays, first.clone());
+            both.spawn(move || {
+                of.set_places(move || {
+                    reads.send(()).unwrap();
+                    // (Without turns the second one is through long before this.)
+                    let _ = go_on.recv_timeout(Duration::from_millis(300));
+                    rules
+                })
+            });
+            read.recv().unwrap();
+            overlays.set_places(|| second.clone());
+            drop(goes_on);
+        });
+        assert!(overlays.shared.apps.rules() == second);
+    }
+
+    #[test]
     fn place_and_world_logs_omit_program_identifiers() {
         let (log, received) = mpsc::channel();
         let mut config = Config::from_env();
         config.log = Some(log);
         let overlays = Overlays::new(config);
         let app = "example-private-editor";
-        overlays.set_places(SpotRules::new(true, true, true, [app]).with_windows_off([app]));
+        overlays.set_places(|| SpotRules::new(true, true, true, [app]).with_windows_off([app]));
         let world = World {
             viewport: crate::system::Viewport { width: 1000.0, height: 800.0, dpr: 1.0 },
             ceiling: 0.0,

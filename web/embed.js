@@ -649,8 +649,9 @@ function install() {
     // With { place } it goes to that point by one of its ways to travel (true once it's there).
     showMe(id, key, options) {
       if (!options?.place) return need().showMe(id, key, options);
-      if (key !== 'snowman') current?.runtime.showMe.bring();
-      return directed('goTo', id, key, options);
+      const was = !!current?.runtime.inspect.cast.some(me => me.design.id === id);
+      if (key !== 'snowman') current?.runtime.showMe.bring();   // (beside the part for the place, not after it)
+      return directed('goTo', id, key, options, was);
     },
   };
 
