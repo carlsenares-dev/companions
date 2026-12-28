@@ -28,7 +28,7 @@ function part(which, ...rows) {
 function language(does) {
   const { now, system, isPage } = languagesOf(does.runtime), label = t('language');
   return line(label, value(does, { focus: 'language', label, now, pick: code => does.setAll({ language: code }, label),
-    options: [isPage && system ? ['auto', t('languagePage', { lang: system })] : ['auto', t('themeSystem'), system], null, ...Object.entries(LANGUAGES).map(([code, name]) => [code, name, null, code])] }));
+    options: [isPage && system ? ['auto', t('languagePage', { lang: system })] : ['auto', t('settings.sameTheme'), system], null, ...Object.entries(LANGUAGES).map(([code, name]) => [code, name, null, code])] }));
 }
 
 function looks(does) {

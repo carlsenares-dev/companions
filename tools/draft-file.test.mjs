@@ -9,6 +9,7 @@ import { anySource } from './lib/drawn-sources.mjs';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
 import { animationWork, bareWork, isTooLong, markOf, MAX_FILE, readDraft, skinWork, writeDraft } from '../engine/made-file.js';
+import { createDrafts } from '../maker/drafts.js';
 import { emptySource, paint } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
 
@@ -93,6 +94,17 @@ test('a draft of an animation says so, and is read again as it was written', () 
   }
 });
 
+test('a drawing\'s draft can say that pointer play goes on with it, and one without that is written as ever', () => {
+  const wish = writeDraft({ name: 'Pebble', was: MARK, source: bit, enablePointer: true }), without = writeDraft({ name: 'Pebble', was: MARK, source: bit });
+  assert.deepEqual(readDraft(wish), { name: 'Pebble', was: MARK, source: bit, enablePointer: true });
+  assert.equal(writeDraft(readDraft(wish)), wish);
+  assert.deepEqual([readDraft(without), without.includes('enablePointer'), writeDraft({ ...readDraft(wish), enablePointer: false })], [{ name: 'Pebble', was: MARK, source: bit }, false, without]);
+  const odd = JSON.parse(wish);
+  odd.source.enablePointer = 'yes';
+  assert.deepEqual(readDraft(JSON.stringify(odd)), { name: 'Pebble', was: null, source: bit, locked: true });
+  assert.equal(readDraft(playDraft({ source: { ...play, enablePointer: true } })).locked, true, 'only a drawing\'s');
+});
+
 test('a draft of an animation with something this version doesn\'t know is locked, and still says what it is', () => {
   const locked = (more, source, name = 'Dance') => assert.deepEqual(readDraft(playDraft(more)), { kind: 'animation', name, was: null, source, locked: true }, JSON.stringify(more).slice(0, 200));
   locked({ mood: 'happy' }, play);
@@ -105,6 +117,29 @@ test('a draft of an animation with something this version doesn\'t know is locke
   locked({ source: { ...play, play: { ...play.play, pictures: [] } } }, null);
   locked({ source: { plan: 'animation' } }, null);
   assert.deepEqual(inPlay, { for: play.for, id: play.id, colors: play.colors, follows: play.follows, on: play.on, play: play.play });
+});
+
+for (const [kind, source] of [[undefined, bit], ['skin', work], ['animation', play]]) test(`only a whole ${kind ?? 'drawing'} draft reaches a host that accepts any text`, async t => {
+  const writes = [], host = { drafts: {
+    subscribe() {}, list: () => ({ files: [], rev: 0 }),
+    save: (id, text) => ({ id, text, rev: writes.push(text) }),
+  } };
+  const drafts = createDrafts({ host, made: { drawing: () => null }, kind });
+  t.after(drafts.stop);
+  const keep = async value => {
+    const answer = drafts.keep(MADE, value, 'Pebble');
+    await drafts.flush();
+    return answer;
+  };
+  assert.equal((await keep(source)).became, 'kept');
+  assert.deepEqual((await drafts.open(MADE)).source, source);
+  for (const other of [{ ...source, later: true }, { ...source, withCompanion: true }, ...(kind ? [bit] : [])]) {
+    const answer = await keep(other);
+    assert.deepEqual([answer.became, answer.refused?.code, drafts.unsent().length], ['refused', 'not-saved', 1]);
+    assert.deepEqual(writes, [writeDraft({ source, name: 'Pebble' })]);
+  }
+  assert.equal((await keep(source)).became, 'kept');
+  assert.deepEqual(drafts.unsent(), []);
 });
 
 test('a plan that is no text is none: locked, whatever it is, and nothing throws', () => {

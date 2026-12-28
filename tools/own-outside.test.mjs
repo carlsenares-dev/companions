@@ -589,7 +589,7 @@ if (isMainThread) {
 
   test('evil eyes remain over a replacement skin while its body changes color', async t => {
     const bit = design('bit'), id = bit.id, live = await stage(t, [bit]), me = live.all[id];
-    live.runtime.setCompanion(id, { skin: first, activity: 'still' });
+    live.runtime.setCompanion(id, { skin: first, activity: 'background' });
     give(live, id, [skin(bit)]);
     live.runtime.setOptions({ alive: true });
     let transformed = false;

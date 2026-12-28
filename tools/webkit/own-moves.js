@@ -181,12 +181,12 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         check(`${name}: opened there is only the way to a new one`, me.can(at('own:make:dance')) && !me.one('.ed-known.open .ed-tiles') && !me.one('.ed-known.open .ed-tile'));
         await me.click(at('own:make:dance')); await until(() => me.one('.ed-begin'), 'the beginnings');
         // Nothing of a name is cut off, none lies over another one, and all are in their card.
-        const fit = () => { const all = me.all('.ed-moments [role="radio"]'), boxes = all.map(el => el.getBoundingClientRect()), room = me.one('.ed-moments').parentElement.getBoundingClientRect(); return all.length === 5 && all.every((el, i) => el.scrollWidth <= el.clientWidth + 1 && boxes[i].left >= room.left - .5 && boxes[i].right <= room.right + .5 && boxes.every((b, k) => k === i || b.right <= boxes[i].left + .5 || b.left >= boxes[i].right - .5 || b.bottom <= boxes[i].top + .5 || b.top >= boxes[i].bottom - .5)); };
+        const fit = () => { const all = me.all('.ed-moments [role="radio"]'), boxes = all.map(el => el.getBoundingClientRect()), room = me.one('.ed-moments').parentElement.getBoundingClientRect(); return all.length === 10 && all.every((el, i) => el.scrollWidth <= el.clientWidth + 1 && boxes[i].left >= room.left - .5 && boxes[i].right <= room.right + .5 && boxes.every((b, k) => k === i || b.right <= boxes[i].left + .5 || b.left >= boxes[i].right - .5 || b.bottom <= boxes[i].top + .5 || b.top >= boxes[i].bottom - .5)); };
         const chosen = () => me.all('.ed-moments [aria-checked="true"]').map(el => el.textContent).join();
-        check(`${name}: its screen is for dances then, says when that is, and has them beside now and then`, chosen() === dance && me.one('.ed-hint').textContent.startsWith('It does this at parties, to the beat.') && me.all('.ed-moments [role="radio"]').map(el => el.dataset.focus).join() === 'when:idle,when:dance,when:walk,when:sleep,when:attack' && fit(), { chosen: chosen(), hint: me.one('.ed-hint').textContent });
+        check(`${name}: its screen is for dances then, says when that is, and has them beside now and then`, chosen() === dance && me.one('.ed-hint').textContent.startsWith('It does this at parties, to the beat.') && me.all('.ed-moments [role="radio"]').map(el => el.dataset.focus).join() === 'when:idle,when:dance,when:walk,when:hop,when:travel,when:pointer,when:sleep,when:attack,when:win,when:lose' && fit(), { chosen: chosen(), hint: me.one('.ed-hint').textContent });
         await me.begins('hop'); await me.dab(RED);
         const [{ id }] = me.plays();
-        check(`${name}: beside the pictures the moments are all there, too, in two rows as when there were four, and the preview dances`, chosen() === dance && fit() && new Set(me.all('.ed-when [role="radio"]').map(el => el.offsetTop)).size === 2 && !me.one('.ed-times') && await me.does(id));
+        check(`${name}: beside the pictures the moments are all there, too, in five rows of two, and the preview dances`, chosen() === dance && fit() && new Set(me.all('.ed-when [role="radio"]').map(el => el.offsetTop)).size === 5 && !me.one('.ed-times') && await me.does(id));
         me.asked.length = 0; await me.use();
         const face = () => me.one(own(id)), isOn = () => until(() => face().classList.contains('on'), 'it to be on');
         check(`${name}: used, it is on, with a switch like those for now and then, and the row says so`, me.picks().dance?.join() === id && me.plays()[0].as === 'dance' && !('times' in me.plays()[0]) && await isOn() && !!face().querySelector(':scope > i') && face().getAttribute('aria-pressed') === 'true' && me.says('dance') === 'My animation 1', { picks: me.picks(), says: me.says('dance') });
@@ -239,12 +239,28 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('the animation’s own “Use it” is one to wait for, too', !!through); await through; check('and then it’s back', !using.visits() && using.plays().length === 1 && using.picks().idle.length === 4, { picks: using.picks() });
       using.close();
 
+      // The check is for the picture before the erasure.
+      let waits = false, finishUse;
+      const late = open(figure(), { check: design => waits ? new Promise(done => { finishUse = () => done({ design }); }) : checkDesign(design) });
+      await ready(late); await late.moves(); await late.click(at('own:make')); await late.begins();
+      await until(() => late.can(at('use')), '“Use it”');
+      waits = true; late.one(at('use')).click(); waits = false;
+      const checked = late.editor.using();
+      await late.key('s'); await late.stroke([[0, 0], [30, 30]]); await late.key('Delete');
+      const erased = source => /^\.+$/.test(source.plays[0].pictures[0].art.join(''));
+      check('closing has the erased picture in the draft', erased(late.now().source) && erased(last(late)));
+      finishUse(); await checked;
+      check('a late answer stays on the erased picture', late.visits() && !late.can(at('use')) && late.one(at('use')).title.includes('picture 1'));
+      if (late.visits()) await late.back();
+      check('Back keeps the erased picture without picking it', erased(late.now().source) && !late.picks().idle);
+      late.close();
+
       // A companion whose file is full already.
       const { source: filled } = heaviest(), heavy = open(filled), tooMuch = /^Not kept: There’s no room left for that\./; await ready(heavy); await heavy.moves();
       await heavy.click(at('own:make')); await heavy.begins(); await until(() => tooMuch.test(heavy.bar()), 'the words');
       const stays = []; await heavy.click(at('back')); stays.push(heavy.visits()); await heavy.key('Escape'); stays.push(heavy.visits());
       await until(() => heavy.can(at('use')), '“Use it”'); await heavy.click(at('use')); await until(() => !heavy.editor.using(), 'it to be over'); stays.push(heavy.visits());
-      check('with no room in the file the bar says so, Back, Escape and “Use it” stay, and the host has it all the same', stays.join() === 'true,true,true' && tooMuch.test(heavy.bar()) && count(heavy) === filled.plays.length + 1, { stays, bar: heavy.bar(), plays: count(heavy) });
+      check('with no room in the file the bar and window hear it, Back, Escape and “Use it” stay, and the host has it all the same', stays.join() === 'true,true,true' && tooMuch.test(heavy.bar()) && heavy.bar().includes(heavy.editor.loss()) && count(heavy) === filled.plays.length + 1, { stays, bar: heavy.bar(), plays: count(heavy) });
       await heavy.key('z', undo); await until(() => heavy.one('.ed-play-start'), 'the beginnings'); await heavy.key('Escape');
       check('taken back it’s the way out again, and nothing is different', !heavy.visits() && heavy.now().source === filled && last(heavy) === filled);
       heavy.close();
@@ -288,7 +304,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       wider.replaceSync(WIDER);
       for (const [theme, dir, sizes, letters] of [['light', 'ltr', all], ['dark', 'rtl', all], ['light', 'ltr', small, 'wide letters']]) for (const size of sizes) {
         document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
-        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const name = `${size.join('x')} ${letters ?? theme}`; let me = null;
         try {
           me = open(source, { size }); await ready(me); await me.moves();
@@ -313,7 +329,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
-      applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
       check('their animations: in every size the way to one and the first of the open row are seen, nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 25) });
     },
 
@@ -365,7 +381,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       let part = start; for (const [n, as] of [[1, 'sleep'], [2, 'idle'], [3, 'idle']]) part = given(part, animated(part, as, n, plain));
       for (const [theme, dir, letters] of [['light', 'ltr'], ['dark', 'rtl'], ['light', 'ltr', 'wide letters']]) for (const size of sizes) {
         document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
-        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const name = `${size.join('x')} ${letters ?? theme}`, small = size[0] < 700; let me = null;
         try {
           me = open(part, { size, used: part }); await ready(me); await me.color(RED);
@@ -392,7 +408,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
           await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
       check('in every size the line comes and goes without moving anything, all of it can be read, and where the preview is small it is one row', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 12) });
     },
 

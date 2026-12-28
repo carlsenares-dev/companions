@@ -46,7 +46,7 @@ export async function nextTo(g, F) {
   return !!(me.anchor && F.anchor && sameSurface(me, F));
 }
 // The free friend nearest by, or null.
-export const friendNear = me => cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
+export const friendNear = (me, suits = () => true) => cast.filter(o => free(me, o) && suits(o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
   .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
 
 export async function gently([g, gF]) {
