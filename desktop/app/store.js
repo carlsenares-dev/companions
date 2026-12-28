@@ -5,7 +5,7 @@
 // didn't change here, so pages never echo each other.
 //
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
-// Only the desktop saves the size. Leave any saved pause alone.
+// The runtime doesn't store the size or Alive; this does, under the desktop's own keys.
 
 export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
   bigAttacksOver: 'desktop.bigAttacksOver' };
@@ -60,71 +60,28 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   let runtime = null, options = null, applying = 0;
 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
-  // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other, and so do
-  // those about clicks, the one for all of them first.
+  // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other.
   const sending = new Set(), waiting = new Map(), whenSent = [];
-  const inLine = key => (WEATHER.includes(key) ? WEATHER : isAboutClicks(key) ? [CLICK_RULE, ...[...waiting.keys()].filter(isAboutClicks)] : [key]);
   const unsent = new Set();                          // keys whose last change the app didn't take: this page has it, the app another
   const taken = new Map(cache);                      // what the app has. (What it refused and somebody took back is that again: nothing is unsaved)
-  // The menu waits for just the writes its command makes. The app answers before it saves to disk.
-  let asking = null;
-  function confirm(command) {
-    const outer = asking, writes = asking = [];
-    let result;
-    try { result = command(); } finally { asking = outer; }
-    if (!writes.length) return result;
-    return Promise.all([result, ...writes.map(one => one.answer)]).then(async ([done, ...sent]) => {
-      if (sent.every(Boolean)) return done;
-      // One press can write several keys (snow). Put the accepted parts back too, unless something came after them.
-      await Promise.all(writes.map(({ key, value, was }, i) => {
-        const still = () => cache.get(key) === value && !waiting.has(key);
-        if (!sent[i] || !still() || taken.get(key) !== value) return;
-        return new Promise(resolve => push(key, was, [ok => {
-          if (ok && still()) apply(key, was);
-          resolve();
-        }]));
-      }));
-      return false;
-    });
-  }
-  function cancel(key) {
-    for (const answer of waiting.get(key)?.answers ?? []) answer(false);
-    waiting.delete(key);
-  }
-  function push(key, value, answers = []) {
+  function push(key, value) {
     unsent.delete(key);                              // (what becomes of this one counts now)
-    const lane = inLine(key)[0];
-    if (sending.has(lane)) {
-      const next = waiting.get(key) ?? { answers: [] };
-      next.value = value;
-      next.answers.push(...answers);
-      waiting.set(key, next);
-      return;
-    }
+    const keys = WEATHER.includes(key) ? WEATHER : [key], lane = keys[0];
+    if (sending.has(lane)) { waiting.set(key, value); return; }
     sending.add(lane);
-    Promise.resolve().then(() => send(key, value)).then(() => {
-      taken.set(key, value);
-      for (const answer of answers) answer(true);
-    }, e => {
+    Promise.resolve().then(() => send(key, value)).then(() => { taken.set(key, value); }, e => {
+      if (cache.get(key) === value && taken.get(key) !== value) unsent.add(key);   // (else something came after it, from here or from another page)
       report(e);
-      const held = taken.get(key);
-      if (cache.get(key) === value && held !== value && (!answers.length || !waiting.has(key))) {
-        if (clicks?.isPartOf(key)) clicks.putBack();
-        else if (answers.length) apply(key, held ?? '');
-        else unsent.add(key);
-      }
-      for (const answer of answers) answer(held === value);
     }).finally(() => {
       sending.delete(lane);
-      const next = inLine(key).find(k => waiting.has(k));
+      const next = keys.find(k => waiting.has(k));
       if (!next) {
-        if (lane === CLICK_RULE) clicks?.over();
         if (!sending.size) for (const done of whenSent.splice(0)) done([...unsent]);
         return;
       }
       const latest = waiting.get(next);
       waiting.delete(next);
-      push(next, latest.value, latest.answers);
+      push(next, latest);
     });
   }
   // Resolves once every change made here has gone to the app, those that wait for one before them
@@ -144,24 +101,22 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       if (key === MEMBERSHIP) return;
       value = String(value);
       if (cache.get(key) === value && !unsent.has(key)) return;   // (the same once more, after the app didn't take it: another try)
-      const was = cache.get(key) ?? taken.get(key) ?? '';
       cache.set(key, value);
-      if (applying) return;
-      if (asking && !clicks?.isPartOf(key)) asking.push({ key, value, was, answer: new Promise(answer => push(key, value, [answer])) });
-      else push(key, value);
+      if (!applying) push(key, value);
     },
   };
 
   // The saved size (else the app's default) and Alive, for the runtime's options at creation.
   function saved() {
     const size = Number(cache.get(KEYS.size));
-    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen };
+    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen && cache.get(KEYS.alive) !== 'false' };
   }
 
-  // The runtime's size is saved when it changes here (the menu's controls).
+  // The runtime's size and Alive are saved when they change here (the panel's buttons).
   function noteOptions() {
     const now = runtime.getOptions();
     if (options && now.size !== options.size) storage.set(KEYS.size, String(now.size));
+    if (options && now.alive !== options.alive && !frozen) storage.set(KEYS.alive, String(now.alive));
     options = now;
   }
   // What the app has of a companion is in this page's words from here on. It can have it in others: nothing as long as nobody chose
@@ -175,13 +130,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   function bind(rt) {
     runtime = rt;
     options = rt.getOptions();
-    // Until the first choice, what a refused change goes back to is the runtime's default.
-    const { size, activity, language, gatherings, weather } = options;
-    for (const [key, value] of Object.entries({ [KEYS.size]: size, activity, language, together: gatherings,
-      weather: weather?.kind, 'weather.started': weather?.started, 'weather.often': weather?.often, 'weather.piles': weather?.piles,
-      'weather.balls': weather?.balls, 'weather.bottom': weather?.bottom })) {
-      if (value != null && !taken.has(key)) taken.set(key, String(value));
-    }
     for (const id of rt.getCompanions()) noteCompanion(id);
     return rt.on('change', change => {
       if (change.type === 'options') noteOptions();
@@ -192,9 +140,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   // A change from another page: kept, and applied to the runtime without being sent again.
   function apply(key, value) {
     if (key === MEMBERSHIP) return;
-    clicks?.heard(key, value);
     unsent.delete(key);                              // (what this page has is what the app has again)
-    cancel(key);                                     // (nor does it send an older one after it)
+    waiting.delete(key);                             // (nor does it send an older one after it)
     taken.set(key, value);
     if (cache.get(key) === value) return;
     applying++;
@@ -216,6 +163,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
       else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
+      else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
     } catch (e) {
       report(e);
     } finally {
@@ -237,65 +185,23 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   // (Whoever does what was chosen for all has no choice of their own any more, and goes along when that changes.)
   function setOpensSettings(id, on) {
     const rule = clickRule();
-    clicks?.chose(id, Boolean(on));
     choose(CLICK_OPENS + id, rule && Boolean(on) === (rule === 'all') ? '' : String(Boolean(on)));
   }
-  // The same for a menu that sets it for all at once and can take that back (`opens` in ui/menu/README.md). What was chosen for a
-  // companion that is deleted for the moment is in there like everybody's: it can be brought back, and then it has it again.
-  //
-  // `all` and `restore` are many keys, and count as one change: the page shows it at once, and the app gets one key after the other, the
-  // one for all of them first. If it doesn't take one of them, all of them go back to what they were, here and in the app, or some
-  // choices would be gone without what was chosen in their place. They resolve to whether it was done.
-  let clicks = null;                                 // one that is under way
-  const isAboutClicks = key => key === CLICK_RULE || key.startsWith(CLICK_OPENS);
-  function together(change) {
-    if (!clicks) {
-      const before = new Map([...cache].filter(([key]) => isAboutClicks(key))), after = new Map();   // after: what was chosen for one of them since
-      let isDone = true, tell;
-      const done = new Promise(resolve => { tell = resolve; });
-      clicks = {
-        done,
-        begins() { isDone = true; after.clear(); },  // (another one before this one is through: they are one, and go back to what was before both)
-        chose: (id, on) => { after.set(id, on); },
-        isPartOf: key => isDone && isAboutClicks(key) && !after.has(key.slice(CLICK_OPENS.length)),   // (what is refused on the way back is a change like any other)
-        heard: (key, value) => { if (isAboutClicks(key)) before.set(key, value); },
-        putBack() {
-          isDone = false;
-          for (const key of new Set([...cache.keys(), ...before.keys()])) {
-            if (!isAboutClicks(key)) continue;
-            const was = before.get(key) ?? '';
-            if ((cache.get(key) ?? '') !== was) cache.set(key, was);
-            cancel(key);
-            if ((taken.get(key) ?? '') !== was) waiting.set(key, { value: was, answers: [] });
-          }
-          for (const [id, on] of after) setOpensSettings(id, on);
-        },
-        over() { clicks = null; tell(isDone); },
-      };
-    }
-    const { done } = clicks;
-    clicks.begins();
-    change();
-    if (!sending.has(CLICK_RULE)) clicks.over();     // (nothing was another one)
-    return done;
-  }
-  const opens = {
+  // The same for a menu that sets it for all at once and can take that back (`opens` in ui/menu/README.md). isThere(id): whether that
+  // companion is here. Of one that is gone nothing is told, and nothing is written.
+  const opensFor = isThere => ({
     of: opensSettings, set: setOpensSettings,
-    all: on => together(() => {
+    all(on) {
       choose(CLICK_RULE, on ? 'all' : 'none');
       for (const id of ownClicks()) choose(CLICK_OPENS + id, '');
-    }),
-    saved: () => ({ rule: clickRule(), own: Object.fromEntries(ownClicks().map(id => [id, cache.get(CLICK_OPENS + id) === 'true'])) }),
-    restore: ({ rule, own }, only) => together(() => {
-      if (only !== undefined) {
-        choose(CLICK_OPENS + only, Object.hasOwn(own, only) ? String(own[only]) : '');
-        return;
-      }
+    },
+    saved: () => ({ rule: clickRule(), own: Object.fromEntries(ownClicks().filter(isThere).map(id => [id, cache.get(CLICK_OPENS + id) === 'true'])) }),
+    restore({ rule, own }) {
       choose(CLICK_RULE, RULES.includes(rule) ? rule : '');
-      for (const id of ownClicks()) if (!Object.hasOwn(own, id)) choose(CLICK_OPENS + id, '');
-      for (const [id, on] of Object.entries(own)) choose(CLICK_OPENS + id, String(on));
-    }),
-  };
+      for (const id of ownClicks()) if (isThere(id) && !Object.hasOwn(own, id)) choose(CLICK_OPENS + id, '');
+      for (const [id, on] of Object.entries(own)) if (isThere(id)) choose(CLICK_OPENS + id, String(on));
+    },
+  });
 
   // Whether companions stay on monitors where an app is full screen.
   function overFullScreen() {
@@ -382,7 +288,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opens,
+    storage, saved, bind, apply, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opensFor,
     overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

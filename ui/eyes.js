@@ -47,8 +47,8 @@ export const faceOf = ({ body: { art, palette } }) => art.slice(0, SIDE).map(row
 // The face with its frames. box: where the eyes are, or null. pick(box, { typed }): another place, typed when it
 // came from the keyboard, where the next key may follow. hold(on): the pointer is at it, so it mustn't be
 // drawn anew meanwhile.
-const CELL = 26;   // pixels (menu/css/looks.js: .eyes-face)
-export function eyesPicker({ face, box, keys, pick, hold }) {
+const CELL = 26;   // pixels (css.js: .eyes-face)
+export function eyesPicker({ face, box, pick, hold }) {
   const canvas = h('canvas', { width: SIDE * CELL, height: SIDE * CELL, 'aria-hidden': 'true' }), paint = canvas.getContext('2d');
   face.forEach((row, r) => row.forEach((color, c) => {
     if (!color) return;
@@ -56,7 +56,7 @@ export function eyesPicker({ face, box, keys, pick, hold }) {
     paint.fillRect(c * CELL, r * CELL, CELL, CELL);
   }));
   const frames = [h('span', { class: 'eye-frame' }), h('span', { class: 'eye-frame' })];
-  const node = h('div', { class: 'eyes-face', role: 'application', tabindex: '0', 'data-focus': 'made:face', 'aria-describedby': keys }, canvas, ...frames);
+  const node = h('div', { class: 'eyes-face', role: 'application', tabindex: '0', 'data-focus': 'made:face', 'aria-describedby': 'made-eyes-keys' }, canvas, ...frames);
   function show(at) {
     node.setAttribute('aria-label', at ? t('made.eyesFace') : t('made.eyesNone'));
     frames.forEach((frame, i) => {
