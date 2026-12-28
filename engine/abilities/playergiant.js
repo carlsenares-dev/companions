@@ -71,7 +71,7 @@ function shows(ledge, q, x, dir, u, before, after, tall) {
   const l = x - (dir > 0 ? before : after), r = x + (dir > 0 ? after : before);
   for (let k = 0; k <= 6; k++) if (!visibleOn(ledge, clamp(lerp(l, r, k / 6), 1, env.W - 1), q.y, u)) return false;
   const box = { l, r, t: q.y - tall * u, b: q.y };
-  return ledge === FLOOR ? restsOnFloor(l, r) && (!floorFree() || openAir(box)) : !busyIn(box, ledge);
+  return ledge === FLOOR ? restsOnFloor(l, r) && (!floorFree() || openAir(box)) : true;
 }
 
 // ---------- everyone ----------
