@@ -556,10 +556,6 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   function melts(man, at, wall, { gap, wet, long }) {
     const { on: under, heap: { h } } = man;
     man.done = Math.min(man.done ?? wall, wall);           // (with the clock set back: from then on)
-    if (long && under.thaws === null) {
-      const from = man.done + hash(Math.round(man.at), Math.floor(man.done / SECOND), 29) * longest + melting.lies;
-      if (wall >= from) under.thaws = gap ? from : wall;   // (one that is older already, from when it snowed by chance, begins now)
-    }
     if (under.thaws === null && !wet && heapStays(man)) {
       let bare = true;
       for (let c = Math.max(0, under.from - man.heap.first); bare && c <= Math.min(man.heap.n - 1, under.to - man.heap.first); c++) bare = !h[c];
