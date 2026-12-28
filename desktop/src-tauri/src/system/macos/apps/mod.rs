@@ -62,7 +62,7 @@ use super::super::spots::{
     backoff, choose, join_page, page_step, shows_a_third, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules,
     READS,
 };
-use super::super::{AppParts, AppWindow, Engine, Hold, On, OnDesktop, Rect, Slide, Snapshot, Spot, SpotKind, WebWindow, DEFAULT_SIZE};
+use super::super::{AppParts, AppWindow, Engine, Hold, On, Rect, Slide, Snapshot, Spot, SpotKind, WebWindow, DEFAULT_SIZE};
 use super::desktop_folder::{desktop_folder, Access};
 use super::DOCK_ID;
 use self::ax::{Application, Element, Name, Program};
@@ -190,8 +190,6 @@ struct Found {
     /// Per window: its spots and where it was when they were found.
     windows: HashMap<u64, Placed>,
     desktop: Vec<Spot>,
-    /// Where the desktop's icons are, while text is kept free (`SpotRules::keep_free`).
-    icons: Vec<OnDesktop>,
     /// The Dock while it shows or slides: its frame, and its icons.
     dock: Option<(Rect, Vec<Spot>)>,
     /// The last look at the Dock while it was on its way (`Dock::slide`).
@@ -276,14 +274,9 @@ fn place(found: &Found, snapshot: &mut Snapshot, rules: &SpotRules, bodies: &[Re
     }
     let front = |w: &WebWindow| snapshot.foreground == Some(w.id);
     snapshot.web = found.web.iter().filter(|x| snapshot.windows.iter().any(|w| w.id == x.id)).map(|x| WebWindow { front: front(x), ..x.clone() }).collect();
-    let shows = |x1, x2, y| icons_always() || icons::shows(x1, x2, y, snapshot);
-    out.extend(found.desktop.iter().filter(|s| shows(s.x1, s.x2, s.y)).cloned());
-    if rules.keep_free {
-        let icons: Vec<OnDesktop> = found.icons.iter().filter(|i| shows(i.bounds.left, i.bounds.right, i.bounds.top)).cloned().collect();
-        snapshot.icons.extend(icons); // (after the widgets nobody goes to: `keep_widgets`)
-    }
+    out.extend(found.desktop.iter().filter(|s| icons_always() || icons::shows(s, snapshot)).cloned());
     snapshot.spots = choose(out, rules, bodies);
-    snapshot.by_hand = rules.by_hand();
+    snapshot.by_hand = rules.by_hand;
 }
 
 impl Drop for Apps {
@@ -949,15 +942,11 @@ impl Looker {
             return;
         }
         let was = std::mem::replace(&mut self.rules, rules);
-        if !self.rules.looks_at_icons() || !was.looks_at_icons() {
+        if !self.rules.icons || !was.icons {
             self.leave_desktop();
             self.pictures.forget();
             self.desktop_looked = None;
             self.in_sight.forget();
-        } else if self.rules.icons != was.icons {
-            // Where they are stays known, to keep them free. Nothing is asked about files that nobody stands on.
-            self.pictures.forget();
-            self.desktop_looked = None;
         }
         let rules = &self.rules;
         if !rules.taskbar {
@@ -1059,7 +1048,7 @@ impl Looker {
             }
         }
         self.observe_text();
-        if self.parts.desktop && rules.looks_at_icons() {
+        if self.parts.desktop && rules.icons {
             self.desktop(snapshot, cadence, started);
         }
     }
@@ -1547,8 +1536,8 @@ impl Looker {
         self.stats.desktop_looks += 1;
         match icons::icons(element) {
             Ok(icons) => {
-                // Without previews Finder draws no pictures, so nothing is asked about them, nor where the icons are only kept free.
-                if self.rules.icons && super::display::icon_previews() {
+                // Without previews Finder draws no pictures, so nothing is asked about them.
+                if super::display::icon_previews() {
                     self.pictures.follow(&icons, |icon| snapshot.monitors.iter().any(|m| m.bounds.intersect(&icon.at).is_some()));
                 } else {
                     self.pictures.forget();
@@ -1644,9 +1633,7 @@ impl Looker {
         let bar = snapshot.taskbars.iter().find(|t| t.id == DOCK_ID);
         let dock = self.dock.as_ref().zip(bar);
         let slide = dock.and_then(|(d, bar)| d.slide(bar));
-        let icons = self.icons.iter().filter(|(_, at)| self.rules.keep_free && !at.is_empty());
-        let icons = icons.map(|(id, at)| OnDesktop::icon(&icons::spot_id(*id), *at)).collect();
-        Found { windows, desktop: self.desktop.clone(), icons, dock: dock.and_then(|(d, bar)| d.found(bar, S)), slide, web }
+        Found { windows, desktop: self.desktop.clone(), dock: dock.and_then(|(d, bar)| d.found(bar, S)), slide, web }
     }
 
     /// Every 10 s: what the last 10 s cost and what each window has, for the debug log.
