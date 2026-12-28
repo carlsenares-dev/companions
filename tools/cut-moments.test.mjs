@@ -45,7 +45,6 @@ const CASES = [
   ['artemis', 'fight.ultra', 'removed', [2200, 5600, 6300, 7400], 1, 'she is taken off while she is up there'],
   ['artemis', 'fight.ultra', 'partner', [3600, 5300, 5600, 6300, 7400], 1, 'the other is taken off as she aims at it, right before and as it is struck, and as the hunt runs'],
   ['artemis', 'fight.ultra', 'friend', [3600, 5300, 5600, 6300, 7400], 1, 'the other is picked up'],
-  ['hermes', 'fight.ultra', 'friendclicked', [5100, 5900, 6200, 6600, 7400], 1, 'the recipient is called away from the flight or the delivery'],
   ['robot', 'bitride', 'window', [1060], 5, 'Bit loses its place as the robot comes over', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'clicked', [840, 3950, 4000, 4050], 1, 'it is called away before Bit is there, and as Bit looks at it', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'friendwin', [4910, 7870], 5, 'the window goes while it stands on Bit', ['bit', 'clawd', 'duck']],

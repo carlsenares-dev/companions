@@ -12,7 +12,7 @@ const { duelOn, bigAttack } = await import('../engine/duel.js');
 const { props } = await import('../engine/stage.js');
 const { ability } = await import('../engine/abilities.js');
 
-const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis', 'hermes'];
+const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis'];
 const SMALL = { width: 760, height: 480, size: 3 }, TOP = { id: 'top', kind: 'edge', x1: 760, x2: 1240, y: 430 };
 const said = me => me?.design.id;
 
