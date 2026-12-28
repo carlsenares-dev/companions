@@ -398,9 +398,10 @@ Clawd, whose body is a block, gets them on the drawing there is of him (`engine/
 `side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
-keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
-has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
+`runtime/follow-own.js` does all this. The website's script goes without it, because no website keeps such files: `setOwn` throws
+there, and `setSkins` answers `false`, so a companion somebody made is replaced when its skins change and begins anew. A choice of
+a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody has. Until then `setSkins`
+answers `false` there as well.)
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -725,6 +726,8 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional, on an occluder: walkable: false (nobody may use that window: none of its surfaces are told, its sides and its
   // underside are no places either, and it only hides what is behind it)
   // Optional: byHand: true (a person may put somebody where it covers something)
+  // Optional: keepFree: true (nobody stays over anything the world tells of, put there or not: below), and with it
+  // icons: [{ id: 'desktop:icon1:top', l: 900, t: 60, r: 964, b: 124 }] (what is on the desktop itself, behind every window)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
@@ -967,6 +970,28 @@ too asks about the box it is drawn in (`restBox`; the website gives its clicks u
 is what to look under before a companion is there: its body where it is going, and under the edge where
 it may sit down, so that it walks on or stays standing instead of settling and leaving. Where such a
 point is known right under an edge, one only stands on that edge, for as long as it is known.
+
+With `keepFree: true` on the snapshot nobody stays over text, controls or pictures (`engine/keep-free.js`; the desktop app's switch
+Keep text free). `busyIn` in `engine/world.js` asks for that beside the points above, so it holds for the same box and everywhere the
+points do: for a place somebody looks for, the end of a walk, a bed or a chair, open air, hanging by the feet, a party on the floor,
+and for whoever comes to rest somewhere without having looked (dropped, fallen, come in from a side, there at the start).
+
+- **Occupied** is all of a window that shows (`occluders`, also one with `walkable: false`), whatever lies in front of all windows
+  (`over`) and what is on the desktop: `icons`, and the occluders at `z: 0` (widgets). An occluder with `cuts: false` isn't. The floor
+  counts as in front of what its `z` says, or of nothing.
+- **Free** in a window is only the `room` above a surface in it, from its `x1` to its `x2`, for whoever is on that surface (and three of its
+  pixels below, where its legs hang, unless it says `sit: false`); a pill is free as a whole. A surface without `room`
+  has none, and neither has one with `byHand: true`, which a host also says of a place that it isn't sure of any more. The icon or widget
+  it is on is no obstacle to a companion: an icon with the `id` of that surface, an occluder at `z: 0` with its `ownerId`.
+- **One that covers something** goes to the nearest free place, on the same surface or another one, once that has been so for half a
+  second and no window has moved for as long (three seconds on a `byHand` place, ten while windows never stand still). A nap, a duel, a
+  Show me and what it does with others end first. One that only its legs make cover something stands up instead.
+- **With no free place at all** it fades out where it is, once, and is out of sight (`runtime/keep-free.js`): as one at home, so nobody
+  picks it for anything, but still in the cast and in `getOptions().companions`, and a Show me brings it out for as long as that takes. It looks again when the
+  world, its size or where the others are has changed, and fades in at the free place nearest to where it was. One that is put on screen
+  with nowhere to stay is out of sight from the start. `leave` answers at once for one that is out of sight, and `enter` lets it come in where there is no place either.
+
+Without `keepFree`, `icons` changes nothing, and none of this is worked out. The website's script has none of the code (`web/build.mjs`).
 
 A world can also offer undersides, where a companion hangs by its feet (a bat roosting):
 `undersides: [{ id, ownerId, x1, x2, y, room, scale }]`, such as a window's bottom edge or under a
@@ -1509,8 +1534,7 @@ and what the module keeps do.
 An error in `start` or `restore` is the module's: the weather is over, the companion goes on. A reaction goes on when the weather ends.
 `node --test tools/strike.test.mjs` checks this.
 
-On a website it comes only when the page asks for it, with `Companions.snow()` (`web/README.md`, Snow): the script has a stand-in for `runtime/weather.js` (`web/snow-later.js`)
-and loads the real one, and what only the weather needs, the first time.
+The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
 
 `node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-child.test.mjs` the tiny one beside one of those, `tools/weather-company.test.mjs` who keeps one company, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `tools/snow-from-outside*.test.mjs` and `tools/snow-more-from-outside.test.mjs` hold what a person would see against what is said here, whatever the code is like (they share `tools/lib/snow-outside.mjs`); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.

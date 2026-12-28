@@ -47,8 +47,8 @@ test('an app’s choice stays without Accessibility, Inside apps or Windows, wit
 test('each switch says what is so when it is asked for, and sets that and nothing else', async () => {
   const { rows, sent, store, now } = host({ [PLACES.taskbar]: 'false' });
   const switches = () => [...rows.computer(), ...rows.walk(), ...rows.size()].filter(row => row.set);
-  assert.deepEqual(switches().map(row => [row.key, row.on]), [['start', false], ['bigAttacks', true], ['fullscreen', false], ['place:icons', true], ['place:taskbar', false], ['place:windows', true], ['place:apps', true], ['place:byHand', true], ['extraSharp', false]]);
-  const wrote = { start: null, fullscreen: KEYS.overFullScreen, bigAttacks: KEYS.bigAttacksOver, 'place:icons': PLACES.icons, 'place:taskbar': PLACES.taskbar, 'place:windows': PLACES.windows, 'place:apps': PLACES.apps, 'place:byHand': PLACES.byHand, extraSharp: KEYS.extraSharp };
+  assert.deepEqual(switches().map(row => [row.key, row.on]), [['start', false], ['bigAttacks', true], ['fullscreen', false], ['place:icons', true], ['place:taskbar', false], ['place:windows', true], ['place:apps', true], ['keepFree', false], ['extraSharp', false]]);
+  const wrote = { start: null, fullscreen: KEYS.overFullScreen, bigAttacks: KEYS.bigAttacksOver, 'place:icons': PLACES.icons, 'place:taskbar': PLACES.taskbar, 'place:windows': PLACES.windows, 'place:apps': PLACES.apps, keepFree: KEYS.keepFree, extraSharp: KEYS.extraSharp };
   for (const { key } of switches()) {
     const old = switches().find(row => row.key === key), was = old.on;
     await old.set(!was);
@@ -68,28 +68,31 @@ test('each switch says what is so when it is asked for, and sets that and nothin
 
 test('a row that has no use at the moment is not there', () => {
   const { rows, now, store } = host();
-  assert.deepEqual(keys(rows.walk()), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
+  assert.deepEqual(keys(rows.walk()), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'keepFree', 'accessibility', 'pictures']);
   now.given = false;
-  assert.deepEqual(keys(rows.walk()), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility']);
+  assert.deepEqual(keys(rows.walk()), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility']);
   now.given = true;
   store.setPlace('icons', false);
   store.setPlace('apps', false);
-  assert.deepEqual(keys(rows.walk()), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility']);
+  assert.deepEqual(keys(rows.walk()), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'keepFree', 'accessibility']);
   assert.deepEqual([rows.walk().at(-1).element, rows.size().length], ['the permission', 1]);
   now.fine = false;
   assert.deepEqual(rows.size(), []);
 });
 
-test('the places nobody goes to by themselves say so: it’s where somebody puts them', () => {
-  const [byHand] = host().rows.walk().filter(row => row.key === 'place:byHand');
-  assert.deepEqual([byHand.label, byHand.hint], [STRINGS.placeByHand, STRINGS.placeByHandIs]);
+test('Keep text free is off, says what it keeps free, and is there without the Accessibility permission', () => {
+  const { rows, now, store } = host({ 'desktop.places.byHand': 'false' }), row = () => rows.walk().find(one => one.key === 'keepFree');
+  assert.deepEqual([row().label, row().hint, row().on], [STRINGS.keepFree, STRINGS.keepFreeIs, false], 'whatever an earlier version saved about where somebody puts them');
+  now.given = false;
+  row().set(true);
+  assert.deepEqual([row().on, store.keepFree()], [true, true]);
 });
 
 test('Windows and a system without places have their own rows, in their own words', () => {
   const windows = host({}, { dock: false, access: null, pictures: null, overFullScreen: false }).rows;
-  assert.deepEqual(labels([...windows.computer(), ...windows.walk()]), ['startWindows', 'bigAttacksOver', 'placeIcons', 'placeTaskbar', 'placeWindows', 'placeApps', 'chooseApps', 'placeByHand'].map(key => STRINGS[key]));
+  assert.deepEqual(labels([...windows.computer(), ...windows.walk()]), ['startWindows', 'bigAttacksOver', 'placeIcons', 'placeTaskbar', 'placeWindows', 'placeApps', 'chooseApps', 'keepFree'].map(key => STRINGS[key]));
   const { rows } = host();
-  assert.deepEqual(labels([...rows.computer(), ...rows.walk()]), ['startMac', 'bigAttacksOver', 'overFullScreen', 'placeIconsMac', 'placeDock', 'placeWindows', 'placeApps', 'chooseApps', 'placeByHand'].map(key => STRINGS[key]).concat(undefined, undefined));
+  assert.deepEqual(labels([...rows.computer(), ...rows.walk()]), ['startMac', 'bigAttacksOver', 'overFullScreen', 'placeIconsMac', 'placeDock', 'placeWindows', 'placeApps', 'chooseApps', 'keepFree'].map(key => STRINGS[key]).concat(undefined, undefined));
   const linux = host({}, { dock: false, access: null, pictures: null, overFullScreen: false, places: false }).rows;
   assert.deepEqual([linux.walk(), labels(linux.computer())], [[], [STRINGS.startMac]], 'nothing on Linux says “Windows”, and where no window is known, none can be in front of an attack');
   const full = host({}, { dock: false, access: null, pictures: null, places: false }).rows;

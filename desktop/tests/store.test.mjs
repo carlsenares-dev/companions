@@ -392,6 +392,19 @@ test('big attacks are in front of windows until somebody switches that off, what
   assert.deepEqual(sent, [['desktop.bigAttacksOver', 'false']], 'only what was switched here is sent');
 });
 
+test('text is kept free once somebody switches that on, and not before, whatever is in the file', async () => {
+  for (const value of [undefined, 'false', 'yes', '1', '', 'True']) assert.equal(store(value === undefined ? {} : { [KEYS.keepFree]: value }).s.keepFree(), false, String(value));
+  for (const value of ['true', 'false']) assert.equal(store({ 'desktop.places.byHand': value }).s.keepFree(), false, 'nor does an earlier choice about places by hand say it');
+  const { s, sent } = store({ [KEYS.keepFree]: 'true' });
+  assert.equal(s.keepFree(), true, 'the saved value wins');
+  s.apply(KEYS.keepFree, 'false');
+  assert.equal(s.keepFree(), false, 'switched off on another page');
+  s.setKeepFree(true);
+  assert.equal(s.keepFree(), true);
+  await settle();
+  assert.deepEqual(sent, [['desktop.places.keepFree', 'true']], 'only what was switched here is sent');
+});
+
 test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {
   const { s, sent } = store({ [PLACES.taskbar]: 'false', [PLACES.apps]: 'yes' });
   assert.equal(s.placeOn('icons'), true);
@@ -401,7 +414,7 @@ test('desktop icons, the taskbar search box and inside apps are on until switche
   s.setPlace('taskbar', true);
   s.setPlace('taskbar', true);
   assert.equal(s.placeOn('icons'), false);
-  assert.equal(s.placeOn('byHand'), true, 'where they cover something, too');
+  assert.throws(() => s.placeOn('byHand'));
   assert.throws(() => s.placeOn('constructor'));
   assert.throws(() => s.setPlace('lines', false));
   await settle();
