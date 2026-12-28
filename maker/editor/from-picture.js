@@ -3,32 +3,30 @@
 // on the right the drawing that comes of it, as it changes. The picture is opened by ../picture-file.js, and worked out by
 // ../picture-reader.js beside the page. It never leaves the computer.
 import { labeledSwitch } from '../../ui/dom.js';
-import { takeDrops } from '../../ui/files.js';
+import { bytesOf, takeDrops } from '../../ui/files.js';
 import { whenLost } from '../../ui/lost.js';
 import { nameFromFile } from '../companions.js';
-import { checkPicture, openPicture } from '../picture-file.js';
+import { openPicture } from '../picture-file.js';
 import { createReader } from '../picture-reader.js';
 import { COLORS, SIZES } from '../picture.js';
-import { isSkinSize } from '../skin/file.js';
-import { looksLikeSkin, normalize } from '../skin/read.js';
+import { MAX_BYTES } from '../skin/file.js';
+import { openSkin } from '../skin/index.js';
 import { foundAgain } from '../guess.js';
 import { cleanSource, emptySource } from '../source.js';
 import { createCrop } from './crop.js';
 import { h, icon } from './kit.js';
 
 const NAMED = 5;                                               // files that aren't used: so many are named, for more there are dots
-const TYPES = 'image/png,image/jpeg,image/webp,image/gif', FOR_SIZE = 1024 * 1024;   // (its size is among its first bytes)
+const TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 const PASTE = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘V' : 'Ctrl+V';
 const isField = node => !!node?.closest?.('input:not([type="range"]):not([type="file"]), textarea, [contenteditable]');
 
-// Whether a file is a player skin: by its size, and by where something is painted in it (many icons have the size of one, too).
-// picture: what is in it, when that is known. Else it's opened to see, but only one with the size of a skin.
-export async function isSkin(file, picture = null) {
+// Ask the same reader that will take it. The browser may have read a different picture.
+export async function isSkin(file) {
+  if (file.size > MAX_BYTES) return false;
   try {
-    const { kind, width, height } = checkPicture(new Uint8Array(await file.slice(0, FOR_SIZE).arrayBuffer()), file.size);
-    if (kind !== 'png' || !isSkinSize(width, height)) return false;
-    const its = picture ?? (await openPicture(file)).picture;
-    return !!its && looksLikeSkin(normalize(its)) !== 'no';
+    const bytes = await bytesOf(file, MAX_BYTES), opened = bytes && await openSkin(bytes);
+    return !!(opened?.design || opened?.unsure);
   } catch { return false; }
 }
 
@@ -68,18 +66,19 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     parts?.waits(false);
     show(); say([t('picture.opening'), ...unusedWords()].join(' '));
     const { picture, refused } = await open(file);
-    const skin = picture && await isSkin(file, picture);
+    const skin = picture && await isSkin(file);
     if (gone || mine !== opening) return;
     opens = null;
     if (refused) { fail(refused.code); return; }
-    if (skin) { asks = { file, picture }; show(); say(t('picture.skin')); focusOn('picture:asPicture'); return; }
+    if (skin) { asks = { file, picture }; show('picture:asPicture'); say(t('picture.skin')); return; }
     begin(file, picture);
   }
   function fail(code) { opens = null; why = code; show(); say(whyWords()); }
   function begin(file, picture) {
     asks = null; why = null; parts = null;
+    clearTimeout(later);                                       // (that was about the one before)
     its = { picture, name: nameFromFile(file.name), part: null, size: SIZES.usual, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
-    listen(); show(); ask(); focusOn('picture:go');
+    listen(); show('picture:go'); ask();
   }
   function listen() {
     reader?.close();
@@ -119,20 +118,20 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   }
 
   // ---------- what is on the page ----------
-  function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus({ preventScroll: true }); return; } } }
+  function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus(); return; } } }
   const button = (key, text, press, cls = 'btn') => h('button', { type: 'button', class: cls, 'data-focus': key, onclick: press }, text);
   const unusedWords = () => (unused.length ? [t('picture.onlyOne', { names: [...unused.slice(0, NAMED), ...unused.length > NAMED ? ['…'] : []].join(', ') })] : []);
   const whyWords = () => [...why ? [t(`picture.no.${why}`)] : [], ...unusedWords()].join(' ');
   const whyNot = () => { const words = whyWords(); return words ? h('p', { class: 'ed-why' }, words) : null; };
   // One of three: the place for a picture, the question whether it's a skin, the picture with its drawing.
-  function show() {
+  function show(next) {
     const on = place.getRootNode().activeElement, key = place.contains(on) ? on.dataset.focus : null;
     if (asks) { parts = null; place.replaceChildren(skin()); } else if (its) { if (!parts) { parts = work(); place.replaceChildren(parts.element); } parts.note(); parts.update(); } else { parts = null; place.replaceChildren(empty()); }
     title(t(asks || !its ? 'picture.which' : 'picture.becomes'));
-    if (key && !place.contains(place.getRootNode().activeElement)) focusOn(key, 'picture:choose', 'picture:go');
+    if (key && !place.contains(place.getRootNode().activeElement)) focusOn(next ?? key, 'picture:choose', 'picture:go');
   }
   const empty = () => h('div', { class: 'drop' }, icon('picture', 'drop-ic'), whyNot(),
-    button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose, 'btn primary'),
+    button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose),
     h('p', {}, t('picture.orDrop', { keys: PASTE })), h('p', { class: 'hint' }, t('picture.kinds'), ' ', t('picture.stays')));
   function skin() {
     const { file, picture } = asks;
@@ -141,7 +140,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   }
   function work() {
     const mine = its, whole = button('picture:whole', t('picture.whole'), () => { its.part = null; crop.show(null); change(); parts.update(); crop.focus(); });
-    const crop = createCrop({ width: mine.picture.width, height: mine.picture.height, label: t('picture.part'), onChange(part) { its.part = part; change(); } });
+    const crop = createCrop({ width: mine.picture.width, height: mine.picture.height, t, onChange(part) { its.part = part; change(); } });
     crop.element.prepend(canvasOf(mine.picture));
     crop.show(mine.part);
     const drawn = h('canvas', { class: 'spr' }), no = h('p', { class: 'ed-says' }), busy = h('span', { class: 'ed-busy', hidden: true }, t('picture.working')), note = h('p', { class: 'ed-why', hidden: true });
@@ -152,7 +151,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
       return { mark, element: h('label', { class: 'ed-slide' }, h('span', {}, text), input, number) };
     };
     const size = slider('size', SIZES, t('picture.size'), n => t('picture.squares', { n })), colors = slider('colors', COLORS, t('picture.colors'), n => String(n)), sliders = h('div', { class: 'ed-slides' }, size.element, colors.element), ground = h('div', { class: 'ed-behind' });
-    const next = button('picture:go', t('picture.goOn'), go, 'btn primary');
+    const next = button('picture:go', t('picture.goOn'), go);
     const element = h('div', { class: 'ed-picture-work' },
       h('h2', {}, t('picture.its')), h('div', { class: 'ed-view' }, crop.element), h('div', { class: 'ed-beneath' }, how, whole),
       h('h2', {}, t('picture.drawn'), busy), h('div', { class: 'ed-view' }, drawn, no), h('div', { class: 'ed-beneath' }, about, sliders, ground),

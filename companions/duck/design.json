@@ -97,7 +97,8 @@
           "YyyYYYYYYyyy",
           ".YYYYYYYYYy.",
           "..dddddddd.."
-        ]
+        ],
+        "head": { "cols": [2, 9], "top": 1 }
       }
     },
     "side": {

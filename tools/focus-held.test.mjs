@@ -39,6 +39,15 @@ test('whoever went on to something else has moved it', () => {
   assert.deepEqual([m.at(), isStill()], ['other', false]);
 });
 
+test('two elements without menu keys can have the focus in turn', () => {
+  const m = start(), first = document.createElement('button'), next = document.createElement('button');
+  document.body.append(first, next);
+  first.focus();
+  const isStill = m.focus.held();
+  next.focus();
+  assert.equal(isStill(), false);
+});
+
 test('where the menu itself put it, because its button went, it wasn’t moved by hand; from there on by hand it was', () => {
   const m = start();
   m.on('delete');

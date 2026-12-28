@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import { checkRelease, makeDraft, notes } from '../scripts/release-draft.mjs';
 import { releaseFiles } from '../scripts/release-files.mjs';
-import { OTHER_SHA, REPO, SHA, VERSION, fakeGitHub, inFolder, makeKey, writeRelease } from './release-fixtures.mjs';
+import { OTHER_SHA, REPO, SHA, VERSION, checkedFixture, fakeGitHub, inFolder, installer, makeKey, writeRelease } from './release-fixtures.mjs';
 
 const TAG = `v${VERSION}`;
 const key = makeKey();
@@ -20,7 +20,7 @@ const draft = (hub, use, { version = VERSION, prepare = () => {} } = {}) =>
     const names = writeRelease(folder, key, { version });
     prepare(folder, names);
     const gitHub = fakeGitHub(hub);
-    const go = () => makeDraft({ repo: REPO, sha: SHA, folder, version, pubkey: key.pubkey, notarized: false }, gitHub.ask);
+    const go = () => makeDraft({ repo: REPO, sha: SHA, folder, version, pubkey: key.pubkey, checked: checkedFixture(version), notarized: false }, gitHub.ask);
     return use({ go, gitHub, folder, names });
   });
 
@@ -79,12 +79,12 @@ test('files that are no whole release never reach GitHub', async () => {
     [/expected/, (folder, names) => rmSync(join(folder, names.diskImage))],
     [/expected/, (folder) => writeFileSync(join(folder, 'notes.txt'), '')],
     [/doesn't fit the file/, (folder, names) => writeFileSync(join(folder, names.installer), 'another build')],
-    [/another key/, (folder, names) => writeFileSync(join(folder, names.installerSignature), makeKey().sign('the installer', { version: VERSION }))],
+    [/another key/, (folder, names) => writeFileSync(join(folder, names.installerSignature), makeKey().sign(installer(), { version: VERSION }))],
     [/doesn't belong to these files/, (folder) => {
       const file = join(folder, 'latest.json');
       writeFileSync(file, readFileSync(file, 'utf8').replaceAll('/v0.2.0/', '/v0.1.0/'));
     }],
-    [/doesn't belong to these files/, (folder, names) => {
+    [/does not match a package/, (folder, names) => {
       writeFileSync(join(folder, names.macUpdate), 'a newer Mac app');
       writeFileSync(join(folder, names.macUpdateSignature), key.sign('a newer Mac app', { version: VERSION }));
     }],
@@ -124,8 +124,9 @@ test('a draft GitHub refuses says why that can be', () =>
 test('the check of a whole release takes one, and the text says whether macOS will ask', () =>
   inFolder((folder) => {
     writeRelease(folder, key);
-    checkRelease(folder, { repo: REPO, version: VERSION, pubkey: key.pubkey });
-    assert.throws(() => checkRelease(folder, { repo: 'somebody/else', version: VERSION, pubkey: key.pubkey }), /doesn't belong/);
+    const release = { version: VERSION, pubkey: key.pubkey, checked: checkedFixture() };
+    checkRelease(folder, { repo: REPO, ...release });
+    assert.throws(() => checkRelease(folder, { repo: 'somebody/else', ...release }), /doesn't belong/);
     assert.match(notes(false), /Open Anyway/);
     assert.doesNotMatch(notes(true), /Open Anyway/);
   }));

@@ -9,7 +9,7 @@ import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { miteTo, killMite } from '../acts.js';
-import { filled, asDrawn, COLS } from './percent.js';
+import { filled, COLS } from './percent.js';
 
 const ROWS = [[-7, 5, 'l'], [-6, 3, 'e'], [-5, 1, 'w']];         // the beam's bands, as high as its fill: from which row, how many, how bright
 
@@ -18,10 +18,10 @@ export default {
   range: 'far',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, x0 = me.x, q = { pct: 99, glint: 0 };
-    let beam = null;
+    let beam = null, endDrawing;
     try {
       setShape(me, 'side', 'side', dir);
-      filled(g, () => q);
+      endDrawing = filled(g, () => q);
       p.legs = 'spread'; p.eyes = 'closed';
       await animate(mite.foe ? 620 : 900, g, t => { q.pct = 99 * easeOut(t); q.glint = Math.floor(clockNow() / 50) % (COLS + 4); });
       q.pct = 99; q.glint = 0;
@@ -74,8 +74,9 @@ export default {
       if (!mite.foe) { p.eyes = 'left'; await wait(320, g); p.eyes = 'center'; }
       await animate(mite.foe ? 320 : 900, g, t => { q.pct = 99 * (1 - (1 - t) ** 2.4); });
     } finally {
+      endDrawing?.();
       if (beam) props.delete(beam);
-      if (isCurrent(g)) { me.x = x0; me.moving = false; asDrawn(me); Object.assign(p, { variant: null, legs: 'stand', eyes: 'center' }); }
+      if (isCurrent(g)) { me.x = x0; me.moving = false; Object.assign(p, { variant: null, legs: 'stand', eyes: 'center' }); }
     }
     setShape(me, 'normal', 'front');
     await wait(150, g);

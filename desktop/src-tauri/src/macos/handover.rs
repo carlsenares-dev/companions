@@ -4,7 +4,7 @@
 //!
 //! 1. The old copy writes the note, starts the helper and quits.
 //! 2. The helper waits until it is gone and opens the copy in Applications.
-//! 3. That copy takes the note away once it has really started: its companions are up and it has gone on
+//! 3. That copy takes the note away once each page with companions has drawn and the app has gone on
 //!    running for a moment. Then it puts the old copy into the Bin, and the helper ejects the disk
 //!    image, if it came from one.
 //! 4. When the note is still there after a minute, the new copy didn't start: the helper opens the old
@@ -21,7 +21,6 @@ use serde::{Deserialize, Serialize};
 use crate::settings::{read_bounded, write_atomic};
 
 pub const FILE: &str = "moving.json";
-const TEMPORARY: &str = "moving.json.tmp";
 const MAX_FILE: u64 = 64 * 1024;
 
 /// A move that is under way.
@@ -60,7 +59,7 @@ impl Handover {
 
     pub fn write(&self, dir: &Path) -> Result<(), String> {
         let text = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        write_atomic(dir, TEMPORARY, FILE, &text).map_err(|e| e.to_string())
+        write_atomic(dir, FILE, &text).map_err(|e| e.to_string())
     }
 
     /// Takes the note away; whether it is gone.
@@ -69,6 +68,15 @@ impl Handover {
             Err(e) => e.kind() == std::io::ErrorKind::NotFound,
             Ok(()) => true,
         }
+    }
+
+    /// Only the copy that confirms this very note may dispose of the original.
+    pub fn confirm(&self, dir: &Path, ready: bool) -> std::io::Result<bool> {
+        if !ready || Self::read(dir).as_ref() != Some(self) {
+            return Ok(false);
+        }
+        std::fs::remove_file(dir.join(FILE))?;
+        Ok(true)
     }
 
     /// `me`: where the copy that asks is.
@@ -196,6 +204,18 @@ mod tests {
         assert_eq!(Handover::read(&f.0), None);
         std::fs::write(f.0.join(FILE), "{\"from\":").unwrap();
         assert_eq!(Handover::read(&f.0), None, "a damaged one says nothing");
+    }
+
+    #[test]
+    fn a_responsive_app_without_its_first_frame_keeps_the_move_note() {
+        let f = Folder::new("first-frame");
+        let note = handover();
+        note.write(&f.0).unwrap();
+        assert!(!note.confirm(&f.0, false).unwrap());
+        assert_eq!(Handover::read(&f.0).as_ref(), Some(&note));
+        assert!(note.confirm(&f.0, true).unwrap());
+        assert!(Handover::read(&f.0).is_none());
+        assert!(!note.confirm(&f.0, true).unwrap());
     }
 
     #[test]

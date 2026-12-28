@@ -16,6 +16,7 @@ const naps = new WeakMap();      // the heap he's asleep on
 export default {
   label: 'Gold nap',
   sleep: {
+    cutShort(me) { delete me.nextClink; },
     zeds: me => { const q = headTop(me); return { x: q.x + 5 * me.s, y: q.y }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose, base = me.anchor && baseOf(me.anchor);
