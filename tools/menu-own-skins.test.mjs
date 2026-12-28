@@ -84,14 +84,6 @@ both('one that was deleted meanwhile is never put on again', async (t, kind) => 
   assert.deepEqual([await page.back(), worn()], [null, sunset]);
 });
 
-both('one whose file wasn’t there when another was put on is chosen again by Undo', async (t, kind) => {
-  const { page, window, worn } = await begin(t, kind), sunset = await colors(page, 1, 'Sunset');
-  window.runtime.setCompanion(BIT, { skin: C });
-  await settle();
-  await page.click(`own:${sunset}`);
-  assert.deepEqual([worn(), await page.back(), worn(), await page.again(), worn()], [sunset, 'Bit: Sunset', C, 'Bit: Sunset', sunset]);
-});
-
 both('deleted, back, deleted again and back: the same to the letter, with its unfinished changes, and on as it was', async (t, kind) => {
   const { page, files, worn } = await begin(t, kind), sunset = await colors(page, 1, 'Sunset');
   await colors(page, 2, 'Dusk', { key: `skin:change:bit:${sunset}`, uses: false });

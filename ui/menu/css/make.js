@@ -2,8 +2,7 @@
 export default `
 & .making section + section { margin-top: var(--space-5); }
 & .making h2 { margin-bottom: var(--space-2); }
-/* (84px for the picture, just over a sixth so there are at most five) */
-& .five { grid-template-columns: repeat(auto-fill, minmax(max(84px, 17%), 1fr)); gap: var(--space-3); }
+& .five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); }
 & .three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
 & .making > .three:first-child { margin-top: 0; }
 & .whole { align-items: stretch; min-height: 122px; text-align: center; }
@@ -46,15 +45,7 @@ export default `
 & .small-print { margin-top: var(--space-4); color: var(--ink-3); }
 & .naming { width: 100%; margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); border: 0; text-align: center; }
 & .gone { align-items: stretch; gap: var(--space-1); text-align: center; }
-& .gone > .btn { align-self: center; justify-content: center; max-width: 100%; padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
-& .gone > .btn.undo { min-width: min(72px, 100%); }
-& .tile.gone { container: deleted / inline-size; }
-/* (give the word the whole tile before breaking it) */
-@container deleted (width < 132px) {
-  & .gone > .btn.undo > .ic { display: none; }
-  & .gone > .btn.undo { width: max-content; padding-inline: 0; }
-  & .gone > .btn:not(.undo) { width: 100%; padding-inline: 0; }
-}
+& .gone > .btn { align-self: center; }
 & .gone .sign .pic { opacity: var(--off-pale); }
 
 /* ---------- which app: ../../app-list.js and ../../app-icons.js fill this page themselves ---------- */

@@ -15,11 +15,12 @@ test.after(() => browser.close());
 
 async function start(t, { store = {}, pixels = [2, 1], alive = false } = {}) {
   const server = await servePages();
-  const app = await startApp({ browser, server, pixels, frozen: !alive, kept: { files: new Map(), store: { language: 'en', ...store }, cast: ['bit', 'clippy'] } });
+  const app = await startApp({ browser, server, pixels, kept: { files: new Map(), store: { language: 'en', 'desktop.alive': String(alive), ...store }, cast: ['bit', 'clippy'] } });
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
   const settings = await app.openSettings();
+  await settings.evaluate('__companions.panel.openApp() && 0');
   return { app, overlays, settings };
 }
 const canvasOf = win => win.evaluate(`(c => [c.width, c.clientWidth])(document.getElementById('stage'))`);
@@ -50,11 +51,7 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
     Object.defineProperty(canvas, 'width', { get() { return size.get.call(this); }, set(n) { size.set.call(this, n); bare = true; setTimeout(() => { if (bare) empty++; }); } });
     runtime.on('drawn', () => { bare = false; const { flakes, heaps } = runtime.inspect.weatherCounts(); seen.push({ wide: canvas.width, x: me.x, y: me.y - me.jump, s: me.s, gen: me.gen, moving: me.moving, flakes, heaps, at: performance.now() }); });
   })()`);
-  // (A long way through the air: longer than any of its own.)
-  await fine.evaluate(`Promise.all(['travel', 'world'].map(name => import('/engine/' + name + '.js'))).then(([{ travelTo }, { discoverLedges }]) => {
-    const { runtime } = __companions, ledge = discoverLedges().find(l => l.id === 'win:1:top');
-    runtime.commands.run(runtime.inspect.all.bit, g => travelTo({ ledge, dx: 300, rest: 'stand' }, g, 'jetpack'));
-  }) && 0`);
+  app.showMe('bit', 'jetpack');
   await fine.until(`seen.length > 5 && seen.at(-1).moving && seen.at(-1).y < seen[0].y - 40`, 'it is on its way');
   for (const [wide, on] of [[2 * W, 'true'], [W, 'false'], [2 * W, 'true']]) {
     const before = await fine.evaluate('performance.now()');
@@ -73,9 +70,7 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
   // (As fast as it flies between any two frames: a jump on a canvas of another size would stand out.)
   const pace = i => Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y) / Math.max(8, all[i].at - all[i - 1].at), paces = all.slice(1).map((_, i) => pace(i + 1));
   for (let i = 1; i < all.length; i++) if (all[i].wide !== all[i - 1].wide) assert.ok(pace(i) <= Math.max(0.3, 2 * Math.max(...paces.filter((_, k) => all[k + 1].wide === all[k].wide))), `a jump: ${JSON.stringify(all.slice(i - 1, i + 1))}`);
-  // (How many flakes there are goes up and down a little by itself, whatever the canvas does.)
-  const least = { flakes: Math.min(...all.map(e => e.flakes)), heaps: Math.min(...all.map(e => e.heaps)) };
-  assert.ok(least.flakes > 10 && least.heaps > 0, `it snows on: at the least ${JSON.stringify(least)}`);
+  assert.ok(Math.min(...all.map(e => e.flakes)) > 20 && Math.min(...all.map(e => e.heaps)) > 0, 'it snows on');
   assert.deepEqual(app.errors, []);
 });
 
@@ -83,42 +78,24 @@ test('it looks the same with half the pixels, square for square, and takes click
   const { app, overlays: [fine], settings } = await start(t);
   await fine.until(`(me => me.idle && !me.moving && me.anchor)(__companions.runtime.inspect.all.bit)`, 'it stands');
   // The pixels around it, each point as [its color with one pixel, or with four of one color].
-  const picture = (blink = false) => fine.evaluate(`new Promise(done => {
-    const { runtime, pacer } = __companions, me = runtime.inspect.all.bit;
-    // The first candidate at half resolution lands in a blink. Its next frame is past the blink.
-    if (${blink}) {
-      const once = runtime.on('draw', () => { once(); me.pose.blink = true; me.nextBlink = -1000; });
-    }
-    let skipped = 0;
-    const off = runtime.on('drawn', () => {
-      if (me.pose.blink) { skipped++; pacer.boost(100); return; }
-      off();
-      const canvas = document.getElementById('stage'), k = canvas.width / ${W}, { l, t, r, b } = me.bbox;
-      const x = Math.floor(l) - 4, y = Math.floor(t) - 4, w = Math.ceil(r - l) + 8, h = Math.ceil(b - t) + 8;
-      const { data } = canvas.getContext('2d').getImageData(x * k, y * k, w * k, h * k), at = (c, r) => data.slice(4 * (r * w * k + c), 4 * (r * w * k + c) + 4).join();
-      const points = []; let uneven = 0;
-      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
-        const first = at(c * k, r * k); points.push(first);
-        for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) if (at(c * k + i, r * k + j) !== first) uneven++;
-      }
-      done({ k, uneven, skipped, points: points.join(' '), drawn: points.filter(p => !p.endsWith(',0')).length });
-    });
-    pacer.boost(100);
-  })`);
-  const regions = () => app.asked.filter(a => a.from === 'overlay-0' && a.command === 'set_hit_regions');
-  const half = await picture(true), before = regions();
-  assert.ok(half.skipped > 0, 'the first picture waited for open eyes');
-  assert.ok(before.at(-1).args.regions.length, 'it takes clicks');
+  const picture = () => fine.evaluate(`new Promise(done => { const off = __companions.runtime.on('drawn', () => { off();
+    const canvas = document.getElementById('stage'), k = canvas.width / ${W}, { l, t, r, b } = __companions.runtime.inspect.all.bit.bbox, x = Math.floor(l) - 4, y = Math.floor(t) - 4, w = Math.ceil(r - l) + 8, h = Math.ceil(b - t) + 8;
+    const { data } = canvas.getContext('2d').getImageData(x * k, y * k, w * k, h * k), at = (c, r) => data.slice(4 * (r * w * k + c), 4 * (r * w * k + c) + 4).join();
+    const points = []; let uneven = 0;
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const first = at(c * k, r * k); points.push(first); for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) if (at(c * k + i, r * k + j) !== first) uneven++; }
+    done({ k, uneven, points: points.join(' '), drawn: points.filter(p => !p.endsWith(',0')).length });
+  }); __companions.pacer.boost(100); })`);
+  const regions = () => app.asked.filter(a => a.from === 'overlay-0' && a.command === 'set_hit_regions').at(-1).args.regions;
+  const half = await picture(), before = regions();
   await click(settings); await has(fine, 2 * W);
-  const whole = await picture();
+  let whole = await picture();
+  // (It may have blinked in one of the two.)
+  for (let again = 0; again < 20 && whole.points !== half.points; again++) { await sleep(100); whole = await picture(); }
   assert.deepEqual([half.k, half.uneven, whole.k, whole.uneven], [1, 0, 2, 0]);
   assert.ok(half.drawn > 200, `${half.drawn} points of it`);
   assert.equal(whole.points, half.points);
-  const after = regions().length;
-  for (const end = Date.now() + 1200; regions().length === after; await sleep(20)) {
-    if (Date.now() >= end) assert.fail('the overlay did not renew its click regions');
-  }
-  for (const { args } of regions().slice(before.length)) assert.deepEqual(args.regions, before.at(-1).args.regions, 'the same boxes for clicks');
+  await sleep(1200);
+  assert.deepEqual(regions(), before, 'the same boxes for clicks');
 });
 
 test('a size between two whole ones keeps all of the screen’s pixels, and the canvas follows the size', { timeout: 120000 }, async t => {
@@ -144,11 +121,11 @@ test('it is kept: on from the first picture where it was switched on, and off fo
 
 test('the switch is there while a screen has two pixels to a point, also one that is plugged in later', { timeout: 120000 }, async t => {
   const { app, settings } = await start(t, { pixels: [1, 1] });
-  const row = `document.querySelector('[data-focus="extraSharp"]')?.closest('[data-section]').textContent ?? null`;
+  const row = `document.querySelector('[data-focus="extraSharp"]')?.closest('.card').textContent ?? null`;
   assert.equal(await settings.evaluate(row), null);
   settings.send({ type: 'fineScreen', on: true });
   await settings.until(`(${row}) !== null`, 'the switch');
-  assert.equal(await settings.evaluate(row), STRINGS.extraSharp + STRINGS.extraSharpCosts);
+  assert.equal(await settings.evaluate(row), STRINGS.sharpTitle + STRINGS.extraSharp + STRINGS.extraSharpCosts);
   await click(settings);
   await settings.until(`document.querySelector('[data-focus="extraSharp"]').getAttribute('aria-checked') === 'true'`, 'it is on');
   settings.send({ type: 'stored', key: KEYS.extraSharp, value: 'false' });

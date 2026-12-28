@@ -3,7 +3,6 @@
 // with its slow breath, and its z's come out of the chimney. Waking, the fire is stirred: the window
 // flares up, and it gets up on its feet.
 
-import { napSwap, endDrawing } from './temporary.js';
 import { clockNow } from '../clock.js';
 import { wait, hash, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
@@ -18,7 +17,6 @@ const between = (g, a, b, share) => lit(g, () => (hash(Math.floor(clockNow() / 8
 export default {
   label: 'Goes to bed',
   sleep: {
-    cutShort: endDrawing,
     zeds: me => { const q = chimneyOf(me); return { x: q.x + 2 * me.s, y: q.y - 4 * me.s }; },
     async fallAsleep(g) {
       const me = g.me, p = me.pose;
@@ -28,26 +26,26 @@ export default {
       await patterFeet(g, 560, 110);
       await settle(g, 620);
       await wiggle(g, 700, 0.05);
-      napSwap(me, between(g, LIGHT.low, null, 0.6));
+      p.swap = between(g, LIGHT.low, null, 0.6);
       await wait(700, g);
-      napSwap(me, between(g, LIGHT.ember, LIGHT.low, 0.6));
+      p.swap = between(g, LIGHT.ember, LIGHT.low, 0.6);
       await wait(700, g);
-      napSwap(me, lit(g, () => (Math.sin(clockNow() / 1100) > 0.2 ? LIGHT.ember : LIGHT.out)));
+      p.swap = lit(g, () => (Math.sin(clockNow() / 1100) > 0.2 ? LIGHT.ember : LIGHT.out));
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose;
       try {
-        napSwap(me, between(g, LIGHT.low, LIGHT.ember, 0.5));
+        p.swap = between(g, LIGHT.low, LIGHT.ember, 0.5);
         await wait(420, g);
-        napSwap(me, LIGHT.flare);
+        p.swap = LIGHT.flare;
         p.eyes = 'wide';
         puff(me, { n: 8, power: 1.6 });
         const q = chimneyOf(me);
         fx.star(q.x, q.y, 380);
         await wait(380, g);
-        endDrawing(me);
+        p.swap = null;
         await getUp(g);
-      } finally { endDrawing(me); }
+      } finally { p.swap = null; }
       await wait(160, g);
     },
   },

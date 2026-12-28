@@ -27,7 +27,7 @@ pub(super) fn carry(shared: &Shared, st: &mut State, p: super::Pointer) {
     let (Some(id), from) = (g.companion.clone(), g.holder.clone()) else { return };
     let Some(t) = st.overlays.iter().position(|o| o.monitor.bounds.contains_point(p.x, p.y)) else { return };
     // A paused (full screen) or loading overlay doesn't take it: it waits at the edge.
-    if st.overlays[t].label == from || st.overlays[t].paused || !st.overlays[t].ready() {
+    if st.overlays[t].label == from || st.overlays[t].paused || st.overlays[t].events.is_none() {
         return;
     }
     let target = &mut st.overlays[t];
@@ -62,7 +62,7 @@ pub(super) fn wander(shared: &Shared, st: &mut State) {
         return;
     }
     let State { cast, overlays, monitors, rng, hand, .. } = &mut *st;
-    let ready = |id: &str| overlays.iter().any(|o| o.monitor.id == id && o.ready() && !o.paused);
+    let ready = |id: &str| overlays.iter().any(|o| o.monitor.id == id && o.events.is_some() && !o.paused);
     let Some((id, side, to)) = cast.wanderer(monitors, now, rng, ready) else { return };
     if hand.has(&id) {
         return; // in someone's hand
@@ -103,7 +103,7 @@ pub(super) fn wandered(shared: &Shared, st: &mut State, i: usize, id: &str, Wand
     }
     // Over the edge: onto the monitor across it, or back where it came from when that is gone or
     // can't take it now.
-    let ready = |mid: &str| overlays.iter().any(|o| o.monitor.id == mid && o.ready() && !o.paused);
+    let ready = |mid: &str| overlays.iter().any(|o| o.monitor.id == mid && o.events.is_some() && !o.paused);
     let across = across(monitors, &from.monitor.id, side).filter(|t| ready(t));
     let (to, enters) = match across {
         Some(t) => (t, side.opposite()),

@@ -9,7 +9,7 @@ import { basketball, partyOn } from '../engine/together.js';
 import { handPoint, heightOf, spotScale, scaleOf } from '../engine/companion.js';
 import { armsSeen } from '../engine/arms.js';
 import { spawnBabies } from '../engine/acts.js';
-import { movesOf } from '../ui/menu/pages/moves-list.js';
+import { menuOf, switchable } from '../ui/actions.js';
 import { can, possible } from '../engine/catalog.js';
 import { wait } from '../engine/core.js';
 
@@ -310,16 +310,14 @@ test('an old "off" for throwing, catching or a nap changes nothing, and stays as
   }
 });
 
-test('file basketball plays by role and appears only on the bin’s page, without a switch', async t => {
-  const { runtime, showMe, me } = await games(t, ['terminal', 'explorer', 'kasa-obake', 'bit', 'yoyo', 'recycle-bin'], { alive: false });
+test('it is one row in the menu, without a switch, and one Show me: throwing, or catching without arms', async t => {
+  const { showMe, me } = await games(t, ['terminal', 'explorer', 'kasa-obake', 'bit', 'yoyo'], { alive: false });
   for (const [id, key] of [['terminal', 'basketball.throw'], ['explorer', 'basketball.throw'], ['kasa-obake', 'basketball.catch'], ['bit', null], ['yoyo', null]]) {   // (the last one's arm is its string)
-    const ours = showMe.list(id).filter(k => k.key.startsWith('basketball'));
+    const keys = showMe.list(id), ours = keys.filter(k => k.key.startsWith('basketball')), { rows } = menuOf(me(id), keys).find(group => group.key === 'games');
     assert.deepEqual(ours, key ? [{ key, action: null, partner: true }] : [], id);
-    assert.ok(!movesOf(runtime, me(id)).some(group => group.rows.some(row => row.key.startsWith('basketball'))));
+    assert.deepEqual(rows.filter(r => r.keys.some(k => k.key.startsWith('basketball'))).map(({ always, label, keys }) => [always, label, keys.map(k => k.key)]), key ? [[true, 'Plays file basketball', [key]]] : [], id);
+    assert.ok(!switchable({ rows }).some(r => r.id.startsWith('basketball')), id);
   }
-  const ball = movesOf(runtime, me('recycle-bin')).flatMap(group => group.rows).filter(row => row.id === 'basketball');
-  assert.equal(ball.length, 1);
-  for (const row of ball) assert.deepEqual([!!row.isSwitch, row.label], [false, 'Plays file basketball']);
 });
 
 for (const [id, key, friend, roles] of [['terminal', 'basketball.throw', 'recycle-bin', ['terminal', 'recycle-bin']], ['kasa-obake', 'basketball.catch', 'terminal', ['terminal', 'kasa-obake']]]) {

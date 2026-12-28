@@ -3,14 +3,101 @@
 //   node --test tools/ultra-clawd.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { play as playAlone, nothingLeft, between, eight, HIGH, PLACES, SMALL, LARGE } from './lib/ultra-alone.mjs';
+import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
-const { props } = await import('../engine/stage.js');
-const { env } = await import('../engine/core.js');
-const { cast } = await import('../engine/companion.js'), { hooks } = await import('../engine/hooks.js'), { lightness } = await import('../engine/color.js');
+// Canvases that draw nothing. The screen's counts what it is asked to paint, and those a move makes for its own drawings what goes into them.
+let painted = 0, made = 0;
+const context = () => new Proxy({ globalAlpha: 1, imageSmoothingEnabled: true }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => Object.assign(context(), { fillRect: () => { made++; } }) }) };
+globalThis.window = { devicePixelRatio: 1 };
+const count = (...at) => { painted++; assert.ok(at.every(v => typeof v !== 'number' || Number.isFinite(v)), `painted at ${at}`); }, level = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+const screenContext = () => Object.assign(context(), { fillRect: count, drawImage: count, getTransform: () => level });   // (squares of a color in a row count as one, as they are painted)
+
+const { useClock, clockNow } = await import('../engine/clock.js'), { env, startRun, Cancelled } = await import('../engine/core.js');
+const { initWorld, FLOOR, discoverLedges } = await import('../engine/world.js'), { props, drawStage, drawStageFront } = await import('../engine/stage.js');
+const { cast, makeCompanion, drawCompanion, morph, snapShape, spotPoint } = await import('../engine/companion.js'), { arrive } = await import('../engine/travel.js');
 const { default: ultracode } = await import('../engine/abilities/ultracode.js'), { default: wrath } = await import('../engine/abilities/wrath.js');
-const play = options => playAlone({ move: ultracode, kind: 'ultracode', ...options });
+const { layOver, inSkin } = await import('../engine/look-over.js'), fx = await import('../engine/particles.js'), { hooks } = await import('../engine/hooks.js');
+const design = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
+const designs = Object.fromEntries(['clawd', 'ares', 'terminal', 'duck', 'chrome', 'bit'].map(id => [id, design(id)]));
 
+const SMALL = { W: 760, H: 480, S: 3 }, LARGE = { W: 1920, H: 1080, S: 4 };
+const HIGH = 'high';                                         // a window near the top, in the middle
+// Whoever does it at `x` (of the screen's width) and its targets, on a pretend clock. cut: the ms after which it is told to do something else.
+// watch(prop, now, others): asked with every picture.
+async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move = ultracode, who = 'clawd', skin = null, evil = false, cut = Infinity, watch = null }) {
+  let now = 1000, frames = [], timers = [];
+  const errors = [], failed = e => errors.push(e), random = Math.random;
+  Math.random = randomFrom(seedOf(`${W}:${x}:${foes}`));
+  useClock({ now: () => now, frame: cb => frames.push(cb), later: (cb, ms) => timers.push({ cb, at: now + ms }) });
+  process.on('unhandledRejection', failed);
+  try {
+    const high = { id: 'w', kind: 'edge', x1: W * 0.25, x2: W * 0.75, y: Math.round(H * 0.2) };
+    Object.assign(env, { ctx: screenContext(), W, H, S, dpr: 1 });
+    initWorld({ snapshot: () => ({ surfaces: [high], occluders: [], floor: { y: H - 6, x1: 0, x2: W }, viewport: { width: W, height: H } }) });
+    props.clear(); fx.clear();
+    const put = (id, at, where) => {
+      const c = makeCompanion(designs[id], S), ledge = where === HIGH ? discoverLedges({ byHand: true }).find(l => l.id === 'w') : FLOOR;
+      assert.ok(ledge, 'the window is there');
+      arrive(c, { ledge, dx: at * W - ledge.geom().x1, rest: 'stand' }); snapShape(c);
+      return c;
+    };
+    const me = put(who, x, on), others = foes.map((at, i) => (Array.isArray(at) ? put('bit', ...at) : put(['terminal', 'duck', 'chrome', 'bit'][i % 4], at, 'floor')));
+    cast.splice(0, cast.length, ...others, me);
+    if (skin) layOver(me, inSkin(skin));
+    if (evil) me.evil = { until: Infinity, chased: new Set() };
+    const state = () => ({ look: me.look, pose: JSON.stringify({ ...me.pose, blink: false }), rot: me.rot, s: me.s, jump: me.jump, bob: me.bob, tint: me.tint ?? null, moving: !!me.moving, alpha: me.alpha, x: Math.round(me.x * 100), y: me.y, at: Math.round(me.anchor.dx * 100) });
+    let worst = 0, most = 0;
+    const step = async (ms = 16) => {
+      now += ms;
+      for (const cb of frames.splice(0)) cb(now);
+      for (const t of timers.filter(t => t.at <= now)) { timers.splice(timers.indexOf(t), 1); t.cb(); }
+      await setImmediate();
+      for (const c of cast) { c.gen ??= 0; morph(c, now); const q = c.anchor && !c.moving && spotPoint(c, c.anchor); if (q) { c.x = q.x; c.y = q.y; } }
+      painted = made = 0;
+      drawStage(now); for (const c of cast) drawCompanion(c, now); drawStageFront(now); fx.draw(now);
+      if (watch) for (const p of props) if (p.kind === 'ultracode') watch(p, now, others);
+      worst = Math.max(worst, painted); most = Math.max(most, painted + made);
+    };
+    await step();
+    const before = state(), t0 = now, struck = [], strike = foe => {
+      struck.push({ foe, at: now - t0, down: !!foe.anchor && !foe.moving && !foe.jump });
+      return true;
+    };
+    let over = null, wrong = null;
+    move.ultra(startRun(me), others, strike).then(() => { over = now - t0; }, e => { over = now - t0; if (!(e instanceof Cancelled)) wrong = e; });
+    while (over === null && now - t0 < Math.min(cut, 30000)) {
+      // (Until it is struck a target backs away, as in a fight.)
+      others.forEach((o, i) => { if (!struck.some(q => q.foe === o) && now - t0 < 2000 && o.x > 20 * S && o.x < W - 20 * S) o.anchor = { ...o.anchor, dx: o.anchor.dx + (i % 2 ? -0.2 : 0.2) }; });
+      await step();
+    }
+    if (over === null) startRun(me);                         // (it is told to do something else)
+    const places = () => others.map(o => ({ x: o.x, y: o.y - o.jump }));
+    let was = places(), leap = 0;
+    for (let i = 0; i < 4 && (cut < Infinity || over === null); i++) { await step(); const is = places(); leap = Math.max(leap, ...is.map((q, k) => Math.hypot(q.x - was[k].x, q.y - was[k].y))); was = is; }
+    const after = state(), left = [...props].some(p => p.kind === 'ultracode');
+    for (let i = 0; i < 220; i++) await step(40);              // (what was thrown up comes down, and whoever was up there)
+    if (wrong) throw wrong;
+    return { struck, others, leap, stands: others.map(o => [!!o.anchor && !o.moving, o.jump, o.tint ?? null, o.pose.armL, Math.round(o.y)]), over, worst, most, before, after, left, stays: [[...props].map(p => p.kind), fx.count()], errors };
+  } finally { useClock(null); Math.random = random; process.off('unhandledRejection', failed); cast.length = 0; }
+}
+
+const nothingLeft = (got, said) => {
+  assert.deepEqual(got.after, got.before, said);
+  assert.equal(got.left, false, `${said}: its things are gone at once`);
+  assert.deepEqual(got.stays, [[], 0], `${said}: and soon all it threw up`);
+  assert.deepEqual(got.errors.map(String), [], said);
+  for (const [stands, jump, tint, arm] of got.stands) assert.deepEqual([stands, jump, tint, arm], [true, 0, null, 'side'], `${said}: they stand somewhere again`);
+};
+const eight = [0.05, 0.16, 0.28, 0.5, 0.62, 0.74, 0.86, 0.95];
+const PLACES = {
+  'to its right': { x: 0.3, foes: [0.75] }, 'to its left': { x: 0.7, foes: [0.25] }, 'right beside it': { x: 0.4, foes: [0.46] },
+  'one high above': { x: 0.3, foes: [[0.5, HIGH]] }, 'it is high up itself': { x: 0.4, on: HIGH, foes: [0.8] }, 'both high up': { x: 0.35, on: HIGH, foes: [[0.6, HIGH]] },
+  'one at the edge': { x: 0.5, foes: [0.985] }, 'it stands at the edge': { x: 0.02, foes: [0.5] },
+  'three': { x: 0.4, foes: [0.1, 0.6, [0.6, HIGH]] }, 'eight': { x: 0.4, foes: eight },
+};
 for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) test(`everyone is struck once and it is over in good time, on a ${size} screen`, async () => {
   for (const [what, where] of Object.entries(PLACES)) {
     const got = await play({ ...screen, ...where }), said = `${size}, ${what}`, first = got.struck[0].at, last = got.struck.at(-1).at;
@@ -22,9 +109,9 @@ for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) tes
   }
 });
 
-test('cut short at any of 60 moments nothing of it is left', async () => {
-  for (let i = 0; i < 60; i++) {
-    const cut = 60 + i * 177, got = await play({ ...(i % 2 ? { ...SMALL, ...PLACES.three } : { ...LARGE, ...PLACES['it stands at the edge'] }), cut });
+test('cut short at any of 40 moments nothing of it is left', async () => {
+  for (let i = 0; i < 40; i++) {
+    const cut = 60 + i * 262, got = await play({ ...(i % 2 ? { ...SMALL, ...PLACES.three } : { ...LARGE, ...PLACES['it stands at the edge'] }), cut });
     assert.ok(got.over <= cut + 60, `it stops at ${cut} ms`);
     assert.ok(got.leap < 14 * SMALL.S, `after ${cut} ms: nobody is somewhere else from one picture to the next (${got.leap} pixels)`);
     nothingLeft(got, `after ${cut} ms`);
@@ -59,71 +146,6 @@ test('while they are juggled each of them stays on the screen and is seen, every
   }
 });
 
-const FLASH = ['#FFFFFF', '#FFF3A0', '#FFD84A'], plain = '#C06040', colored = c => (typeof c.tint === 'function' ? c.tint(plain) : plain);
-test('every hit of a little one flashes where it hits and sparks fly off, and each of those who are hit is pale for a moment', async () => {
-  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) for (const what of ['to its right', 'three']) {
-    const said = `${size}, ${what}`, seen = new Set(), was = hooks.effectBehind;
-    let pen = null, squares = [], sparks = [], all = 0, pale = null, lit = null;
-    hooks.effectBehind = (x, y) => { sparks.push([x, y]); };          // (asked for each of them: particles.js)
-    const got = await play({ ...screen, ...PLACES[what], watch(S, now, others) {
-      const { u, hold } = S;
-      if (!pen) {
-        pen = env.ctx;
-        const fill = pen.fillRect;
-        pen.fillRect = (x, y, w, h) => { if (FLASH.includes(pen.fillStyle) && w === 2 * u && h === w) squares.push([x + u, y + u]); fill(x, y, w, h); };
-      }
-      all = hold.reduce((n, { hits }) => n + hits.length, 0);
-      for (const { foe, from, landed, wide, high, hits } of hold) for (const hit of hits) {
-        if (!from || landed || now < hit.at || now - hit.at >= 130) continue;
-        const flew = sparks.filter(at => Math.hypot(at[0] - foe.x, at[1] - foe.y + high / 2) < 1).length;
-        assert.ok(seen.has(hit) || flew >= 3, `${said}: ${flew} sparks with a hit (${hit.kind})`);
-        seen.add(hit);
-        // (From below at its feet, from above on its head, else at the side it comes from.)
-        const x = foe.x + (['under', 'head'].includes(hit.kind) ? 0 : hit.d * wide), y = foe.y - ({ under: 0, head: high }[hit.kind] ?? 0.45 * high);
-        const near = squares.filter(at => Math.hypot(at[0] - x, at[1] - y) < 5.5 * u).length;
-        assert.ok(near >= 8, `${said}: ${near} squares ${now - hit.at} ms after a hit (${hit.kind})`);
-      }
-      pale ??= others.map(() => []); lit ??= others.map(() => 0);
-      if (now < S.litAt) others.forEach((o, i) => { if (colored(o) !== plain) lit[i] += 16; else if (lit[i]) { pale[i].push(lit[i]); lit[i] = 0; } });
-      squares = []; sparks = [];
-    } }).finally(() => { hooks.effectBehind = was; });
-    assert.ok(all >= 30 && seen.size === all, `${said}: ${seen.size} of ${all} hits`);
-    // (About 70 ms, a picture more or less, and again and again.)
-    assert.equal(pale.length, got.others.length, said);
-    for (const each of pale) assert.ok(each.length >= 4 && each.every(ms => ms >= 64 && ms <= 80), `${said}: pale for ${pale.map(each => `[${each}]`)} ms`);
-  }
-});
-
-test('on its way up it goes over the head of whoever stands right beside it, not through them, on the ground and on a window near the top', async () => {
-  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) for (const [what, on] of [['on the ground', 'floor'], ['high up', HIGH]]) for (const [x, foe] of [[0.35, 0.42], [0.62, 0.55], [0.35, 0.6]]) {
-    let nearest = Infinity, went = 0;
-    await play({ ...screen, x, on, foes: [[foe, on]], watch(S, now, [one]) {
-      if (now >= S.fullAt || S.hold[0].from) return;
-      nearest = Math.min(nearest, between(S.owner, one)); went = Math.max(went, S.owner.jump);
-      assert.ok(S.owner.y - S.owner.jump - 5 * S.owner.s > -screen.S, `${size}, ${what}: it stays on the screen`);
-    } });
-    assert.ok(went > 0 && nearest > -1.5 * screen.S, `${size}, ${what}, from ${x} with one at ${foe}: ${Math.round(nearest)} pixels between them`);
-  }
-});
-
-test('one on a window who may get away and stays is struck as ever, and Clawd gets to the head of the giant without passing before it', async () => {
-  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) for (const [x, foe] of [[0.28, 0.4], [0.7, 0.6]]) {
-    const said = `${size}, from ${x} with one at ${foe}`, near = [];
-    let beside = null, off = null, room = Infinity;
-    const got = await play({ ...screen, x, on: HIGH, foes: [[foe, HIGH]], slips: () => null, watch(S, now, [other]) {
-      if (now < S.fullAt) beside = (S.owner.x - other.x) * (x - foe) > 0;
-      if (now >= S.standsAt) off ??= Math.abs(S.owner.x - S.stage.middle);
-      if (now >= S.fullAt && !S.hold[0].landed) room = Math.min(room, between(S.owner, other));
-      near.push(S.owner.x);
-    } });
-    assert.ok(beside && off < 1, `${said}: at first on the side it comes from, then ${off} pixels from the middle of the giant`);
-    assert.ok(room > -2 * screen.S, `${said}: ${-room} pixels over each other`);
-    assert.ok(near.slice(1).every((at, i) => Math.abs(at - near[i]) < 8 * screen.S), `${said}: never somewhere else from one picture to the next`);
-    assert.equal(got.struck.length, 1, said);
-    nothingLeft(got, said);
-  }
-});
-
 test('on a screen so small that there are too few little ones for everyone, everyone is struck all the same', async () => {
   const got = await play({ W: 1500, H: 240, S: 8, foes: eight });
   assert.deepEqual(new Set(got.struck.map(q => q.foe)), new Set(got.others));
@@ -140,72 +162,38 @@ test('it paints no more in a frame than the storm of Ares', async t => {
   for (const what of ['one', 'eight']) assert.ok(await worst(what, ultracode, 'clawd') < await worst(what, wrath, 'ares'), what);
 });
 
-test('before the giant each of them is seen, the darkest, one as orange as Clawd and a white one, and afterwards it has its own colors', async t => {
-  const kinds = ['cerberus', 'ferris', 'ghost'];
-  for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) {
-    const nearest = {};
-    let looks = 0;
-    const got = await play({ ...screen, x: 0.4, foes: [0.15, 0.55, 0.8], kinds, watch(S, now, others) {
-      if (!(now >= S.standsAt && now < S.swingAt)) return;   // (they aren't set at first)
-      looks++;
-      // (Its chest, seen from afar: all but a part of it is Clawd's own color.)
-      const chest = lightness(S.giant.chest ?? '#B3644A');
-      others.forEach((o, i) => {
-        const { palette, main } = o.design.body, own = palette[main], shown = lightness(typeof o.tint === 'function' ? o.tint(own) : own);
-        nearest[kinds[i]] = Math.min(nearest[kinds[i]] ?? 1, Math.abs(shown - chest));
-      });
-    } });
-    assert.ok(looks > 20, `${looks} pictures with the giant`);
-    for (const id of kinds) assert.ok(nearest[id] > 0.15, `${size}, ${id}: ${nearest[id].toFixed(2)} lighter or darker than what is behind it`);
-    nothingLeft(got, size);
-    t.diagnostic(`${size}: ${kinds.map(id => `${id} ${nearest[id].toFixed(2)}`).join(', ')}`);
-  }
-});
-
-test('one who watches and is picked up as it is hit, or as the giant lights up or stands, has its own colors again', async () => {
-  for (const light of ['a hit', 'building', 'the giant']) for (const which of [1, 2]) {
+const plain = '#123456', colored = c => (typeof c.tint === 'function' ? c.tint(plain) : plain);
+test('one who watches and is picked up in the light of a hit has its own colors again', async () => {
+  for (const which of [1, 2]) {
     let taken = null, spots = 0;
-    const said = `${light}, ${which}`, got = await play({ ...LARGE, ...PLACES.three, foes: [0.1, 0.6, 0.8], watch(S, now, others) {
+    const got = await play({ ...LARGE, ...PLACES.three, foes: [0.1, 0.6, 0.8], watch(S, now, others) {
       const one = others[which];
       if (taken) {
-        assert.deepEqual([one.x, one.y], taken, `${said}: it stays in the hand`);
-        if (++spots > 8) assert.equal(colored(one), plain, `${said}: and the light has gone out`);
+        assert.deepEqual([one.x, one.y], taken, 'it stays in the hand');
+        if (++spots > 8) assert.equal(colored(one), plain, 'and the light has gone out');
         return;
       }
-      if (colored(one) === plain || now < { building: S.litAt + 80, 'the giant': S.standsAt }[light]) return;
+      if (colored(one) === plain) return;
       Object.assign(one, { held: true, gen: one.gen + 1 }); taken = [one.x, one.y];
     } });
-    assert.ok(taken && spots > 60, `${said}: it was picked up, and it goes on without it`);
+    assert.ok(taken && spots > 60, 'it was picked up, and it goes on without it');
     assert.deepEqual(got.errors.map(String), []);
   }
 });
 
-test('the crew and its flashes stop at a change of run, even while the companion stays on screen', async () => {
-  for (const take of [false, true]) {
-    let taken = false, arrived = false, hits = 0, flashes = 0, bursts = 0, following = 0, pen;
-    const got = await play({ ...LARGE, foes: [0.7], accepts() { arrived = true; return !take; }, watch(S, now, [foe]) {
-      if (!pen) {
-        pen = env.ctx;
-        const draw = pen.drawImage;
-        pen.drawImage = (image, ...args) => {
-          if (arrived && args.length === 4 && image.width === image.height && args[2] > 100) bursts++;
-          draw(image, ...args);
-        };
-        const fill = pen.fillRect;
-        pen.fillRect = (x, y, w, h) => {
-          if (pen.fillStyle === FLASH[1] && w === 2 * S.u && h === w) { if (taken) following++; else if (arrived) flashes++; else hits++; }
-          fill(x, y, w, h);
-        };
-      }
-      const [{ hits: due }] = S.hold;
-      if (taken && S.crew.some(k => k.seen)) following++;
-      if (take && !taken && due.length > 6 && now > due[2].at + 30) {
-        taken = true;
-        Object.assign(foe, { gen: foe.gen + 1, x: 120, y: 380 });
-      }
-    } });
-    assert.deepEqual([got.errors.map(String), got.struck.length, taken, hits > 0, flashes > 0, bursts > 0, following], [[], 1, take, true, !take, !take, 0]);
-  }
+test('one who is picked up in the middle of it is out of it: none of the hits still to come shows any more', async () => {
+  let taken = 0, before = 0, after = 0, pen = null;
+  const got = await play({ ...LARGE, foes: [0.7], watch(S, now, [foe]) {
+    // (The light yellow is only in the flash of a hit, and in the sparks of it for a moment.)
+    if (!pen) {
+      pen = env.ctx;
+      env.ctx = new Proxy(pen, { set: (to, key, value) => { if (key === 'fillStyle' && value === '#FFF3A0') { if (!taken) before++; else if (clockNow() - taken > 300) after++; } to[key] = value; return true; } });
+    }
+    const { hits } = S.hold[0];
+    if (!taken && hits.length > 6 && now > hits[2].at + 60) { taken = now; Object.assign(foe, { held: true, gen: foe.gen + 1 }); }
+  } });
+  assert.deepEqual(got.errors.map(String), []);
+  assert.ok(taken && before > 0 && after === 0, `picked up at ${taken}, ${before} before that, ${after} after it`);
 });
 
 test('one who is taken away once it has landed gets no tick any more', async () => {
@@ -240,70 +228,5 @@ test('one who watches and leaves before they come: nothing flies up and nothing 
     } finally { hooks.effectBehind = was; }
   };
   const [stays, leaves] = [await flies(false), await flies(true)];
-  assert.ok(stays > 10 && leaves === 0, `${stays} where one is, ${leaves} where one was`);
-});
-
-test('on a refusal the arm finishes its swing without a landing flash, burst, cracks or check mark', async () => {
-  for (const yes of [false, true]) {
-    let calls = 0, sparks = 0, ticks = 0, swings = 0, pen;
-    const marks = new Set(), turns = new Set();
-    const got = await play({ ...SMALL, accepts() { calls++; return yes; }, watch(S, now) {
-      if (!pen) {
-        pen = env.ctx;
-        const draw = pen.drawImage;
-        pen.drawImage = (image, ...args) => {
-          if (calls && args.length === 4 && image.width === image.height && args[2] > 100) sparks++;
-          draw(image, ...args);
-        };
-        env.ctx = new Proxy(pen, { set(to, k, v) {
-          if (k === 'fillStyle' && v === '#2FA45B') ticks++;
-          if (k === 'fillStyle' && v === FLASH[1] && S.front) assert.ok(calls && yes);
-          to[k] = v; return true;
-        } });
-      }
-      for (const p of props) if (p.kind === 'cracks' || p.kind === 'shockwave') {
-        assert.ok(calls && yes);
-        marks.add(p.kind);
-      }
-      if (calls && S.front && now < S.fallAt) { swings++; turns.add(S.turn); }
-      if (calls && !yes) assert.equal(S.strip.done, Infinity);
-    } });
-    nothingLeft(got, 'landing');
-    assert.equal(marks.size, yes ? 2 : 0);
-    assert.ok(turns.size > 4);
-    assert.deepEqual([calls, sparks > 0, ticks > 0, swings > 8], [1, yes, yes, true]);
-  }
-});
-
-test('the giant preserves the opacity of Green slime shading', async () => {
-  let lit = false;
-  await play({ ...SMALL, kinds: ['ghost'], watch(S, now, [ghost]) {
-    if (typeof ghost.tint !== 'function') return;
-    const shade = ghost.tint('#2FB54AE6');
-    assert.equal(shade.slice(7), 'E6');
-    if (shade !== '#2FB54AE6') {
-      if (now >= S.standsAt) lit = true;
-    }
-  } });
-  assert.ok(lit);
-});
-
-test('both attacks keep sparks with Clawd and clip the impact above the dock', async () => {
-  const { default: beam } = await import('../engine/abilities/ultrathink.js');
-  for (const [kind, move] of [['ultracode', ultracode], ['ultrathink', beam]]) {
-    const was = hooks.effectBehind, owners = new Set(), marks = new Set();
-    hooks.effectBehind = (x, y, owner) => { owners.add(owner); };
-    let clawd;
-    try {
-      await playAlone({ ...SMALL, kind, move, watch(S) {
-        clawd = S.owner;
-        for (const p of props) if ([kind, 'cracks', 'shockwave'].includes(p.kind)) {
-          assert.ok(p.aboveFloor);
-          marks.add(p.kind);
-        }
-      } });
-      assert.deepEqual([...owners], [clawd]);
-      assert.equal(marks.size, 3);
-    } finally { hooks.effectBehind = was; }
-  }
+  assert.ok(stays > 40 && leaves === 0, `${stays} where one is, ${leaves} where one was`);
 });

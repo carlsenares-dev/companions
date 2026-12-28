@@ -7,7 +7,6 @@
 import { clockNow } from './clock.js';
 import { cast, bodyAt, spotPoint, spotScale, takesPlace } from './companion.js';
 import { unseen } from './cover.js';
-import { props } from './stage.js';
 
 const LEAST = 20;              // no two stand closer than this, from feet to feet, however small they are (pixels of a drawing)
 const TOUCH = 3;               // their bodies may be over each other by so much (pixels of the smaller one's drawing)
@@ -17,13 +16,12 @@ const TOUCH = 3;               // their bodies may be over each other by so much
 // at 0 (bodyAt); without it only LEAST counts, for whoever has to make do with that. The others count where they are now
 // and where they are going, as large as they are there. `but`: those that don't; `boxOf`: the room one takes, where that is
 // more than its body; `over`: how far the two may be over each other (below 0: that much between them); `least`: in place of
-// LEAST, for whoever has to squeeze in; `passing: false`: whoever is on the way, or in the hand, counts only where they are
-// going, for whoever has a place already and doesn't mind who comes past it.
-export function freeBeside(me, { but = [], boxOf = bodyAt, over = TOUCH, least = LEAST, passing = true } = {}) {
+// LEAST, for whoever has to squeeze in.
+export function freeBeside(me, { but = [], boxOf = bodyAt, over = TOUCH, least = LEAST } = {}) {
   const taken = [];
   for (const o of cast) {
     if (o === me || but.includes(o) || !takesPlace(o)) continue;
-    if (passing || !(o.moving || o.held)) taken.push({ x: o.x, y: o.y, s: o.s, box: boxOf(o, o.x, o.y, o.s, o.anchor?.rest) });
+    taken.push({ x: o.x, y: o.y, s: o.s, box: boxOf(o, o.x, o.y, o.s, o.anchor?.rest) });
     const to = o.dest && spotPoint(o, o.dest), s = to && spotScale(o, o.dest);
     if (to) taken.push({ ...to, s, box: boxOf(o, to.x, to.y, s, o.dest.rest) });
   }
@@ -37,19 +35,6 @@ export function freeBeside(me, { but = [], boxOf = bodyAt, over = TOUCH, least =
     }
     return free;
   };
-}
-// The same between lo and hi at the height y, but for what somebody built as well (`takes` of a thing: the box it takes on screen), all but
-// `own`: for whoever wants to build something there itself. how: as for freeBeside.
-export function leftFree(me, lo, hi, y, body, { own = null, ...how } = {}) {
-  const { s } = me;
-  let free = freeBeside(me, { over: -1, ...how })(lo, hi, y, s, body);
-  for (const p of props) {
-    const o = p !== own && p.takes?.();
-    if (!o || o.b <= body.t || o.t >= body.b) continue;
-    const from = o.l - body.r - s, to = o.r - body.l + s;
-    free = free.flatMap(([a, b]) => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]].filter(([u, v]) => u <= v)));
-  }
-  return free;
 }
 // The place in such stretches that is closest to x, or null.
 export const closestIn = (free, x) => free.reduce((best, [a, b]) => {

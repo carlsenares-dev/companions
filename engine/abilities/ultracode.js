@@ -22,15 +22,16 @@ import { floorY, surfaceBelow } from '../world.js';
 import { duelOn } from '../duel.js';
 import { takeOff } from '../look-over.js';
 import { props } from '../stage.js';
-import { blendHex, lightness, toLab, fromLab } from '../color.js';
+import { blendHex } from '../color.js';
 import { drawText, textWidth } from '../pixelfont.js';
 import * as fx from '../particles.js';
 import { popIn, drawPill, drawIcon } from './badge.js';
 import { coat } from './paintover.js';
 import { sized } from './crabparts.js';
 import { footing, holding } from './footing.js';
+import { slam } from './warleap.js';
 import { emptyPlace, lastSeen } from './miss.js';
-import { waysOut, impact, scatter, RAINBOW, LIGHT, GOLD, BACK, EDGE, INK, DONE, hueOf, crewSheet, DRESSED, PLAIN, thingColor, codeLines, windowPicture, WINDOW, sparkOf, OPEN, GOING, SPARKS, giantOf, GIANT } from './ultraparts.js';
+import { RAINBOW, LIGHT, GOLD, BACK, EDGE, INK, DONE, hueOf, crewSheet, DRESSED, PLAIN, thingColor, codeLines, windowPicture, WINDOW, sparkOf, OPEN, GOING, SPARKS, giantOf, GIANT } from './ultraparts.js';
 
 const WORD = 'ULTRACODE';                      // (the same in every language: it's what one types)
 const TICK = '#2FA45B', FLASH = ['#FFFFFF', '#FFF3A0', '#FFD84A'];
@@ -85,38 +86,33 @@ function typing(me, u, put) {
 // ---------- where everything is going to be ----------
 // The giant stands so that whoever is up in the sky is before it, beside one of its shoulders, under the arm that strikes it; with several
 // it stands in the middle, and each of its arms has its share of them. Clawd is on its head from the beginning, before there is a giant.
-function stageFor(me, foes, slips) {
+function stageFor(me, foes) {
   const { W, H } = env, s = me.s, base = floorY(), ink = Math.max(2, Math.round(readable() * 0.7)), big = clamp(3 * s, s, Math.max(s, Math.round(0.028 * H)));
   const G = Math.max(8, Math.min((base - 5 * big - 14 * ink) / (GIANT.h + GIANT.leg), W / 9.4)), top = base - (GIANT.h + GIANT.leg) * G, half = GIANT.w / 2, edge = Math.min(W / 2, 4.7 * G);
-  // (With one as high up as that head, near the top of the screen, there is room between them, also once it has backed off a little.)
-  const [foe] = foes, high = foe.y - heightOf(foe) < top + 2 * s, aside = high ? Math.max(1.3 * G, 6 * big + foe.shape.bw * foe.s / 2 + 12 * s) : 1.3 * G;
-  const middle = foes.length > 1 ? W / 2 : clamp(foe.x + (foe.x < W / 2 ? 1 : -1) * aside, edge, W - edge);
-  // (One on a window that may get away leaps off away from where Clawd stood. So until there is a giant, Clawd hovers on the near side of it,
-  // its arms on the screen too, unless it would then be over one as high up as itself.)
-  const room = (high ? 6 : 9) * big, hoverX = slips && foe.y < base ? clamp(foe.x - (Math.sign(foe.x - me.x) || 1) * aside, room, W - room) : middle;
-  const order = [...foes].sort((a, b) => a.x - b.x), n = order.length, left = n > 1 ? clamp(order.filter(foe => foe.x < W / 2).length, Math.floor(n / 3), Math.ceil(2 * n / 3)) : foe.x < W / 2 ? 1 : 0;
+  const middle = foes.length > 1 ? W / 2 : clamp(foes[0].x + (foes[0].x < W / 2 ? 1 : -1) * 1.3 * G, edge, W - edge);
+  const order = [...foes].sort((a, b) => a.x - b.x), n = order.length, left = n > 1 ? clamp(order.filter(foe => foe.x < W / 2).length, Math.floor(n / 3), Math.ceil(2 * n / 3)) : foes[0].x < W / 2 ? 1 : 0;
   const shoulder = side => ({ x: middle + side * (half - 0.35) * G, y: top + GIANT.shoulder * G });
   const list = order.map((foe, i) => {
     const side = i < left ? -1 : 1, many = side < 0 ? left : n - left, k = side < 0 ? left - 1 - i : i - left;           // (k: from the middle outward)
     const off = n > 1 ? (many > 1 ? lerp(0.62, 3.15, k / (many - 1)) : 1.5) * G : clamp(Math.abs(foe.x - middle), 0.9 * G, 3.1 * G);
     const high = heightOf(foe), wide = foe.shape.bw * foe.s / 2, to = shoulder(side), sky = { x: middle + side * off, y: to.y + G + high / 2 + (many > 2 ? (k % 2 ? 0.45 : 0) * G : 0) };
-    return { foe, gen: foe.gen, seen: lastSeen(foe), side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, struck: false, shone: -Infinity };
+    return { foe, gen: foe.gen, seen: lastSeen(foe), side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
   });
-  return { W, H, s, base, ink, big, G, top, middle, hoverX, shoulder, list };
+  return { W, H, s, base, ink, big, G, top, middle, shoulder, list };
 }
 
 // ---------- all of it together ----------
-function crowd(me, foes, slips) {
-  const stage = stageFor(me, foes, slips), { W, H, s, base, ink, big, G, middle, shoulder, list: hold } = stage, now0 = clockNow();
+function crowd(me, foes) {
+  const stage = stageFor(me, foes), { W, H, s, base, ink, big, G, middle, shoulder, list: hold } = stage, now0 = clockNow();
   const u = Math.max(1, Math.round(0.75 * s)), put = crewSheet(me, now0), strip = typing(me, ink, put), code = codeLines(), frame = windowPicture(), thin = Math.max(1, Math.round(H / 160));
   const giant = giantOf(me, put, G, now0), spark = sparkOf(11 * big), burst = sparkOf(Math.min(0.3 * H, 75 * s) * Math.max(0.55, hold.length ** -0.4), true);
-  const S = { kind: 'ultracode', owner: me, aboveFloor: true, alpha: 1, strip, hold, crew: [], windows: [], giant, stage, u, dark: 0, light: 0, flow: 0, speed: 0, turn: REST, front: false, shake: 0, buildAt: Infinity, fullAt: Infinity,
+  const S = { kind: 'ultracode', owner: me, alpha: 1, strip, hold, crew: [], windows: [], giant, stage, u, dark: 0, light: 0, flow: 0, speed: 0, turn: REST, front: false, shake: 0, buildAt: Infinity, fullAt: Infinity,
     swingAt: Infinity, fallAt: Infinity, homeAt: Infinity, closeAt: Infinity, closes: 62, late: null };
   const heart = () => ({ x: me.x, y: me.y - me.jump + me.bob - heightOf(me) / 2 });
-  const ahead = Array.from({ length: SPARKS }, () => burst.ahead);
+  const ahead = [giant && (() => { S.disc = discOf(Math.max(...hold.map(({ wide, high }) => Math.max(wide, high / 2))) + 5 * s); }), ...Array.from({ length: SPARKS }, () => burst.ahead)].filter(Boolean);
 
   // The windows, all over the screen, each a little aside from its place; none where Clawd is.
-  const rows = W * H < 5e5 ? 2 : 3, cols = rows === 2 ? 6 : 5, v = Math.max(1, Math.round(Math.min(W / 225, H / 126))), w = WINDOW.w * v, h = WINDOW.h * v, head = { x: stage.hoverX, y: stage.top };
+  const rows = W * H < 5e5 ? 2 : 3, cols = rows === 2 ? 6 : 5, v = Math.max(1, Math.round(Math.min(W / 225, H / 126))), w = WINDOW.w * v, h = WINDOW.h * v, head = { x: middle, y: stage.top };
   const cells = Array.from({ length: cols * rows }, (_, i) => ({ x: ((i % cols) + 0.5 + 0.44 * (hash(i, 1, 21) - 0.5)) / cols * W, y: 0.05 * H + (Math.floor(i / cols) + 0.5 + 0.5 * (hash(i, 2, 21) - 0.5)) / rows * 0.86 * H, i }));
   cells.sort((a, b) => Math.hypot(a.x - head.x, a.y - head.y) - Math.hypot(b.x - head.x, b.y - head.y));
   S.windows = cells.slice(1).sort((a, b) => hash(a.i, 3, 21) - hash(b.i, 3, 21)).map(({ x, y }) => ({ x: clamp(x, w / 2 + 2, Math.max(w / 2 + 2, W - w / 2 - 2)), y: clamp(y, h / 2 + 2, Math.max(h / 2 + 2, H - h / 2 - 2)), popAt: Infinity, emptyAt: Infinity }));
@@ -138,7 +134,7 @@ function crowd(me, foes, slips) {
       }
       for (let i = 0; i < stay; i++) add({ one, kind: 'keep', at: first + JUGGLE + 60 + i * BOUNCE + q * 17, d: i % 2 ? 1 : -1, j: stay === 1 ? 0 : (i - (stay - 1) / 2) * (stay > 2 ? 0.95 : 1.1), turn: i });
     }
-    S.lastHit = first + JUGGLE; S.buildAt = S.lastHit - EARLY; S.standsAt = S.buildAt + BUILD; S.litAt = S.buildAt + 0.2 * BUILD;
+    S.lastHit = first + JUGGLE; S.buildAt = S.lastHit - EARLY; S.standsAt = S.buildAt + BUILD;
     S.swingAt = S.standsAt + 640;
     // The arm passes one after the other of them.
     const end = Math.max(...hold.map(({ angle }) => angle)) + 0.4;
@@ -151,15 +147,11 @@ function crowd(me, foes, slips) {
   };
 
   // Nobody is at that place any more: all of them are there at once at `at`, and come down on a heap, as wide as there is room for.
-  const escape = Math.sign(foes[0].x - me.x) || 1;
   S.misses = (place, at) => {
-    // At window height they could cross the leap. Send them from the other side of the empty place.
-    const windows = place.y < base ? S.windows.filter(win => (win.x - place.x) * escape <= 0) : S.windows;
-    if (!windows.length) windows.push(S.windows.reduce((a, b) => (a.x - b.x) * escape < 0 ? a : b));
     const { x1 = 0, x2 = W } = (place.anchor && baseOf(place.anchor))?.geom() ?? {}, wide = 12 * u, left = Math.max(x1, 0), right = Math.min(x2, W), low = clamp(Math.floor((right - left) / wide), 3, 9), x = clamp(place.x, left + low / 2 * wide, Math.max(left + low / 2 * wide, right - low / 2 * wide)), seats = [];
     for (let row = 0; row < 3; row++) for (let i = 0; i < low - 3 * row; i++) seats.push({ x: x + (i - (low - 3 * row - 1) / 2) * wide + (hash(i, row, 27) - 0.5) * 3 * u, y: place.y - 6 * row * u });
     hold.length = 0; S.buildAt = Infinity;
-    S.crew = seats.map((seat, i) => ({ n: i, row: i % DRESSED, win: windows[i % windows.length], kind: 'miss', at: at + i * 7, place, ...seat, up: rand(9, 20) * u, wait: hash(i, 4, 27) * LATEST,
+    S.crew = seats.map((seat, i) => ({ n: i, row: i % DRESSED, win: S.windows[i % S.windows.length], kind: 'miss', at: at + i * 7, place, ...seat, up: rand(9, 20) * u, wait: hash(i, 4, 27) * LATEST,
       dx: (hash(i, 1, 27) - 0.5) * 16 * u, dy: 5 * u - hash(i, 2, 27) * Math.max(heightOf(place), 10 * u) }));
     for (const one of S.windows) one.emptyAt = 0;
   };
@@ -194,7 +186,7 @@ function crowd(me, foes, slips) {
   // The place of one now, how it stands, and how large: null while it isn't there. (front: before everyone.)
   const placed = (k, now) => {
     const lead = k.kind === 'throw' ? 240 : 0, start = k.at - lead - FLY;
-    if (now < start || (k.one && !mine(k.one))) return null;
+    if (now < start || k.gone) return null;
     const from = { x: k.win.x, y: k.win.y + 5 * v }, goal = () => {
       if (k.kind === 'miss') return { x: k.place.x + k.dx, y: k.place.y + k.dy };
       if (k.kind !== 'keep') return spot(k);
@@ -305,16 +297,10 @@ function crowd(me, foes, slips) {
       if (now < S.fallAt + CRUMBLE) giant.draw(middle + S.shake, base);
       if (now < S.standsAt + 200) builders(now, true);
       drawArms(now, false);
-    }
+      }
+    if (S.disc) for (const one of hold) if (one.from && !one.lost && now < one.downAt) { ctx.globalAlpha = a * 0.92 * part(now, one.hits[0].at, 200); S.disc(one.at.x, one.at.y - one.high / 2); }
+    ctx.globalAlpha = a;
   };
-  // Eight squares that fly apart, for a moment from `since` on.
-  function flash(x, y, since, now) {
-    const t = (now - since) / 130;
-    if (t < 0 || t >= 1) return;
-    const { ctx } = env, r = Math.round((1.5 + 2.5 * t) * u);
-    ctx.fillStyle = FLASH[Math.floor(t * 3)];
-    for (const [cx, cy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) ctx.fillRect(Math.round(x + cx * r - u), Math.round(y + cy * r - u), 2 * u, 2 * u);
-  }
   const before = now => {
     const ctx = env.ctx, a = ctx.globalAlpha;
     for (const k of S.crew) {
@@ -324,28 +310,27 @@ function crowd(me, foes, slips) {
       if (k.one) gear(k, q, now);
       if (q.dizzy) for (const turn of [0, 2.1, 4.2]) { ctx.fillStyle = GOLD; ctx.fillRect(Math.round(q.x + Math.cos(now / 160 + turn) * 5 * u - u / 2), Math.round(q.y - 8 * u + Math.sin(now / 160 + turn) * 1.5 * u), u, u); }
     }
-    // (Every hit has its flash, where the little one hits it, for as long as it is theirs to throw about.)
-    for (const one of hold) if (one.from && mine(one)) for (const { at, kind, d } of one.hits) {
-      const across = kind === 'under' || kind === 'head';
-      flash(Math.round(one.at.x + (across ? 0 : d * one.wide)), Math.round(one.at.y - (kind === 'under' ? 0 : kind === 'head' ? one.high : one.high * 0.45)), at, now);
+    for (const one of hold) for (const { at, kind, d } of one.hits) {                        // (every hit has its flash)
+      const t = (now - at) / 130, r = Math.round((1.5 + 2.5 * t) * u);
+      if (t < 0 || t >= 1 || at >= one.lost) continue;
+      const x = Math.round(one.at.x + (kind === 'under' || kind === 'head' ? 0 : d * one.wide)), y = Math.round(one.at.y - (kind === 'under' ? 0 : kind === 'head' ? one.high : one.high * 0.45));
+      ctx.fillStyle = FLASH[Math.floor(t * 3)];
+      for (const [cx, cy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) ctx.fillRect(Math.round(x + cx * r - u), Math.round(y + cy * r - u), 2 * u, 2 * u);
     }
     drawArms(now, true);
     for (const one of hold) {
-      if (!one.struck) continue;
-      const its = one.seen();
-      if (its.here) flash(one.at.x, one.at.y - one.high * 0.45, one.landAt, now);
       // Straight down, and what it leaves in the air.
       const t = (now - one.downAt) / 330;
-      if (t >= 0 && t < 1 && one.high0 && its.here) {
-        const top = one.high0.y - one.high, bottom = one.at.y, thick = Math.max(1, Math.round(2 * u * (1 - t)));
+      if (t >= 0 && t < 1 && one.high0 && !one.lost) {
+        const top = one.high0.y - one.high, bottom = one.at.y - (now < one.landAt ? one.high : 0), thick = Math.max(1, Math.round(2 * u * (1 - t)));
         ctx.globalAlpha = a * 0.9 * (1 - t * t);
         for (const [side, long, color] of STREAKS) { const from = Math.round(lerp(bottom, top, long)); ctx.fillStyle = color; ctx.fillRect(Math.round(one.high0.x + side * one.wide - thick / 2), from, thick, Math.max(0, Math.round(bottom) - from)); }
         ctx.globalAlpha = a;
       }
       const i = now - one.landAt, f = i < 120 ? Math.floor(i / 40) : i < 260 ? OPEN : GOING + Math.floor((i - 260) / 60);
-      if (f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
+      if (one.struck && f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
       // Another thing done: a tick on its head.
-      const b = its.here && its.alpha >= 0.5 && its.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
+      const its = one.struck && one.seen(), b = its && its.here && its.alpha >= 0.5 && its.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
       if (b && on > 0) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
     }
     if (now >= S.fallAt) rain(now);
@@ -353,53 +338,27 @@ function crowd(me, foes, slips) {
     strip.draw(now);
   };
   const sharp = fn => now => { const ctx = env.ctx, smooth = ctx.imageSmoothingEnabled, a = ctx.globalAlpha; ctx.imageSmoothingEnabled = false; fn(now); ctx.imageSmoothingEnabled = smooth; ctx.globalAlpha = a; };
-  return Object.assign(S, { put, heart, head, big, ahead: () => ahead.shift()?.(), draw: sharp(now => { behind(now); if (S.late?.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u); }), drawFront: sharp(before) });
+  return Object.assign(S, { put, heart, head: { x: middle, y: stage.top }, big, ahead: () => ahead.shift()?.(), draw: sharp(now => { behind(now); if (S.late?.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u); }), drawFront: sharp(before) });
 }
 // The lines somebody leaves in the air on the way straight down: where (of half its width), how long (of the way), and the color.
 const STREAKS = [[-0.85, 0.5, GOLD], [-0.45, 0.8, LIGHT], [0, 1, '#FFFFFF'], [0.45, 0.7, LIGHT], [0.85, 0.42, GOLD]];
+// A round light behind whoever is up there, so that it is seen before the giant whatever its color: `r` screen pixels.
+function discOf(r) {
+  const canvas = document.createElement('canvas'), cell = Math.max(2, env.S), n = Math.ceil(r / cell), side = canvas.width = canvas.height = 2 * n + 1, ctx = canvas.getContext('2d');
+  for (const [k, color] of [[1, GOLD], [0.84, LIGHT]]) for (let y = -n; y <= n; y++) { const x = Math.floor(Math.sqrt(Math.max(0, (k * (n + 0.3)) ** 2 - y * y))); ctx.fillStyle = color; if (Math.abs(y) <= k * n) ctx.fillRect(n - x, n + y, 2 * x + 1, 1); }
+  return (x, y) => env.ctx.drawImage(canvas, Math.round(x - side * cell / 2), Math.round(y - side * cell / 2), side * cell, side * cell);
+}
 
 // ---------- whoever is juggled ----------
-// Before the giant they are lit by it: each of their colors that is about as light as its chest behind them (`chest`) is as much lighter as
-// it takes to be seen there, those that are far darker or lighter stay as they are. One that is dark as a whole stays dark, and is seen by that.
-// (Lightness as in color.js: 0 black, 1 white.)
-const DARKER = 0.16, LIGHTER = 0.3;
-const isDark = (foe, chest, now) => { const main = foe.look.color('@main', 0, 0, now); return main?.[0] === '#' && lightness(main) < lightness(chest) - DARKER; };
-// (A strong color can't be that light: it gets paler until it is.)
-function asLight(l, a, b) {
-  let color;
-  for (let c = 1; c > 0; c -= 0.1) { color = fromLab([l, c * a, c * b]); if (lightness(color) > l - 0.01) break; }
-  return color;
-}
-function litBefore(chest) {
-  const back = lightness(chest), made = new Map();
-  return (color, k) => {
-    const key = `${color}${k}`;
-    if (!made.has(key)) {
-      const [l, a, b] = toLab(color), to = lerp(back + DARKER, back + LIGHTER, (l - back + DARKER) / (LIGHTER + DARKER));
-      if (made.size > 400) made.clear();                   // (a skin whose colors change all the time)
-      made.set(key, l > back - DARKER && to > l ? asLight(lerp(l, to, k), a, b) : color);
-    }
-    return made.get(key);
-  };
-}
-// How one of them is colored while it is up there: lit by the giant, and pale for a moment when it is hit. Its opacity stays.
-const PALE = 70, AGAIN = 240;                               // (ms it is pale, and at least from one time to the next)
-const LAMPS = 6;                                           // (the giant's light comes on in so many steps)
-function tinted(one, S) {
-  const { chest } = S.giant, lamp = isDark(one.foe, chest, clockNow()) ? null : litBefore(chest);
-  return color => {
-    const now = clockNow(), k = Math.round(LAMPS * part(now, S.litAt, 0.5 * BUILD)) / LAMPS;
-    if (color[0] !== '#') return color;
-    const rgb = color.slice(0, 7), own = k > 0 && lamp ? lamp(rgb, k) : rgb;
-    return (now - one.shone < PALE ? blendHex(own, '#FFFFFF', 0.5) : own) + color.slice(7);
-  };
-}
+const lit = k => color => (color[0] === '#' ? blendHex(color.slice(0, 7), '#FFFFFF', k) : color);
+// The light of a hit goes out by itself: whoever is taken out of their hands in the middle of it doesn't stay pale.
+const shining = since => { const white = lit(0.5); return color => (clockNow() - since < 70 ? white(color) : color); };
 // Whether it is still theirs to throw about: not once it does something else, is in somebody's hand, or has gone.
 const there = foe => !foe.held && foe.alpha >= 0.5 && cast.includes(foe);
-const mine = one => !one.lost && one.gen === one.foe.gen && there(one.foe);
+const mine = one => !one.gone && one.gen === one.foe.gen && there(one.foe);
 function takeOffItsFeet(one) {
   const { foe } = one;
-  Object.assign(one, { from: { x: foe.x, y: foe.y - (foe.jump || 0) }, on: foe.anchor && baseOf(foe.anchor) });
+  Object.assign(one, { from: { x: foe.x, y: foe.y - (foe.jump || 0) }, gone: !there(foe), on: foe.anchor && baseOf(foe.anchor) });
 }
 // Where it comes down: on what it stood on, if that is under it, else on whatever is far enough below it.
 function groundFor(one) {
@@ -408,47 +367,43 @@ function groundFor(one) {
   const { ledge, g } = surfaceBelow(x, least, undefined, undefined, l => landsOn(one.foe, l));
   return { ledge, x1: g.x1, y: g.y };
 }
-// Each frame: they are where they are thrown, and shine for a moment when they are hit. What belongs to the landing waits for a yes.
+// Each frame: they are where they are thrown, and shine for a moment when they are hit.
 function juggle(S, me, now, strike) {
   for (const one of S.hold) {
     const { foe } = one;
     if (one.landed) continue;
-    if (!mine(one)) {
-      if (!one.lost) { goesOut(one); one.lost = true; }
-      if (now >= one.landAt) { one.landed = true; strike(foe); }
-      continue;
-    }
     if (!one.from) {
       if (now < one.hits[0].at) { one.at = { x: foe.x, y: foe.y - (foe.jump || 0) }; continue; }
       takeOffItsFeet(one);
     }
     if (now >= one.downAt) one.ground ??= groundFor(one);
     one.at = S.whereIs(one, now);
-    const hit = one.hits.findLast(({ at }) => at <= now);
+    const own = mine(one), hit = one.hits.findLast(({ at }) => at <= now), done = now >= one.landAt;
+    if (!own) one.lost ??= now;                              // (from here on nothing is drawn on that one)
     if (hit !== one.last) {
       one.last = hit;
-      if (now - one.shone > AGAIN) one.shone = now;
-      scatter(me, one.at.x, one.at.y - one.high / 2, S.stage.s, FLASH, 3, 34, 240);
+      if (now - one.shone > 240) { one.shone = now; one.light = shining(now); }
+      if (own) fx.burst(one.at.x, one.at.y - one.high / 2, S.stage.s, FLASH, 3, 34, 0, 240);
     }
-    if (!one.has?.()) {
-      strike.claim?.(foe);
-      Object.assign(foe, { anchor: null, dest: null, moving: true });
-      one.has = holding(foe, me);
+    if (own) {
+      if (!one.has?.()) {
+        strike.claim?.(foe);
+        Object.assign(foe, { anchor: null, dest: null, moving: true });
+        one.has = holding(foe, me);
+      }
+      Object.assign(foe, { x: one.at.x, y: one.at.y, jump: 0, tint: now - one.shone < 70 ? one.light : null });
+      if (now < S.swingAt) Object.assign(foe.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
+      if (done) letGo(one);
     }
-    Object.assign(foe, { x: one.at.x, y: one.at.y, jump: 0, tint: now - one.shone < PALE || now > S.litAt ? one.light ??= tinted(one, S) : null });
-    if (now < S.swingAt) Object.assign(foe.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
-    if (now < one.landAt) continue;
-    letGo(one);
+    if (!done) continue;
     one.landed = true;
-    one.struck = strike(foe) !== false && mine(one);
+    one.struck = strike(foe) !== false && own;
     if (!one.struck) continue;
     const p = Math.max(0.5, S.hold.length ** -0.4) * 0.62;
-    impact(me, one.at.x, one.at.y, p);
-    for (let k = 0; k < Math.round(46 * p); k++) fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: one.at.x + rand(-4, 4) * S.stage.s, y: one.at.y, vx: rand(-40, 40) * S.stage.s, vy: -rand(20, 80) * S.stage.s, g: 80 * S.stage.s, life: rand(700, 1300), size: rand(0.7, 1.3), color: RAINBOW[k % RAINBOW.length], fade: 1 });
+    slam(me, one.at.x, one.at.y, p);
+    for (let k = 0; k < Math.round(46 * p); k++) fx.emit({ kind: 'square', x: one.at.x + rand(-4, 4) * S.stage.s, y: one.at.y, vx: rand(-40, 40) * S.stage.s, vy: -rand(20, 80) * S.stage.s, g: 80 * S.stage.s, life: rand(700, 1300), size: rand(0.7, 1.3), color: RAINBOW[k % RAINBOW.length], fade: 1 });
   }
 }
-// Whoever is out of their hands has its own colors again.
-function goesOut({ foe, light }) { if (light && foe.tint === light) foe.tint = null; }
 // Down on the ground, as somebody who stands there.
 function letGo(one) {
   const { foe, ground } = one;
@@ -459,33 +414,29 @@ function letGo(one) {
 function drops(S, fighters) {
   for (const one of S.hold) {
     const { foe } = one;
-    goesOut(one);
     if (!one.from || one.landed || !mine(one) || !one.has?.()) continue;
+    foe.tint = null;
     Object.assign(foe.pose, { eyes: 'center', armL: 'side', armR: 'side' });
     if (fighters.includes(foe)) continue;
     fallDown({ me: foe, n: foe.gen }, { dropped: true }).catch(e => { if (!(e instanceof Cancelled)) console.error(e); });
   }
 }
 
-async function ultracode(g, targets, strike, slips) {
+async function ultracode(g, targets, strike, slips = () => null) {
   const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), fighters = duelOn()?.fighters ?? [];
   let first = foes[0];
   if (!first) return;
   const toward = () => (first.x < me.x ? 'left' : 'right'), home = footing(me).at;
   setShape(me, 'normal', 'front');
-  const S = crowd(me, foes, !!slips), { strip, big, stage } = S;
+  const S = crowd(me, foes), { strip, big, stage } = S;
   let paint = null, up = 0, last = clockNow(), stands = false;
   // Where Clawd is, from the ground (up: 0) to over everything (1); and what goes on around it.
   const to = S.head;
-  // It goes sideways, and gets larger, only once it is over the heads of those who stand as high up as itself (over: that part of its way up).
-  // Near the top of the screen there is little way up, and it leaps over them.
-  const rise = me.y - to.y, clear = Math.max(0, ...foes.map(foe => me.y - foe.y + heightOf(foe) + 3 * s)), over = Math.min(0.3, clear / Math.max(1, rise));
-  const arc = v => 1 - (2 * v - 1) ** 4, leap = clamp((clear - over * rise) / arc(0.3), 0, clamp(me.y - 16 * s - rise / 2, 0, 24 * s));
   const hover = () => {
-    const now = clockNow(), q = home(), free = clamp((up - over) / (1 - over), 0, 1);
-    me.s = Math.round(lerp(s, big, clamp(free * 1.5 - 0.25, 0, 1)));
-    me.x = lerp(q.x, to.x, free) + (up === 1 ? S.shake : 0); me.y = q.y;
-    me.jump = up ? q.y - lerp(q.y, to.y, up) + leap * arc(up) + (stands ? 0 : Math.sin(now / 260) * s * up) : 0;
+    const now = clockNow(), q = home();
+    me.s = Math.round(lerp(s, big, clamp(up * 1.5 - 0.25, 0, 1)));
+    me.x = lerp(q.x, to.x, up) + (up === 1 ? S.shake : 0); me.y = q.y;
+    me.jump = up ? q.y - lerp(q.y, to.y, up) + (stands ? 0 : Math.sin(now / 260) * s * up) : 0;
     S.flow += S.speed * (now - last); last = now;
   };
   const until = async (time, fn = () => {}) => { while (clockNow() < time) { await tick(g); hover(); fn(clockNow()); } };
@@ -506,12 +457,11 @@ async function ultracode(g, targets, strike, slips) {
     p.armR = 'down';
     pulse(me, 'squash');
     strip.sent = clockNow();
-    scatter(me, me.x, me.y - heightOf(me), s, RAINBOW, 24, 22, 520);
+    fx.burst(me.x, me.y - heightOf(me), s, RAINBOW, 24, 22, 0, 520);
     S.speed = env.W / 2600;
     await wait(100, g);
     // The screen is its terminal. Off the ground it goes, in all colors, and its sunglasses drop onto its face.
     paint = coat(me, 'rainbow', 12000);
-    strike.claim?.(me);                                      // (a duel keeps the two apart, and would push it about up there)
     me.moving = true;
     p.eyes = 'closed'; p.armL = p.armR = 'up'; p.legs = 'none';
     sized(me, 12, 4, 0);
@@ -519,11 +469,11 @@ async function ultracode(g, targets, strike, slips) {
       up = easeInOut(t); paint.progress = Math.min(1, t * 1.8); S.dark = Math.min(1, t * 1.6); S.light = clamp(t * 2 - 1, 0, 0.99); S.speed = lerp(env.W / 2600, env.W / 620, t);
       me.rot = 0.04 * Math.sin(t * 50) * t;
       hover();
-      if (Math.random() < 0.7) fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: me.x + rand(-7, 7) * s, y: me.y - me.jump + rand(0, 3) * s, vy: rand(6, 16) * s, life: rand(300, 520), size: rand(0.5, 0.9), color: RAINBOW[hueOf(rand(0, RAINBOW.length))], shrink: true, fade: 1 });
+      if (Math.random() < 0.7) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - me.jump + rand(0, 3) * s, vy: rand(6, 16) * s, life: rand(300, 520), size: rand(0.5, 0.9), color: RAINBOW[hueOf(rand(0, RAINBOW.length))], shrink: true, fade: 1 });
     });
     me.rot = 0; up = 1; S.light = 1;
     p.glasses = true;
-    fx.star(me.x + 1.3 * big, S.heart().y - big, 420, { owner: me, color: '#FFFFFF' });
+    fx.star(me.x + 1.3 * big, S.heart().y - big, 420, { color: '#FFFFFF' });
     // Windows, all over the screen, quicker and quicker.
     S.plan(clockNow());
     let shown = 0;
@@ -544,24 +494,18 @@ async function ultracode(g, targets, strike, slips) {
       const bump = S.fullAt + FLY + 20, { x, y } = first = place;
       S.misses(place, bump);
       await until(bump);
-      scatter(me, x, y - heightOf(place) * 0.4, s, FLASH, 18, 30, 320);
+      fx.burst(x, y - heightOf(place) * 0.4, s, FLASH, 18, 30, 0, 320);
       Object.assign(p, { eyes: 'wide', armL: 'up', armR: 'up' });
       Object.assign(strip, { count: NOBODY, countAt: bump, gone: bump + 860 });
       Object.assign(S, { closeAt: bump + 40, closes: 28, homeAt: bump + 700 });
       paint.fadeFrom = bump;
       await until(S.homeAt + LATEST + RUNS, now => {
         up = 1 - easeInOut(part(now, bump + 160, 720)); S.light = 0.99 * (1 - part(now, bump, 260)); S.dark = 1 - part(now, bump + 260, 700);
-        if (up === 0 && p.legs === 'none') { p.legs = 'stand'; p.glasses = false; p.armL = p.armR = 'side'; setShape(me, 'normal', 'front'); pulse(me, 'squash'); scatter(me, me.x, me.y, s, ['#EDE7DF'], 9, 8, 360); }
+        if (up === 0 && p.legs === 'none') { p.legs = 'stand'; p.glasses = false; p.armL = p.armR = 'side'; setShape(me, 'normal', 'front'); pulse(me, 'squash'); fx.puff(me.x, me.y, s); }
       });
       return;
     }
-    // (There is no room to pass over one near the top. So Clawd stays beside it until the hits have brought it down, unless it is over it already.)
-    let goes = Math.abs(first.x - me.x) < 6 * big + S.hold[0].wide ? S.fullAt : S.standsAt - 900;
-    const all = now => {
-      if (S.hold.every(({ at, high }) => at.y - high > stage.top + 10 * s)) goes = Math.min(goes, now);
-      to.x = lerp(stage.hoverX, stage.middle, easeInOut(part(now, goes, 900)));
-      juggle(S, me, now, strike);
-    };
+    const all = now => juggle(S, me, now, strike);
     await until(S.buildAt, all);
     // Behind them the others climb onto each other, until Clawd stands on the head of a much larger one.
     p.eyes = 'down';
@@ -584,8 +528,7 @@ async function ultracode(g, targets, strike, slips) {
     await until(t0 + 280, now => { S.shake = Math.round(rand(-1, 1) * s * (1 - part(now, t0, 260))); });
     S.shake = 0;
     // Done. The giant salutes, and so does Clawd.
-    if (S.hold.some(one => one.struck)) strip.done = clockNow();
-    else strip.count = NOBODY;
+    strip.done = clockNow();
     p.armL = 'side'; p.armR = 'head';
     S.closeAt = t0 + 380;
     await until(t0 + 760, now => { S.turn = lerp(low, SALUTE, easeInOut(part(now, t0 + 280, 220))); });
@@ -599,13 +542,13 @@ async function ultracode(g, targets, strike, slips) {
     await until(S.homeAt + 260 + HOME, now => {
       S.giant.crumble(part(now, S.fallAt, CRUMBLE));
       up = 1 - easeInOut(part(now, S.fallAt + 60, 1180)); S.dark = 1 - part(now, S.fallAt, 900);
-      if (now > S.homeAt) { p.armL = p.armR = 'reach'; if (Math.random() < 0.3) fx.star(me.x + rand(-7, 7) * s, S.heart().y + rand(-4, 4) * s, 380, { owner: me, color: GOLD }); }
+      if (now > S.homeAt) { p.armL = p.armR = 'reach'; if (Math.random() < 0.3) fx.star(me.x + rand(-7, 7) * s, S.heart().y + rand(-4, 4) * s, 380, { color: GOLD }); }
     });
     Object.assign(me, { x: home().x, s, jump: 0, moving: false });
     Object.assign(p, { legs: 'stand', armL: 'side', armR: 'side' });
     setShape(me, 'normal', 'front');
     pulse(me, 'squash');
-    scatter(me, me.x, me.y, s, ['#EDE7DF'], 9, 8, 360);
+    fx.puff(me.x, me.y, s);
     strip.gone = clockNow() + 60;
     await wait(150, g);
     p.glasses = false; p.eyes = toward();
@@ -620,7 +563,7 @@ async function ultracode(g, targets, strike, slips) {
     await animate(150, g, t => { S.late.y = head() + t * 4 * S.u; });
     S.late = null;
     p.eyes = 'closed';
-    fx.star(me.x, head(), 420, { owner: me, color: GOLD });
+    fx.star(me.x, head(), 420, { color: GOLD });
     await wait(110, g);
   } finally {
     props.delete(S);
@@ -635,5 +578,5 @@ async function ultracode(g, targets, strike, slips) {
 export default {
   label: 'Ultracode',
   ultra: ultracode,
-  clear: waysOut,
+  clear: (me, foe) => [{ side: foe.x < me.x ? -1 : 1 }, { side: foe.x < me.x ? 1 : -1 }],         // (rather away from Clawd)
 };

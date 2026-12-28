@@ -16,7 +16,6 @@ import { surfaceBelow } from '../world.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { splash } from './water.js';
-import { recipient, glance } from './recipient.js';
 import { free } from './company.js';
 import { ownColor } from './playerblocks.js';
 
@@ -61,9 +60,8 @@ export async function duckOff(g, duck) {
   me.pose.eyes = side > 0 ? 'right' : 'left';
   try {
     if (friend) {
-      const head = onHead(friend), here = recipient(friend);
+      const head = onHead(friend);
       await animate(430, g, t => { const to = head(); q.x = lerp(x, to.x, t); q.y = lerp(y, to.y, t); duck.hop = 4 * 11 * t * (1 - t); duck.rot = side * t * Math.PI * 2; });
-      if (!here() || !free(me, friend)) return;
       Object.assign(duck, { owner: null, me: friend, at: head, hop: 0, rot: 0, on: friend, until: clockNow() + STAYS });
       delight(friend, -side);
       await animate(CHEERS + 250, g, () => {});
@@ -79,16 +77,12 @@ export async function duckOff(g, duck) {
 // It ducks under it, looks at whoever brought it, and cheers; if it starts something of its own
 // meanwhile, that comes first.
 function delight(o, side) {
-  const p = o.pose, here = recipient(o), still = () => here() && !o.moving && !o.held;
-  let raised = false;
+  const p = o.pose, run = o.gen, still = () => o.gen === run && !o.moving && !o.held;
   pulse(o, 'squash');
-  const restore = glance(o, side > 0 ? 'right' : 'left');
-  later(() => { if (still() && p.armL === 'side' && p.armR === 'side') { raised = true; Object.assign(p, { armL: 'up', armR: 'up' }); pulse(o, 'stretch'); fx.heart?.(o.x, o.y - 24 * o.s, o.s); } }, 190);
+  p.eyes = side > 0 ? 'right' : 'left';
+  later(() => { if (still() && p.armL === 'side' && p.armR === 'side') { Object.assign(p, { armL: 'up', armR: 'up' }); pulse(o, 'stretch'); fx.heart?.(o.x, o.y - 24 * o.s, o.s); } }, 190);
   later(() => { if (still()) pulse(o, 'stretch'); }, 430);
-  later(() => {
-    restore();
-    if (raised && still()) for (const arm of ['armL', 'armR']) if (p[arm] === 'up') p[arm] = 'side';
-  }, 190 + CHEERS);
+  later(() => { if (still()) Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' }); }, 190 + CHEERS);
 }
 
 // ---------- the pool ----------

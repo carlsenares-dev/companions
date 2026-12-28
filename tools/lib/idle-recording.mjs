@@ -19,7 +19,7 @@ const fx = await import('../../engine/particles.js');
 const { ability, loadAbilities } = await import('../../engine/abilities.js');
 const { lookFor, skinEffects } = await import('../../engine/skins.js');
 
-export { ability, loadAbilities };
+export { loadAbilities };
 
 // The gallery's order: timers, one frame, drain the promise chains, morph, then draw.
 // setImmediate drains arbitrarily deep promise chains without a raw animation timer.

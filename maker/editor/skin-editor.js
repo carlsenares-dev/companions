@@ -4,7 +4,7 @@
 //
 //   const editor = createSkinEditor(root, { design, skin, from, id, name, check, onChange, onDone, onBack, others, tr, nonce })
 //   editor.now()              { skin, name }, with everything that is on the grid. skin: null as long as there is none to keep
-//   editor.loss(), editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js
+//   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js
 //
 // design: the companion, one of ours or a made one. skin: a kept one to go on with, from: the key of one of the companion's skins to
 // start from; neither: the companion as it is. id: for a new skin (newMadeId in engine/made-file.js). name: "" until it has one.
@@ -43,7 +43,6 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
     draw, line, beside: words, describe, locked: () => null, mirrors: () => work.picture().axis, hat() {},
     grid: { over: square => point(square), cursor: square => point(square) }, escape, keys: () => false });
   const reasons = { unchanged: () => t('skin.no.unchanged'), colors: () => t('skin.no.colors') };
-  const loss = () => work.now().problem === 'colors' ? reasons.colors() : null;
 
   // What the host is told of a step: what the skin is with it.
   const telling = createTelling(about => {
@@ -109,7 +108,7 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
   function words() {
     const about = work.now(), { pose } = work.state();
     toLook.delete(pose?.id);
-    const all = screen.fault() === about ? [t('fault')] : [loss(), work.another && t('skin.another'), work.lost.length && !work.another && (toLook.size ? t('skin.lost', { n: toLook.size }) : t('skin.lostHere')), work.moving && t('skin.moving')].filter(Boolean);
+    const all = screen.fault() === about ? [t('fault')] : [work.another && t('skin.another'), work.lost.length && !work.another && (toLook.size ? t('skin.lost', { n: toLook.size }) : t('skin.lostHere')), work.moving && t('skin.moving')].filter(Boolean);
     if (all.join(' ') !== said) { said = all.join(' '); parts.preview.say(said || null); }
   }
   // The innermost thing first.
@@ -126,7 +125,7 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
 
   return {
     now() { work.settle(); const { skin: made, name: called } = work.workedOut(); telling.now(); return { skin: made, name: called }; },
-    loss, using: screen.using, kept: screen.kept, focus: screen.focus,
+    using: screen.using, kept: screen.kept, focus: screen.focus,
     destroy() { telling.end(); screen.destroy(); telling.now(); parts.strip?.destroy(); },
   };
 }

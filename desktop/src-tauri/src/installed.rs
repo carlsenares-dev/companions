@@ -10,7 +10,6 @@
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -43,8 +42,6 @@ pub struct Installed(Mutex<Known>);
 struct Known {
     /// How many settings windows are gone: a list that was asked for by one of them isn't kept any more.
     gone: u64,
-    /// Only the latest request for this window can replace its list.
-    request: u64,
     /// By the id the page has for it.
     places: HashMap<String, String>,
 }
@@ -54,14 +51,12 @@ impl Installed {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn request(&self) -> (u64, u64) {
-        let mut known = self.lock();
-        known.request += 1;
-        (known.gone, known.request)
+    fn window(&self) -> u64 {
+        self.lock().gone
     }
 
     /// The list for the page of the window that was there at `window`, and keeps where the apps are.
-    fn give(&self, request: (u64, u64), apps: Vec<InstalledApp>) -> Vec<Listed> {
+    fn give(&self, window: u64, apps: Vec<InstalledApp>) -> Vec<Listed> {
         let (listed, places) = apps
             .into_iter()
             .map(|InstalledApp { place, name, category, files, .. }| {
@@ -70,7 +65,7 @@ impl Installed {
             })
             .unzip();
         let mut known = self.lock();
-        if (known.gone, known.request) == request {
+        if known.gone == window {
             known.places = places;
         }
         listed
@@ -83,33 +78,7 @@ impl Installed {
     /// The settings window is gone.
     pub fn settings_closed(&self) {
         let mut known = self.lock();
-        *known = Known { gone: known.gone + 1, ..Known::default() };
-    }
-}
-
-/// A slow system call holds its slot until it returns, even if the page has
-/// stopped waiting. File commands use the runtime's other blocking workers.
-pub(crate) struct Lookups<const MAX: usize>(AtomicUsize);
-
-impl<const MAX: usize> Lookups<MAX> {
-    pub(crate) const fn new() -> Self {
-        Self(AtomicUsize::new(0))
-    }
-
-    pub(crate) async fn run<T: Send + 'static>(&'static self, work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
-        self.0.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| (n < MAX).then_some(n + 1))
-            .map_err(|_| "too many app lookups are still running")?;
-        struct Slot(&'static AtomicUsize);
-        impl Drop for Slot {
-            fn drop(&mut self) {
-                self.0.fetch_sub(1, Ordering::Relaxed);
-            }
-        }
-        let slot = Slot(&self.0);
-        tauri::async_runtime::spawn_blocking(move || {
-            let _slot = slot;
-            work()
-        }).await.map_err(|e| e.to_string())
+        *known = Known { gone: known.gone + 1, places: HashMap::new() };
     }
 }
 
@@ -124,16 +93,15 @@ fn id_of(place: &str) -> String {
 pub async fn installed_apps(window: WebviewWindow) -> Result<Vec<Listed>, String> {
     check(&window)?;
     let app = window.app_handle().clone();
-    let request = app.state::<Installed>().request();
+    let window = app.state::<Installed>().window();
     let look = move || {
         let started = Instant::now();
         let apps = in_order(system::installed_apps(&app.config().identifier));
         let ms = started.elapsed().as_millis() as u64;
         app.state::<Overlays>().logger()(json!({ "kind": "installed", "apps": apps.len(), "ms": ms }));
-        app.state::<Installed>().give(request, apps)
+        app.state::<Installed>().give(window, apps)
     };
-    static LISTS: Lookups<2> = Lookups::new();
-    LISTS.run(look).await
+    tauri::async_runtime::spawn_blocking(look).await.map_err(|e| e.to_string())
 }
 
 /// The icon of an app of that list, `size` pixels square (16 to 256), as RGBA bytes row by row from the top.
@@ -162,7 +130,7 @@ mod tests {
     fn the_page_gets_the_apps_without_their_places() {
         let installed = Installed::default();
         let pen = InstalledApp { category: Some("public.app-category.utilities".into()), same: Some("com.example.pen".into()), ..app("/Applications/Pen.app", "Pen") };
-        let listed = installed.give(installed.request(), vec![pen, app("/Applications/Brush.app", "Brush")]);
+        let listed = installed.give(installed.window(), vec![pen, app("/Applications/Brush.app", "Brush")]);
         let id = listed[0].id.clone();
         assert_eq!(serde_json::to_value(&listed[0]).unwrap(), json!({ "id": id, "name": "Pen", "category": "public.app-category.utilities", "files": ["Pen.app"] }));
         assert_eq!(serde_json::to_value(&listed[1]).unwrap()["category"], json!(null));
@@ -170,32 +138,21 @@ mod tests {
         assert!(!serde_json::to_string(&listed).unwrap().contains("Applications"));
         assert_eq!(installed.place(&id).as_deref(), Some("/Applications/Pen.app"));
         assert_eq!(installed.place("/Applications/Pen.app"), None, "a place is no id");
-        assert_eq!(installed.give(installed.request(), vec![app("/Applications/Pen.app", "Pen")])[0].id, id, "the same in the next list");
+        assert_eq!(installed.give(installed.window(), vec![app("/Applications/Pen.app", "Pen")])[0].id, id, "the same in the next list");
         assert_eq!(installed.place(&listed[1].id), None, "that one is gone by now");
     }
 
     #[test]
     fn once_the_window_is_gone_nothing_is_known_any_more() {
         let installed = Installed::default();
-        let window = installed.request();
+        let window = installed.window();
         let id = installed.give(window, vec![app("/Applications/Pen.app", "Pen")])[0].id.clone();
         installed.settings_closed();
         assert_eq!(installed.place(&id), None);
         installed.give(window, vec![app("/Applications/Pen.app", "Pen")]);
         assert_eq!(installed.place(&id), None, "a list that came too late");
-        installed.give(installed.request(), vec![app("/Applications/Pen.app", "Pen")]);
+        installed.give(installed.window(), vec![app("/Applications/Pen.app", "Pen")]);
         assert!(installed.place(&id).is_some(), "the next window's");
-    }
-
-    #[test]
-    fn a_late_scan_cannot_displace_the_apps_from_a_retry() {
-        let installed = Installed::default();
-        let first = installed.request();
-        let retry = installed.request();
-        let current = installed.give(retry, vec![app("/Applications/Pen.app", "Pen")]);
-        let obsolete = installed.give(first, vec![app("/Applications/Brush.app", "Brush")]);
-        assert!(installed.place(&current[0].id).is_some());
-        assert!(installed.place(&obsolete[0].id).is_none());
     }
 
     #[test]

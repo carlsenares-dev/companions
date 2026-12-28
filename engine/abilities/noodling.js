@@ -18,7 +18,7 @@ import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { popIn } from './badge.js';
 import { shove } from './weapons.js';
-import { coat, spread } from './paintover.js';
+import { coat } from './paintover.js';
 import { sized, inkUnit } from './crabparts.js';
 import { footing } from './footing.js';
 
@@ -31,14 +31,13 @@ const SPARK = ['...../...../..#../...../.....', '...../..#../.###./..#../.....',
   .map(art => art.split('/').flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[c, r]] : []))));
 
 // The word over its head on a dark strip: the spark turns, and a light runs along the letters. Set its
-// `word` to change it (it pops again), `stopped` to hold the spark open wide, `big` for all colors, `unit` for another size
-// (screen pixels a square of it has).
+// `word` to change it (it pops again), `stopped` to hold the spark open wide, `big` for all colors.
 export function wordOver(me, word) {
   const born = clockNow();
   const prop = { kind: 'thinkingWord', owner: me, word, since: born, stopped: false, big: false, alpha: 1, drawFront(now) {
     const b = me.bbox;
     if (!b || me.alpha <= 0) return;
-    const ctx = env.ctx, u = prop.unit ?? inkUnit(), text = spoken(prop.word).toUpperCase(), wide = textWidth(text);
+    const ctx = env.ctx, u = inkUnit(), text = spoken(prop.word).toUpperCase(), wide = textWidth(text);
     const w = (prop.word ? wide + 4 : 0) + 9, h = 9, k = popIn(clamp((now - prop.since) / 180, 0, 1));
     const hop = Math.round((k - 1) * 2 * u);
     // Over its head, on the screen; where there's no room over it, beside it.
@@ -169,7 +168,7 @@ async function allColors(g, word) {
   word.big = true;
   word.say(saying('Thinking so hard...'));
   p.eyes = 'closed'; p.armL = p.armR = 'head';
-  await spread(700, g, me, paint);
+  await animate(700, g, t => { paint.progress = t; });
   await animate(2600, g, t => {
     me.jump = Math.round(easeInOut(clamp(Math.min(t / 0.6, (1 - t) / 0.1), 0, 1)) * 11) * s;
     me.rot = 0.05 * Math.sin(t * 60) * t;
