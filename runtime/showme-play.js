@@ -5,7 +5,7 @@
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
 import { attackMoves, possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
-import { ability } from '../engine/abilities.js';
+import { ability, readyUltras } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft } from '../engine/world.js';
@@ -25,6 +25,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 export function createPlayer(rt) {
   const { sessions, leaveOver, intoSight } = rt;
   const waiting = new Set();              // promises waiting for a frame condition
+  const lastUltra = new Map();            // design id -> which of its ultras was shown last
   let snow = null;                        // the weather's code, once a Show me needed it
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
@@ -223,6 +224,13 @@ export function createPlayer(rt) {
     return STEPS[key];
   }
 
+  // Which of its last resorts is shown: one after the other, the first one first.
+  function nextUltra({ design }) {
+    const all = readyUltras(design), next = all[(all.indexOf(lastUltra.get(design.id)) + 1) % all.length];
+    lastUltra.set(design.id, next);
+    return next;
+  }
+
   // Starts it: its runs (the runtime's), with the partner where it has one. `own`: the host's own version of a move that one
   // does alone.
   function start(me, key, partner, own) {
@@ -231,7 +239,7 @@ export function createPlayer(rt) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
       case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
-      case 'fight.ultra': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB)));
+      case 'fight.ultra': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me) })));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));

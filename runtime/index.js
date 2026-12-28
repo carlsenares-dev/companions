@@ -15,7 +15,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
+import { duelOn, duelApart, releaseDuelFeet } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -555,7 +555,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
       for (const me of cast) {
         if (players.includes(me) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
-          || dueling(me) || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
+          || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, g => goes(g));
       }
     };
@@ -577,7 +577,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable, not in a duel and not just hit by something. True when it starts.
     acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
-      const ok = o => reachable(o) && !unseen(o) && !dueling(o) && !strikes.reacts(o)
+      const duel = duelOn(), ok = o => reachable(o) && !unseen(o) && !duel?.fighters.includes(o) && !strikes.reacts(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
       runGroup([me, ...others], shared(others, script, alone));

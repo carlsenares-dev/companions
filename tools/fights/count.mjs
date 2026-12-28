@@ -268,9 +268,9 @@ else {
     jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
   }
   if (option('clash', 0)) {
-    const { ability, loadAbilities } = tools[5];
+    const { ability, loadAbilities, ultrasOf } = tools[5];
     await loadAbilities(designs);
-    const four = ids.filter(id => (designs[id].fight?.god || designs[id].fight?.godmode) && ability(designs[id].fight.ultra)?.meets), all = [];
+    const four = ids.filter(id => (designs[id].fight?.god || designs[id].fight?.godmode) && ability(ultrasOf(designs[id])[0])?.meets), all = [];
     for (let k = 0; k < option('clash', 0); k++) four.forEach((a, i) => four.slice(i + 1).filter(b => designs[a].fight.god || designs[b].fight.god).forEach(b => all.push([...(k % 2 ? [b, a] : [a, b]), 7000 + from + k, { brief: true }, { meet: true }])));
     jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
   }
