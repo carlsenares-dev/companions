@@ -358,7 +358,7 @@ both('A drawing is used for the first time while a skin of it is changed in anot
     if (as(w).toSorted().join() !== then.toSorted().join()) wrong[what] = as(w);
   }
   assert.deepEqual(wrong, {});
-}, { todo: 'a renamed one is there as it was, too, and a deleted one is there again' });
+});
 
 // ---------- orders by chance ----------
 // One or two windows in which somebody colors, uses, renames, deletes and brings back skins and their drawing, over a companion, its

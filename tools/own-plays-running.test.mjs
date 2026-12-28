@@ -4,7 +4,6 @@
 import { startLive, design as read } from './live-runtime.mjs';           // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setImmediate } from 'node:timers/promises';
 import { sleep } from '../engine/acts.js';
 import { ability, registerAbilities } from '../engine/abilities.js';
 import { attackStyle, can } from '../engine/catalog.js';
@@ -302,12 +301,21 @@ for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['
 
 test('the only one there is goes after its Show me was asked for, while the companion still ends what it does: there is nothing to show, and it stays', () => page(['bit'], async (live, bit) => {
   const [file] = live.sets.bit;
-  begin(live, bit, walkTo(bit.x < 600 ? 900 : 300));
+  const walk = walkTo(bit.x < 600 ? 900 : 300);
+  const cleanup = Promise.withResolvers();
+  let ending = false;
+  begin(live, bit, async g => {
+    try { await walk(g); }
+    finally { ending = true; await cleanup.promise; }
+  });
   await live.step(10);
   let answer = null;
   live.runtime.showMe.play('bit', `bit.${file.play.id}`).then(a => { answer = a; });
-  await setImmediate();                                                     // (it is chosen, and waits for the walk to end)
-  live.runtime.setOwn('bit', { animations: [] });
+  try {
+    assert.ok(await live.until(() => ending, 60), 'the Show me interrupted the walk');
+    assert.ok(!answer && !pictureOf(bit), 'the Show me waits for the walk to finish cleaning up');
+    live.runtime.setOwn('bit', { animations: [] });
+  } finally { cleanup.resolve(); }
   assert.equal(bit.design.plays, undefined);
   assert.ok(await live.until(() => answer, 900));
   assert.deepEqual([answer, live.cast.includes(bit)], [{ played: false, reason: 'nothing' }, true]);

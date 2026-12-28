@@ -82,6 +82,19 @@ test('an environment that is missing, or open to more than main and the version 
   assert.equal(check({}, { environments: {} }).problems.length, 2);
 });
 
+test('both environments require exactly branch main and tag v*', () => {
+  const [main, tags] = protectedEnvironment().policies;
+  for (const name of Object.keys(SECRETS)) {
+    const withPolicies = (policies) => check({}, {
+      environments: { release: protectedEnvironment(), 'release-apple': protectedEnvironment(), [name]: protectedEnvironment({ policies }) },
+    });
+    assert.deepEqual(withPolicies([tags, main]).problems, []);
+    for (const policies of [[], [main], [tags], [main, main], [tags, tags], [tags, main, main], [{ ...main, type: 'tag' }, tags]]) {
+      only(withPolicies(policies), new RegExp(`environment ${name} `));
+    }
+  }
+});
+
 test('a trial may be any commit, and hears what a release would still need', () => {
   const trial = { trial: true, refType: 'branch', refName: 'feature' };
   assert.deepEqual(check(trial, { tags: { [TAG]: OTHER_SHA }, comparison: 'diverged' }), { problems: [], warnings: [] });

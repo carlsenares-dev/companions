@@ -171,6 +171,22 @@ await part('by touch', async () => {
   check('its parachute still has the picked color', companions[SKIN].look.whole?.key, companions[SKIN].look.whole?.key === 'gold');
 });
 
+await part('before a color is chosen, and after the design changes', async () => {
+  const { recolorRow } = await import('/ui/recolor.js'), recolor = { open: true }, changes = [];
+  const row = id => recolorRow({ recolor, room: 400, undo: () => null, say() {}, setCompanion: change => changes.push(change) }, companions[id]);
+  const press = (line, key) => line.querySelector('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key }));
+  for (const id of [SKIN, 'skin-knight']) runtime.setCompanion(id, { skin: 'red', paint: {} });
+  const first = row(SKIN);
+  press(first, 'ArrowRight');
+  press(first, 'Enter');
+  check('the first arrow without a previous choice goes to the first color', recolor.at, recolor.at === 0 && changes[0]?.paint[`head${HAIR}`] === true);
+  press(first, 'Home');
+  changes.length = 0;
+  const next = row('skin-knight');
+  press(next, 'Enter');
+  check('the same number in another design neither marks nor changes a color', next.querySelector('.recolor-says').textContent, !next.querySelector('.recolor-pick.on') && !changes.length);
+});
+
 await part('with the keyboard', async () => {
   await open(SKIN, 'red');
   const { groups } = figure(SKIN);
@@ -265,14 +281,27 @@ await part('room', async () => {
   for (const [width, height, there] of [[760, 520, true], [1040, 744, false], [360, 640, false], [360, 640, true]]) {
     await size(width, height);
     await bars(there);
-    let widest = 0;
+    let widest = 0, lowest = -Infinity;
     for (const id of [SKIN, 'skin-knight', 'unicorn', 'spider', 'anansi']) {
       await open(id, 'red');
       const row = one('.recolor').getBoundingClientRect(), out = [picker(), ...picker().children, one('.recolor .eyes-side')].map(node => node.getBoundingClientRect().right - row.right);
       out.push(picker().scrollWidth - picker().clientWidth);
       widest = Math.max(widest, ...out);
+      // Its words come as the pointer gets there, one line of them or two, and what is under them goes down for that.
+      if (!isNew) continue;
+      runtime.setCompanion(id, { paint: { [figure(id).groups[0].letters[0]]: false } });
+      await until(() => focusOn('recolor:back'));
+      const line = one('.recolor-says');
+      for (const words of [says(), 'W '.repeat(60)]) {
+        line.textContent = '';
+        await frames();
+        line.textContent = words;
+        await frames();
+        lowest = Math.max(lowest, line.getBoundingClientRect().bottom - focusOn('recolor:back').getBoundingClientRect().top);
+      }
     }
     check(`${width} px${there ? ' with scroll bars' : ''}: it fits its card`, `${widest.toFixed(1)} px over`, widest <= 0.5);
+    if (isNew) check(`${width} px${there ? ' with scroll bars' : ''}: however many lines its words have, the button is under them`, `${lowest.toFixed(1)} px over`, lowest <= 0.5);
   }
   await bars(false);
   await size(1040);

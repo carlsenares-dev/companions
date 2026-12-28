@@ -7,7 +7,7 @@
 // is, and falls on it from there.
 
 import { wait, animate, clamp, lerp, rand, easeOut } from '../core.js';
-import { later } from '../clock.js';
+import { laterIn } from './recipient.js';
 import { setShape, pulse } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
 import { say } from '../speech.js';
@@ -62,7 +62,7 @@ export default {
       p.eyes = 'center';
       if (mite.foe) return;
       say(g, 'It worked!', 1200).catch(() => {});
-      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-7, 7) * s, me.y - rand(11, 18) * s, 460), k * 170);
+      for (let k = 0; k < 3; k++) laterIn(g, () => fx.star(me.x + rand(-7, 7) * s, me.y - rand(11, 18) * s, 460), k * 170);
       pulse(me, 'stretch');
       await animate(300, g, t => { me.bob = -Math.round(2 * s * Math.sin(Math.PI * easeOut(t))); });
       me.bob = 0;

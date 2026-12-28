@@ -2,7 +2,7 @@
 // answers as src-tauri does (fake-app.mjs). A headless Chrome with a disposable profile; nothing of this computer
 // is touched.   node --test desktop/tests/made.test.mjs
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { readMade, withId, writeMade } from '../../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../../engine/own-file.js';
@@ -14,7 +14,24 @@ import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
 
 const server = await servePages(), browser = await launchBrowser();
-test.after(async () => { await browser.close(); server.close(); });
+nodeTest.after(async () => { await browser.close(); server.close(); });
+
+// Include the last exchanges even when the test itself runs out of time while awaiting a page.
+let current;
+function test(name, options, run) {
+  return nodeTest(name, options, async t => {
+    current = null;
+    const report = () => {
+      if (!current) return;
+      const { windows, cast, rev, gates, asked, errors, tickets, closing, timeWasUp } = current;
+      t.diagnostic(JSON.stringify({ pages: Object.keys(windows), cast, rev, tickets, closing, timeWasUp, gates: Object.keys(gates),
+        commands: asked.filter(a => a.command !== 'set_hit_regions').slice(-10).map(({ from, command, args }) =>
+          [from, command, args.id, args.ticket, args.stay, args.gone]), errors: errors.slice(-3) }));
+    };
+    t.signal.addEventListener('abort', report);
+    try { await run(); } catch (error) { report(); throw error; } finally { t.signal.removeEventListener('abort', report); }
+  });
+}
 
 // ---------- what a person does ----------
 const node = key => `document.querySelector('[data-focus="${key}"]')`;
@@ -39,7 +56,11 @@ const type = (win, text, keep = true) => win.evaluate(`(() => {
   field.dispatchEvent(new Event('input', { bubbles: true }));
   if (${keep}) field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 })()`);
-const title = `document.querySelector('.main h1').textContent`;
+const title = `document.querySelector('.page h1').textContent`;
+// To a companion's page: from the list, or for one that isn't on the screen from Add companions.
+async function visit(win, id) {
+  if (await win.evaluate(`!${node(`roster:${id}`)}`)) { await click(win, 'add'); await click(win, `add:${id}`); } else await click(win, `roster:${id}`);
+}
 const words = (win, selector) => win.evaluate(`[...document.querySelectorAll('${selector}')].map(n => n.textContent).join(' | ')`);
 
 // ---------- what is there ----------
@@ -65,7 +86,7 @@ async function same(app, what) {
 
 // An app with both overlays and the settings window.
 async function start(kept = {}, options = {}) {
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], ...kept }, ...options });
+  const app = current = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], ...kept }, ...options });
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   app.settings = await app.openSettings();
   return app;
@@ -145,7 +166,7 @@ test('a skin dropped on the settings window walks on the desktop, and stays thro
 });
 
 test('a skin dropped before the menu is there waits for it', { timeout: 60000 }, async () => {
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  const app = current = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   let open;
   app.gates.settings_attach = new Promise(done => { open = done; });
@@ -153,8 +174,65 @@ test('a skin dropped before the menu is there waits for it', { timeout: 60000 },
   for (const end = Date.now() + 5000; !app.asked.some(a => a.command === 'settings_attach'); await sleep(20)) if (Date.now() > end) assert.fail('the page never asked');
   assert.equal(await drop(app.settings, 'gardener', 'Nova.png'), true, 'the browser never opens it');
   open();
-  await app.settings.until(`document.querySelector('.main h1')?.textContent === 'Nova'`, 'its page');
+  await app.settings.until(`document.querySelector('.page h1')?.textContent === 'Nova'`, 'its page');
   await same(app, 'dropped early');
+  await clean(app);
+});
+
+test('a late disk failure stays visible after successful requests and holds closing and Quit until a save works', { timeout: 60000 }, async () => {
+  const app = await start(), { settings } = app;
+  const change = value => settings.evaluate(`__companions.store.set('panel.tab', '${value}'); __companions.store.allSent()`);
+  const warning = STRINGS['closing.setting'];
+  const notice = words => settings.until(`document.querySelector('.notices')?.textContent.includes(${JSON.stringify(words)})`, words);
+  const write = failed => {
+    app.settingsWrite = { rev: app.settingsWrite.rev + 1, failed };
+    settings.send({ type: 'settingsWrite', ...app.settingsWrite });
+  };
+  assert.deepEqual(await change('first'), []);
+  write(true);
+  await notice(warning);
+  assert.deepEqual(await change('next'), []);
+  assert.equal(await words(settings, '.notice p'), warning);
+  assert.equal(await settings.evaluate("!!document.querySelector('.notice button')"), false);
+  assert.equal(await app.closeSettings(), false);
+  await notice(`${warning} ${STRINGS['closing.again']}`);
+  write(false);
+  await settings.until("!document.querySelector('.notice')", 'the retry takes the warning away');
+  for (const end = Date.now() + 5000; app.stayed; await sleep(20)) if (Date.now() > end) assert.fail('still held after recovery');
+
+  // Quit reaches the disk before the delayed writer has told the page anything.
+  assert.deepEqual(await change('last'), []);
+  app.settingsWrite = { rev: 3, failed: true };
+  assert.equal(await app.closeSettings({ quits: true }), false);
+  await notice(`${warning} ${STRINGS['closing.quitAgain']}`);
+  write(false);
+  await notice(STRINGS['closing.saved']);
+  settings.send({ type: 'settingsWrite', rev: 3, failed: true });
+  assert.equal(await app.closeSettings({ quits: true }), true);
+  await clean(app);
+});
+
+test('opening Settings shows a write failure that happened while it was closed', { timeout: 60000 }, async () => {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  app.settingsWrite = { rev: 1, failed: true };
+  const settings = await app.openSettings();
+  assert.equal(await words(settings, '.notice p'), STRINGS['closing.setting']);
+  app.settingsWrite = { rev: 2, failed: false };
+  assert.equal(await app.closeSettings(), true, 'the final write worked');
+  await clean(app);
+});
+
+test('settings from a newer app ask for an update', { timeout: 60000 }, async () => {
+  const app = await start({}, { saves: false, newerSettings: true });
+  assert.equal(await words(app.settings, '.notice p'), STRINGS.newerSettings);
+  await clean(app);
+});
+
+test('Settings names the damaged file kept at startup', { timeout: 60000 }, async () => {
+  const name = 'settings.corrupt-2.json', app = await start({}, { settingsKeptAside: name });
+  assert.equal(await words(app.settings, '.notice p'), STRINGS.settingsKeptAside.replace('{name}', name));
+  await click(app.settings, 'notice:0');
+  await app.settings.until(`!document.querySelector('.notice')`, 'the recovery notice to go');
   await clean(app);
 });
 
@@ -163,27 +241,25 @@ test('a run that saves no settings says so once, and everyone can be switched al
   const notices = () => words(settings, '.notice p');
   assert.equal(await notices(), STRINGS.notSaving);
   for (const [who, name] of [[id, 'Nova'], ['clawd', 'Clawd']]) for (const on of [true, false]) {
-    await click(settings, `roster:${who}`);
+    await visit(settings, who);
     await settings.until(`${title} === '${name}'`, 'its page');
-    await click(settings, 'hero:onScreen');
-    await settings.until(`__companions.runtime.getOptions().companions.includes('${who}') === ${on} && ${node('hero:onScreen')}.getAttribute('aria-checked') === '${on}'`, `${who} ${on}`);
+    await click(settings, `onscreen:${who}`);
+    await settings.until(`__companions.runtime.getOptions().companions.includes('${who}') === ${on} && ${node(`onscreen:${who}`)}.getAttribute('aria-checked') === '${on}'`, `${who} ${on}`);
     await sleep(60);
-    assert.deepEqual([await notices(), await words(settings, '.hero .note')], [STRINGS.notSaving, '']);
+    assert.deepEqual([await notices(), await words(settings, '.page .notes .note')], [STRINGS.notSaving, '']);
     await same(app, `${who} ${on}`);
   }
-  // Read and put away, it doesn't come again. The tray's pause has a line of its own while it lasts.
+  // Read and put away, it doesn't come again.
   await click(settings, 'notice:0');
   await settings.until(`!document.querySelector('.notice')`, 'it to go');
-  settings.send({ type: 'paused', on: true });
-  await settings.until(`document.querySelectorAll('.notice').length === 1 && !document.querySelector('.notice button')`, 'the pause');
-  settings.send({ type: 'paused', on: false });
-  await settings.until(`!document.querySelector('.notice')`, 'its end');
+  await click(settings, 'everyone');
+  assert.equal(await notices(), '');
   await clean(app);
 });
 
 test('whatever fails once, and in whatever order answers and events come, the pages show what is kept', { timeout: 120000 }, async () => {
   for (const eventsLate of [false, true]) {
-    const app = await start(), { settings } = app, notes = () => words(settings, '.main .note');
+    const app = await start(), { settings } = app, notes = () => words(settings, '.page .notes .note');
     const refused = async (command, act, what) => {
       app.fail[command] = 1;
       await act();
@@ -227,7 +303,7 @@ test('whatever fails once, and in whatever order answers and events come, the pa
     await same(app, 'deleted while a save waited');
 
     // One of the app's own: refused, then on screen though the list couldn't be saved.
-    await click(settings, 'roster:clawd');
+    await visit(settings, 'clawd');
     await settings.until(`${title} === 'Clawd'`, 'its page');
     await refused('set_on_screen', () => click(settings, 'hero:onScreen'), 'a shipped one');
     assert.equal(await switchedOn(settings, 'clawd'), false);
@@ -236,7 +312,7 @@ test('whatever fails once, and in whatever order answers and events come, the pa
     await settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(STRINGS.listNotSaved)})`, 'the notice');
     assert.equal(await switchedOn(settings, 'clawd'), true);
     await same(app, 'on screen, not saved');
-    assert.equal(app.errors.every(e => /write-failed|list-not-saved/.test(e)), true, app.errors.join('\n'));
+    assert.deepEqual(app.errors, ['settings: write-failed', 'settings: list-not-saved']);
     await app.close();
   }
 });
@@ -252,9 +328,12 @@ test('what every skin has, its moves and its armor, is on the overlay too, and s
     })()`), { armor: [], moves: [] }, `${what}: nothing of it is missing`);
   };
   await click(settings, `roster:${id}`);
-  await settings.until(`!!${node('clothes:moonarmor')} && !!${node('does:playergiant')}`, 'its armor and its moves in the menu');
+  await settings.until(`!!${node('clothes:moonarmor')}`, 'its armor in the menu');
   await click(settings, 'clothes:moonarmor');
+  await click(settings, 'tab:moves');
+  await settings.until(`!!${node('does:playergiant')}`, 'and its moves');
   await click(settings, 'does:playergiant');
+  await click(settings, 'tab:looks');
   for (const label of ['overlay-0', 'overlay-1', 'settings']) await has(app.windows[label], label);
   const before = await overlay.evaluate(`JSON.stringify(${me}.design.body.palette)`);
   await otherFile(settings, 'soot');
@@ -295,11 +374,15 @@ test('who is on screen is told before the companion itself: it is on screen once
   // On an overlay as well: it is told to appear, and its design comes later.
   const [here, there] = [0, 1].map(i => app.windows[`overlay-${i}`]);
   here.send({ type: 'appear', id: late });
-  await sleep(100);
+  for (const end = Date.now() + 5000; !app.errors.length; await sleep(20)) if (Date.now() > end) assert.fail('the missing design was not reported');
+  assert.equal(await here.evaluate(`__companions.runtime.isReady('${late}')`), false);
   for (const overlay of [here, there]) overlay.send({ type: 'madeSaved', id: late, rev: app.rev, text });
   await same(app, 'told late');
   assert.equal(app.errors.length, 1, 'it said once that it had nobody to show');
-  assert.match(app.errors.pop(), new RegExp(`overlay-0: .*${late}`));
+  assert.equal(app.errors.pop(), 'overlay-0: load-failed');
+  assert.deepEqual(app.logged.filter(e => e.kind === 'error'), [
+    { overlay: 'overlay-0', kind: 'error', source: 'overlay', message: 'load-failed' },
+  ]);
   assert.deepEqual(app.asked.filter(a => a.command === 'set_on_screen'), [], 'what the app says is never sent back as a choice');
   await clean(app);
 });
@@ -313,14 +396,16 @@ test('files that can not be used cost the others nothing, and the menu names the
   const app = await start(kept, { problems });
   assert.deepEqual((await app.where()).flat().sort(), ['bit', ...files.keys()].sort());
   await click(app.settings, 'makeentry');
-  await app.settings.until(`document.querySelector('.main').textContent.includes(${JSON.stringify(STRINGS['made.problems'])})`, 'the list of them');
-  const said = await words(app.settings, '.main');
+  await app.settings.until(`document.querySelector('.page').textContent.includes(${JSON.stringify(STRINGS['made.problems'])})`, 'the list of them');
+  const said = await words(app.settings, '.page');
   for (const id of ids) assert.ok(said.includes(id), `${id} is named: ${said}`);
   assert.ok(!/Error|undefined|at .*js:/.test(said), said);
   assert.equal(app.kept.files.has(ids[2]), true, 'and it stays');
   await click(app.settings, `roster:${one}`);
   await app.settings.until(`${title} === 'Nova'`, 'a good one');
-  assert.ok(app.errors.every(e => e.includes(ids[2])), app.errors.join('\n'));
+  assert.deepEqual(app.logged.filter(e => e.kind === 'error').sort((a, b) => a.overlay.localeCompare(b.overlay)),
+    ['overlay-0', 'overlay-1'].map(overlay => ({ overlay, kind: 'error', source: 'overlay', message: 'invalid-design' })));
+  assert.equal(app.logged.find(e => e.overlay === 'settings' && e.kind === 'started').companions, app.cast.length);
   await app.close();
 });
 
@@ -345,38 +430,55 @@ test('one that stops goes from its overlay alone; the settings window says so an
   const files = await twoFiles(), [id, other] = files.keys();
   const app = await start({ files, cast: ['bit', id, other] }), overlay = app.windows['overlay-0'];
   const breakIt = async () => {
+    assert.deepEqual(app.errors, []);
     const was = app.asked.filter(a => a.command === 'failed').length;
     // (Until it was reported: what decides how soon it is drawn again asks the same function, app/pacing.js, and may come first. Then no more: the
     // pose is still the same when it is tried again.)
-    await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = () => { throw new Error('a broken drawing'); }`);
+    await overlay.evaluate(`window.breaks = 0; __companions.runtime.inspect.all['${id}'].pose.swap = () => { window.breaks++; throw new Error('a broken drawing'); }`);
     for (const end = Date.now() + 5000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
-    await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = null`);
+    const calls = await overlay.evaluate(`__companions.runtime.inspect.all['${id}'].pose.swap = null; window.breaks`);
+    // Drawing it failed once. Each earlier call came from the frame scheduler.
+    assert.deepEqual(app.errors, Array(calls - 1).fill('overlay-0: pacing-failed'));
+    app.errors.splice(0, calls - 1);
   };
   await click(app.settings, `roster:${id}`);
   await app.settings.until(`${title} === 'Nova'`, 'its page');
   await breakIt();
   await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
   assert.deepEqual((await app.where())[0].sort(), ['bit', other].sort());
-  assert.equal(await words(app.settings, '.hero .note p'), `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
+  assert.equal(await words(app.settings, '.page .notes .note p'), `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
   assert.ok(app.kept.cast.includes(id), 'it stays in the saved list');
   // A window opened later knows it too.
   await app.windows.settings.close();
   app.settings = await app.openSettings();
   await click(app.settings, `roster:${id}`);
-  await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
-  await click(app.settings, 'tryAgain');
+  const retry = async () => {
+    await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
+    await click(app.settings, 'tryAgain');
+  };
+  await retry();
   await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
   await app.settings.until(`!${node('tryAgain')}`, 'nothing more to say');
+  // The overlay can have reported the second failure before Settings hears of it.
+  let deliver;
+  app.gates.failed = new Promise(done => { deliver = done; });
+  await breakIt();
+  assert.equal(await app.settings.evaluate(`!!${node('tryAgain')}`), false);
+  const retried = retry();
+  delete app.gates.failed;
+  deliver();
+  await retried;
+  await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
   // After the third time it stays off until the next start, or until it gets another design.
   await breakIt();
-  await click(app.settings, 'tryAgain').catch(() => {});
-  await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
-  await breakIt();
-  await app.settings.until(`document.querySelector('.hero .note')?.textContent === ${JSON.stringify(`${STRINGS.stopped} ${STRINGS.stoppedLastHelp}`)}`, 'that it stays off');
+  await app.settings.until(`document.querySelector('.page .notes .note')?.textContent === ${JSON.stringify(`${STRINGS.stopped} ${STRINGS.stoppedLastHelp}`)}`, 'that it stays off');
   await otherFile(app.settings, 'soot');
   await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
-  await app.settings.until(`!document.querySelector('.hero .note')`, 'nothing more to say');
-  assert.ok(app.errors.every(e => e.includes('a broken drawing')), app.errors.join('\n'));
+  await app.settings.until(`!document.querySelector('.page .notes .note')`, 'nothing more to say');
+  const failures = app.asked.filter(a => a.command === 'failed').map(a => a.args);
+  assert.deepEqual(failures.map(f => f.id), [id, id, id]);
+  for (const failure of failures) assert.match(failure.text, /a broken drawing/);
+  assert.deepEqual(app.errors, []);
   await app.close();
 });
 
@@ -407,7 +509,7 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   assert.equal(await app.closeSettings(), false);
   await settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(STRINGS['closing.again'])})`, 'what is not saved');
   assert.ok((await words(settings, '.notices')).includes('Bea'), 'with its name');
-  assert.equal(await settings.evaluate(`document.querySelector('.companion-settings').inert`), false);
+  assert.equal(await settings.evaluate(`document.querySelector('.companions-menu').inert`), false);
   assert.equal(nameKept(), 'Bea');
   // Another one that can't be saved, and the same window closes all the same.
   app.fail.made_save = true;
@@ -503,15 +605,20 @@ test('changed, deleted or brought back on its way to the other monitor: there is
   const answers = () => app.asked.filter(a => a.command === 'wandered');
   const monitor = () => app.cast.find(m => m.id === id).monitor;
   const change = eyes => app.settings.evaluate(`__companions.made.change('${id}', { eyes: '${eyes}' })`);
-  // Asks it to go until it walks (it can be busy). Resolves to its answer, once that is there.
+  // Asks it to go until it walks (it can be busy: it says so at once, which takes a slow computer a while). Resolves to its answer,
+  // once that is there.
   async function walks() {
     const win = app.windows[`overlay-${monitor()}`];
     for (;;) {
       const was = answers().length;
       app.wander(id);
-      await sleep(300);
-      if (answers().length === was) {
-        await win.until(`__companions.runtime.inspect.all['${id}'].moving`, 'it walks');
+      let moves = false;
+      for (const end = Date.now() + 25000; !moves && answers().length === was; await sleep(20)) {
+        if (Date.now() > end) assert.fail('it neither walked nor answered');
+        moves = await win.evaluate(`__companions.runtime.inspect.all['${id}'].moving`);
+      }
+      if (!moves) await sleep(300);
+      else if (answers().length === was) {
         return async () => {
           for (const end = Date.now() + 25000; answers().length === was; await sleep(20)) if (Date.now() > end) assert.fail('it never answered');
           return answers().at(-1).args.gone;
