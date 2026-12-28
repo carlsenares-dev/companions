@@ -14,7 +14,7 @@
     "body": "#D77757",
     "eye": "#211A16"
   },
-  "fight": { "godmode": true, "ultra": "ultracode" },
+  "fight": { "godmode": true, "ultra": ["ultracode", "ultrathink"] },
   "outfits": [
     "head",
     "body"
@@ -74,12 +74,25 @@
       "todosteps"
     ]
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true,
-    "party.host": true
+  "does": { "party.host": true },
+  "wardrobe": {
+    "suit": { "arms": "j", "legs": "p",
+      "front": { "on": ["jjjlwkkwljjj", "jjjjlttljjjj"], "over": [5, 2, ["tt"]] },
+      "side": { "on": ["jjjjjlwkw", "jjjjjjltl"], "over": [7, 2, ["t"]] } },
+    "hoodie": { "arms": "m",
+      "front": { "behind": [-1, -1, ["h............h"]], "on": ["hhhhhhhhhhhh", "mmmmsppsmmmm"] },
+      "side": { "behind": [-2, -1, ["hh", "hh"]], "on": ["hhhhhhhhh", "mmmmpppsm"] } },
+    "cape": {
+      "front": { "behind": [-3, -1, ["..o............o..", "..oiiiiiiiiiiiio..", ".ooiiiiiiiiiiiioo.", "oooiiiiiiiiiiiiooo"]], "on": ["oo........go", "............"] },
+      "side": { "behind": [-4, -1, ["...o.....", "..ooiiii.", ".oooiiii.", "ooooiiii."]], "on": ["oog......", "........."] } },
+    "armor": { "arms": "m", "legs": "p",
+      "front": { "behind": [-1, -1, ["l............l"]], "on": ["lmdllllmmdlm", "mddmmmmmmddm"] },
+      "side": { "on": ["lmdllllmd", "mddmmmmdd"] } },
+    "scarf": { "give": 0,
+      "front": { "on": ["rrrrrrrrrrrr", ".drrrrrrrrd."], "over": [-1, 0, ["r............r", ".......drr....", ".......drr...."]] },
+      "side": { "on": ["rrrrrrrrr", ".drrrrrd."], "over": [4, 1, ["drr", "drr"]] } },
+    "chain": { "give": 0,
+      "front": { "on": ["g..........g", ".dgdgdgdgdg."], "over": [5, 2, ["ll"]] },
+      "side": { "on": ["g.......g", ".dgdgdgd."], "over": [5, 2, ["ll"]] } }
   }
 }

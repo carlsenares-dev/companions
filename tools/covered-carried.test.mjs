@@ -11,6 +11,7 @@ import { ride } from '../engine/abilities/hitchhike.js';
 import { attackOnce } from '../engine/fights.js';
 import * as fx from '../engine/particles.js';
 import { discoverLedges } from '../engine/world.js';
+import { testDesign } from './skin/test-design.mjs';
 
 const ABILITIES = new URL('../engine/abilities/', import.meta.url);
 
@@ -23,8 +24,10 @@ const own = () => discoverLedges().find(l => l.ownerId === 'own');
 const at = x => ({ ledge: own(), dx: x - own().geom().x1, rest: 'stand' });
 const isCarried = me => !!me.carrier?.has();
 
+// (skin-...: one made from a player skin.)
+const drawn = id => (id.startsWith('skin-') ? testDesign(id.slice(5)) : design(id));
 async function scene(ids, windows, job) {
-  const live = await startLive({ designs: Object.fromEntries(ids.map(id => [id, design(id)])), options: { gatherings: 'never', alive: false, companions: ids } });
+  const live = await startLive({ designs: Object.fromEntries(ids.map(id => [id, drawn(id)])), options: { gatherings: 'never', alive: false, companions: ids } });
   let regions = [];
   live.runtime.on('hitRegions', list => { regions = list; });
   try {
@@ -51,13 +54,16 @@ const MEETINGS = {
   filefriend: ['explorer', 'clawd', (m, g, o) => m.filed([g, o])],
   foxride: ['fox', 'gingerbread', (m, g, o) => m.ride(o, g)],
   greatpaw: ['bastet', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
+  heartscale: ['anubis', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => true), { down: true }],
   hitchhike: ['clawd', 'snail', (m, g, o) => m.ride(o, g, at(800))],
   landahoy: ['docker', 'clawd', (m, g, o) => m.voyage([g, o])],
   littlehelpers: ['clawd', 'bit', (m, g, o) => m.sentOut([g, o])],
   ninthbit: ['byte', 'bit', (m, g, o) => m.ninthBit(g, o)],
+  owlfall: ['athena', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {})],
   paperslip: ['jiangshi', 'sticky-note', (m, g, o) => m.calm([g, o])],
   payload: ['packet', 'bit', (m, g, o) => m.carry(g, o)],
   pegasusride: ['pegasus', 'bit', (m, g, o) => m.ride(g, o)],
+  playergiantfight: ['skin-gardener', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { covered: true, sparks: true, down: true }],
   reminder: ['clawd', 'sticky-note', (m, g, o) => m.remind(o, g)],
   rounds: ['krampus', 'bit', (m, g, o) => m.carryOff(g, o)],
   ultracode: ['clawd', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
@@ -68,7 +74,7 @@ test('the list is complete: every ability that says it has somebody', () => {
   assert.deepEqual(those.map(file => file.replace('.js', '')).sort(), Object.keys(MEETINGS).sort());
 });
 
-// (What is painted past the edges of the screen, which that window covers all of, nobody sees.)
+// (What is painted past the edges of the screen, which that window covers all of, nobody sees, and nobody can click there.)
 const on = ({ l, t, r, b }) => l < OVER.r && r > OVER.l && t < OVER.b && b > OVER.t;
 // Plays the meeting, and looks at whom it takes along in every frame in which it does. The window over all of the screen is opened once that
 // one is off the ground, which the other one is still on. `sparks`: some fly in it, and these aren't cut.
@@ -87,7 +93,7 @@ const taken = ([who, whom, meeting, { covered = false, sparks = false, down = fa
     }
     if (++after < 2) continue;                             // (it is seen in the next frame)
     assert.ok(me.behind.includes('over') && unseen(me), `frame ${i}`);
-    assert.deepEqual(live.regions().filter(r => who !== 'bastet' || on({ l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height })), [], `frame ${i}`);
+    assert.deepEqual(live.regions().flatMap(({ parts }) => parts).filter(({ x, y, width, height }) => on({ l: x, t: y, r: x + width, b: y + height })), [], `frame ${i}`);
     if (sparks && fx.count()) continue;
     assert.equal(live.canvas.ctx.marks.filter(on).length, 0, `frame ${i}`);
     empty++;

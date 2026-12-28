@@ -17,6 +17,7 @@ const keyOf = (id, move) => `attack.${attackStyle(designs[id])}.${move}`, isOwn 
 // (Two of the plain blows are called like somebody's own: what is off isn't to be told from those by its name.)
 const PLAIN = new Set([...BLOWS, ...SHOTS].map(({ id }) => id));
 const WINDOWS = [{ id: 'left', kind: 'edge', x1: 60, x2: 1010, y: 270 }, { id: 'right', kind: 'edge', x1: 1060, x2: 1860, y: 390 }];
+const FRAME = 50;                          // ms, the cap used by the duel's movement
 
 // A duel of these two, and all that could be seen of it. off: { id: [its moves that are off] }, by a switch of the person's (saved), by a
 // page for a while (forNow), or not even there (gone).
@@ -34,15 +35,17 @@ async function duel(a, b, seed, off = {}, how = 'saved') {
       if (how === 'saved') world.runtime.setCompanion(id, { does }); else world.runtime.forNow(id, { does });
     }
     world.place(a, 'left', 300); world.place(b, seed % 4 ? 'left' : 'right', seed % 4 ? 760 : 1400);
-    await world.play(200);
+    await world.play(200, FRAME);
     const [A, B] = [a, b].map(world.me), t0 = world.now;
     world.runtime.commands.startDuel(A, B);
     let D = null;
-    await world.until(() => {
+    for (;;) {
       D ??= duelOn();
       for (const me of [A, B]) seen.push(me.x, me.y, me.jump, me.rot, me.alpha, D?.f.get(me).doing, D?.f.get(me).hp);
-      return world.now - t0 > 1500 && A.idle && B.idle;
-    }, 90000);
+      if (world.now - t0 > 1500 && A.idle && B.idle) break;
+      assert.ok(world.now - t0 <= 90000, `${a} and ${b}, ${seed}: still fighting after 90 seconds`);
+      await world.frame(FRAME);
+    }
     assert.deepEqual(world.errors.map(String), [], `${a} and ${b}, ${seed}`);
     return { result: D.result, did: { [a]: D.f.get(A).moves, [b]: D.f.get(B).moves }, seen: seen.join() };
   } finally {
@@ -90,9 +93,14 @@ test('with its strong ones off, how it decides a duel goes by those that are lef
 
 test('with only one left it is that one and the plain blows, from close by and from afar', async () => {
   for (const id of ['ares', 'artemis', 'hermes', 'raccoon']) for (const [k, only] of movesOf(id).entries()) {
-    const { did, result } = await duel(id, k % 2 ? 'clawd' : 'bit', 900 + k, { [id]: movesOf(id).filter(move => move !== only) });
-    assert.ok(result && did[id].length, `${id} with only ${only} does something`);
-    assert.deepEqual(did[id].filter(move => isOwn(id, move) && move !== only), [], `${id} with only ${only}`);
+    const did = [];                          // (in two duels: now and then it has lost one before it could begin anything)
+    for (const [i, foe] of ['bit', 'clawd'].entries()) {
+      const fought = await duel(id, foe, 900 + 30 * i + k, { [id]: movesOf(id).filter(move => move !== only) });
+      assert.ok(fought.result, `${id} with only ${only} and ${foe}: it is over`);
+      did.push(...fought.did[id]);
+    }
+    assert.ok(did.length, `${id} with only ${only} does something`);
+    assert.deepEqual(did.filter(move => isOwn(id, move) && move !== only), [], `${id} with only ${only}`);
   }
 });
 

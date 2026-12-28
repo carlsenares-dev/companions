@@ -16,9 +16,13 @@
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how
-//                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself
-//     ultra: async (g, targets, strike, slips = () => null) => { ... }, // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
+//                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself.
+//                                                           // later: it came to be when many had chosen among the others (catalog.js); blow: in a duel it is this one, as blows.js has them; odds: how often
+//                                                           // that hits, whoever it is for; partner: its Show me takes another companion
+//     kit: (me, f) => ({ moves, fits, may, guards, guard }), // which of its moves it brings along to a duel, and from where each may begin (playerfight.js)
+//     ultra: async (g, targets, strike, slips = () => null) => { ... }, // a duel's last resort, once ("ultra" in its design's "fight", one name or a list to pick from: fights.js)
 //     clear: (me, foe) => [{ side, over, after }, ...],     // ... that can miss: the ways out of it (abilities/miss.js)
+//     barred: (D, f) => ...,                               // ... that needs room: true while there is none for it in this duel, so it isn't let loose then
 //     quick: true,                                          // a way to travel that has it off its place at once, out of a big attack's way (getaway.js)
 //     leaves: (me, x, y, lands) => { ... },                 // what flies up where it leaps out of one's way, or comes down (its own, beside its travel)
 //     together: { stand, thrown, play: async (g, gF, targets, strike) => { ... } }, // a friend's last blow together ("with" in "fight"; thrown: it has thrown whom it beats down itself, so that one only sits)
@@ -40,12 +44,18 @@ export const BUILT_IN = new Set(['sword', 'bed', 'sit']);
 const WALKS = new Set(['walk', 'profile', 'hop', 'fly', 'roll', 'none']);   // the engine's own walk styles
 const loaded = new Map();
 
+// A design's last resorts in a duel, by name: "ultra" in its "fight" is one name, or a list of them. A duel picks one as it begins
+// (fights.js); the first is the one that stands for them all (its name in the menu, its picture, what a helper takes from it).
+export const ultrasOf = design => [design.fight?.ultra ?? []].flat();
+// ... and those that can be played now.
+export const readyUltras = design => ultrasOf(design).filter(name => ability(name)?.ultra);
+
 // The abilities a design names that aren't built into the engine. (A name with a dot is an animation of its own, registered
 // from its design: withPlays in plays.js. There is no file for it.)
 export function abilityNames(design) {
   const m = design.moves || {};
   const fight = design.fight;
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, fight?.ultra, fight?.fall, ...Object.values(fight?.with ?? {})].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, ...ultrasOf(design), fight?.fall, ...Object.values(fight?.with ?? {})].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
 }
 
 export async function loadAbilities(designs) {

@@ -2,7 +2,8 @@
 // not) with its Show me buttons, in six groups. Its attacks are with the pests and fights. Show me's buttons come from the runtime (runtime.showMe:
 // which keys a companion has, for which action, and who could be its partner); the menu has their
 // labels, and plays one through the host's showMe hook.
-import { actionsFor, can, hasSwitch, ownIdle, ownTravel, turn } from '../engine/catalog.js';
+import { actionsFor, can, hasSwitch, ownIdle, ownTravel } from '../engine/catalog.js';
+import { turn } from './turn.js';
 import { keepsStill } from '../engine/activity.js';
 import { asChosen } from '../engine/settings.js';
 import { t, STRINGS } from './strings.js';
@@ -56,6 +57,11 @@ export function menuOf(me, keys, extra = [], everyone = []) {
 export const switchable = group => group.rows.filter(r => !r.always);
 export const countOn = (me, group) => switchable(group).filter(r => can(asChosen(me), r.id)).length;
 
+function choose(design, does, id, on) {
+  turn(design, does, id, on);
+  does[id] ??= null;   // name it for the writer even when it's the default
+}
+
 // The cards of its actions. ctx: { runtime, play(id, key, options) → promise of true/false or
 // { played, reason }, refused (the Show me that couldn't be played: { id, key, text }), playing (what is
 // under way and its button: playingOf), setDoes(edit),
@@ -65,7 +71,7 @@ export function actionCards(ctx, me, menu) {
   return menu.map(g => {
     const n = countOn(me, g), m = switchable(g).length;
     const all = (key, text, on) => h('button', { type: 'button', 'aria-label': `${text}: ${g.title}`, 'data-focus': `${key}:${g.key}`,
-      onclick: () => ctx.setMany(`${key}:${g.key}`, `${text}: ${g.title}`, does => { for (const r of switchable(g)) turn(me.design, does, r.id, on); }) }, text);
+      onclick: () => ctx.setMany(`${key}:${g.key}`, `${text}: ${g.title}`, does => { for (const r of switchable(g)) choose(me.design, does, r.id, on); }) }, text);
     return card({ section: g.key, icon: ICONS[g.key], title: g.title, extra: [
       m ? h('span', { class: 'count' }, t('countOn', { n, m })) : null,
       m > 1 ? h('span', { class: 'bulk' }, all('allOn', t('allOn'), true), all('allOff', t('allOff'), false)) : null,
@@ -81,7 +87,7 @@ function actionRow(ctx, me, row) {
   const id = me.design.id, on = row.always || can(asChosen(me), row.id);
   const wide = ctx.columns === 2 && (row.keys.length > 1 || row.sub.length > 40);
   const toggle = switchButton({ on, title: on ? t('doesIt') : t('doesntDoIt'), label: row.label, focus: `does:${row.id}`,
-    onToggle: v => ctx.setDoes(does => turn(me.design, does, row.id, v)) });
+    onToggle: v => ctx.setDoes(does => choose(me.design, does, row.id, v)) });
   return h('div', { class: 'act' + (on ? '' : ' off') + (wide ? ' wide' : '') + (row.always ? ' always' : '') },
     row.always ? h('span', { class: 'always-dot', 'aria-hidden': 'true' }) : toggle,
     h('div', { class: 'act-text' },

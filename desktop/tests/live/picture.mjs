@@ -1,6 +1,7 @@
 // Pictures of the screen for the live test. Taking one can fail or show less than the screen (a
 // hosted macOS runner may ask for a permission nobody can give), and that never fails a check:
-// take() says what happened, and look() whether the test's window and a companion are in it.
+// take() says what happened, look() whether the test's window and a companion are in it, and rowsUnder()
+// how close a companion stands to what it is on.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { decodePng } from '../../../web/test/png.mjs';
@@ -9,15 +10,17 @@ import { shareOf } from './log.mjs';
 // The color windows.swift and windows.cs fill their windows with.
 const WINDOW = [0x2E, 0x9E, 0x5B];
 const CAPTURE = file => `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();' -Name Dpi -Namespace Live
+Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);' -Name Dpi -Namespace Live
 [void][Live.Dpi]::SetProcessDPIAware()
+[void][Live.Dpi]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $p = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 $g = [System.Drawing.Graphics]::FromImage($p)
 $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
 $p.Save('${file.replaceAll("'", "''")}', [System.Drawing.Imaging.ImageFormat]::Png)`;
 
-// Saves the main screen as a PNG. Returns null, or why there is none.
+// Saves the main screen as a PNG, all its pixels, also where Windows' scale was changed since somebody logged in (-4: per
+// monitor, version 2). Returns null, or why there is none.
 export function take(file) {
   try {
     if (process.platform === 'darwin') execFileSync('screencapture', ['-x', '-m', '-t', 'png', file], { timeout: 20000, stdio: 'pipe' });
@@ -39,4 +42,21 @@ export function look(file, { width, frame, body, colors }) {
   const companion = shareOf(picture, box(body), colors);
   const seen = (name, share, least) => `${name} ${share >= least ? 'is there' : 'is MISSING'} (${Math.round(share * 100)} % of its place in its colors)`;
   return `${picture.width} x ${picture.height} pixels: ${seen("the test's window", window, 0.5)}, ${seen('the companion', companion, 0.25)}`;
+}
+
+// How many rows of pixels lie between a companion's feet and the edge it stands on: 0 when they touch it, fewer when they reach over it.
+// `body` and `edge` (its topmost row) in the picture's pixels, `colors` the companion's. Answers { rows }, or { why } this picture can't tell.
+export function rowsUnder(picture, { body, edge, colors }) {
+  const LEAST = 4, ABOVE = 12, BELOW = 6, l = Math.round(body.l), r = Math.round(body.r), width = r - l;
+  // (Its whites, greys and blacks are also those of title bars and of the taskbar.)
+  const own = colors.filter(c => Math.max(...c) - Math.min(...c) > 60);
+  const hits = (from, y) => Math.round(shareOf(picture, { l: from, t: y, r: from + width, b: y + 1 }, own, 24) * width);
+  // (Beside it there has to be something else, or its colors are those of what is behind it.)
+  const beside = [l - 2 * width, r + width].find(from => from >= 0 && from + width <= picture.width);
+  if (beside === undefined) return { why: 'there is no room beside it' };
+  for (let y = edge + BELOW; y >= edge - ABOVE; y--) {
+    if (hits(l, y) < LEAST) continue;
+    return hits(beside, y) >= LEAST ? { why: `beside it are the same colors, ${edge - y} px above the edge` } : { rows: edge - 1 - y };
+  }
+  return { why: `nothing in its colors is within ${ABOVE} px of the edge` };
 }

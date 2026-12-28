@@ -266,9 +266,9 @@ test('only the thirteen built-in gods and Clawd have their respective fight flag
   assert.deepEqual(builtIn.filter(id => designs[id].fight?.godmode), ['clawd']);
 });
 
-test("every god with an ultra of its own, Artemis, too, has the gods' rule against anybody else, and not against each other", async () => {
-  const gods = ['ares', 'zeus', 'poseidon', 'artemis'];
-  for (const [id, other] of [...gods.map(id => [id, 'duck']), ['artemis', 'ares'], ['artemis', 'clawd']]) {
+test("every god with an ultra of its own, Artemis and Hades, too, has the gods' rule against anybody else, and not against each other", async () => {
+  const gods = ['ares', 'zeus', 'poseidon', 'artemis', 'hades', 'persephone'];
+  for (const [id, other] of [...gods.map(id => [id, 'duck']), ['artemis', 'ares'], ['artemis', 'clawd'], ['hades', 'ares'], ['hades', 'clawd']]) {
     const world = await live([id, other], { seed: `rule:${id}:${other}`, options: { gatherings: 'never' } });
     try {
       world.place(id, 'floor', 600); world.place(other, 'floor', 890);

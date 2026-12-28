@@ -10,7 +10,7 @@ export const HOUR = 3600000, MINUTE = 60000;
 export const ahead = new WeakMap();
 
 export const timeNow = me => Date.now() + (ahead.get(me) ?? 0);
-export const shownTime = me => me.pose.time ?? timeNow(me);
+export const shownTime = me => me.pose.time ?? me.frozenPose?.time ?? timeNow(me);
 export const setHands = (me, time) => { me.pose.time = time; };
 export function realTime(me) { if (ahead.has(me)) me.pose.time = timeNow(me); else delete me.pose.time; }
 

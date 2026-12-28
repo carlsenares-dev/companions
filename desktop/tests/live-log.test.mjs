@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
+import { Log, absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
 import { programOf, startApp } from './live/app.mjs';
+import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
 import { allDesigns, castOf, CORNERS, madeIn, RIBBONS, writeSkin } from './live/cast.mjs';
-import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
+import { ACTIONS, airborne, ownTravel, possible } from '../../engine/catalog.js';
 import { readMade, writeMade } from '../../engine/made-file.js';
 import { applyPlan } from '../../engine/plans.js';
 import { openSkin } from '../../maker/skin/index.js';
@@ -173,6 +174,10 @@ test('who got a press: whoever was taken hold of or clicked, or nobody of those 
 test('one somebody made: its name and its looks', () => {
   const nova = { name: 'Nova', looks: 'a1' };
   assert.equal(notAsMade({ id: 'my-1', ...nova, on: 'floor' }, nova), null);
+  const position = { id: 'my-1', looks: 'a1' };
+  assert.match(notAsMade(position, nova), /its name is undefined/);
+  assert.equal(notAsDrawn(position, nova), null);
+  assert.match(notAsDrawn({ ...position, name: 'Nova' }, nova), /name was logged/);
   assert.match(notAsMade(null, nova), /not there/);
   assert.match(notAsMade({ id: 'my-1', name: 'Ada', looks: 'a1' }, nova), /its name is Ada, not Nova/);
   assert.match(notAsMade({ id: 'my-1', name: 'Nova', looks: 'b2' }, nova), /looks different \(b2, not a1\)/);
@@ -237,6 +242,20 @@ test('colors in a picture and ps times', () => {
   assert.deepEqual(['0:01.50', '12:03.25', '1:00:00', '2-01:00:00'].map(seconds), [1.5, 723.25, 3600, 176400]);
 });
 
+test("the rows between a companion's feet and its edge are counted in a picture, and one that can't tell says why", () => {
+  // Something blue from x 40 to 50, down to the row before `feet`, over a white window whose top row is 60.
+  const drawn = (feet, behind = [90, 90, 90]) => {
+    const data = new Uint8Array(100 * 80 * 4).fill(255);
+    for (let y = 0; y < 60; y++) for (let x = 0; x < 100; x++) data.set(x >= 40 && x < 50 && y >= 40 && y < feet ? [31, 120, 194] : behind, (y * 100 + x) * 4);
+    for (let y = 60; y < feet; y++) for (let x = 40; x < 50; x++) data.set([31, 120, 194], (y * 100 + x) * 4);
+    return { width: 100, height: 80, data };
+  };
+  const under = picture => rowsUnder(picture, { body: { l: 40, t: 40, r: 50, b: 60 }, edge: 60, colors: [[234, 249, 255], [31, 120, 194]] });
+  assert.deepEqual([60, 59, 57, 62].map(feet => under(drawn(feet)).rows), [0, 1, 3, -2]);
+  assert.match(under(drawn(45)).why, /nothing in its colors/);
+  assert.match(under(drawn(59, [35, 115, 190])).why, /beside it are the same colors/);
+});
+
 test('only a copy built for tests is started, never Companions itself', t => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'live-app-')), app = path.join(folder, 'Companions.app');
   t.after(() => fs.rmSync(folder, { recursive: true }));
@@ -272,6 +291,8 @@ test('the app writes where a companion is as the live test reads it', () => {
   const flying = whereabouts(me({ anchor: null, moving: true, dest: { ledge: floor }, bbox: { l: 480, t: -9, r: 520, b: 30 } }), SCREEN);
   assert.deepEqual([flying.on, flying.to, flying.outside], [null, 'floor', 9]);
   assert.equal(whereabouts(me({ bbox: null, alpha: 0 }), SCREEN).shown, false);
+  // Whether it falls because it was thrown off a window (`me.fall`: engine/travel.js).
+  assert.deepEqual([null, { thrown: null }, { thrown: { away: 90, up: 80, turns: 1 } }].map(fall => whereabouts(me({ fall }), SCREEN).thrown), [undefined, undefined, true]);
 });
 
 test('a line comes at once on a change, a few a second on the way, one a second at rest', () => {
@@ -294,22 +315,24 @@ test('a line comes at once on a change, a few a second on the way, one a second 
   assert.equal(sent.length, before + 2, 'no frames, still one a second');
   assert.equal(companionIn(sent.at(-1), 'bit').outside, 20);
 });
-test('of one a person made it says the name and the looks too, at once when they change', () => {
-  const sent = [], about = { name: 'Nova', looks: 'a1' };
+test('of one a person made it says when the drawing fingerprint changes', () => {
+  const sent = [], about = { looks: 'a1' };
   const reporter = createReporter({ cast: () => [me()], view: () => ({ ...SCREEN, paused: false }), send: line => sent.push(line), about: () => ({ ...about }) });
   reporter.frame(0);
-  about.name = 'Ada';
+  about.looks = 'b2';
   reporter.frame(10);
   reporter.frame(20);
-  assert.deepEqual(sent.map(line => notAsMade(line.companions[0], { name: 'Ada', looks: 'a1' })), ['its name is Nova, not Ada', null]);
+  assert.deepEqual(sent.map(line => notAsDrawn(line.companions[0], { looks: 'b2' })), ['it looks different (a1, not b2)', null]);
 });
 
 // ---------- who takes part ----------
 test('the cast shows every general way to travel anyone has, with as few as it takes', () => {
   const designs = allDesigns(), { players, ways, four } = castOf(designs);
   const anyone = new Set(ACTIONS.filter(a => a.general && designs.some(d => !airborne(d) && possible(d, a.id))).map(a => a.id));
-  assert.deepEqual(new Set(ways.map(w => w.key)), anyone);
-  assert.ok(anyone.size >= 3);
+  const own = new Set(designs.flatMap(ownTravel)), { travel } = designs.find(d => d.id === 'bit').moves;
+  assert.deepEqual(new Set(ways.map(w => w.key).filter(key => !own.has(key))), anyone);
+  for (const key of travel) assert.ok(ways.some(w => w.id === 'bit' && w.key === key), key);
+  assert.ok(new Set(ways.map(w => w.id)).size >= 2, 'more than one of them travels');
   assert.equal(players[0], 'bit');
   assert.ok(players.length >= 2 && four.length === 4 && players.every(id => four.includes(id)));
   // Without a whole group of companions (here the largest one without Bit) the test goes on with who is there.
@@ -362,8 +385,8 @@ test('an overlay whose page says nothing any more, and one that started again', 
 test('the settings window has a new page each time it opens; one that starts again while it is open is found', () => {
   // (Lines of a run on GitHub's Mac: the window open from the first minute to the second and again
   // after ten.)
-  const page = (t, overlay) => ({ companions: ['bit', 'teams'], kind: 'started', overlay, t }), closed = t => ({ closed: true, kind: 'panel', t });
-  const opened = (t, window) => [{ kind: 'panel', t, window }, { accessibility: true, cast: ['bit', 'teams'], kind: 'panel', reveal: null, settings: 3, show: null, t: t + 846 }, page(t + 2029, 'settings')];
+  const page = (t, overlay) => ({ companions: 2, kind: 'started', overlay, t }), closed = t => ({ closed: true, kind: 'panel', t });
+  const opened = (t, window) => [{ kind: 'panel', t, window }, { accessibility: true, cast: 2, kind: 'panel', reveal: null, settings: 3, t: t + 846 }, page(t + 2029, 'settings')];
   const run = [{ kind: 'overlay', monitor: 'display:1', overlay: 'overlay-0', t: 2793 }, page(6088, 'overlay-0'), ...opened(31381, 'win:20'), closed(66018), ...opened(600173, 'win:25'), closed(634640)];
   assert.deepEqual(restarts(run), []);
   assert.deepEqual(restarts(run.filter(e => !e.closed)), [{ overlay: 'settings', t: 602202 }], 'never closed');

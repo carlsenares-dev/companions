@@ -2,7 +2,7 @@
 // hat, only drawn, never companions: they stand on its surface beside it, look out of a hole there, or are up in the
 // air. Not an ability itself (handalong.js, afteryou.js, lastminute.js, seesaw.js).
 
-import { animate, clamp, easeOut, easeInOut, isCurrent, rand } from '../core.js';
+import { animate, clamp, easeOut, easeInOut, puppetRun, rand } from '../core.js';
 import { makeCompanion, drawCompanion, morph, setShape } from '../companion.js';
 import { props, clearProps } from '../stage.js';
 import * as fx from '../particles.js';
@@ -37,7 +37,7 @@ export function folkOf(g, { at = () => ({ x: g.me.x, y: g.me.y }) } = {}) {
     list, prop,
     add({ x = 0, up = 0, view = 0, eyes = 'center', on = true, s = me.s } = {}) {
       const c = makeCompanion(me.design, s), o = at() || me;
-      const f = { c, x, up, on, alpha: 1, mound: null, wide: 0, g: { me: c, get n() { return isCurrent(g) ? c.gen : -1; } } };
+      const f = { c, x, up, on, alpha: 1, mound: null, wide: 0, g: puppetRun(g, c) };
       Object.assign(c, { x: o.x + x * s, y: o.y, look: me.look, outfit: me.outfit });
       turnTo(c, view);
       c.pose.eyes = eyes;
