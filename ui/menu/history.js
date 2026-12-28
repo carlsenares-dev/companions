@@ -16,7 +16,7 @@
 //   untouched     whether what this change set is still as it left it (isBack: as it was before, since it has been taken back). When something
 //                 else has changed it since, or it can't be put back any more, that step falls out and the one before it is taken: a newer
 //                 choice is never overwritten
-// changed(): something was changed just now, and is a step from here on.
+// changed(): something lasting was changed. A temporary step has Undo all the same.
 const MOST = 60;
 
 export const isSame = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -44,7 +44,7 @@ export function createHistory({ changed = () => {}, confirm = command => command
         if (!first) return;
         kept = Math.max(kept, entry.at);
         for (const other of [...after]) if (other.undone < entry.at) drop(after, other);
-        changed();
+        if (!step.temporary) changed();
       }
       if (before.length > MOST) {
         const ready = before.filter(one => !one.pending);
@@ -129,12 +129,12 @@ export function createHistory({ changed = () => {}, confirm = command => command
     // Changes something that can be read and written: read() gives what this change sets, and nothing beside it; write(value) sets that.
     // canBe(value): whether it can still be set to that. pull: a key for what is changed in many small steps, a slider: until settle()
     // they are one change. Gives what does() gave.
-    change(name, { read, write, canBe = () => true, pull = null, keys = null }, does) {
+    change(name, { read, write, canBe = () => true, pull = null, keys = null, temporary = false }, does) {
       if (keys) observe(keys);
       const was = read(), done = confirm(does), now = read();
       if (done === false || done?.refused || (isSame(was, now) && !done?.then)) return done;
       const last = pull !== null && pulled?.key === pull && before.includes(pulled.entry) ? pulled : null;
-      const change = { name, keys, was: last ? last.was : was, now, back: () => write(change.was), again: () => write(change.now),
+      const change = { name, keys, temporary, was: last ? last.was : was, now, back: () => write(change.was), again: () => write(change.now),
         matches: isBack => { const value = read(); return value === undefined && keys ? undefined : isSame(value, isBack ? change.was : change.now); },
         // (A slider that was pulled and put back where it was is no change either.)
         untouched: isBack => !isSame(change.was, change.now) && canBe(isBack ? change.now : change.was) };

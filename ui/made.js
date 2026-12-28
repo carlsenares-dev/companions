@@ -1,14 +1,14 @@
-// A person's own companions in the menu (panel.js, with the host's `made`): what happens to the files they
+// A person's own companions in the menu (menu/menu.js, with the host's `made`): what happens to the files they
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
-// work (maker/companions.js), made-page.js and made-card.js draw it; those that were deleted: made-deleted.js.
+// work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
 import { newMadeId } from '../engine/made-name.js';
 import { t } from './strings.js';
 import { companionName, groupOf } from './content.js';
-import { h, noteOf } from './dom.js';
-import { bytesOf } from './files.js';
-import { answerRow, makePage, problemRows, question } from './made-page.js';
+import { h } from './dom.js';
+import { answerRow, problemRows, question } from './file-answers.js';
 import { cardFacts, madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
+import { askForGood } from './for-good.js';
 
 const MOST_FILES = 10;                       // at once
 const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
@@ -30,8 +30,8 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 export function createMadeMenu(ctx) {
   const { made, runtime, undo, redraw } = ctx, { all } = runtime.inspect;
   const state = {
-    answers: [],                             // what came of the last files, a row each while there is something to say (made-page.js: answer)
-    tooMany: false, opening: false, where: false,
+    answers: [],                             // what came of the last files, a row each while there is something to say (file-answers.js: answer)
+    tooMany: false, opening: false,
     notes: new Map(),                        // id -> what didn't work, said in its card
     offScreen: new Map(),                    // id -> { text, on }: the same about putting it on screen, under its switch until it goes on (or off)
     eyesOpen: new Map(),                     // id -> whether its eyes' part is open
@@ -71,14 +71,15 @@ export function createMadeMenu(ctx) {
   const unsaved = () => underWay.size > 0 || !!typed || !!state.name?.typed;
 
   // ---------- files ----------
-  // Only as much of a file as is of use: someone may drop a film. One that can't be read `made` refuses like any other, so whoever
-  // waits for its answers hears of it too.
+  // Only as much of a file as is of use: someone may drop a film. Null for one that can't be read (a folder, a
+  // file that is gone): `made` refuses that like any other, so whoever waits for its answers hears of it too.
+  const bytesOf = (file, most) => file.slice(0, most + 1).arrayBuffer().then(all => new Uint8Array(all), () => null);
   const isPng = bytes => PNG.every((byte, i) => bytes[i] === byte);
   // Its first bytes say what a file is, whatever it's called: a picture is a skin's, and anything else is one that this
   // app made, or no good.
   async function add(file) {
-    const row = { key: `answer:${++rows}`, file: file.name }, bytes = await bytesOf(file, made.maxFile + 1), isPicture = !!bytes && isPng(bytes);
-    const answer = bytes && !isPicture ? await takeIn({ ...row, text: textOf(bytes) }) : await addSkin({ ...row, bytes: bytes && await bytesOf(file, made.maxBytes + 1) });
+    const row = { key: `answer:${++rows}`, file: file.name }, bytes = await bytesOf(file, made.maxFile), isPicture = !!bytes && isPng(bytes);
+    const answer = bytes && !isPicture ? await takeIn({ ...row, text: textOf(bytes) }) : await addSkin({ ...row, bytes: bytes && await bytesOf(file, made.maxBytes) });
     if (isPicture && ['size', 'not-skin', 'too-big', 'damaged', 'too-old'].includes(answer.refused?.code)) answer.picture = file;
     const app = answer.refused && !isPicture ? await appOf(file.name) : null;
     return app ? { ...row, app } : answer;
@@ -187,7 +188,7 @@ export function createMadeMenu(ctx) {
     if (row.refused) return row;
     if (row.settingsFailed || (copy && !await made.setLike(copy.id, id))) return { ...row, replaced: { id, name, stays: t('made.no.write-failed') } };
     if (copy && !made.isMade(copy.id)) return { ...row, refused: { code: 'gone', text: t('made.no.gone') } };
-    const { rev, refused } = await takeAway(id, name, { on: answer.on });
+    const { rev, refused } = await takeAway(id, name, { on: answer.on, replacing: true });
     if (refused?.code === 'changed') {
       const question = made.replacement(id, answer.kind);
       return question ? { ...answer, ...question, busy: false, copy: row } : row;
@@ -217,7 +218,7 @@ export function createMadeMenu(ctx) {
   const chooseNew = chooser('new', true, 'image/png,.png,application/json,.json', takeFiles);
   const openOther = chooser('other', false, 'image/png,.png', during(async ([file]) => {
     const { id, on } = otherFor;
-    await useFile(id, await bytesOf(file, made.maxBytes + 1), false, await on);
+    await useFile(id, await bytesOf(file, made.maxBytes), false, await on);
   }));
   // The file takes the place of what they see now, and what they changed until now belongs to that.
   function chooseOther(id) {
@@ -258,21 +259,25 @@ export function createMadeMenu(ctx) {
     undo.say(answer.refused ? answer.refused.text : words);
     redraw();
   }
-  // The same change on Looks and Yours. Its step of Undo keeps just that part, as this change wrote it and as it was before: by the time the
-  // answer is here, another window can have changed it once more.
-  function edit(id, what, save = () => made.change(id, what, { history: true })) {
-    const saving = save(), [field] = Object.keys(what), read = () => field === 'name' ? all[id]?.design.name : made.get(id)?.source?.[field];
-    ctx.did?.(saving.then(answer => {
-      const [was, now] = [answer.was, answer.now].map(look => (field === 'name' ? look?.design.name : look?.source?.[field]));
+  // The same change on Looks and Yours. Keep just that part, as it came back from the file.
+  const editing = new Map();                 // (made keeps two quick changes of the same part in order)
+  function edit(id, what, save = () => made.change(id, what)) {
+    if (!ctx.did) return save();
+    const [field] = Object.keys(what), read = () => field === 'name' ? all[id]?.design.name : made.get(id)?.source?.[field];
+    const part = `${id} ${field}`, previous = editing.get(part), current = { value: read() }, saving = save();
+    editing.set(part, current);
+    ctx.did(saving.then(answer => {
+      if (editing.get(part) === current) editing.delete(part);
+      const was = previous ? previous.value : current.value, now = current.value = read();
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      if (same(was, now)) return null;
-      const give = during(async (to, from) => {
-        const back = await made.change(id, { [field]: to }, { from: { [field]: from } });
+      if (answer.refused || was === undefined || now === undefined || same(was, now)) return null;
+      const give = during(async value => {
+        const back = await made.change(id, { [field]: value });
         if (back.refused) tellOf(id, back.refused.text);
         return back;
       });
-      return { name: t(field === 'name' ? 'moves.own.rename' : field === 'eyes' ? 'made.eyes' : 'made.arms'), keys: [`${id} ${field}`],
-        back: () => give(was, now), again: () => give(now, was), matches: isBack => all[id] && same(read(), isBack ? was : now), untouched: () => !!all[id] };
+      return { name: t(field === 'name' ? 'moves.own.rename' : field === 'eyes' ? 'made.eyes' : 'made.arms'), keys: [part],
+        back: () => give(was), again: () => give(now), matches: isBack => all[id] && same(read(), isBack ? was : now), untouched: () => !!all[id] };
     }));
     return saving;
   }
@@ -281,26 +286,9 @@ export function createMadeMenu(ctx) {
     changed(id, answer);
     return answer;
   });
-  // Another file takes the place of its picture. Undo has the one before it, with the eyes and arms that were chosen for that: so it's a step
-  // of those as well.
-  function otherFile(id, bytes, how) {
-    const saving = made.useFile(id, bytes, { ...how, history: true });
-    ctx.did?.(saving.then(({ was, now }) => {
-      if (!was) return null;
-      const give = during(async (to, from) => {
-        const back = await made.putLook(id, to, from);
-        if (back.refused) tellOf(id, back.refused.text);
-        else state.eyesOpen.delete(id);
-        return back;
-      });
-      return { name: t('made.otherFile'), keys: ['picture', 'eyes', 'arms'].map(part => `${id} ${part}`), back: () => give(was, now), again: () => give(now, was),
-        matches: isBack => made.hasLook(id, isBack ? was : now), untouched: () => !!all[id] };
-    }));
-    return saving;
-  }
   const useFile = during(async (id, bytes, confirmed, on) => {
     state.asked = null;
-    const answer = await otherFile(id, bytes, { confirmed, on });
+    const answer = await made.useFile(id, bytes, { confirmed, on });
     if (!answer.unsure) {
       if (answer.id) state.eyesOpen.delete(id);   // (it's another face)
       changed(id, answer);
@@ -326,7 +314,7 @@ export function createMadeMenu(ctx) {
   const sendEyes = during(async () => {
     clearTimeout(typed);
     typed = 0;
-    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box }, { history: true });
+    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box });
     draft.sent?.(saving);
     const answer = await saving;
     if (state.draft === draft) state.draft = null;
@@ -401,13 +389,16 @@ export function createMadeMenu(ctx) {
     } });
   // Deleted at once, with an Undo where it stood in the list. Each has its own, whatever becomes of the others.
   const removing = new Set();                // ids: being deleted here
-  async function takeAway(id, name, { isHere = false, on, file } = {}) {
+  async function takeAway(id, name, { isHere = false, on, file, replacing = false } = {}) {
     const wasOn = !file && isOn(id);
     removing.add(id);
-    const answer = file ? await made.removeFile(file) : await made.remove(id, on);
+    // Replacing one with a file never deletes it for good.
+    const request = file ? made.removeFile(file) : made.remove(id, on);
+    const answer = await (replacing ? request : askForGood(request, name));
     removing.delete(id);
+    if (answer.cancelled) return answer;
     if (!answer.refused) {
-      offerBack({ id, rev: answer.rev, name, wasOn, isHere, file, failed: null });
+      offerBack({ id, rev: answer.rev, name, wasOn, isHere, file, failed: null, over: answer.permanent });
       bin.load();
     } else if (answer.draft) tellDraft(id, answer);
     return answer;
@@ -416,12 +407,13 @@ export function createMadeMenu(ctx) {
   const remove = during(async (id, byKey, isHere = false, file = null) => {
     const name = file?.name ?? nameOf(id), isStill = ctx.held?.(), taking = takeAway(id, name, { isHere, file });
     // (What fails is said in its row. There is no Redo of this: menu/history.js.)
-    ctx.did?.(taking.then(answer => !answer.refused && { name: t('frame.delete', { name }), back: () => bringBack(id),
+    ctx.did?.(taking.then(answer => !answer.refused && !answer.cancelled && !answer.permanent && { name: t('frame.delete', { name }), back: () => bringBack(id),
       untouched: () => (file ? !made.nameOf(id) : !all[id]) && state.deleted.has(id) && !state.deleted.get(id).over }));
     const answer = await taking, isMoved = isStill?.() === false;
+    if (answer.cancelled) return;
     if (answer.refused) { if (isHere) tellOf(id, answer.refused.text, name); else changed(id, answer); return; }
     if (!file) ctx.leavePage(id);            // (to the row with Undo)
-    if (byKey && !isMoved) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
+    if (byKey && !isMoved && !answer.permanent) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
   });
   function offerBack(gone) {
     const { id, name, failed, over } = gone;
@@ -543,13 +535,12 @@ export function createMadeMenu(ctx) {
     state.offScreen.set(id, { text: t(onScreen ? 'made.no.on-not-saved' : 'made.no.not-on-screen'), on: onScreen });
     redraw();
   }
-  // What stands under its switch: it couldn't be put there, or everyone is paused.
-  // (Plain data: noteOf in dom.js.)
+  // What stands under its switch: it couldn't be put there.
   function aboutScreen(me) {
     const { id } = me.design;
     if (!made.isMade(id)) return null;
     if (state.offScreen.has(id)) return { text: state.offScreen.get(id).text };
-    return !(ctx.isPaused?.() ?? !runtime.getOptions().alive) ? null : { text: t('made.paused'), buttons: [{ focus: 'made:resume', sign: 'play', text: t('resume'), does: () => { runtime.setOptions({ alive: true }); ctx.focus(...placeOf(id)); } }] };
+    return null;
   }
 
   const cardOf = coloring => ({ state, made, goesWithout: id => goesWithout(id, coloring), change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
@@ -560,15 +551,13 @@ export function createMadeMenu(ctx) {
     if (type === 'designs') state.answers = state.answers.filter(isHere);
   });
   return {
-    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, aboutScreen, underSwitch: me => noteOf(aboutScreen(me)), deletedRows,
+    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, aboutScreen, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
-    page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, decide, dismiss, openApps: ctx.openApps, pickApp, open: ctx.show, cameTo, asks,
-      files: [...withoutPage(), ...away()], say: undo.say, deleted: () => bin.section(coloring), setWhere: on => { state.where = on; } }),
-    // For a menu that draws the page itself (menu/pages/make.js), as plain data: what goes on with the files, as in made-page.js (answerRow, problemRows).
+    // For a menu that draws the page itself (menu/pages/make.js), as plain data: what goes on with the files, as in file-answers.js (answerRow, problemRows).
     files: coloring => ({ isOpening: state.opening, tooMany: state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null, choose: chooseNew,
       answers: state.answers.map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, pickApp, open: ctx.show }, a)), problems: problemRows([...made.problems?.() ?? [], ...coloring?.problems() ?? []]) }),
     theirs, deleted: (coloring, size) => bin.about(coloring, size),          // (made-deleted.js: about)
-    card: (me, coloring) => madeCard(cardOf(coloring), me),
+    card: (me, coloring, idPrefix) => madeCard(cardOf(coloring), me, idPrefix),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
     download,                                // (text, file): a file that this page gives away itself, for a host that saves none
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.

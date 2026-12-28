@@ -16,7 +16,7 @@ export default `
 & .ic svg { width: var(--icon); height: var(--icon); }
 
 /* the side bar */
-& .list { display: flex; flex-direction: column; min-height: 0; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
+& .list { display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding-block: var(--space-2); padding-inline: var(--list-start) var(--list-end); background: var(--list); }
 & .item, & .row { flex: none; display: flex; align-items: center; }
 & .item { gap: var(--space-2); min-height: var(--item-high); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
 & .item > span:not(.ic) { min-width: 0; overflow-wrap: anywhere; }           /* (only a word that is longer than the row breaks: with large letters) */
@@ -27,7 +27,7 @@ export default `
 /* (room at both ends for a picture that reaches over its row: pics.js) */
 & .them { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-block: calc(-1 * var(--space-2)) 0; margin-inline: calc(-1 * var(--list-start)) calc(-1 * var(--list-end)); padding-block: var(--space-2) var(--space-0); padding-inline: var(--list-start) var(--list-end); }
 /* (WebKit before 18.2 doesn't know scrollbar-width) */
-& .them::-webkit-scrollbar { display: none; }
+& :is(.them, .list)::-webkit-scrollbar { display: none; }
 & .them p { padding: var(--space-2); color: var(--ink-3); }
 & .row { padding-inline-end: var(--space-2); }
 & .pick { flex: 1; min-width: 0; min-height: var(--row-high); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
@@ -76,10 +76,13 @@ export default `
 & .back { flex: none; display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
 & .body { flex: 1; min-height: 0; padding: var(--space-4) var(--side) var(--space-5); }
 & .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
+/* (WebKit alone knows this font. When a bar comes that takes room, it keeps a grid's rows as high as they were before it, and a name that
+   needs one more line then runs out of its tile. So its place is there from the start: empty as long as there is nothing to scroll.) */
+@supports (font: -apple-system-body) { & .scroll { overflow-y: scroll; } }
 /* (what goes on beyond the edge fades out there) */
-& :is(.scroll, .them)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
-& .them[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
-& .them[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
+& :is(.scroll, .them, .list)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+& :is(.them, .list)[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
+& :is(.them, .list)[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
 
 /* a smaller window */
 @container menu (width < 900px) {
@@ -90,6 +93,10 @@ export default `
   &.tree { --item-high: 32px; --row-high: 36px; --head-high: 50px; --text-title: 22px; --tabs-high: 38px; --line-high: 40px; --sign-big: 96px; }
   & .list h2 { padding-top: var(--space-2); }
   & .body { padding-top: var(--space-3); }
+}
+/* (what stands around those on the screen would leave no room for them, and be cut off itself: here the whole side bar scrolls) */
+@container menu (height < 400px) {
+  & .them { flex: none; overflow-y: visible; }
 }
 
 /* ---------- what the menu stands in ---------- */

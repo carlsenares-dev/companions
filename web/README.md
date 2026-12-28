@@ -469,7 +469,7 @@ The script works under a strict policy, like `default-src 'self'`: no inline scr
 styles, no `eval`, no fonts. It loads its companions' files as module scripts
 from its own folder, so served from your own site, `script-src 'self'` is all it needs. Its styles go in a constructable stylesheet inside its own
 shadow root, and positions are set as style properties; a policy allows both without
-`'unsafe-inline'`. With Trusted Types (`require-trusted-types-for 'script'`) it needs no policy of its own there.
+`'unsafe-inline'`.
 
 One thing in the settings is more than scripts: the small pictures of a companion's moves, on its tab Moves. They are a list
 (`stills.json`) and a picture (`stills.png`) from the same folder. Under a policy with a `default-src` that doesn't allow that
@@ -680,8 +680,7 @@ viewport.
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion, cut to the parts of it that take clicks, and the round settings button. |
 | `sheet.js` | The settings sheet: the shared menu in a dialog, with its head: the Pause control, the language and close. |
-| `keep-inside.js` | What is pressed in the open sheet stays there: the page around it hears of no click, and of no key that is for the sheet. |
-| `sheet-new.js`, `sheet-old.js` | Which menu the sheet shows, and how its head looks: `ui/menu/`, or the one there was before (`ui/panel.js`). `sheet.js` names one of them, a build has only that one, and `node web/build.mjs --menu old` builds the other. |
+| `sheet-head.js` | the head above the [settings menu](../ui/menu/README.md) |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `on-demand.js` | Where the parts come from that only a page's own script asks for (`made.js`, `directed.js`): modules when unbundled; in the build, their own files. |
 | `made.js`, `made-moves.js` | The companions a page brings itself (`addDesign`): checked, with their moves, kept for the next start. |
@@ -705,7 +704,6 @@ cd web && npm ci && cd ..                # once: esbuild, pinned in package.json
 node web/build.mjs                       # web/dist/companions.min.js, its .map, web/dist/companions/ and LICENSES.txt
 node web/build.mjs --only clawd,chrome   # with just these
 node web/build.mjs --out <file>          # the script somewhere else (companions/ and LICENSES.txt next to it)
-node web/build.mjs --menu old            # with the settings menu there was before
 ```
 
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
@@ -805,7 +803,6 @@ opens nothing.
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP
 node web/check.mjs --no-build --shots <dir>  # with the file already built; screenshots there
-node web/check.mjs --menu old                # with the settings menu there was before
 node web/test/sheet.mjs                      # what is in the settings sheet; --shots <dir> takes pictures of its pages
 node web/test/sheet.mjs --only sizes         # which files its first opening and its tab Moves bring, and how large they are
 node web/check-world.mjs                     # the page world on every fixture page

@@ -289,7 +289,7 @@ test('opening pages, filtering, searching, sorting by who is on screen, folding 
 
 test('asking for snow now leaves the last Undo for the size change', async () => {
   await visit(size, async ({ runtime, does, press, shown, undo, redo }, step) => {
-    runtime.setOptions({ weather: { kind: 'snow', started: 0 } });
+    runtime.setOptions({ alive: true, weather: { kind: 'snow', started: 0 } });   // (paused, nothing snows)
     await step(() => does.setAll({ size: 5 }, 'Size'), 5);
     press(everyone, 'weather.fold');
     press(everyone, 'weather.now');

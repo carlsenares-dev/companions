@@ -39,7 +39,7 @@ const bit = FIVE[0][1];
 // (With an animation for every moment each can have, and one of its skins on it.)
 const played = new Map(), withAll = source => { if (!played.has(source)) played.set(source, frozen(everyMoment(source))); return played.get(source); };
 
-const fileOf = (source, { id = ID, name = 'Pebble' } = {}) => writeMade({ design: { id, ...build(source, { name }).design }, source, built: true });
+const fileOf = (source, { id = ID, name = 'Pebble' } = {}) => writeMade({ design: { id, ...build(source, { name }).design }, source });
 const draftOf = (source, more) => writeDraft({ name: 'Pebble', source, ...more });
 const readAgain = text => JSON.parse(text), opened = text => readMade(text, { source: true });
 const changed = (text, does) => { const json = readAgain(text); does(json.source, json); return JSON.stringify(json); };

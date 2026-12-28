@@ -1,6 +1,6 @@
 // Make your own (ui/menu/pages/make.js, make-yours.js, ui/menu/sample.js): what its pages offer in which host, in which order everything somebody made
 // stands and that nothing in it moves, and the little example on the first page. The pages are read as the plain trees they are; what a click on them does
-// with the real editor and what a browser keeps is tools/webkit/new-make.js.
+// with the real editor and what a browser keeps is tools/webkit/page-make.js.
 //   node --test tools/menu-make.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';

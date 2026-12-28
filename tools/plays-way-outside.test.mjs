@@ -381,7 +381,7 @@ test('emptied and then colored again it’s kept as it is then', async t => {
 
 // A companion whose files have room for about so many bytes more, full of animations that aren't played.
 function nearlyFull(left, source = walker()) {
-  const sizeOf = one => bytesIn(writeMade({ design: { id: playId(0), ...build(one, { name: 'Pebble' }).design }, source: one, built: true }));
+  const sizeOf = one => bytesIn(writeMade({ design: { id: playId(0), ...build(one, { name: 'Pebble' }).design }, source: one }));
   let next = source, n = 100;
   const add = arts => { next = { ...given(next, { play: flat('sleep', arts, { n: ++n }), colors: source.colors, follows: {} }), picks: source.picks }; };
   while (LIMITS.file - sizeOf(next) - left > 60000) add(Array(24).fill(Array(48).fill('B'.repeat(48))));
@@ -1237,7 +1237,7 @@ test('in a browser: colored with the mouse, played by the companion, and still t
     return result.value;
   };
   const wait = async (js, what) => { for (const end = Date.now() + 20000; Date.now() < end; await pause(40)) if (await run(js).catch(() => false)) return; throw new Error(`never: ${what} ${JSON.stringify(page.logs.slice(-3))}`); };
-  const seenIn = `[...document.querySelectorAll('.companion-settings [data-focus]')].filter(el => el.checkVisibility({ visibilityProperty: true }))`, button = key => `${seenIn}.find(el => el.dataset.focus === ${JSON.stringify(key)})`;
+  const seenIn = `[...document.querySelectorAll('.companions-menu [data-focus]')].filter(el => el.checkVisibility({ visibilityProperty: true }))`, button = key => `${seenIn}.find(el => el.dataset.focus === ${JSON.stringify(key)})`;
   const is = (key, what = key) => wait(`!!${button(key)} && ${button(key)}.getAttribute('aria-disabled') !== 'true' && !${button(key)}.disabled`, what);
   const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const clicks = async key => {
@@ -1254,13 +1254,13 @@ test('in a browser: colored with the mouse, played by the companion, and still t
   };
   const key = async (name, code) => { for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code }); };
   const opened = async () => {
-    await wait('window.__companion?.panel && document.querySelector(".companion-settings .list")', 'the menu');
+    await wait('window.__companion?.panel && document.querySelector(".companions-menu .list")', 'the menu');
     await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }'; document.head.append(style); })()`);
   };
   const drafts = async () => (await run(`import('/engine/made-file.js').then(({ readDraft }) => window.__companion.drafts.all().length && Object.values(localStorage).map(text => text.slice(text.indexOf('{'))).map(text => { try { return readDraft(text); } catch { return null; } }).filter(one => one?.source).map(one => one.source))`)) || [];
-  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en&menu=old` });
+  await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en` });
   await opened();
-  for (const one of ['makeentry', 'made:color', 'start:noLegs', 'start:empty']) await clicks(one);
+  for (const one of ['makeentry', 'make:companion', 'made:color', 'start:noLegs', 'start:empty']) await clicks(one);
   await is('grid'); await clicks(`color:${GREEN}`);
   for (let r = 5; r < 10; r++) await stroke([4, r], [5, r], [6, r], [7, r], [8, r]);
   await clicks('tab:moves'); await is('own:make');

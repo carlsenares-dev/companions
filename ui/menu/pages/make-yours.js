@@ -67,13 +67,13 @@ function thing(row, seen, ctx) {
 }
 
 // What was deleted lately (`about` in ../../made-deleted.js).
+export function deletedTile({ key, focus, name, label, about, failed, isOver, isBusy, picture, bringBack }) {
+  const drawn = isOver ? null : picture();
+  return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
+    h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), isOver ? null : h('small', {}, about.join(' · ')), failed ? h('small', { key: 'failed' }, failed) : null),
+    isOver ? null : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
+}
 export function bin(place, does) {
   const { mine, maker } = does.around, its = mine.deleted(maker, EVEN.made);
-  const one = ({ key, focus, name, label, about, failed, isOver, isBusy, picture, bringBack }) => {
-    const drawn = isOver ? null : picture();
-    return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
-      h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), isOver ? null : h('small', {}, about.join(' · ')), failed ? h('small', { key: 'failed' }, failed) : null),
-      isOver ? null : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
-  };
-  return page(place, does, { title: t('make.bin'), kind: 'making bin' }, its ? [h('div', { class: 'tiles five', key: 'bin' }, its.rows.map(one)), its.days || its.older ? h('p', { class: 'small-print', key: 'days' }, [its.days, its.older].filter(Boolean).join(' ')) : null] : h('p', { key: 'empty' }, t('editor.shape.empty')));
+  return page(place, does, { title: t('make.bin'), kind: 'making bin' }, its ? [h('div', { class: 'tiles five', key: 'bin' }, its.rows.map(deletedTile)), its.days || its.older ? h('p', { class: 'small-print', key: 'days' }, [its.days, its.older].filter(Boolean).join(' ')) : null] : h('p', { key: 'empty' }, t('editor.shape.empty')));
 }

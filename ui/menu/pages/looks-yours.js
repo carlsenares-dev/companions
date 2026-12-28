@@ -1,6 +1,5 @@
 // What a person made themselves, on the tab Looks (looks.js): their skins with everything that can be done to one, which parts of a
-// companion take a color, and, for a companion of their own, its name, its eyes, its file and Delete. All of that is one copy for both
-// menus (ui/skins-menu.js, recolor.js, made-card.js, drawing.js) and only gets its place here.
+// companion take a color, and, for a companion of their own, its name, its eyes, its file and Delete.
 import { isOwnSkin, settingsOf } from '../../../engine/settings.js';
 import { ownLook } from '../../../engine/look-over.js';
 import { skinsFor } from '../../../engine/skins.js';
@@ -51,7 +50,7 @@ export function recolor(place, does, me) {
 // One that a person made: what only it has.
 export function madeByYou(does, me) {
   const { mine, maker } = does.around;
-  return mine?.isMade(me.design.id) ? part({ key: 'made', me, facts: mine.cardFacts(me, maker), goesOn: true, build: () => mine.card(me, maker) }) : null;
+  return mine?.isMade(me.design.id) ? part({ key: 'made', me, facts: mine.cardFacts(me, maker), goesOn: true, build: () => mine.card(me, maker, does.idPrefix) }) : null;
 }
 // One of ours: a copy of it to begin with.
 export function copyThis(does, me) {

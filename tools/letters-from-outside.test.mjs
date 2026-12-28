@@ -14,8 +14,8 @@ import { fitSkin } from '../engine/own-skin.js';
 import { changeColor, hasRoomFor, mergeColors, paint, PAINT_LETTERS } from '../maker/source.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
-// Each in the preview and in the app. (A drawing that was never used has no skins of its own yet.)
-const each = (name, run) => { for (const kind of HOSTS) test(`${name} (${kind})`, () => quietly(() => run({ kind }))); };
+// Each in the preview and in the app, with a companion that was used and with one that never was (there is only its draft).
+const each = (name, run) => { for (const kind of HOSTS) for (const isNew of [false, true]) test(`${name} (${kind}, ${isNew ? 'never used' : 'used'})`, () => quietly(() => run({ kind, isNew }))); };
 const isOnce = (w, id) => { skinIn(w, id); assert.deepEqual(skinDrafts(w), [], 'nothing unfinished is left'); };
 
 // How a thing goes and something new comes, so that the new one can get its letter: thing and fresh: their squares; own: the color that
@@ -29,9 +29,9 @@ const goesOn = (pen, way) => { way.goes(pen); way.comes(pen); };
 const isElsewhere = (w, id, { thing, fresh, own, under }, more = '') => assert.deepEqual(look(w, id, { thing, fresh }), { thing: under, fresh: own }, `the color waits${more}`);
 
 // ---------- the drawing ----------
-each('Skins come and go in another window, and every save has the drawing as the editor has it, to the letter', async ({ kind }) => {
+each('Skins come and go in another window, and every save has the drawing as the editor has it, to the letter', async ({ kind, isNew }) => {
   for (const [start, source] of Object.entries(STARTS)) for (const [name, way] of Object.entries(WAYS)) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one);
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one);
     const isAsOpen = (when, how) => { const { source: saved } = savedIn(w, how); assert.deepEqual(bareOf(saved), bareOf(pen.now()), `${start}, ${name}: ${when}`); };
     if (way.first(pen)) await pen.save();
     const id = await colors(two, [[way.thing, RED]]);
@@ -48,9 +48,9 @@ each('Skins come and go in another window, and every save has the drawing as the
 });
 
 // ---------- a thing goes, and another one comes ----------
-each('A skin is colored while the drawing is open, and there the thing goes and something new comes: the new one has its own color, and with the thing its color is back', async ({ kind }) => {
+each('A skin is colored while the drawing is open, and there the thing goes and something new comes: the new one has its own color, and with the thing its color is back', async ({ kind, isNew }) => {
   for (const [start, source] of Object.entries(STARTS)) for (const [name, way] of Object.entries(WAYS)) for (const first of ['skin', 'drawing']) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one), what = `: ${start}, ${name}, first the ${first}`;
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one), what = `: ${start}, ${name}, first the ${first}`;
     if (way.first(pen)) await pen.save();
     const work = (await coloringIn(two)).color(way.thing, RED), uses = async () => { const { id, became } = ok(await work.use()); assert.deepEqual([id, became], [work.id, 'kept']); };
     if (first === 'skin') await uses();
@@ -74,8 +74,8 @@ each('A skin is colored while the drawing is open, and there the thing goes and 
   }
 });
 
-each('A thing goes and something new is painted on its very squares before the next save: that has its own color', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), id = await colors(two, [[BELLY, RED]]), pen = await drawingIn(one);
+each('A thing goes and something new is painted on its very squares before the next save: that has its own color', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), id = await colors(two, [[BELLY, RED]]), pen = await drawingIn(one);
   // (The skin was there before the drawing was opened, and one comes while it's open.)
   const late = await colors(two, [[BELLY, BLUE]], { name: 'Moss' });
   pen.does(goesInto(BELLY, BODY), paints(BELLY, PLUM)); await pen.save();
@@ -84,8 +84,8 @@ each('A thing goes and something new is painted on its very squares before the n
   assert.deepEqual([look(w, id, { BELLY }), look(w, late, { BELLY })], [{ BELLY: RED }, { BELLY: BLUE }]);
 });
 
-each('The same thing in another color, painted on, or in another place, is still the same thing', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
+each('The same thing in another color, painted on, or in another place, is still the same thing', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
   pen.does(source => changeColor(source, letterAt(source, BELLY), PLUM)); await pen.save();
   assert.deepEqual(look(w, id, { BELLY }), { BELLY: RED });
   pen.does(paints(HAT, PLUM)); await pen.save();
@@ -96,8 +96,8 @@ each('The same thing in another color, painted on, or in another place, is still
   assert.deepEqual([look(w, id, { HAT }), look(w, 'original', { HAT })], [{ HAT: RED }, { HAT: SAND }]);
 });
 
-each('A thing is undone: with Redo its color is back, but what is painted then in the very same color is something new', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one);
+each('A thing is undone: with Redo its color is back, but what is painted then in the very same color is something new', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one);
   pen.does(paints(HAT, MINT)); await pen.save();
   const id = await colors(two, [[HAT, RED]]);
   pen.undo(); await pen.save();
@@ -108,8 +108,8 @@ each('A thing is undone: with Redo its color is back, but what is painted then i
   assert.deepEqual(look(w, id, { HAT }), { HAT: MINT });
 });
 
-each('Two colors become one: there the skin has its color for the second one, and after Undo both of its own', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED], [LEGS, BLUE]]), only = await colors(two, [[BELLY, GREEN]], { name: 'Moss' });
+each('Two colors become one: there the skin has its color for the second one, and after Undo both of its own', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED], [LEGS, BLUE]]), only = await colors(two, [[BELLY, GREEN]], { name: 'Moss' });
   pen.does(goesInto(BELLY, LEGS)); await pen.save();
   assert.deepEqual([look(w, id, { BELLY, LEGS }), look(w, only, { BELLY, LEGS })], [{ BELLY: BLUE, LEGS: BLUE }, { BELLY: '#1f78c2', LEGS: '#1f78c2' }]);
   pen.undo(); pen.does(goesInto(LEGS, BELLY)); await pen.save();
@@ -118,8 +118,8 @@ each('Two colors become one: there the skin has its color for the second one, an
   assert.deepEqual([look(w, id, { BELLY, LEGS }), look(w, only, { BELLY, LEGS })], [{ BELLY: RED, LEGS: BLUE }, { BELLY: GREEN, LEGS: '#1f78c2' }]);
 });
 
-each('One shade after the other is tried, each with a skin that colors it: a skin colors only its own', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), all = [];
+each('One shade after the other is tried, each with a skin that colors it: a skin colors only its own', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), all = [];
   for (let n = 0; n < 10; n++) {
     const shade = `#c0ff${(16 + n).toString(16)}`, color = `#e0${(16 + n).toString(16)}24`;
     if (n) pen.undo();
@@ -130,8 +130,8 @@ each('One shade after the other is tried, each with a skin that colors it: a ski
   }
 });
 
-each('Two skins know two things that had the same letter one after the other: each colors its own whenever that is there', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), belly = await colors(two, [[BELLY, RED]], { name: 'Belly' });
+each('Two skins know two things that had the same letter one after the other: each colors its own whenever that is there', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), belly = await colors(two, [[BELLY, RED]], { name: 'Belly' });
   pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
   const hat = await colors(two, [[HAT, BLUE]], { name: 'Hat' }), both = () => [look(w, belly, { BELLY, HAT }), look(w, hat, { BELLY, HAT })];
   const withBelly = [{ BELLY: RED, HAT: SKY }, { BELLY: WHITE, HAT: SKY }], withHat = [{ BELLY: SKY, HAT: MINT }, { BELLY: SKY, HAT: BLUE }];
@@ -149,11 +149,11 @@ each('Two skins know two things that had the same letter one after the other: ea
   assert.deepEqual([...both(), look(w, third, { BELLY, HAT })], [{ BELLY: RED, HAT: PLUM }, { BELLY: WHITE, HAT: PLUM }, { BELLY: GREEN, HAT: SAND }]);
 });
 
-each('The last square of a color goes, and something else gets that very color: what a skin has for the one is never on the other', async ({ kind }) => {
+each('The last square of a color goes, and something else gets that very color: what a skin has for the one is never on the other', async ({ kind, isNew }) => {
   const ERASED = { 'painted over': SKY, 'erased': null };
   const SAME = { 'by its color': source => changeColor(source, letterAt(source, HAT), WHITE), 'by making them one': (source, belly) => (source.colors[belly] ? mergeColors(source, letterAt(source, HAT), belly) : changeColor(source, letterAt(source, HAT), WHITE)) };
   for (const [start, source] of Object.entries(STARTS)) for (const [gone, over] of Object.entries(ERASED)) for (const [how, same] of Object.entries(SAME)) for (const isSaved of [false, true]) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one), belly = letterAt(pen.now(), BELLY), why = `${start}, ${gone}, ${how}${isSaved ? ', saved in between' : ''}`;
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one), belly = letterAt(pen.now(), BELLY), why = `${start}, ${gone}, ${how}${isSaved ? ', saved in between' : ''}`;
     pen.does(paints(HAT, MINT)); await pen.save();
     const its = await colors(two, [[BELLY, RED]]), hats = await colors(two, [[HAT, BLUE]], { name: 'Moss' });
     pen.does(paints(BELLY, over));
@@ -173,11 +173,11 @@ const EDGE = 10, squareOf = n => [n % EDGE, Math.floor(n / EDGE)], shadeOf = n =
 const FULL = { kind: 'noLegs', colors: Object.fromEntries([...PAINT_LETTERS].map((letter, n) => [letter, shadeOf(n)])) };
 const fullFromBefore = () => drawing(Array.from({ length: EDGE }, (_, r) => Array.from({ length: EDGE }, (_, c) => PAINT_LETTERS[r * EDGE + c] ?? PAINT_LETTERS[0]).join('')), FULL);
 const fullToday = () => Array.from({ length: 64 }, (_, n) => n).reduce((now, n) => paint(now, 'front', n ? [squareOf(n)] : Array.from({ length: EDGE * EDGE }, (_, at) => squareOf(at)), shadeOf(n)), { ...fullFromBefore(), colors: {}, front: { ...fullFromBefore().front, art: Array(EDGE).fill('.'.repeat(EDGE)) } });
-each('All 64 colors are painted, one goes and another one comes: it has the only free letter, and not the color of a skin for what went', async ({ kind }) => {
+each('All 64 colors are painted, one goes and another one comes: it has the only free letter, and not the color of a skin for what went', async ({ kind, isNew }) => {
   const THING = [squareOf(41)], FRESH = [squareOf(97)];
   for (const [start, source] of Object.entries({ 'from a file from before': fullFromBefore(), 'colored today': fullToday() })) {
     assert.equal(hasRoomFor(source, MINT), false);
-    const { w, one, two } = await begins(kind, { source }), before = await colors(two, [[THING, RED]]), pen = await drawingIn(one), late = await colors(two, [[THING, BLUE]], { name: 'Moss' });
+    const { w, one, two } = await begins(kind, { source, isNew }), before = await colors(two, [[THING, RED]]), pen = await drawingIn(one), late = await colors(two, [[THING, BLUE]], { name: 'Moss' });
     pen.does(goesInto(THING, BODY), paints(FRESH, MINT)); await pen.save();
     const main = shadeOf(10);                                  // (BODY is the square of the eleventh)
     for (const id of [before, late]) assert.deepEqual(look(w, id, { THING, FRESH }), { THING: main, FRESH: MINT }, start);
@@ -192,9 +192,9 @@ each('All 64 colors are painted, one goes and another one comes: it has the only
 // ---------- a coloring that isn't finished ----------
 // A new skin, or changes of one that is kept. Each begins with its belly, and that goes.
 const BEGUN = { 'a new skin': async () => ({}), 'changes of a kept one': async two => ({ skin: await colors(two, [[LEGS, GREEN]]) }) };
-each('A coloring is left unfinished, the drawing is saved with something new in the place of a thing, and the coloring is opened again: the new one has its own color, there and in the companion', async ({ kind }) => {
+each('A coloring is left unfinished, the drawing is saved with something new in the place of a thing, and the coloring is opened again: the new one has its own color, there and in the companion', async ({ kind, isNew }) => {
   for (const [what, begun] of Object.entries(BEGUN)) for (const [start, source] of Object.entries(STARTS)) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one), work = (await coloringIn(two, await begun(two))).color(BELLY, RED), why = `${what}, ${start}`;
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one), work = (await coloringIn(two, await begun(two))).color(BELLY, RED), why = `${what}, ${start}`;
     await work.keep();
     pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
     const again = await coloringIn(two, { skin: work.id });
@@ -211,8 +211,8 @@ each('A coloring is left unfinished, the drawing is saved with something new in 
   }
 });
 
-each('The menu’s picture of an unfinished skin has the new thing in its own color', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), work = (await coloringIn(two)).color(BELLY, RED);
+each('The menu’s picture of an unfinished skin has the new thing in its own color', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), work = (await coloringIn(two)).color(BELLY, RED);
   await work.keep();
   const pictured = () => { const [{ id, skin }] = two.skins.list(ID).drafts, design = designOf(bareOf(savedIn(w).source)); assert.equal(id, work.id); return lookOf({ ...design, skins: { [id]: fitSkin(skin, design).skin } }, id, { BELLY, HAT }); };
   assert.deepEqual(pictured(), { BELLY: RED, HAT: SKY });
@@ -222,9 +222,9 @@ each('The menu’s picture of an unfinished skin has the new thing in its own co
   assert.deepEqual(pictured(), { BELLY: RED, HAT: SKY });
 });
 
-each('A coloring is open while the drawing is saved, and then it’s used: it’s kept, there once, just as it was colored, and nothing unfinished is left', async ({ kind }) => {
+each('A coloring is open while the drawing is saved, and then it’s used: it’s kept, there once, just as it was colored, and nothing unfinished is left', async ({ kind, isNew }) => {
   for (const [what, begun] of Object.entries(BEGUN)) for (const isKept of [false, true]) for (const [name, way] of Object.entries(WAYS)) {
-    const { w, one, two } = await begins(kind), pen = await drawingIn(one), why = `${what}, ${isKept ? 'with a draft' : 'open'}, ${name}`;
+    const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), why = `${what}, ${isKept ? 'with a draft' : 'open'}, ${name}`;
     if (way.first(pen)) await pen.save();
     const work = (await coloringIn(two, await begun(two))).color(way.thing, RED);
     if (isKept) await work.keep();
@@ -247,9 +247,9 @@ each('A coloring is open while the drawing is saved, and then it’s used: it’
 });
 
 // ---------- a color waits, and something is done with its skin ----------
-each('A skin gets another name while a color waits: nothing else of it changes, and the color is back with its thing', async ({ kind }) => {
+each('A skin gets another name while a color waits: nothing else of it changes, and the color is back with its thing', async ({ kind, isNew }) => {
   for (const [start, source] of Object.entries(STARTS)) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
     pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
     const before = skinIn(w, id);
     ok(await two.skins.rename(ID, id, 'Moss'));
@@ -261,8 +261,8 @@ each('A skin gets another name while a color waits: nothing else of it changes, 
   }
 });
 
-each('The same in a drawing from before with a belt the skin doesn’t know: Undo brings belt and belly back, and the color is on the belly', async ({ kind }) => {
-  const { w, one, two } = await begins(kind, { source: fromBefore() }), id = await colors(two, [[BELLY, RED]]);
+each('The same in a drawing from before with a belt the skin doesn’t know: Undo brings belt and belly back, and the color is on the belly', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { source: fromBefore(), isNew }), id = await colors(two, [[BELLY, RED]]);
   // (The belt has no name, like all of the file: as if the app from before had painted it.)
   const { names, ...belted } = paint(savedIn(w).source, 'front', BELT, SAND), start = await drawingIn(one);
   start.does(() => belted); await start.save();
@@ -277,8 +277,8 @@ each('The same in a drawing from before with a belt the skin doesn’t know: Und
   assert.deepEqual(look(w, id, { BELLY, BELT, HAT }), { BELLY: SKY, BELT: SAND, HAT: MINT });
 });
 
-each('A skin is opened while a color waits and used again without a change: it stays what it was', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
+each('A skin is opened while a color waits and used again without a change: it stays what it was', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
   pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
   const before = skinIn(w, id), work = await coloringIn(two, { skin: id });
   assert.deepEqual(work.look({ BELLY, HAT }), { BELLY: SKY, HAT: MINT });
@@ -289,8 +289,8 @@ each('A skin is opened while a color waits and used again without a change: it s
   assert.deepEqual(look(w, id, { BELLY, HAT }), { BELLY: RED, HAT: SKY });
 });
 
-each('A skin is colored again while a color waits: what is chosen then is on its thing, and the color that waited is on nothing else', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
+each('A skin is colored again while a color waits: what is chosen then is on its thing, and the color that waited is on nothing else', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
   pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
   await colors(two, [[HAT, BLUE]], { skin: id });
   assert.deepEqual(look(w, id, { BELLY, HAT }), { BELLY: SKY, HAT: BLUE });
@@ -303,8 +303,8 @@ each('A skin is colored again while a color waits: what is chosen then is on its
   assert.deepEqual(look(w, id, { BELLY, HAT }), { BELLY: SKY, HAT: BLUE });
 });
 
-each('A color that waits is said, and no more once its thing is back', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]), said = () => savedIn(w).notes.find(note => note.id === id)?.colors ?? [];
+each('A color that waits is said, and no more once its thing is back', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]), said = () => savedIn(w).notes.find(note => note.id === id)?.colors ?? [];
   assert.deepEqual(said(), []);
   pen.does(goesInto(BELLY, BODY)); await pen.save();
   assert.equal(said().length, 1, 'nothing has its letter');
@@ -315,9 +315,9 @@ each('A color that waits is said, and no more once its thing is back', async ({ 
 });
 
 // ---------- deleted, and back ----------
-each('A skin is deleted, its thing goes and something new comes, and the skin comes back: as it was, and its color waits', async ({ kind }) => {
+each('A skin is deleted, its thing goes and something new comes, and the skin comes back: as it was, and its color waits', async ({ kind, isNew }) => {
   for (const [start, source] of Object.entries(STARTS)) for (const [name, way] of Object.entries(WAYS)) for (const how of ['Undo', 'the list', 'the list after a start']) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one), why = `${start}, ${name}, with ${how}`;
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one), why = `${start}, ${name}, with ${how}`;
     if (way.first(pen)) await pen.save();
     const id = await colors(two, [[way.thing, RED], [LEGS, GREEN]]), was = skinIn(w, id), { rev } = ok(await two.skins.remove(ID, id));
     goesOn(pen, way); await pen.save();
@@ -336,9 +336,9 @@ each('A skin is deleted, its thing goes and something new comes, and the skin co
 });
 
 // ---------- closed and opened again, twice at once, handed on ----------
-each('Everything is closed and opened again in between: what goes and comes after that is told apart all the same', async ({ kind }) => {
+each('Everything is closed and opened again in between: what goes and comes after that is told apart all the same', async ({ kind, isNew }) => {
   for (const [start, source] of Object.entries(STARTS)) {
-    const { w, one, two } = await begins(kind, { source: source() }), first = await drawingIn(one);
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), first = await drawingIn(one);
     first.does(paints(HAT, MINT)); await first.save();
     const id = await colors(two, [[HAT, RED], [BELLY, BLUE]]), later = await w.restart(), pen = await drawingIn(later);
     assert.deepEqual(bareOf(pen.now()), bareOf(first.now()), start);
@@ -353,8 +353,8 @@ each('Everything is closed and opened again in between: what goes and comes afte
   }
 });
 
-each('Two editors are open on one drawing, and each paints something new: a skin for the one is no color for the other', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), mine = await drawingIn(one), theirs = await drawingIn(two);
+each('Two editors are open on one drawing, and each paints something new: a skin for the one is no color for the other', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), mine = await drawingIn(one), theirs = await drawingIn(two);
   mine.does(paints(HAT, MINT)); await mine.save();
   const id = await colors(one, [[HAT, RED], [BELLY, BLUE]]);
   theirs.does(paints(BELT, SAND));
@@ -375,9 +375,9 @@ test('A companion that is handed on has its skins with it, and what goes and com
 }));
 
 // ---------- animations with colors of their own ----------
-each('The belly goes and an animation comes with colors of its own: none of them has the skin’s color for the belly', async ({ kind }) => {
+each('The belly goes and an animation comes with colors of its own: none of them has the skin’s color for the belly', async ({ kind, isNew }) => {
   for (const [start, source] of Object.entries(STARTS)) {
-    const { w, one, two } = await begins(kind, { source: source() }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
+    const { w, one, two } = await begins(kind, { source: source(), isNew }), pen = await drawingIn(one), id = await colors(two, [[BELLY, RED]]);
     pen.does(goesInto(BELLY, BODY), moves('attack')); await pen.save();
     const { source: saved, design } = savedIn(w), pictures = picturesOf(design, saved, id), plain = picturesOf(design, saved, 'original');
     assert.ok(pictures.length > 40, 'its animation is in the companion');   // (it's one picture of the whole figure)
@@ -392,8 +392,8 @@ each('The belly goes and an animation comes with colors of its own: none of them
   }
 });
 
-each('An animation goes, and what is painted then gets a letter it had: it’s something new for every skin', async ({ kind }) => {
-  const { w, one, two } = await begins(kind), pen = await drawingIn(one);
+each('An animation goes, and what is painted then gets a letter it had: it’s something new for every skin', async ({ kind, isNew }) => {
+  const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one);
   pen.does(moves('attack')); await pen.save();
   const own = Object.keys(pen.now().colors).filter(letter => !['A', 'B', 'C', 'D'].includes(letter)), color = pen.now().colors[own[0]];
   // A color of the pictures is painted on the companion, too: that is one thing.
@@ -407,9 +407,9 @@ each('An animation goes, and what is painted then gets a letter it had: it’s s
 });
 
 // ---------- single pixels ----------
-each('Pixels colored on the belly go with it, and are not on the hat that comes; with the belly they are back', async ({ kind }) => {
+each('Pixels colored on the belly go with it, and are not on the hat that comes; with the belly they are back', async ({ kind, isNew }) => {
   for (const color of [null, RED]) {
-    const { w, one, two } = await begins(kind), pen = await drawingIn(one), work = await coloringIn(two), DOTS = [BELLY[0]], REST = BELLY.slice(1);
+    const { w, one, two } = await begins(kind, { isNew }), pen = await drawingIn(one), work = await coloringIn(two), DOTS = [BELLY[0]], REST = BELLY.slice(1);
     if (color) work.color(BELLY, color);
     assert.ok(work.it.paint('front', DOTS, GREEN));
     const { id } = ok(await work.use());

@@ -2,7 +2,7 @@
 // has its place, what Replace does, and "Save as a file". The menu on a page that is only remembered, with the
 // real maker/companions.js and browser tabs (tools/lib/two-pages.mjs). What is seen: tools/check-menu.mjs made.
 // node --test tools/made-files.test.mjs
-import { control, Node, nodesIn, tick } from './lib/remembered-page.mjs';   // (first: what follows needs a page while it loads)
+import { Node, control, nodesIn, tick } from './lib/remembered-page.mjs';   // (first: what follows needs a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,9 @@ import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
 import { createSkins } from '../maker/own-skins.js';
 import { encodePng } from '../maker/skin/index.js';
-import { createHistory } from '../ui/menu/history.js';
+import { yours } from '../ui/menu/pages/make-yours.js';
+import { createPlace } from '../ui/menu/place.js';
+import { draw } from '../ui/menu/tree.js';
 
 const saved = path => readFileSync(new URL(path, import.meta.url), 'utf8').trim();
 const DRAWN = JSON.parse(saved('./maker/saved-free-1.json')), PNG = await encodePng(TEST_SKINS.keeper.draw());
@@ -34,12 +36,12 @@ const quietly = async run => { const { error } = console; console.error = () => 
 const gone = () => { throw new DOMException('no', 'NotFoundError'); }, folder = name => ({ name, slice: () => ({ arrayBuffer: async () => gone() }) });
 
 // The menu on a page of this world, with the drawings somebody still works on. other: what differs in the menu's `made`.
-// named, did: as in lib/menu-on.mjs.
-async function open(t, world = tabs(), other = {}, named = null, did = null) {
+// named: with it the menu knows the apps (lib/menu-on.mjs).
+async function open(t, world = tabs(), other = {}, named = null) {
   const page = await world.open(), drafts = createDrafts({ host: page.host, made: page.made }), { remove, restore, deleted, restoreDeleted } = drafts;
   await drafts.ready;
   t.after(drafts.stop);
-  return Object.assign(menuOn(t, { made: { ...page.made, remove, restore, deleted, restoreDeleted, ...other }, runtime: page.runtime, named, did }), { world, page, drafts, text: world.text, isOn: page.isOn });
+  return Object.assign(menuOn(t, { made: { ...page.made, remove, restore, deleted, restoreDeleted, ...other }, runtime: page.runtime, named }), { world, page, drafts, text: world.text, isOn: page.isOn });
 }
 
 // ---------- what a file is ----------
@@ -169,152 +171,6 @@ test('a host that can not say whose file it is, or never does: refused as always
   t.mock.timers.tick(5000);
   await done;
   assert.deepEqual([n.rows().map(({ file: name }) => name), n.world.ids()], [['Barrow.app', 'nova.json'], [A]]);
-});
-
-test('a file that never finishes loading is refused after a while, and the next ones get their turn, also those that came later', async t => {
-  const m = await open(t), late = Promise.withResolvers(), stuck = { name: 'cloud.json', slice: () => ({ arrayBuffer: () => late.promise }) }, encode = text => new TextEncoder().encode(text).buffer;
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const first = m.take(stuck, file('nova.json', companion(A))), second = m.take(file('ada.json', companion(B, 'Ada')));
-  await tick();
-  t.mock.timers.tick(19999);
-  await tick();
-  assert.deepEqual([m.world.ids(), m.menu.unsaved()], [[], true], 'it has its time');
-  t.mock.timers.tick(1);
-  await first; await second; await tick();
-  assert.deepEqual([m.world.ids(), m.menu.unsaved()], [[A, B], false]);
-  late.resolve(encode(companion(C, 'Kim')));
-  await tick();
-  await m.menu.finish();
-  assert.deepEqual(m.world.ids(), [A, B], 'too late');
-  // The same for the second look at a picture, and a file that comes alone says why.
-  let reads = 0;
-  const half = { name: 'skin.png', slice: () => ({ arrayBuffer: () => (reads++ ? new Promise(() => {}) : Promise.resolve(PNG.slice().buffer)) }) }, done = m.take(half);
-  await tick();
-  t.mock.timers.tick(20000);
-  await done;
-  assert.deepEqual([reads, m.rows().map(({ file: name, says }) => [name, says])], [2, [['skin.png', words('made.no.unreadable')]]]);
-});
-
-// ---------- another file for a player skin ----------
-const COURIER = await encodePng(TEST_SKINS.courier.draw()), GARDENER = await encodePng(TEST_SKINS.gardener.draw());
-// A menu whose Undo has a list, with one from the keeper's skin. choose: the button "Use another skin file", and that file.
-async function skinned(t, world = tabs()) {
-  const history = createHistory(), m = await open(t, world, {}, null, history.add);
-  await m.take(file('nova.png', PNG));
-  const [id] = m.page.files.all();
-  async function choose(bytes) {
-    control(m.card(id), 'made:other').click();
-    const input = m.container.children.find(node => node.attributes['data-files'] === 'other');
-    input.files = [file('other.png', bytes)];
-    input.dispatchEvent(new Event('change'));
-    await m.menu.finish();
-  }
-  const kept = () => { const { design: { name, ...design }, source } = JSON.parse(m.text(id)); return { design, source }; };
-  return Object.assign(m, { id, history, choose, kept, arms: async how => { control(m.card(id), `made:arms:${how}`).click(); await m.menu.finish(); }, name: () => m.page.runtime.inspect.all[id].design.name });
-}
-test('another skin file is one step of Undo: the picture before it is back with its eyes and arms, and Redo has the new one', async t => {
-  const m = await skinned(t), OTHER = words('made.otherFile'), ARMS = words('made.arms');
-  assert.ok(m.page.made.get(m.id).source.skin);
-  await m.page.made.change(m.id, { eyes: 'none' });
-  await m.arms('slim');
-  const before = m.kept();
-  await m.choose(COURIER);
-  const after = m.kept();
-  assert.deepEqual([before.source.eyes, before.source.arms, after.source.eyes, after.source.arms, before.source.skin === after.source.skin], ['none', 'slim', 'auto', 'auto', false]);
-  await m.page.made.change(m.id, { name: 'Ada' });
-  assert.equal(await m.history.undo(), OTHER);
-  assert.deepEqual([m.kept(), m.name()], [before, 'Ada'], 'another name isn\'t another picture');
-  assert.equal(await m.history.redo(), OTHER);
-  assert.deepEqual(m.kept(), after);
-  // Its arms after that are a step of their own, and so are those before it.
-  await m.arms('wide');
-  assert.deepEqual([await m.history.undo(), m.kept()], [ARMS, after]);
-  assert.deepEqual([await m.history.undo(), m.kept()], [OTHER, before]);
-  assert.deepEqual([await m.history.undo(), m.kept().source.arms, await m.history.undo()], [ARMS, 'auto', null]);
-  for (const what of [ARMS, OTHER, ARMS]) assert.equal(await m.history.redo(), what);
-  assert.deepEqual([m.kept().source.skin, m.kept().source.arms], [after.source.skin, 'wide']);
-});
-
-test('the way back from another skin file is gone once something else has changed that companion, and in a menu that opens later', async t => {
-  const m = await skinned(t), other = await m.world.open();
-  await m.choose(COURIER);
-  const later = createHistory();
-  await open(t, m.world, {}, null, later.add);
-  assert.equal(await later.undo(), null);
-  assert.deepEqual(await other.made.useFile(m.id, GARDENER), { id: m.id });
-  await m.world.heard();
-  const theirs = m.text(m.id);
-  assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [null, true], 'their picture stays');
-  await m.choose(COURIER);
-  assert.equal(await m.history.undo(), words('made.otherFile'));
-  await other.made.change(m.id, { arms: 'slim' });
-  await m.world.heard();
-  assert.deepEqual([await m.history.redo(), m.kept().source.arms], [null, 'slim'], 'and so do their arms');
-});
-
-// (Where its eyes are is picked on its face, which is drawn. Nobody looks at that here.)
-function withCanvas(run) {
-  Node.prototype.getContext = () => ({ fillRect() {} });
-  try { return run(); } finally { delete Node.prototype.getContext; }
-}
-// Each thing that has an Undo here: how somebody changes it in this window, and how in another one, to something else.
-const PLACE = { c: 2, r: 4, w: 1, h: 1 }, EDITS = {
-  'another skin file': [m => m.choose(COURIER), (made, id) => made.useFile(id, GARDENER)],
-  'its arms': [m => m.arms('slim'), (made, id) => made.change(id, { arms: 'wide' })],
-  'its eyes': [async m => { const none = () => control(withCanvas(() => m.card(m.id)), 'made:eyes:none'); if (!none()) control(m.card(m.id), 'made:eyes').click(); none().click(); await m.menu.finish(); }, (made, id) => made.change(id, { eyes: PLACE })],
-  'its name': [async m => { m.menu.theirs(null).rows.find(({ id }) => id === m.id).does.rename('Ada'); await m.menu.finish(); }, (made, id) => made.change(id, { name: 'Kim' })],
-};
-// Browser tabs in which something happens once, at the next save of the first one. when: "asked", before that is done, or "done", before it
-// is answered. That tab has heard of it by then.
-function meanwhile(when) {
-  let next = null;
-  const world = tabs({ async wait(page, name, now) {
-    if (!next || name !== 'save' || now !== when || page !== world.pages[0]) return;
-    const go = next;
-    next = null;
-    await go();
-    await world.heard();
-  } });
-  return Object.assign(world, { once(go) { next = go; } });
-}
-for (const [what, [here, there]] of Object.entries(EDITS)) {
-  test(`${what}: another window changes that once more before this one hears that its own is kept, and Undo leaves theirs`, async t => {
-    const world = meanwhile('done'), m = await skinned(t, world), other = await world.open(), before = m.text(m.id);
-    let own = null;
-    world.once(async () => { own = m.text(m.id); assert.deepEqual(await there(other.made, m.id), { id: m.id }); });
-    await here(m);
-    const theirs = m.text(m.id);
-    assert.equal(new Set([before, own, theirs]).size, 3);
-    assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [null, true]);
-    // What is changed after that has its way back to theirs.
-    await here(m);
-    assert.notEqual(m.text(m.id), theirs);
-    assert.ok(await m.history.undo());
-    assert.equal(m.text(m.id), theirs);
-  });
-  test(`${what}: another window changes that while Undo is on its way to the host, and theirs stays`, async t => {
-    const world = meanwhile('asked'), m = await skinned(t, world), other = await world.open();
-    let theirs = null;
-    await here(m);
-    world.once(async () => { await there(other.made, m.id); theirs = m.text(m.id); });
-    assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [false, true]);
-    assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [null, true], 'and that step is gone');
-  });
-}
-test('its arms are changed twice, faster than the host answers: each has its own way back', async t => {
-  const m = await skinned(t), ARMS = words('made.arms'), now = () => m.kept().source.arms;
-  for (const how of ['slim', 'wide']) control(m.card(m.id), `made:arms:${how}`).click();
-  await m.menu.finish();
-  assert.equal(now(), 'wide');
-  for (const [how, arms] of [['undo', 'slim'], ['undo', 'auto'], ['redo', 'slim'], ['redo', 'wide']]) assert.deepEqual([await m.history[how](), now()], [ARMS, arms]);
-});
-
-test('the same picture again, one that is refused and one that is asked about leave no step', async t => {
-  const m = await skinned(t), text = m.text(m.id);
-  for (const bytes of [PNG, PNG.slice(0, 200)]) {
-    await m.choose(bytes);
-    assert.deepEqual([await m.history.undo(), m.text(m.id) === text], [null, true]);
-  }
 });
 
 // ---------- the question ----------
@@ -528,6 +384,10 @@ test('Replace asks again about a newer companion or draft, keeping the incoming 
       if (what === 'draft') assert.equal((await m.page.host.drafts.list()).files[0].text, draft);
       await m.press(m.rows()[0], 'Replace ' + name);
       assert.deepEqual(world.ids(), [now]);
+      m.menu.deletedRows()[0].button.click();
+      await m.menu.finish();
+      assert.equal(m.page.nameOf(A), name, 'Undo brings back the version that was confirmed');
+      if (what === 'draft') assert.equal((await m.page.host.drafts.list()).files[0].text, draft);
     } else assert.deepEqual([m.rows(), m.shown.at(-1), m.said()], [[], now, words('made.added', { name: 'Nova' })], 'just a new one');
   }
 });
@@ -708,22 +568,34 @@ test('without either editor, as on Try it, Make your own lists both files even f
   const texts = [skin(B), animation(C)].map(text => text.replace(/"for":"[^"]+"/, '"for":"bit"'));
   await m.take(...texts.map(text => file('from.json', text)));
   m.menu.startOver();
-  const yours = () => m.menu.page(null).find(node => node.attributes['aria-label'] === words('looks.yours'));
-  const section = yours();
-  assert.equal(section.textContent.split(words('made.saveHolds')).length, 2, 'one hint for both files');
-  for (const id of [B, C]) assert.equal(description(section, `yours:${id}`), words('made.saveHolds'));
+  const place = createPlace(), render = tree => { const root = new Node('div'); draw(root, tree); return root; };
+  place.go('make', { step: { name: 'yours' } });
+  let choices;
+  const show = () => render(yours(place, { place, runtime: page.runtime, around: { mine: m.menu }, isNarrow: () => false, notices: () => [], say() {},
+    pop: key => { place.pop = key; }, lay: tree => { choices = render(tree); } }));
   for (const [i, id] of [B, C].entries()) {
-    assert.ok(yours().textContent.includes(words('made.no.editor')));
-    control(yours(), `yours:${id}`).click();
+    const tile = () => control(show(), `yours:${id}`);
+    assert.equal(tile().attributes.title, words('made.no.editor'));
+    const more = () => {
+      const label = words('moves.own.more', { name: ['Sunset', 'Wave'][i] });
+      [...nodesIn(show())].find(node => node.attributes?.['aria-label'] === label).click();
+      show();
+      return choices;
+    };
+    const list = more(), save = [...nodesIn(list)].find(node => node.attributes?.['aria-label'] === words('made.saveFile'));
+    assert.equal(list.textContent.split(words('made.saveHolds')).length, 2, 'one hint in the menu');
+    assert.equal(description(list, save), words('made.saveHolds'));
+    save.click();
+    await m.menu.finish();
     await tick();
     assert.equal(await made[i].text(), texts[i]);
-    control(yours(), `yours:${id}:delete`).click();
-    await m.menu.finish();
+    await m.press(more(), words('made.delete'));
     assert.equal(world.text(id), null);
+    assert.ok(control(show(), `undo:${id}`));
     await m.load();
     await m.press(m.deleted()[0], words('made.bin.back'));
     assert.equal(world.text(id), texts[i]);
-    assert.ok(control(yours(), `yours:${id}`));
+    assert.ok(tile());
   }
   assert.deepEqual(m.shown, ['make']);
 });
@@ -755,8 +627,8 @@ test('in a browser it is a download of exactly what is kept, under its name, and
   assert.deepEqual(gone, ['blob:1', 'blob:2']);
 });
 
-function description(root, focus) {
-  const id = control(root, focus).attributes['aria-describedby'];
+function description(root, button) {
+  const id = (typeof button === 'string' ? control(root, button) : button).attributes['aria-describedby'];
   assert.ok(id);
   return [...nodesIn(root)].find(node => node.attributes?.id === id)?.textContent;
 }

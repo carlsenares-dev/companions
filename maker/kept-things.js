@@ -50,7 +50,6 @@
 //   onlyBegun                (if so) but not a draft that was there before that editor was opened: nothing was begun in it then
 //   asUsed(companion, thing) (if there is one) the thing as "Use it" keeps it, when that isn't just as it was given
 //   whenUsed(companion, thing, id)   what "Use it" of this one chooses, as choices.js takes it. Asked when it's its turn
-//   whenBack(companion, id)  (if there is one) a promise: does what is left to do once this one is back, and gives what the answer says of it
 //   refuses(companion, by, old)      why this one can't take the other one's place, or null
 //   inPlaceOf(companion, old, by, since)      what has to be chosen for that now, [] when nothing is left to do. since: the number (choices.js)
 //                            of the moment when that was asked for
@@ -263,6 +262,11 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       const { for: id } = targets.get(draft), was = kind.inWork(source), its = asUsed(id, was);
       return its === was ? source : workOf(id, its);
     },
+    forDeletion(draft) {
+      const { for: id, id: one } = targets.get(draft), place = placeOf(id), now = place.get(id, one);
+      if (!now) return null;
+      return place.removeForGood ? { without: () => place.removeForGood(id, one, now.thing) } : made.forDeletion(one, kind.format);
+    },
     remove: draft => inFile(draft, async (place, id, one, key) => {
       const now = place.get(id, one), taker = takers.get(key), its = taker && place.get(id, taker.by);
       if (!now) return refuse('gone');
@@ -280,6 +284,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
         return { id: draft };
       }
       try { rev = await place.remove(id, one, now.on); } catch (error) {
+        if (error?.noRoom) return { ...refuse('not-deleted'), noRoom: true };
         if (codeOf(error) === 'no-undo') return { refused: error.refused };
         console.error(error);
         if (place.get(id, one)) return refuse('not-deleted');
@@ -304,7 +309,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       if (isUnread()) return say('not-shown', 'made.bin.no.not-shown');
       if (!now()) return refuse('gone');                       // (deleted again already)
       removed.delete(key);
-      return { id: draft, ...await kind.whenBack?.(id, one) };
+      return { id: draft };
     }),
     learn(draft, { for: id, id: one }) {
       const had = targets.get(draft);

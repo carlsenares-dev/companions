@@ -6,8 +6,7 @@
 // drawing, a mark (marks.js) that is being moved or made larger. Every action is one of DOES, those of the hand among them,
 // and goes through its act(). Only what goes on with the open thing itself is beside them: nudge, confirm, reach ...
 //
-//   const work = createWork({ source, name, enablePointer }, { kept, changed, release, clipboard, built, carry })
-//   enablePointer    what `pointer` says of the very first step (below)
+//   const work = createWork({ source, name }, { kept, changed, release, clipboard, built, carry })
 //   kept(about)      a step was kept: { source, name }, the same object for as long as it's in the history. Where all the pictures of an animation were
 //                    made in that step there is also begun, its id
 //   changed(what)    something else is to be shown: 'picture' (only the grid), 'color' (that and the colors) or everything
@@ -42,8 +41,8 @@ import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, l
 const MOST = 64;                                               // colors a drawing can have
 const isFar = by => by.some(v => v !== 0);
 
-export function createWork({ source, name = '', enablePointer = false }, { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null }, built = about => build(about.source, { name: about.name }), carry = () => {} } = {}) {
-  const history = createHistory({ source, name, ...(enablePointer && { pointer: true }) }), now = () => history.now();
+export function createWork({ source, name = '' }, { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null }, built = about => build(about.source, { name: about.name }), carry = () => {} } = {}) {
+  const history = createHistory({ source, name }), now = () => history.now();
   // A tile can switch pointer play back on even when the picture is already picked.
   // Keep the request with the step until the companion itself is used.
   const pointer = (step = now()) => !!step.pointer;

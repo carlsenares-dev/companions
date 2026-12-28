@@ -14,7 +14,6 @@ import { servePages, startApp } from './fake-app.mjs';
 const BETWEEN = `
 import { mountSettings as mount } from './menu/menu.js';
 import { hostRows } from './menu/host-rows.js';
-export const isNew = true;
 export const groundsOf = () => ({ light: '#ffffff', dark: '#000000' });
 export const mountSettings = options => { window.given = options; return mount(options); };
 const plain = row => Object.fromEntries(Object.entries(row).map(([name, is]) => [name, name === 'rows' ? is().map(plain) : is instanceof Element ? { element: is.tagName } : typeof is === 'function' ? 'a function' : is]));
@@ -34,7 +33,7 @@ window.drawn = part => {
   return list;
 };
 `;
-const server = await servePages({ instead: { 'ui/menu-new.js': BETWEEN } });
+const server = await servePages({ instead: { 'ui/menu.js': BETWEEN } });
 const browser = await launchBrowser();
 test.after(async () => { await browser.close(); server.close(); });
 

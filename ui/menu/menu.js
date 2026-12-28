@@ -12,7 +12,7 @@ import { whenLost } from '../lost.js';
 import { afterTyping } from '../search.js';
 import { addStyles } from '../styles.js';
 import { t } from '../strings.js';
-import { applyTheme, readLook } from '../theme.js';
+import { readLook } from '../theme.js';
 import { createUndo } from '../undo.js';
 import { createChanges } from './changes.js';
 import { css } from './css/index.js';
@@ -23,7 +23,7 @@ import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
 import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
-import { along, edges as fade, reveal } from './lists.js';
+import { SCROLLS, along, edges as fade, reveal } from './lists.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
 import { createPicture } from './picture.js';
@@ -37,7 +37,7 @@ import { make } from './pages/make.js';
 import { one } from './pages/one.js';
 import { settings as settingsPage } from './pages/settings.js';
 
-// (new-frame.js puts one of its own in here for a while.)
+// (page-frame.js puts one of its own in here for a while.)
 export const PAGES = { everyone: everyonePage, add, one, make, settings: settingsPage, clicks };
 const NARROW = 700;                          // (the same in css/frame.js)
 const SAID = 3200;                           // ms a few words stay
@@ -51,8 +51,6 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // (has.js); the companions are those whose designs are here.
 // nonce: for a <style> element under a Content-Security-Policy (a ShadowRoot doesn't need one).
 // themeRoot: the host's element around the menu, which gets the same look (css/look.js).
-// keysFrom: where a key is heard that somebody presses for the menu while nothing in it has the focus. By default the document. (A dialog
-// has the focus itself after a click beside everything in it.)
 // notices(): what the host has to say about the whole menu, [{ text, close() }] (without close: for as long as it's listed).
 // showMe(id, key, { with, ended }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
 // playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
@@ -64,8 +62,7 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // snow(): whether snow is something to set, for a host where it has to have snowed once. rows(me): the host's own rows for one of them.
 // together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
 // storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
-// made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
-export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
+export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null, confirm }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
   const idPrefix = `companions-${++menus}-`;
@@ -88,17 +85,22 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   // the skin that was made in it). Until then the way back has it, or the list, and gives it on.
   let stopgap = null;
   function lostAround(...keys) {
-    if (stopgap && focus.focused() === stopgap) { stopgap.blur(); focus.wasIn(); }
+    if (stopgap && focus.focused() === stopgap) {
+      // Straight to the first of them: blurring first would leave the keyboard nowhere until the next drawing. (When that one is still to be
+      // drawn, an Undo, none of the others may have it before.)
+      const next = focus.control(keys[0]);
+      if (next) { next.focus({ preventScroll: true }); reveal(next); }
+      else { stopgap.blur(); focus.wasIn(); }
+    }
     focus.lost(...keys);
   }
   drawIcons(ICONS);                          // (what the older parts draw has them, too)
-  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, isPaused: () => false, did: change => does.did(change), frame: {
+  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
     show: id => choose(id),
     sees: page => !editor && !isCovered() && place.isAt(page),
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps, leaveApps: goBack,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
-    pointerGroup: 'moves.free',
     showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
     leavePage: id => { if (place.page === 'one' && place.id === id) goBack(); },
@@ -106,7 +108,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
 
   // ---------- what a page may do ----------
   const does = {
-    place, runtime, around, host, appsPlace,
+    place, runtime, around, host, appsPlace, idPrefix,
     known,                                   // who is new, and who was ever on the screen: known.js
     get has() { return has; },               // what there is in this host: has.js
     get look() { return look; },             // how the menu looks: LOOK in theme.js
@@ -149,7 +151,8 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     pop(key) {
       place.pop = key;
       render();
-      if (key) (tree.querySelector('.pop .on') ?? tree.querySelector('.pop button'))?.focus({ preventScroll: true });
+      const at = key && (tree.querySelector('.pop .on') ?? tree.querySelector('.pop button'));
+      if (at) { at.focus({ preventScroll: true }); reveal(at); }
     },
     lay(one) { laid.push(one); },
 
@@ -295,7 +298,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     stopPlaying(); calm(container); clearTimeout(tryAt);
     Object.assign(place, { pop: null, trying: null });
     editor = node;
-    applyTheme(editor, { ...look, colors: 'neutral' });      // (it brings today's colors, in the same light)
+    wear(editor, look);
     render();
   }
   function closed(node) {
@@ -327,7 +330,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     if (isGone) return;
     history.observe();
     queued = waits = held = false;
-    const after = focus.before(), putBack = scrolls([...tree.querySelectorAll('.scroll, .them')]), now = hands();
+    const after = focus.before(), putBack = scrolls([...tree.querySelectorAll(SCROLLS)]), now = hands();
     isNarrow = container.clientWidth > 0 && container.clientWidth < NARROW;
     container.lang = language();
     dress();
@@ -379,7 +382,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     if (isSame(look, next)) return;
     look = next;
     for (const node of [container, themeRoot]) if (node) wear(node, look);
-    if (editor) applyTheme(editor, { ...look, colors: 'neutral' });
+    if (editor) wear(editor, look);
     picture?.dress();
   }
   // As it is set, with what is tried on.
@@ -406,7 +409,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     const top = below > bottom && above > 4 ? above : below;
     node.style.top = `${Math.max(EDGE, Math.min(top, bottom))}px`;
   }
-  const edges = () => fade(tree.querySelectorAll('.scroll, .them'));
+  const edges = () => fade(tree.querySelectorAll(SCROLLS));
 
   // ---------- a few words ----------
   let told = null, toldAt = 0;
@@ -462,17 +465,16 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   // A key that is meant for the page: while the menu is what somebody works in, but not in a text field or in an editor.
   function isForPage(event) {
     const at = event.composedPath()[0];
-    return !event.defaultPrevented && !editor && !container.inert && container.getClientRects().length > 0 && (container.contains(at) || (isHere && (focus.isFree() || at === keysFrom))) && !at.matches?.(WRITTEN);
+    return !event.defaultPrevented && !editor && !container.inert && container.getClientRects().length > 0 && (container.contains(at) || (isHere && focus.isFree())) && !at.matches?.(WRITTEN);
   }
   // On a page with a search whatever is typed goes into it: its field has the focus before the letter comes. (The space bar presses.)
-  const keys = keysFrom ?? page;
-  on(keys, 'keydown', event => {
+  on(page, 'keydown', event => {
     if (event.key === ' ' || [...event.key].length !== 1 || event.metaKey || event.ctrlKey || event.altKey || place.pop || !isForPage(event)) return;
     const field = tree.querySelector('.page .search input');
     if (field?.getClientRects().length) field.focus({ preventScroll: true });
   });
   // Undo and Redo. (A text field has an Undo of its own.)
-  on(keys, 'keydown', event => {
+  on(page, 'keydown', event => {
     const key = event.key.toLowerCase(), isRedo = key === 'y' || event.shiftKey;
     if (event.altKey || !(key === 'z' ? event.metaKey || event.ctrlKey : key === 'y' && event.ctrlKey) || !isForPage(event)) return;
     event.preventDefault();

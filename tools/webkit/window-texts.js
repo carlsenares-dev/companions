@@ -15,11 +15,12 @@ const { config, made, drafts, skins, animations, opens, settings, store } = wind
 
 // ---------- where things are ----------
 // The names under the skins, the hats and the like are only there while the pointer is on one, so they lie over nothing.
-const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors',
+const wordyApp = 'Amber Barrow Professional Edition 2026';
+const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors, .ed-pictures',
   apart: { 'frame.newOnes': '[data-focus="kind:new"]', 'looks.newSkin': '[data-focus="skins:make"]' },
   leaveOut: '.told, .pop, .drop-here, .little, .choice > small', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
   lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, [role="tab"], .kinds button, .btn, .value, .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.item, .access-row button, .app-head h1', 2], ['.stage h1', 3],
-    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music'] };
+    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music', wordyApp] };
 const texts = createTexts(layout);
 const { language, visit, longest } = texts;
 const menu = () => one('.companions-menu'), page = () => one('.page'), side = () => one('.list'), pop = () => one('.pop'), told = () => one('.told'), dialog = () => one('dialog header'), above = () => all('.notices').at(-1);
@@ -713,7 +714,7 @@ const PARTS = {
 
   // ---------- one of an app's icon ----------
   async apps() {
-    const { Worker } = window, long = { ...APPS[0], id: 'made-up-998', name: longest() }, wordy = { ...APPS[1], id: 'made-up-997', name: 'Amber Barrow Professional Edition 2026', files: [] }, [without, some] = [APPS.find(({ id }) => !hasIcon(id)), APPS[7]];
+    const { Worker } = window, long = { ...APPS[0], id: 'made-up-998', name: longest() }, wordy = { ...APPS[1], id: 'made-up-997', name: wordyApp, files: [] }, [without, some] = [APPS.find(({ id }) => !hasIcon(id)), APPS[7]];
     const is = (selector, key, values) => () => one(selector)?.getClientRects().length > 0 && one(selector).textContent.includes(t(key, values)), tile = ({ id }) => focusOn(`apps:app:${id}`);
     const open = async () => { await go('makeentry', () => focusOn('make:companion')); await go('make:companion', () => focusOn('made:app')); focusOn('made:app').click(); };
     const isDrawn = () => all('.app-list .tile-pic').length > 0 && all('.app-list .tile-pic').slice(0, 12).every(place => place.firstChild);
@@ -820,6 +821,7 @@ const PARTS = {
     await go('everyone');
     await saidBelow('said for a moment', ...['frame.undone', 'frame.redone'].map(key => t(key, { what })), ...['frame.nothingToUndo', 'frame.nothingToRedo', 'reason.room', 'reason.paused', 'showFailed', 'moves.onScreen', 'moves.needsOther', 'moves.keepOne', 'moves.offForAll', 'everyone.ownOff', 'everyone.nobodyCan', 'weather.nobody',
       'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins', 'appsNone'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
+    await until(() => !told()?.textContent, 'the last words to go before the next language');
   },
 };
 
@@ -835,16 +837,38 @@ async function trouble() {
   await texts.notices('a title that breaks', 'lines', 'menu.made.entry', says('menu.made.entry'), () => one('.page > .head'));
   await texts.notices('a key in place of a text', 'key', 'menu.made.where', says('menu.made.where', 'made.where'), files);
   await texts.notices('a text that is still English', 'english', 'menu.made.where', says('menu.made.where', STRINGS['made.where']), files);
+
+  // Only the end of the picture is past the edge of its row.
+  const sample = document.createElement('div'), row = document.createElement('div'), picture = document.createElement('button'), beside = document.createElement('button');
+  sample.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 160px';
+  row.className = 'ed-pictures';
+  row.style.cssText = 'width: 80px; background: white; overflow-x: auto';
+  picture.style.cssText = 'display: block; margin-left: 60px; width: 60px; height: 30px';
+  beside.style.cssText = 'position: absolute; top: 0; left: 90px; width: 40px; height: 30px';
+  row.append(picture);
+  sample.append(row, beside);
+  document.body.append(sample);
+  try {
+    const kinds = () => texts.look(sample).map(p => p.kind);
+    const clear = kinds();
+    beside.style.left = '70px';
+    const seen = kinds();
+    check('only the visible part of a scrolling picture can overlap its neighbor', [clear, seen].join(' / '), !clear.length && seen.join() === 'over');
+    beside.style.left = '90px';
+    row.style.overflow = 'visible';
+    const out = kinds();
+    check('without scrolling the picture sticks out and overlaps its neighbor', out, out.includes('out') && out.includes('over'));
+  } finally { sample.remove(); }
 }
 
 // ---------- which texts there are ----------
 // Every text that this window's files can say: found in the files themselves, from the first one on through all that they load. A text is
 // asked for by its key, a whole one or the beginning of several (`made.no.${why}`). The editors' own are looked at by tools/check-editor.mjs.
 async function saidByFiles() {
-  const files = new Map(), todo = ['/app/settings.js', '/ui/menu-new.js'], isText = path => path === '/ui/strings.js' || path.startsWith('/ui/menu/texts/');
+  const files = new Map(), todo = ['/app/settings.js', '/ui/menu.js'], isText = path => path === '/ui/strings.js' || path.startsWith('/ui/menu/texts/');
   while (todo.length) {
     const path = todo.pop();
-    if (files.has(path) || isText(path) || path.startsWith('/engine/') || ['/app/old-menu.js', '/ui/menu-old.js'].includes(path)) continue;
+    if (files.has(path) || isText(path) || path.startsWith('/engine/')) continue;
     const answer = await fetch(path), code = answer.ok ? (await answer.text()).replace(/^\s*\/\/.*$/gm, '') : '';
     files.set(path, code);
     for (const [, , from] of code.matchAll(/\b(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g)) todo.push(new URL(from, `http://x${path}`).pathname);
@@ -859,13 +883,8 @@ async function saidByFiles() {
 }
 // Those that nobody sees in this window, though its files know them.
 const NOT_HERE = {
-  // on the page and the cards of the menu there was before, which the same files make
-  'the menu before': ['apps.card', 'apps.cardSub', 'apps.pick', 'made.about', 'made.choose', 'made.chooseSub', 'made.drop', 'made.colorStart', 'made.colorSub', 'made.bin', 'made.paused', 'resume', 'made.skin.list', 'languageSystem', 'languageSystemPlain', ...keysOf('group.')],
-  // of the weather, for the beginning of a key that others have as well
-  'its row of the weather': keysOf('weather.').filter(key => /^weather\.(on|off|snow|now|howOften|bottomOn|bottomOff|ballsOn|ballsOff)$/.test(key)),
-  'the app has other words for it': ['pausedMac', 'pausedWindows'],
+  'the language list on the website': ['languageSystem', 'languageSystemPlain'],
   'a page on the web that has its own language': ['languagePage'],
-  'a word of the files, not of the menu': ['paused'],
   'a host that can’t look for the apps on the computer': ['made.dropNowSub'],
   'there for a tenth of a second, until the copy stands in its place': ['made.copying'],
 };
