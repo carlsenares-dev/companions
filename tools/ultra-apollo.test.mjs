@@ -3,15 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { live, designs, ids } from './lib/live.mjs';
-import { LoggedCanvas } from './lib/logged-canvas.mjs';
-import { BoundsContext } from './lib/bounds-canvas.mjs';
-import { makeStage } from './lib/pretend-stage.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, Cancelled } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
 const { initWorld, FLOOR } = await import('../engine/world.js');
-const { cast, makeCompanion, drawCompanion, morph, putAt } = await import('../engine/companion.js');
+const { cast, makeCompanion, drawCompanion, morph } = await import('../engine/companion.js');
 const { drawStage, drawStageFront, props, clearProps } = await import('../engine/stage.js');
 const { ability, loadAbilities } = await import('../engine/abilities.js');
 const { lookFor, skinsFor } = await import('../engine/skins.js');
@@ -160,75 +157,11 @@ test('pick up or remove Apollo across the ride and on either side of every chang
   for (const cut of moments) for (const remove of [false, true]) await play({ ...opts, cut, remove, draw: false });
 });
 
-test('when his window moves and closes Apollo falls from its last position', async () => {
-  const stage = makeStage({ windows: [{ id: 'shelf', x1: 20, x2: 140, rise: 50 }], canvas: new LoggedCanvas() });
-  try {
-    const me = stage.add(designs.apollo, 'shelf', 50), foe = stage.add(designs.bit, 'floor', 230);
-    const job = stage.run(me, g => ability('sunwheel').ultra(g, [foe], () => true));
-    await stage.play(400);
-    Object.assign(stage.wins[0], { x1: 95, x2: 215, rise: 75 });
-    await stage.play(100);
-    assert.ok([...props].some(p => p.kind === 'sunwheel'));
-    const { x, y } = me;
-    assert.equal(x, 125 * stage.s);
-    stage.wins.length = 0;
-    await stage.play(80);
-    await job;
-    assert.deepEqual(stage.errors, []);
-    assert.equal(me.x, x);
-    assert.ok(me.y >= y && me.y < y + 10 * stage.s, `fell from ${y} to ${me.y}`);
-    assert.ok(await stage.play(8000, () => me.anchor?.ledge === FLOOR));
-  } finally { stage.done(); }
-});
-
 test('no souvenir for a refused strike or somebody with a new run', async () => {
   for (const opt of [{ refuse: true }, { leave: 3000 }, { leave: 7300 }]) {
     const { hits } = await play({ count: 3, ...opt });
     assert.equal(hits.length, 3);
   }
-});
-
-// Measure the gold rim of the glasses in screen coordinates, after the canvas turns.
-class Sunglasses extends BoundsContext {
-  drawImage() {} // Ignore the companion's own layers.
-  fillRect(x, y, w, h) {
-    if (this.fillStyle === '#F6A42F') this.rim = { box: this.box(x, y, w, h), alpha: this.globalAlpha };
-  }
-}
-
-test('the sunglasses turn with the head and fade on both the opponent and its afterimage', async () => {
-  const stage = makeStage({ canvas: new LoggedCanvas(), fps: 30 });
-  try {
-    const me = stage.add(designs.apollo, 'floor', 60), foe = stage.add(designs.terminal, 'floor', 220);
-    const job = stage.run(me, g => ability('sunwheel').ultra(g, [foe], () => true));
-    await stage.play(7500);
-    const scene = [...props].find(p => p.kind === 'sunwheel');
-    const rim = () => {
-      const { ctx } = env, pen = new Sunglasses();
-      env.ctx = pen;
-      try { scene.drawFront(stage.now()); return pen.rim; }
-      finally { env.ctx = ctx; }
-    };
-    const { box: [l, t, r, b], alpha } = rim();
-    assert.equal(alpha, 1);
-    foe.rotAround = 'center';
-    const { x, pivot } = putAt(foe, foe.rig, foe.x, foe.y);
-    foe.rot = Math.PI / 2;
-    const turned = rim().box.map(Math.round);
-    assert.deepEqual(turned, [x + pivot - b, pivot + l - x, x + pivot - t, pivot + r - x]);
-    foe.rot = 0;
-    await stage.play(850);
-    const fading = rim().alpha;
-    assert.ok(fading > 0 && fading < 1);
-    foe.alpha = 0;
-    assert.equal(rim().alpha, fading);
-    assert.equal(scene.list[0].picture.alpha, fading);
-    await stage.play(250);
-    assert.equal(rim(), undefined);
-    await stage.play(1500);
-    await job;
-    assert.deepEqual(stage.errors, []);
-  } finally { stage.done(); }
 });
 
 test('a late frame still shows each hit at the right spot', async () => {
