@@ -169,7 +169,6 @@ await part('using it', async () => {
   await until(() => (isNew ? focus().startsWith('onscreen:my-') : focus() === 'hero:onScreen'), 'its page');
   const [id, ...more] = added();
   check('“Use it” brings it on screen and opens its page, with the keyboard on its switch', `${one('.page h1').textContent}; ${runtime.getOptions().companions.includes(id)}`, id && !more.length && one('.page h1').textContent === name && runtime.getOptions().companions.includes(id));
-  if (isNew) await click('kind:made');               // (its card is one of the kinds in the list of its looks)
   check('one that was made of an app’s icon can’t be saved as a file', [made.isFromIcon(id), !on('made:save')], made.isFromIcon(id) && !on('made:save') && one('.page').textContent.includes(STRINGS['made.saveIcon']));
   const everything = JSON.stringify({ ...localStorage });
   check('no app’s id and no other app’s name is kept', everything.length, everything.includes(name) && !everything.includes('made-up-') && !APPS.some(app => app.name !== name && everything.includes(app.name)));
