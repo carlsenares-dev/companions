@@ -42,8 +42,8 @@ const PARTS = {
     }
     for (const { who, size, view, out, xs, ys, looks } of all) {
       const wide = Math.round(Math.max(...xs) - Math.min(...xs)), high = Math.round(Math.max(...ys) - Math.min(...ys));
-      check(`${who} gets about in ${size.join('x')} and stays in the picture`, looks > 100 && out < 0.5 && wide > size[0] / 4 && !view.last('failed'),   // (half a pixel isn't seen)
-        { out: Math.round(100 * out) / 100, failed: view.last('failed'), wide, high, looks, size: view.last('shown')?.size, said: brief(view.said.slice(0, 6)) });
+      check(`${who} gets about in ${size.join('x')} and stays in the picture`, looks > 100 && out <= 0 && wide > size[0] / 4 && !view.last('failed'),
+        { out: Math.round(out), wide, high, looks, size: view.last('shown')?.size, said: brief(view.said.slice(0, 6)) });
       view.close();
     }
   },

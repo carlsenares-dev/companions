@@ -11,8 +11,7 @@
 // spot and hops off. Behind it the whole thing comes down, block after block. Picked up in the
 // middle, it leaves the blocks to fall by themselves.
 //
-// cross() is the trip with a say in whether it slips, for the gallery, and in how calm it is: then it lays every
-// block crouched and with the same care, at one slow pace, and never slips.
+// cross() is the trip with a say in whether it slips, for the gallery.
 
 import { clockNow } from '../clock.js';
 import { animate, wait, tick, clamp, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
@@ -34,7 +33,6 @@ const CLEAR = 8;                 // it drops this far past the end of its bridge
 const FASTEST = 64;              // running backwards, its pixels per second
 const RUNS_ON = 260, WIGGLES = 780, NOTICES = 270;   // ms over nothing: still running, only waving its arms, and seeing it
 const SWING = 235;               // ms an arm takes up and down again there
-const LOW = 0.52, SLOWLY = 45;   // calm: how far it bends forward (radians), and ms for each of its pixels backwards
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
 const puffAt = (x, y, s, n = 3) => { for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-3, 3) * s, y, vx: rand(-9, 9) * s, vy: -rand(1, 6) * s, g: 20 * s, life: rand(180, 300), size: rand(0.5, 0.8), color: DUST[k % 2], shrink: true, fade: 0.9 }); };
@@ -72,13 +70,13 @@ async function bound(g, ledge, x) {
 // ---------- up: a jump, and a block under its own feet ----------
 // Stacks itself `rise` of its pixels up on `work`, at x (its pixels from where the work stands). The
 // lowest block makes up the difference, so the top comes out exactly there.
-async function stackUp(g, work, at, x, rise, calm = false) {
+async function stackUp(g, work, at, x, rise) {
   const me = g.me, p = me.pose, s = me.s, stack = stackOf(rise);
   setShape(me, 'normal', 'front');
   let under = null;
   for (const [k, { top, low: room }] of stack.entries()) {
     const low = top - room;
-    const ms = calm ? 360 : Math.max(88, 310 * 0.82 ** k), hand = k % 2 ? 'armL' : 'armR', rest = k % 2 ? 'armR' : 'armL';
+    const ms = Math.max(88, 310 * 0.82 ** k), hand = k % 2 ? 'armL' : 'armR', rest = k % 2 ? 'armR' : 'armL';
     if (ms > 200) { pulse(me, 'squash'); await animate(ms * 0.3, g, () => { const o = at(); me.x = o.x + (x + work.swayAt(low)) * s; me.y = o.y - (low - work.dip(under)) * s; }); setShape(me, 'stretch'); }
     let block = null;
     await animate(ms, g, t => {
@@ -91,7 +89,7 @@ async function stackUp(g, work, at, x, rise, calm = false) {
     if (ms > 200) setShape(me, 'normal');
     pulse(me, 'squash');
     work.tread(under = block);
-    work.sway = calm ? 0 : clamp((k - 4) / 5, 0, 1);
+    work.sway = clamp((k - 4) / 5, 0, 1);
   }
   // Up there: a wobble, arms out, and it stands.
   const sway = work.sway;
@@ -105,28 +103,16 @@ async function stackUp(g, work, at, x, rise, calm = false) {
   Object.assign(p, { armL: 'side', armR: 'side' });
 }
 
-// Side-on and bent at the hips, its feet at x, y (a screen point): its legs stay upright. low: how far its knees are
-// bent (1 crouched, 2 right down); lean: how far it bends forward (radians), to the side it faces.
-export function bendsAt(me, x, y, face, low, lean) {
-  const up = me.shapes.side, down = Math.round(low), leg = up.leg - down;
-  Object.assign(me, { view: 'side', face, shape: { bw: up.bw, bh: up.bh - (down ? 1 : 0), leg }, rot: face * lean });
-  me.target = { ...me.shape, view: 'side', face };
-  me.x = x - face * leg * Math.sin(lean) * me.s; me.y = y - leg * (1 - Math.cos(lean)) * me.s;
-  me.pose.legsTurn = -lean;
-}
-
 // ---------- across: backwards, the ground under its own heels ----------
 // The bridge starts at an edge (at(): the screen point; x = 0) and goes `dir`; b is { k: blocks laid,
 // r: where it stands, from the edge }. room(): how far the bridge has to go in all, its pixels, live.
-// careful: this many it lays bent over; slip: the one it fumbles; calm: all of them slowly, crouched; past: how far past the
-// end its feet are when it puts one of those under them; stood: called whenever it has been put where it stands. Returns
-// 'slipped' or 'over'.
-export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip = -1, calm = false, past = 2, stood = null, cleanup = () => true } = {}) {
+// careful: this many it lays bent over; slip: the one it fumbles. Returns 'slipped' or 'over'.
+export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip = -1 } = {}) {
   const me = g.me, p = me.pose, s = me.s, more = () => room() - b.k * LONG >= LONG - 1;
   // Each block it steps onto gives, and it with it.
   const laid = [], first = b.k;
-  let foot = null, low = 0;        // (low: how far down it is, crouched at 1)
-  const stand = () => { const o = at(), c = laid[Math.floor((b.r + 1) / LONG) - first]; if (c && c !== foot) work.tread(foot = c); me.x = o.x + dir * b.r * s; me.y = o.y + work.dip(c) * s; if (low) bendsAt(me, me.x, me.y, -dir, low, LOW * low); stood?.(); };
+  let foot = null;
+  const stand = () => { const o = at(), c = laid[Math.floor((b.r + 1) / LONG) - first]; if (c && c !== foot) work.tread(foot = c); me.x = o.x + dir * b.r * s; me.y = o.y + work.dip(c) * s; };
   const lay = () => { laid.push(work.put(dir * (b.k + 0.5) * LONG, 0)); b.k++; };
   const lean = -dir * 0.15;
   setShape(me, 'side', 'side', -dir);
@@ -134,16 +120,15 @@ export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip =
   const held = blockInHand(me);
   held.shown = false;
   try {
-    if (calm) await animate(420, g, t => { low = easeInOut(t); stand(); });
     // With care: back until only its toes are on, bent over; a look; and down goes the block.
-    for (let i = 0; (calm || i < careful) && more(); i++) {
-      const r0 = b.r, r1 = b.k * LONG + past;
+    for (let i = 0; i < careful && more(); i++) {
+      const r0 = b.r, r1 = b.k * LONG + 2;
       p.legs = 'walk'; p.armR = 0.55; held.shown = true;
-      await animate(Math.max(120, Math.abs(r1 - r0) * (calm ? SLOWLY : 28)), g, t => { b.r = lerp(r0, r1, t); p.stride = -(b.r - r0) / 2.2; me.rot = lerp(me.rot, lean, 0.2); stand(); });
+      await animate(Math.max(120, Math.abs(r1 - r0) * 28), g, t => { b.r = lerp(r0, r1, t); p.stride = -(b.r - r0) / 2.2; me.rot = lerp(me.rot, lean, 0.2); stand(); });
       p.legs = 'stand'; p.stride = 0;
-      await animate(calm || !i ? 170 : 45, g, t => { stand(); p.armR = 0.55 + 0.45 * t; });
+      await animate(i ? 45 : 170, g, t => { stand(); p.armR = 0.55 + 0.45 * t; });
       held.shown = false;
-      await animate(calm ? 260 : 100, g, t => { stand(); p.armR = lerp(1, -0.55, easeOut(t)); if (t >= 0.5 && b.k * LONG < r1 + 1) { lay(); puffAt(me.x + dir * 3 * s, me.y, s, 2); } });
+      await animate(100, g, t => { stand(); p.armR = lerp(1, -0.55, easeOut(t)); if (t >= 0.5 && b.k * LONG < r1 + 1) { lay(); puffAt(me.x + dir * 3 * s, me.y, s, 2); } });
     }
     // Then it has the hang of it.
     let v = 22, from = b.k, now = clockNow(), swung = -Infinity, waving = false;
@@ -170,15 +155,12 @@ export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip =
     // The last one: it comes to a stop on it.
     me.bob = 0;
     const r0 = b.r, r1 = Math.max(b.r, b.k * LONG - 2.5);
-    await animate(Math.max(60, (r1 - r0) * (calm ? SLOWLY : 22)), g, t => { b.r = lerp(r0, r1, t); p.stride = -b.r / 2.2; me.rot *= 0.85; stand(); });
-    if (calm) { Object.assign(p, { legs: 'stand', stride: 0 }); await animate(420, g, t => { low = 1 - easeInOut(t); stand(); }); }
+    await animate(Math.max(60, (r1 - r0) * 22), g, t => { b.r = lerp(r0, r1, t); p.stride = -b.r / 2.2; me.rot *= 0.85; stand(); });
     return 'over';
   } finally {
     props.delete(held);
-    if (cleanup()) {
-      Object.assign(me, { rot: 0, bob: 0 });
-      Object.assign(p, { legs: 'stand', legsTurn: 0, stride: 0, armL: 'side', armR: 'side' });
-    }
+    Object.assign(me, { rot: 0, bob: 0 });
+    Object.assign(p, { legs: 'stand', stride: 0, armL: 'side', armR: 'side' });
   }
 
   // Oops: that one slips out of its hand and falls, and it runs on over nothing. There it hangs,
@@ -204,8 +186,8 @@ export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip =
 }
 
 // ---------- the trip ----------
-// slip: true (it does, if it can), false (it doesn't) or null (now and then); calm: see layBridge (it never slips).
-export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
+// slip: true (it does, if it can), false (it doesn't) or null (now and then).
+export async function cross(spot, g, from, { slip = null } = {}) {
   const me = g.me, p = me.pose, s = me.s;
   let end = spotPoint(me, spot);
   if (!end) return;
@@ -239,7 +221,7 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     let rise = 0;
     if (high) {
       rise = (ground().y - live().y) / s;
-      await stackUp(g, build(ground, stacks), ground, 0, rise, calm);
+      await stackUp(g, build(ground, stacks), ground, 0, rise);
       if (goal === me.x || Math.abs(goal - me.x) < LONG * s) return await over();
     }
     // The bridge: from the edge, or from the side of its stack.
@@ -249,9 +231,9 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     const bridge = build(at, bridges), b = { k: 0, r: dir * (me.x - at().x) / s }, blocks = Math.floor((room() + 1) / LONG);
     if (blocks < 1) return far ? await dropFrom() : await over();
     const miss = blocks >= 7 ? Math.min(blocks - 2, 6 + Math.floor(Math.random() * 2)) : -1, under = miss < 0 ? null : groundUnder((miss + 0.5) * LONG);
-    const slips = !calm && !!under && (slip ?? (!me.slipped && chance(SLIPS)));
+    const slips = !!under && (slip ?? (!me.slipped && chance(SLIPS)));
     me.slipped = slips;
-    if (await layBridge(g, bridge, at, dir, b, room, { careful: high ? 1 : 2, slip: slips ? miss : -1, calm }) === 'slipped') {
+    if (await layBridge(g, bridge, at, dir, b, room, { careful: high ? 1 : 2, slip: slips ? miss : -1 }) === 'slipped') {
       // Down, splash, and up again into the hole it left.
       const gap = b.k, hole = () => ({ x: at().x + dir * (gap + 0.5) * LONG * s, y: under.ledge.geom()?.y ?? under.y });
       duck = await plunge(g, hole);
@@ -276,7 +258,6 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     if (duck && !duck.on) props.delete(duck);                  // (a friend who has it keeps it)
     Object.assign(me, { rot: 0, bob: 0, jump: 0 });
     Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', stride: 0, eyes: 'center' });
-    if (calm) setShape(me, 'normal', 'front');                 // (its crouch is a shape of its own)
   }
 
   // Behind it, it all comes down: the bridge from where it began, the stacks from the top.

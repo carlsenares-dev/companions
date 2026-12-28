@@ -29,7 +29,7 @@ export const PLANS = {
       moves: {
         walk: 'profile', attack: 'playerfight', weapon: 'sword', sleep: 'playerfort',
         travel: ['playerbridge', 'playersave', 'playertree', 'playerfirework', 'playerbubble'],   // (playersave first of those that go down: one that's dropped lands in its pool)
-        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake', 'playerbalcony'],
+        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake'],
       },
       // (Its giant wins whenever it comes: so it isn't a last stand as often as others are, and it takes a hit less in every other duel.)
       fight: { ultra: 'playergiantfight', stands: 0.1, hits: [1, 2] },

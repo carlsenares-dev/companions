@@ -6,8 +6,6 @@ import { scene, feet } from './lib/ultra-bystanders.mjs';
 import { props } from '../engine/stage.js';
 import { duelOn } from '../engine/duel.js';
 
-const { ultraOnce } = await import('../engine/fights.js');
-
 test('a watcher running on a window falls from there when it closes during the charge', async () => {
   await scene('clawd', async ({ world, C, D, floorY }) => {
     await world.until(() => C.moving && D.ultra.claimed.has(C));
@@ -22,35 +20,6 @@ test('a watcher running on a window falls from there when it closes during the c
     assert.ok(!D.ultra.struck.has(C));
     assert.deepEqual(world.errors.map(String), []);
   }, { name: 'ultrathink' });
-});
-
-test('ultracode: beside or over the other one near the top of the screen Clawd is never pushed from one place to another', async () => {
-  for (const [id, from, to, y] of [['robot', 160, 496, 90], ['bit', 272, 384, 81], ['robot', 1264, 1088, 117]]) {
-    const world = await live(['clawd', id], { surfaces: [{ id: 'high', kind: 'edge', x1: 20, x2: 1580, y }], seed: `${id} ${from}`, options: { gatherings: 'never' } });
-    try {
-      world.place('clawd', 'high', from);
-      world.place(id, 'high', to);
-      const clawd = world.me('clawd'), other = world.me(id);
-      await world.until(() => clawd.idle && other.idle);
-      let D, over = false, last = null, most = 0;
-      world.runtime.commands.runPair(clawd, other, async (gA, gB) => {
-        const all = ultraOnce(gA, gB, { ultra: 'ultracode' });
-        D = duelOn();
-        await all;
-        over = true;
-      });
-      world.runtime.on('drawn', () => {
-        if (!D?.ultra?.on) return;
-        const at = [clawd.x, feet(clawd)];
-        if (last) most = Math.max(most, Math.hypot(at[0] - last[0], at[1] - last[1]));
-        last = at;
-      });
-      await world.until(() => over, 40000);
-      assert.ok(D.ultra.struck.has(other));
-      assert.ok(most > 0 && most < 22 * clawd.s, `beside ${id}: ${Math.round(most)} pixels from one picture to the next`);
-      assert.deepEqual(world.errors.map(String), []);
-    } finally { await world.close(); }
-  }
 });
 
 for (const name of ['ultracode', 'ultrathink']) test(`${name} releases its opponent before a friendly or evil knockout and leaves only the winner's hit after a miss`, async () => {

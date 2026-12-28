@@ -182,8 +182,7 @@ try {
   // isn't free for what others start, joins no party; Show me still plays on it.
   runtime.setOptions({ alive: true }); await pump(2);
   runtime.setOptions({ activity: 'still' });
-  assert(runtime.getOptions().activity === 'normal' && data.get('activity') === 'normal', "Still is no level for the whole screen: like any unknown one it gives the usual one");
-  runtime.setOptions({ activity: 'chill' });
+  assert(runtime.getOptions().activity === 'chill' && data.get('activity') === 'chill', "Still is no level for the whole screen");
   runtime.setCompanion('clippy', { activity: 'still' }); await pump(3);
   assert(JSON.parse(data.get('companion.clippy')).activity === 'still' && runtime.getCompanion('clippy').activity === 'still', 'Still is saved with its settings');
   const where = { x: clippy.x, y: clippy.y };

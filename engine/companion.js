@@ -26,7 +26,6 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
   nod: 0,      // nod: how far its head is lowered at the neck, 0..1 (a sheep grazing; needs "neck" in its side view)
   pace: 1,     // pace: how fast its idle animation ("cycle") runs, 1 as designed (a sinking ghost's hem ripples faster)
   tail: 0,     // tail: how much further its tail turns, in radians (a wag; needs "tail" in its side view)
-  legsTurn: 0, // legsTurn: how far its block legs turn on top of how they stand or walk, in radians (upright legs under a bent body)
   armsFront: false,   // armsFront: both block arms drawn over the body (fists on its chest)
   apart: null,        // apart: { L, R, legs }: its arms so much further out and its legs so much further down than they are, with something over what is between (a snowball it is in)
   grip: null, wrist: 0 });   // grip: an item in its block hand that turns with the arm (a sword), wrist: turned that much further
@@ -587,6 +586,8 @@ export function drawCompanion(me, now) {
     blit(ch.strings, X, Y, s, now, null);
     blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
+  // (What somebody who can't be seen shows in its place: `veil`, from its squares.)
+  const shown = me.veil?.(rig, now) ?? drawing.layers;
   // blit rounds to whole screen coordinates. A window edge can lie between them.
   const dpr = density(), dy = me.anchor && !turned && Y === me.y ? Math.round(Y * dpr) / dpr - Math.round(Y) : 0;
   const paint = layers => {
@@ -597,11 +598,11 @@ export function drawCompanion(me, now) {
   };
   // In snow nothing of it shows below the edge it is on (engine/weather/heaps.js), but what hangs down there from it.
   const edge = sunk ? null : hooks.weather?.downTo?.(me, X + b.c0 * s, X + (b.c1 + 1) * s) ?? null;
-  if (edge === null) paint(drawing.layers);
+  if (edge === null) paint(shown);
   else {
     const between = (top, high, layers) => { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, top, 2e5, high); ctx.clip(); paint(layers); ctx.restore(); };
-    between(-1e5, edge + 1e5, drawing.layers);
-    const hanging = drawing.layers.filter(({ limb, of = limb }) => HANGS.has(of?.kind));
+    between(-1e5, edge + 1e5, shown);
+    const hanging = shown.filter(({ limb, of = limb }) => HANGS.has(of?.kind));
     if (hanging.length) between(edge, 1e5, hanging);
   }
   if (me.think) blit(thinkPixels(now, rig.hatTop), X, Y, s, now, look);

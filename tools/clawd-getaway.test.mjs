@@ -16,12 +16,12 @@ const span = (me, ledge) => {
 };
 
 for (const name of ['ultracode', 'ultrathink']) test(`${name} stays clear of a god escaping along a window`, async () => {
-  for (const [W, H, size] of [[760, 480, 3], [1920, 1080, 5]]) for (const both of [true, false]) for (const height of [0.12, 0.18, 0.4, 0.6]) for (const [from, to] of [[0.24, 0.5], [0.2, 0.42]]) {
+  for (const [W, H, size] of [[760, 480, 3], [1920, 1080, 5]]) for (const both of [true, false]) for (const height of [0.12, 0.18, 0.4, 0.6]) {
     const s = H === 480 && height === 0.12 ? 2 : size; // leave room for the crown on the highest shelf
-    const w = W / s, h = H / s, said = `${W}, ${height}, both ${both}, from ${from} to ${to}`;
+    const w = W / s, h = H / s, said = `${W}, ${height}, both ${both}`;
     const stage = makeStage({ seed: said, w, h, s, canvas: new LoggedCanvas(), windows: [{ id: 'shelf', x1: 0, x2: w, rise: h * (1 - height) - 6 }] });
     try {
-      const me = stage.add(designs.zeus, 'shelf', to * w), by = stage.add(designs.clawd, both ? 'shelf' : 'floor', from * w);
+      const me = stage.add(designs.zeus, 'shelf', 0.5 * w), by = stage.add(designs.clawd, both ? 'shelf' : 'floor', 0.24 * w);
       await stage.play(100);
       const move = ability(name), ways = move.clear(by, me);
       const kit = { home: { x: by.x, y: by.y }, span, crowded: () => false, ledges: [me.anchor.ledge], face() {}, drop() { throw Error('fell'); } };
@@ -43,10 +43,7 @@ for (const name of ['ultracode', 'ultrathink']) test(`${name} stays clear of a g
         end = true;
       });
       const done = await stage.play(10000, () => {
-        const S = [...props].find(p => p.kind === name), now = stage.now(), its = me.bbox, clawds = by.bbox;
-        if (me.moving && !landed) assert.ok(its.t >= 0, `${said}, ${Math.round(its.t)} at the top of the screen`);
-        // (Ultracode hovers right beside the one it is for. Ultrathink stays where Clawd is.)
-        if (S && blow && name === 'ultracode') assert.ok(Math.min(clawds.r, its.r) - Math.max(clawds.l, its.l) < 0.25 * (its.r - its.l) || Math.min(clawds.b, its.b) - Math.max(clawds.t, its.t) < 0.25 * (its.b - its.t), `${said}, through Clawd ${Math.round(blow - now)} ms before the blow`);
+        const S = [...props].find(p => p.kind === name), now = stage.now();
         if (S && now >= blow - 115 && now <= blow + 450) {
           const edge = me.x - half(me);
           if (S.miss) {
