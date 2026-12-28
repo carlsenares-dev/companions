@@ -52,24 +52,17 @@ both('Whatever skins a drawing says it has when it is saved and used, the compan
   }
 });
 
-both('One that was never used keeps its skins in its draft while the drawing goes on, back and forward', async kind => {
-  const { w, one } = await worldWith(kind, small(), { isNew: true }), { source } = ok(await one.drafts.open(ID)), steps = createHistory(source), is = () => (sourceIn(w).skins ?? []).map(({ id }) => id);
-  assert.equal(one.skins.canHave(ID), true);
-  const { id: first } = await makes(one, 10);
+both('One that was never used can have no skin made for it, and nothing is written; from its first use on it can', async kind => {
+  const { w, one } = await worldWith(kind, small(), { isNew: true }), before = w.drafts().get(ID), { source } = ok(await one.drafts.open(ID)), steps = createHistory(source), is = () => (sourceIn(w).skins ?? []).map(({ id }) => id);
+  assert.equal(one.skins.canHave(ID), false);
+  for (const answer of [await one.skins.open(ID), await one.skins.use(ID, TWO, { skin: tinted(small(), 10, TWO), name: 'Moss' })]) assert.ok(answer.refused, 'it says no');
+  assert.deepEqual([w.drafts().get(ID), w.drafts().size, w.made().size], [before, 1, 0]);
   await keeps(one, steps.push(orange(steps.now(), [1, 4])));
-  const { id: second } = await makes(one, 20, { name: 'Moss' });
-  assert.deepEqual(is(), [first, second]);
-  for (const step of ['undo', 'redo', 'undo']) { await keeps(one, steps[step]()); assert.deepEqual(is(), [first, second], step); }
-  ok(await one.skins.remove(ID, first));
-  await keeps(one, steps.redo());
-  assert.deepEqual([is(), w.made().size], [[second], 0]);
-  // Used for the first time, from a step that knows of no skin.
   assert.equal(ok(await uses(one, steps.now())).became, 'kept');
-  assert.deepEqual([is(), w.drafts().size], [[second], 0]);
-  const two = await w.open();
-  assert.deepEqual((await rowsOf(two)).map(({ id }) => id), [first]);
-  ok(await brings(two, first));
-  assert.deepEqual([is(), colorAt(w, first, [0, 0]), colorAt(w, first, [1, 4])], [[first, second], hex(10), ORANGE]);
+  const { id: first } = await makes(one, 10);
+  // Its drawing goes on, from a step that knows of no skin.
+  for (const step of ['undo', 'redo']) { await used(one, steps[step]()); assert.deepEqual(is(), [first], step); }
+  assert.deepEqual([colorAt(w, first, [0, 0]), colorAt(w, first, [1, 4]), w.drafts().size], [hex(10), ORANGE, 0]);
 });
 
 both('Both editors open on the same companion: what is used in one is still there after the other is used, in both orders, again and again', async kind => {
@@ -399,28 +392,20 @@ both('A skin with unfinished changes is deleted: both come back, with its Undo a
   }
 });
 
-both('A skin of one that was never used: deleted, its drawing discarded, brought back and used, and the skin comes back into it', async kind => {
+both('The skins that came with one that was never used: they are there after it was discarded, brought back and used, and can be deleted then', async kind => {
   const { w, one } = await worldWith(kind, withRich(), { isNew: true }), { w: other } = await worldWith(kind, withRich());
-  await makes(one, 20, { name: 'Moss' });
-  ok(await one.skins.remove(ID, ONE));
   ok(await one.drafts.discard(ID));
   await settle();
-  assert.deepEqual([w.drafts().size, await rowsOf(one)], [0, []]);
+  assert.equal(w.drafts().size, 0);
   ok(await one.drafts.undoDiscard(ID));
   await settle();
   const { source, name } = ok(await one.drafts.open(ID));
   assert.equal(ok(await uses(one, source, { name })).became, 'kept');
-  ok(await brings(one, ONE));
-  assert.deepEqual([seen(w, ONE), sourceIn(w).skins.length], [seen(other, ONE), 2]);
-});
-
-both('A skin of one that was never used is deleted and comes back after a start, while it still was never used', async kind => {
-  const { w, one } = await worldWith(kind, withRich(), { isNew: true }), before = sourceIn(w);
+  assert.deepEqual([seen(w, ONE), sourceIn(w).skins.length], [seen(other, ONE), 1]);
   ok(await one.skins.remove(ID, ONE));
   assert.deepEqual(sourceIn(w).skins ?? [], []);
-  const later = await w.restart();
-  ok(await brings(later, ONE));
-  assert.deepEqual([sourceIn(w), w.made().size], [before, 0]);
+  ok(await brings(one, ONE));
+  assert.deepEqual([seen(w, ONE), sourceIn(w).skins.length], [seen(other, ONE), 1]);
 });
 
 // ---------- under a new id ----------
@@ -469,7 +454,8 @@ both('A companion whose file was built another way than today: a changed skin le
 
 both('A skin that is changed changes nothing else in its companion’s file', async kind => {
   const start = addSkin(addSkin(withAnimation(withRich(), 'walk', 3), tinted(small(), 50, TWO)), tinted(small(), 51, THREE)), { w, one } = await worldWith(kind, start);
-  const rest = () => { const { design, source, ...file } = JSON.parse(w.made().get(ID)); delete design.skins[TWO]; return { ...file, design, source: { ...source, skins: source.skins.filter(({ id }) => id !== TWO) } }; };
+  // (`built` is the mark of all of the design, that skin too: tools/as-built.test.mjs has it.)
+  const rest = () => { const { design, source, built, ...file } = JSON.parse(w.made().get(ID)); assert.ok(built); delete design.skins[TWO]; return { ...file, design, source: { ...source, skins: source.skins.filter(({ id }) => id !== TWO) } }; };
   const before = rest();
   await makes(one, 60, { skin: TWO }); assert.deepEqual(rest(), before);
   ok(await one.skins.rename(ID, TWO, 'Moss')); assert.deepEqual(rest(), before);
@@ -618,8 +604,8 @@ async function atEveryStop(begin, does, after) {
 }
 
 both('A skin is deleted and any write goes wrong: after the next start it’s in its companion or in the list, whole, and all goes on', async kind => {
-  for (const isNew of [false, true]) for (const unfinished of [false, true]) await atEveryStop(async () => {
-    const its = await worldWith(kind, several([ONE, 10], [TWO, 20]), { isNew });
+  for (const unfinished of [false, true]) await atEveryStop(async () => {
+    const its = await worldWith(kind, several([ONE, 10], [TWO, 20]));
     if (unfinished) { const work = await editing(its.one, { skin: ONE }); ok(await sent(its.one, its.one.skins.keep(ID, work.id, work.skin(inColor(11)), 'Skin 10'))); }
     return its;
   }, one => one.skins.remove(ID, ONE), async ({ w, answer, how, what }) => {
@@ -642,8 +628,8 @@ both('A skin is deleted and any write goes wrong: after the next start it’s in
 });
 
 both('A skin is brought back and any write goes wrong: after the next start it’s in one place only, and comes back then', async kind => {
-  for (const isNew of [false, true]) for (const way of ['Undo', 'the list']) await atEveryStop(async () => {
-    const its = await worldWith(kind, several([ONE, 10], [TWO, 20]), { isNew });
+  for (const way of ['Undo', 'the list']) await atEveryStop(async () => {
+    const its = await worldWith(kind, several([ONE, 10], [TWO, 20]));
     return { ...its, rev: ok(await its.one.skins.remove(ID, ONE)).rev };
   }, (one, { rev }) => (way === 'Undo' ? one.skins.restore(ID, ONE, rev) : brings(one, ONE)), async ({ w, answer, what }) => {
     const later = await w.restart(), { inside, all } = await whereItIs(w, later);
@@ -655,42 +641,40 @@ both('A skin is brought back and any write goes wrong: after the next start it�
 });
 
 both('A skin is used or gets another name and any write goes wrong: what was colored is there after the next start, and so is every other skin', async kind => {
-  for (const isNew of [false, true]) {
-    await atEveryStop(async () => {
-      const its = await worldWith(kind, several([ONE, 10], [TWO, 20]), { isNew }), work = await editing(its.one, { skin: ONE }), skin = work.skin(inColor(11));
-      ok(await sent(its.one, its.one.skins.keep(ID, ONE, skin, 'Skin 10')));
-      return { ...its, skin };
-    }, (one, { skin }) => one.skins.use(ID, ONE, { skin, name: 'Skin 10' }), async ({ w, answer, what }) => {
-      const later = await w.restart(), { inside, list } = await whereItIs(w, later);
-      assert.deepEqual([inside.length, inside[1], list], [2, '2 20', []], what);
-      if (answer && !answer.refused) assert.equal(inside[0], '1 11', what);
-      assert.equal(shade(ok(await later.skins.open(ID, { skin: ONE })).editor.skin), 11, what);
-    });
-    await atEveryStop(() => worldWith(kind, several([ONE, 10], [TWO, 20]), { isNew }), one => one.skins.rename(ID, ONE, 'Dusk'), async ({ w, answer, what }) => {
-      const later = await w.restart();
-      assert.deepEqual((await whereItIs(w, later)).inside, ['1 10', '2 20'], what);
-      const [{ name }] = sourceIn(w).skins;
-      assert.ok(answer ? name === (answer.refused ? 'Skin 10' : 'Dusk') : ['Skin 10', 'Dusk'].includes(name), what);
-    });
-  }
+  await atEveryStop(async () => {
+    const its = await worldWith(kind, several([ONE, 10], [TWO, 20])), work = await editing(its.one, { skin: ONE }), skin = work.skin(inColor(11));
+    ok(await sent(its.one, its.one.skins.keep(ID, ONE, skin, 'Skin 10')));
+    return { ...its, skin };
+  }, (one, { skin }) => one.skins.use(ID, ONE, { skin, name: 'Skin 10' }), async ({ w, answer, what }) => {
+    const later = await w.restart(), { inside, list } = await whereItIs(w, later);
+    assert.deepEqual([inside.length, inside[1], list], [2, '2 20', []], what);
+    if (answer && !answer.refused) assert.equal(inside[0], '1 11', what);
+    assert.equal(shade(ok(await later.skins.open(ID, { skin: ONE })).editor.skin), 11, what);
+  });
+  await atEveryStop(() => worldWith(kind, several([ONE, 10], [TWO, 20])), one => one.skins.rename(ID, ONE, 'Dusk'), async ({ w, answer, what }) => {
+    const later = await w.restart();
+    assert.deepEqual((await whereItIs(w, later)).inside, ['1 10', '2 20'], what);
+    const [{ name }] = sourceIn(w).skins;
+    assert.ok(answer ? name === (answer.refused ? 'Skin 10' : 'Dusk') : ['Skin 10', 'Dusk'].includes(name), what);
+  });
 });
 
 both('A drawing is used and any write goes wrong: after the next start all of it and all of its skins are there, none of them twice', async kind => {
   for (const isNew of [false, true]) await atEveryStop(async () => {
     const its = await worldWith(kind, several([ONE, 10], [TWO, 20]), { isNew }), { source } = ok(await its.one.drafts.open(ID)), next = orange(source, [1, 4]);
     await keeps(its.one, next);
-    // (Changed while the drawing is open, so it doesn't know of it.)
-    await makes(its.one, 21, { skin: TWO, name: 'Skin 20' });
-    return { ...its, next };
-  }, (one, { next }) => uses(one, next), async ({ w, answer, what }) => {
+    // (Changed while the drawing is open, so it doesn't know of it. One that was never used has the skins it came with.)
+    if (!isNew) await makes(its.one, 21, { skin: TWO, name: 'Skin 20' });
+    return { ...its, next, skins: ['1 10', isNew ? '2 20' : '2 21'] };
+  }, (one, { next }) => uses(one, next), async ({ w, answer, what, skins }) => {
     const later = await w.restart();
-    assert.deepEqual((await whereItIs(w, later)).inside, ['1 10', '2 21'], what);
+    assert.deepEqual((await whereItIs(w, later)).inside, skins, what);
     const { source, name } = ok(await later.drafts.open(ID)), at = source.front.art[4][1];
     assert.equal(source.colors[at], ORANGE, what);
     if (answer && !answer.refused) assert.deepEqual([answer.became, w.made().has(ID)], ['kept', true], what);
     const { id, became } = ok(await uses(later, source, { name: name ?? NAME }));
     assert.deepEqual([id, became], [ID, 'kept'], what);
-    assert.deepEqual([w.made().size, w.drafts().size, skinsIn(w), colorAt(w, 'original', [1, 4])], [1, 0, ['1 10', '2 21'], ORANGE], what);
+    assert.deepEqual([w.made().size, w.drafts().size, skinsIn(w), colorAt(w, 'original', [1, 4])], [1, 0, skins, ORANGE], what);
   });
 });
 

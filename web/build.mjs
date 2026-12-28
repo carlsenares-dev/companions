@@ -25,10 +25,10 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
-import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
+const EMBED_DEFINES = { 'import.meta.url': JSON.stringify('about:invalid'), __COMPANIONS_EMBED__: 'true' };
 const BUDGET = 121 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
@@ -170,7 +170,7 @@ const loaders = sources => ({
 // it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: EMBED_DEFINES,
   plugins: [loaders({
     'web/designs': 'export const catalog = async () => []; export const load = async () => ({}); export const loadPart = async () => null;',
     'web/languages': 'export const loadLanguage = async () => null;',
@@ -212,17 +212,6 @@ const partsPlugin = {
   setup(build) {
     build.onResolve({ filter: /^entry:/ }, a => ({ path: a.path.slice(6), namespace: 'entry' }));
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
-    // Load recovery and third-companion moves only for duels that can use them.
-    // If it cannot be loaded the ordinary duel can still go ahead.
-    build.onLoad({ filter: /[\\/]engine[\\/]fight-help-source\.js$/ }, a => ({
-      contents: "export default moves => import('./fight-help.js').then(m => m.default(moves), () => null);",
-      loader: 'js', resolveDir: path.dirname(a.path),
-    }));
-    // What the player skins fight with, loaded with the first duel one of them is in.
-    build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
-      contents: "export default () => import('./playerweapons.js').then(m => m.default);", loader: 'js', resolveDir: path.dirname(a.path),
-    }));
-    build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));
@@ -383,7 +372,7 @@ const script = await build({
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
-  define: { 'import.meta.url': JSON.stringify('about:invalid') },
+  define: EMBED_DEFINES,
 });
 await noWarnings(script);
 

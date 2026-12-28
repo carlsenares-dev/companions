@@ -10,12 +10,11 @@ export const drawnSoFar = () => `${log.calls} ${log.hash.copy().digest('hex')}`;
 
 const GIVES = {   // (note: how the canvas it's asked of writes something down)
   getImageData: (note, x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
-  createImageData: (note, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
   measureText: (note, text) => ({ width: 6 * String(text).length }),
   createLinearGradient: note => ({ addColorStop: (at, color) => note(`stop ${at} ${color}`) }),
   createRadialGradient: note => ({ addColorStop: (at, color) => note(`stop ${at} ${color}`) }),
 };
-const shown = value => (value instanceof LoggedCanvas ? `${value.size} ${value.own.copy().digest('hex')}` : value?.data ? `${value.width} ${value.height} ${createHash('sha1').update(value.data).digest('hex')}` : typeof value === 'object' && value ? 'it' : String(value));
+const shown = value => (value instanceof LoggedCanvas ? `${value.size} ${value.own.copy().digest('hex')}` : typeof value === 'object' && value ? 'it' : String(value));
 export class LoggedCanvas {
   constructor(width = 300, height = 150, { counts = false } = {}) {
     this.size = [width, height];

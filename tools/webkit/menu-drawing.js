@@ -541,12 +541,14 @@ await part('its animations, in the smallest window', async () => {
   await me.click('moment:pointer'); await until(() => me.on('move:pointer:nekochase'), 'its tiles');
   await me.click('move:pointer:nekochase'); await until(() => sourceOf(mine)?.picks.pointer === 'nekochase', 'the pick is in the draft');
   const off = me.one('.ed-known[data-part="pointer"] > .ed-words'), words = off.textContent, line = off.getBoundingClientRect();
-  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === '“Pointer play” is off. You can switch it on under “Pastimes” on its page.' && line.height > 0);
+  const group = STRINGS[isNew ? 'moves.free' : 'group.idle'];
+  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === `“Pointer play” is off. You can switch it on under “${group}” on its page.` && line.height > 0);
   me.key('Escape', {}, me.on('move:pointer:nekochase')); await pause(40);
   me.key('Escape'); await me.gone();
   await me.click(`continue:${mine}`); await until(() => me.one('.ed-paper'), 'the grid');
   await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
-  check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases pointer');
+  check('left and gone on with, it still has both, and the row for the pointer names nothing while its switch is off', `${now('sleep')}; ${now('pointer')}; ${sourceOf(mine)?.picks.pointer}`,
+    now('sleep') === said && now('pointer') === STRINGS['editor.noMoves'] && sourceOf(mine)?.picks.pointer === 'nekochase');
   await me.click('back'); await me.drafts.discard(mine);
   me.close();
 });
