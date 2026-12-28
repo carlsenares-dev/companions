@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { LoggedCanvas, emptyLog, drawnSoFar } from './logged-canvas.mjs';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
-export const ATTACKS = { ares: 'wrath', aphrodite: 'heartquake', apollo: 'sunwheel', artemis: 'moonbow', athena: 'owlfall', poseidon: 'whitehorses', zeus: 'skybreak', clawd: 'ultracode' };
+export const ATTACKS = { ares: 'wrath', aphrodite: 'heartquake', apollo: 'sunwheel', artemis: 'moonbow', cupid: 'heartloop', poseidon: 'whitehorses', zeus: 'skybreak', clawd: 'ultracode' };
 // Where its own companion stands, and the others: [how far along the floor, how far up (0: on the floor)] of the screen.
 const SCENES = { 'one on the right': [0.3, [[0.75, 0]]], 'one on the left': [0.7, [[0.2, 0]]], 'one close by': [0.5, [[0.56, 0]]], 'one high up': [0.4, [[0.8, 0.5]]], three: [0.45, [[0.75, 0], [0.12, 0], [0.62, 0.35]]] };
 const SIZES = [[1600, 900, 4], [760, 480, 3]];

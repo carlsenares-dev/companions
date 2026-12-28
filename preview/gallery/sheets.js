@@ -48,7 +48,7 @@ import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tool
 import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
-import owlfall from '../../engine/abilities/owlfall.js';
+import heartloop from '../../engine/abilities/heartloop.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
@@ -2101,14 +2101,36 @@ const STRIPS = [
   missedStrip(sunwheel, 'sunwheel', 'Sun wheel', 'apollo', 80, 240, 136,
     'The other god leaps right over the sun and Apollo on top of it, and it rolls on over the bare ground and out.',
     [['artemis', 164, 'vs Artemis'], ['aphrodite', 60, 'vs Aphrodite']]),
-  { ...DUEL, id: 'owlfall', title: 'Night Watch', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['athena', 'terminal', 'clawd', 'duck'],
-    about: 'Athena marks a spot with her spear. Two moons open over the battlefield and blink. Her owl sweeps down in silence and drops its catch on her shield. One golden peal for each opponent. Exactly as planned.',
-    rows: ds => [{ design: ds.athena, label: 'Athena\nvs one', with: [{ design: ds.terminal, start: ['floor', 180] }] },
-      { design: ds.athena, label: 'Athena\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 130] }] }],
-    run: (g, w, others) => owlfall.ultra(g, others.map(o => o.me), () => true) },
-  missedStrip(owlfall, 'owlfall', 'Night Watch', 'athena', 76, 240, 136,
-    'The other god darts out from under the talons. They close on bare ground and the owl flies off empty.',
-    [['ares', 148, 'vs Ares'], ['hermes', 190, 'vs Hermes']]),
+  { ...DUEL, id: 'heartloop', title: 'Heart loop', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['cupid', 'terminal', 'clawd', 'duck'],
+    about: 'Cupid pulls the wrong arrow out of his quiver. It takes him along for the ride! One enormous heart, a turn and a dive, and he lands on his opponent’s head.',
+    rows: ds => [{ design: ds.cupid, label: 'Cupid\nvs one', with: [{ design: ds.terminal, start: ['floor', 162] }] },
+      { design: ds.cupid, label: 'Cupid\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 162] }, { design: ds.clawd, start: ['floor', 46] }, { design: ds.duck, start: ['floor', 112] }] }],
+    // The friendly opponent stays sitting under him. Only the spectators pop.
+    run: (g, w, others) => heartloop.ultra(g, others.map(o => o.me), target => {
+      if (target !== others[0].me) return knockedOut(others)(target);
+      setShape(target, 'squash', 'front');
+      Object.assign(target.pose, { eyes: 'closed', sit: true });
+      return true;
+    }) },
+  missedStrip(heartloop, 'heartloop', 'Heart loop', 'cupid', 76, 240, 136,
+    'The other god slips out of the thread. The arrow pins the empty spot to the ground and Cupid flaps backwards.',
+    [['zeus', 150, 'vs Zeus'], ['hermes', 50, 'vs Hermes']]),
+  { ...DUEL, id: 'cupid-endings', title: 'After the lift', S: 2, w: 200, h: 112, frames: 18, whole: true, start: ['floor', 52], cast: ['cupid', 'bit', 'terminal'],
+    rows: ds => [{ design: ds.cupid, label: 'Friend', with: [{ design: ds.bit, start: ['floor', 122] }] },
+      { design: ds.cupid, label: 'Evil', with: [{ design: ds.terminal, start: ['floor', 122] }] }],
+    async run(g, w, [foe]) {
+      if (foe.me.design.id === 'terminal') foe.me.evil = { until: Infinity, chased: new Set() };
+      const fight = fights.duel(g, foe, { shown: true, hits: [1, 9], area: pictureOf(w), ledges: () => [FLOOR] });
+      const D = fights.duelOn();
+      D.f.get(g.me).stands = true;
+      let began = false;
+      while (!D.over) {
+        await tick(g);
+        D.apart(clock.now());
+        if (!began && D.ultra?.claimed.has(foe.me)) { began = true; w.begins(); }
+      }
+      await fight;
+    } },
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
     about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
