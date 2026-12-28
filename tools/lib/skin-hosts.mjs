@@ -7,7 +7,6 @@
 //   w.drafts(), w.made()                       // what is there: Map id -> text
 //   await w.restart();                         // all windows are closed, and one opens: for the app that is the next start
 //   await w.gone();                            // the texts of what was deleted and could still come back: { made, drafts }
-//   await w.goneIds();                         // the same as [id, text] each
 //
 // world(kind, { hook, tells }): both as in skin-windows.mjs, from the first request of each window on. `refuse` does nothing then.
 import { skinWindows } from './skin-windows.mjs';             // (first: it brings what the engine needs of a page while it loads)
@@ -41,12 +40,11 @@ export function world(kind, how = {}) {
       windows.push(window);
       return window;
     },
-    async goneIds() {
-      const texts = app ? ({ deleted, older }) => [...[...deleted].map(([id, { text }]) => [id, text]), ...older.map(({ id, text }) => [id, text])] : async from => (await from.deleted()).all.map(({ id, text }) => [id, text]);
+    async gone() {
+      const texts = app ? ({ deleted, older }) => [...deleted.values(), ...older] : async from => (await from.deleted()).all;
       const [made, drafts] = await Promise.all([app ? app.made : tabs.disk, app ? app.drafts : tabs.disk.drafts].map(texts));
-      return { made, drafts };
+      return { made: made.map(({ text }) => text), drafts: drafts.map(({ text }) => text) };
     },
-    async gone() { const { made, drafts } = await its.goneIds(), texts = all => all.map(([, text]) => text); return { made: texts(made), drafts: texts(drafts) }; },
     async restart() { for (const window of [...windows]) window.close(); app?.restart(); return its.open(); },
   };
   return its;
