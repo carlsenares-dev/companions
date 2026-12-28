@@ -1,6 +1,5 @@
 // The editor's own small icons, drawn like the menu's (ui/dom.js): 16 by 16, in the text's color.
 import { h, lineIcon as fromMenu } from '../../ui/dom.js';
-import { svgFrom } from '../../ui/svg.js';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
 const arrow = turn => `<path d="M8 12.8V3.6M4.4 7 8 3.4 11.6 7" ${line} transform="rotate(${turn} 8 8)"/>`;
@@ -43,5 +42,7 @@ const ICONS = {
 };
 export function icon(name, cls = '') {
   if (!Object.hasOwn(ICONS, name)) return fromMenu(name, cls);
-  return h('span', { class: `ic ${cls}`.trim(), 'aria-hidden': 'true' }, svgFrom(`<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`));
+  const span = h('span', { class: `ic ${cls}`.trim(), 'aria-hidden': 'true' });
+  span.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+  return span;
 }

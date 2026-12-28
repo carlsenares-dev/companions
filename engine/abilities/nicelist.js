@@ -14,7 +14,6 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { whileHere } from './recipient.js';
 import { tossCoal } from './coal.js';
 import { EMPTY } from './weapons.js';
 
@@ -84,29 +83,27 @@ export default {
       const full = () => Math.floor((me.y - top().y) / s) - 1 + room;
       await animate(1100, g, t => { list.len = full() * easeOut(t); });
       // He reads down it, ticking off names, nodding along.
-      const evil = naughtyOf(me), here = evil && whileHere(evil);
-      const naughty = () => here?.() && evil.evil && !evil.atHome && evil.alpha > 0.5;
+      const evil = naughtyOf(me);
       const rows = Math.floor((me.y - top().y) / s) - 2, ticks = [1, 3].filter(r => r <= rows && chance(0.85));
       for (const r of ticks) {
         await animate(380, g, t => { me.bob = Math.round(Math.sin(Math.PI * t) * 0.6 * s); });
         list.ticks.push(r);
       }
       me.bob = 0;
-      if (naughty()) {
+      if (evil && evil.alpha > 0.5) {
         // Someone's been naughty: a cross by its name, a look over at it, and a lump of coal.
         const at = Math.sign(evil.x - me.x) || 1;
         p.eyes = at > 0 ? 'right' : 'left';
         pulse(me, 'stretch');
         list.crosses.push(Math.max(2, rows));
         await wait(300, g);
-        if (!naughty()) return;
         for (const tell of onNaughty) { try { tell(me, evil); } catch (e) { console.error(e); } }
         const word = say(g, 'Naughty!', 1000).catch(() => {});
         holding = 'L';
         p.armsFront = false;
         p.armR = 'side';
         await wait(150, g);
-        if (naughty()) await tossCoal(g, { x: evil.x - at * (evil.shapes.normal.bw / 2 + 2) * evil.s, y: evil.y - 1.5 * s }, { arm: 'R' });
+        await tossCoal(g, { x: evil.x - at * (evil.shapes.normal.bw / 2 + 2) * evil.s, y: evil.y - 1.5 * s }, { arm: 'R' });
         await word;
         holding = 'both';
         Object.assign(p, { armsFront: true, armR: HOLD });

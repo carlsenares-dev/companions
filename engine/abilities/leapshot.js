@@ -17,10 +17,10 @@ const LEAVES = ['#6DBB5A', '#4E9A43', '#A8C85A', '#D9B44A'];
 const BACK = 16, HIGH = 15;     // how far back she leaps and how high, her pixels
 
 // A few leaves stirred up at (x, y), drifting down.
-export function leaves(me, x, y, n = 5) {
+export function leaves(me, x, y, n = 5, aboveFloor = false) {
   const s = me.s;
   for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + rand(-4, 4) * s, y: y - rand(0, 2) * s, vx: rand(-6, 6) * s, vy: -rand(4, 10) * s, g: 14 * s,
-    life: rand(500, 800), size: rand(0.5, 0.8), color: pick(LEAVES), fade: 0.9 });
+    life: rand(500, 800), size: rand(0.5, 0.8), color: pick(LEAVES), fade: 0.9, ...(aboveFloor && { aboveFloor, owner: me }) });
 }
 
 export default {

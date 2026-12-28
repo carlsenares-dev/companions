@@ -10,8 +10,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "set-version": "node scripts/version.mjs",
-    "test": "node scripts/stage.mjs && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml",
-    "test:build": "node scripts/stage.mjs && node --test tests/stage.test.mjs tests/version.test.mjs tests/release-*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
+    "test": "node scripts/stage.mjs && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.4"

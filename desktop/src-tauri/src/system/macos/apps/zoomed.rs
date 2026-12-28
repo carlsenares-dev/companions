@@ -85,7 +85,7 @@ fn live_places_through_a_zoom() {
             let (_, snap) = seen_now(pid);
             objc2::rc::autoreleasepool(|_| looker.step(Some(&snap), &[]));
             let (_, mut snap) = seen_now(pid);
-            place(&looker.found(&snap), &mut snap, &looker.control.rules(), &[]);
+            place(&looker.found(&snap), &mut snap, &looker.control.rules());
             if let Some(w) = of(pid, &snap).first() {
                 let now = told(w.bounds, &snap.spots, w.id);
                 if all.last().is_none_or(|(_, t)| *t != now) {
