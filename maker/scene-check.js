@@ -3,7 +3,7 @@
 //   checkInScene(design) → the design that may run, or it throws an error with a `code`
 //
 // It is the check of the editors' preview (stage-check.js). Only, the designs here come from a runtime that they run in, and
-// there a design with animations of its own has those for now and then, and its dances, among its moves under names of their own
+// there a design with animations of its own has its switched animations among its moves under names of their own
 // (withPlays in engine/plays.js). No file has those, so they are taken out first; whoever runs the design puts them in again.
 import { isMadeId } from '../engine/made-file.js';
 import { isPlayName } from '../engine/plays-here.js';

@@ -30,8 +30,6 @@
 //     chosen one, or with the Undo of what took its place.
 //   - Of two windows that change the same one, with a save refused in one of them, the list can say that there are unfinished
 //     changes while the first `open` after that still gives it as it is kept.
-//   - While its companion is away, deleted in another window, or a drawing that was never used and is too small to be built, nothing is
-//     kept of what somebody does to an open one: `keep` answers "gone". The next step after it's back is kept, with all of it.
 //   - A deleted one's row in the list can answer with unfinished changes (beside) that another window has discarded again
 //     meanwhile. Those can still be brought back there, or by their own row.
 //   - Several clicks within the moment in which a file is being saved (one is used, picked, deleted, or takes another one's place before the
@@ -418,13 +416,13 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     return { draft, source: kind.work(id, called(given.thing, { id: now })), name: given.name };
   }
   // value: the thing as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
-  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again. "gone" is another
-  // answer: its companion isn't there now, and this step is kept nowhere but in the editor (Known limits).
+  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again.
+  // An open skin keeps its draft even while the drawing is gone.
   // why: what an editor says with null. The kind's word for nothing: everything is undone, so what was kept of this work goes (the thing itself
   // stays, when there is one), and the next step is kept as before. (With kind.onlyBegun not a draft that was there when it was opened.)
   // Any other null changes nothing. With a value it says only why that can't be shown now, and the value is kept.
   const keep = answering(async (id, one, value, name, why) => {
-    if (canHave(id) === false) return refuse('gone');
+    if (canHave(id) === false && !(isMadeId(id) && opened.has(keyOf(id, one)))) return refuse('gone');
     if (!value) {
       const draft = why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
       return draft && work.isHere(draft) && !(kind.onlyBegun && work.isEarlier(draft)) ? named(await work.undone(draft)) : { id: one, became: 'empty' };
@@ -449,25 +447,39 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   // Another name, also for one that was never used. (A name nothing is left of changes nothing.) The one that was typed last
   // counts, so unfinished changes that have a name of their own get it too, after the thing. When only that can't be saved the
   // answer has both, the id and refused, and it's tried again like any step.
-  const rename = answering(async (id, one, typed) => {
+  const rename = answering(async (id, one, typed, { history = false, undo } = {}) => {
     await ready;
     const name = cleanName(typed ?? ''), draft = draftOf(id, one);
     const before = work.isHere(draft) ? await work.open(draft) : refuse('gone');   // (after what was asked for it so far: a "Use it" gives the thing its name)
     if (!get(id, one) && before.refused) return before;
-    if (get(id, one) && name && name !== nameIn(get(id, one).thing)) {
+    const keptName = () => get(id, one) && nameIn(get(id, one).thing);
+    const unfinished = () => work.all({ every: true }).find(other => other.id === draft);
+    const was = keptName(), begun = unfinished()?.name;
+    const to = undo ? (undo.kept?.from === was ? undo.kept?.to : was) : name;
+    const next = undo ? (undo.draft === draft && undo.begun?.from === begun ? undo.begun?.to : begun) : name;
+    if (to && was && to !== was) {
       const { refused } = await inLine(keyOf(id, one), async () => {
-        try { return await change(placeOf(id), id, one, now => called(now, { name })); } catch (error) { console.error(error); return error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved'); }
+        try { return await change(placeOf(id), id, one, now => undo && nameIn(now) !== was ? null : called(now, { name: to })); } catch (error) { console.error(error); return error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved'); }
       });
       if (refused) return { refused };
     }
-    const its = work.all({ every: true }).find(other => other.id === draft);
-    if (!name || !its || its.name === name) return { id: one };
+    // A draft without a name of its own follows the finished one, even one begun after the rename.
+    const back = { draft };
+    if (to && was && to !== was) back.kept = { from: to, to: was };
+    if (begun !== undefined && next !== begun) back.begun = { from: next, to: begun };
+    const result = answer => !history || answer.refused ? answer : { ...answer, reverse: {
+      undo: back,
+      untouched: () => (back.kept && keptName() === back.kept.from) || (back.begun && draftOf(id, one) === draft && unfinished()?.name === back.begun.from),
+    } };
+    const its = unfinished();
+    if (!its || next === undefined || its.name === next || (!undo && !name)) return result({ id: one });
     const found = await work.open(draft);
     if (found.refused) return { ...(get(id, one) && { id: one }), ...found };
-    const kept = work.keep(draft, found.source, name);
+    if (undo && (found.from !== 'draft' || (found.name !== begun && found.name !== to))) return result({ id: one });
+    const kept = work.keep(draft, found.source, next ?? '');
     work.flush();
     const answer = named(await kept);
-    return get(id, one) ? { id: one, ...(answer.refused && { refused: answer.refused }) } : answer;
+    return result(get(id, one) ? { id: one, ...(answer.refused && { refused: answer.refused }) } : answer);
   });
   // It goes with its unfinished changes, as a companion does. What is chosen stays as it is: the companion does without it
   // until it's back. rev: the number of the deletion, for its Undo.

@@ -9,6 +9,7 @@ import test from 'node:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { chunk, encodePng } from '../maker/skin/png.js';
 import { STRINGS } from '../ui/strings.js';
 import { launchBrowser, openTarget, serve } from '../web/test/harness.mjs';
@@ -171,6 +172,19 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     await me.drawing();
   });
 
+  await t.test('a dropped PNG with more opacities than colors opens as a picture', async () => {
+    const head = Buffer.alloc(13), rows = Buffer.alloc(65 * 32), clear = Buffer.alloc(256, 255);
+    head.writeUInt32BE(64); head.writeUInt32BE(32, 4); head.set([8, 3], 8);
+    clear[0] = 0;
+    for (let y = 4; y < 28; y++) rows.fill(y < 16 ? 1 : 2, y * 65 + 17, y * 65 + 49);
+    const palette = Buffer.from([0, 0, 0, 220, 90, 70, 20, 20, 30, 255, 255, 255]);
+    await keep('long.png', Buffer.concat([png.subarray(0, 8), chunk('IHDR', head), chunk('PLTE', palette), chunk('tRNS', clear), chunk('IDAT', deflateSync(rows)), chunk('IEND')]));
+    await me.open(); await me.click('start:from:picture');
+    await me.drop(files['long.png'], 500, 400);
+    await me.drawing();
+    assert.deepEqual(await me.run(`[${me.one('.ed-photo')}.width, ${me.one('.ed-photo')}.height]`), [64, 32]);
+  });
+
   await t.test('a part with pixel art in it is found by dragging a frame around it, and the page isn’t held up', async () => {
     // The frog on a card in a photo.
     const card = pictureOf(FROG, { pitch: 10, margin: [30, 30, 30, 30], ground: '#fdf6e3' }), all = { ...ball, data: ball.data.slice() };
@@ -253,7 +267,7 @@ const unfit = async mayScroll => {
   const bad = [], start = document.querySelector('.ed-start'), page = document.querySelector('.companion-editor').getBoundingClientRect();
   for (const el of start.querySelectorAll('*')) {
     const { overflowX } = getComputedStyle(el);
-    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
+    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .ed-said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
   }
   for (const el of start.querySelectorAll('button, input:not(.ed-file), .ed-view, .ed-frame-part, .ed-beneath, h1')) {
     if (el.closest('.list') && el !== start.querySelector('.tile-pick')) continue;
