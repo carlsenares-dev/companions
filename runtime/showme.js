@@ -50,7 +50,7 @@ const ROLES = {
   'basketball.throw': 'basketball.catch', // throwing files: one that catches
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
-};
+};                                        // (and an attack that takes another companion, from when it is listed)
 const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
@@ -70,7 +70,6 @@ export function createShowMe(rt, source) {
     const me = rt.companion(id), keys = [];
     const add = (key, action) => keys.push(ROLES[key] ? { key, action, partner: true } : { key, action });
     add('near', null); add('far', null);
-    for (const as of ['hop', 'win', 'lose']) if (me.design.plays?.some(play => play.as === as)) add(as, null);
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
@@ -79,7 +78,10 @@ export function createShowMe(rt, source) {
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');
-      for (const attack of attackMoves(me.design)) add(attack.id, attack.id);   // (each on a bug)
+      for (const { id: one, move } of attackMoves(me.design)) {                // (each on a bug, or on another companion, who fights)
+        if (move.partner) ROLES[one] = 'fight.duel';
+        add(one, one);
+      }
     }
     // File basketball, once: it throws, or it catches if it has nothing to throw with.
     const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
@@ -124,7 +126,7 @@ export function createShowMe(rt, source) {
   // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
   // the companion's own is known once its design is here (`me`).
   const sky = { bring: bringSky };
-  const partFor = (key, me) => (FIGHTS.has(key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
+  const partFor = (key, me) => (FIGHTS.has(ROLES[key] ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended } = {}) {

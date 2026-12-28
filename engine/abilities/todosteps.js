@@ -46,6 +46,11 @@ function drawLine(line, now) {
 }
 
 export default {
+  // (It leaps out of the way of a big attack, or comes down: getaway.js.)
+  leaves(me, x, y, lands) {
+    fx.burst(x, y, me.s, [EDGE, PAPER, TICKED], lands ? 6 : 12, 10, 0, 340);
+    if (lands) fx.emit({ kind: 'sprite', art: CHECK, x, y: y - heightOf(me) - 3 * me.s, vy: -5 * me.s, life: 620, scale: half(me.s) });
+  },
   label: 'To-do stairs',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

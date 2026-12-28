@@ -37,11 +37,9 @@
 import { ability, BUILT_IN } from './abilities.js';
 import { forAll } from './activity.js';
 import { armsSeen } from './arms.js';
-import { isPlayName } from './plays-here.js';
 
 export const walkStyle = design => design.moves?.walk || 'walk';
 export const ownTravel = design => design.moves?.travel || [];
-export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
 export const ownIdle = design => design.moves?.idle || [];
 export const ownDance = design => design.moves?.dance || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
@@ -52,14 +50,6 @@ export const walks = design => walkStyle(design) !== 'none';
 // gets around through the air (Moby Dock). It flies around in open air now and
 // then (wander.js) and rests hovering, never lounging.
 export const airborne = design => walkStyle(design) === 'none' && design.body.legs?.style === 'none' && (design.body.legs.length || 0) > 0;
-
-export const GROUPS = {
-  travel: 'Getting around',
-  idle: 'On its own',
-  sleep: 'Sleeping',
-  together: 'Together',
-  dance: 'Dance moves',
-};
 
 const canOpen = design => !!design.body.variants?.open;
 // A general way to travel, for everyone: what a companion's own ways replace.
@@ -123,7 +113,7 @@ const NO_SWITCH = new Set([...IS_ALWAYS, 'nap', ...ACTIONS.filter(a => a.group =
 export const hasSwitch = id => !NO_SWITCH.has(id);
 
 // What can be switched for everyone at once, and which actions each of them is.
-export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], pointer: ['pointer'] };
+export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'] };
 const EVENT_OF = new Map(Object.entries(EVENTS).flatMap(([event, ids]) => ids.map(id => [id, event])));
 export const eventOf = id => EVENT_OF.get(id) ?? null;
 // Of what was saved or a host gave: the events there are, each true or false.
@@ -172,27 +162,23 @@ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(des
   ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
 
 // On unless set otherwise: a general way to travel starts off for a companion with its own ways.
-const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
+const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
 
 // Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
 // all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
 // checks that every action the code asks about is there).
 export function can(me, id) {
   if (!possible(me.design, id) || forEveryone(id) === false) return false;
-  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? canByDefault(me.design, id));
+  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? (canByDefault(me.design, id) && !staysOff(me, id)));
 }
+// An attack that came to be when many had already chosen among the others ("later" in the ability's moves): for whoever has a choice of its own
+// among those it stays off until it is switched on.
+const staysOff = ({ design, does = {} }, id) => attackMoves(design).some(one => one.id === id && one.move.later) && attackMoves(design).some(one => !one.move.later && one.id in does);
 
 // What it would do without the person's settings.
 export function canByDefault(design, id) {
   if (!possible(design, id)) return false;
   return IS_ALWAYS.has(id) || (design.does?.[id] ?? onByDefault(design, actionOf(design, id)));
-}
-
-// Turns a switch in `does`, a companion's own ones as they are saved (setCompanion). What it does without a choice of its own isn't
-// one: switched back to that, the choice goes, and the companion follows what is on for everyone again.
-export function turn(design, does, id, on) {
-  delete does[id];                                         // (the newest is the last: settings.js)
-  if (on !== (forEveryone(id) || canByDefault(design, id))) does[id] = on;
 }
 
 // The attacks that are on, of one that has several. All of them if none is.
