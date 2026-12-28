@@ -18,11 +18,10 @@ import { STILL } from '../engine/activity.js';
 import { clockNow, later } from '../engine/clock.js';
 import { Cancelled, clamp, rand, still, wait } from '../engine/core.js';
 import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { OUTFITS, outfitHere } from '../engine/outfits.js';
 import { plays } from '../engine/play-pictures.js';
 import { withPlays } from '../engine/plays.js';
 import { clearOf } from '../engine/pointer.js';
-import { settingsOf } from '../engine/settings.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
@@ -200,7 +199,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
-    Object.assign(still, { look: me().look, outfit: settingsOf(me()).outfit, x: Math.round(width / 2), y: fit.floor.y });
+    Object.assign(still, { look: me().look, outfit: outfitHere(me()), x: Math.round(width / 2), y: fit.floor.y });
     try { drawCompanion(still, 0); } catch (e) { failed(String(e?.message ?? e)); return; }
     drawn();
   }

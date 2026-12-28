@@ -50,10 +50,11 @@ const named = (name, says, title = null) => h('span', { class: 'name', key: 'nam
 // ---------- the weather ----------
 const SEEN = 12000;                          // ms it snows in the picture, to see what was chosen
 function weather(place, does) {
-  const { runtime, around } = does, choice = runtime.getOptions().weather, { kind, often, piles, bottom, overFull, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
+  const { runtime, around } = does, { alive, weather: choice } = runtime.getOptions(), { kind, often, piles, bottom, overFull, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
   const { canStop, changesAt } = snowToStop(choice, Date.now());
   again(place, does, changesAt);
-  const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits), locked = somebody ? null : t('weather.nobody');
+  const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits);
+  const locked = !somebody ? t('weather.nobody') : !alive ? t('reason.paused') : null;
   const now = btn(t(canStop ? 'weather.more' : 'everyone.snowNow'), () => {
     if (canStop) runtime.commands.moreSnow(); else runtime.commands.startShower();
     look(place, does, true);
@@ -69,7 +70,7 @@ function weather(place, does) {
   function opened({ currentTarget }) {
     const section = currentTarget.closest('section');
     does.fold('weather.fold');
-    does.reveal(section);
+    does.reveal(section); does.reveal(currentTarget);          // (in a low window the section is higher than what is seen of it)
   }
   const turned = (key, is, about, says = null) => line(named(t(`weather.${key}`), says, about), sw({ focus: `weather.${key}`, on: is, label: t(`weather.${key}`), toggle: to => set({ [key]: to }, t(`weather.${key}`)) }), { key, kind: 'inner' });
   return group(t('weather.title'),

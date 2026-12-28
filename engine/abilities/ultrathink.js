@@ -25,7 +25,7 @@ import { sized } from './crabparts.js';
 import { wordOver } from './noodling.js';
 import { footing } from './footing.js';
 import { emptyPlace, lastSeen } from './miss.js';
-import { impact, scatter, RAINBOW, LIGHT, GOLD, hueOf, crewSheet, DRESSED, PLAIN, sparkOf, OPEN, GOING, SPARKS } from './ultraparts.js';
+import { waysOut, impact, scatter, RAINBOW, LIGHT, GOLD, hueOf, crewSheet, DRESSED, PLAIN, sparkOf, OPEN, GOING, SPARKS } from './ultraparts.js';
 
 const WORDS = ['Think', 'Think hard', 'Think harder', 'Ultrathink'], AFTER = '/compact';      // (the same in every language: it's what one types)
 const RISE = 760, FLY = 440, LIGHTS = 130;     // ms it takes to go up, a little one to its place, and its ray to be there
@@ -464,8 +464,5 @@ async function ultrathink(g, targets, strike, slips = () => null) {
 
 export default {
   label: 'Ultrathink', ultra: ultrathink,
-  clear(me, foe) {
-    const side = Math.sign(foe.x - me.x) || 1;
-    return foe.y >= floorY() ? [{ side }, { side: -side }] : [{ side }];
-  },
+  clear: waysOut,
 };

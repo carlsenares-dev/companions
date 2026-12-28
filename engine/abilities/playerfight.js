@@ -52,8 +52,8 @@ const MOST = 2;                  // weapons in one duel
 const SNIPES = 0.7;              // so often it begins something from further off, or over to another window, when it could
 
 // ---------- a duel ----------
-// What it brings along, drawn once from what is switched on: { moves, fits(move, foe, far), may(foe, far), guards(S), guard(k) }. And once it is
-// settled who fights whom (begins), what else it has with it: armor, a drink or a charm (extra: playerextras.js). f: its side of the duel (engine/fights.js), where a number drawn for something else decides all of this too, so that nothing else changes.
+// What it brings along, drawn once from what is switched on: { moves, fits(move, foe, far), may(foe, far), guards(S), guard(k) }. f: its
+// side of the duel (engine/fights.js), where a number drawn for something else decides all of this too, so that nothing else changes.
 // (What needs more sky than there is over it here is the last thing it takes along.)
 const above = y => y / env.S - 16;
 function kit(me, f) {
@@ -63,19 +63,13 @@ function kit(me, f) {
   const moves = on.filter(m => !m.later || drawn.includes(m)), drop = foe => (Math.abs(foe.y - me.y) <= 4 * env.S ? 0 : (foe.y - me.y) / env.S);
   const same = foe => !!me.anchor && !!foe.anchor && baseOf(me.anchor).id === baseOf(foe.anchor).id;
   const fits = (m, foe, far) => (!m.later || !!m.blow) && m.fits({ far, same: same(foe), drop: drop(foe), room: above(Math.min(me.y, foe.y)) });
-  const its = { moves, fits, extra: null,
+  return { moves, fits,
     // Whether it may begin one of them from here, further off than anything else begins. (Not every time.)
     may: (foe, far) => hash(seed, f.moves.length, 11) < SNIPES && moves.some(m => m.later && m.id !== f.lastMove && fits(m, foe, far)),
     // Whether it can hold its cushions up against that one: not against several one after the other, nor what comes along the ground
     // and on; and over its head only where that comes down on them (tops).
     guards: S => !!weapons && drawn.some(m => m.id === 'blocks') && !S.more && !S.low && !S.ways?.vault && (!S.hits?.flat || !!S.hits.tops),
-    guard: k => weapons.guard(k),
-    // (Where that comes later: it is still at the bow, or it does without.)
-    begins: D => {
-      const has = () => { if (weapons && D.live()) its.extra = weapons.extras(D, me, f, seed); }, coming = bring();
-      if (coming) coming.then(has); else has();
-    } };
-  return its;
+    guard: k => weapons.guard(k) };
 }
 
 async function attack(g, mite) {

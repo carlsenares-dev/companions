@@ -58,7 +58,6 @@ import ultrathink from '../../engine/abilities/ultrathink.js';
 import playergiantfight from '../../engine/abilities/playergiantfight.js';
 import playerfight from '../../engine/abilities/playerfight.js';
 import { RISE } from '../../engine/abilities/playermace.js';
-import { DRAWN } from '../../engine/abilities/playerextras.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
 import handfrombelow from '../../engine/abilities/handfrombelow.js';
@@ -111,6 +110,7 @@ import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
 import * as playercake from '../../engine/abilities/playercake.js';
+import balconyIdle from '../../engine/abilities/playerbalcony.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
 import { remind } from '../../engine/abilities/reminder.js';
 import { copyTo } from '../../engine/abilities/filecopy.js';
@@ -1903,29 +1903,6 @@ const WEAPON = { S: 3, frames: 24, wrap: 8, longest: 20000,
     RISE.odds = odds ?? usual;
     try { await fights.attackOnce(g, foe, { ...options, area: pictureOf(w), ledges: () => [FLOOR] }); } finally { RISE.odds = usual; }
   } };
-// What a player skin has with it beside its weapons (abilities/playerextras.js), in a duel of its own. begins and shown: from when the
-// pictures are, and when all of it has been seen (after: ms more); hits: how many each of them takes.
-const extraRow = (extra, skin, what, foe, at, options) => ({ ...weaponRow(null, skin, what, foe, at), setup: me => { registerAbilities({ playerfight }); me.shows = { extra, after: 500, ...options }; } });
-const EXTRA = { S: 3, longest: 60000,
-  async run(g, w, [foe]) {
-    const { extra, hits = [3, 3], begins = () => false, shown, after } = g.me.shows, usual = { ...DRAWN };
-    Object.assign(DRAWN, { id: { [g.me.design.id]: extra }, late: false });
-    try {
-      const fight = fights.duel(g, foe, { hits, area: pictureOf(w), ledges: () => [FLOOR] }), D = fights.duelOn(), me = g.me, tell = D.f.get(me).kit.extra;
-      fight.catch(() => {});
-      let was = false, at = Infinity;
-      while (D.live() && clock.now() < at + after) {
-        const now = begins(D, me, foe.me);
-        if (now && !was && at === Infinity) w.begins();       // (what comes after it is still part of it)
-        was = now;
-        if (at === Infinity && shown(D, me, foe.me, tell)) at = clock.now();
-        await tick(g);
-      }
-      if (at === Infinity) throw new Error(`Never used: ${extra}`);
-      D.over = true;                                 // (nobody waits for how it ends)
-      if (extra === 'armor') await wait(700, g);
-    } finally { Object.assign(DRAWN, usual); }
-  } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
@@ -2099,6 +2076,11 @@ const STRIPS = [
     about: 'It rings on the plate with its sword, and up to five come from wherever they are. Each gets a slice, eats it and goes back to its place. The last slice was to be its own, but somebody hasn\'t had any. So what is left for the baker is the cherry.',
     rows: ds => [{ design: testDesign('keeper'), label: 'Lighthouse keeper\n(a test skin)', with: [[ds.clawd, 'floor', 57], [ds.duck, 'floor', 122], [ds.chrome, 0, 26], [ds.cat, 1, 162], [ds.ghost, 1, 138]].map(([design, ...start]) => ({ design, start })) }],
     run: (g, w, others) => { const table = playercake.tableForAll(g.me, others.map(o => o.me)); return playercake.all([g, ...table.guests.map(({ o }) => others.find(one => one.me === o))], table); } },
+  // ... and their balcony (abilities/playerbalcony.js), with somebody near to wave to.
+  { id: 'player-balcony', title: 'Player skins: a balcony', S: 3, w: 110, h: 66, frames: 24, wrap: 6, longest: 40000, start: [0, 40], blocks: [[4, 60, 34]], cast: ['clawd'],
+    about: 'It builds itself three blocks out into the open, crouched and backwards, each right under its own heels. Out there it turns round, leans over to look down, and straightens up with a start: that is high. It stands for a while, looks about, waves to a friend, and takes the blocks up again on its way back.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 92] }] }],
+    run: g => balconyIdle.idle(g) },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
     hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
@@ -2245,20 +2227,6 @@ const STRIPS = [
     rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
       { ...weaponRow('charge', 'knight', 'stopped', testDesign('knight'), 62, { fate: 'out', way: 'block' }), design: ds.clawd, label: 'Clawd\nstopped' },
       weaponRow('mace', 'knight', 'stopped from\nabove', testDesign('keeper'), 58, { fate: 'out', way: 'block' })] },
-  // What they have with them beside those (abilities/playersuit.js, playerdrink.js, playerunseen.js, playercharm.js), each in a duel.
-  { ...EXTRA, id: 'player-suit', title: 'Player skins: armor for a duel', w: 92, h: 50, frames: 16, wrap: 8, start: ['floor', 24], cast: ['clawd', 'duck', 'terminal'],
-    about: 'A nod in the place of a bow, and its own armor comes clattering down on it, piece after piece, in little more than a second. The other one steps back and has a look at it. What is left of it after the duel falls off it again.',
-    rows: ds => [['gardener', ds.clawd], ['keeper', ds.duck], ['knight', ds.terminal]].map(([skin, foe]) => extraRow('armor', skin, 'its own set', foe, 70, { shown: (D, me, foe, tell) => tell.used })) },
-  { ...EXTRA, id: 'player-drinks', title: 'Player skins: something to drink', w: 116, h: 78, frames: 30, wrap: 6, start: ['floor', 26], cast: ['clawd', 'duck'],
-    about: 'A cup sewn of cloth with a cushion for a lid, one long sip through the straw, and over its shoulder it goes. The orange one makes it quick, with a trail behind its feet. The green one lets it jump twice as high, right over the other one. Somebody who gets there in time knocks the cup out of its hand.',
-    rows: ds => [extraRow('quick', 'keeper', 'quick', ds.clawd, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.used, after: 5200 }),
-      extraRow('high', 'gardener', 'over it', ds.duck, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.used, after: 5200 })] },
-  { ...EXTRA, id: 'player-unseen', title: 'Player skins: gone from sight', w: 116, h: 52, frames: 36, wrap: 6, start: ['floor', 26], cast: ['clawd', 'dino'],
-    about: 'The violet one, and the other one can\'t see it any more. You still can: a thin line of light shows where it is. The other one looks for it, walks up to where it was and strikes at nothing. Meanwhile it has tiptoed over its head, stands right behind it with its hands to its mouth, and gives it one from there. With that it is back.',
-    rows: ds => [['gardener', ds.clawd], ['knight', ds.dino]].map(([skin, foe]) => extraRow('unseen', skin, 'unseen', foe, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.seen, after: 700 })) },
-  { ...EXTRA, id: 'player-charm', title: 'Player skins: the charm', w: 124, h: 70, frames: 28, wrap: 7, start: ['floor', 44], cast: ['terminal', 'dino'],
-    about: 'A tiny figure of itself, all of gold, hangs on a cord at its neck. The blow that would beat it breaks that instead: the figure stands behind it, larger than life, in turning rays, and bursts into its squares. It is up again, with a single hit left. The other one leaps back and can\'t believe it. Then it goes on.',
-    rows: ds => [['keeper', ds.terminal], ['gardener', ds.dino]].map(([skin, foe]) => extraRow('charm', skin, 'its last hit', foe, 84, { hits: [0.75, 4], begins: (D, me, foe) => !!D.f.get(foe).attack, shown: (D, me, foe, tell) => tell.used, after: 2100 })) },
   // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
   { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
     about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
@@ -2291,7 +2259,10 @@ const STRIPS = [
     about: 'When Hades is losing a fight he taps the ground, once. A soul runs off along the floor, the ground opens, and a hand of shadow as high as the screen comes out, finger by finger. It closes around his opponent (when it is for everyone on screen, each of the others gets a finger) and pulls it under. He looks at his nails. Then the ground burps and spits it out, pale, a small soul on its head, and he whistles that one back.',
     rows: ds => [{ design: ds.hades, label: 'Hades\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.hades, label: 'Hades\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => handfrombelow.ultra(g, others.map(o => o.me), knockedOut(others)) },
+    run: (g, w, others) => handfrombelow.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  missedStrip(handfrombelow, 'handfrombelow', 'Hand from below', 'hades', 64, 224, 124,
+    'The other god leaps away as the fingers spread. The hand closes on air, opens to see what it caught and sinks back into the ground.',
+    [['zeus', 128, 'vs Zeus'], ['clawd', 192, 'vs Clawd,\nat the edge']]),
   // Bastet's last resort (abilities/greatpaw.js): on her opponent, and on everyone.
   { ...DUEL, id: 'greatpaw', title: 'Paw of Bastet', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'],
     about: 'When Bastet is losing a fight she yawns, stretches, sits down and lifts one small paw. And out of the top of the screen comes a cat\'s paw as high as the screen, which does whatever her small one does. She bats her opponent away and pulls it back like a toy (or now and then everyone on screen, one into the other), draws her paw far back, and slaps: once, flat, from the side, and it flies off the other side of the screen in one line, the colors of her bracelet behind it. A little later it looks round the edge and hops back in, dizzy.',
@@ -4047,12 +4018,16 @@ async function duelIn(g, foe, fan, world) {
   const fight = fights.duel(g, foe, { hits: [3, 3], area: pictureOf(world), ledges: () => [FLOOR] });
   await Promise.all([fight, fan && fights.watch(fan, fights.duelOn())]);
 }
-// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel. lands: once it's on something
-// again (one that is struck up in the air).
-const knockedOut = (tokens, lands = false) => target => {
+// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel. held: the attack has hold
+// of it, or takes hold of it now, and it goes down once it is let go of and stands on something again.
+const knockedOut = (tokens, held = false) => target => {
   const g = tokens.find(t => t.me === target);
   if (!g) return false;
-  (async () => { while (lands && !target.anchor) await tick(g); await fights.goDown(g); })().catch(() => {});
+  const down = async () => {
+    if (held) do await tick(g); while (target.moving || !target.anchor);
+    await fights.goDown(g);
+  };
+  down().catch(() => {});
   return true;
 };
 // The big attack of one god on another, who gets away (getaway.js). The pictures begin right before that.
@@ -4429,6 +4404,7 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowmanSizesSheet(designs));
   await add(() => snowmanPairSheet(designs));
   await add(() => snowmanOwnSheet(designs));
+  await add(() => snowmanCompanySheet(designs));
   for (const id of Object.keys(OWN_WAYS)) await add(() => ownWaySheet(designs, id));
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));

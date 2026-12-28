@@ -16,8 +16,6 @@ const { findSpots } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js');
 const { wardrobe, wornNow } = await import('../engine/outfits.js');
 const { duel } = await import('../engine/fights.js');
-// (In a duel with nothing else along: one that has armor as its extra keeps what it wears when it loses, tools/skins-extras.test.mjs.)
-(await import('../engine/abilities/playerextras.js')).DRAWN.id = null;
 
 const skins = Object.keys(TEST_SKINS).map(testDesign);
 await loadAbilities(Object.fromEntries(skins.map(d => [d.id, d])));
@@ -125,7 +123,7 @@ test('it needs room for its helmet, a hat takes the helmet\'s place, and other c
   const stage = makeStage({ s: 3 }), me = stage.add(skins[0], 'floor', 60), plain = heightOf(me);
   me.over = { key: 'moonarmor' };
   assert.equal(heightOf(me), plain + SETS[0].high * me.s);
-  me.outfit = { body: 'none', head: 'nightcap' };
+  applySettings(me, { outfit: { head: 'nightcap' } });
   assert.ok(!wears(me).includes('helmet') && wears(me).includes('chest'));
   assert.deepEqual(settingsOf(me).outfit, { body: 'none', head: 'nightcap' }, 'what it puts on itself is no setting');
   applySettings(me, { outfit: { body: 'suit' } });

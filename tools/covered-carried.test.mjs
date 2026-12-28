@@ -54,6 +54,7 @@ const MEETINGS = {
   filefriend: ['explorer', 'clawd', (m, g, o) => m.filed([g, o])],
   foxride: ['fox', 'gingerbread', (m, g, o) => m.ride(o, g)],
   greatpaw: ['bastet', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
+  handfrombelow: ['hades', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => true), { covered: true }],
   heartscale: ['anubis', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => true), { down: true }],
   hitchhike: ['clawd', 'snail', (m, g, o) => m.ride(o, g, at(800))],
   landahoy: ['docker', 'clawd', (m, g, o) => m.voyage([g, o])],

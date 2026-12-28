@@ -15,13 +15,30 @@ const span = (me, ledge) => {
   return g && { lo: g.x1 + half(me), hi: g.x2 - half(me), g };
 };
 
+test('near a side of the screen ultracode hovers with its arms on the screen too', async () => {
+  for (const [W, H, s] of [[760, 480, 3], [1920, 1080, 5]]) for (const [from, to] of [[0.06, 0.16], [0.94, 0.84]]) {
+    const w = W / s, h = H / s, said = `${W}, from ${from} to ${to}`;
+    const stage = makeStage({ seed: said, w, h, s, canvas: new LoggedCanvas(), windows: [{ id: 'shelf', x1: 0, x2: w, rise: h * 0.6 - 6 }] });
+    try {
+      const me = stage.add(designs.zeus, 'shelf', to * w), by = stage.add(designs.clawd, 'shelf', from * w);
+      await stage.play(100);
+      let asked = 0, end = false, out = 0;
+      stage.run(by, async g => { await ability('ultracode').ultra(g, [me], () => {}, () => { asked++; return null; }); end = true; });
+      const done = await stage.play(12000, () => { out = Math.max(out, -by.bbox.l, by.bbox.r - W); return end; });
+      assert.deepEqual(stage.errors.map(String), [], said);
+      assert.ok(done && asked === 1, said);
+      assert.ok(out <= 1, `${said}: ${Math.round(out)} pixels of it outside the screen`);
+    } finally { stage.done(); }
+  }
+});
+
 for (const name of ['ultracode', 'ultrathink']) test(`${name} stays clear of a god escaping along a window`, async () => {
-  for (const [W, H, size] of [[760, 480, 3], [1920, 1080, 5]]) for (const both of [true, false]) for (const height of [0.12, 0.18, 0.4, 0.6]) {
+  for (const [W, H, size] of [[760, 480, 3], [1920, 1080, 5]]) for (const both of [true, false]) for (const height of [0.12, 0.18, 0.4, 0.6]) for (const [from, to] of [[0.24, 0.5], [0.2, 0.42]]) {
     const s = H === 480 && height === 0.12 ? 2 : size; // leave room for the crown on the highest shelf
-    const w = W / s, h = H / s, said = `${W}, ${height}, both ${both}`;
+    const w = W / s, h = H / s, said = `${W}, ${height}, both ${both}, from ${from} to ${to}`;
     const stage = makeStage({ seed: said, w, h, s, canvas: new LoggedCanvas(), windows: [{ id: 'shelf', x1: 0, x2: w, rise: h * (1 - height) - 6 }] });
     try {
-      const me = stage.add(designs.zeus, 'shelf', 0.5 * w), by = stage.add(designs.clawd, both ? 'shelf' : 'floor', 0.24 * w);
+      const me = stage.add(designs.zeus, 'shelf', to * w), by = stage.add(designs.clawd, both ? 'shelf' : 'floor', from * w);
       await stage.play(100);
       const move = ability(name), ways = move.clear(by, me);
       const kit = { home: { x: by.x, y: by.y }, span, crowded: () => false, ledges: [me.anchor.ledge], face() {}, drop() { throw Error('fell'); } };
@@ -43,7 +60,10 @@ for (const name of ['ultracode', 'ultrathink']) test(`${name} stays clear of a g
         end = true;
       });
       const done = await stage.play(10000, () => {
-        const S = [...props].find(p => p.kind === name), now = stage.now();
+        const S = [...props].find(p => p.kind === name), now = stage.now(), its = me.bbox, clawds = by.bbox;
+        if (me.moving && !landed) assert.ok(its.t >= 0, `${said}, ${Math.round(its.t)} at the top of the screen`);
+        // (Ultracode hovers right beside the one it is for. Ultrathink stays where Clawd is.)
+        if (S && blow && name === 'ultracode') assert.ok(Math.min(clawds.r, its.r) - Math.max(clawds.l, its.l) < 0.25 * (its.r - its.l) || Math.min(clawds.b, its.b) - Math.max(clawds.t, its.t) < 0.25 * (its.b - its.t), `${said}, through Clawd ${Math.round(blow - now)} ms before the blow`);
         if (S && now >= blow - 115 && now <= blow + 450) {
           const edge = me.x - half(me);
           if (S.miss) {

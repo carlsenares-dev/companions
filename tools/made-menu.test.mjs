@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Node, nodesIn as nodes, tick } from './lib/remembered-page.mjs';   // (first: the menu needs a page while it loads)
 const { createMadeMenu } = await import('../ui/made.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
+const { answersOn } = await import('./lib/menu-on.mjs');
 const { createHistory } = await import('../ui/menu/history.js');
 
 const words = (key, vars) => STRINGS[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]);
@@ -22,7 +23,7 @@ function start(t, made = {}, more = {}) {
     runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), on: (type, fn) => { listeners.push(fn); return () => {}; } },
     made: { on: () => () => {}, maxBytes: 9, maxFile: 40, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
       addSkin: async () => ({ refused: { code: 'size', text: 'No.' } }), change: async id => ({ id }), useFile: async id => ({ id }), remove: async id => { gone(id); return { id }; }, ...made },
-    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'), ...more,
+    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, seesCard: () => true, show: id => shown.push(id), showMake: () => shown.push('make'), ...more,
   });
   t.after(() => { menu.destroy(); undo.destroy(); });
   function on(id, name = id, plan = 'player') { all[id] = { design: { id, name, group: 'Yours', ...(plan && { plan }) } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
@@ -49,7 +50,7 @@ function start(t, made = {}, more = {}) {
       input.dispatchEvent(new Event('change'));
     },
     chooseOther(id, ...files) { this.openOther(id); this.choose(...files); },
-    page: () => menu.page().map(node => node.textContent).join('\n'),
+    page: () => answersOn(menu.files()).textContent,
   };
 }
 
@@ -96,6 +97,17 @@ test('one of several files is deleted again before the last is open: the others 
   assert.deepEqual(m.shown, ['c3', 'c4']);
 });
 
+test('its page opens where there is something to look at: at its card when its eyes weren’t found for sure or it was there already, else as it is', async t => {
+  let eyes = 'found', same = false;
+  const pages = [], m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...(same && { same }) }), get: () => ({ source: null, notes: { eyes }, locked: false }) }, { show: (...to) => pages.push(to) });
+  await m.menu.takeFiles([file()]);
+  eyes = 'unsure';
+  await m.menu.takeFiles([file()]);
+  eyes = 'found'; same = true;
+  await m.menu.takeFiles([file()]);
+  assert.deepEqual(pages, [['a', undefined], ['a', 'made'], ['a', 'made']]);
+});
+
 test('when none of them is left, no page opens', async t => {
   const m = start(t, { addSkin: async () => { m.on('a'); m.gone('a'); return { id: 'a', onScreen: true }; } });
   await m.menu.takeFiles([file()]);
@@ -113,7 +125,7 @@ test('one that goes while another file\'s question is open leaves the page', asy
 });
 
 test('on screen but not saved, or not on screen: said as it is, and under the switch until it changes', async t => {
-  const under = id => m.menu.underSwitch({ design: { id } })?.textContent;
+  const under = id => m.menu.aboutScreen({ design: { id } })?.text;
   let answer = { onScreen: true, unsaved: true };
   const m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...answer }) });
   await m.menu.takeFiles([file()]);
@@ -139,7 +151,7 @@ test('that one could not be put on screen is drawn also when it comes late, with
   m.companions.length = 0;
   const before = m.drawn();
   m.menu.tellScreen('a', { onScreen: false });
-  assert.deepEqual([m.drawn(), m.menu.underSwitch(m.of('a')).textContent], [before + 1, STRINGS['made.no.not-on-screen']]);
+  assert.deepEqual([m.drawn(), m.menu.aboutScreen(m.of('a')).text], [before + 1, STRINGS['made.no.not-on-screen']]);
   m.on('b');
   m.menu.tellScreen('b', { onScreen: true });
   assert.equal(m.drawn(), before + 1, 'nothing to say, nothing to draw');
@@ -149,7 +161,7 @@ test('a warning that is settled while other files are still opening does not com
   const second = Promise.withResolvers();
   let n = 0;
   const m = start(t, { addSkin: async () => { if (++n === 2) await second.promise; return { ...m.on(`c${n}`, `Kim ${n}`), unsaved: n === 1 }; }, setOnScreen: async id => ({ id, onScreen: true }) });
-  const done = m.menu.takeFiles([file(), file()]), under = () => m.menu.underSwitch({ design: { id: 'c1' } })?.textContent;
+  const done = m.menu.takeFiles([file(), file()]), under = () => m.menu.aboutScreen({ design: { id: 'c1' } })?.text;
   while (n < 2) await tick();
   assert.equal(under(), STRINGS['made.no.on-not-saved'], 'said before the others are open');
   await m.menu.putOnScreen('c1', true);
@@ -492,6 +504,32 @@ test('a name that was refused stays in the field, and can be sent again', async 
   await tick();
   field.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
   assert.deepEqual([field.value, m.menu.unsaved()], ['Ada', false], 'Escape gives it up');
+});
+
+test('a name that was refused after its page was left stands above the menu, once and until it is closed; nothing of it is in its card', async t => {
+  let sees = true;
+  const m = start(t, { change: async () => { await tick(); return { refused: { code: 'write-failed', text: 'No room.' } }; } }, { seesCard: () => sees });
+  const says = () => m.menu.notices([]).map(({ text }) => text), card = () => m.menu.card(m.of('a')).textContent;
+  m.on('a', 'Nova');
+  // Another page is opened right after typing, or another kind of its looks.
+  for (const leaves of [() => m.menu.left(), () => m.menu.moved()]) {
+    for (let i = 0; i < 2; i++) {
+      sees = true;
+      const field = m.control('a', 'made:name');
+      type(field, `Ada ${i}`);
+      leaves();
+      sees = false;
+      await m.menu.finish();
+      assert.deepEqual([says(), card().includes('No room.')], [['Nova: No room.'], false]);
+    }
+    m.menu.notices([])[0].close();
+    assert.deepEqual(says(), []);
+  }
+  // Still there it's in its card, and nowhere else.
+  sees = true;
+  type(m.control('a', 'made:name'), 'Ida');
+  await m.menu.finish();
+  assert.deepEqual([says(), m.said(), card().includes('No room.')], [[], 'No room.', true]);
 });
 
 // ---------- another skin file ----------

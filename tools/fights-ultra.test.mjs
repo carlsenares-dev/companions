@@ -8,7 +8,7 @@ import { live, designs, ids } from './lib/live.mjs';
 import { testDesign } from './skin/test-design.mjs';
 
 const { duelOn } = await import('../engine/duel.js');
-const { loadAbilities, readyUltras, ultrasOf } = await import('../engine/abilities.js');
+const { ability, loadAbilities, readyUltras, ultrasOf } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
@@ -65,6 +65,31 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
 });
 
+test('of two it shows one after the other, and one that is taken away and made again begins with the first', async () => {
+  const names = designs.clawd.fight.ultra, keeper = testDesign('keeper'), two = { ...keeper, fight: { ...keeper.fight, ultra: names } }, played = [];
+  assert.equal(names.length, 2);
+  const world = await live(['bit', 'clawd'], { surfaces: [], options: { gatherings: 'never' } }), { runtime } = world, olds = names.map(name => ability(name).ultra);
+  names.forEach((name, i) => { ability(name).ultra = function (...given) { played.push(name); return olds[i].apply(this, given); }; });
+  const come = async () => { await runtime.addDesign(two); runtime.setOnScreen(two.id, true); await world.until(() => world.me(two.id)?.idle, 6000); };
+  const show = async () => {
+    let answer = null;
+    runtime.showMe.play(two.id, KEY, { with: 'bit' }).then(a => { answer = a; });
+    await world.until(() => answer, 60000);
+    assert.deepEqual(answer, { played: true, reason: null });
+    await world.play(1500);
+  };
+  try {
+    await come();
+    for (let i = 0; i < 3; i++) await show();
+    assert.deepEqual(played.splice(0), [names[0], names[1], names[0]]);
+    runtime.removeDesign(two.id);
+    await world.play(500);
+    await come(); await show();
+    assert.deepEqual(played, [names[0]]);
+    assert.deepEqual(world.errors.map(String), []);
+  } finally { names.forEach((name, i) => { ability(name).ultra = olds[i]; }); await world.close(); }
+});
+
 test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async t => {
   for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]]) {
     const saw = await resort(id, foe, { where }), said = `${id} on ${foe}`;
@@ -94,9 +119,9 @@ test('whoever watches is never struck', async () => {
   assert.ok(watched > 10, `${watched} watched`);
 });
 
-// Picked up as soon as there is something of it to get hold of. (In the middle of its blocks there isn't, for a moment, nor under the ground, where Hades keeps it for a second and a half.)
+// Picked up as soon as there is something of it to get hold of. (In the middle of its blocks there isn't, for a moment.)
 async function grab(world, id) {
-  for (let frames = 0; ; frames++) try { return world.pickUp(id); } catch (e) { if (frames > 120) throw e; await world.frame(); }
+  for (let frames = 0; ; frames++) try { return world.pickUp(id); } catch (e) { if (frames > 60) throw e; await world.frame(); }
 }
 // What a person or a page can do in the middle of it.
 const CUTS = {

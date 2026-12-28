@@ -9,7 +9,7 @@ import { createStore, KEYS } from '../desktop/app/store.js';
 const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { readLook } = await import('../ui/theme.js');
 
-async function begin(t, { everyone = null, weather = null, store = null } = {}) {
+async function begin(t, { everyone = null, weather = null, store = null, changed } = {}) {
   const saved = new Map(), world = await live(['bit', 'clawd'], { weather, storage: store?.storage ?? { get: key => saved.get(key) ?? null, set: (key, value) => { saved.set(key, String(value)); } } }), { runtime } = world, said = [];
   store?.bind(runtime);
   t.after(() => world.close());
@@ -17,7 +17,7 @@ async function begin(t, { everyone = null, weather = null, store = null } = {}) 
   const { createAround } = await import('../ui/around.js');
   const around = createAround({ runtime, focus: {}, redraw() {} });
   t.after(() => around.destroy());
-  const does = createChanges({ runtime, around, everyone, history: createHistory({ confirm: store?.confirm }), say: text => said.push(text), redraw: () => { drawn++; } });
+  const does = createChanges({ runtime, around, everyone, history: createHistory({ confirm: store?.confirm, changed }), say: text => said.push(text), redraw: () => { drawn++; } });
   return { world, runtime, around, does, said, drawn: () => drawn, on: () => runtime.getOptions().companions, of: id => runtime.getCompanion(id) };
 }
 
@@ -216,6 +216,46 @@ test('a skin somebody has deleted since is not put back', async t => {
   assert.deepEqual([of('bit').skin, said.at(-1)], ['gold', 'Nothing to undo']);
 });
 
+test('a skin whose file wasn’t there when another one was chosen is chosen again by Undo', async t => {
+  const { does, runtime, of, said } = await begin(t), mine = 'my-000000000001';
+  runtime.setCompanion('bit', { skin: mine, parachute: { color: mine } });
+  does.set('bit', { skin: 'red' }, 'Red');
+  does.set('bit', { skin: 'original' }, 'Original');
+  does.set('bit', { parachute: { color: 'match' } }, 'Same as skin');
+  await does.undo();
+  assert.deepEqual([of('bit').parachute.color, of('bit').skin], [mine, 'original']);
+  await does.undo();
+  assert.equal(of('bit').skin, 'red');
+  await does.undo();
+  assert.deepEqual([of('bit').skin, said], [mine, ['Undone: Bit: Same as skin', 'Undone: Bit: Original', 'Undone: Bit: Red']]);
+  await does.redo();
+  assert.equal(of('bit').skin, 'red');
+});
+
+test('a hat, clothes and a pattern that weren’t there when others were chosen are chosen again by Undo', async t => {
+  const { does, runtime, of, said } = await begin(t), chosen = () => { const { outfit: { head, body }, parachute: { pattern } } = of('clawd'); return [head, body, pattern]; };
+  runtime.setCompanion('clawd', { outfit: { head: 'halo', body: 'spacesuit' }, parachute: { pattern: 'stars' } });
+  does.set('clawd', { outfit: { head: 'crown' } }, 'Crown');
+  does.set('clawd', { outfit: { body: 'cape' } }, 'Hero cape');
+  does.set('clawd', { parachute: { pattern: 'stripes' } }, 'Stripes');
+  assert.deepEqual(chosen(), ['crown', 'cape', 'stripes']);
+  for (let i = 0; i < 3; i++) await does.undo();
+  assert.deepEqual([chosen(), said], [['halo', 'spacesuit', 'stars'], ['Undone: Clawd: Stripes', 'Undone: Clawd: Hero cape', 'Undone: Clawd: Crown']]);
+  await does.redo();
+  assert.deepEqual(chosen(), ['crown', 'spacesuit', 'stars']);
+});
+
+test('clothes that have gone since are not put back', async t => {
+  const { does, world, of, said } = await begin(t), { design } = world.me('clawd'), its = design.clothes;
+  t.after(() => { design.clothes = its; });
+  design.clothes = { ...its, 'my-suit': 'Suit' };
+  does.set('clawd', { outfit: { body: 'my-suit' } }, 'Suit');
+  does.set('clawd', { outfit: { body: 'cape' } }, 'Hero cape');
+  design.clothes = its;
+  await does.undo();
+  assert.deepEqual([of('clawd').outfit.body, said.at(-1)], ['cape', 'Nothing to undo']);
+});
+
 test('a press that comes when its companion is gone changes nothing, and nothing breaks', async t => {
   const { does, said, on } = await begin(t);
   does.set('my-000000000001', { skin: 'gold' }, 'Gold');
@@ -351,6 +391,22 @@ test('putting Bit on screen takes its place before Gold, even with its answer st
   assert.deepEqual([on().includes('bit'), skin()], [true, first]);
   await does.undo();
   assert.deepEqual(on(), ['clawd']);
+});
+
+test('Undo waits for a temporary switch without saving the menu lists', async t => {
+  let on = false, writes = 0;
+  const { does, said } = await begin(t, { changed: () => { writes++; } }), answer = Promise.withResolvers();
+  const row = () => ({ key: 'letMove', label: 'Move', temporary: true, on, set: async to => { await answer.promise; on = to; } });
+  const setting = does.setRow(row, true), back = does.undo();
+  await setImmediate();
+  assert.deepEqual(said, []);
+  answer.resolve();
+  await Promise.all([setting, back]);
+  assert.deepEqual([on, said, writes], [false, ['Undone: Move'], 0]);
+  await does.redo();
+  assert.deepEqual([on, writes], [true, 0]);
+  does.setAll({ size: 5 }, 'Size');
+  assert.equal(writes, 1);
 });
 
 test('Undo waits for a host switch and a refused press leaves the earlier Redo', async t => {

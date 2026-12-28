@@ -7,10 +7,10 @@ import { live, designs } from './lib/live.mjs';
 import { testDesign } from './skin/test-design.mjs';
 
 const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js');
-const { env } = await import('../engine/core.js'), { spanOf } = await import('../engine/companion.js'), { baseOf } = await import('../engine/travel.js');
+const { env, tick } = await import('../engine/core.js'), { spanOf } = await import('../engine/companion.js'), { baseOf } = await import('../engine/travel.js');
 const { attackOnce, plains, rangeOf } = await import('../engine/fights.js'), { attackMoves, attacksOn, can } = await import('../engine/catalog.js'), { attackOf } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js'), { pressed } = await import('../ui/menu/pages/moves-list.js');
-const { MOVES } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js'), { DRAWN } = await import('../engine/abilities/playerextras.js');
+const { MOVES } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js');
 const { default: box } = await import('../engine/abilities/playerbox.js'), { default: sword } = await import('../engine/abilities/swing.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
@@ -140,7 +140,6 @@ test('between two windows just as high only the mace and the bow begin, and the 
 // one never beginning anything.
 async function begins(seed, roll, moves, screen, x1, x2) {
   const world = await desk([gardener.id, keeper.id], seed, screen), real = Math.random;
-  DRAWN.id = null;                              // (with nothing else along: tools/skins-extras.test.mjs)
   try {
     const me = world.me(gardener.id), foe = world.me(keeper.id);
     applySettings(me, { does: Object.fromEntries(MOVES.map(m => [id(m.id), moves.includes(m.id)])) });
@@ -153,7 +152,7 @@ async function begins(seed, roll, moves, screen, x1, x2) {
     Math.random = () => roll;
     await world.until(() => { D.f.get(foe).next = Infinity; return f.attack || f.doing === 'clash'; }, 30000);
     return { move: f.attack?.id ?? 'clash', fate: f.attack?.fate, apart: Math.abs(me.y - foe.y) > 4 * env.S };
-  } finally { Math.random = real; DRAWN.id = undefined; await world.close(); }
+  } finally { Math.random = real; await world.close(); }
 }
 
 test('two that stand on windows of different height never clash: it shoots', async () => {
@@ -388,6 +387,99 @@ test('in whole duels every weapon is seen, never two attacks of one at once, and
 });
 
 // ---------- Show me ----------
+test('Show me knows with whom a weapon can be shown before anything was listed', async () => {
+  const world = await desk([gardener.id, 'clawd'], 'asked at once'), { showMe } = world.runtime;
+  try {
+    for (const move of WEAPONS) {
+      assert.ok(showMe.partners(gardener.id, id(move)).includes('clawd'), move);
+      assert.equal(showMe.partner(gardener.id, id(move)), 'clawd', move);
+    }
+    assert.deepEqual(showMe.partners('clawd', id('bow')), [], 'somebody without such a weapon shows it to nobody');
+  } finally { await world.close(); }
+});
+
+test('Show me leaves a duel of two others alone, and calls one of its own two off properly before it shows a weapon', async () => {
+  const pair = ['persephone', 'zeus'];
+  for (const [name, big, other] of [['others', false, 'bit'], ['others', true, 'bit'], ['one of the two', false, 'zeus'], ['one of the two', true, 'zeus'], ['the other of the two', true, 'persephone']]) {
+    const world = await live([...pair, gardener.id, 'bit'], { ...BIG, seed: `shown meanwhile:${big}`, surfaces: [], options: { gatherings: 'never' } }), fighters = pair.map(world.me);
+    try {
+      for (const [who, x] of [['persephone', 560], ['zeus', 800], [gardener.id, 1250], ['bit', 1500]]) world.place(who, 'floor', x);
+      await world.play(400);
+      world.runtime.commands.startDuel(...fighters);
+      await world.until(() => Number.isFinite(duelOn()?.endAt), 8000);
+      const D = duelOn(), says = `${name}, ${big ? 'in a big attack' : 'in the plain part'}`;
+      if (big) {
+        D.gods.tries = false; D.f.get(fighters[0]).hp = 4; D.f.get(fighters[1]).hp = 2; D.endAt = world.now;
+        await world.until(() => D.ultra?.on, 20000);
+      }
+      await world.play(1200);
+      assert.ok(D.live() && !D.result, says);
+      let answer = null, meanwhile = 0;
+      const old = name !== 'others', shown = new Set();
+      world.runtime.showMe.play(gardener.id, id('bow'), { with: other }).then(a => { answer = a; });
+      await world.until(() => {
+        const now = duelOn();
+        if (now && now !== D && now.live()) { shown.add(now); if (D.live()) meanwhile++; }
+        return answer;
+      }, 60000);
+      assert.deepEqual([answer, shown.size > 0, meanwhile], old ? [{ played: true, reason: null }, true, 0] : [{ played: false, reason: 'partner' }, false, 0], says);
+      assert.equal(D.live(), !old, says);
+      await world.until(() => D.result && world.runtime.inspect.cast.every(me => me.idle), 60000);
+      if (old) assert.deepEqual(D.result, { off: true }, says);
+      else assert.ok(pair.includes(D.result.winner?.design.id), `${says}: somebody wins it`);
+      assert.equal(world.runtime.inspect.cast.length, 4);
+      clean(world, says);
+      for (const me of world.runtime.inspect.cast) assert.ok(!me.tint && !me.pose.sit, `${says}: ${me.design.id} is itself again`);
+    } finally { await world.close(); }
+  }
+});
+
+test('a duel that begins with one of the two while a weapon is being shown goes on to its end, and nothing more is shown', async () => {
+  for (const move of ['bow', 'mace']) for (const wait of [300, 1000]) {
+    const world = await live(['persephone', 'zeus', gardener.id], { ...BIG, seed: `a duel begins:${move}`, surfaces: [], options: { gatherings: 'never' } }), says = `${move}, ${wait} ms into it`;
+    try {
+      const [P, Z] = ['persephone', 'zeus'].map(world.me), at = new Map();
+      for (const [who, x] of [['persephone', 420], ['zeus', 900], [gardener.id, 1300]]) world.place(who, 'floor', x);
+      await world.play(300);
+      let answer = null, D = null, far = 0;
+      world.runtime.showMe.play(gardener.id, id(move), { with: 'zeus' }).then(a => { answer = a; });
+      await world.until(() => duelOn()?.fighters.includes(Z), 8000);
+      await world.play(wait);
+      assert.ok(!answer, says);
+      world.runtime.commands.startDuel(P, Z);
+      await world.until(() => {
+        const now = duelOn();
+        if (!D) { if (now?.fighters.includes(P)) D = now; else return false; }
+        else if (!D.result) assert.equal(now, D, `${says}: it is still the duel that goes on`);
+        for (const me of [P, Z]) {
+          const x = me.x, y = me.y - me.jump + me.bob, was = at.get(me);
+          if (was && me.alpha > 0.5) far = Math.max(far, Math.hypot(x - was[0], y - was[1]));
+          at.set(me, [x, y]);
+        }
+        return D.result;
+      }, 60000);
+      assert.ok([P, Z].includes(D.result.winner), says);
+      assert.ok(far < 120, `${says}: ${far} pixels from one frame to the next`);
+      await world.until(() => world.runtime.inspect.cast.every(me => me.idle), 30000);
+      clean(world, says);
+    } finally { await world.close(); }
+  }
+});
+
+test('whoever does something else while a weapon is being shown on it keeps the colors it gets there', async () => {
+  const world = await desk([gardener.id, 'clawd'], 'its own colors'), other = world.me('clawd'), own = c => c;
+  try {
+    world.place(gardener.id, 'floor', 600); world.place('clawd', 'floor', 1100);
+    await world.play(200);
+    world.runtime.showMe.play(gardener.id, id('bow'), { with: 'clawd' });
+    await world.until(() => duelOn(), 6000);
+    await world.play(600);
+    world.runtime.commands.run(other, async g => { other.tint = own; while (true) await tick(g); });
+    await world.until(() => other.tint === own, 1000);
+    for (let ms = 0; ms < 1500; ms += 100) { await world.play(100); assert.equal(other.tint, own, `${ms} ms later`); }
+  } finally { await world.close(); }
+});
+
 test('Show me plays each weapon with somebody, also one that is switched off', async () => {
   const world = await desk([gardener.id, 'clawd'], 'shown'), me = world.me(gardener.id);
   try {

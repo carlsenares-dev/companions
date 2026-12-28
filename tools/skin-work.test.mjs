@@ -8,7 +8,7 @@ import { cleanDesign } from '../engine/design-check.js';
 import { cleanOwnSkin } from '../engine/own-file.js';
 import { colorOf } from '../engine/pixels.js';
 import { buildCompanion } from '../engine/rig.js';
-import { lookFor } from '../engine/skins.js';
+import { SKINS, lookFor, skinsFor } from '../engine/skins.js';
 import { createSkinWork } from '../maker/editor/skin-work.js';
 
 const load = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
@@ -32,6 +32,72 @@ function open(id, more = {}) {
   };
 }
 const keeps = (design, skin) => { const got = cleanOwnSkin(JSON.parse(JSON.stringify(skin))); assert.ok(got && !got.left, 'a file takes it'); assert.deepEqual(got.skin, skin); return got.skin; };
+
+for (const id of ['bit', 'clawd', 'ghost', 'jellyfish']) test(`${id}: the eyes show their new color while it’s mixed`, () => {
+  const design = load(id), one = open(design), { work } = one, dark = (design.body.eyes.color ?? design.colors.eye).toLowerCase();
+  const before = one.all();
+  work.choose(dark); work.chooser(dark); work.mix(RED);
+  const trial = one.all();
+  work.end(); one.result();
+  assert.notEqual(one.all(), before);
+  assert.equal(trial, one.all());
+});
+
+test('on every companion and its own skins the eyes that light up take the color, also after mixing it', () => {
+  const ids = JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url), 'utf8')), wrong = [];
+  for (const id of ids) {
+    const design = load(id);
+    for (const from of ['original', ...skinsFor(design).filter(key => !SKINS[key])]) {
+      const one = open(design, { from }), { work } = one;
+      for (const part of ['eye', 'iris', 'white']) {
+        const at = one.find({ part });
+        if (!at) continue;
+        const lit = work.aim(at), was = one.colorAt(at), to = was === LIME ? BLUE : LIME, what = `${id} ${from} ${part}`;
+        assert.ok(lit?.length, what);
+        const changed = () => { const { colors } = work.picture(); return lit.every(([c, r]) => colors[r][c] === to); };
+        work.choose(to); one.press(at);
+        if (!one.result() || !changed()) wrong.push(`${what} by part`);
+        work.undo();
+        work.choose(was); work.chooser(was); work.mix(to);
+        if (!changed()) wrong.push(`${what} while mixing`);
+        work.end();
+        const skin = one.result();
+        if (!skin || !changed()) wrong.push(`${what} once kept`);
+        else {
+          const again = open(design, { skin });
+          assert.deepEqual(again.find({ part }), at, what);
+          assert.equal(again.colorAt(at), to, what);
+        }
+        work.undo();
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('the glow over an eye follows it while its color is mixed', () => {
+  const one = open('lisp-alien', { from: 'scheme' }), { work } = one, eye = one.find({ part: 'eye' });
+  const dark = one.colorAt(eye);
+  work.choose(dark); work.chooser(dark); work.mix(RED);
+  assert.deepEqual(work.trial().worn.eyes, { iris: RED, glow: RED });
+  const trial = one.all();
+  work.end(); one.result();
+  assert.equal(one.all(), trial);
+});
+
+test('the whole area eraser takes back a part’s color where there is no paint', () => {
+  const one = open('bit'), { work } = one, at = one.find({ key: 'front', letter: 'B' }), before = one.all();
+  work.choose(RED); one.press(at); one.result();
+  work.tool('eraser'); work.tip('area');
+  assert.ok(work.aim(at).length > 1);
+  one.press(at); one.result();
+  assert.equal(one.all(), before);
+  work.undo();
+  assert.equal(one.colorAt(at), RED);
+  work.tool('pencil'); work.choose(BLUE); one.press(at);
+  work.tool('eraser'); one.press(at); one.result();
+  assert.equal(one.colorAt(at), RED, 'where there is paint only that goes');
+});
 
 test('it begins with "A part", a strong color, and the front. Red isn’t offered to somebody red', () => {
   const { work } = open('medusa'), { tool, color, view, pose } = work.state();
