@@ -86,7 +86,7 @@ pub struct Programs {
 }
 
 impl Programs {
-    /// Names the programs of the snapshot's windows, and bars those that `rules` switch off.
+    /// Names the programs of the snapshot's windows and of what fills a monitor, and bars the windows that `rules` switch off.
     pub fn follow(&mut self, snapshot: &mut Snapshot, rules: &SpotRules, now: Instant, system: &mut impl Ask) {
         let own = std::process::id();
         let (mut programs, mut barred) = (Vec::with_capacity(snapshot.windows.len()), Vec::new());
@@ -104,6 +104,13 @@ impl Programs {
                 barred.push(w.id);
             }
             programs.extend(program.map(|p| (w.id, p)));
+        }
+        // What fills a monitor can be none of the windows: its process says whose it is.
+        for o in &snapshot.fullscreen_owners {
+            if o.pid != own && !snapshot.windows.iter().any(|w| w.id == o.window) {
+                let program = self.by_process.get(o.pid, now, || system.program(o.pid).map(Arc::new));
+                programs.extend(program.map(|p| (o.window, p)));
+            }
         }
         self.by_process.keep_wanted();
         self.in_frames.keep_wanted();

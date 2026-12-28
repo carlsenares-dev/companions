@@ -124,7 +124,7 @@ If storage refuses a write, the menu still shows the choice for this visit. Undo
 | `does.setAll({ size: 5 }, 'Size')` | something of everyone's, as `runtime.setOptions` takes it |
 | `does.setLook('density', 'compact', 'Compact list')` | how the menu looks |
 | `does.put(id, on)`, `does.hide()` | on the screen or off it; everyone away for a while, or back |
-| `does.setRow(() => row, on)` | a switch in one of the host's rows, see below |
+| `does.setRow(() => row, to)` | a switch or a choice in one of the host's rows, see below |
 | `does.change(what, { read, write, canBe }, () => …)` | anything else that can be read and written. `read()` has to say what is so at that moment |
 | `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). `of: 'bit skin'` says what of whom it is, so that Undo can open it. When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work. **Leave `again` out where something of a person's was taken away:** Redo never deletes. Brought back, that step is over, and Redo takes what was undone before it |
 
@@ -235,6 +235,7 @@ Where the runtime was told of less motion (`reducedMotion`), Everyone has one mo
 | Row | |
 |---|---|
 | `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on. `temporary: true` for this visit alone, with Undo and without saving the lists. One that stands for more than whether it's on (what is inside an app and on its pages) has `saved()`, all of it as plain data, `restore(saved)`, with which Undo puts it back, and `also`: the keys of the switches that set a part of it |
+| `{ key, label, options, now, set(to) }` | one of a few, as `value` in `parts.js` draws it: `options` as it takes them, `now` the one that is chosen. `rows()`: what belongs to it as it is now. `saved()`, `restore(saved)` and `also` as a switch has them |
 | `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, stands under the name until the page is left; until it's there the button does nothing more, and under the name stands `meanwhile`, if there is one |
 | `{ key, label, says, rows() }` | a line that says how things stand, and opens. The switches in it are check marks |
 | `{ key, element }` | an element the host made and draws (`kept`) |
@@ -245,7 +246,7 @@ resolves to `'newest'` (up to date), `'newer'` (there is an update), `'system'` 
 `'computer'` (a newer version has no file for this kind of computer) or anything else (it couldn't find out). Where the code is
 ("Source code") stands at the end of About by itself, for every host; `openSource()` is for one whose page can't open another.
 Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
-opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.
+opens, and gives it the focus. A switch or a choice of theirs is `does.setRow(() => <that row, asked for again>, to)`: a row is only what was so when it was asked for.
 `opens` is `{ of(id), set(id, on), all(on), saved(), restore(saved) }`, which `pages/clicks.js` uses: `saved()` is all of it as plain data,
 and the same whenever the same is set, or Undo takes it for a newer choice. That is also what was chosen for a companion that is deleted for
 the moment. With `restore(saved, id)` only that companion's choice changed, so a host that saves each one separately writes just that one.

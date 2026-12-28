@@ -343,11 +343,12 @@ test('no two pages have a text of the same name, and each begins with its page',
   for (const key of Object.keys(TEXTS)) assert.equal(STRINGS[key], TEXTS[key]);
 });
 
-// One word in English and several in other languages, where “new” follows what is new: new companions (frame.newOnes), a new skin, a new animation.
-const APART = ['looks.newSkin', 'moves.own.new'];
+// One word in English and several in other languages, where “new” follows what is new: new companions (frame.newOnes), a new skin, a new animation;
+// and “never” is what nobody does (everyone.never) or where nobody goes (appNever).
+const APART = ['looks.newSkin', 'moves.own.new', 'everyone.never'];
 test('a sentence that is there already is used, not written again', () => {
   const old = new Map(Object.entries(STRINGS).filter(([key]) => !(key in TEXTS)).map(([key, text]) => [text, key]));
-  assert.deepEqual(Object.entries(TEXTS).filter(([, text]) => old.has(text)).map(([key, text]) => `${key} is ${old.get(text)}`), []);
+  assert.deepEqual(Object.entries(TEXTS).filter(([key, text]) => old.has(text) && !APART.includes(key)).map(([key, text]) => `${key} is ${old.get(text)}`), []);
   const own = Object.entries(TEXTS).filter(([key, text]) => typeof text === 'string' && !APART.includes(key)).map(([, text]) => text);
   assert.equal(new Set(own).size, own.length, 'two pages say the same');
 });
