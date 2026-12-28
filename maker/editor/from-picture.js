@@ -3,32 +3,30 @@
 // on the right the drawing that comes of it, as it changes. The picture is opened by ../picture-file.js, and worked out by
 // ../picture-reader.js beside the page. It never leaves the computer.
 import { labeledSwitch } from '../../ui/dom.js';
-import { takeDrops } from '../../ui/files.js';
+import { bytesOf, takeDrops } from '../../ui/files.js';
 import { whenLost } from '../../ui/lost.js';
 import { nameFromFile } from '../companions.js';
-import { checkPicture, openPicture } from '../picture-file.js';
+import { openPicture } from '../picture-file.js';
 import { createReader } from '../picture-reader.js';
 import { COLORS, SIZES } from '../picture.js';
-import { isSkinSize } from '../skin/file.js';
-import { looksLikeSkin, normalize } from '../skin/read.js';
+import { MAX_BYTES } from '../skin/file.js';
+import { openSkin } from '../skin/index.js';
 import { foundAgain } from '../guess.js';
 import { cleanSource, emptySource } from '../source.js';
 import { createCrop } from './crop.js';
 import { h, icon } from './kit.js';
 
 const NAMED = 5;                                               // files that aren't used: so many are named, for more there are dots
-const TYPES = 'image/png,image/jpeg,image/webp,image/gif', FOR_SIZE = 1024 * 1024;   // (its size is among its first bytes)
+const TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 const PASTE = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘V' : 'Ctrl+V';
 const isField = node => !!node?.closest?.('input:not([type="range"]):not([type="file"]), textarea, [contenteditable]');
 
-// Whether a file is a player skin: by its size, and by where something is painted in it (many icons have the size of one, too).
-// picture: what is in it, when that is known. Else it's opened to see, but only one with the size of a skin.
-export async function isSkin(file, picture = null) {
+// Ask the same reader that will take it. The browser may have read a different picture.
+export async function isSkin(file) {
+  if (file.size > MAX_BYTES) return false;
   try {
-    const { kind, width, height } = checkPicture(new Uint8Array(await file.slice(0, FOR_SIZE).arrayBuffer()), file.size);
-    if (kind !== 'png' || !isSkinSize(width, height)) return false;
-    const its = picture ?? (await openPicture(file)).picture;
-    return !!its && looksLikeSkin(normalize(its)) !== 'no';
+    const bytes = await bytesOf(file, MAX_BYTES), opened = bytes && await openSkin(bytes);
+    return !!(opened?.design || opened?.unsure);
   } catch { return false; }
 }
 
@@ -68,7 +66,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     parts?.waits(false);
     show(); say([t('picture.opening'), ...unusedWords()].join(' '));
     const { picture, refused } = await open(file);
-    const skin = picture && await isSkin(file, picture);
+    const skin = picture && await isSkin(file);
     if (gone || mine !== opening) return;
     opens = null;
     if (refused) { fail(refused.code); return; }
@@ -141,7 +139,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   }
   function work() {
     const mine = its, whole = button('picture:whole', t('picture.whole'), () => { its.part = null; crop.show(null); change(); parts.update(); crop.focus(); });
-    const crop = createCrop({ width: mine.picture.width, height: mine.picture.height, label: t('picture.part'), onChange(part) { its.part = part; change(); } });
+    const crop = createCrop({ width: mine.picture.width, height: mine.picture.height, t, onChange(part) { its.part = part; change(); } });
     crop.element.prepend(canvasOf(mine.picture));
     crop.show(mine.part);
     const drawn = h('canvas', { class: 'spr' }), no = h('p', { class: 'ed-says' }), busy = h('span', { class: 'ed-busy', hidden: true }, t('picture.working')), note = h('p', { class: 'ed-why', hidden: true });

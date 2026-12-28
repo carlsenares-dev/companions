@@ -70,8 +70,8 @@ export function moduleTest(file, name, options, run) {
 // ---------- moments ----------
 // One that walks, and one that flies. (ANIMATION_OF=clawd, or the third argument of a script: another one that walks. He is a block the engine draws by itself.)
 export const BIT = process.env.ANIMATION_OF || process.argv[4] || 'bit', JELLY = 'jellyfish';
-export const PICKED = ['walk', 'fly', 'sleep', 'attack'];      // the moments with one animation each
-const SWITCHED = ['idle', 'dance'];                            // those with any number of them, each with a switch
+export const PICKED = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'];
+const SWITCHED = ['idle', 'dance', 'travel'];
 export const MOMENTS = [...PICKED, ...SWITCHED], isSwitched = as => SWITCHED.includes(as);
 // A companion that has that moment.
 export const whoHas = as => (as === 'fly' ? JELLY : BIT);

@@ -20,7 +20,11 @@ async function until(done, what, most = 20000) {               // (a slow comput
 // ---------- files, and what a person does with them ----------
 const png = async (picture, name) => new File([await encodePng(picture)], name, { type: 'image/png' });
 const skin = (which, name) => png(TEST_SKINS[which].draw(), name);
-const photo = name => png({ width: 40, height: 30, data: new Uint8ClampedArray(4800).fill(120) }, name);
+const photo = name => {
+  const data = new Uint8ClampedArray(40 * 30 * 4);
+  for (let y = 5; y < 25; y++) for (let x = 10; x < 30; x++) data.set([40, y < 15 ? 90 : 180, 240, 255], (y * 40 + x) * 4);
+  return png({ width: 40, height: 30, data }, name);
+};
 const signed = async name => {                                 // a skin with something painted beside it: it may not be one
   const picture = TEST_SKINS.keeper.draw();
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) for (const at of [x, x + 24]) picture.data.set([200, 30, (x * y * 7) % 255, 255], (y * 64 + at) * 4);
@@ -122,7 +126,12 @@ await part('what is no skin', async () => {
   await until(() => !dropSign()?.offsetParent, 'a quiet page');
   drop(one(its.list), await photo('holiday.png'));
   await until(() => one('.answer'), 'an answer');
-  check('a picture that is none: says what to do, on the page for it', one('.answer').textContent, title() === 'Make your own' && one('.answer').textContent === `holiday.png${STRINGS['made.no.size']}` && said().includes(STRINGS['made.no.size']));
+  const answer = one('.answer').textContent, explains = title() === 'Make your own' && answer === `holiday.png${STRINGS['made.no.size']}${STRINGS['editor.picture.asPicture']}` && said().includes(STRINGS['made.no.size']);
+  await press(does('picture'), () => !!one('.companion-maker'));
+  await until(() => one('.ed-view > .spr:not([hidden])') && one('.ed-busy').hidden, 'the picture');
+  check('a picture that is none: says what to do, on the page for it', answer, explains && one('.ed-photo').width === 40 && !focusOn('picture:go').hasAttribute('aria-disabled'));
+  key(document.activeElement, 'Escape'); await until(() => focusOn('start:from:picture'), 'the first question');
+  key(document.activeElement, 'Escape'); await until(() => !one('.companion-maker'), 'the menu');
   drop(one(its.page), new File(['hello'], '<b>notes</b>.txt', { type: 'text/plain' }));
   await until(() => one('.answer')?.textContent.includes('notes'), 'an answer');
   check('a text file, its name as text', one('.answer').textContent, one('.answer').textContent === `<b>notes</b>.txt${STRINGS['made.take.no.damaged']}` && !one('.answer-file b'));
