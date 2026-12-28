@@ -11,7 +11,7 @@ import { blit, bounds } from '../pixels.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
 import { slam } from './warleap.js';
-import { lastSeen, room } from './miss.js';
+import { room } from './miss.js';
 
 const LEAN = 0.16;                     // how far the great spears lean toward where it hovers (radians)
 const FASTER = 1.7;                    // how much faster it all is over around one that hits nobody
@@ -97,24 +97,24 @@ function tongues(x, y, u, n, high, fire, now, wide = 1) {
   }
 }
 
-// The great spear for one foe (foe(): where that one is, lastSeen in miss.js): `k` (0..1) how far the clouds have torn open over it, `peek` how far its point is out of them, `fall`
+// The great spear for one foe: `k` (0..1) how far the clouds have torn open over it, `peek` how far its point is out of them, `fall`
 // how far it has fallen, `sink` how far the rocks are back in the ground. It goes through where the foe stands and on down to the
 // bottom of the screen. `made`: the drawings all of them share. `reach`: how far the fire races along the ground.
 // misses(place): its foe is gone, and it goes down on the empty place (emptyPlace in miss.js).
-function greatBlow(me, target, fire, size, made, reach) {
+function greatBlow(me, foe, fire, size, made, reach) {
   const { u, rows, blade, half, sunk, many } = size, s = me.s;
-  const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, missed: false, landed: null, foe: lastSeen(target), x: target.x, angle: 0, floor: floorY() };
+  const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, missed: false, landed: null, x: foe.x, angle: 0, floor: floorY() };
   const age = now => (blow.landed === null ? -1 : (now - blow.landed) * (blow.missed ? FASTER : 1)), whole = () => blow.floor / Math.cos(blow.angle);   // (from the ground to the top of the screen, along it)
   // Where it will be: leaning toward where Ares hovers, unless its end or its point would be off the screen then.
   const aim = () => {
-    const foe = blow.foe(), side = Math.sign(me.x - foe.x) || -me.face, floor = blow.floor = floorY();
+    const side = Math.sign(me.x - foe.x) || -me.face, floor = blow.floor = floorY();
     const slant = Math.tan(side * LEAN), x = foe.x - Math.max(0, floor - foe.y) * slant, end = x + floor * slant;
     const leans = Math.min(x, end) > half * u && Math.max(x, end) < env.W - half * u;
     blow.x = leans ? x : foe.x; blow.angle = leans ? Math.atan(slant) : 0;
   };
   // How far its point is from the ground, along itself, and a place on it so far up. (Before it falls, the point waits over the foe's
   // head, however high up that one is.)
-  const waits = () => { const { y, s, shape } = blow.foe(); return clamp((blow.floor - y + (shape.bh + shape.leg + 2) * s) / Math.cos(blow.angle), whole() - 0.62 * blade * u, whole() + u); };
+  const waits = () => clamp((blow.floor - foe.y + (foe.shape.bh + foe.shape.leg + 2) * foe.s) / Math.cos(blow.angle), whole() - 0.62 * blade * u, whole() + u);
   const left = () => {
     if (!blow.fall) blow.out = waits();
     const out = blow.out ?? waits();
@@ -122,8 +122,8 @@ function greatBlow(me, target, fire, size, made, reach) {
   };
   blow.at = q => ({ x: blow.x + Math.sin(blow.angle) * q, y: blow.floor - Math.cos(blow.angle) * q });
   blow.point = () => blow.at(left());
-  blow.passed = () => blow.point().y >= blow.foe().y || blow.fall >= 1;
-  blow.misses = place => { blow.foe = lastSeen(place); blow.missed = true; reach = Math.min(reach, room() / u); };
+  blow.passed = () => blow.point().y >= foe.y || blow.fall >= 1;
+  blow.misses = place => { foe = place; blow.missed = true; reach = Math.min(reach, room() / u); };
   // The fire that bursts up as it lands: a pillar, and a crown thrown outward, that fall back again.
   const burst = now => {
     const t = age(now), up = Math.min(1, t / 90), falls = (from, ms) => up * rows * Math.min(1, Math.exp((from - t) / ms));
@@ -164,7 +164,7 @@ function greatBlow(me, target, fire, size, made, reach) {
   };
   // It has landed: the ground shakes and breaks, rocks and sparks fly.
   blow.land = () => {
-    const { x, floor } = blow, foe = blow.foe(), n = many || blow.missed ? 8 : 24, far = floor / s;
+    const { x, floor } = blow, n = many || blow.missed ? 8 : 24, far = floor / s;
     blow.landed = clockNow();
     slam(me, x, floor, blow.missed ? 0.5 : many ? 1.1 : 1.45, true);
     if (blow.struck && floor - foe.y > 3 * u) slam(me, foe.x, foe.y, blow.missed ? 0.5 : 1, true);    // (and what the foe stands on, further up)

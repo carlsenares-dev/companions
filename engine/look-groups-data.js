@@ -446,9 +446,9 @@ export const LOOK_GROUPS = {
 //   apollo 19e51446d596c04c
 //   aphrodite 377e3252fd1a7ea9
 //   cupid 28c4a09076ea4900
-//   persephone d081735096610e97
+//   persephone 1c91e644cd894b52
 //   bastet e36a530d61e6bc5f
-//   anubis 0994213ccfa6c30f
+//   anubis f64530f282f1f78f
 //   anansi 9a637a587d07bc64
 //   phoenix fa9ed2a4f457d1fc
 //   medusa 00e4967cac4b0f52

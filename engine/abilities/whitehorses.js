@@ -32,7 +32,7 @@ import { waterOf, ripple, drops, pool } from './water.js';
 import { letterColor } from './fire.js';
 import { BANDS } from './rainbowarch.js';
 import { slam } from './warleap.js';
-import { emptyPlace, lastSeen, room } from './miss.js';
+import { emptyPlace, room } from './miss.js';
 
 const RAISED = 2.4, DOWN = 0.75, POINT = 1.2;      // the arm raised high, with the trident on the ground, and pointing at the foe (radians out from hanging)
 const STANDS = 0.18;                               // where the wave stands before it breaks loose (of the screen's width)
@@ -401,7 +401,7 @@ async function whitehorses(g, targets, strike, slips = () => null) {
   const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon));
   const foes = targets.filter(Boolean), splashed = new Set();
   let foe = foes[0] ?? { x: env.W - me.x, y: me.y }, missed = false;
-  const way = Math.sign(foe.x - me.x) || me.face || 1, his = lastSeen(foe), holds = (out, angle) => holdAt(me, out, angle);
+  const way = Math.sign(foe.x - me.x) || me.face || 1, holds = (out, angle) => holdAt(me, out, angle);
   const sea = theSea(me, comesFrom(foe)), { cols, rows, water, along: far } = sea;   // (from the side further away from the foe)
   // It hits one: the sea goes up there, over the first of them as high as the screen.
   let leader = null;
@@ -420,7 +420,7 @@ async function whitehorses(g, targets, strike, slips = () => null) {
     ripple(me, o.x, o.y, water, first && !missed ? 44 : 18);
   };
   // Gold glinting in the water over him.
-  const gold = letterColor(me, 'G') || '#F4C02E', glint = () => { const { x, y } = his(); fx.star(x + rand(-40, 40) * sea.u, y - rand(0.1, 0.8) * env.H, 480, { color: gold, core: '#FFFFFF', unit: Math.max(1, Math.round(sea.u / 3)) }); };
+  const gold = letterColor(me, 'G') || '#F4C02E', glint = o => fx.star(o.x + rand(-40, 40) * sea.u, o.y - rand(0.1, 0.8) * env.H, 480, { color: gold, core: '#FFFFFF', unit: Math.max(1, Math.round(sea.u / 3)) });
   const passes = () => { for (const o of foes) if (o !== foe && far(o.x) < sea.front + 9) hit(o); };
   const place = h => { h.a = sea.front + (h.out < LOOM ? lerp(-INSIDE, h.looms, h.out / LOOM) : lerp(h.looms, h.ahead, (h.out - LOOM) / (1 - LOOM))); };
   setShape(me, 'side', 'side', way);
@@ -500,12 +500,12 @@ async function whitehorses(g, targets, strike, slips = () => null) {
       setShape(me, 'normal', 'front');
       return;
     }
-    await animate(190, g, () => { if (Math.random() < 0.6) glint(); });
+    await animate(190, g, () => { if (Math.random() < 0.6) glint(foe); });
     // On runs the wave over everything, to the other side and off the screen.
     const lands = { front: sea.front, ahead: leader.a - sea.front, z: leader.z, pitch: leader.pitch }, off = cols + LIP + 14;
     await animate((off - lands.front) / (cols * 0.62) * 1000, g, t => {
       const k = clamp(t * 3, 0, 1);
-      if (t < 0.4 && Math.random() < 0.4) glint();
+      if (t < 0.4 && Math.random() < 0.4) glint(foe);
       sea.front = lerp(lands.front, off, t); sea.high = lerp(1, 0.82, t); sea.film = 8 * k; sea.reach = sea.front;
       sea.horses.forEach(h => { if (h === leader) Object.assign(h, { rears: 0, lands: 1 - k, ahead: lerp(lands.ahead, 14, k), pitch: lerp(lands.pitch, 0, k) + 0.09 * Math.cos(h.phase) * k, z: lerp(lands.z, sea.ground() + STAND, easeOut(k)) + 1.6 * Math.sin(h.phase) * k }); else { h.pitch = 0.09 * Math.cos(h.phase); h.z = h.z0 + 1.6 * Math.sin(h.phase); } place(h); });
       p.tail = 1.1 + 0.2 * Math.sin(clockNow() / 90);
@@ -536,6 +536,6 @@ async function whitehorses(g, targets, strike, slips = () => null) {
 export default {
   label: 'White horses',
   ultra: whitehorses,
-  // Ahead of the wave, or over it and the horses in it, up there until most of it has fallen, and down where it was.
-  clear: (me, foe) => [{ side: comesFrom(foe) }, ...[-comesFrom(foe), 0].map(side => ({ side, over: 0.62 * env.H, after: MISSED.stands + 0.5 * MISSED.falls }))],
+  // Ahead of the wave, or over it and the horses in it, down where it was.
+  clear: (me, foe) => [{ side: comesFrom(foe) }, ...[-comesFrom(foe), 0].map(side => ({ side, over: 0.62 * env.H, after: MISSED.stands + MISSED.falls }))],
 };

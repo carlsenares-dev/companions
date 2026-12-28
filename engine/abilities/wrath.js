@@ -262,7 +262,7 @@ async function wrath(g, targets, strike, slips = () => null) {
     // Down they come, one right after the other, as he brings his arm down on them, and the giant its fist.
     const apart = Math.min(APART, 1100 / foes.length), all = FALL + apart * (foes.length - 1) + 20;
     if (foes.length) await animate(all, g, t => {
-      const ms = t * all, foe = blows[Math.min(foes.length - 1, Math.floor(ms / apart))].foe(), swing = Math.min(1, ms / FALL) ** 2, hand = fist(me);
+      const ms = t * all, foe = foes[Math.min(foes.length - 1, Math.floor(ms / apart))], swing = Math.min(1, ms / FALL) ** 2, hand = fist(me);
       hover();
       dir = dirTo(foe);
       if (dir !== me.face) setShape(me, 'side', 'side', dir);
