@@ -12,6 +12,7 @@ import { can } from './catalog.js';
 import { happyHop } from './acts.js';
 import { BANG } from './props.js';
 import { clearProps } from './stage.js';
+import godsFinish from './gods-finish.js';
 import * as fx from './particles.js';
 
 // Split each of 9999 equal intervals at the help threshold. Alternate winners between
@@ -83,9 +84,33 @@ function recoverSpectator(me, before, cut = false) {
 export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
-  plains, flick, kitOf, timesOf, settled, helping, perform, both, awe, dazed, unleash, drop,
-  reactToLoss, readyToFinish, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, counterFlick,
+  plains, flick, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
+  reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
 }) {
+  // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
+  async function awe(D, g) {
+    const me = g.me, gen = me.gen, U = D.ultra, away = Math.sign(me.x - U.by.x) || 1, x0 = me.x, t0 = clockNow();
+    const held = () => U.claimed.has(me);
+    if (!held()) {
+      resetPose(me);
+      setShape(me, 'normal', 'front');
+      me.rotAround = 'feet';
+      me.jump = 0;
+    }
+    try {
+      while (U.on && !U.struck.has(me)) {
+        await tick(g);
+        if (held()) continue;
+        if (U.friend && !U.on) break;
+        const t = clockNow() - t0, back = away * 9 * env.S * easeOut(Math.min(1, t / 2600));
+        Object.assign(me.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
+        step(D, me, x0 + back - me.x, me === D.help?.me ? D.help : fighterOf(D, me));
+        me.rot = away * 0.05 + (Math.floor(t / 45) % 2 ? 0.02 : -0.02);
+      }
+    } finally { if (!held() && (me.gen === gen || !U.friendRun)) me.rot = 0; }
+  }
+  const { triesFirst, lies } = godsFinish({ foeOf, fighterOf, span, crowded, face, drop, both, perform, awe, unleash, guard, mark, popBack, dazed });
+
   // The others a big attack is aimed at. Whoever watches ends its own move first, where it is (watch): they have a moment for that, all of them
   // together. With nobody in the middle of one the attack begins at once.
   async function takeAim(D, g, U, stopped) {
@@ -239,8 +264,15 @@ export default function helpers({
     return true;
   }
 
+  // Whether Ares will come between Aphrodite and the last blow (askForHelp).
+  const saves = (D, target) => target.design.id === 'aphrodite' && !!D.runHelper && cast.some(me => me.design.id === 'ares' && available(D, me) && wayIn(D, me, foeOf(D, target)));
+
+  // He does, right before it lands: it isn't over then, and she has one hit left. (Whether he can is settled as two gods begin to end it: exchange.)
   function savesAphrodite(D, target) {
-    return target.design.id === 'aphrodite' && (D.help?.rescue || askForHelp(D, target));
+    if (target.design.id !== 'aphrodite' || !(D.help?.rescue || (D.gods?.saved !== false && askForHelp(D, target)))) return false;
+    D.favor.lastHit = true;
+    fighterOf(D, target).hp = 1;
+    return true;
   }
 
   function book(D, h) {
@@ -373,7 +405,7 @@ export default function helpers({
       const plain = blows.find(m => m.id !== f.lastMove) ?? blows[0];
       if (plain && await counter(plain)) return;
     }
-    await counter(counterFlick);
+    await counter({ id: flick.id, blow: flick });
   }
 
   // Ares can come to Aphrodite's side in the middle of it: then it goes on, with him.
@@ -382,6 +414,12 @@ export default function helpers({
     return done || !D.live() || !D.help || D.help === help ? done : lastExchange(D);
   }
 
+  async function readyToFinish(D, me) {
+    await recoverForReply(D, me);
+    if (!D.live()) return;
+    await landForReply(D, fighterOf(D, me).g);
+    Object.assign(me, { rot: 0, bob: 0 });
+  }
   async function exchange(D) {
     const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
     await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
@@ -394,6 +432,9 @@ export default function helpers({
       if (await pair) return true;
       if (!D.live()) return false;
     }
+    const gods = !!D.gods;
+    if (gods) await triesFirst(D, D.gods.saved ??= saves(D, loser));
+    if (!D.live()) return false;
     const takeIt = async () => {
       try {
         if (winner === god) await awe(D, f.g);
@@ -423,6 +464,7 @@ export default function helpers({
       theirs(me => perform(D, me, winner === god ? 'last stand' : 'counter', reply, true))(winner).finally(() => { D.rest = true; }),
       theirs(takeIt)(loser),
     );
+    if (gods && !D.help) await lies(D, loser);
     return f.hp <= 0;
   }
 
@@ -472,22 +514,16 @@ export default function helpers({
       }
       await perform(D, other, 'counter', g => lastCounter(D, g), true);
       if (!D.live() || fighterOf(D, god).hp > 0) return false;
-      D.rest = true;
-      await both(knockout(D, fighterOf(D, god)),
-        cheer(small, helping(D) ? h.me : god), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
+      await knockout(D, fighterOf(D, god), cheer(small, helping(D) ? h.me : god), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
     }
     D.settled = { winner, loser, assisted: true, ...(loser.evil && { ko: true }) };
     return D.live() && fighterOf(D, loser).hp <= 0;
   }
 
-  async function knockout(D, f) {
-    await reactToLoss(D, f);
-    if (f.down) {
-      f.down = false;
-      resetPose(f.me);
-      standHere(f.me);
-      setShape(f.me, 'normal', 'front');
-    }
+  // Beaten by two: knocked out as in any other duel, while these two are glad; there it sits until the winner helps it up (ending).
+  async function knockout(D, f, ...glad) {
+    await both(reactToLoss(D, f), both(...glad).finally(() => { D.rest = true; }));
+    if (D.friendly || D.gods) await lies(D, f.me);
   }
 
   async function cheer(g, friend) {
@@ -598,8 +634,12 @@ export default function helpers({
         await animate(240, g, t => {
           const p = spotPoint(me, spot);
           if (!p) return;
-          if (t === 1) arrive(me, spot);
-          else Object.assign(me, { anchor: null, moving: true, x: lerp(x, p.x, easeOut(t)), y: lerp(y, p.y, easeOut(t)) });
+          if (t === 1) {
+            // (Knocked out, it goes on sitting there.)
+            const { target } = me, sits = D.f.get(me)?.down && { ...me.pose };
+            arrive(me, spot);
+            if (sits) Object.assign(Object.assign(me, { target }).pose, sits);
+          } else Object.assign(me, { anchor: null, moving: true, x: lerp(x, p.x, easeOut(t)), y: lerp(y, p.y, easeOut(t)) });
         });
         if (!me.anchor) await fallDown(g, { dropped: true });       // (its window has gone from under it)
       } catch (e) { if (!(e instanceof Cancelled)) throw e; }
@@ -667,8 +707,9 @@ export default function helpers({
     if (!D.live()) return false;
     const hit = D.ultra.struck.has(loser);
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
-    D.rest = true;
-    await both(hit && knockout(D, f), cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner)));
+    const glad = [cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner))];
+    f.thrown = h.move.thrown;                          // (the attack has thrown it down itself: it only sits)
+    await (hit ? knockout(D, f, ...glad) : both(...glad));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
     D.ultra.separating = true;
@@ -707,7 +748,10 @@ export default function helpers({
     if (!move || !D.live() || !isCurrent(gF)) return false;
     D.favor = { winner: g.me };
     D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity };
+    const tint = gFoe.me.tint;
     const ended = await finishTogether(D, g.me, gFoe.me, true);
+    // A strip ends before helpedUp would clear the knockout tint.
+    if (ended && isCurrent(gFoe)) gFoe.me.tint = tint;
     D.result = ended && D.settled;
     return ended;
   }
@@ -739,6 +783,6 @@ export default function helpers({
     me.pose.armL = me.pose.armR = 'side';
   }
 
-  return { askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
+  return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
     joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }

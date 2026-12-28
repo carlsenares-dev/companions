@@ -98,6 +98,8 @@ export const hang = t => { const v = 2 * t - 1; return 0.5 + 0.5 * Math.sign(v) 
 
 export default {
   label: 'Mighty jump',
+  // (It leaps out of the way of a big attack, or comes down: getaway.js.)
+  leaves(me, x, y, lands) { shockwave(me, x, y, lands ? 9 : 13, 0); fx.burst(x, y - me.s, me.s, fireOf(me).slice(0, 3), lands ? 6 : 14, 16, 40, 380); },
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

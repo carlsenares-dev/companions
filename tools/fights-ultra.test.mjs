@@ -64,12 +64,13 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
 });
 
-test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async () => {
+test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async t => {
   for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]]) {
     const saw = await resort(id, foe, { where }), said = `${id} on ${foe}`;
     assert.deepEqual(saw.answer, { played: true, reason: null }, said);
     assert.deepEqual([saw.D.ultra.by.design.id, saw.D.ultra.struck.size, saw.D.result.winner.design.id, saw.down, saw.gone], [id, 1, id, true, false], said);
-    assert.ok(saw.ms > 6000 && saw.ms < 20000, `${said}: ${saw.ms} ms`);
+    t.diagnostic(`${said}: ${Math.round(saw.ms)} ms`);
+    assert.ok(saw.ms > 6000 && saw.ms < 21000, `${said}: ${saw.ms} ms`);
     assert.deepEqual(saw.after, [id, foe].map(FINE), said);
   }
 });
