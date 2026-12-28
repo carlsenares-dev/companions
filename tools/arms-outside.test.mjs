@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { env, makeStage } from './lib/pretend-stage.mjs';
 import { attackWith } from '../engine/acts.js';
 import { drawCompanion } from '../engine/companion.js';
-import { makePest } from '../engine/pests.js';
+import { makePest } from '../engine/pestkinds.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 

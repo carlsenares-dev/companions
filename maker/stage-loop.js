@@ -35,7 +35,7 @@ import { clockNow, frame } from '../engine/clock.js';
 import { arrive, marginOn, setShape, snapShape } from '../engine/companion.js';
 import { Cancelled, clamp, isCurrent, tick, wait } from '../engine/core.js';
 import { clear, star } from '../engine/particles.js';
-import { pestAppears, spawnPest } from '../engine/pests.js';
+import { pestAppears, spawnPest } from '../engine/pestkinds.js';
 import { edgesOf, mirrors, playName, plays, roundMs, startOf } from '../engine/play-pictures.js';
 import { danceIn } from '../engine/plays.js';
 import { playsFor } from '../engine/plays-here.js';

@@ -13,8 +13,8 @@ brings every design for the pictures and descriptions (234.2 kB gzip). The Moves
 pictures for that companion (16 kB on average). Fights load when a duel is due, after an hour or
 two (40.3 kB gzip including shared parts). Parties and file basketball load when one is due,
 after some ten minutes (11.7 kB gzip). The sky windows come when somebody would go by them
-(7.9 kB gzip), and the code for colors a visitor chose comes with a companion that has some
-(3.9 kB gzip). These example sizes come from a build with 152 companions.
+(7.9 kB gzip), the bugs and glitches with the first one (3.2 kB gzip), and the code for colors a
+visitor chose with a companion that has some (3.9 kB gzip). These example sizes come from a build with 152 companions.
 Only a page that calls [`snow`](#snow) loads the full weather code.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -820,6 +820,13 @@ The other four, the jetpack, the parachute, the grappling hook and the wormhole 
 either, which has `ways-later.js` in their place. All of ours have ways of their own, so only those a page brings itself go by
 these, and `made-<hash>.js` (below) brings them: they are here before the first such companion is, and nobody waits for them. One
 of ours without a way of its own would have them in its own file.
+
+The bugs and glitches (`engine/pestkinds.js`: how they look, turn up, walk and go) are a file of their own in the same way,
+`pests-<hash>.js`, and the script has `pests-later.js` in their place. The first one that is due sends for the file and comes once
+it is here and its companion has taken another rest; for a companion that was picked up or sent off meanwhile, or had something
+else to do, it doesn't come at all. A Show me of one, or of an attack on one, waits for the file. Where it can't be had no bug
+comes, the console says so once, and the one that is due asks again ten minutes later at the earliest. What an attack does with a
+bug (`engine/pests.js`) stays in the script: a duel needs it, too, and nothing of this file.
 
 The colors a person chose (`engine/paint.js`) are a file of their own as well, `colors-<hash>.js`, and come along with the menu,
 where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for

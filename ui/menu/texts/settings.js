@@ -23,7 +23,7 @@ export const settings = {
   'settings.looking': 'Checking…',
   'settings.newest': 'Up to date',
   'settings.newer': 'There is a newer version',             // (whether it installs by itself depends on who put the app there)
-  'settings.newerSystem': 'There is a newer version, but it needs a newer system', // the update requires a newer operating system
-  'settings.newerComputer': 'There is a newer version, but not for this computer', // the release has no update file for this kind of computer
+  'settings.newerSystem': 'The update needs a newer system', // the update requires a newer operating system
+  'settings.newerComputer': 'The update isn’t for this computer', // the release has no update file for this kind of computer
   'settings.unknown': 'Couldn’t check right now',
 };

@@ -72,8 +72,9 @@ const ownSwitch = (design, id) => id.startsWith(design.id + '.') && isOwnSkin(id
 const waiting = (design, id) => id.startsWith('attack.') && !ability(attackStyle(design));
 const knownSwitch = (design, id, on) => typeof on === 'boolean' && (!hasSwitch(id) || ownSwitch(design, id) || (!waiting(design, id) && possible(design, id)));
 // Of its actions and single attacks: only what differs from the defaults, so a later change of a default still reaches it. (Off is
-// kept anyway for what can be switched for everyone.)
-const keptSwitch = (design, id, on) => knownSwitch(design, id, on) && (on !== canByDefault(design, id) || (!on && !!eventOf(id)));
+// kept anyway for what can be switched for everyone, and on for an attack that came later: catalog.js.)
+const cameLater = (design, id) => attackMoves(design).some(one => one.id === id && one.move.later);
+const keptSwitch = (design, id, on) => knownSwitch(design, id, on) && (on !== canByDefault(design, id) || (on ? cameLater(design, id) : !!eventOf(id)));
 const knownPlay = (moment, id) => MOMENTS.includes(moment) && isOwnSkin(id);
 
 // What there is of what was chosen: { skin, chute, outfit, pattern }.
@@ -153,7 +154,8 @@ export function wear(me, look) {
 // Its hat, its clothes and its parachute from now on: what was chosen, and over it what it has on for a while.
 export function dress(me) {
   const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow };
-  if (body !== me.outfit.body) me.over = null;                       // other clothes: what it had put on itself comes off
+  // (Other clothes: what it had put on itself comes off, and they are new, also if it has had the same before: dressed counts that.)
+  if (body !== me.outfit.body) Object.assign(me, { over: null, dressed: (me.dressed ?? 0) + 1 });
   if (body !== me.outfit.body || head !== me.outfit.head) me.outfit = { body, head };
   me.parachute = { color, pattern };
 }

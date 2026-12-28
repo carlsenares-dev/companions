@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
 import { airborne, ownTravel } from '../engine/catalog.js';
+import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
@@ -88,7 +89,7 @@ const LEFT_OUT = {
   'engine/hint': 'export const hintAt = () => ({ way: null });',
   // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
-  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box];`,
+  drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
@@ -142,6 +143,9 @@ const notYours = ({ importer, resolveDir, path: file }) => {
 // The sky windows (engine/skywindows.js), for whoever goes that way: the script has SKY_LATER in their place.
 const SKY = 'engine/skywindows.js', SKY_LATER = path.join(WEB, 'sky-later.js');
 addPart('sky', `export * from './${SKY}';`);
+// The bugs and glitches (engine/pestkinds.js), for whoever meets one: the script has PESTS_LATER in their place.
+const PESTS = 'engine/pestkinds.js', PESTS_LATER = path.join(WEB, 'pests-later.js');
+addPart('pests', `export * from './${PESTS}';`);
 // What only a page's own script asks for (web/on-demand.js). The companions it brings itself are built apart from all the
 // others: their moves are files of their own, and built together with the companions' files they would split those into
 // more and smaller ones, which every page would pay for. So a move can be there twice, on a page that has both.
@@ -162,7 +166,7 @@ addPart('snow', "export * from './web/snow.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, skywindows.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
+// engine/paint.js, skywindows.js, pestkinds.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
 // Both passes see the same runtime. The website has no editor or monitor
 // transfers, and only needs the jetpack the companions actually use.
 const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
@@ -172,6 +176,7 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
+    b.onResolve({ filter: /[\\/]pestkinds\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PESTS) ? { path: PESTS_LATER } : null));
     b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
@@ -223,11 +228,11 @@ const ASKS = 'companionsTakes', PURE = '/* @__PURE__ */';
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
   'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
-  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
-  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
+  'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor middleRow putAt seatX sunkBy',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove seatX',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',
@@ -261,6 +266,17 @@ const partsPlugin = {
   setup(build) {
     build.onResolve({ filter: /^entry:/ }, a => ({ path: a.path.slice(6), namespace: 'entry' }));
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
+    // Load recovery and third-companion moves only for duels that can use them.
+    // If it cannot be loaded the ordinary duel can still go ahead.
+    build.onLoad({ filter: /[\\/]engine[\\/]fight-help-source\.js$/ }, a => ({
+      contents: "export default moves => import('./fight-help.js').then(m => m.default(moves), () => null);",
+      loader: 'js', resolveDir: path.dirname(a.path),
+    }));
+    // What the player skins fight with, loaded with the first duel one of them is in.
+    build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
+      contents: "export const bringWeapons = () => import('./playerweapons.js').then(m => m.weapons);", loader: 'js', resolveDir: path.dirname(a.path),
+    }));
+    build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
@@ -505,6 +521,7 @@ console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they sha
 console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);
 console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with what it shares, loaded with the first one or the menu`);
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
+console.log(`the bugs and glitches ${kB(partSize('pests')).trim()} gzip, loaded when the first one is due`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
 console.log(`the snow ${kB(partSize('snow')).trim()} gzip, loaded when a page wants it`);

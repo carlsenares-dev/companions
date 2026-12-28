@@ -16,7 +16,7 @@ const { arrive, baseOf } = await import('../engine/travel.js');
 const { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const { toLab } = await import('../engine/color.js');
 const { ability } = await import('../engine/abilities.js');
-const { makePest, BUG_LOOKS, GLITCH_SCHEMES } = await import('../engine/pests.js');
+const { makePest, BUG_LOOKS, GLITCH_SCHEMES } = await import('../engine/pestkinds.js');
 const fights = await import('../engine/fights.js');
 const { duelOn } = await import('../engine/duel.js');
 const fx = await import('../engine/particles.js');
@@ -101,6 +101,19 @@ test('a hit shows on everyone at once, and never as a red body', async () => {
       assert.ok(q[1] < Math.max(p[1] + 0.03, 0.06), `${id}: ${own} turns red (${lit})`);   // (OKLab's a: how red)
     });
     assert.ok(shown > 0.08, `${id}: the hit hardly shows (${shown.toFixed(3)})`);
+  }
+});
+
+test('a host that stages a fight of its own has somebody beaten with nothing but who did it', async () => {
+  for (const [id, up] of [['clawd', 0], ['ares', 0], ['ares', 40]]) {
+    let end = null;
+    await play([id, 'zeus'], [60, 90], async ([g, by]) => {
+      const me = g.me;
+      if (up) Object.assign(me, { anchor: null, moving: true, y: me.y - up * me.s });
+      await fights.defeat(g, {}, by.me);
+      end = [me.alpha, me.rot, me.jump, me.tint ?? null, me.y];
+    });
+    assert.deepEqual(end, [0, 0, 0, null, FLOOR.geom().y], `${id}, ${up} pixels up`);
   }
 });
 

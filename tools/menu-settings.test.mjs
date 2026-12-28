@@ -275,8 +275,8 @@ test('Check for updates: that it is looking, then what the host found', async t 
   const answers = [
     ['newest', STRINGS['settings.newest']],
     ['newer', STRINGS['settings.newer']],
-    ['system', 'There is a newer version, but it needs a newer system'],
-    ['computer', 'There is a newer version, but not for this computer'],
+    ['system', 'The update needs a newer system'],
+    ['computer', 'The update isn’t for this computer'],
     ['unknown', STRINGS['settings.unknown']],
     [undefined, STRINGS['settings.unknown']],
     ['fails', STRINGS['settings.unknown']],

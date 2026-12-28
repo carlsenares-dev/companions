@@ -15,7 +15,7 @@ import { ability } from '../engine/abilities.js';
 import * as acts from '../engine/acts.js';
 import { ownTravel, sleepStyle } from '../engine/catalog.js';
 import { animate, wait } from '../engine/core.js';
-import { spawnPest } from '../engine/pests.js';
+import { spawnPest } from '../engine/pestkinds.js';
 import { travelTo, wormholeEnds } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
 

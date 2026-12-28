@@ -367,8 +367,8 @@ test('the answers about a newer version come through, and nothing but the questi
   const answers = [
     ['newest', TEXTS['settings.newest']],
     ['newer', TEXTS['settings.newer']],
-    ['system', 'There is a newer version, but it needs a newer system'],
-    ['computer', 'There is a newer version, but not for this computer'],
+    ['system', 'The update needs a newer system'],
+    ['computer', 'The update isn’t for this computer'],
     ['unknown', TEXTS['settings.unknown']],
     ['newest', TEXTS['settings.newest']],
   ];
