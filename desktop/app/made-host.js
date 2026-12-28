@@ -1,4 +1,4 @@
-// The app's side of a person's own companions. For the settings window: what runtime/made.js calls the host.
+// The app's side of a person's own companions, for the settings window: what runtime/made.js calls the host.
 // The app keeps the files (src-tauri/src/made.rs) and says who is on screen; this asks it, and passes on what
 // it says. No page in here.
 //
@@ -107,24 +107,4 @@ export function followScreen(runtime, companions) {
     if (change.type === 'designs' && change.how === 'added' && companions.includes(change.id)) follow();
   });
   return follow;
-}
-
-// An overlay starts with whoever is here. As their files come, add only those still wanted.
-export function startCast(runtime, companions, made, update) {
-  const known = new Set(runtime.getCompanions()), awaited = new Set();
-  function join(id) {
-    if (!awaited.delete(id)) return;
-    const loading = runtime.setOnScreen(id, true);
-    if (loading) loading.then(update, console.error); else update();
-  }
-  for (const id of companions) {
-    const ready = made.first(id);
-    if (!known.has(id)) awaited.add(id);
-    else if (ready) { awaited.add(id); ready.then(() => join(id)); }
-  }
-  runtime.setOptions({ companions: companions.filter(id => !awaited.has(id)) });
-  runtime.on('change', change => {
-    if (change.type === 'designs' && change.how === 'added') join(change.id);
-  });
-  return awaited;
 }
