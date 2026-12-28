@@ -17,7 +17,7 @@
 // pixels. What a giant does is a list of marks for each of its parts: [ms, how far, (how it goes there)].
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, clamp, lerp, rand, hash, easeOut, easeInOut, Cancelled } from '../core.js';
+import { env, tick, wait, animate, clamp, lerp, rand, hash, easeOut, easeInOut, isCurrent, Cancelled } from '../core.js';
 import { cast, setShape, pulse, arrive, baseOf, landsOn } from '../companion.js';
 import { fallDown } from '../travel.js';
 import { FLOOR, attacksInFront, castleLeft, ceiling, restsOnFloor, surfaceBelow, visibleOn } from '../world.js';
@@ -33,11 +33,14 @@ const STEP = 24, LEAST_STEP = 7;       // how far it goes with each of its two s
 const GRAB = 0.72, LUNGE = 10;         // its arm as it takes hold (radians), and how much further it goes with the blow
 const APART = 21, BEHIND = 10;         // the air between two giants, from arm to arm, and behind one that leans back a little
 const ROOMY = [92, 80];                // so much from its middle to the screen's side, where there is as much: one leans far back, one is knocked back
-const WEIGHT = 2.2;                    // what comes off it falls so many times as hard as off the one that is for fun (playergiant.js)
+// What it's like in a fight (giantOf): what comes off it falls so many times as hard as off the one that is for fun (playergiant.js), its fluff is
+// gone sooner, and nothing of it is seen below the floor's line.
+const FIGHTS = { weight: 2.2, lives: [360, 680], aboveFloor: true };
 const FALL_IN = 0.5;                   // a giant is at least so many times as big a pixel as its builder: else it isn't one
 const SOFT = ['#FFFFFF', '#F4EEE2', '#E6DDCD'], DUST = ['#E9E2D8', '#CDBFAD', '#F7F2EA'];
 const FEATHER = [[0, 1, SOFT[2]], [1, 1, SOFT[1]], [1, 0, SOFT[0]], [2, 0, SOFT[0]], [3, 0, SOFT[1]], [3, -1, SOFT[0]], [4, -1, SOFT[2]]];
-const GONE = new Error('it can not go on');   // (nothing to stand on any more, or a giant without its builder)
+const GONE = new Error('it can not go on');   // (no room any more, or a giant without its builder)
+const SAVED = new Error('it was not struck');
 
 const heightOf = o => (o.shapes.normal.bh + o.shapes.normal.leg) * o.s, halfOf = o => o.shapes.normal.bw / 2 * o.s;
 const part = (t, from, to) => clamp((t - from) / (to - from), 0, 1), late = k => k * k, early = easeOut;
@@ -75,66 +78,82 @@ function largest(me, made, ledge) {
   const { y, room = Infinity } = ledge.geom(), high = Math.min(y - (ceiling() ?? 0), room);
   return Math.min(me.s, Math.floor((high - (made.tall / 7 + 4) * me.s) / made.tall));
 }
-// Nothing it would be behind, and nowhere it may not stay (a page).
-function shows(ledge, me, xs) {
-  const { y } = ledge.geom(), [l, r] = [Math.min(...xs), Math.max(...xs)], all = attacksInFront() ? xs : Array.from({ length: 7 }, (_, k) => lerp(l, r, k / 6));
-  return all.every(x => visibleOn(ledge, clamp(x, 1, env.W - 1), y, me.s)) && (ledge !== FLOOR || restsOnFloor(l, r));
+// Nothing it would be behind, and all of the floor it takes, from l to r, free to stay on (a page's content passes under the rest). xs:
+// where the two of them stand. (A big attack is in front of a desktop's windows, unless the person wants it behind them.)
+function shows(ledge, me, xs, l, r) {
+  const { y } = ledge.geom(), all = attacksInFront() ? xs : [...xs, ...Array.from({ length: 9 }, (_, k) => lerp(l, r, k / 8))];
+  return (ledge !== FLOOR || restsOnFloor(l, r)) && all.every(x => visibleOn(ledge, clamp(x, 1, env.W - 1), y, me.s));
 }
-// Who else stands on `ledge`, each as [from, to] on screen with a little air around it: neither of the two is put over somebody.
+// Who else stands on `ledge`, each as [from, to] on screen with a little air around it.
 const othersOn = (ledge, ...two) => cast.filter(o => !two.includes(o) && o.alpha >= 0.5 && !o.held && o.anchor && baseOf(o.anchor) === ledge).map(o => { const w = halfOf(o) + 2 * o.s; return [o.x - w, o.x + w]; });
-const freeOf = (others, a, b) => others.every(([l, r]) => Math.max(a, b) < l || Math.min(a, b) > r);
-// The place nearest to `wish` between lo and hi (screen pixels) that good(x) likes; null: none.
-function nearest(wish, lo, hi, good) {
-  for (let d = 0; d <= hi - lo; d += 6) for (const x of [wish + d, wish - d]) if (x >= lo && x <= hi && good(x)) return x;
-  return null;
+// The best place for the two of them on `ledge`, as near to `wish` as can be, between lo and hi: at(x) gives { xs, l, r, out }, where they
+// stand, what all of it takes on screen, and how much further it leans out to the left and right. Nobody else stands in there; one shown by
+// itself goes where it covers the fewest.
+function place(ledge, me, foe, wish, lo, hi, at, shown) {
+  const others = othersOn(ledge, me, foe), [first, last] = endsOf(ledge), { x1 } = ledge.geom();
+  let best = null;
+  for (let d = 0; d <= hi - lo; d += 4 * me.s) for (const x of [wish + d, wish - d]) {
+    if (x < lo || x > hi) continue;
+    const { xs, l, r, out } = at(x), from = Math.max(l, first), to = Math.min(r, last), covers = others.filter(o => o[1] > from && o[0] < to).length;
+    if (covers >= (best?.covers ?? (shown ? Infinity : 1)) || !shows(ledge, me, xs, Math.max(first, l - out[0]), Math.min(last, r + out[1]))) continue;
+    best = { covers, xs: xs.map(v => v - x1), zone: [from - x1, to - x1] };
+    if (!covers) return best;
+  }
+  return best;
 }
+// The better one of two, the first if they are as good.
+const better = (a, b) => (b && (!a || b.covers < a.covers) ? b : a);
 // Where a giant of its own can go against foe: { ledge, u (the size of its pixels on screen), dir (the way it goes), step (how far
-// with each), dx (where it is built), mark (where it takes hold), both from the surface's left end }, or null: no room for it.
-export function roomFor(me, foe, made = madeOf(me), least = Math.ceil(me.s * FALL_IN)) {
+// with each), dx (where it is built), mark (where it takes hold), zone (from where to where it takes the room), all three from the
+// surface's left end }, or null: no room for it. Free from behind it to where the other one runs. shown: by itself, not in a duel.
+export function roomFor(me, foe, made = madeOf(me), least = Math.ceil(me.s * FALL_IN), shown = false) {
   const dir = Math.sign(foe.x - me.x) || 1;
+  let best = null;
   for (const ledge of surfacesFor(me, foe)) {
-    const [lo, hi] = endsOf(ledge), wide = hi - lo, from = x => (dir > 0 ? x - lo : hi - x), at = d => (dir > 0 ? lo + d : hi - d), { x1 } = ledge.geom(), others = othersOn(ledge, me, foe);
+    const [lo, hi] = endsOf(ledge), wide = hi - lo, from = x => (dir > 0 ? x - lo : hi - x), at = d => (dir > 0 ? lo + d : hi - d);
     for (let u = largest(me, made, ledge); u >= Math.max(1, least); u--) {
-      const back = (made.half + BEHIND) * u, reach = reachOf(made) * u, beyond = LUNGE * u + halfOf(foe) + 3 * me.s, most = Math.min(STEP, (wide - back - reach - beyond) / (2 * u));
-      if (most < LEAST_STEP) continue;
-      // Caught where it has fled to: at least so far from where it is now, and so far that its builder has to leap back a good way.
-      const first = step => back + 2 * step * u + reach, last = wide - beyond, startOf = (mark, step) => mark - reach - 2 * step * u;
-      const wish = step => clamp(Math.max(from(foe.x) + 14 * env.S, from(me.x) + (2 * step - 42) * u + reach), first(step), last);
-      // Somebody else there: nearer, or after shorter steps, so that nobody is where the giant is built, nor on the other one's way.
-      const builds = (mark, step) => freeOf(others, at(startOf(mark, step) - halfOf(me)), at(startOf(mark, step) + halfOf(me)));
-      const flees = mark => mark >= from(foe.x) && freeOf(others, at(from(foe.x) - halfOf(foe)), at(mark + beyond));
-      const places = [];
-      for (const good of [(mark, step) => builds(mark, step) && flees(mark), builds]) for (let step = most; !places.length && step >= LEAST_STEP; step -= 4) {
-        const mark = nearest(wish(step), first(step), last, d => good(d, step));
-        if (mark !== null) places.push([mark, step]);
-      }
-      for (const [mark, step] of [...places, [wish(most), most]]) {
-        const [start, end] = [at(startOf(mark, step)), at(mark)];
-        if (shows(ledge, me, [start, end])) return { ledge, u, dir, step, dx: start - x1, mark: end - x1 };
+      const back = (made.half + BEHIND) * u, reach = reachOf(made) * u, beyond = LUNGE * u + halfOf(foe) + 3 * me.s, most = Math.min(STEP, (wide - back - reach - beyond) / (2 * u)), its = clamp(from(foe.x), 0, wide);
+      for (let step = most; step >= LEAST_STEP; step -= 6) {
+        // Caught where it has fled to: at least so far from where it is now, and so far that its builder has to leap back a good way.
+        const way = 2 * step * u + reach, first = back + way, last = wide - beyond, wish = clamp(Math.max(from(foe.x) + 14 * env.S, from(me.x) + (2 * step - 42) * u + reach), first, last);
+        const q = place(ledge, me, foe, wish, first, last, mark => {
+          const [a, b] = [at(Math.min(mark - way - back, its - halfOf(foe))), at(Math.max(mark + beyond, its + halfOf(foe)))];
+          return { xs: [at(mark - way), at(mark)], l: Math.min(a, b), r: Math.max(a, b), out: dir > 0 ? [0, 8 * u] : [8 * u, 0] };
+        }, shown);
+        if (q) best = better(best, { ...q, ledge, u, dir, step, dx: q.xs[0], mark: q.xs[1] });
+        if (best?.covers === 0) return best;
       }
     }
   }
-  return null;
+  return best;
 }
 const reachOf = ({ arm }) => arm.x + arm.long * Math.sin(GRAB);
 // The same for its giant and that of another skin, face to face: { ledge, u, dir (from it to the other one), dx: [its place, the other one's] }.
-export function roomForTwo(me, foe, made = madeOf(me), its = madeOf(foe)) {
+export function roomForTwo(me, foe, made = madeOf(me), its = madeOf(foe), shown = false) {
   const dir = Math.sign(foe.x - me.x) || 1;
+  let best = null;
   for (const ledge of surfacesFor(me, foe)) {
     if (!surfacesFor(foe, me).includes(ledge)) continue;
-    const [lo, hi] = endsOf(ledge), { x1 } = ledge.geom(), least = Math.ceil(Math.max(me.s, foe.s) * FALL_IN), others = othersOn(ledge, me, foe);
+    const [lo, hi] = endsOf(ledge), least = Math.ceil(Math.max(me.s, foe.s) * FALL_IN);
     for (let u = Math.min(largest(me, made, ledge), largest(foe, its, ledge)); u >= least; u--) {
       const between = (made.half + APART + its.half) * u, [l, r] = dir > 0 ? [made.half, its.half] : [its.half, made.half];
-      const first = lo + (l + 3) * u, last = hi - (r + 3) * u - between, [wideL, wideR] = dir > 0 ? ROOMY : [...ROOMY].reverse();
+      const first = lo + (l + 3) * u, last = hi - (r + 3) * u - between, [wideL, wideR] = (dir > 0 ? ROOMY : [...ROOMY].reverse()).map(w => w * u);
       if (first > last) continue;
       // Half way between them, but not so near the side that one of them leans out of the screen, if that can be.
-      const mid = (me.x + foe.x - between) / 2, inL = lo + wideL * u, inR = hi - wideR * u - between, wish = clamp(inL <= inR ? clamp(mid, inL, inR) : (inL + inR) / 2, first, last);
+      const mid = (me.x + foe.x - between) / 2, inL = lo + wideL, inR = hi - wideR - between, wish = clamp(inL <= inR ? clamp(mid, inL, inR) : (inL + inR) / 2, first, last);
       // (Behind the other one's place there is the heap it comes down in.)
-      const placed = x => (dir > 0 ? [x, x + between] : [x + between, x]), left = nearest(wish, first, last, x => { const [a, b] = placed(x); return freeOf(others, a - halfOf(me), a + halfOf(me)) && freeOf(others, b - dir * halfOf(foe), b + dir * (HEAP.x * u + halfOf(foe))); }) ?? wish, xs = placed(left);
-      if (shows(ledge, me, xs)) return { ledge, u, dir, dx: xs.map(x => x - x1) };
+      const heap = Math.max(its.half + 3, HEAP.x + HEAP.wide) * u, [outL, outR] = dir > 0 ? [(made.half + 3) * u, heap] : [heap, (made.half + 3) * u];
+      const q = place(ledge, me, foe, wish, first, last, x => ({ xs: dir > 0 ? [x, x + between] : [x + between, x], l: x - outL, r: x + between + outR, out: [Math.max(0, wideL - outL), Math.max(0, wideR - outR)] }), shown);
+      if (q) best = better(best, { ...q, ledge, u, dir, dx: q.xs });
+      if (best?.covers === 0) return best;
     }
   }
-  return null;
+  return best;
+}
+// Whether the surface still has all the room it takes (S: one of these).
+function fits({ ledge, zone: [l, r] }) {
+  const q = ledge.geom(), ends = q && endsOf(ledge);
+  return !!q && q.x1 + l >= ends[0] - 2 && q.x1 + r <= ends[1] + 2;
 }
 // Whether both of them would let a giant like this loose on each other.
 const alike = (me, foe) => !!foe.design.plan && foe.design.plan === me.design.plan && foe.design.fight?.ultra === me.design.fight?.ultra;
@@ -158,7 +177,7 @@ export function barred(D, { me, stands }) {
 function crash(me, x, y, far, ground) {
   const t0 = clockNow(), q = Math.max(2, Math.round(far / 34)), colors = [SOFT[0], ownColor(me, 'main'), '#FFD15C'], n = ground ? 13 : 16;
   const cracks = ground ? [-1, 1].flatMap(side => { let r = 0; return Array.from({ length: 17 }, (_, c) => { if (Math.random() < 0.4 && r < 4) r++; return [side * (c + 1), r]; }); }) : [];
-  const prop = { kind: 'crash', owner: me, draw(now) {
+  const prop = { kind: 'crash', owner: me, aboveFloor: true, draw(now) {
     const ms = now - t0, { ctx } = env, a = ctx.globalAlpha, box = (color, bx, by, w, h) => { ctx.fillStyle = color; ctx.fillRect(Math.round(bx), Math.round(by), Math.round(w), Math.round(h)); };
     if (ms > 1500) { props.delete(prop); return; }
     ctx.globalAlpha = a * 0.75 * (1 - late(ms / 1500));
@@ -183,22 +202,34 @@ function crash(me, x, y, far, ground) {
   } };
   props.add(prop);
 }
-// Feathers out of (x, y), that take their time to come down.
+// Feathers out of (x, y), that take their time to come down. (With nobody left on the screen that ends sooner: playergiantbody.js.)
 function feathers(x, y, u, n, way = 0) {
+  const t0 = clockNow(), list = [], prop = { kind: 'feathers', owner: null, aboveFloor: true, drawFront(now) {
+    const { ctx } = env, a = ctx.globalAlpha, ends = cast.length ? Infinity : prop.ends ??= now + 400;
+    for (const f of list) {
+      const t = (now - t0) / 1000, age = Math.max((now - t0) / f.life, 1 - (ends - now) / 400), X = f.x + f.vx * t + Math.sin(t * 5) * 4, Y = f.y + f.vy * t + 0.5 * f.g * t * t;
+      if (age >= 1) continue;
+      ctx.globalAlpha = a * (age > 0.6 ? (1 - age) / 0.4 : 1);
+      for (const [c, r, color] of FEATHER) { ctx.fillStyle = color; ctx.fillRect(Math.round(X + c * f.scale), Math.round(Y + r * f.scale), f.scale, f.scale); }
+    }
+    ctx.globalAlpha = a;
+    if (now >= ends || now - t0 > 1900) props.delete(prop);
+  } };
   for (let i = 0; i < n; i++) {
     const a = rand(-1.5, 1.5) + 0.7 * way, v = rand(12, 74) * u;
-    fx.emit({ kind: 'sprite', art: FEATHER, x: x + Math.sin(a) * v * 0.4, y: y - Math.cos(a) * v * 0.55, vx: Math.sin(a) * v * 0.45, vy: rand(-6, 9) * u, g: rand(4, 12) * u, life: rand(900, 1900), scale: Math.max(1, Math.round(u * rand(0.4, 0.8))), wobble: true, fade: 1 });
+    list.push({ x: x + Math.sin(a) * v * 0.4, y: y - Math.cos(a) * v * 0.55, vx: Math.sin(a) * v * 0.45, vy: rand(-6, 9) * u, g: rand(4, 12) * u, life: rand(900, 1900), scale: Math.max(1, Math.round(u * rand(0.4, 0.8))) });
   }
+  props.add(prop);
 }
 // Something heavy came down there: dust to both sides.
 function dusty(x, y, u, wide, n) {
-  for (const d of [-1, 1]) for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + d * rand(0.7, 1) * wide * u, y: y - rand(0, 2) * u, vx: d * rand(12, 52) * u, vy: -rand(3, 21) * u, g: 34 * u, life: rand(380, 800), size: rand(1.4, 4) * u / env.S, color: DUST[k % 3], shrink: true, fade: 0.9 });
+  for (const d of [-1, 1]) for (let k = 0; k < n; k++) fx.emit({ kind: 'square', x: x + d * rand(0.7, 1) * wide * u, y: y - rand(0, 2) * u, vx: d * rand(12, 52) * u, vy: -rand(3, 21) * u, g: 34 * u, life: rand(360, 680), size: rand(1.4, 4) * u / env.S, color: DUST[k % 3], shrink: true, fade: 0.9, aboveFloor: true });
 }
 
 // The way a fist took, behind it: add(x, y) every frame of a swing. (Its own color, also if it is somebody else's thing.)
 function trailOf(me, u, owner) {
   const points = [], colors = [SOFT[0], ownColor(me, 'main')], LASTS = 230;
-  const prop = { kind: 'trail', owner, layer: -1, draw(now) {
+  const prop = { kind: 'trail', owner, layer: -1, aboveFloor: true, draw(now) {
     const { ctx } = env, a = ctx.globalAlpha;
     while (points.length && now - points[0].t > LASTS) points.shift();
     if (!points.length) props.delete(prop);
@@ -225,7 +256,7 @@ function trailOf(me, u, owner) {
 // to: the way it looks (1 right, -1 left). marks: what it does (`near`, `far`: its arms, the near one is the one on the other one's side; legN,
 // legF, stepN, stepF the same for its legs; x: how far it has gone that way; lean: over that way, below 0 the other way). swings: from when to
 // when its near arm leaves a trail.
-function steered(me, made, { ledge, u, to, dx, owner = me }) {
+function steered(me, made, { ledge, u, to, dx, owner = me, duel }) {
   const { gen } = me, p = me.pose, s = me.s, [N, F] = to > 0 ? ['R', 'L'] : ['L', 'R'], q0 = ledge.geom();
   let here = { x: q0.x1 + dx, y: q0.y }, last = clockNow(), has = null, trail = null;
   const M = { me, u, to, N, F, giant: null, marks: {}, swings: [], x: 0, thumps: [], rides: false, lame: false, eyes: 'center',
@@ -234,7 +265,7 @@ function steered(me, made, { ledge, u, to, dx, owner = me }) {
     ground() { const q = ledge.geom(); if (q) here = { x: q.x1 + dx + to * M.x * u, y: q.y }; return here; } };
   // Off the ground: from now on it's moved by hand.
   M.takesOff = () => { Object.assign(me, { anchor: null, dest: null, moving: true }); if (me !== owner) has = holding(me, owner); };
-  M.builds = () => { trail = trailOf(me, u, owner); M.giant = giantOf(me, M.ground, u, to, made, { owner, fly: FLY, takes: TAKES, weight: WEIGHT }); M.rides = true; last = clockNow(); };
+  M.builds = () => { trail = trailOf(me, u, owner); M.giant = giantOf(me, M.ground, u, to, made, { ...FIGHTS, owner, fly: FLY, takes: TAKES }); M.rides = true; last = clockNow(); };
   // The time t of the scene, for the giant and for the small one on its head.
   M.pose = t => {
     const at = k => (M.marks[k] ? along(t, M.marks[k]) : 0), P = M.giant.pose, lean = at('lean');
@@ -270,8 +301,8 @@ function steered(me, made, { ledge, u, to, dx, owner = me }) {
     arrive(me, { ledge, dx: clamp(x, Math.min(lo + halfOf(me), hi), Math.max(hi - halfOf(me), lo)) - q.x1, rest: 'stand' });
     settled(me);
   };
-  // Over, or cut short: the giant comes apart, and whoever is still up there falls from there.
-  M.letsGo = () => { M.giant?.letGo(); if (M.mine && !me.anchor && (me === owner || has?.())) { me.y -= me.jump; settled(me); if (me !== owner) falls(me); } };
+  // Over, or cut short: the giant comes apart, and whoever is still up there falls from there. (frees: the duel has it again, `keeps`.)
+  M.letsGo = () => { M.giant?.letGo(); if (M.mine && !me.anchor && (me === owner || has?.())) { me.y -= me.jump; settled(me); if (me !== owner) falls(me, duel); } M.frees?.(); };
   return M;
 }
 function settled(me) {
@@ -279,11 +310,11 @@ function settled(me) {
   Object.assign(me.pose, { armL: 'side', armR: 'side', legs: 'stand', stride: 0, eyes: 'center' });
   setShape(me, 'normal');
 }
-// Whoever was in somebody's hand falls from there. (The two of a duel: by themselves, fights.js.)
-function falls(o) {
-  if (duelOn()?.fighters.includes(o)) return;
-  const n = o.gen;
-  fallDown({ me: o, n }, { dropped: true }).then(() => { if (o.gen === n && !o.held) settled(o); }, e => { if (!(e instanceof Cancelled)) console.error(e); });
+// Whoever was in somebody's hand falls from there. The two of the duel it's in, if any, do by themselves (fights.js), also when that
+// has just been called off, so that there aren't two falls of the same one.
+function falls(o, duel) {
+  if (duel?.fighters.includes(o)) return;
+  fallDown({ me: o, n: o.gen }, { dropped: true }).catch(e => { if (!(e instanceof Cancelled)) console.error(e); });
 }
 // A big leap, turning over backwards, to where its giant will be, for each of them. also(t): every frame, t ms from its end (below 0).
 async function leapBack(g, Ms, also = () => {}) {
@@ -308,35 +339,42 @@ async function leapBack(g, Ms, also = () => {}) {
   });
   for (const { me, mine } of Ms) if (mine) { Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet' }); pulse(me, 'squash'); dusty(me.x, me.y, me.s, 4, 5); }
 }
-// The scene from its beginning to `end`: each of the events once ([ms, what]), and every frame.
-async function plays(g, ledge, end, events, frame) {
+// The scene from its beginning to `end`: each of the events once ([ms, what]), and every frame. (S: the room it has.)
+async function plays(g, S, end, events, frame) {
   const list = [...events].sort((a, b) => a[0] - b[0]);
   await animate(end, g, k => {
-    if (!ledge.geom()) throw GONE;
+    if (!fits(S)) throw GONE;
     const t = k * end;
     frame(t);
     while (list.length && list[0][0] <= t) list.shift()[1](t);
   });
 }
-// What it all stood on is gone: the giants come apart in the air, and the cushions come down on whoever it was for.
-async function comesDown(g, Ms, due, strike) {
-  const [M] = Ms, { me } = M, foes = [...due], t0 = clockNow(), high = foes.map(o => ({ o, gen: o.gen, y: o.y, ground: surfaceBelow(o.x, o.y - 1).g.y }));
-  for (const foe of foes) M.giant?.fling(foe, 260, 5, M.giant.crown());
-  for (const one of Ms) one.letsGo();
+// What it all stood on is gone or too narrow now, or there is no room left for a giant: as far as they are up, the giants come apart in the
+// air, and cushions out of there, or out of its pockets, come down on whoever it was for. The other one (foe, if it was ours to move) comes
+// down too, as long as it does nothing else.
+async function comesDown(g, strike, Ms = [], foe = null) {
+  const { me } = g, foes = [...strike.due], t0 = clockNow(), up = Ms[0]?.giant;
+  const giant = up ?? giantOf(me, () => ({ x: me.x, y: me.y }), Math.ceil(0.7 * me.s), 1, madeOf(me), FIGHTS), from = up?.crown() ?? { x: me.x, y: me.y - me.jump - heightOf(me) };
+  for (const o of foes) giant.fling(o, 260, 5, from, () => strike.still(o));
+  for (const M of Ms) M.letsGo();
+  const high = foe && { y: foe.y, ground: surfaceBelow(foe.x, foe.y - 1).g.y };
+  giant.letGo();
+  if (me.anchor) Object.assign(me.pose, { armL: 'up', armR: 'up', eyes: 'center' });
   const fell = me.anchor ? null : fallDown(g, { dropped: true });
   fell?.catch(() => {});
   while (clockNow() - t0 < 440) {
     await tick(g);
     const t = (clockNow() - t0) / 1000;
-    for (const { o, gen, y, ground } of high) if (!o.anchor && o.gen === gen && !o.held) o.y = Math.min(ground, y + 150 * o.s * t * t);
+    if (high && strike.due.has(foe) && strike.still(foe) && !foe.anchor && !foe.fall) foe.y = Math.min(high.ground, high.y + 150 * foe.s * t * t);
   }
   foes.forEach(strike);
   await fell;
+  settled(me);
 }
 
 // ---------- alone ----------
 // Its opponent: runs, ducks, and ends up in the giant's fist. `S`: the room there is.
-function prey(foe, S, made, by) {
+function prey(foe, S, made, by, duel) {
   const { gen } = foe, p = foe.pose, { ledge, u, dir } = S, up = groundOf(foe) !== ledge || !foe.anchor;
   // (up: on something else, or in the air. The giant's first shake brings it down from there.)
   const drops = foe.anchor ? BUILT : -200, lands = drops + (up ? 380 : 0);
@@ -347,6 +385,7 @@ function prey(foe, S, made, by) {
   const way = [...(up ? [[drops, m0], [lands, m2]] : [[0, m0], [FLY, m1, early], [BUILT + 60, m2]]), [1980, S.mark, t => 0.75 * t + 0.25 * t * t]], hops = [[-380, 260, 6], [1540, 330, 9], [1935, 180, 6]];
   const F = { foe, held: null, up: false, struck: false, last: m0, walked: 0, get mine() { return !F.struck && foe.gen === gen && !foe.held && foe.alpha >= 0.5 && cast.includes(foe); } };
   F.runs = t => {
+    if (F.open) { F.sinks(t); return; }
     if (!F.mine || F.up) return;
     if (up && t < drops) {
       x0 = foe.x; y0 = foe.y - foe.jump;
@@ -372,7 +411,7 @@ function prey(foe, S, made, by) {
     Object.assign(p, ducks ? { armL: 'up', armR: 'up', eyes: 'closed' } : { armL: flees || foe.jump ? 'up' : waves ? 'up' : 'side', armR: flees || foe.jump ? 'up' : waves ? 'side' : 'up', eyes: flees ? (dir > 0 ? 'left' : 'right') : 'wide' });
   };
   // In its fist: from where it is into it, in a moment.
-  F.caught = t => { if (!F.mine) return; setShape(foe, 'normal', 'front'); Object.assign(foe, { anchor: null, dest: null, moving: true, jump: 0 }); F.up = true; F.from = { x: foe.x, y: foe.y, t }; F.held = holding(foe, by); };
+  F.caught = t => { globalThis.TRACE?.('caught', F.mine, foe.gen, gen, foe.alpha, foe.held); if (!F.mine) return; setShape(foe, 'normal', 'front'); Object.assign(foe, { anchor: null, dest: null, moving: true, jump: 0 }); F.up = true; F.from = { x: foe.x, y: foe.y, t }; F.held = holding(foe, by); };
   F.hangs = (t, fist, blow) => {
     if (!F.up || !F.mine || !F.held?.() || !fist) return;
     const k = easeOut(part(t, F.from.t, F.from.t + 110)), q = ledge.geom(), swing = part(t, blow - 210, blow);
@@ -380,8 +419,9 @@ function prey(foe, S, made, by) {
     foe.rotAround = 'center'; foe.rot = swing ? -dir * 1.1 * Math.sin(swing * Math.PI) : 0.13 * Math.sin(t / 55) * k;
     Object.assign(p, { legs: 'kick', armL: Math.floor(t / 80) % 2 ? 'up' : 'side', armR: Math.floor(t / 80) % 2 ? 'side' : 'up', eyes: 'wide' });
   };
-  // The blow: flat on the ground, and from here on it isn't ours any more.
-  F.hit = (strike, x) => {
+  // The blow took it: flat on the ground, and from here on it isn't ours any more.
+  F.hit = x => {
+    globalThis.TRACE?.('hit', F.mine, F.up, foe.gen, gen, foe.alpha);
     if (F.mine && F.up) {
       const q = ledge.geom(), [lo, hi] = endsOf(ledge), to = clamp(x, lo + halfOf(foe), hi - halfOf(foe));
       setShape(foe, 'normal', 'front');
@@ -389,24 +429,38 @@ function prey(foe, S, made, by) {
       Object.assign(p, { eyes: 'closed', armL: 'side', armR: 'side', legs: 'stand', stride: 0 });
     }
     F.struck = true;
-    strike(foe);
+  };
+  // It didn't: the fist opens, and it comes down from there and stands. (Unless somebody else has it by now: a duel goes on.)
+  F.opens = t => { if (F.mine && F.up) Object.assign(F, { up: false, open: { x: foe.x, y: foe.y, t } }); };
+  F.sinks = t => {
+    if (!F.mine || foe.anchor || foe.fall) return;
+    const q = ledge.geom(), [lo, hi] = endsOf(ledge), k = part(t, F.open.t, F.open.t + 380), x = clamp(F.open.x, lo + halfOf(foe), hi - halfOf(foe));
+    Object.assign(foe, { x: lerp(F.open.x, x, k), y: lerp(F.open.y, q.y, easeInOut(k)), rot: 0, rotAround: 'feet' });
+    Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up', eyes: 'wide' });
+    if (k < 1) return;
+    arrive(foe, { ledge, dx: x - q.x1, rest: 'stand' });
+    settled(foe);
+    pulse(foe, 'squash');
+    F.struck = true;                                          // (nothing more to do with it)
   };
   F.letsGo = () => {
+    globalThis.TRACE?.('letsGo', F.mine, F.up, F.struck, foe.gen, gen, foe.held, foe.alpha, cast.includes(foe), foe.anchor?.rest, foe.pose.stride, foe.pose.legs);
+    p.stride = 0;                                              // (also when it falls by now: a fall doesn't put that back)
     if (!F.mine) return;
     if (foe.jump) Object.assign(foe, { y: foe.y - foe.jump, jump: 0, anchor: null });      // (in the middle of a hop)
     const inAir = F.up ? F.held?.() : !foe.anchor;
     Object.assign(foe, { rot: 0, rotAround: 'feet' });
     Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side', legs: 'stand', stride: 0 });
     setShape(foe, 'normal', 'front');
-    if (inAir) falls(foe);
+    if (inAir) falls(foe, duel);
   };
   return F;
 }
 
 const BLOW = 3640, DOWN = 5230;
-async function alone(g, foes, strike, S, made) {
+async function alone(g, foes, strike, S, made, duel) {
   const { ledge, u, dir, step } = S, [foe, ...others] = foes, { arm, tall } = made, me = g.me;
-  const M = steered(me, made, { ledge, u, to: dir, dx: S.dx }), F = prey(foe, S, made, me), W = step, end = 2 * W + LUNGE;
+  const M = steered(me, made, { ledge, u, to: dir, dx: S.dx }), F = prey(foe, S, made, me, duel), W = step, end = 2 * W + LUNGE;
   // Down to the middle of whoever stands there, and up again as high as there is room for.
   const mid = heightOf(foe) / 2 / u, low = clamp(arm.up - arm.long * Math.cos(GRAB) - mid, 0, 20), over = clamp(arm.up - arm.long * 0.3 - heightOf(foe) * 0.62 / u - 5, 6, 18);
   const { y, room = Infinity } = ledge.geom(), hop = clamp((Math.min(y - (ceiling() ?? 0), room) - heightOf(me) - 5 * me.s) / u - tall - 6, 4, 24);
@@ -422,37 +476,48 @@ async function alone(g, foes, strike, S, made) {
   };
   M.swings = [[2110, 2360], [3400, BLOW + 20]];
   const toward = dir > 0 ? 'right' : 'left', looks = [[0, 'center'], [BUILT + 20, 'center'], [1070, 'closed'], [1130, toward], [3330, 'center'], [BLOW - 90, 'closed'], [BLOW + 130, toward], [3930, 'closed'], [4230, 'center'], [4420, toward], [5100, 'closed']];
-  let hopped = null;
+  let hopped = null, stays = false;                            // stays: whoever it was for doesn't pop at the end, it stays where it lies or stands
   const grabs = t => { const f = M.fist(); F.caught(t); M.giant.grip = 'arm' + M.N; if (f) dusty(f.x, M.ground().y, u, 9, 4); };
   const lands = t => {
-    const f = M.fist(), o = M.ground(), x = f?.x ?? o.x;
+    const f = M.fist(), o = M.ground(), x = f?.x ?? o.x, hit = strike(foe);
+    stays = !hit || !!duel?.friendly;
     M.giant.grip = null;
-    M.thump(t, 1.7, 46);
-    crash(me, x, o.y, 78 * u, true);
-    M.giant.sheds('arm' + M.N, 1, dir * 30, -90);
-    M.giant.spills(x, o.y - 5 * u, 16, 200 * u / me.s, 0.7 * dir);
-    feathers(x, o.y, u, 34, 0.3 * dir);
-    F.hit(strike, x);
-    for (const one of others) M.giant.fling(one, 300, 5, { x, y: o.y - 10 * u });
+    M.thump(t, hit ? 1.7 : 0.6, 46);
+    if (hit) {
+      F.hit(x);
+      crash(me, x, o.y, 78 * u, true);
+      M.giant.sheds('arm' + M.N, 1, dir * 30, -90);
+      M.giant.spills(x, o.y - 5 * u, 16, 200 * u / me.s, 0.7 * dir);
+      feathers(x, o.y, u, 34, 0.3 * dir);
+    } else F.opens(t);
+    for (const one of others) M.giant.fling(one, 300, 5, { x, y: o.y - 10 * u }, () => strike.still(one));
     if (M.mine) pulse(me, 'squash');
   };
   try {
     await leapBack(g, [M], F.runs);
     M.builds();
-    await plays(g, ledge, DOWN, [
+    await plays(g, S, DOWN, [
       ...looks.map(([t, eyes]) => [t, () => { M.eyes = eyes; }]),
       [BUILT + 10, t => M.thump(t, 0.8)], [1540, t => M.thump(t, 1.1)], [1935, t => M.thump(t, 1.3)],
       // It brushes the ground, and a cushion stays there.
       [2165, () => { const f = M.fist(); M.giant.sheds('arm' + M.N, 1, dir * 34, -52); if (f) dusty(f.x, M.ground().y, u, 8, 6); }],
       [2645, grabs], [BLOW, lands], [BLOW + 300, () => others.forEach(strike)], [4200, t => M.thump(t, 0.5)],
-      [4440, () => { hopped = { x: me.x, y: me.y }; M.rides = false; setShape(me, 'normal'); }],
-      [5010, () => { hopped = { x: me.x, y: me.y, t: 5010 }; }],
+      [4440, () => { hopped = { x: me.x, y: me.y, leaps: inTheWay() }; M.rides = false; setShape(me, 'normal'); }],
+      [4900, () => { if (hopped.leaps) { pulse(me, 'squash'); dusty(me.x, me.y, me.s, 4, 5); } }],
+      [5010, () => { if (!hopped.leaps) hopped = { x: me.x, y: me.y, t: 5010 }; }],
     ], t => {
       M.pose(t);
       F.runs(t); F.hangs(t, M.fist(), BLOW);
       if (t < 4440 || !hopped) return;
+      const f = M.fist(), q = M.ground();
+      if (hopped.leaps) {
+        const k = part(t, 4440, 4900);
+        Object.assign(me, { x: lerp(hopped.x, beside(f.x, 6), k), y: lerp(hopped.y, q.y, k * k), jump: 4 * 9 * me.s * k * (1 - k), rot: k < 1 ? dir * 2 * Math.PI * easeInOut(k) : 0, rotAround: k < 1 ? 'center' : 'feet' });
+        Object.assign(me.pose, { armL: 'up', armR: 'up', legs: k < 1 ? 'spread' : 'stand', eyes: k < 1 ? 'closed' : toward });
+        return;
+      }
       // A hop onto its raised hand, down with that, and off it.
-      const f = M.fist(), q = M.ground(), off = hopped.t, k = off ? part(t, off, DOWN) : part(t, 4440, 4690), to = off ? { x: beside(f.x), y: q.y } : { x: f.x, y: f.y - 3.5 * u };
+      const off = hopped.t, k = off ? part(t, off, DOWN) : part(t, 4440, 4690), to = off ? { x: beside(f.x), y: q.y } : { x: f.x, y: f.y - 3.5 * u };
       Object.assign(me, { x: lerp(hopped.x, to.x, k), y: lerp(hopped.y, to.y, k), jump: 4 * (off ? 5 : 10) * me.s * k * (1 - k), rot: 0 });
       Object.assign(me.pose, { armL: k < 1 ? 'up' : 1.4, armR: k < 1 ? 'up' : 1.4, legs: k < 1 ? 'spread' : 'stand', eyes: off ? toward : 'center' });
     });
@@ -463,22 +528,25 @@ async function alone(g, foes, strike, S, made) {
   } catch (e) {
     if (e !== GONE) throw e;
     F.letsGo();
-    await comesDown(g, [M], strike.due, strike);
+    await comesDown(g, strike, [M], foe);
   } finally {
     M.letsGo();
     F.letsGo();
   }
   // Off its hand it steps to where nobody lies.
-  function beside(x) { const at = foe.x - dir * (halfOf(foe) + halfOf(me) + 4 * me.s); return dir * Math.min(dir * x, dir * at); }
+  function beside(x, air = 4) { const at = foe.x - dir * (halfOf(foe) + halfOf(me) + air * me.s); return dir * Math.min(dir * x, dir * at); }
+  // Somebody is where the hand comes down (a friend that was struck and had somebody else or the end of the surface behind it, or one that
+  // wasn't struck): then it doesn't ride down there, it leaps off the head.
+  function inTheWay() { const x = M.ground().x + dir * (arm.x + arm.long * Math.sin(0.5)) * u; return stays && cast.includes(foe) && foe.alpha >= 0.5 && beside(x) !== x; }
 }
 
 // ---------- two of them ----------
 // Marks: `A` wins, `B` hits first. Both the same way round: each one's near side is the one the other is on.
 const LAST = 3360, HEAP_AT = 4300, CLIMBS = 4720, OVER = 5320;
 const HEAP = { x: 16, wide: 50, high: 20, seat: 11 };   // the loser's, from where its giant stood, away from the other one (seat: its builder's pixels)
-async function both(g, foes, strike, S, [madeA, madeB]) {
+async function both(g, foes, strike, S, [madeA, madeB], duel) {
   const { ledge, u, dir } = S, [foe, ...others] = foes, me = g.me;
-  const A = steered(me, madeA, { ledge, u, to: dir, dx: S.dx[0] }), B = steered(foe, madeB, { ledge, u, to: -dir, dx: S.dx[1], owner: me }), Ms = [A, B];
+  const A = steered(me, madeA, { ledge, u, to: dir, dx: S.dx[0] }), B = steered(foe, madeB, { ledge, u, to: -dir, dx: S.dx[1], owner: me, duel }), Ms = [A, B];
   B.marks = {
     x: [[1150, 0], [1400, -5], [1530, 19, late], [1680, 17], [1950, 3], [2090, 5], [2260, 24, early], [2340, 24], [2470, 8], [2560, 5], [2700, -6], [2850, -11], [3000, -6], [3150, -8], [3300, 0]],
     lean: [[1150, 0], [1400, -0.13], [1530, 0.15, late], [1680, 0.1], [1900, 0], [2090, -0.05], [2260, 0.1, early], [2340, 0.07], [2470, 0], [2560, 0], [2700, 0.12], [2850, -0.12], [3000, 0.12], [3150, -0.14], [3300, 0.06], [LAST, 0.04], [3640, -0.5, early]],
@@ -500,7 +568,7 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
   A.swings = [[2400, 2640], [3200, LAST + 40]];
   const toA = dir > 0 ? 'left' : 'right', toB = dir > 0 ? 'right' : 'left', looks = [[A, 1070, 'closed'], [A, 1130, toB], [A, 1530, 'closed'], [A, 1700, toA], [A, 1930, toB], [A, LAST - 60, 'closed'], [A, LAST + 60, toB], [A, 4060, 'closed'], [A, 4330, toB],
     [B, 1100, 'closed'], [B, 1160, toA], [B, 1700, 'closed'], [B, 1880, toA], [B, 2560, 'center'], [B, 2720, toA], [B, 2860, 'center'], [B, 3010, toA], [B, LAST, 'closed']];
-  let shot = null, landed = false, climbs = null;
+  let shot = null, landed = null, climbs = null;          // landed: its loser's place, once it is down there
   // Where a blow lands, half way between a fist and what it hits.
   const at = (M, k = 6) => { const f = M.fist() ?? M.ground(); return { x: f.x + M.to * k * u, y: f.y }; };
   const first = t => {
@@ -522,14 +590,16 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
     dusty(o.x, o.y, u, 30, 8);
   };
   const last = t => {
-    const p = at(A, 3);
+    const p = at(A, 3), hit = strike(foe);
+    for (const one of others) (hit ? B : A).giant.fling(one, 420, 6, p, () => strike.still(one));
+    if (!hit) throw SAVED;
+    B.frees = keeps(foe, me, duel);
     crash(me, p.x, p.y, 78 * u, false);
     A.giant.spills(p.x, p.y, 8, 120 * u / me.s, 0.5 * dir);
     feathers(p.x, p.y, u, 26, 0.4 * dir);
     A.thumps.push([t, 0.05]);
     const c = B.giant.crown();
     B.rides = false; shot = { x: c.x, y: c.y, t };
-    for (const one of others) B.giant.fling(one, 420, 6, p);
   };
   const apart = () => {
     const o = B.ground(), c = B.giant.crown();
@@ -543,7 +613,7 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
     await leapBack(g, Ms);
     if (!B.mine) throw GONE;
     for (const M of Ms) M.builds();
-    await plays(g, ledge, OVER, [
+    await plays(g, S, OVER, [
       ...looks.map(([M, t, eyes]) => [t, () => { M.eyes = eyes; }]),
       [BUILT + 10, t => { A.thump(t, 0.8); B.thump(t, 0.8); }], [1530, first], [2380, t => B.thump(t, 0.7)], [2545, foot],
       [LAST, last], [LAST + 200, t => A.thump(t, 0.6)], [3640, apart], [LAST + 420, () => others.forEach(strike)], [HEAP_AT, () => lands()], [4220, t => A.thump(t, 0.5)],
@@ -552,6 +622,7 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
       if (!landed && !B.mine) throw GONE;
       for (const M of Ms) if (M.giant.phase !== 'heap') M.pose(t);
       if (shot && !landed && B.mine) flung(t);
+      if (landed && foe.anchor === landed) foe.moving = false;   // (whoever has it in its grip says it moves: inGrip in fights.js)
       if (climbs) slides(t);
     });
     A.stands(me.x);
@@ -559,12 +630,28 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
     A.giant.melts(620);
     await wait(120, g);
   } catch (e) {
-    if (e !== GONE) throw e;
-    await comesDown(g, Ms, strike.due, strike);
+    if (e === SAVED) await sinks();
+    else if (e === GONE) await comesDown(g, strike, Ms, foe);
+    else throw e;
   } finally { for (const M of Ms) if (M !== B || !landed) M.letsGo(); }
 
   // The middle of the heap.
   function bed() { const { x, y } = B.ground(); return { x: x + dir * HEAP.x * u, y }; }
+  // The last blow didn't take it: both giants come apart softly, and their builders come down with them.
+  async function sinks() {
+    const MS = 640, turned = Ms.map(M => M.me.rot);
+    for (const M of Ms) M.giant.melts(MS);
+    await animate(MS + 40, g, t => {
+      if (t * MS >= 420) others.forEach(strike);
+      Ms.forEach((M, i) => {
+        if (!M.mine) return;
+        Object.assign(M.me, { y: clamp(M.giant.top(), M.me.y, M.ground().y), rot: turned[i] * (1 - t) });
+        Object.assign(M.me.pose, { armL: 'up', armR: 'up', legs: 'stand', eyes: 'center' });
+      });
+    });
+    for (const M of Ms) if (M.mine && ledge.geom()) M.stands(M.me.x);
+    if (!me.anchor) await fallDown(g, { dropped: true });
+  }
   // Its builder goes up with the blow, turning over and over, and comes down where its giant was.
   function flung(t) {
     const k = part(t, shot.t, HEAP_AT), o = bed(), up = 80 * u;
@@ -577,12 +664,10 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
   function lands() {
     const o = bed();
     if (B.mine) { B.stands(o.x); foe.pose.eyes = 'closed'; pulse(foe, 'squash'); }
+    B.frees?.();
     for (const d of [-1, 1]) B.giant.spills(o.x + d * 16 * u, o.y - 12 * u, 3, 95 * u / foe.s, 1.4 * d);
     feathers(o.x, o.y - 8 * u, u, 16);
-    landed = true;
-    // (In a friendly duel the beaten one would be thrown on from here: it stays where it sits, as somebody who was let go of.)
-    const D = duelOn(), f = strike(foe) && D?.friendly && D.f.get(foe);
-    if (f) f.heldBy = { still: true, done: true, from: me };
+    landed = foe.anchor ?? {};
   }
   // Down the arm that is held out: onto the shoulder, along it, and off.
   function slides(t) {
@@ -594,24 +679,39 @@ async function both(g, foes, strike, S, [madeA, madeB]) {
   }
 }
 
+// Struck, but still in the air: the duel leaves it alone until this is called, as whoever is in somebody's grip (inGrip in fights.js),
+// and counts the blow then. (A friendly one stays where it sits, as somebody who was let go of; any other goes down.)
+function keeps(foe, me, duel) {
+  const f = duel?.f.get(foe), grip = { still: true, done: false, from: me };
+  if (!f) return () => {};
+  Object.assign(f, { heldBy: grip, hp: 1 });
+  return () => { if (!grip.done) { grip.done = true; f.hp = 0; } };
+}
+
 export default {
   label: 'Giant',
   barred,
   async ultra(g, targets, blow) {
-    const me = g.me, foes = targets.filter(Boolean), [foe] = foes, made = takeApart(me), due = new Set(foes);
-    if (!foe) return;
-    blow.claim?.(foe);
-    // Each of them once. (due: who is still to be struck.)
-    const strike = Object.assign(o => due.delete(o) && blow(o), { due });
-    const its = alike(me, foe) && takeApart(foe), two = its && roomForTwo(me, foe, made, its);
-    if (two) await both(g, foes, strike, two, [made, its]);
-    // (Called without room for a proper one, it's smaller; a duel asks first.)
-    else await alone(g, foes, strike, roomFor(me, foe, made) ?? roomFor(me, foe, made, 1) ?? squeezed(me, foe, made), made);
+    const me = g.me, foes = targets.filter(Boolean), [foe] = foes, made = takeApart(me), duel = duelOn(), shown = !duel || !!duel.alone;
+    if (!foe || !isCurrent(g)) return;
+    // Each of them is struck once, if it can be: only then it's seen to be. (due: who is still to be; still(): whether one is still doing
+    // what it did as this began, or was struck.)
+    const due = new Set(foes), runs = new Map(foes.map(o => [o, o.gen])), took = new Map();
+    const strike = o => { if (due.delete(o)) took.set(o, blow(o) !== false); return !!took.get(o); };
+    Object.assign(strike, { due, still: o => cast.includes(o) && !o.held && (took.get(o) ?? o.gen === runs.get(o)) });
+    // (The duel has asked for room, but whoever watches had a moment after that to end what they did: there may be none any more.)
+    const its = alike(me, foe) && takeApart(foe), two = its && roomForTwo(me, foe, made, its, shown);
+    const S = two || roomFor(me, foe, made) || (shown && (roomFor(me, foe, made, undefined, true) ?? roomFor(me, foe, made, 1, true) ?? squeezed(me, foe, made)));
+    if (S) blow.claim?.(foe);
+    if (two) await both(g, foes, strike, S, [made, its], duel);
+    else if (S) await alone(g, foes, strike, S, made, duel);
+    else await comesDown(g, strike);
   },
 };
-// No room anywhere: as small as it gets, in the middle of what the other one stands on, if that's wide enough, or of the floor.
+// No room anywhere, and shown all the same: as small as it gets, in the middle of what the other one stands on, if that's wide enough, or of
+// the floor.
 function squeezed(me, foe, made) {
   const dir = Math.sign(foe.x - me.x) || 1, way = 2 * LEAST_STEP + reachOf(made), ledge = [groundOf(foe), FLOOR].find(l => { const ends = l && endsOf(l); return ends && ends[1] - ends[0] > way + made.half; }) ?? FLOOR;
   const [lo, hi] = endsOf(ledge), { x1 } = ledge.geom(), from = (lo + hi - dir * way) / 2, at = x => clamp(x, lo, hi) - x1;
-  return { ledge, u: 1, dir, step: LEAST_STEP, dx: at(from), mark: at(from + dir * way) };
+  return { ledge, u: 1, dir, step: LEAST_STEP, dx: at(from), mark: at(from + dir * way), zone: [lo - x1, hi - x1] };
 }

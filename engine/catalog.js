@@ -177,13 +177,7 @@ const onByDefault = (design, action) => (action.general && ownTravel(design).len
 // checks that every action the code asks about is there).
 export function can(me, id) {
   if (!possible(me.design, id) || forEveryone(id) === false) return false;
-  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? (canByDefault(me.design, id) && !staysOff(me, id)));
-}
-// An attack that came to be when many had already chosen among the others ("later" in the ability's moves): for whoever has a choice of its own
-// among those it stays off until it is switched on.
-function staysOff({ design, does = {} }, id) {
-  const all = attackMoves(design);
-  return all.some(one => one.id === id && one.move.later) && all.some(one => !one.move.later && one.id in does);
+  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? canByDefault(me.design, id));
 }
 
 // What it would do without the person's settings.
