@@ -8,7 +8,7 @@
 // hooks.playWith, runtime/index.js), and alone it finds a stray nightmare drifting by.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, rand, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
+import { wait, animate, chance, rand, stoppable, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -17,6 +17,7 @@ import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { recipient } from './recipient.js';
 import { free } from './company.js';
 import { dreamProp, crown, nightmareOf, sweetDreamOf, drawShadow, suckUp, gulp, smileOn } from './dreamparts.js';
 
@@ -44,9 +45,12 @@ function placeBeside(me, o) {
 }
 
 // Beside o already: the nightmare rises, it's eaten, and the good dream comes. sleeps(): whether o
-// is still asleep (one that wakes up is left alone; what's there of the nightmare gets eaten).
+// is still asleep. A sleeper that wakes or leaves takes the dream along.
 export async function eatDream(g, o, sleeps = () => o.sleeping && o.alpha > 0) {
   const me = g.me, p = me.pose, s = me.s, dir = Math.sign(o.x - me.x) || 1;
+  const here = recipient(o);
+  if (!here() || !sleeps()) return;
+  g = stoppable(g, () => !here() || !sleeps());
   let last = crown(o), bad = null, good = null, smile = null;
   const head = () => (o.alpha > 0 && o.bbox ? (last = crown(o)) : last);
   o.dreamAt = clockNow();
@@ -92,7 +96,7 @@ export async function eatDream(g, o, sleeps = () => o.sleeping && o.alpha > 0) {
 
 // A friend nods off for it: every run token, its own first.
 export async function sleepWell([g, gF]) {
-  const me = g.me, F = gF.me, there = () => isCurrent(gF) && F.alpha > 0;
+  const me = g.me, F = gF.me, there = () => isCurrent(gF) && cast.includes(F) && F.alpha > 0;
   // The friend's part; should it be called away meanwhile, the rest goes on without it.
   const friend = async play => { if (there()) { try { await play(gF); } catch (e) { if (isCurrent(gF)) throw e; } } };
   standHere(me);
@@ -118,7 +122,7 @@ export async function sleepWell([g, gF]) {
     if (dozing) { nap = doze(gF); nap.catch(() => {}); }
     const spot = there() && placeBeside(me, F);
     if (spot) await travelTo(spot, g, baseOf(spot).id === baseOf(me.anchor).id ? 'walk' : undefined);
-    if (spot) await eatDream(g, F, () => dozing && there());
+    if (spot && there()) await eatDream(g, F, () => dozing && there());
   } finally {
     dozing = false;
     if (isCurrent(gF)) { F.rot = 0; F.pose.eyes = 'center'; }
@@ -172,9 +176,10 @@ export default {
       // Someone's asleep: over there, on tiptoe.
       const o = cast.filter(c => asleep(me, c)).sort(near)[0], spot = o && placeBeside(me, o);
       if (spot) {
+        const here = recipient(o);
         me.dreamsAt = clockNow();
         await travelTo(spot, g);
-        if (o.sleeping && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) await eatDream(g, o);
+        if (here() && asleep(me, o) && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) await eatDream(g, o);
         return;
       }
       const friend = chance(me.idle ? 0.5 : 1) && cast.filter(c => free(me, c) && Math.abs(c.y - me.y) < 60 * me.s).sort(near)[0];

@@ -32,8 +32,8 @@ const FULL = Object.keys(MADE_MOVES).filter(one => MADE_MOVES[one].as.includes('
 
 // ---------- the rows ----------
 test('without any there is a row for each moment they can draw one for, and all of them are empty', () => {
-  assert.deepEqual(own(bit), { rows: { walk: [], sleep: [], attack: [], idle: [], dance: [] }, gone: [], isFull: false });
-  assert.deepEqual(own(jellyfish), { rows: { fly: [], sleep: [], attack: [], idle: [], dance: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(bit), { rows: { walk: [], hop: [], travel: [], sleep: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(jellyfish), { rows: { fly: [], travel: [], sleep: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
   assert.deepEqual(ownMoves(bit, null), own(bit), 'also before it has been built');
 });
 
@@ -41,6 +41,24 @@ test('each stands in the row of its moment, whether it\'s picked or not', () => 
   const source = kept(kept(kept(bit, 'sleep', 1), 'sleep', 2, false), 'idle', 3);
   assert.deepEqual([row(source, 'sleep'), row(source, 'idle'), row(source, 'walk')], [[[playId(1), true, true, null], [playId(2), false, false, null]], [[playId(3), true, true, null]], []]);
   assert.equal(own(source).rows.sleep[1].play, source.plays[1], 'it is the one in the source');
+});
+
+test('a flier keeps a travel animation and can take it off alongside its ready ways', () => {
+  const source = setKind(kept(bit, 'travel'), 'floats');
+  assert.deepEqual(row(source, 'travel'), [[id, true, false, 'kind']]);
+  assert.ok(momentsOf(source, made(source).design).find(one => one.as === 'travel').tiles.length);
+  assert.deepEqual(row(ownPicked(source, id).source, 'travel'), [[id, false, false, 'kind']]);
+});
+
+test('Use it and its tile both explain a thirteenth trip', () => {
+  const full = { ...bit, picks: { travel: Array.from({ length: 12 }, (_, i) => playId(i + 2)) } };
+  const draft = createPlayDraft({ source: full, name: 'Trip', id, tell() {} });
+  const result = draft.used(animated(full, 'travel', 1));
+  assert.equal(result.says, 'twelve');
+  assert.equal(result.source.plays[0].id, id);
+  const work = createWork({ source: result.source });
+  work.animateOwn(id);
+  assert.equal(work.state().message.key, 'twelve');
 });
 
 test('sixteen are the most', () => {
@@ -234,17 +252,30 @@ test('one that was only opened, with nothing changed in it, is picked once it\'s
   assert.deepEqual([used.source === full, used.says, work.state().message, work.can().undo], [true, 'twelve', { at: 'moves', key: 'twelve' }, false], 'no step, and its row says why');
 });
 
-test('while it can\'t be shown the last one that could be stays, for the host and on the way out', () => {
+test('a step the draft cannot hold bars Back and a late “Use it”', async () => {
   const { draft, told } = drawing(bit), one = animated(bit, 'sleep', 9);
   draft.take(one, null);
-  for (const why of ['empty', 'room', 'size', 'kind', 'wrong']) assert.equal(draft.take(null, why), undefined);
-  assert.deepEqual([told.length, draft.now().plays, draft.used().source.plays], [1, [one.play], [one.play]]);
+  await assert.rejects(draft.take(null, 'wrong'), { problem: 'wrong' });
+  assert.deepEqual([told.length, draft.problem(), draft.used(one).problem], [1, 'wrong', 'wrong']);
 });
 
-test('of the newest one is only the draft that is it: not while that can\'t be shown', () => {
-  const { draft } = drawing(bit), one = animated(bit, 'sleep', 9), seen = [draft.isNewest()];
-  for (const [out, why] of [[one, null], [null, 'empty'], [one, null], [null, 'room'], [null, 'none']]) { draft.take(out, why); seen.push(draft.isNewest()); }
-  assert.deepEqual(seen, [true, true, false, true, false, true]);
+test('an erased picture survives Back and closing, and a late “Use it” cannot pick the older one', () => {
+  const { draft, told } = drawing(bit), one = animated(bit, 'sleep', 9);
+  draft.take(one, null);
+  const open = source => createPlayWork(playToOpen(cleanSource(source), made(source).design, playId(9)));
+  const work = open(draft.now()), [w, h] = work.size();
+  work.tool('select'); work.down([0.5, 0.5]); work.move([[w - 0.5, h - 0.5]]); work.up(); work.empty();
+  const { draft: erased, problem } = work.result();
+  assert.equal(problem, 'empty');
+  assert.ok(erased);
+  draft.take(erased, problem);
+  assert.deepEqual([draft.isNewest(), draft.problem(), draft.used(one).problem], [true, null, 'empty']);
+  for (const source of [draft.back().source, told.at(-1)]) {
+    assert.deepEqual(open(source).picture().art, Array(h).fill('.'.repeat(w)));
+    assert.deepEqual(source.picks, {});
+  }
+  draft.take(null, 'none');
+  assert.equal(draft.now(), bit);
 });
 
 test('one that was picked and isn\'t any more says why on the way back, as when it\'s used', () => {
@@ -293,9 +324,9 @@ test('the file has no room: the host is told all the same, and it says so until 
   const { draft, told } = drawing(filled, { which: playId(99), answer: () => Promise.reject(new Error('too large')) });
   await assert.rejects(draft.take(answer(big), null), ({ problem }) => problem === 'file');
   assert.deepEqual([draft.problem(), told.length, told[0].plays.at(-1).id, draft.used().problem], ['file', 1, playId(99), 'file']);
-  // What comes next can't be shown: it's still that one that can't stay, and that is what there is to say.
-  await assert.rejects(draft.take(null, 'empty'), ({ problem }) => problem === 'file');
-  assert.deepEqual([draft.problem(), told.length], ['file', 1]);
+  // Even an unplayable step has to fit in the file.
+  await assert.rejects(draft.take(answer(big), 'room'), { problem: 'file' });
+  assert.deepEqual([draft.problem(), told.length], ['file', 2]);
   await assert.rejects(draft.take(null, 'none'), /too large/);
   assert.deepEqual([draft.problem(), draft.now() === filled], [null, true]);
 });

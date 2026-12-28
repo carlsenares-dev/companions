@@ -2,10 +2,12 @@
 export default `
 /* (a link that looks and is as large as the buttons above it) */
 & a.btn { color: inherit; text-decoration: none; }
-/* (a button stays where it is, however much the answer under the name says) */
-& .line:has(> .name > [role="status"]) > .btn { align-self: flex-start; flex: none; margin-top: calc((var(--line-high) - var(--control-low)) / 2); }
+/* (a button stays where it is, however much the answer under the name says, and however long its words are) */
+& .line:has(> .name > [role="status"]) > .btn { align-self: flex-start; margin-top: calc((var(--line-high) - var(--control-low)) / 2); }
+& .line > .name > [role="status"] { overflow-wrap: anywhere; }
 /* (what belongs to a row that belongs to another one) */
 & .line.inner.deep { margin-inline-start: calc(2 * var(--indent)); }
+& .line.inner.deeper { margin-inline-start: calc(3 * var(--indent)); }
 /* (a color to choose) */
 & .patch { display: block; width: 32px; height: 16px; background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--stage); }
 /* (an icon before a name, and the few words under the name, not under the icon) */

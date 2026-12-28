@@ -13,7 +13,7 @@ export function hostRows(does, list) {
 // again: asks for the same row once more, as it is by then. deep: how many rows it belongs to, one under the other. of: the line that
 // opens the list it's in. There it's one of several of a kind, so it has a check mark.
 function hostRow(does, row, again, { deep = 0, of = null } = {}) {
-  const { key, label, hint = null, off = null, says = null } = row, kind = ['', 'inner', 'inner deep'][Math.min(deep, 2)], at = { key, kind };
+  const { key, label, hint = null, off = null, says = null } = row, kind = ['', 'inner', 'inner deep', 'inner deeper'][Math.min(deep, 3)], at = { key, kind };
   const more = (of = null) => (row.rows?.() ?? []).map(one => hostRow(does, one, () => again()?.rows?.()?.find(other => other.key === one.key), { deep: deep + 1, of }));
   const marked = (tree, props = {}) => ({ ...tree, props: { ...tree.props, 'data-section': key, 'data-in': of, ...props } });
   if (row.element) return marked(h('div', { class: `line ${kind}`.trim(), key }, kept('element', row.element)));

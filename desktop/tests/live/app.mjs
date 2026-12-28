@@ -29,9 +29,12 @@ export function programOf(app) {
 }
 
 const draftsIn = folder => (fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.json')).map(name => ({ id: name.slice(0, -'.json'.length), text: fs.readFileSync(path.join(folder, name), 'utf8') })) : []);
-function block(folder, on) {
-  const inTheWay = path.join(folder, 'saving.tmp');
-  if (on) fs.mkdirSync(inTheWay, { recursive: true }); else fs.rmdirSync(inTheWay);
+function block(folder, pid, on) {
+  if (on) fs.mkdirSync(folder, { recursive: true });
+  for (let n = 1; n <= 100; n++) {
+    const file = path.join(folder, `.companions-${pid}-${n}.tmp`);
+    if (on) fs.writeFileSync(file, '', { flag: 'wx' }); else fs.unlinkSync(file);
+  }
 }
 
 // `settings`: what its settings.json holds at the start (none: a first start). `made`: companions somebody made that are
@@ -68,9 +71,9 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     // What is colored but not used yet, companions and skins: their files.
     drafts: () => draftsIn(path.join(config, 'made', 'drafts')),
     // Until it's taken back the app can save no companion, or nothing that is colored but not used yet: something is where
-    // it writes their files first (TEMPORARY in src-tauri/src/kept.rs).
-    refuseCompanions: on => block(path.join(config, 'made'), on),
-    refuseDrafts: on => block(path.join(config, 'made', 'drafts'), on),
+    // it writes their files first (temporary_files in src-tauri/src/settings.rs).
+    refuseCompanions: on => block(path.join(config, 'made'), child.pid, on),
+    refuseDrafts: on => block(path.join(config, 'made', 'drafts'), child.pid, on),
     // Its processes with those of its web views (processes.mjs), and the processor time all of them have used.
     pid: child.pid,
     // What the system noted since then about a crash or a hang of it: the reports' names.
