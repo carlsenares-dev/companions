@@ -96,7 +96,7 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     const { runtime } = live;
     runtime.setOwn('bit', { animations: all(files) });
     assert.deepEqual([can(me, name), runtime.getCompanion('bit').does], [true, {}], 'on from the start, and that is no entry');
-    runtime.setCompanion('bit', { does: { [name]: false, 'party.host': true } });
+    runtime.setCompanion('bit', { does: { [name]: false, jetpack: true } });
     const text = textOf(live, 'bit').does;
     assert.deepEqual([can(me, name), text[name]], [false, false]);
     assert.deepEqual(await play(live, 'bit', as, { name: files[as].play.id }), [`${as} 1`], 'Show me has it all the same');
@@ -114,9 +114,9 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     const { runtime } = live;
     runtime.setCompanion('bit', { size: 0 });
     runtime.setOwn('bit', { animations: all(files) });
-    assert.deepEqual([can(me, name), textOf(live, 'bit').does[name], runtime.getCompanion('bit').does['party.host']], [false, false, true]);
+    assert.deepEqual([can(me, name), textOf(live, 'bit').does[name], runtime.getCompanion('bit').does.jetpack], [false, false, true]);
     runtime.setCompanion('bit', { does: { ...runtime.getCompanion('bit').does, [name]: true } });
-    assert.deepEqual([can(me, name), name in textOf(live, 'bit').does, textOf(live, 'bit').does['party.host']], [true, false, true]);
+    assert.deepEqual([can(me, name), name in textOf(live, 'bit').does, textOf(live, 'bit').does.jetpack], [true, false, true]);
     runtime.setOwn('bit', { animations: [] });
     runtime.setOwn('bit', { animations: all(files) });
     assert.equal(can(me, name), true, 'on again it stays on, too');

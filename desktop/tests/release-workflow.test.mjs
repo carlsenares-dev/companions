@@ -14,34 +14,7 @@ const workflow = readYaml(readFileSync(join(DESKTOP, '../.github/workflows/relea
 const { jobs } = workflow;
 const steps = (job) => jobs[job].steps;
 const text = (value) => JSON.stringify(value);
-const TRIAL = ['trial-key', 'trial-mac', 'trial-publish', 'trial-native'];
-
-test('only a web tag deploys the complete version history to Pages', () => {
-  const web = readYaml(readFileSync(join(DESKTOP, '../.github/workflows/web-release.yml'), 'utf8'));
-  assert.deepEqual(web.on, { push: { tags: ['web-v*'] } });
-  const { build, publish, deploy } = web.jobs;
-  assert.deepEqual(build.permissions, { contents: 'read' });
-  assert.equal(publish.needs, 'build');
-  const push = publish.steps.findIndex(step => step.run?.includes('git push origin gh-pages'));
-  const upload = publish.steps.findIndex(step => /^actions\/upload-pages-artifact@[a-f0-9]{40}$/.test(step.uses));
-  assert.ok(push >= 0 && upload > push);
-  assert.equal(publish.steps[upload].with.path, publish.steps[push]['working-directory']);
-  assert.equal(deploy.needs, 'publish');
-  assert.equal(deploy.environment.name, 'github-pages');
-  assert.deepEqual(deploy.permissions, { pages: 'write', 'id-token': 'write' });
-  assert.match(deploy.steps[0].uses, /^actions\/deploy-pages@[a-f0-9]{40}$/);
-});
-
-test('both signing paths get the hashes from the jobs that inspected the programs', () => {
-  assert.match(jobs.build.outputs.macos_executable, /steps\.built\.outputs\.executable/);
-  for (const prefix of ['', 'trial-']) {
-    const mac = jobs[prefix + 'mac'];
-    assert.equal(mac.env.MAC_EXECUTABLE, '${{ needs.build.outputs.macos_executable }}');
-    const publish = jobs[prefix + 'publish'];
-    assert.equal(publish.env.WINDOWS_SHA256, '${{ needs.build.outputs.windows_sha256 }}');
-    assert.equal(publish.env.MAC_SHA256, '${{ needs.' + prefix + 'mac.outputs.sha256 }}');
-  }
-});
+const TRIAL = ['trial-key', 'trial-mac', 'trial-publish'];
 
 test('only the two real signing jobs belong to an environment, each to its own, by a fixed name', () => {
   assert.deepEqual(
@@ -78,7 +51,7 @@ test('the builds and the trial have no secret, and the first job hears only whet
 test('only the job that makes the draft may write, and the one that only looks for one', () => {
   assert.deepEqual(workflow.permissions, {});
   for (const [name, { permissions }] of Object.entries(jobs)) {
-    assert.deepEqual(permissions, { contents: ['publish', 'drafts'].includes(name) ? 'write' : 'read', ...(name === 'check' && { actions: 'read' }) }, name);
+    assert.deepEqual(permissions, { contents: ['publish', 'drafts'].includes(name) ? 'write' : 'read' }, name);
   }
   // (GitHub shows drafts only to a token that may write.) No package, no artifact, one command.
   assert.deepEqual(steps('drafts').map(({ uses, run }) => run ?? uses.split('@')[0]), ['actions/checkout', 'actions/setup-node', 'node scripts/release-check.mjs drafts']);
@@ -127,12 +100,11 @@ test('the builds sign nothing and make no update by themselves', () => {
   const build = steps('build').find(({ run }) => run?.includes('tauri build')).run;
   assert.match(build, /--no-sign/);
   assert.match(build, /"createUpdaterArtifacts":false/);
-  assert.match(build, /-- --locked$/);
 });
 
 test('a trial never runs a real signing job, and a release never a trial one', () => {
   for (const job of ['mac', 'publish']) assert.match(jobs[job].if, /&& !inputs\.trial &&/, job);
-  for (const job of ['trial-mac', 'trial-publish', 'trial-native']) assert.match(jobs[job].if, /&& inputs\.trial &&/, job);
+  for (const job of ['trial-mac', 'trial-publish']) assert.match(jobs[job].if, /&& inputs\.trial &&/, job);
   assert.equal(jobs['trial-key'].if, 'inputs.trial');
   assert.equal(jobs.drafts.if, '${{ !inputs.trial }}');
   assert.equal(workflow.on.workflow_dispatch.inputs.trial.type, 'boolean');
@@ -143,29 +115,12 @@ test('a trial never runs a real signing job, and a release never a trial one', (
 
 test('every job waits for those before it to have worked', () => {
   // (`if` with !cancelled() replaces GitHub's own "all of them worked".)
-  for (const job of ['build', 'mac', 'publish', 'trial-mac', 'trial-publish', 'trial-native']) {
+  for (const job of ['build', 'mac', 'publish', 'trial-mac', 'trial-publish']) {
     for (const before of jobs[job].needs) {
       if (job.startsWith('trial-') && before === 'check') continue;   // the trial's key has waited for it
       assert.ok(jobs[job].if.includes(`needs.${before}.result == `), `${job} after ${before}`);
     }
   }
-});
-
-test('the signed trial is exercised by an installed app on both native runners', () => {
-  const native = jobs['trial-native'];
-  assert.deepEqual(native.strategy.matrix.include, [
-    { os: 'windows-latest', bundle: 'nsis' },
-    { os: 'macos-latest', bundle: 'app' },
-  ]);
-  assert.equal(native['runs-on'], '${{ matrix.os }}');
-  const nativeSteps = native.steps;
-  const release = nativeSteps.findIndex(step => step.with?.['artifact-ids'] === '${{ needs.trial-publish.outputs.id }}');
-  const checked = nativeSteps.findIndex(step => step.run?.startsWith('node scripts/release-files.mjs take trial-release '));
-  const built = nativeSteps.findIndex(step => step.run?.includes('npx tauri build') && step.run.includes('-- --locked'));
-  const live = nativeSteps.findIndex(step => step.run?.startsWith('node tests/live/update.mjs '));
-  assert.ok(release >= 0 && checked > release && built > checked && live > built);
-  assert.deepEqual(nativeSteps[live].env, { NATIVE_SIGNATURES: '${{ needs.trial-publish.outputs.native_signatures }}' });
-  assert.ok(existsSync(join(DESKTOP, 'tests/live/update.mjs')));
 });
 
 test('one run at a time in the whole repository, and none is cancelled', () => {

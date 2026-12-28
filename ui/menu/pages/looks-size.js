@@ -16,7 +16,6 @@ export const isAtSize = place => at(place).isShown;
 // Somebody has gone on to something else. Gives whether the others were to be seen until now.
 export function leaveSize(place) {
   const now = at(place), { isShown } = now;
-  now.pull?.abort();
   clearTimeout(now.soon);
   Object.assign(now, { isShown: false, isOn: false, isPulled: false, isTyped: false });
   return isShown;
@@ -42,8 +41,7 @@ export function size(place, does, me) {
   // (Let go of, the pointer can be anywhere by then, also outside the window.)
   function pulls(event) {
     if (!event.target.matches('input')) return;
-    now.pull?.abort();
-    const slide = event.currentTarget, page = slide.ownerDocument.defaultView, over = now.pull = new AbortController(), on = (type, does) => page.addEventListener(type, does, { capture: true, signal: over.signal });
+    const slide = event.currentTarget, page = slide.ownerDocument.defaultView, over = new AbortController(), on = (type, does) => page.addEventListener(type, does, { capture: true, signal: over.signal });
     const end = isOn => { over.abort(); change({ isPulled: false, isOn }); };
     for (const type of ['pointerup', 'pointercancel']) on(type, ({ clientX, clientY }) => end(slide.contains(slide.getRootNode().elementFromPoint(clientX, clientY))));
     on('blur', ({ target }) => { if (target === page) end(false); });

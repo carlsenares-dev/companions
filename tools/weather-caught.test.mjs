@@ -151,18 +151,13 @@ test('it closes round them within 160 ms, as large as they need: no smaller than
 });
 
 const TIGHT = {
-  // The companion fits the eight-unit visibility check, the ball extends past the screen.
-  'at the side of the screen': { at: 9 * S, r: 10, windows: [[0, 1400, TOP]] },
+  'at the side of the screen': { at: 24, windows: [[0, 1400, TOP]] },
   'between two windows': { who: WIDE, r: 6.2, windows: [[200, 1400, TOP], [600, 766, 300], [834, 1000, 300]] },
   'close under the top of the screen': { who: WIDE, r: 6.2, windows: [[200, 1400, 66]], under: true },
 };
 for (const [how, { who = 'bit', r = 7, under = false, ...more }] of Object.entries(TIGHT)) test(`${how} there is no room for that: it's bowled over, and the next one with room catches it`, async () => {
   await page(who, more);
   const me = desk.me(who);
-  if (more.at) {
-    assert.equal(me.x, more.at);
-    assert.ok(me.x + insideOf(me, SNOW_WEATHER).x * me.s < R(r));
-  }
   if (under) {                                             // (it can't be dropped from above there: it comes from the side)
     await desk.mouse.moves([{ x: me.x - 300, y: 28, ms: 300 }]); await desk.play(160);
     ball().r = r;
@@ -447,8 +442,8 @@ for (const [how, ends] of Object.entries(SUDDEN)) test(`${how} while somebody is
 });
 
 // ---------- a hand ----------
-test('only the primary button picks up a companion by its head or through the snow before its body', async () => {
-  for (const ways of ['stuck', 'rolls']) for (const where of ['head', 'body']) {
+test('a press on the one in it, on what looks out of the ball or on the snow before its body, is for the companion, with either button: it is picked up and out of it', async () => {
+  for (const [ways, button] of [['stuck', 0], ['stuck', 2], ['rolls', 0], ['rolls', 2]]) for (const where of ['head', 'body']) {
     if (ways === 'stuck') { await stuck('bit', 7); await desk.play(400); } else { await page(); await throws('bit', 90, { from: -130 }); assert.equal(await touches(), 'rolls'); await desk.until(isIn, SECOND); await desk.play(150); }
     let regions = [];
     desk.runtime.on('hitRegions', list => { regions = list; });
@@ -459,12 +454,7 @@ test('only the primary button picks up a companion by its head or through the sn
     const under = regions.filter(({ parts }) => parts.some(b => at.x >= b.x && at.x <= b.x + b.width && at.y >= b.y && at.y <= b.y + b.height)).map(({ id }) => id);
     assert.deepEqual(under, ['bit'], `${ways}, ${where}`);
     desk.mouse.to(at);
-    const down = button => desk.hears({ type: 'down', pointerId: 1, button, ...at });
-    const mine = ball();
-    assert.equal(down(2), false);
-    desk.mouse.up();
-    assert.ok(!me.held && ball() === mine && isIn());
-    assert.equal(down(0), 'bit', `${ways}, ${where}`);
+    assert.equal(desk.hears({ type: 'down', pointerId: 1, button, ...at }), 'bit', `${ways}, ${where}`);
     await desk.mouse.moves([{ x: at.x, y: at.y - 80, ms: 160 }]);
     assert.ok(me.held && !ball(), `${ways}, ${where}: it is in the hand, and the ball is gone`);
     desk.mouse.up();

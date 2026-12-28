@@ -233,7 +233,6 @@
         "V": "#9A6AE0"
       },
       "body": {
-        "dress": ["R", "A", "F", "D", "U", "V", "K", "Y"],
         "art": [
           "...LHHHHh...",
           "...LHHHHh...",
@@ -369,7 +368,6 @@
         "Z": "#FF883E"
       },
       "body": {
-        "dress": ["G", "g", "l", "D", "A", "W"],
         "art": [
           "...LHHHHh...",
           "...LHHHHh...",
@@ -641,13 +639,5 @@
     "attack": "mischief",
     "sleep": "potnap",
     "idle": ["countgold", "jig", "mendshoe", "clover"]
-  },
-  "wardrobe": {
-    "suit": true,
-    "hoodie": true,
-    "cape": {
-      "front": { "behind": [-3, -1, ["..oo........oo..", "..o..........o..", ".oo..........oo.", ".oo..........oo.", ".ooiiiiiiiiiioo.", "oooiiiiiiiiiiooo", "oooiiiiiiiiiiooo"]], "on": [".o......o.", "..........", "..........", ".........."] },
-      "side": { "behind": [-3, -1, ["...o..", "..oo..", "..oo..", ".ooo..", ".ooo..", "ooooii", "ooooii"]], "on": [".og......", ".........", ".........", "........."] } },
-    "armor": true
   }
 }

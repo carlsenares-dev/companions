@@ -21,8 +21,13 @@ export function headPoint(me, key) {
   return bodyPoint(me, [c, r]);
 }
 
-// How see-through a square of light is: in a few steps, like the rest of the pixel art.
-const inSteps = a => (a <= 0.02 ? 0 : Math.ceil(Math.min(1, a) * 10) / 10);
+// One square of light, `a` see-through (in a few steps, like the rest of the pixel art).
+function lightPx(ctx, x, y, s, color, a, base) {
+  if (a <= 0.02) return;
+  ctx.globalAlpha = base * Math.ceil(Math.min(1, a) * 10) / 10;
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+}
 
 // A soft round glow around `at()`, behind its owner: `power` (0..1, more for a flash) how bright and
 // how far (`r` of its pixels at full power), pulsing a little (`pulse`), in `colors` ([middle, around
@@ -33,13 +38,10 @@ export function glowProp(me, { power, r, pulse, at, colors }) {
     const q = at(), s = me.s, k = glow.power * (1 + glow.pulse * Math.sin(now / 240)), R = glow.r * Math.min(1.6, k);
     if (R < 1) return;
     const ctx = env.ctx, base = ctx.globalAlpha, n = Math.ceil(R);
-    const left = Math.round(q.x - s / 2), top = Math.round(q.y - s / 2);
-    // Row by row, those alike beside each other in one piece (there can be a thousand of them).
-    for (let y = -n; y <= n; y++) for (let x = -n, from = x, was = 0, color = null; x <= n + 1; x++) {
-      const d = Math.hypot(x, y) / R, a = d < 1 && x <= n ? inSteps(Math.min(0.75, k) * (1 - d) * (1 - d) * 0.6) : 0, its = a ? colors[d < 0.35 ? 0 : 1] : null;
-      if (a === was && its === color) continue;
-      if (was) { ctx.globalAlpha = base * was; ctx.fillStyle = color; ctx.fillRect(left + from * s, top + y * s, (x - from) * s, s); }
-      from = x; was = a; color = its;
+    for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
+      const d = Math.hypot(x, y) / R;
+      if (d >= 1) continue;
+      lightPx(ctx, q.x + x * s, q.y + y * s, s, d < 0.35 ? colors[0] : colors[1], Math.min(0.75, k) * (1 - d) * (1 - d) * 0.6, base);
     }
     ctx.globalAlpha = base;
   };

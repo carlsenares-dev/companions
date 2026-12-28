@@ -16,7 +16,7 @@ import { say } from '../speech.js';
 import { SKINS, skinsFor } from '../skins.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
-import { coat, spread } from './paintover.js';
+import { coat } from './paintover.js';
 import { RAINBOW } from './flashpunch.js';
 import { friendNear, nextTo, pebbleProp } from './gentlefive.js';
 
@@ -47,7 +47,7 @@ export async function admire([g, gF]) {
     // There!
     const key = coatFor(F), paint = key && coat(F, key, HOLD);
     q.eyes = 'wide';
-    await spread(800, g, F, paint, t => { if (Math.random() < 0.35) glitter(F.x, F.y, F.shape.bw / 2 + 2, F.shape.bh + 2, F.s); });
+    await animate(800, g, t => { if (paint) paint.progress = t; if (Math.random() < 0.35) glitter(F.x, F.y, F.shape.bw / 2 + 2, F.shape.bh + 2, F.s); });
     pulse(F, 'stretch');
     let hop = 0;
     await animate(2200, g, t => {

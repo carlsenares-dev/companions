@@ -18,7 +18,7 @@ import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, blockWork, kindOf, ownColor } from './playerblocks.js';
 import { arcHeight } from './bounce.js';
 import { pinned } from './weapons.js';
-import { together, free } from './company.js';
+import { free } from './company.js';
 
 // All in its pixels, from the middle of the box's floor (times the box's size).
 const IN = 4;                    // the side walls' inner sides
@@ -34,13 +34,13 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export const meanwhile = job => { job.catch(() => {}); return job; };
 
-// ---------- for playerhide.js and the bed (playerbed*.js) too: cushions with a place of their own ----------
+// ---------- for playerbed.js and playerhide.js too: cushions with a place of their own ----------
 // One of me's, of the kind it builds with now: the how manyeth, its place (its middle: x across, up from
 // the ground) and how it lies there; dx, dup and turn: how far it's off that just now. t: null, it isn't there yet; 0..1, on its way (toss).
 export const cushion = (me, n, x, up, rot = 0) => ({ n, kind: kindOf(me), x, up, rot, dx: 0, dup: 0, turn: 0, flat: 0, t: null });
 // Where it is now, `k` times as big, its place counted from the point at() on screen: its middle there
 // (its pixels), its turn and size.
-export function whereIs(me, at, c, k = 1) {
+function whereIs(me, at, c, k = 1) {
   const s = me.s, o = at(), to = { x: (c.x + c.dx) * k, up: (c.up + c.dup) * k, rot: c.rot + c.turn, size: k };
   if (!(c.t < 1)) return to;
   const t = c.t, f = c.from;
@@ -55,6 +55,12 @@ export function drawCushion(me, at, c, k = 1) {
 export async function toss(g, c, from, { ms = 260, over = 6, spin = 2 * Math.PI } = {}) {
   Object.assign(c, { from, over, spin, t: 0 });
   await animate(ms, g, t => { c.t = t; });
+}
+// It's put somewhere else (x, up): it flies there from where it is.
+export function carry(g, me, at, c, x, up, how) {
+  const o = at(), q = whereIs(me, at, c), from = { x: o.x + q.x * me.s, y: o.y - q.up * me.s, size: q.size };
+  Object.assign(c, { x, up, rot: 0, dx: 0, dup: 0, turn: 0 });
+  return toss(g, c, from, { spin: 0, ...how });
 }
 // They come loose and tumble down; without their air, or big ones, they burst where they are.
 export function tumble(me, at, list, k = 1) {
@@ -102,7 +108,7 @@ export function partnerFor(me, goes) {
   return cast.filter(o => free(me, o) && (!me.idle || far(o) < ASKS * me.s) && goes(o)).sort((a, b) => far(a) - far(b))[0];
 }
 // Their run tokens, each good only as long as the other's is.
-export const asTwo = (a, b) => together([a, b]);
+export const asTwo = (a, b) => [[a, b], [b, a]].map(([g, other]) => ({ me: g.me, get n() { return isCurrent(other) ? g.n : -1; } }));
 // The point a spot is at, { ledge, x }, wherever its window goes (the last one, once that's gone).
 export function placeAt({ ledge, x }) {
   const q0 = ledge.geom(), dx = x - q0.x1;

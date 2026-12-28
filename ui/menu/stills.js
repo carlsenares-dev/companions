@@ -5,26 +5,19 @@ import { isMadeId } from '../../engine/made-name.js';
 
 const FOLDER = new URL('../../companions/', import.meta.url), asked = new Map();         // id -> what there is, or null
 
-// { src, at(key) }: the file, and how many stand before that move's, or null.
-// A failed request can try again on a later drawing, at most once a second.
-const retry = new Map();
+// { src, at(key) }: the file, and how many stand before that move's, or null. It's asked for once, and until it is here there is
+// nothing (null); heard() says that it came.
 export function stillsOf(id, heard) {
-  if (isMadeId(id) || retry.get(id) > Date.now()) return null;
+  if (isMadeId(id)) return null;
   if (!asked.has(id)) {
     asked.set(id, null);
-    load(id).catch(() => null).then(found => {
-      if (!found) { asked.delete(id); retry.set(id, Date.now() + 1000); return; }
-      retry.delete(id);
-      asked.set(id, found);
-      heard();
-    });
+    load(id).then(found => { if (found) { asked.set(id, found); heard(); } }, () => {});
   }
   return asked.get(id);
 }
 async function load(id) {
-  const answer = await fetch(new URL(`${id}/stills.json`, FOLDER), retry.has(id) ? { cache: 'reload' } : undefined);
+  const answer = await fetch(new URL(`${id}/stills.json`, FOLDER));
   if (!answer.ok) return null;
   const all = await answer.json();
-  if (!all || typeof all !== 'object' || Array.isArray(all)) return null;
   return { src: new URL(`${id}/stills.png`, FOLDER).href, at: key => (Object.hasOwn(all, key) && Number.isInteger(all[key]?.at) ? all[key].at : null) };
 }

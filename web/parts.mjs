@@ -74,7 +74,7 @@ export async function companionParts(ids, { snow = false } = {}) {
   const designs = {}, entries = {};
   for (const id of ids) designs[id] = await readDesign(id, { snow });
   for (const id of ids) {
-    const names = [...new Set(abilityNames(designs[id]))].sort();
+    const names = [...new Set(abilityNames(designs[id]))].sort();                      // includes attacks with a friend
     for (const name of names) await fs.access(path.join(ABILITIES, name + '.js'));
     const extra = {};
     for (const other of await drawnBy(names)) {
@@ -119,7 +119,7 @@ export async function madeParts() {
 }
 
 // Each language's texts (i18n/<code>.json, those written so far) in two parts of their own: what the
-// companions say and the settings button (`say.*` and `menu.tray.settings`, the entry lang-<code>), loaded at the start, and the rest of the menu (lang-<code>-menu),
+// companions say (`say.*`, the entry lang-<code>), loaded at the start, and the menu's texts (lang-<code>-menu),
 // loaded with the menu (most of a table). English is built in.
 export async function languageParts() {
   const languages = [], entries = {};
@@ -128,7 +128,7 @@ export async function languageParts() {
     try { text = await fs.readFile(path.join(ROOT, 'i18n', code + '.json'), 'utf8'); } catch { continue; }
     let table;
     try { table = JSON.parse(text); } catch (e) { throw new Error(`i18n/${code}.json is not valid JSON: ${e.message}`); }
-    const said = ([key]) => key.startsWith('say.') || key === 'menu.tray.settings';
+    const said = ([key]) => key.startsWith('say.');
     entries['lang-' + code] = `export default ${JSON.stringify(Object.fromEntries(Object.entries(table).filter(said)))};`;
     entries['lang-' + code + '-menu'] = `export default ${JSON.stringify(Object.fromEntries(Object.entries(table).filter(e => !said(e))))};`;
     languages.push(code);

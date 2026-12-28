@@ -13,7 +13,6 @@
 // it. The container keeps those colors, so it follows the skin.
 
 import { wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
-import { recipient, glance, standingBy } from './recipient.js';
 import { cast, pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -81,10 +80,14 @@ async function shipAway(g, box, full = FULL) {
   fx.star(box.x, box.y - 3 * s, 600);
 }
 
+// Others it can deliver to: on screen and standing around (not on the move, carried, asleep, at
+// home or dancing).
+const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
+
 // A delivery: down beside the friend (on its side toward the whale, if there's room between them),
 // a thump, the doors open and out comes a burst of confetti and a heart. The friend looks at it.
-async function deliver(g, box, friend, here) {
-  if (!here() || !standingBy(g.me, friend)) return shipAway(g, box);          // it went off meanwhile
+async function deliver(g, box, friend) {
+  if (!free(g.me, friend)) return shipAway(g, box);          // it went off meanwhile
   const me = g.me, s = me.s, base = baseOf(friend.anchor), q = base.geom();
   if (!q) return shipAway(g, box);
   const half = (friend.shape.bw / 2 + 7) * s, clear = (me.shape.bw / 2 + 7) * s;
@@ -95,19 +98,18 @@ async function deliver(g, box, friend, here) {
   const dist = Math.hypot(to().x - box.x, to().y - box.y);
   await fly(g, box, to, clamp(dist / (70 * s), 0.7, 1.8) * 1000, clamp(dist / (4 * s), 8, 24));
   fx.burst(box.x, box.y, s, DUST, 10, 8, 20, 360);
-  // (Whoever walked on meanwhile doesn't look at it. It opens all the same, and fades.)
-  const restore = here() && standingBy(me, friend) && baseOf(friend.anchor).id === base.id ? glance(friend, box.x > friend.x ? 'right' : 'left') : null;
-  try {
-    await wait(550, g);
-    box.open = friend.x > box.x ? 1 : -1;                         // its doors open toward the friend
-    const door = box.x + box.open * 3 * s;
-    fx.burst(door, box.y - 3 * s, s, PARTY_COLORS, 16, 10, 30, 750);
-    fx.heart(door, box.y - 6 * s, s);
-    for (let k = 0; k < 3; k++) fx.star(box.x + rand(-5, 6) * s, box.y - rand(5, 10) * s, 500 + k * 120);
-    await wait(900, g);
-    await animate(380, g, t => { box.alpha = 1 - t; });
-    fx.puff(box.x, box.y - 2 * s, s);
-  } finally { restore?.(); }
+  const looked = free(me, friend);
+  if (looked) friend.pose.eyes = box.x > friend.x ? 'right' : 'left';
+  await wait(550, g);
+  box.open = friend.x > box.x ? 1 : -1;                         // its doors open toward the friend
+  const door = box.x + box.open * 3 * s;
+  fx.burst(door, box.y - 3 * s, s, PARTY_COLORS, 16, 10, 30, 750);
+  fx.heart(door, box.y - 6 * s, s);
+  for (let k = 0; k < 3; k++) fx.star(box.x + rand(-5, 6) * s, box.y - rand(5, 10) * s, 500 + k * 120);
+  await wait(900, g);
+  await animate(380, g, t => { box.alpha = 1 - t; });
+  fx.puff(box.x, box.y - 2 * s, s);
+  if (looked && free(me, friend) && friend.pose.eyes !== 'center') friend.pose.eyes = 'center';
 }
 
 // A fresh container comes down out of the sky onto the stack, with a clunk.
@@ -191,15 +193,14 @@ export default {
     const me = g.me, p = me.pose;
     if (!me.anchor || !canShip(me)) return;
     // The nearest friend standing around, if any.
-    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    const here = friend && recipient(friend);
+    const friend = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
     p.eyes = 'up';
     await wait(300, g);
     let lift;
     try {
       lift = await liftOff(g);
       p.eyes = 'center';
-      if (friend) await deliver(g, lift.box, friend, here); else await shipAway(g, lift.box);
+      if (friend) await deliver(g, lift.box, friend); else await shipAway(g, lift.box);
       props.delete(lift.prop);
       await wait(500, g);
       await load(g);

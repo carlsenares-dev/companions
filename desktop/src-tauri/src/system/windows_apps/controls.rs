@@ -252,25 +252,9 @@ pub(super) fn parts(els: &[El], unit: f64) -> Vec<Part> {
             text: e.has_text,
             id: e.id,
             page: false,
-            clipped: clipped(els, e),
             covered: Covered::default(),
         })
         .collect()
-}
-
-/// What shows only as much of what it holds as fits into it.
-const SCROLLS: [UIA_CONTROLTYPE_ID; 4] = [UIA_ListControlTypeId, UIA_TreeControlTypeId, UIA_DataGridControlTypeId, UIA_DocumentControlTypeId];
-
-/// Whether an element's top and its bottom are cut off: they lie outside something that scrolls (`SCROLLS`), which shows a part of it.
-fn clipped(els: &[El], e: &El) -> [bool; 2] {
-    let (mut cut, mut at) = ([false; 2], e.parent);
-    while let Some(holder) = at.map(|k| &els[k]) {
-        if SCROLLS.iter().any(|t| t.0 == holder.kind) && holder.rect.intersect(&e.rect).is_some() {
-            cut = [cut[0] || e.rect.top < holder.rect.top, cut[1] || e.rect.bottom > holder.rect.bottom];
-        }
-        at = holder.parent;
-    }
-    cut
 }
 
 #[cfg(test)]
@@ -314,55 +298,6 @@ mod tests {
             assert_eq!(role(kind.0), expected, "control type {}", kind.0);
         }
         assert_eq!(role(0), Other);
-    }
-
-    #[test]
-    fn a_row_scrolled_half_out_of_its_list_has_no_line_where_it_is_cut() {
-        use super::super::super::spots::{window_spots, Find, Measure};
-        use super::super::super::Rect;
-        use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
-
-        // (Any element does: only what is told of it here counts.)
-        let element = unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            Uia::new().expect("UI Automation").automation.GetRootElement().expect("the desktop")
-        };
-        let el = |kind: UIA_CONTROLTYPE_ID, rect, parent, id| El {
-            kind: kind.0,
-            rect,
-            parent,
-            offscreen: false,
-            password: false,
-            has_text: false,
-            searchy: false,
-            class: String::new(),
-            web: None,
-            unread: false,
-            worded: false,
-            id,
-            element: element.clone(),
-        };
-        let window = Rect::new(0, 0, 1000, 800);
-        // A picture in the first row and one in the last, both rows cut; the row between them whole.
-        let els = [
-            el(UIA_WindowControlTypeId, window, None, 1),
-            el(UIA_ListControlTypeId, Rect::new(100, 200, 900, 700), Some(0), 2),
-            el(UIA_ListItemControlTypeId, Rect::new(100, 100, 900, 300), Some(1), 3),
-            el(UIA_ImageControlTypeId, Rect::new(120, 150, 420, 280), Some(2), 4),
-            el(UIA_ListItemControlTypeId, Rect::new(100, 300, 900, 500), Some(1), 5),
-            el(UIA_ListItemControlTypeId, Rect::new(100, 500, 900, 750), Some(1), 6),
-            el(UIA_ImageControlTypeId, Rect::new(120, 720, 420, 740), Some(5), 7),
-        ];
-        let parts = parts(&els, 1.0);
-        let cut: Vec<_> = parts.iter().map(|p| p.clipped).collect();
-        // (The last picture lies wholly outside the list, so nothing of it is cut.)
-        assert_eq!(cut, [[false; 2], [false; 2], [true, false], [true, false], [false; 2], [false, true], [false; 2]]);
-        let measure = Measure { unit: 1.0, size: 5.0 };
-        let spots = window_spots(&parts, &window, measure, ("a.exe", "A"), Find { fields: true, edges: true, by_hand: true });
-        assert!(spots.iter().all(|s| s.y != 100 && s.y != 150), "{spots:?}");
-        let whole: Vec<Part> = parts.into_iter().map(|p| Part { clipped: [false; 2], ..p }).collect();
-        let spots = window_spots(&whole, &window, measure, ("a.exe", "A"), Find { fields: true, edges: true, by_hand: true });
-        assert!(spots.iter().any(|s| s.y == 100 || s.y == 150), "uncut, there would be a place: {spots:?}");
     }
 
     #[test]

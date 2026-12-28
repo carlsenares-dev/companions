@@ -408,7 +408,7 @@ test('a browser that can\'t unpack a PNG gets an answer of its own', async () =>
   try {
     missing('CompressionStream', 'DecompressionStream');
     const { refused, ...rest } = await openSkin(bytes);
-    assert.deepEqual([refused, rest], [{ code: 'too-old', text: 'This needs a newer browser. On a Mac, update macOS. (macOS 13.3+)' }, {}]);
+    assert.deepEqual([refused, rest], [{ code: 'too-old', text: 'This needs a newer browser. On a Mac, update macOS.' }, {}]);
     assert.equal((await openSkin(new Uint8Array(Buffer.from('not a picture')))).refused.code, 'not-png');   // what's wrong with the file comes first
     globalThis.CompressionStream = pack;
     assert.equal((await openSkin(bytes)).refused.code, 'too-old');

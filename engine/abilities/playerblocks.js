@@ -146,11 +146,11 @@ export function stackOf(rise) {
 }
 
 // at(): the screen point the work stands on. Its blocks are placed in its builder's pixels from
-// there: put(x, top), the middle of the block across and its top edge upward. list: those there are, in the order they were put down.
+// there: put(x, top), the middle of the block across and its top edge upward.
 export function blockWork(me, at) {
   const s = me.s, list = [], gift = 1 + Math.floor(Math.random() * 3);   // (one of the first few is a friend's, if it was given one)
   let last = clockNow(), count = 0;
-  const work = { kind: 'blocks', owner: null, sway: 0, list,
+  const work = { kind: 'blocks', owner: null, sway: 0,
     // How far something `up` pixels above the ground sways to the side now (a high stack: sway 1).
     swayAt: up => (work.sway ? work.sway * Math.min(3, (Math.max(0, up) / 55) ** 1.6) * Math.sin(clockNow() / 190) : 0) };
 
@@ -179,6 +179,8 @@ export function blockWork(me, at) {
     Object.assign(b, { loose: true, x: q.x, y: q.y, vx: vx * s, vy: vy * s, spin, rot: q.rot || 0, hits: 0, hit: -Infinity });
     b.ground = surfaceBelow(q.x, q.y - 3 * s).g.y;
   };
+  // One of them is gone, at once.
+  work.take = b => { if (list.includes(b)) list.splice(list.indexOf(b), 1); };
   // Lets go of all of it, one block after the other, `every` ms apart, in the order they were put
   // down (or the other way round).
   work.letGo = ({ every = 45, after = 0, backward = false } = {}) => {

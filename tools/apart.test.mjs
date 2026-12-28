@@ -4,10 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, WINDOW } from './lib/live.mjs';
 import * as acts from '../engine/acts.js';
-import { freeBeside, leftFree } from '../engine/apart.js';
+import { freeBeside } from '../engine/apart.js';
 import { baseOf, bodyAt } from '../engine/companion.js';
 import { ownIdle } from '../engine/catalog.js';
-import { props } from '../engine/stage.js';
 import { cornerOf } from '../engine/abilities/cornernap.js';
 import { createStill } from '../web/still.js';
 
@@ -66,27 +65,6 @@ test('the stretches the others leave free, by how large each of them is, and whe
   // On its way it takes both places.
   bit.dest = { ...ferris.anchor, dx: 300 }; bit.moving = true;
   assert.deepEqual(freeBeside(clawd, { but: [ferris] })(100, 1500, 500, S, small), [[100, 320], [480, 1500]]);
-  // For whoever doesn't mind who comes past it: only where they are going, and where the others rest.
-  world.place('bit', 'window', 1000);
-  bit.dest = { ...ferris.anchor, dx: 300 }; bit.moving = true;
-  assert.deepEqual(freeBeside(clawd, { but: [ferris] })(100, 1500, 500, S, small), [[100, 320], [480, 920], [1080, 1500]]);
-  assert.deepEqual(freeBeside(clawd, { but: [ferris], passing: false })(100, 1500, 500, S, small), [[100, 320], [480, 1500]]);
-  bit.dest = null; bit.moving = false;
-  assert.deepEqual(freeBeside(clawd, { but: [ferris], passing: false })(100, 1500, 500, S, small), [[100, 920], [1080, 1500]]);
-}, { alive: false }));
-test('... and what somebody built leaves free, but for its own', () => screen(['clawd', 'bit'], async world => {
-  const [clawd, bit] = ['clawd', 'bit'].map(world.me), box = { l: -20, r: 30, t: 400, b: 500 }, left = how => leftFree(clawd, 100, 1500, 500, box, how);
-  world.place('clawd', 'floor', 100); world.place('bit', 'window', 800);
-  const built = { kind: 'something', takes: () => ({ l: 400, r: 500, t: 490, b: 520 }) }, high = { kind: 'something', takes: () => ({ l: 1000, r: 1100, t: 300, b: 400 }) };
-  const beside = left().flat();
-  assert.ok(left().length === 2 && beside[1] > 700 && beside[2] < 900, `${beside}`);
-  props.add(built); props.add(high); props.add({ kind: 'nothing' });
-  try {
-    // (Its box beside that one, a pixel between them.)
-    assert.deepEqual(left({ but: [bit] }), [[100, 400 - 30 - S], [500 + 20 + S, 1500]]);
-    assert.deepEqual(left({ but: [bit], own: built }), [[100, 1500]]);
-    assert.deepEqual(left().flat(), [100, 366, 524, ...beside.slice(1)], 'and beside the others, as ever');
-  } finally { props.clear(); }
 }, { alive: false }));
 
 test('a walk along ends where there is room, on the other side if need be', () => screen(['clawd', 'bit', 'ferris'], async world => {

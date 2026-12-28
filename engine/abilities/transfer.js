@@ -13,7 +13,7 @@ import { goalOrShow } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { filled, textOf } from './percent.js';
+import { filled, asDrawn, textOf } from './percent.js';
 
 const PACKETS = 9, WIDE = 1;     // so many packets of so many columns, and then the last one: what's left at its front end
 const GAP = 115;                 // ms from one leaving to the next
@@ -38,7 +38,7 @@ export default {
     let end = spotPoint(me, spot);
     if (!end) return;
     const q = { pct: 99, text: textOf(0) };
-    let sent = null, endDrawing;
+    let sent = null;
     try {
       setShape(me, 'side', 'side', Math.abs(end.x - me.x) > 2 * me.s ? Math.sign(end.x - me.x) : me.face || 1);
       await wait(220, g);
@@ -53,7 +53,7 @@ export default {
         const k = Math.min(hops - 1, Math.floor(u * hops)), h = u * hops - k;
         return { x: lerp(x0, end.x, u), y: lerp(y0, end.y, u) - 4 * h * (1 - h) * (k === hops - 1 ? 13 : 5) * s0 };
       };
-      endDrawing = filled(g, () => q);
+      filled(g, () => q);
       // Its packets, each where it is by now; the ones there stand in their places.
       sent = { kind: 'packets', owner: me, drawFront(now) {
         const { list, look } = packetsOf(me, now);
@@ -103,10 +103,9 @@ export default {
       fx.star(me.x + me.face * me.shape.bw / 2 * me.s, me.y - 9 * me.s, 420);
       await wait(260, g);
     } finally {
-      endDrawing?.();
       if (sent) props.delete(sent);
       me.alpha = 1;
-      if (isCurrent(g)) { Object.assign(p, { variant: null, eyes: 'center' }); }
+      if (isCurrent(g)) { asDrawn(me); Object.assign(p, { variant: null, eyes: 'center' }); }
     }
     setShape(me, 'normal', 'front');
     await wait(100, g);
