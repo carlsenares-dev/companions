@@ -2,7 +2,7 @@
 // they are now, so nothing here names a companion or a way to travel that may not be there.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTIONS, airborne, possible } from '../../../engine/catalog.js';
+import { ACTIONS, airborne, ownTravel, possible } from '../../../engine/catalog.js';
 import { readMade, writeMade } from '../../../engine/made-file.js';
 import { OUTFITS, wardrobe } from '../../../engine/outfits.js';
 import { applyPlan } from '../../../engine/plans.js';
@@ -21,37 +21,38 @@ export function knownIn(checkouts) {
   return first.filter(id => others.every(ids => ids.includes(id)));
 }
 
+// The ways to travel one has: its own, and the general ones, where it goes by those.
+const general = ACTIONS.filter(a => a.general).map(a => a.id), generalOf = d => general.filter(key => possible(d, key)), waysOf = d => [...ownTravel(d), ...generalOf(d)];
+
 // `players`: Bit (the companion of a first start) or whoever comes first, and as few others as show
-// every general way to travel that somebody has, at least two in all. `ways`: which of those ways
+// every general way to travel that somebody has, at least two in all. `ways`: which ways to travel
 // each of them shows ([{ id, key }], every way of every player). `four`: them and more, up to four.
 export function castOf(designs) {
-  const general = ACTIONS.filter(a => a.general).map(a => a.id);
-  const waysOf = d => general.filter(key => possible(d, key));
   // On the ground: one that floats has no place to stand.
   const walkers = designs.filter(d => !airborne(d));
   const players = [walkers.find(d => d.id === 'bit') ?? walkers[0]];
-  const shown = () => new Set(players.flatMap(waysOf));
+  const shown = () => new Set(players.flatMap(generalOf));
   for (;;) {
-    const seen = shown(), adds = d => waysOf(d).filter(key => !seen.has(key)).length;
+    const seen = shown(), adds = d => generalOf(d).filter(key => !seen.has(key)).length;
     const next = walkers.filter(d => !players.includes(d)).reduce((best, d) => (adds(d) > (best ? adds(best) : 0) ? d : best), null);
     if (!next) break;
     players.push(next);
   }
   const others = walkers.filter(d => !players.includes(d));
-  if (players.length < 2 && others.length) players.push(others.shift());
+  if (players.length < 2 && others.length) players.push(others.splice(Math.max(0, others.findIndex(d => ownTravel(d).length)), 1)[0]);
   return { players: players.map(d => d.id), four: [...players, ...others].slice(0, 4).map(d => d.id),
     ways: players.flatMap(d => waysOf(d).map(key => ({ id: d.id, key }))) };
 }
 
 // Who spends a long day on the screen (day.mjs), picked by `random`: `regulars`, Bit and five others, who are there all
 // the time, and `visitors`, two who take the place of two of them for a while. `walkers`: those of the regulars that
-// stand on things and can be sent somewhere; `ways`: which general ways to travel they show ([{ id, key }]).
+// stand on things and can be sent somewhere; `ways`: which ways to travel they show ([{ id, key }]).
 export function dayCast(designs, random, { regulars = 6, visitors = 2 } = {}) {
-  const general = ACTIONS.filter(a => a.general).map(a => a.id), rest = designs.filter(d => d.id !== 'bit'), picked = [];
+  const rest = designs.filter(d => d.id !== 'bit'), picked = [];
   while (picked.length < regulars - 1 + visitors) picked.push(...rest.splice(Math.floor(random() * rest.length), 1));
   const all = [designs.find(d => d.id === 'bit'), ...picked.splice(0, regulars - 1)], walkers = all.filter(d => !airborne(d));
   return { regulars: all.map(d => d.id), visitors: picked.map(d => d.id), walkers: walkers.map(d => d.id),
-    ways: walkers.flatMap(d => general.filter(key => possible(d, key)).map(key => ({ id: d.id, key }))) };
+    ways: walkers.flatMap(d => waysOf(d).map(key => ({ id: d.id, key }))) };
 }
 
 // `n` of them, for runs with more and more (many.mjs): spread over the whole list of companions/index.json, so a few are

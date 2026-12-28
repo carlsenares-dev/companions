@@ -5,6 +5,8 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { designs, ids, live } from './lib/live.mjs';
 import { scene } from './lib/ultra-bystanders.mjs';
+import { makeStage } from './lib/pretend-stage.mjs';
+import { LoggedCanvas } from './lib/logged-canvas.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, Cancelled } = await import('../engine/core.js');
@@ -17,6 +19,7 @@ const { OUTFITS } = await import('../engine/outfits.js');
 const { ability, loadAbilities } = await import('../engine/abilities.js');
 const { duelOn } = await import('../engine/duel.js');
 const { duel } = await import('../engine/fights.js');
+const { findWay, getAway } = await import('../engine/getaway.js');
 const fx = await import('../engine/particles.js');
 await loadAbilities(designs);
 
@@ -27,8 +30,8 @@ const state = ({ x, y, s, tint, jump, alpha, sink, rot, rotAround, anchor, view,
 
 function counter() {
   const ctx = document.createElement('canvas').getContext('2d');
-  let squares = 0, pictures = 0, angle, cy;
-  const count = { ctx, most: 0, images: 0, tallest: 0, contacts: 0, turns: [], hits: [],
+  let squares = 0, pictures = 0, angle, cx, cy;
+  const count = { ctx, most: 0, images: 0, tallest: 0, contacts: 0, turns: [], hits: [], tips: new Map(),
     reset() { squares = pictures = 0; },
     end() { count.most = Math.max(count.most, squares); count.images = Math.max(count.images, pictures); },
   };
@@ -38,7 +41,7 @@ function counter() {
     if (!box.every(Number.isFinite)) assert.fail('invalid square');
     squares++;
   };
-  ctx.translate = (x, y) => { cy = y; };
+  ctx.translate = (x, y) => { cx = x; cy = y; };
   ctx.rotate = a => { angle = a; };
   ctx.drawImage = (image, ...args) => {
     assert.ok(image.width && image.height && args.every(Number.isFinite));
@@ -49,6 +52,7 @@ function counter() {
     count.tallest = Math.max(count.tallest, h);
     const t = [...props].find(o => o.kind === 'heartquake')?.t;
     if (t < 2870 || t > 7900) return;
+    count.tips.set(Math.round(t), cx - Math.sin(angle) * h / 2);
     let low = -Infinity;
     for (const [x, y] of image.rim) low = Math.max(low, x * Math.sin(angle) + y * Math.cos(angle));
     assert.ok(Math.abs(cy + low * h / image.height - floorY()) < 1, `floating at ${t} ms`);
@@ -73,7 +77,7 @@ function captureGlass(canvas) {
 
 let time = 0;
 async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite', cut = Infinity, remove = false,
-  them, skin, reject = false, moved = () => {}, sample = () => {}, step = 32, measure = false } = {}) {
+  them, skin, seated = false, reject = false, slips, moved = () => {}, sample = () => {}, drawn = () => {}, step = 32, measure = false } = {}) {
   const [W, H, S] = screen, [x, to, high] = place, draws = counter(), random = Math.random, make = document.createElement;
   const start = time += 100000, floor = H - 34;
   let frames = [], timers = [], over = false, failed;
@@ -94,13 +98,14 @@ async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite
     if (skin) me.look = lookFor(me.design, skin);
     const foes = Array.from({ length: them?.length ?? n }, (_, i) => stand(them?.[i] ?? ['terminal', 'duck', 'clawd'][i % 3],
       i ? 0.06 + i * 0.12 : to, high > 0 && !i));
+    if (seated) foes[0].pose.sit = true;
     const all = [...foes, me], before = all.map(state);
     cast.splice(0, cast.length, ...all);
     const attack = ability(me.design.fight.ultra);
     attack.ultra(startRun(me), foes, o => {
       draws.hits.push([foes.indexOf(o), time - start, o.x, o.y]);
       return !reject;
-    }).then(() => { over = true; }, e => { over = true; if (!(e instanceof Cancelled)) failed = e; });
+    }, slips).then(() => { over = true; }, e => { over = true; if (!(e instanceof Cancelled)) failed = e; });
     async function frame(delta) {
       time += delta;
       const due = frames; frames = [];
@@ -120,6 +125,7 @@ async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite
       }
       for (const c of cast) drawCompanion(c, time);
       drawStageFront(time); fx.draw(time);
+      drawn(time - start, foes);
       draws.end();
     }
     const fast = cut !== Infinity;
@@ -153,6 +159,98 @@ for (const screen of [small, big]) test(`one blow each from either side and on a
   }
 });
 
+test('breaking on the empty spot never startles someone beside her', async () => {
+  let asked = 0, eyes;
+  const { hits, ms } = await play({ place: [0.4, 0.5], step: 16,
+    slips(foe, until) {
+      asked++;
+      assert.ok(until >= 350 && until <= 850);
+      eyes = foe.pose.eyes;
+      return { x: foe.x, y: foe.y };
+    },
+    sample(t, [foe]) {
+      if (asked) assert.equal(foe.pose.eyes, eyes);
+      assert.equal(fx.count(), 0);
+    },
+  });
+  assert.deepEqual([asked, hits], [1, []]);
+  assert.ok(ms < 3600);
+});
+
+test('on a window the leap stays clear of the spinning glass from either side', async () => {
+  for (const [W, H] of [small, big]) for (const level of [0.12, 0.25, 0.4, 0.6]) for (const both of [false, true]) for (const dir of [-1, 1]) {
+    const s = Math.min(W === 760 ? 3 : 5, Math.floor(level * H / 25)), w = W / s, h = H / s;
+    const label = `${W}, y=${level}, both=${both}, direction=${dir}`;
+    const canvas = new LoggedCanvas(), ctx = canvas.getContext('2d');
+    const stage = makeStage({ w, h, s, canvas, windows: [{ id: 'edge', x1: 0, x2: w, rise: h * (1 - level) - 6 }] });
+    try {
+      const by = stage.add(designs.aphrodite, both ? 'edge' : 'floor', w * (0.5 - dir * 0.35));
+      const foe = stage.add(designs.ares, 'edge', w * 0.5), attack = ability('heartquake');
+      const kit = { span: (_, ledge) => ({ lo: 10 * s, hi: W - 10 * s, g: ledge.geom() }),
+        crowded: () => false, face() {}, drop() { assert.fail('lost the window'); } };
+      let center, angle, frames = 0, over = false, landed = false;
+      ctx.translate = x => { center = x; };
+      ctx.rotate = a => { angle = a; };
+      ctx.drawImage = (image, x, y, width, height) => {
+        if (image.width !== 64 || image.height !== 60 || ![...props].some(p => p.kind === 'kiss')) return;
+        // Even the near corner of the rotated canvas must miss its body.
+        const reach = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2;
+        assert.ok(dir * (foe.x - center) > reach + foe.shape.bw * foe.s / 2, `${label}, frame ${frames}`);
+        frames++;
+      };
+      await stage.play(100);
+      stage.run(by, async g => {
+        await attack.ultra(g, [foe], () => assert.fail('struck'), (target, ms) => {
+          const place = { x: target.x, y: target.y }, ways = attack.clear(by, target);
+          const way = findWay(target, by, place, ways, kit);
+          assert.ok(way, label);
+          stage.run(target, async token => { await getAway(token, by, place, way, ms, kit); landed = true; });
+          return place;
+        });
+        over = true;
+      });
+      await stage.play(5000, () => over && landed);
+      assert.deepEqual(stage.errors.map(String), [], label);
+      assert.ok(over && landed && frames > 40 && dir * (foe.x - W / 2) > 0, label);
+    } finally { stage.done(); }
+  }
+});
+
+test('the point meets each runner where it began, including an uneven row', async () => {
+  for (const [x, to, n] of [[0.7, 0.85, 1], [0.3, 0.15, 1], [0.44, 0.93, 3], [0.56, 0.07, 3]]) {
+    const { hits, tips } = await play({ screen: big, place: [x, to], n, step: 16, measure: true });
+    assert.equal(hits.length, n);
+    for (const [i, t, at] of hits) {
+      assert.ok(Math.abs(at - big[0] * (i ? 0.06 + i * 0.12 : to)) < 1, `runner ${i} moved to ${at}`);
+      assert.ok(Math.abs(tips.get(t) - at) < 1, `point at ${tips.get(t)}, runner at ${at}`);
+    }
+  }
+});
+
+test('the glass rolls behind her and unhurt onlookers all the way out', async () => {
+  let seen = 0;
+  await play({ place: [0.55, 0.74], measure: true, step: 40, sample(t, foes, draws) {
+    if (t >= 6230 && t < 7900) {
+      assert.ok(draws.tips.has(t), `glass missing behind companions at ${t}`);
+      seen++;
+    }
+  } });
+  assert.ok(seen > 40);
+});
+
+test('a refused blow rolls away past the edge without flattening the target', async () => {
+  for (const place of places.slice(0, 2)) {
+    const { hits, tips } = await play({ place, reject: true, step: 16, measure: true,
+      sample(t, [foe]) { if (t >= 6230) assert.equal(foe.alpha, 1); },
+    });
+    assert.equal(hits.length, 1);
+    const [, hit] = hits[0];
+    for (let t = hit; t <= 7900; t += 16) assert.ok(tips.has(t), `glass vanished at ${t}`);
+    const end = tips.get(7888);
+    assert.ok(place[0] < place[1] ? end > small[0] : end < 0, `point at ${end}`);
+  }
+});
+
 test('both shoulders and the point roll on the floor, right up to full height', async () => {
   for (const screen of [small, big]) for (const place of places.slice(0, 2)) {
     const { contacts, tallest, turns } = await play({ screen, place, measure: true });
@@ -179,6 +277,13 @@ test('a refused blow or a new run gets no paper heart or adoring face', async ()
     } });
     assert.equal(hits.length, 3);
   }
+});
+
+test('putting an admirer down again never puts it back under the paper', async () => {
+  await play({
+    moved(t, [foe]) { foe.held = t >= 6600 && t < 6800; },
+    sample(t, [foe]) { if (t >= 6600) assert.equal(foe.alpha, 1); },
+  });
 });
 
 test('the whole look including a hat disappears under the heart', async t => {
@@ -210,6 +315,35 @@ test('her own outfits can all blow the kiss', async () => {
   for (const skin of Object.keys(designs.aphrodite.skins)) await play({ skin, step: 80 });
 });
 
+test('a seated cat gets up to run and the admirer lands on its feet', async () => {
+  let saw = false;
+  await play({ them: ['cat'], seated: true, place: [0.2, 0.7, 1],
+    sample(t, [cat]) {
+      if (t > 2700 && t < 6200) assert.equal(cat.pose.sit, false);
+    },
+    drawn(t, [cat]) {
+      if (t > 8750 && t < 8940) {
+        saw = true;
+        assert.ok(cat.bbox.b <= floorY(), `feet at ${cat.bbox.b} below ${floorY()}`);
+      }
+    },
+  });
+  assert.ok(saw);
+});
+
+test('turning to run keeps the stride and eases the lean through upright', async () => {
+  let last;
+  await play({ step: 16, sample(t, [c]) {
+    if (t < 4200 || t > 4500) return;
+    if (last) {
+      assert.ok(Math.abs(c.rot - last.rot) < 0.05, `lean at ${t}`);
+      assert.ok(c.pose.stride > last.stride && c.pose.stride - last.stride < 0.3, `stride at ${t}`);
+    }
+    last = { rot: c.rot, stride: c.pose.stride };
+  } });
+  assert.ok(last.rot > 0.2);
+});
+
 test('a spectator runs off the ledge and can be picked up where it appears', async () => {
   await scene('aphrodite', async ({ world, C, D }) => {
     await world.play(5010);
@@ -225,22 +359,36 @@ test('a spectator runs off the ledge and can be picked up where it appears', asy
 });
 
 for (const friendly of [true, false]) test(`${friendly ? 'a friendly knockback' : 'whoever is beaten by an evil one'} stays with the paper and the admirer who springs out of it`, async () => {
-  await scene('aphrodite', async ({ world, B, D }) => {
+  await scene('aphrodite', async ({ world, B, C, E, D }) => {
     D.friendly = friendly;
     await world.play(6704);
     assert.ok(D.ultra.struck.has(B));
     assert.ok(D.f.get(B).heldBy?.still);
-    const offsets = [];
-    const stop = world.runtime.on('frame', () => offsets.push([B.hit?.x - B.x, B.hit?.y - B.y + B.jump]));
-    await world.play(2320);
+    const watchers = [C, E].map(c => D.watchRuns.get(c));
+    assert.ok(watchers.every(Boolean));
+    // The animation advances again after the frame. Read the feet and the click area together.
+    const offsets = [], high = new Set();
+    const stop = world.runtime.on('frame', () => {
+      for (const c of [B, C, E]) {
+        offsets.push([c.design.id, c.hit?.x - c.x, c.hit?.y - c.y, c.jump, c.alpha, c.s]);
+        if (c.y < floorY() - 6 * c.s) high.add(c);
+      }
+    });
+    await world.play(1920);
     stop();
-    assert.ok(offsets.length > 100);
-    for (const [x, y] of offsets) {
-      assert.ok(Math.abs(x) <= 9 * B.s && Math.abs(y) <= B.s, `click offset ${x}, ${y}`);
+    assert.deepEqual([C, E].map(c => D.watchRuns.get(c)), watchers);
+    assert.equal(high.size, 3);
+    assert.ok(offsets.length > 300);
+    for (const [id, x, y, jump, alpha, s] of offsets) {
+      assert.deepEqual([jump, alpha], [0, 1], id);
+      assert.ok(Math.abs(x) <= 9 * s && Math.abs(y) < 1, `${id} click offset ${x}, ${y}`);
     }
     assert.deepEqual([!!B.pose.sit, B.alpha], [false, 1], 'it goes down only when she lets go');
+    await world.until(() => !D.watchRuns.has(C) && !D.watchRuns.has(E), 500);
+    assert.ok(D.ultra.on && D.f.get(B).heldBy?.still, 'the watchers land and go down before the fighter');
     await world.until(() => !D.ultra.on);
     assert.equal(D.f.get(B).heldBy, null);
+    await world.until(() => !C.alpha && !E.alpha, 5000);
     if (!friendly) await world.until(() => B.alpha === 0, 5000);                 // (and then it pops)
     assert.deepEqual(world.errors, []);
   });
