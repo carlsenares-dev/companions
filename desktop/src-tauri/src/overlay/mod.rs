@@ -62,7 +62,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
 use crate::geometry::Rect;
 use crate::made;
-use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, Program, SessionEvent, Snapshot, SpotRules, World};
+use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
 
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
@@ -79,10 +79,10 @@ const DRAG_FEED_EVERY: Duration = Duration::from_millis(16);
 /// The idle time `COMPANIONS_DEBUG=away` reports: an hour.
 const AWAY_MS: u64 = 3_600_000;
 
-/// The setting "Also in full screen" (`true` or `false`; the settings window's switch).
+/// The setting "Show over full-screen apps" (`true` or `false`; the settings window's switch).
 /// On, a monitor with something in full screen keeps its companions: its overlay is neither
-/// hidden nor paused (on macOS it also joins full-screen Spaces), unless what fills it is an app
-/// they never go to (`Overlay::kept_out`). Off, full screen hides and pauses them.
+/// hidden nor paused (on macOS it also joins full-screen Spaces). Off, full screen hides and
+/// pauses them.
 pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 /// A primary page has drawn the first-start hint.
 pub(crate) const HINTED: &str = "desktop.hinted";
@@ -301,8 +301,8 @@ pub struct Moment {
     pub idle_ms: u64,
     /// Something fills a monitor (a video, a game, a presentation).
     pub full_screen: bool,
-    /// The companions stay over whatever fills a monitor now ("Also in full screen" is on, and it is no app they never go to),
-    /// so full screen doesn't hide them.
+    /// The companions stay over full-screen apps ("Show over full-screen apps"), so full screen
+    /// doesn't hide them.
     pub over_full_screen: bool,
     /// Everyone is hidden (`tray::set_hidden`).
     pub paused: bool,
@@ -675,12 +675,8 @@ struct Overlay {
     /// The last grab its pages spoke of (`press.rs`): their numbers count up.
     grabs: u64,
     accepting: bool,
-    /// Something fills this monitor (a video, a game), and whose window that is, as far as it is known (`fills`).
+    /// Something fills this monitor (a video, a game): hidden and paused.
     fullscreen: bool,
-    filled_by: Option<Arc<Program>>,
-    /// That is an app companions never go to: one that is switched off on its own. "Windows" as a whole doesn't count, and
-    /// neither does a window nobody can name (`keeps_out`).
-    kept_out: bool,
     /// Its page's CSS pixels are device pixels (its webview draws at scale 1, see `unit`).
     device_pixels: bool,
     /// Paused for any reason, as the page was last told.
@@ -714,8 +710,6 @@ impl Overlay {
             grabs: 0,
             accepting: false,
             fullscreen: false,
-            filled_by: None,
-            kept_out: false,
             device_pixels: false,
             paused: false,
             world: None,
@@ -772,26 +766,10 @@ impl Overlay {
         }
     }
 
-    /// What fills its monitor in this look at the desktop. Whether that began or ended. `is_never`: whether companions never go to
-    /// that app.
-    fn fills(&mut self, now: &Snapshot, is_never: impl Fn(&str) -> bool) -> bool {
-        let _ = is_never("");
-        self.filled_by = now.filled_by(&self.monitor.id);
-        self.keeps_out(is_never);
-        let full = now.fullscreen.contains(&self.monitor.id);
-        std::mem::replace(&mut self.fullscreen, full) != full
-    }
-
-    /// Asks about the app that fills its monitor, and nothing while none does: a window that is dragged brings many looks a second.
-    fn keeps_out(&mut self, is_never: impl Fn(&str) -> bool) {
-        self.kept_out = self.filled_by.as_ref().is_some_and(|program| is_never(&program.app));
-    }
-
     /// Full screen on its monitor hides and pauses it, unless the overlays stay over full-screen
-    /// apps (`over`, the setting `OVER_FULL_SCREEN`) and this is none that companions never go to (`kept_out`).
-    /// The tray hides the window in either case.
+    /// apps (`over`, the setting `OVER_FULL_SCREEN`). The tray hides the window in either case.
     fn hidden(&self, over: bool, tray: bool) -> bool {
-        tray || (self.fullscreen && !over) || self.kept_out
+        tray || (self.fullscreen && !over)
     }
 
     fn responsive(&self) -> bool {
@@ -999,7 +977,7 @@ struct State {
     /// The offer, until the primary overlay's page says it showed.
     offer: Option<Offer>,
     power: PowerState,
-    /// The setting "Also in full screen" (`OVER_FULL_SCREEN`).
+    /// The setting "Show over full-screen apps" (`OVER_FULL_SCREEN`).
     over_full_screen: bool,
     /// Show me's waiting for their page's answer: the ticket, the overlay playing it and where the
     /// answer goes; and the last ticket given.
@@ -1147,7 +1125,7 @@ impl Overlays {
     }
 
     /// A setting changed on the page `from`: every other overlay's page applies it, and the
-    /// overlays follow "Also in full screen" themselves.
+    /// overlays follow "Show over full-screen apps" themselves.
     pub fn stored(&self, from: &str, key: &str, value: &str) {
         {
             let mut st = self.shared.lock();
@@ -1191,7 +1169,7 @@ impl Overlays {
         }
     }
 
-    /// "Also in full screen" switched: every overlay at once, hidden and paused or shown
+    /// "Show over full-screen apps" switched: every overlay at once, hidden and paused or shown
     /// again where something is full screen (on macOS also joining full-screen Spaces or not).
     pub fn set_over_full_screen(&self, on: bool) {
         let (switches, shows) = {
@@ -1276,8 +1254,7 @@ impl Overlays {
 
     /// The user's switches for where companions go (`places::rules`): the finder and the watcher
     /// follow them at once, and every snapshot from then on (so every overlay's world) keeps only
-    /// what they allow. An overlay whose monitor is filled by an app that nobody goes to any more, or again, is hidden or shown at
-    /// once. Set at start, before the watcher, and whenever one of them changes. `rules` reads what is saved now. Two
+    /// what they allow. Set at start, before the watcher, and whenever one of them changes. `rules` reads what is saved now. Two
     /// changes at once take turns at that: else the first one's rules could be put in place last, and stay.
     pub fn set_places(&self, rules: impl FnOnce() -> SpotRules) {
         let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
@@ -1286,17 +1263,9 @@ impl Overlays {
             "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
             "by_hand": rules.by_hand,
         });
-        if !self.shared.apps.set_rules(rules) {
-            return;
+        if self.shared.apps.set_rules(rules) {
+            self.shared.log(logged);
         }
-        self.shared.log(logged);
-        let (switches, shows) = {
-            let mut st = self.shared.lock();
-            let shows = self.shared.sync_pause(&mut st);
-            (self.shared.reevaluate(&mut st), shows)
-        };
-        apply(switches);
-        desktop::show(shows);
     }
 
     pub fn logging(&self) -> bool {
@@ -1453,7 +1422,7 @@ impl Overlays {
         Moment {
             idle_ms,
             full_screen: st.overlays.iter().any(|o| o.fullscreen),
-            over_full_screen: st.over_full_screen && !st.overlays.iter().any(|o| o.kept_out),
+            over_full_screen: st.over_full_screen,
             paused: st.pause.tray,
             locked: st.pause.locked || st.pause.inactive,
             asleep: st.pause.asleep,
@@ -1654,7 +1623,7 @@ impl Shared {
     }
 
     /// Tells every page whether it is paused now (the tray, the session, the display, full
-    /// screen on its monitor unless the overlays stay over it: `Overlay::hidden`); returns the windows to hide or
+    /// screen on its monitor unless the overlays stay over it); returns the windows to hide or
     /// show (full screen and Hide everyone hide the window itself).
     fn sync_pause(&self, st: &mut State) -> Vec<desktop::Show> {
         let any = st.pause.any() || st.waiting_for_desktop;
@@ -1680,7 +1649,7 @@ impl Shared {
                 o.feed_out = false;
             }
             if let Some(native) = &o.native {
-                if platform::want_shown(native, true) {
+                if platform::want_shown(native, !hidden) {
                     shows.push(native.clone());
                 }
             }
@@ -4062,89 +4031,6 @@ mod tests {
         o.fullscreen = true;
         assert!(o.hidden(false, false));
         assert!(!o.hidden(true, false));
-    }
-
-    #[test]
-    fn a_look_at_the_desktop_asks_about_an_app_only_while_one_fills_the_monitor() {
-        let bounds = Rect::new(0, 0, 1512, 982);
-        let monitor = Monitor { id: "display:1".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 2.0, cutouts: Vec::new() };
-        let mut o = Overlay::new("overlay-0".into(), monitor.clone(), 1);
-        let program = |id: u64, app: &str| (id, Arc::new(Program { app: app.into(), name: app.into() }));
-        let mut now = Snapshot { monitors: vec![monitor], programs: vec![program(5, "editor"), program(6, "game")], ..Snapshot::default() };
-        assert!(!o.fills(&now, |app| panic!("asked about {app}")));
-        // One that nobody can name, or on another monitor.
-        now.fullscreen = vec!["display:1".into(), "display:2".into()];
-        now.fullscreen_owners = vec![crate::system::FullScreenOwner { monitor: "display:2".into(), window: 5, pid: 50 }];
-        assert!(o.fills(&now, |app| panic!("asked about {app}")));
-        assert!(!o.kept_out);
-        now.fullscreen_owners.push(crate::system::FullScreenOwner { monitor: "display:1".into(), window: 6, pid: 60 });
-        assert!(!o.fills(&now, |app| app == "game"), "it was full screen before");
-        assert!(o.kept_out);
-    }
-
-    #[test]
-    fn an_app_nobody_goes_to_has_the_monitor_it_fills_to_itself() {
-        at_a_desk("kept-out", |d| {
-            let host = d.parts.overlays;
-            d.shared.lock().over_full_screen = true;
-            let there = [0, 1].map(|_| Arc::new(AtomicBool::new(true)));
-            for (o, there) in d.shared.lock().overlays.iter_mut().zip(&there) {
-                o.native = Some(platform::Native::pretend(there.clone()));
-            }
-            // A look at the desktop: which window fills which monitor, and of which app it is, if anybody knows.
-            let look = |full: &[(usize, u64, Option<&str>)]| {
-                let mut now = Snapshot { monitors: d.shared.lock().monitors.clone(), ..Snapshot::default() };
-                for &(n, window, app) in full {
-                    let monitor = format!("display:{n}");
-                    now.fullscreen.push(monitor.clone());
-                    now.fullscreen_owners.push(crate::system::FullScreenOwner { monitor, window, pid: 11 });
-                    now.programs.extend(app.map(|app| (window, Arc::new(Program { app: app.into(), name: app.into() }))));
-                }
-                assert!(!desktop::update(d.shared, now).rebuild);
-            };
-            // Which are away: their pages paused and their windows hidden, always both.
-            let away = || {
-                let paused = {
-                    let st = d.shared.lock();
-                    [0, 1].map(|n| st.overlays[n].paused)
-                };
-                assert_eq!([0, 1].map(|n| !there[n].load(Ordering::SeqCst)), paused, "the windows, as their pages");
-                paused
-            };
-            let never = |apps: &[&str]| host.set_places(|| SpotRules::default().with_windows_off(apps));
-            let (editor, browser) = ((0, 5, Some("Editor.exe")), (1, 6, Some("browser.exe")));
-            look(&[editor, browser]);
-            assert_eq!((away(), host.moment().over_full_screen), ([false, false], true));
-            // Chosen while it is there, and taken back: at once, and only where it is.
-            never(&["editor.exe"]);
-            assert_eq!((away(), host.moment().over_full_screen), ([true, false], false));
-            never(&[]);
-            assert_eq!((away(), host.moment().over_full_screen), ([false, false], true));
-            never(&["editor.exe"]);
-            // Out of full screen, back on the other monitor, and another app in its place there.
-            look(&[]);
-            assert_eq!(away(), [false, false]);
-            look(&[(1, 5, Some("Editor.exe"))]);
-            assert_eq!(away(), [false, true]);
-            look(&[browser]);
-            assert_eq!(away(), [false, false]);
-            // Nobody can say whose window it is: the switch for full screen decides alone.
-            look(&[(0, 7, None)]);
-            assert_eq!(away(), [false, false]);
-            // No windows at all is no choice of an app, and takes none back.
-            look(&[editor, browser]);
-            for (app, want) in [(Some("editor.exe"), [true, false]), (None, [false, false]), (Some("browser.exe"), [false, true])] {
-                host.set_places(|| SpotRules::default().with_windows(false).with_windows_off(app));
-                assert_eq!(away(), want, "{app:?}");
-                look(&[editor, browser]);
-                assert_eq!(away(), want, "{app:?}, at the next look");
-            }
-            never(&[]);
-            // Not over full screen: hidden whatever fills it.
-            d.shared.lock().over_full_screen = false;
-            look(&[(0, 7, None), browser]);
-            assert_eq!(away(), [true, true]);
-        });
     }
 
     #[test]
