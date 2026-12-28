@@ -152,7 +152,7 @@ export function bindMade(runtime, host) {
 
   const made = {
     ready,
-    kept,                                                      // the companion that is shown: { rev, text, design, source, locked }, or null
+    kept,                                                      // the companion that is shown: { rev, text, design, source, built, locked }, or null (built: only when its file has it)
     all: (kind = 'companion') => [...files.keys()].filter(id => files.get(id).kind === kind),
     shown: id => !stopped && !unshown.has(id),                 // whether the runtime shows what is kept
     rev: id => newest.get(id)?.rev ?? 0,                       // the number of its last change, also when it's gone

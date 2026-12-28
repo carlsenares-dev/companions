@@ -15,6 +15,7 @@ import { can, canByDefault, ownTravel } from '../engine/catalog.js';
 import { play as playWithPointer, pointerInput } from '../engine/pointer.js';
 import { layOwn } from '../engine/own-play.js';
 import { build } from '../maker/plans/free.js';
+import { createDrafts } from '../maker/drafts.js';
 import { createWork } from '../maker/editor/work.js';
 import { ownPicked } from '../maker/editor/own-moves.js';
 import { keepPlay, pickPlay, pickedOf } from '../maker/source.js';
@@ -227,6 +228,40 @@ for (const before of [true, false]) test(`a made companion's pointer choice and 
     await made.changeDrawn(id, { source: picked, design: build(picked).design }, () => true);
     assert.equal(runtime.getCompanion(id).does.pointer, true);
   } finally { window.close(); }
+});
+
+test('a draft keeps the wish that “Use it” switches pointer play on, until that is on', async t => {
+  const window = await skinWindows().start(), { made, runtime, host } = window, id = madeId(11), { source } = keepPlay(small(), exampleOf(small(), 'pointer')), { design } = build(source);
+  const set = async pointer => { runtime.setCompanion(id, { does: { pointer } }); await runtime.isSaved(id); }, own = () => runtime.getCompanion(id).does.pointer;
+  t.after(() => window.close());
+  assert.equal((await made.addDrawn(id, { source, design })).id, id);
+  await set(false);
+  // Somebody clicks the one that is picked already, and leaves.
+  const leaves = async drafts => {
+    const { source: found, name, enablePointer } = await drafts.open(id), work = createWork({ source: found, name, enablePointer });
+    work.animateOwn(ID);
+    const step = work.now(), kept = drafts.keep(id, step.source, step.name, { enablePointer: work.pointer() });
+    await drafts.flush();
+    assert.equal((await kept).became, 'kept');
+  };
+  await leaves(window.drafts);
+  window.drafts.stop();
+  // Another page, with nothing but the files.
+  const drafts = createDrafts({ host, made });
+  t.after(() => drafts.stop());
+  await drafts.ready;
+  assert.deepEqual(drafts.all().map(one => one.id), [id], 'it’s an unfinished one, though the drawing is the same');
+  const { from, enablePointer, ...found } = await drafts.open(id), work = createWork({ ...found, enablePointer });
+  assert.deepEqual([from, enablePointer, work.pointer(), own()], ['draft', true, true, false]);
+  assert.equal((await drafts.use(id, { design, source: work.now().source, name: work.now().name, enablePointer: work.pointer() })).became, 'kept');
+  assert.deepEqual([own(), drafts.all()], [true, []]);
+  assert.deepEqual((await drafts.open(id)).from, 'companion');
+  // Switched on some other way there is nothing left of it, and one from before that never said so is as it was.
+  await set(false);
+  await leaves(drafts);
+  assert.equal(drafts.all().length, 1);
+  await set(true);
+  assert.deepEqual([drafts.all(), (await drafts.open(id)).from], [[], 'companion']);
 });
 
 test('removing the picked animation takes its request to switch on with it', () => {

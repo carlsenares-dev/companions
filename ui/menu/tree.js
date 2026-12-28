@@ -15,11 +15,12 @@
 //   on…       hears that event (onclick, onfocusin, onpointerenter …), as an element's own listener does
 //   style     { '--at': .5, width: '20px' }, set from code, which a page with strict rules for its styles allows
 //   value, checked        what is in a field now. While somebody has a hand on it, it's theirs (setTo)
-//   svg       its content as markup, only ever the menu's own (an icon)
+//   svg       its content as markup, only ever the menu's own (an icon: ../svg.js)
 //   mark, paint(canvas)   a picture: painted anew when `mark`, a text that says what it shows, is another
 //   forget(canvas)        when the picture or what holds it goes
 //
 // Whatever can't be made or drawn takes nobody else with it (attempt): only that isn't there, and the next drawing tries again.
+import { svgFrom } from '../svg.js';
 
 // Gives what make() does. When it fails, the console says why, and it's what instead() gives.
 export function attempt(make, instead = () => null) {
@@ -55,7 +56,7 @@ function dress(node, tree, was, now) {
     if (OWN.has(name) || value === was[name]) continue;
     if (name.startsWith('on')) listen(node, name.slice(2), value ?? null);
     else if (name === 'style') dressStyle(node, value || NONE, was.style || NONE);
-    else if (name === 'svg') { node.innerHTML = value ?? ''; Object.assign(drawn.get(node), { nodes: [], kinds: [] }); }
+    else if (name === 'svg') { node.replaceChildren(...value ? [svgFrom(value)] : []); Object.assign(drawn.get(node), { nodes: [], kinds: [] }); }
     else if (value === null || value === undefined || value === false) node.removeAttribute(name);
     else if (now.idPrefix && (name === 'id' || name === 'aria-describedby')) node.setAttribute(name, value.replace(/\S+/g, id => now.idPrefix + id));
     else node.setAttribute(name, value === true ? '' : String(value));

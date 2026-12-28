@@ -6,9 +6,9 @@
 //   around.ownMoves     the same of menu/own-moves.js, for a menu with a page for animations (showMoves)
 //
 // container: the menu's element. main: what scrolls beside the list. undo: undo.js. focus: focus.js. redraw(): draws soon.
-// hold(on): something is being dragged, drawing waits.
+// hold(on): something is being dragged, drawing waits. isPaused(): whether they all stand still, if that isn't the runtime's `alive`.
 // did(change): as in made.js.
-// The rest is the host's (menu/menu.js says what each is).
+// The rest is the host's (panel.js says what each is).
 // frame: what the menu around them does
 //   show(id)            opens a companion's page
 //   sees(page)          whether somebody sees that page now: a companion's id, 'make', or 'bin' for what was deleted lately
@@ -18,20 +18,21 @@
 //   openApps(app)       the page on which somebody picks an app; leaveApps(), if that has a way back of its own: back to where they came from
 //   leavePage(id)       this companion was deleted on its page, and its Undo stands in the list
 //   opened(el), closed(el, hadFocus)    an editor's place comes and goes
+import { noteOf } from './dom.js';
 import { createMadeMenu } from './made.js';
 import { takeDrops } from './files.js';
 import { t } from './strings.js';
 
-export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, did, frame }) {
+export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, isPaused, did, frame }) {
   const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, maker = null, icons = null;
-  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, did, focus: lost, goTo, held: focus.held, sees: frame.sees,
+  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, held: focus.held, sees: frame.sees,
     show: id => frame.show(id), skins: () => ownSkins, moves: () => ownMoves, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     openApps: hasApps ? frame.openApps : null,
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
   if (made && drawing) {
-    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost,
+    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost, pointerGroup: frame.pointerGroup,
       show: id => frame.show(id),
       settled: () => mine.finish(),
       tellScreen: mine.tellScreen,
@@ -59,7 +60,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
 
   // ---------- who is on screen ----------
   // Those an error took off it (runtime/README.md: When one fails). Nobody switched them off, so the switch stays as it was
-  // saved, and a sign beside it says what happened. The runtime says it, or the host when its companions live in other
+  // saved, and the words beside it say what is really so. The runtime says it, or the host when its companions live in other
   // pages. id -> { last: it stays off until the next start, elsewhere }
   const stopped = new Map();
   function savedOn(id) {
@@ -68,7 +69,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
   function onScreen(me) {
     const { id } = me.design, here = runtime.getOptions().companions.includes(id), stop = stopped.get(id);
     const waits = !!stop && (stop.elsewhere ? here : !here && savedOn(id));
-    return { on: here || waits, waits };
+    return { on: here || waits, waits, text: waits ? t('stoppedNow') : here ? t('onScreen') : t('notOnScreen') };
   }
   // Gives the host's answer, for who has to wait for it.
   function toggleOnScreen(me, on = !onScreen(me).on) {
@@ -79,7 +80,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     redraw();                                // (one that was off already says nothing when it's switched off)
     return result;
   }
-  // What there is to say about that on its page, under its switch: plain data, or null.
+  // What there is to say about that on its page, under its switch: plain data (noteOf in dom.js), or null.
   function aboutScreen(me) {
     const { id } = me.design;
     if (!stopped.has(id)) return mine?.aboutScreen(me) ?? null;
@@ -89,7 +90,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
   }
 
   return {
-    mine, maker, icons, ownSkins, ownMoves, hasApps, wentOn, onScreen, toggleOnScreen, aboutScreen,
+    mine, maker, icons, ownSkins, ownMoves, hasApps, wentOn, onScreen, toggleOnScreen, aboutScreen, underSwitch: me => noteOf(aboutScreen(me)),
     // The runtime says that something changed.
     heard(change) {
       if (['companion', 'onScreen', 'options', 'designs'].includes(change.type)) undo.clear();

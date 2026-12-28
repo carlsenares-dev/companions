@@ -20,6 +20,7 @@
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
+import { canByDefault } from '../engine/catalog.js';
 import { animationWork, cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, numbered, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
@@ -127,9 +128,10 @@ export function createMade({ runtime, host }) {
   });
 
   // The file's text for an opened skin, read back: only what can be read again is kept. (Or an answer: a drawing with many
-  // skins of its own can be too large.)
-  function textOf(id, name, { design, source }) {
-    const text = writeMade({ design: { ...design, id, name, group: GROUP }, source });
+  // skins of its own can be too large.) built: true for a design that was built just now of this source; one that was kept goes on
+  // with what its file says (engine/made-file.js).
+  function textOf(id, name, { design, source, built }) {
+    const text = writeMade({ design: { ...design, id, name, group: GROUP }, source, built });
     if (isTooLong(text)) return refuse('too-big', 'failed', 'made.draft.no.');
     const read = readMade(text, { id, source: true });
     if (read.problem || read.locked || (source && !read.source)) throw new Error(`The file of ${id} can't be read back: ${read.problem ?? 'its source'}`);
@@ -156,7 +158,7 @@ export function createMade({ runtime, host }) {
     try {
       if (count('companion') >= MOST_OF.companion) return refuse('too-many');
       coming.set(id, { kind: 'companion', name });
-      const { text, design, refused } = textOf(id, name, opened);
+      const { text, design, refused } = textOf(id, name, { ...opened, built: true });
       if (refused) return { refused };
       try {
         const answer = await bring(id, design, text);
@@ -205,7 +207,7 @@ export function createMade({ runtime, host }) {
     return nth(n);
   }
 
-  // Makes one anew: `remake` gets its file as it's kept and gives { name, design, source, notes }, or an answer. With
+  // Makes one anew: `remake` gets its file as it's kept and gives { name, design, source, built, notes }, or an answer. With
   // sure: true the host confirms it also when nothing is new. When somebody was faster it's asked again, on what is kept by then,
   // up to `most` times in all.
   function again(id, remake, most = 2) {
@@ -261,23 +263,23 @@ export function createMade({ runtime, host }) {
   }
   function picture(file) {
     if (seen.has(file)) return seen.get(file);
-    const { design: { id, body }, source } = file, result = { notes: null };
+    const { design: { id, body }, source, built } = file, result = { notes: null };
     seen.set(file, result);
     result.ready = reopenSkin(source).catch(error => { console.error(error); return {}; }).then(({ design, notes }) => {
       result.notes = notes ?? null;
-      result.matches = same(design?.body, body);
+      result.matches = !!design && (built === true || same(design.body, body));
       if (files.kept(id) === file && seen.get(file) === result) for (const fn of [...listeners]) try { fn(id); } catch (error) { console.error(error); }
     });
     return result;
   }
-  const fromPicture = (read, name, opened) => read && !read.matches ? add(newMadeId(), freeName(name), opened) : { name, ...opened };
+  const fromPicture = (read, name, opened) => read && !read.matches ? add(newMadeId(), freeName(name), opened) : { name, ...opened, built: true };
   // what: { name, eyes, arms }, each only when it changes (eyes and arms as in openSkin). A name nothing is left
   // of (cleanName) changes nothing.
   function change(id, what) {
     return again(id, async file => {
-      const { design, source } = file;
+      const { design, source, built } = file;
       const name = cleanName(what.name ?? '') || design.name;
-      if (what.eyes === undefined && what.arms === undefined) return { name, design, source };
+      if (what.eyes === undefined && what.arms === undefined) return { name, design, source, built };
       if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
       const read = picture(file);
@@ -307,6 +309,18 @@ export function createMade({ runtime, host }) {
     });
   }
 
+  // What it looks like and what that is made from, as its file has them, { design, source, built }: for a step of Undo after another file.
+  // putLook puts that there again, with the name it has by now. Refused with "changed" when it isn't as `from` any more.
+  function lookOf(id) {
+    const now = files.kept(id);
+    return now && { design: now.design, source: now.source, built: now.built };
+  }
+  function hasLook(id, { design, source }) {
+    const now = files.kept(id);
+    return !!now && same(now.source, source) && same({ ...now.design, name: design.name }, design);
+  }
+  const putLook = (id, to, from) => again(id, ({ design: { name } }) => (hasLook(id, from) ? { name, ...to } : refuse('changed')));
+
   // ---------- drawings (engine/made-source.js, with the design maker/plans/free.js built of it) ----------
   // As a new companion with this id. Refused with "changed" when there is one with it by now. begins: it was never in the editor (an
   // app's icon gave it), so its colors get their names here. Without them, a piece that is put into it later could be taken for something
@@ -316,7 +330,7 @@ export function createMade({ runtime, host }) {
   // For one that is a drawing already, if what is kept `fits`, a function of the source that is there and the one that would take its
   // place; else refused with "changed". name null: the one it has. A drawing never brings skins: it gets those that are in the file at
   // that moment (maker/skins-in-drawing.js), and only when it says so its own besides (own: a list of them). `source` in the answer is
-  // what was kept. What its drawing can't give again stays, and the change goes on as a new one. "only-there" names
+  // what was kept. What its drawing can't give again stays, and the change goes on as a new one. "only-there" says so, and names
   // a skin or an animation that would be lost. When nothing else is new in it, it gets the name and stays as it is.
   async function changeDrawn(id, { design, source, name = null, own = null, enablePointer }, fits) {
     let before, next = null, picked = false;
@@ -332,10 +346,10 @@ export function createMade({ runtime, host }) {
       const pointer = next.source.picks.pointer;
       picked = isMadeId(pointer) && (enablePointer ?? pointer !== now.source.picks.pointer);
       const called = cleanName(name ?? '') || now.design.name, only = onlyIn(now);
-      if (!only && canRebuild(now)) return { ...next, name: called, sure: true };
-      if (!same(now.source, next.source)) return only ? { refused: { code: 'only-there', text: only } } : refuse('changed');
+      if (!only && canRebuild(now)) return { ...next, built: true, name: called, sure: true };
+      if (!same(now.source, next.source)) return { refused: { code: 'only-there', text: only ?? t('made.draft.only.look', { name: now.design.name }) } };
       next = now;
-      return { name: called, design: now.design, source: now.source };
+      return { name: called, design: now.design, source: now.source, built: now.built };
     }, OFTEN);
     const stillHere = () => same(files.kept(id)?.source, next.source);
     if (done.id && stillHere()) followColors(id, before, next.source);
@@ -345,6 +359,8 @@ export function createMade({ runtime, host }) {
     }
     return done.id ? { ...done, source: next.source } : done;
   }
+  // Whether its own switch for that is on.
+  const isPointerOn = id => !!all[id] && (runtime.getCompanion(id).does.pointer ?? canByDefault(all[id].design, 'pointer'));
   // A letter can go to another color. One without a name is the first that had that letter.
   function followColors(id, before, after) {
     const { paint } = runtime.getCompanion(id);
@@ -370,10 +386,10 @@ export function createMade({ runtime, host }) {
   // Only the skins of one that is a drawing: `make` gets its source and gives it with others, or an answer.
   // (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
   const changeSkins = (id, make) => again(id, async file => {
-    const { design, source } = file;
+    const { design, source, built } = file;
     if (!isDrawn(design) || !source) return refuse('gone');
-    const { reskinned } = await import('./plans/with-skins.js'), next = await make(source);
-    return next.refused ? next : { name: design.name, design: reskinned(file, next), source: next, sure: true };
+    const { canRebuild, reskinned } = await import('./plans/with-skins.js'), next = await make(source);
+    return next.refused ? next : { name: design.name, design: reskinned(file, next), source: next, built: canRebuild(file) || built, sure: true };
   }, OFTEN);
   // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
   function drawing(id) {
@@ -461,16 +477,7 @@ export function createMade({ runtime, host }) {
   const stillHere = ({ id, kind, rev }) => isOther(id) && files.file(id).kind === kind && files.rev(id) === rev && !files.now(id).problem;
   const removeFile = row => inTurn(row.id, async () => {
     if (!stillHere(row)) return refuse('changed');
-    try { return { id: row.id, rev: await files.remove(row.id, row.rev, true) }; } catch (error) {
-      if (!error?.noRoom || !host.removeForGood) return refuse(codeOf(error), 'not-deleted');
-      return { ...refuse('not-deleted'), forGood: () => inTurn(row.id, async () => {
-        try {
-          await host.removeForGood([], row, () => stillHere(row));
-          await files.settled(row.id);
-          return { id: row.id, permanent: true };
-        } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
-      }) };
-    }
+    try { return { id: row.id, rev: await files.remove(row.id, row.rev, true) }; } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
   });
   // Resolves to { id, saved } or { id, text, file } (saveAs above): exactly what is kept. An unfinished drawing isn't in it.
   async function saveFile(id, row) {
@@ -506,7 +513,6 @@ export function createMade({ runtime, host }) {
       let rev;
       try { rev = await files.remove(id, on?.rev, on?.together); } catch (error) {
         if (on && codeOf(error) === 'changed') return refuse('changed');
-        if (error?.noRoom) return { ...refuse('not-deleted'), noRoom: true };
         console.error(error);
         if (files.kept(id)) return refuse('not-deleted');
         if (files.now(id).text !== null) return refuse('gone');
@@ -583,9 +589,8 @@ export function createMade({ runtime, host }) {
 
   return {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
-    ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
-    addDrawn, changeDrawn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
-    forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
+    ready: files.ready, addSkin, takeIn, change, useFile, lookOf, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
+    addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
     isMade: id => files.kept(id) !== null,
     hasDrawings: () => files.all().some(id => isDrawn(files.kept(id).design)),
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here

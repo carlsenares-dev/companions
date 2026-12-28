@@ -7,7 +7,8 @@
 //                                                    that is there and looks otherwise comes beside it, as a skin of its own: once,
 //                                                    also when this is done again
 //   reskinned({ source, design }, next)             the design for its source with other skins (next)
-//   canRebuild(file)                                whether building its drawing again gives the companion that's there
+//   canRebuild(file)                                whether its drawing may be built again: nothing of the companion that's there
+//                                                    would be lost then, but for the skins that only this has
 //   bareOf(source)                                  the design without any skins and animations, null while nothing can be built
 //
 // The build step (free.js) comes with this, so it's only loaded by who writes.
@@ -37,29 +38,32 @@ export function joined(skins, own) {
   return skins.length + more.length > MOST.skins ? null : [...skins, ...more];
 }
 
-// An earlier drawing had no marks for the mouth, and a skin no paint on an animation's pictures.
-// The name of a skin alone doesn't change what was colored.
+// Its file says so itself (`built` in engine/made-file.js), whatever version built it. Else it has to be what the build step gives
+// today. For one from before files said it: an earlier drawing had no marks for the mouth, and a skin no paint on an animation's
+// pictures. The name of a skin alone doesn't change what was colored.
 const checked = new WeakMap();                                 // one answer per kept file
 export function canRebuild(file) {
   if (!checked.has(file)) checked.set(file, agrees(file));
   return checked.get(file);
 }
-function agrees({ design, source }) {
-  const { id, group, skins = {}, ...kept } = design, built = build(source, { name: design.name }).design;
+function agrees({ design, source, built: said }) {
+  const { id, group, skins: worn = {}, ...kept } = design, built = build(source, { name: design.name }).design;
   if (!built) return false;
+  if (said === true) return true;
+  const had = new Set((source.skins ?? []).map(one => one.id)), skins = Object.fromEntries(Object.entries(worn).filter(([key]) => had.has(key)));
   const { skins: made = {}, ...drawn } = built;
-  if (!kept.body.mouths && !kept.body.side?.mouths) {
+  if (!said && !kept.body.mouths && !kept.body.side?.mouths) {
     const { mouths, side: { mouths: aside, ...side }, ...body } = drawn.body;
     drawn.body = { ...body, side };
   }
   if (!same(kept, drawn)) return false;
   const fits = all => Object.keys(skins).length === Object.keys(all).length
     && Object.entries(skins).every(([id, skin]) => all[id] && same(skin, { ...all[id], label: skin.label }));
-  return fits(made) || (!!built.plays && fits(withoutPlays(built).skins ?? {}));
+  return fits(made) || (!said && !!built.plays && fits(withoutPlays(built).skins ?? {}));
 }
 
-// (Mostly its file has just what its source gives, and then it's built anew like after any other change.
-// Else an older version built it, or somebody changed the file: then all of
+// (Mostly its file has just what its source gave, and then it's built anew like after any other change.
+// Else somebody changed the file, or an older version built it that didn't say so in there: then all of
 // it stays but the skins that are others now. Those have plain colors in the pictures of its animations until its drawing is used again.
 // One that only has another name is no other one: it keeps all it has, and gets that name. The skins that only the design has stay in any
 // case.)
@@ -67,8 +71,7 @@ export function reskinned(file, next) {
   const { source, design } = file, { id, group, skins: worn = {}, ...others } = design, { name } = design;
   const had = new Map((source.skins ?? []).map(one => [one.id, one])), only = Object.entries(worn).filter(([key]) => !had.has(key)), all = next.skins ?? [];
   let its;
-  const own = only.length ? { source, design: { ...others, skins: Object.fromEntries(Object.entries(worn).filter(([key]) => had.has(key))) } } : file;
-  const now = canRebuild(own) ? build(next, { name }).design : others;
+  const now = canRebuild(file) ? build(next, { name }).design : others;
   if (now !== others) its = Object.entries(now.skins ?? {});
   else {
     const stays = one => !!worn[one.id] && same({ ...had.get(one.id), name: one.name }, one), called = one => (had.get(one.id).name === one.name ? worn[one.id] : { ...worn[one.id], label: one.name }), { skins } = skinsOn(withoutPlays(others).body, all.filter(one => !stays(one)), next);

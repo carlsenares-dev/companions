@@ -54,10 +54,10 @@ One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
 (`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
-those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread, as do
-`gatherings` and `panel.tab`) and the desktop's
+those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` are the menu's before it, and an old
+`gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (a saved pause, left unread), `desktop.hinted`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (`false`: paused in the menu there was before, which alone reads and writes it), `desktop.hinted`,
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
@@ -2184,13 +2184,16 @@ window's title says which of them it is, a moment after the page has changed: wh
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
-- `app/settings.html`, `settings.js`, `settings.css` mount `ui/menu.js`. `app/window-look.js` gives the window the menu's look.
+- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page. `app/which-menu.js`: the one word that says which
+  settings menu it shows, `new` or `old`, the one there was before; `scripts/stage.mjs` leaves the other one's files out of the app.
+  `app/old-menu.js`, `old-menu.css`, `sharp-row.js`: what only the old one has from the app. `app/window-look.js`: the window around it
+  in the menu's look.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
   `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
 - `app/menu-rows.js`: what only the app can set, as plain data for a menu that draws it (tested in `tests/menu-rows.test.mjs`, and
   on the real page, pressed where it's drawn, in `tests/menu-host.test.mjs` and `tests/settings-rows.test.mjs`; the mouse and the keyboard for that are
-  `tests/window-hands.mjs`). `tests/saved-settings.test.mjs` checks earlier settings after a restart.
+  `tests/window-hands.mjs`). What somebody saved in either of the two menus counts in the other, too: `tests/both-menus.test.mjs`.
 - `app/store.js`: every page's view of the settings store (tested in `tests/store.test.mjs`; whose click opens the settings in
   `tests/clicks.test.mjs`).
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);

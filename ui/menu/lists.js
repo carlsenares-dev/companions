@@ -3,8 +3,6 @@
 import { nextIn } from '../dom.js';
 
 const GAP = 8;                               // how far something that is brought into view keeps from the edge
-// Whatever scrolls in the menu: a page, those on the screen, and in a low window the whole side bar (css/frame.js) and a small menu.
-export const SCROLLS = '.scroll, .them, .list, .pop';
 
 // What goes on beyond the edge of a list fades out there (css/frame.js).
 export function edges(lists) {
@@ -15,10 +13,10 @@ export function edges(lists) {
 }
 // Brings something into view in the list it's in, and moves nothing else: the menu can be part of a page that scrolls, too.
 export function reveal(node) {
-  for (let box = node.closest(SCROLLS); box; box = box.matches('.them') && box.closest('.list')) {
-    const at = node.getBoundingClientRect(), its = box.getBoundingClientRect();
-    if (at.top < its.top + GAP) box.scrollTop += at.top - its.top - GAP; else if (at.bottom > its.bottom - GAP) box.scrollTop += Math.min(at.bottom - its.bottom + GAP, at.top - its.top - GAP);
-  }
+  const box = node.closest('.scroll, .them');
+  if (!box) return;
+  const at = node.getBoundingClientRect(), its = box.getBoundingClientRect();
+  if (at.top < its.top + GAP) box.scrollTop += at.top - its.top - GAP; else if (at.bottom > its.bottom - GAP) box.scrollTop += Math.min(at.bottom - its.bottom + GAP, at.top - its.top - GAP);
 }
 // The arrow keys along the side bar, along tabs and along choices beside each other (parts.js: beside), with Home and End. In the side
 // bar and at the tabs what is reached opens; in a narrow window the side bar is a page, and there only Enter opens.

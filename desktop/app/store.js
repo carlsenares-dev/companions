@@ -5,7 +5,8 @@
 // didn't change here, so pages never echo each other.
 //
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
-// Only the desktop saves the size. Leave any saved pause alone.
+// The runtime doesn't store the size or Alive; this does, under the desktop's own keys. Alive counts only with the menu that has
+// a button for it (`hasPause`): with the other one nobody could set it back, so everyone is alive, and what was saved stays as it is.
 
 export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
   bigAttacksOver: 'desktop.bigAttacksOver' };
@@ -50,11 +51,12 @@ function jsonList(text) {
 }
 
 // `send(key, value)` returns a promise (the app's `store_set`). `frozen`: Alive stays off whatever
-// the settings say (the COMPANIONS_DEBUG=freeze test switch). `clickOpensByDefault`: the ids whose
+// the settings say (the COMPANIONS_DEBUG=freeze test switch). `hasPause`: the settings menu can switch Alive off and on
+// (which-menu.js: the old one). `clickOpensByDefault`: the ids whose
 // click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
 // "Show over full-screen apps" until switched (the app follows the saved value itself). `pagesOn`: the
 // engines whose apps have their web pages switched on until somebody chooses.
-export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
+export function createStore({ values = {}, send, report = console.error, frozen = false, hasPause = false, clickOpensByDefault = [],
   overFullScreenDefault = false, pagesOn = [] }) {
   const cache = new Map(Object.entries(values));
   let runtime = null, options = null, applying = 0;
@@ -153,15 +155,17 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   };
 
   // The saved size (else the app's default) and Alive, for the runtime's options at creation.
+  const canPause = hasPause && !frozen;
   function saved() {
     const size = Number(cache.get(KEYS.size));
-    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen };
+    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen && !(canPause && cache.get(KEYS.alive) === 'false') };
   }
 
-  // The runtime's size is saved when it changes here (the menu's controls).
+  // The runtime's size and Alive are saved when they change here (the menu's controls).
   function noteOptions() {
     const now = runtime.getOptions();
     if (options && now.size !== options.size) storage.set(KEYS.size, String(now.size));
+    if (options && now.alive !== options.alive && canPause) storage.set(KEYS.alive, String(now.alive));
     options = now;
   }
   // What the app has of a companion is in this page's words from here on. It can have it in others: nothing as long as nobody chose
@@ -176,8 +180,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     runtime = rt;
     options = rt.getOptions();
     // Until the first choice, what a refused change goes back to is the runtime's default.
-    const { size, activity, language, gatherings, weather } = options;
-    for (const [key, value] of Object.entries({ [KEYS.size]: size, activity, language, together: gatherings,
+    const { size, alive, activity, language, gatherings, weather } = options;
+    for (const [key, value] of Object.entries({ [KEYS.size]: size, [KEYS.alive]: alive, activity, language, together: gatherings,
       weather: weather?.kind, 'weather.started': weather?.started, 'weather.often': weather?.often, 'weather.piles': weather?.piles,
       'weather.balls': weather?.balls, 'weather.bottom': weather?.bottom })) {
       if (value != null && !taken.has(key)) taken.set(key, String(value));
@@ -216,6 +220,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       else if (key === EVENTS) runtime.setOptions({ events: JSON.parse(value || '{}') });
       else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
       else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
+      else if (key === KEYS.alive && canPause) runtime.setOptions({ alive: value !== 'false' });
     } catch (e) {
       report(e);
     } finally {

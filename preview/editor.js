@@ -1,6 +1,6 @@
 // The page for trying the editors by themselves: the one for a companion (maker/editor/editor.js), with ?skin the one for a
 // skin (skin-editor.js), or with ?play the one for an animation (play-editor.js). The draft is kept in memory, so it's gone when the page is loaded again. In the address:
-//   ?theme=dark&color=mint&dir=rtl     how it looks
+//   ?theme=dark&colors=neutral&dir=rtl     how it looks
 //   ?drawing=lamp                          goes on with a drawing of tools/maker/
 //   ?skin=medusa&from=golden               a skin for one of ours, from one it has (from can be left out)
 //   ?play=bit&as=walk                      an animation for one of ours (as, the moment it's for, can be left out)
@@ -10,12 +10,12 @@ import { createEditor } from '../maker/editor/editor.js';
 import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { checkDesign } from '../maker/stage-check.js';
-import { wear, LOOK_CSS } from '../ui/menu/css/look.js';
+import { applyTheme, THEME_CSS } from '../ui/theme.js';
 import { addStyles } from '../ui/styles.js';
 
 const wants = new URLSearchParams(location.search), place = document.getElementById('place');
-addStyles(document.body, LOOK_CSS);
-wear(place, { theme: wants.get('theme') ?? 'system', color: wants.get('color') ?? 'sky', density: 'comfortable' });
+addStyles(document.body, THEME_CSS);
+applyTheme(place, { theme: wants.get('theme') ?? 'system', colors: wants.get('colors') ?? 'blue', density: 'comfortable' });
 document.documentElement.dir = wants.get('dir') ?? 'ltr';
 const root = wants.has('shadow') ? place.attachShadow({ mode: 'open' }) : place;
 

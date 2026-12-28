@@ -114,6 +114,7 @@ for (const [what, otherwise] of [['the body', drawn(3)], ['a skin with the same 
   await window.drafts.open(ID);
   const answer = await use(window, drawn(1));
   assert.deepEqual([answer.from, answer.became, w.made().get(ID), sourceIn(w, answer.id)], [ID, 'as-new', text, drawn(1)]);
+  assert.equal(answer.text, 'Pebble is different from its drawing, and that would be lost with this change, so Pebble stays as it is. What you colored is a new companion.');
   // The same id and the same drawing, with the right design this time.
   await window.host.save(ID, fileOf(SKINNED, SKINNED), window.made.get(ID).rev);
   await settle();

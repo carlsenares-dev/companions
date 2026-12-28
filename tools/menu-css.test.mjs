@@ -4,28 +4,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { PARTS, css } from '../ui/menu/css/index.js';
-import look, { COLORS, LOOK_CSS, PLATE, EDITOR_VALUES } from '../ui/menu/css/look.js';
+import look, { COLORS, LOOK_CSS, PLATE } from '../ui/menu/css/look.js';
 import { PARTS as ALONE, css as aloneCss } from '../ui/menu/css/picker.js';
 import picture from '../ui/menu/css/picture.js';
 import { PAGES, TEXTS } from '../ui/menu/texts/index.js';
 import { STRINGS } from '../ui/strings.js';
-import { ICONS } from '../ui/menu/icons.js';
-import { EDITOR_CSS } from '../maker/editor/styles.js';
-import { WAYS_CSS } from '../maker/editor/ways-styles.js';
-import { EDITOR_ICONS } from '../maker/editor/icons.js';
 import { LOOK } from '../ui/theme.js';
 
 // (The grid that stands alone has rules of its own, which aren't in the menu's: the same holds for them.)
-const { picker } = ALONE, MENU = { ...PARTS, picture, picker };
-const editor = EDITOR_CSS.replace(EDITOR_VALUES, ''), stage = readFileSync(new URL('../maker/stage.css', import.meta.url), 'utf8');
-const ALL = { ...MENU, editor, ways: WAYS_CSS, stage };
-const VALUES = LOOK_CSS + `{ ${EDITOR_VALUES} }`;
+const { picker } = ALONE, ALL = { ...PARTS, picture, picker };
 const folder = path => readdirSync(new URL(`../${path}/`, import.meta.url)).filter(file => file.endsWith('.js') && file !== 'index.js').map(file => file.slice(0, -3)).sort();
 const bare = text => text.replace(/\/\*[\s\S]*?\*\//g, '');
 const declarations = text => [...bare(text).matchAll(/([-\w]+)\s*:\s*([^;{}]+)(?=[;}])/g)].map(([, name, value]) => [name, value.trim()]);
 
 test('every page’s styles are joined', () => {
-  assert.deepEqual(Object.keys(MENU).sort(), folder('ui/menu/css'));
+  assert.deepEqual(Object.keys(ALL).sort(), folder('ui/menu/css'));
   assert.ok(!css.includes(picker.trim().split('\n')[0]) && !('picker' in PARTS), 'the grid’s own are only in its own');
   for (const [name, text] of Object.entries(ALL)) assert.equal(text.split('{').length, text.split('}').length, `${name}: a bracket is missing`);
 });
@@ -40,12 +33,12 @@ test('nothing in the menu looks for something in the whole page', () => {
 // One that is written elsewhere stays as it is when the look is another one, and in the dark.
 const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(|\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|orange|purple|pink|brown|navy|teal|gold)\b/i, TIME = /(?:^|[\s,(])\.?\d[\d.]*m?s\b/;
 test('a color, a size of letters, a corner or a time stands in look.js and nowhere else', () => {
-  const own = text => declarations(text).filter(([name, value]) => (name.startsWith('mask') ? false : COLOR.test(value) || TIME.test(value) || (/^border(-\w+)*-radius$/.test(name) && value !== '0') || (name === 'font-size' && /\d/.test(value.replace(/var\([^)]*\)/g, '')) && value !== '0')));
+  const own = text => declarations(text).filter(([name, value]) => (name.startsWith('mask') ? false : COLOR.test(value) || TIME.test(value) || (/^(font-size|border(-\w+)*-radius)$/.test(name) && /\d/.test(value.replace(/var\([^)]*\)/g, '')) && value !== '0')));
   for (const [name, text] of Object.entries(ALL)) {
     // (An iPhone zooms in at a field whose letters are smaller than 16 pixels, whatever the look says.)
     assert.deepEqual(own(text).filter(([what, value]) => !(['frame', 'picker'].includes(name) && what === 'font-size' && value === '16px')), [], `in ${name}.js`);
   }
-  for (const bad of ['a { color: #fff; }', 'a { background: rgba(0, 0, 0, .1); }', 'a { transition: opacity .2s; }', 'a { font-size: 13px; }', 'a { border-radius: 6px; }', 'a { border-start-start-radius: 50%; }', 'a { border-radius: var(--control-high); }', 'a { box-shadow: 0 0 2px black; }']) assert.equal(own(bad).length, 1, bad);
+  for (const bad of ['a { color: #fff; }', 'a { background: rgba(0, 0, 0, .1); }', 'a { transition: opacity .2s; }', 'a { font-size: 13px; }', 'a { border-radius: 6px; }', 'a { box-shadow: 0 0 2px black; }']) assert.equal(own(bad).length, 1, bad);
   for (const good of ['a { color: var(--ink); }', 'a { transition: opacity var(--quick); }', 'a { border-radius: 0; }', 'a { mask-image: linear-gradient(#000, transparent); }']) assert.equal(own(good).length, 0, good);
 });
 
@@ -59,9 +52,9 @@ test('the app’s window begins in the color the menu stands on when nobody has 
 });
 
 test('every value that is asked for is one the look has, or one the page sets itself', () => {
-  const has = new Set(declarations(VALUES).map(([name]) => name).filter(name => name.startsWith('--')));
+  const has = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
   // (Set from code, for one element: parts.js, the pages.)
-  const fromCode = new Set(['--at', '--mark', '--n', '--by', '--long', '--hue', '--sq', '--ratio']);
+  const fromCode = new Set(['--at', '--mark', '--by', '--long']);
   for (const [name, text] of Object.entries(ALL)) {
     const sets = new Set(declarations(Object.values(ALL).join('\n')).map(([one]) => one));
     // (With a second value it says itself what holds without it.)
@@ -125,13 +118,12 @@ test('where the system has colors of its own for everything, none of the look’
 
 // What is read, and what is only seen (a switch, a mark, a frame, the keyboard's ring), each against everything it can stand on.
 const READ = {
-  sheet: ['ink', 'ink-2', 'ink-3'], ground: ['ink', 'ink-2', 'ink-3'], list: ['ink', 'ink-2', 'ink-3'], 'hover-on-ground': ['ink', 'ink-2'], hover: ['ink', 'ink-2', 'ink-3', 'plate-ink'], pop: ['ink', 'ink-2', 'ink-3'], squares: ['ink-2'],
+  sheet: ['ink', 'ink-2', 'ink-3'], ground: ['ink', 'ink-2', 'ink-3'], list: ['ink', 'ink-2', 'ink-3'], 'hover-on-ground': ['ink', 'ink-2'], hover: ['ink', 'ink-2', 'ink-3', 'plate-ink'], pop: ['ink', 'ink-3'],
   field: ['ink', 'ink-2', 'ink-3'], 'field-hover': ['ink', 'ink-2', 'ink-3'], plate: ['plate-ink'], 'plate-hover': ['plate-ink'], stage: ['stage-ink'], cloud: ['stage-ink'],
   set: ['set-ink'], 'set-hover': ['set-ink'], ink: ['sheet', 'pop'],
 };
 const SEEN = {
-  sheet: ['off', 'set', 'track', 'ring', 'focus', 'play'], ground: ['off', 'set', 'ring', 'focus'], list: ['off', 'set', 'focus'], 'hover-on-ground': ['off', 'set', 'focus', 'ink-3'], hover: ['focus'], pop: ['focus'], field: ['play', 'focus', 'off', 'set', 'ring'],
-  'field-hover': ['set', 'ring', 'focus'],
+  sheet: ['off', 'set', 'track', 'ring', 'focus', 'play'], ground: ['off', 'set', 'focus'], list: ['off', 'set', 'focus'], 'hover-on-ground': ['off', 'set', 'focus', 'ink-3'], hover: ['focus'], pop: ['focus'], field: ['play', 'focus'],
   stage: ['floor', 'shelf', 'off', 'set', 'focus'], cloud: ['shelf', 'off', 'set', 'focus'], plate: ['check-on-plate', 'play-on-plate', 'ring', 'set', 'focus'], 'plate-hover': ['check-on-plate', 'ring', 'set', 'focus'],
 };
 const bright = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, i) => sum + part * [0.2126, 0.7152, 0.0722][i], 0);
@@ -143,82 +135,11 @@ test('whatever is read stands out from what it stands on, 4.5 to 1, and marks, s
   assert.deepEqual(wrong, []);
 });
 
-// (Firefox makes them paler unless it's told otherwise.)
-test('the words in an empty field are as dark as anything that is read on it', () => {
-  const rules = [...bare(css + aloneCss + editor + WAYS_CSS).matchAll(/([^{}]*::placeholder[^{}]*)\{([^{}]*)\}/g)];
-  assert.ok(rules.length >= 3);
-  for (const [, selector, body] of rules) { const its = Object.fromEntries(declarations(`{${body}}`)); assert.deepEqual([its.color, its.opacity], ['var(--ink-3)', '1'], selector.trim()); }
-  assert.ok(READ.field.includes('ink-3'));
-});
-
-// (What stands around the rows takes too much of it: “Hide everyone” would be cut off.)
-test('in a low window the whole side bar scrolls, not only the rows in it', () => {
-  const low = bare(PARTS.frame).split('@container menu (height < 400px) {')[1]?.split('\n}')[0] ?? '';
-  assert.match(low, /& \.them \{ flex: none; overflow-y: visible; \}/);
-  assert.match(bare(PARTS.frame), /& \.list \{[^}]*overflow: hidden auto;/);
-});
-
-test('the paper stays neutral for judging paint in any color of the window', () => {
-  for (const { name, mode, values } of LISTS) for (const key of ['squares', 'checks']) {
-    assert.equal(values[key], COLORS.sky[mode][key], name);
-    const channels = values[key].slice(1).match(/../g).map(part => parseInt(part, 16));
-    assert.ok(Math.max(...channels) - Math.min(...channels) <= 8, name);
-  }
-  assert.match(editor, /\.ed-paper \{[^}]*var\(--checks\)[^}]*var\(--squares\)/);
-  assert.match(stage, /--back: var\(--preview-light\)/);
-});
-
-test('the lines on the drawing carry both a light and a dark color', () => {
-  // Ink and sheet, and set and set-ink, are checked against each other in READ above.
-  for (const [css, selector, one, other] of [
-    ...['ed-middle', 'ed-hover', 'ed-frame', 'ed-cursor'].map(name => [editor, name, 'ink', 'sheet']),
-    [editor, 'ed-part', 'set', 'set-ink'], [WAYS_CSS, 'ed-frame-part', 'set', 'set-ink'],
-  ]) {
-    const rule = css.split('\n').find(line => line.startsWith(`.companion-editor .${selector}`) && line.includes(`var(--${one})`));
-    assert.ok(rule?.includes(`var(--${other})`), selector);
-  }
-});
-
-test('only Use it is a primary button in the editor', () => {
-  const primary = folder('maker/editor').flatMap(name => readFileSync(new URL('../maker/editor/' + name + '.js', import.meta.url), 'utf8').split('\n').filter(line => line.includes('btn primary')));
-  assert.equal(primary.length, 1);
-  assert.match(primary[0], /focus: 'use'/);
-});
-
-test('editor choices have the same stepped frame on every side, with the lower edge left to buttons', () => {
-  const rule = editor.split('\n').find(line => line.includes('button.on') && line.includes('--fill: var(--field)'));
-  for (const choice of ['.ed-choice.on', '.ed-tile.on', '.btn[aria-pressed="true"]', '.ed-small[aria-pressed="true"]', '.ed-count[aria-pressed="true"]', '[data-name="mirror"]']) assert.ok(rule?.includes(choice), choice);
-  assert.match(rule, /--frame: var\(--ring\); --under: var\(--frame\)/);
-  assert.doesNotMatch(editor + WAYS_CSS, /--under: var\(--ring\)/);
-  assert.match(editor, /\.btn \{[^}]*--under: var\(--key-edge\)/);
-  assert.deepEqual(editor.match(/\.sw\.on \{[^}]*\}/g), ['.sw.on { --fill: var(--set); --line: var(--set); }'], 'a switch looks as it does in the menu');
-  // The frame touches the tint on the inside and the page or an open row on the outside.
-  for (const ground of ['field', 'sheet', 'ground']) assert.ok(SEEN[ground].includes('ring'));
-});
-
-test('the keyboard has its own color outside the editor’s choices', () => {
-  assert.match(editor, /:focus-visible \{ outline: var\(--focus-wide\) solid var\(--focus\)/);
-  assert.doesNotMatch(editor + WAYS_CSS, /:focus-visible \{[^}]*(?:outline-offset: -|outline-color: var\(--(?:ring|set-ink)\))/);
-});
-
-test('the editor keeps the system colors and stops movement on request', () => {
-  assert.match(editor, /@media \(forced-colors: active\) \{[^@]*forced-color-adjust: none/);
-  const reduce = editor.split('@media (prefers-reduced-motion: reduce)')[1];
-  assert.match(reduce, /\.companion-editor \* \{ transition: none !important; animation: none !important;/);
-  assert.match(reduce, /:active \{ transform: none !important;/);
-  const forced = editor.split('@media (forced-colors: active)')[1].split('@media')[0];
-  assert.match(forced, /button\.on[^{}]*::before \{[^}]*border: var\(--ring-wide\) solid var\(--ring\)/);
-  assert.match(forced, /border-bottom: var\(--ring-wide\) solid var\(--under\)/);
-  assert.match(forced, /:focus-visible \{ outline-style: dashed/);
-  assert.match(forced, /:disabled[^{}]*\{ --off-pale: 1; color: var\(--rule\)/);
-});
-
 test('no value is left over that nothing asks for', () => {
   const pages = readdirSync(new URL('../ui/menu/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js')).map(file => readFileSync(new URL(`../ui/menu/${file}`, import.meta.url), 'utf8')).join('\n').replace(/export const COLORS = \{\n[\s\S]*?\n\};/, '');      // (its lists only say what there is)
-  const uses = pages + editor + WAYS_CSS + stage;
-  const names = new Set(declarations(VALUES).map(([name]) => name).filter(name => name.startsWith('--')));
+  const names = new Set(declarations(LOOK_CSS).map(([name]) => name).filter(name => name.startsWith('--')));
   // (The big picture has a list of those it takes along.)
-  assert.deepEqual([...names].filter(name => !uses.includes(`var(${name}`) && !uses.includes(`'${name.slice(2)}'`)), []);
+  assert.deepEqual([...names].filter(name => !pages.includes(`var(${name}`) && !pages.includes(`'${name.slice(2)}'`)), []);
 });
 
 test('the frame with the living picture takes every value that the menu gives it, and has one of its own until then', () => {
@@ -256,7 +177,7 @@ test('on a touch screen no field somebody writes in has letters so small that an
 test('what holds in a small window, or for whoever asked for it, isn’t taken back by a later rule that always holds', () => {
   const rules = [], lost = [];
   let when = null;
-  for (const [all, question, selectors, body] of bare(Object.values(ALL).join('\n')).matchAll(/@(?:container|media) ([^{]*)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
+  for (const [all, question, selectors, body] of bare(Object.values(PARTS).join('\n')).matchAll(/@(?:container|media) ([^{]*)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
     if (all === '}') when = null; else if (question) when = question.trim();
     else for (const selector of selectors.split(/,(?![^(]*\))/)) rules.push({ when, selector: selector.trim(), names: declarations(`{${body}}`).map(([name]) => name) });
   }
@@ -301,20 +222,10 @@ test('left and right are the beginning and the end of a line, so that it can be 
   assert.deepEqual(sided, []);
 });
 
-test('in WebKit the bar of a page has its place from the start: one that comes later leaves a grid’s rows too low', () => {
-  // (The tour of the texts in WebKit, with scroll bars, sees the names. This is for a computer without one.)
-  assert.match(bare(PARTS.frame), /@supports \(font: -apple-system-body\) \{ & \.scroll \{ overflow-y: scroll; \} \}/);
-});
-
 test('no rule reaches out of the menu: each begins with & or one of its own classes', () => {
-  // A list can itself have selectors with parentheses, as in :is(.seg:where(:not(.ed-grounds)) button.on, …).
-  const withoutLists = selector => {
-    while (/\([^()]*\)/.test(selector)) selector = selector.replace(/\([^()]*\)/g, '');
-    return selector;
-  };
-  const selectors = [...bare(css + aloneCss + editor + WAYS_CSS).replace(/@keyframes [^{]+\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '').replace(/@(?:media|container|supports)[^{]*\{/g, '').matchAll(/(?:^|[}\n])\s*([^{}@]+?)\s*\{/g)].flatMap(([, all]) => withoutLists(all).split(',')).map(one => one.trim());
+  const selectors = [...bare(css + aloneCss).replace(/@(?:media|container)[^{]*\{/g, '').matchAll(/(?:^|[}\n])\s*([^{}@]+?)\s*\{/g)].flatMap(([, all]) => all.replace(/\([^)]*\)/g, '()').split(',')).map(one => one.trim());
   assert.ok(selectors.length > 200);
-  assert.deepEqual(selectors.filter(one => !/^(?:\[dir="rtl"\] )?\.(?:companions-|companion-editor\b|little\b)/.test(one)), []);
+  assert.deepEqual(selectors.filter(one => !/^(?:\[dir="rtl"\] )?\.(?:companions-|little\b)/.test(one)), []);
   assert.ok(look.includes('& .tabs'));
 });
 
@@ -339,16 +250,4 @@ test('a sentence that is there already is used, not written again', () => {
   assert.deepEqual(Object.entries(TEXTS).filter(([, text]) => old.has(text)).map(([key, text]) => `${key} is ${old.get(text)}`), []);
   const own = Object.entries(TEXTS).filter(([key, text]) => typeof text === 'string' && !APART.includes(key)).map(([, text]) => text);
   assert.equal(new Set(own).size, own.length, 'two pages say the same');
-});
-
-test('the editor uses the menu’s signs and each tool has its own eight by eight picture', () => {
-  for (const [name, sign] of Object.entries(ICONS)) assert.equal(EDITOR_ICONS[name], sign, name);
-  const tools = ['pencil', 'eraser', 'fill', 'picker', 'select', 'size', 'mirror', 'part'];
-  assert.equal(new Set(tools.map(name => EDITOR_ICONS[name])).size, tools.length);
-  for (const name of tools) {
-    const sign = EDITOR_ICONS[name];
-    assert.match(sign, /shape-rendering="crispEdges" transform="scale\(2\)"/, name);
-    const runs = [...sign.matchAll(/M(\d+) (\d+)h(\d+)/g)];
-    assert.ok(runs.length && runs.every(([, x, y, width]) => +x + +width <= 8 && +y < 8), name);
-  }
 });

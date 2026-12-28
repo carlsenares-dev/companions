@@ -1,6 +1,7 @@
 // Somebody's own animations on the tab Moves (../own-moves.js knows of them, and only some hosts have it): each stands in the group of its
 // moment as a row like the companion's own moves (moves-list.js), with a small menu of what else can be done with it; and every group that
 // can have some has the way to a new one. moves.js draws all of that, as tiles or as rows.
+import { readyTravel } from '../../../engine/catalog.js';
 import { t } from '../../strings.js';
 import { beginName, isNamed as isNamedNow, nameField as fieldFor } from '../naming.js';
 import { btn, icon, more, note, saveItem } from '../parts.js';
@@ -22,9 +23,9 @@ const USUAL = ['walk', 'sleep', 'attack'];
 export function withOwn({ does, me }, groups) {
   const its = does.around.ownMoves?.about(me) ?? null;
   if (!its) return { groups: groups.filter(({ rows }) => rows.length), lines: [] };
-  return { lines: its.unreadable, groups: groups.map(group => (group.moments.length ? joined(group, its) : group)).filter(({ rows, make, lines }) => rows.length || make || lines?.length) };
+  return { lines: its.unreadable, groups: groups.map(group => (group.moments.length ? joined(group, its, me) : group)).filter(({ rows, make, lines }) => rows.length || make || lines?.length) };
 }
-function joined(group, its) {
+function joined(group, its, { design }) {
   const usual = group.rows.find(({ id }) => USUAL.includes(id));
   const own = its.of(group.moments, usual?.label ?? group.title), { lines, make, full, available } = own;
   const usualMoment = usual?.id === 'walk' && available.includes('fly') ? 'fly' : usual?.id;
@@ -36,8 +37,9 @@ function joined(group, its) {
   });
   const attacks = theirs.filter(row => row.as === 'attack');
   const plain = { how: { own: null }, show: own.show, isDone: false };
+  const trips = own.tripsFull ? readyTravel(design) : [];      // (the ways everybody has aren't among the twelve)
   const rows = group.rows.map(row => {
-    if (own.tripsFull && row.isSwitch && !row.on && !row.locked) return { ...row, locked: t('editor.twelve') };
+    if (trips.includes(row.id) && !row.on && !row.locked) return { ...row, locked: t('editor.twelve') };
     if (row.id === 'pointer' && own.isPicked('pointer')) return { ...row, ...plain };
     if (row === usual && own.isChoice(usualMoment)) {
       const picked = own.isPicked(usualMoment);

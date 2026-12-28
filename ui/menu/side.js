@@ -1,6 +1,5 @@
 // The side bar: the only way around, in which exactly one thing is lit. Everyone and the way to more of them stand on top, and right
-// under that those on the screen: they alone scroll, but in a low window all of it does. One that is only looked at has a place of its own
-// below them, which says so.
+// under that those on the screen: they alone scroll. One that is only looked at has a place of its own below them, which says so.
 //
 // It's one stop for the Tab key, on what is lit; the arrow keys, Home and End go along it, and the page goes with them (does.along). The
 // switch is the next stop. Where the list stands alone the arrows move both stops without opening a page.

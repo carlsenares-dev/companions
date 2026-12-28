@@ -8,6 +8,7 @@ import { sixes } from './lib/play-windows.mjs';
 import { paintedOf } from './lib/our-plays.mjs';
 import { press, until } from './lib/pretend-page.mjs';
 import assert from 'node:assert/strict';
+import { forAll } from '../engine/activity.js';
 import { readKept } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { STRINGS } from '../ui/strings.js';
@@ -202,6 +203,48 @@ for (const ways of ['tiles', 'groups']) {
     assert.equal(page.isOn(readyName), true);
   });
 
+  for (const from of ['its place', 'the menu’s Undo', 'Recently deleted']) onBoth(FILE, `${ways}: a trip that comes back when another one has its place among the twelve is off, and that is said (${from})`, async its => {
+    const files = Array.from({ length: 12 - designOf(BIT).moves.travel.length }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page, window } = await begin(its, files, { ways }), full = 'Way 0 Twelve is the most. Take one off first.', ons = () => window.animations.list(BIT).animations.filter(one => one.on).length;
+    if (ways === 'groups') await page.click('moves:travel');
+    await page.choose(A, 'Delete');
+    const { id } = await its.finish(window.animations.open(BIT, { as: 'travel' }));
+    assert.equal((await its.finish(window.animations.use(BIT, id, { ...drawn(22, { id, as: 'travel' }), name: 'Extra' }))).on, true);
+    await settle();
+    if (from === 'its place') await page.click(`own:undo:${A}`);
+    else if (from === 'the menu’s Undo') assert.equal(await page.back(), 'Delete Way 0');
+    else {
+      const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A), back = await its.finish(window.drafts.restoreDeleted(row));
+      page.own.isBack(row, back);
+      await settle();
+    }
+    assert.deepEqual([page.isOn('does:' + A), page.isOn('does:' + id), ons(), window.animations.fullTrip(BIT)], [false, true, files.length, true]);
+    assert.deepEqual(page.lines().map(one => one.text), [full]);
+    await page.click('does:' + id);
+    await page.click('does:' + A);
+    assert.deepEqual([page.isOn('does:' + A), page.lines()], [true, []], 'with one less it can be on again');
+  });
+
+  onBoth(FILE, `${ways}: a trip that comes back while its place is still free is on as it was`, async its => {
+    const files = Array.from({ length: 12 - designOf(BIT).moves.travel.length }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page } = await begin(its, files, { ways });
+    if (ways === 'groups') await page.click('moves:travel');
+    await page.choose(A, 'Delete');
+    await page.click(`own:undo:${A}`);
+    assert.deepEqual([page.isOn('does:' + A), page.lines()], [true, []]);
+  });
+
+  onBoth(FILE, `${ways}: twelve trips of one’s own leave the ways everybody has alone`, async its => {
+    const files = Array.from({ length: 12 }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page } = await begin(its, files, { ways, chosen: 'coffee', window: { here: ['coffee'] } });
+    if (ways === 'groups') await page.click('moves:travel');
+    assert.deepEqual([page.isOn('does:jetpack'), page.why('does:jetpack')], [true, null]);
+    await page.click('does:jetpack');
+    assert.deepEqual([page.isOn('does:jetpack'), page.why('does:jetpack')], [false, null]);
+    await page.click('does:jetpack');
+    assert.equal(page.isOn('does:jetpack'), true);
+  });
+
   onBoth(FILE, `${ways}: Use it under Free time remembers the pointer switch even while everyone has it off`, async its => {
     const { page, window, chosen } = await begin(its, [], { ways });
     if (ways === 'groups') await page.click('moves:free');
@@ -232,6 +275,29 @@ for (const ways of ['tiles', 'groups']) {
     assert.deepEqual(page.played.map(({ key, how, design }) => [key, how, design?.plays?.map(play => play.id) ?? []]),
       [['pointer', { own: null }, []], ['pointer', { own: A }, [A]]]);
     assert.deepEqual([chosen('pointer'), page.isOn('does:pointer')], [A, true]);
+  });
+
+  onBoth(FILE, `${ways}: a pick for a fight has no mark and says why while its companion never fights`, async its => {
+    const { page, window, chosen } = await begin(its, [[1, 'win', 'Cheer'], [2, 'lose', 'Sigh'], [3, 'attack', 'Kick']], { ways });
+    if (ways === 'groups') await page.click('moves:attacks');
+    for (const id of [A, B, C]) await page.click('does:' + id);
+    const says = id => page.find(`own:${id}`).querySelector('small:not(.when)')?.textContent ?? null, now = id => [page.isOn('does:' + id), page.why('does:' + id), says(id)];
+    const set = does => { window.runtime.setCompanion(BIT, { does }); page.render(); };
+    assert.deepEqual([A, B, C].map(now), [[true, null, null], [true, null, null], [true, null, null]]);
+    set({ 'fight.duel': false });
+    const off = [false, 'Only in fights', 'Only in fights'];
+    assert.deepEqual([A, B, C].map(now), [off, off, [true, null, null]]);
+    await page.click('does:' + A);
+    assert.deepEqual([now(A), chosen('win'), chosen('lose')], [off, A, B], 'what was picked stays picked');
+    set({ 'fight.duel': false, 'fight.evil': true });
+    assert.deepEqual(now(A), [true, null, null], 'one that turns evil fights all the same');
+    set({});
+    assert.deepEqual([A, B].map(now), [[true, null, null], [true, null, null]]);
+    forAll.events = { fights: false };
+    its.t.after(() => { forAll.events = {}; });
+    page.does.runtime.getOptions = () => ({ companions: [BIT], events: forAll.events });
+    page.render();
+    assert.deepEqual(now(B), [false, 'Off for everyone', 'Off for everyone']);
   });
 
   onBoth(FILE, `${ways}: an off pointer choice is unmarked and one Undo restores both settings`, async its => {
@@ -275,9 +341,6 @@ onBoth(FILE, 'one of them each: a click picks, the companion’s own is one of t
 onBoth(FILE, 'those for now and then and the dances have a switch each', async its => {
   const { page, chosen } = await begin(its, [[1, 'idle', 'Hop'], [2, 'idle', 'Roll'], [3, 'dance', 'Spin']]);
   assert.deepEqual([page.theirs('free'), page.theirs('dances')], [['(Hop)', '(Roll)'], ['(Spin)']]);
-  await page.click(`own:${C}`);
-  const [{ key, how, design }] = page.played;
-  assert.deepEqual([key, how, design.plays.map(one => one.id)], [`bit.${C}`, { own: C }, [C]]);
   await page.click(`does:${A}`); await page.click(`does:${C}`);
   assert.deepEqual([page.theirs('free'), page.theirs('dances'), chosen(A), chosen(B), chosen(C)], [['Hop', '(Roll)'], ['Spin'], false, true, false]);
   assert.deepEqual([await page.back(), chosen(C), await page.back(), chosen(A), await page.again(), chosen(A)], ['Bit: Spin', true, 'Bit: Hop', true, 'Bit: Hop', false]);

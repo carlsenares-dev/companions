@@ -233,15 +233,3 @@ const HATS = {
     return t - 5;
   },
 };
-// A hat somebody made, for the page that tries that out (preview/hat.js): { id, name, colors: { a: '#…' }, rows }, its rows from the
-// lowest one up, '.' where nothing is, as wide on both sides of the head's middle. moved(design, view): so many columns to the right of there
-// it sits on that companion, from that side. One that is there already is another one from here on.
-export function bringHat({ id, name, colors, rows }, moved = () => 0) {
-  OUTFITS.head[id] = name;
-  hatRows.delete(id);
-  HATS[id] = (b, p) => {
-    const left = centered(b) - rows[0].length / 2 + (b.design ? moved(b.design, p.view === 'side' ? 'side' : 'front') : 0);
-    rows.forEach((row, r) => [...row].forEach((ch, c) => { if (colors[ch]) b.put(Math.round(left + c), b.top - 1 - r, colors[ch]); }));
-    return b.top - rows.length;
-  };
-}

@@ -38,7 +38,6 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
 
   const focus = createFocus({ root, container, redraw: queue, reveal });
   const does = {
-    goTo: focus.goTo,
     typing: afterTyping(text => said.replaceChildren(text)),
     along(event) { along(event); if (event.currentTarget.matches('.kinds')) showKind(); },
     turn(more) { Object.assign(at, more); begin(); },

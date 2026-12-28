@@ -67,7 +67,7 @@ const hasMark = row => !row.own?.isNew && (row.isSwitch || row.toggle);
 function checkOf({ place, does, me }, row, tabindex) {
   if (row.own?.isNew) return goesOn(row);
   if (!hasMark(row)) return null;
-  return check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one, tabindex, label: row.label, locked: row.own ? null : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
+  return check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one, tabindex, label: row.label, locked: row.own ? row.shut : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
 }
 // One stop among the round marks, on the first if the chosen move is missing.
 function choices(group, kind, draw, does) {

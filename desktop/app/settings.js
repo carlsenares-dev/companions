@@ -13,7 +13,7 @@
 // it is given, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
 // pixels for it), starting with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; the version, with a look for a newer one, and
-// Licenses, which shows LICENSES.txt.
+// Licenses, which shows LICENSES.txt. The menu there was before (which-menu.js) has them from old-menu.js.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
@@ -61,9 +61,10 @@ import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
 import { tracked, unnamed } from './tracked.js';
-import { mountSettings, groundsOf } from '../ui/menu.js';
+import { MENU } from './which-menu.js';
 import { followLook } from './window-look.js';
 
+const { isNew, mountSettings, groundsOf } = await import(`../ui/menu-${MENU}.js`), old = isNew ? null : await import('./old-menu.js');
 const { invoke, Channel } = window.__TAURI__.core;
 
 // Changes can come while the page is still starting: they wait, in order.
@@ -89,7 +90,7 @@ function inOrder(key, request) {
 
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
+  hasPause: !isNew, clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
   pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
@@ -167,6 +168,9 @@ const putOnScreen = (id, on) => closing.track(nameOf(id), (async () => {
 // ---------- what the window has to say ----------
 const notices = new Map();                 // what it's about -> { text(), stays: until it's over, not until it's closed }
 if (config.savesSettings === false) notices.set('saving', { text: () => t('notSaving') });
+// (Hidden: the menu has its own words for it, and a button that shows them again. The one before it had neither.)
+const pausedNotice = on => (on && old ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
+if (config.paused && old) notices.set('paused', pausedNotice(true));
 function say(about, notice) {
   if (notice) notices.set(about, notice); else if (!notices.delete(about)) return;
   panel.refresh();
@@ -257,14 +261,15 @@ let fineScreen = config.fineScreen;
 const hosts = { text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
   start: { on: () => startOn, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
   version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
-const settings = menuRows(hosts);
+const settings = menuRows(hosts), before = old?.oldParts({ ...hosts, runtime, redraw: () => panel.refresh(), licenses: () => showLicenses().catch(report) });
 const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
 function screensChanged(on) {
   if (on === fineScreen) return;
   fineScreen = on;
+  before?.screensChanged();
   panel.refresh();
 }
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true, switches: before?.switches, appSections: before?.appSections,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
@@ -308,10 +313,10 @@ async function showOne(id) {
   panel.choose(id);
 }
 
-// A click on a companion's offer opened this window: Settings at that row, pointed out.
+// A click on a companion's offer opened this window: Settings at that row (in the menu before, its section), pointed out.
 function reveal(part) {
   if (part !== ACCESS || !access) return;
-  panel.openApp(ACCESS);
+  panel.openApp(old ? 'places' : ACCESS);
   requestAnimationFrame(() => access.reveal());
 }
 
@@ -323,7 +328,7 @@ onEvent = event => {
       if (PLACE_KEYS.has(event.key)) panel.refresh();
     } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
-    else if (event.type === 'paused') { everyone.heard(event.on); panel.refresh(); }
+    else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); panel.refresh(); }
     else if (event.type === 'fineScreen') screensChanged(event.on);
     else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }

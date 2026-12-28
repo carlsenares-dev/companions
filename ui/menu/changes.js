@@ -84,23 +84,20 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // Everyone goes for a while, or comes back.
     hide: () => turn('hidden', t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
     // A switch in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when it's gone.
-    setRow(now, on) {
-      const { key, label, temporary } = now();
-      return turn(`row ${key}`, label, () => now()?.on, to => now().set(to), on, temporary);
-    },
+    setRow: (now, on) => turn(`row ${now().key}`, now().label, () => now()?.on, to => now().set(to), on),
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
   };
   // Something at the host that is on or off.
-  async function turn(key, name, now, set, on, temporary = false) {
+  async function turn(key, name, now, set, on) {
     const to = async next => {
       try {
         const answer = await set(next);
         return answer !== false && !answer?.refused && now() === next;
       } catch (error) { console.error(error); return false; }
     };
-    if (!await history.change(name, { keys: [key], temporary, read: now, write: to }, () => to(on))) say(t('made.no.failed'));
+    if (!await history.change(name, { keys: [key], read: now, write: to }, () => to(on))) say(t('made.no.failed'));
     redraw();
   }
   async function step(how, done, nothing) {
