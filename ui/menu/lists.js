@@ -13,16 +13,11 @@ const around = box => (box.matches('.them') ? box.closest('.list') : box.matches
 // rules say so), nothing the Tab key goes to stops behind that.
 export function edges(lists) {
   for (const part of lists) {
-    scrolled(part);
+    part.toggleAttribute('data-above', part.scrollTop > 2);
+    part.toggleAttribute('data-below', part.scrollHeight - part.clientHeight - part.scrollTop > 2);
     const stays = staysIn(part), room = stays ? `${stays.offsetHeight}px` : '';
     if (part.style.scrollPaddingTop !== room) part.style.scrollPaddingTop = room;
   }
-}
-// Scrolling alone changes only the two edges of that list.
-export function scrolled(part) {
-  const { scrollTop, scrollHeight, clientHeight } = part;
-  part.toggleAttribute('data-above', scrollTop > 2);
-  part.toggleAttribute('data-below', scrollHeight - clientHeight - scrollTop > 2);
 }
 const staysIn = box => [...box.querySelectorAll('[data-stays]')].find(node => node.closest(SCROLLS) === box && getComputedStyle(node).position === 'sticky') ?? null;
 // Brings something into view in the list it's in, and moves nothing else: the menu can be part of a page that scrolls, too.

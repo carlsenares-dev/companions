@@ -58,7 +58,7 @@ function changed({ event, before }, git) {
   let files;
   // (-z: names as they are. Without it git quotes unusual ones, and no rule would fit.)
   try { files = git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD').split('\0').filter(Boolean); } catch { return everything(`${base} can't be compared with this commit`); }
-  return { why: `${files.length} files differ from ${base}`, base, files, areas: areasOf(files) };
+  return { why: `${files.length} files differ from ${base}`, base, areas: areasOf(files) };
 }
 
 // What is wrong with the jobs' results (none: all is well).

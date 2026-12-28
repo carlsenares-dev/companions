@@ -338,16 +338,7 @@ await part('the lock, and where the host goes', async () => {
   check('a companion it doesn’t know is said to be unknown', String(me.panel.choose('nobody-here')), me.panel.choose('nobody-here') === false && me.head() === 'Bit');
   me.panel.openApp(); await pause(40);
   check('it can open Settings', me.head(), me.head() === STRINGS['frame.settings']);
-  const used = () => JSON.parse(me.runtime.getPreference('panel.used', '[]')), before = used();
-  const id = me.runtime.getCompanions().find(one => !before.includes(one)), checked = () => me.on(`onscreen:${id}`)?.getAttribute('aria-checked');
-  me.panel.hide();
-  const hidden = !me.seen(me.one('.list'));
-  me.runtime.setOptions({ companions: ['bit', id] }); await pause(40);
-  const on = checked();
-  me.runtime.setOptions({ companions: ['bit'] }); await pause(40);
-  const off = checked(), remembered = used().includes(id);
-  check('the hidden list follows who comes and goes and remembers who was there', [on, off, remembered], on === 'true' && off === 'false' && remembered);
-  me.panel.show(); await pause(40);
+  me.panel.hide(); const hidden = !me.seen(me.one('.list')); me.panel.show(); await pause(40);
   check('and hide the menu and show it again', String(hidden), hidden && me.seen(me.one('.list')));
 });
 

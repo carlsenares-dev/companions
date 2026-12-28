@@ -17,8 +17,8 @@
 //                             free spot on screen for it), 'paused' (the runtime isn't running),
 //                             'partner' (nobody to take part, or not that one), 'elsewhere' (it's on
 //                             another screen), 'unknown' (no such key), 'nothing' (nothing came of it),
-//                             'replaced' (a newer Show me took it over, or somebody has one of them in their
-//                             hand, or took it off while something loaded for it) or 'failed' (an error in it, or
+//                             'replaced' (a newer Show me took it over, or somebody picked one of them up or
+//                             took it off while something loaded for it) or 'failed' (an error in it, or
 //                             its partner, ended it, or it had too many and stays off).
 //                             `elsewhere`: ids on screen in another runtime (the desktop's other
 //                             monitors), never brought here as visitors; `puff`: visitors leave in a
@@ -36,8 +36,8 @@
 // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
-import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
-import { ability } from '../engine/abilities.js';
+import { actionsFor, attackMoves, attackStyle, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
+import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
@@ -47,11 +47,12 @@ import { comesLater, waitForFile } from './later.js';
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
   'fight.ultra': 'fight.duel',            // its last resort: one it strikes
+  'fight.beds': 'fight.duel',             // a duel with their beds: another of its kind (abilities/playerbedfight.js)
   'basketball.throw': 'basketball.catch', // throwing files: one that catches
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
-};
-const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
+};                                        // (and an attack that takes another companion, from when it is listed)
+const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.beds', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
@@ -74,11 +75,15 @@ export function createShowMe(rt, source) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
         add(a.id, a.id, a.group === 'travel');
-        if (a.id === 'fight.duel' && ability(me.design.fight?.ultra)?.ultra) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        if (a.id === 'fight.duel' && withBeds(me.design) && candidates(me, 'fight.beds').length) add('fight.beds', null);   // (as that; only with another one it could do it with)
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');
-      for (const attack of attackMoves(me.design)) add(attack.id, attack.id);   // (each on a bug)
+      for (const { id: one, move } of attackMoves(me.design)) {                // (each on a bug, or on another companion, who fights)
+        if (move.partner) ROLES[one] = 'fight.duel';
+        add(one, one);
+      }
     }
     // File basketball, once: it throws, or it catches if it has nothing to throw with.
     const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
@@ -94,12 +99,12 @@ export function createShowMe(rt, source) {
   // designs are here (a host that brings them later readies every design before its menu shows
   // them). For an own thing done with a particular friend (an ability's `partners`: the elf
   // helps Santa), those friends, the ones on screen first.
-  const onScreen = id => rt.cast.includes(rt.all[id]);
+  const onScreen = id => rt.cast.includes(rt.all[id]), withBeds = design => !!ability(attackStyle(design))?.beds;
   function candidates(me, key) {
     const role = ROLES[key];
     if (role) {
       const rank = o => (rt.cast.includes(o) ? (rt.joins(o) ? 0 : 1) : 2) * 2 + (can(o, role) ? 0 : 1);
-      return rt.order().map(id => rt.all[id]).filter(o => o && o !== me && possible(o.design, role))
+      return rt.order().map(id => rt.all[id]).filter(o => o && o !== me && possible(o.design, role) && (key !== 'fight.beds' || withBeds(o.design)))
         .map((o, i) => [o.design.id, rank(o), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([id]) => id);
     }
     if (ownIdle(me.design).includes(key)) {
@@ -125,7 +130,7 @@ export function createShowMe(rt, source) {
   // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
   // the companion's own is known once its design is here (`me`).
   const sky = { bring: bringSky };
-  const partFor = (key, me) => (FIGHTS.has(key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
+  const partFor = (key, me) => (FIGHTS.has(ROLES[key] ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {

@@ -201,10 +201,9 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
   // Reads what other tabs changed since.
   function catchUp() {
     const entries = new Map();
-    // (How many there are is asked once: for a part of a storage, as Try it has, that is a look at all of its keys.)
-    for (const key of Array.from({ length: storage?.length ?? 0 }, (_, i) => storage.key(i))) {
-      const id = idIn(key);
-      if (id) entries.set(id, storage.getItem(key));
+    for (let i = 0; i < (storage?.length ?? 0); i++) {
+      const id = idIn(storage.key(i));
+      if (id) entries.set(id, storage.getItem(storage.key(i)));
     }
     for (const entry of entries.values()) last = Math.max(last, read(entry).rev);
     for (const id of storage ? new Set([...entries.keys(), ...files.keys()]) : []) {

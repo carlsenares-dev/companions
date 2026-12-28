@@ -13,28 +13,6 @@ export function dress(dialog, runtime) {
   const { theme, color, density } = readLook(runtime);
   dialog.classList.add('companions-look');
   Object.assign(dialog.dataset, { theme, color, density });
-
-  // Safari can move the visible part of the window as well as shorten it for the keyboard. It stays like that until the keyboard has
-  // really gone, and not only until the field loses the focus: that is in the middle of a press on a result, which would miss it.
-  const view = window.visualViewport;
-  if (!view) return;
-  function fit() {
-    const above = Math.abs(view.scale - 1) < .01 && view.height < innerHeight - 60;
-    dialog.toggleAttribute('data-keyboard', above);
-    dialog.style.top = above ? `${view.offsetTop}px` : '';
-    dialog.style.height = above ? `${view.height}px` : '';
-  }
-  function stop() {
-    for (const type of ['resize', 'scroll']) view.removeEventListener(type, fit);
-    dialog.removeAttribute('data-keyboard');
-    dialog.style.top = dialog.style.height = '';
-  }
-  dialog.addEventListener('focusin', e => {
-    if (!e.target.matches('input[type=text], input[type=search], textarea')) return;
-    for (const type of ['resize', 'scroll']) view.addEventListener(type, fit);
-    fit();
-  });
-  dialog.addEventListener('close', stop);
 }
 
 const NAMES = { close: 'away' };             // (what it's called there)
@@ -95,12 +73,6 @@ export const CSS = LOOK_CSS + `
   .motion label { flex: 1; }
   .motion span { padding: 0 var(--space-1); font-size: var(--text-mid); line-height: 1.15; text-align: center; white-space: normal; }   /* (two words under each other where one line has no room) */
   .languages { inset-inline-end: var(--space-2); }
-}
-.sheet[data-keyboard] { bottom: auto; margin-block: 0; overflow-y: auto; }
-.sheet[data-keyboard] .sheet-body { min-height: 120px; }
-@container menu (height < 300px) {
-  .sheet[data-keyboard] .page:has(> .kinds) { overflow-y: auto; }
-  .sheet[data-keyboard] .page > .kinds ~ .body { flex: none; overflow: visible; mask-image: none; }
 }
 @media (pointer: coarse) { .sheet-head { --control-high: 40px; } }
 @media (forced-colors: active) { .sheet { forced-color-adjust: none; } }

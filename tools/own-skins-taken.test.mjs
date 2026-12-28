@@ -363,18 +363,16 @@ for (const isListed of [false, true]) both(`after another start what is colored 
 
 // ---------- a draft that is something else by now ----------
 // Another program has written a drawing under the id of the skin's draft. When it's heard of: before Delete, or as the host is
-// asked to write in the draft that it goes along (which can fail in itself, too), or to take it away, which it refuses then. (What isn't kept yet is kept first, and with that place taken it's a skin of its own.)
+// asked to write in the draft that it goes along, or to take it away, which it refuses then. (What isn't kept yet is kept first, and with that place taken it's a skin of its own.)
 const drawing = writeDraft({ name: null, was: null, source: JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')).source });
-for (const [isHeard, foundAt, code = 'changed'] of [[true], [false, 'drafts.save'], [false, 'drafts.save', 'write-failed'], [false, 'drafts.remove']]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now ${isHeard ? 'are a skin of their own once their skin is deleted, and it comes back' : `go with their skin and come back, when that is found only then (${foundAt}: ${code})`}, by ${way}`, async (w, window) => {
+for (const [isHeard, foundAt] of [[true], [false, 'drafts.save'], [false, 'drafts.remove']]) for (const [way, back] of WAYS) both(`changes whose file is a drawing by now ${isHeard ? 'are a skin of their own once their skin is deleted, and it comes back' : `go with their skin and come back, when that is found only then (${foundAt})`}, by ${way}`, async (w, window) => {
   await color(w, window, 5);
   const [draft] = w.drafts().keys(), late = isHeard ? window.skins.keep(BIT, A, colored(7, A), 'Sunset') : null, { hook } = window;
   const write = () => writeOver(window.host.drafts, draft, drawing);
   if (isHeard) await write(); else window.hook = async (go, what) => {
     if (what !== foundAt) return go();
     window.hook = hook;
-    const now = await write();
-    await settle();
-    throw code === 'changed' ? refusal(code, now) : refusal(code);
+    throw refusal('changed', await write());
   };
   const gone = await remove(window), own = await late;
   assert.deepEqual([gone.id, own?.became, own?.from], isHeard ? [A, 'as-new', A] : [A, undefined, undefined]);

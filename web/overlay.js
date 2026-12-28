@@ -92,20 +92,16 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
   const byId = new Map();
   function setRegions(regions) {
     const seen = new Set();
-    for (const { id, x, y, width, height, parts, exact } of regions) {
+    for (const { id, x, y, width, height, parts } of regions) {
       seen.add(id);
       let target = byId.get(id);
       if (!target) {
-        // Snow has pointer targets only. A companion also takes a keyboard or assistive click.
-        const name = !exact && nameOf(id);
-        target = el(name ? 'button' : 'div', 'target');
-        if (name) {
-          target.type = 'button';
-          target.addEventListener('click', e => { if (!e.detail) activate(id); });
-          // The focus is for the keyboard: after a press Space scrolls the page as before.
-          target.addEventListener('focus', () => { if (!target.matches(':focus-visible')) target.blur(); });
-          target.setAttribute('aria-label', name);
-        }
+        target = el('button', 'target');
+        target.type = 'button';
+        target.addEventListener('click', e => { if (!e.detail) activate(id); });
+        // The focus is for the keyboard: after a press Space scrolls the page as before.
+        target.addEventListener('focus', () => { if (!target.matches(':focus-visible')) target.blur(); });
+        target.setAttribute('aria-label', nameOf(id));
         targets.append(target);
         byId.set(id, target);
       }
@@ -114,11 +110,6 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
       s.clipPath = `path("${parts.map(p => `M${p.x - x} ${p.y - y}h${p.width}v${p.height}h${-p.width}z`).join('')}")`;
     }
     for (const [id, target] of byId) if (!seen.has(id)) { target.remove(); byId.delete(id); }
-  }
-  // A thing that isn't among them any more takes no press from now on: the snow gives way to a link the pointer has just come to, and the press
-  // can be there before the next picture is. (A companion's target stays until that one, as its picture does.)
-  function dropThings(regions) {
-    for (const [id, target] of byId) if (!target.hasAttribute('aria-label') && !regions.some(r => r.id === id)) { target.remove(); byId.delete(id); }
   }
 
   // The page and all hit tests use client pixels. A containing block that moves or scales the
@@ -156,7 +147,7 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
   }
 
   return {
-    host, root, canvas, targets, opener, portrait, attach, setRegions, dropThings, layout, label,
+    host, root, canvas, targets, opener, portrait, attach, setRegions, layout, label,
     setHidden(on) { hidden = on; show(); },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };

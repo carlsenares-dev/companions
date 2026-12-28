@@ -1,6 +1,5 @@
 // node tools/many-made.mjs                 medians in ms, from host texts already in memory
 // node tools/many-made.mjs --engine Chrome (or WebKit)   the first frame and the menu
-// node tools/many-made.mjs menu --engine Chrome (or WebKit)   the menu with and without the files
 import assert from 'node:assert/strict';
 import { design, startLive } from './live-runtime.mjs';
 import { startCast } from '../desktop/app/made-host.js';
@@ -116,11 +115,9 @@ async function table() {
 }
 
 if (process.argv.includes('--engine')) {
-  const files = collection('shared'), menu = process.argv.includes('menu');
-  await checkInEngines({ name: 'many-made', parts: [], more: ['menu'], page: '/many.html', script: menu ? '/tools/webkit/menu-speed.js' : '/tools/webkit/many-made.js', limit: menu ? 220000 : 60000,
-    file: async (path, read) => {
-      if (menu && path === '/maker/scene.js') return "import '/tools/webkit/menu-counts.js';\n" + await read(path);
-      if (menu && path === '/ui/portrait.js') return await read(path) + '\nexport const keptPictures = () => kept.size;';
+  const files = collection('shared');
+  await checkInEngines({ name: 'many-made', parts: [], page: '/many.html', script: '/tools/webkit/many-made.js', limit: 60000,
+    file: path => {
       if (path === '/many.json') return JSON.stringify(files);
       if (path === '/many.html') return `<!doctype html><style>body{margin:0}#panel{height:100vh}canvas#cast{position:absolute}</style>
         <canvas id="cast"></canvas><div id="panel"></div><script type="module">import { runHere } from '/tools/webkit/run.js'; window.ready = true; await runHere();</script>`;
