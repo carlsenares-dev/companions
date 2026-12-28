@@ -3,7 +3,6 @@
 import { env } from './core.js';
 import { later } from './clock.js';
 import { newWorld } from './edges.js';
-import { clearFloor, covers, lookAt } from './keep-free.js';
 
 let provider = null, current = { surfaces: [], occluders: [] };
 let geometry = new Map(), windows;
@@ -36,7 +35,6 @@ export function refreshWorld() {
   // (A handle takes over all of this: the drop restrictions go away again, too.)
   geometry = new Map((current.surfaces || []).map(s => [s.id, { weight: 1, byHand: false, near: undefined, ...s, s: s.s ?? s.scale }]));
   newWorld(geometry);
-  lookAt(current);
 }
 export const home = () => current.home || null;
 export const writing = () => provider?.writing || null;
@@ -73,24 +71,20 @@ export const FLOOR = { id: 'floor', ownerId: null, kind: 'floor',
 // A world whose floor lies over content (a web page) gives `floor.rest`: the stretches [x1, x2] with
 // nothing under them. Elsewhere they only pass by. Without it, the whole floor.
 export const floorRest = () => current.floor?.rest ?? null;
-// The same where nobody stays over text and controls (`keepFree`: keep-free.js), too: with nothing over the floor up to so many of
-// a companion's pixels (`tall`: as high as the lowest of them, else).
-export const floorFree = tall => floorRest() ?? clearFloor(tall);
 export function restsOnFloor(x1, x2 = x1) {
-  const rest = floorFree();
+  const rest = floorRest();
   return !rest || rest.some(([a, b]) => x1 >= a && x2 <= b);
 }
-// The parts of [lo, hi] where they may stay that are at least `w` wide: all of it where they may anywhere.
-export function floorStretches(lo, hi, w = 0, tall) {
-  const rest = floorFree(tall), pieces = rest ? rest.map(([a, b]) => [Math.max(lo, a), Math.min(hi, b)]) : [[lo, hi]];
+// The parts of [lo, hi] where they may stay that are at least `w` wide: all of it without `rest`.
+export function floorStretches(lo, hi, w = 0) {
+  const rest = floorRest(), pieces = rest ? rest.map(([a, b]) => [Math.max(lo, a), Math.min(hi, b)]) : [[lo, hi]];
   return pieces.filter(([a, b]) => b - a >= w);
 }
 
 // Where a world found something of its own that nobody may stay over (`busy`: points { x, y }; a web page's buttons and links):
 // they pass there, but don't stand, sit or hover where one is within their body's box. (A point stands for its pixel, which
-// has to be all in the box: one that a box only begins or ends in belongs to what is beside it, too.) Or, where the world keeps text and
-// controls free, over whatever else it tells of: keep-free.js. For that, what the companion is on there (`ledge`; none: in the air).
-export const busyIn = (box, ledge) => !!current.busy?.some(q => q.x >= box.l && q.x + 1 <= box.r && q.y >= box.t && q.y + 1 <= box.b) || covers(box, ledge);
+// has to be all in the box: one that a box only begins or ends in belongs to what is beside it, too.)
+export const busyIn = box => !!current.busy?.some(q => q.x >= box.l && q.x + 1 <= box.r && q.y >= box.t && q.y + 1 <= box.b);
 
 // Whether something lies over that part of the screen ({ x, y, width, height }) that is nobody's window, yet meant by a press
 // there (`over`: { l, t, r, b } each): a palette or a small player that an app keeps in front of all windows. We are drawn over it and

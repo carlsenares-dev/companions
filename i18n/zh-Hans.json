@@ -285,8 +285,8 @@
   "menu.placeWindows": "窗口",
   "menu.placeApps": "应用里",
   "menu.windowAppsNone": "打开一个应用，它就会显示在这里。",
-  "menu.keepFree": "不遮挡文字",
-  "menu.keepFreeIs": "不会停在文字、按钮或图片上",
+  "menu.placeByHand": "你放下它们的任何地方",
+  "menu.placeByHandIs": "会挡住东西的地方也可以",
   "menu.chooseApps": "选择应用",
   "menu.chooseAppsChanged": {
     "other": "已更改 {n} 个"

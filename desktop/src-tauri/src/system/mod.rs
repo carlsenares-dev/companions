@@ -103,10 +103,9 @@
 //!   slower on battery), and `spots::backoff` how long to leave alone an app that failed or was
 //!   slow.
 //! - **The user's switches** (`SpotRules` in `WatchOptions::control`, set from the settings):
-//!   desktop icons, the taskbar's search box, inside apps, text kept free, and each program on
+//!   desktop icons, the taskbar's search box, inside apps, the lines by hand, and each program on
 //!   its own (by `Spot::app`). What they switch off is not read at all: a program's windows are passed over
-//!   before any accessibility call, and with everything off nothing is called. (Only where the desktop's icons are is still
-//!   read while text is kept free: `SpotRules::looks_at_icons`.) A change applies
+//!   before any accessibility call, and with everything off nothing is called. A change applies
 //!   at once: what was switched off is gone from the next snapshot, what was switched on is
 //!   looked at on the finder's next wake-up.
 //! - **Web pages** are read only for a program whose pages are on (`SpotRules::page_on`: what the
@@ -358,9 +357,6 @@ pub struct Snapshot {
     /// are switched off (`SpotRules::icons`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub widgets: Vec<Widget>,
-    /// While text and controls are kept free (`SpotRules::keep_free`): where the desktop's icons are, and the widgets that are left out.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub icons: Vec<OnDesktop>,
     /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub desktops: Vec<Desktop>,
@@ -394,27 +390,6 @@ pub struct Desktop {
     pub monitor: String,
     /// Stage Manager hides the icons there just now.
     pub icons_hidden: bool,
-}
-
-/// Something on the desktop that a companion would cover (`Snapshot::icons`).
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct OnDesktop {
-    /// As its top is called in a world, without the `:top`: `desktop:icon1`, `widget:<id in hex>`.
-    pub key: String,
-    pub bounds: Rect,
-}
-
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-impl OnDesktop {
-    /// The icon whose spot has this id.
-    fn icon(spot: &str, bounds: Rect) -> OnDesktop {
-        OnDesktop { key: format!("{DESKTOP_KEY}:{spot}"), bounds }
-    }
-
-    fn widget(widget: &Widget) -> OnDesktop {
-        OnDesktop { key: widget_key(widget.id), bounds: widget.bounds }
-    }
 }
 
 impl Snapshot {
@@ -634,9 +609,6 @@ pub struct World {
     pub floor: Floor,
     pub surfaces: Vec<Surface>,
     pub occluders: Vec<Occluder>,
-    /// `Snapshot::icons` on this monitor (engine/keep-free.js).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub icons: Vec<Icon>,
     /// `Snapshot::over` on this monitor (`overIn` in engine/world.js).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub over: Vec<Bounds>,
@@ -778,15 +750,6 @@ pub struct Bounds {
     pub t: f64,
     pub r: f64,
     pub b: f64,
-}
-
-/// Something on the desktop that nobody may stay over but who is on it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Icon {
-    /// The id of its top, if that is a surface (`Surface::id`).
-    pub id: String,
-    #[serde(flatten)]
-    pub at: Bounds,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1007,12 +970,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
-    let on_page = |r: &Rect| r.intersect(&m.bounds).map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) });
-    let over = snapshot.over.iter().filter_map(on_page).collect();
-    let icons = snapshot.icons.iter().filter_map(|i| Some(Icon { id: format!("{}:top", i.key), at: on_page(&i.bounds)? })).collect();
+    let over = snapshot.over.iter().filter_map(|r| r.intersect(&m.bounds));
+    let over = over.map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) }).collect();
 
     let ceiling = y(m.work.top).clamp(0.0, height);
-    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, icons, over, by_hand: snapshot.by_hand })
+    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, over, by_hand: snapshot.by_hand })
 }
 
 /// Whether a bar that hides itself is on this monitor only because it went out over the side of its own that this one

@@ -65,15 +65,15 @@ export function menuRows({ text, store, dock, start, overFullScreen, places, noI
         ...(start.blocked?.() && { hint: text('startUnavailable'), off: text('startUnavailable') }) },
       places && { key: 'bigAttacks', label: text('bigAttacksOver'), hint: text('bigAttacksOverAbout'), on: store.bigAttacksOver(), set: store.setBigAttacksOver },
     ].filter(Boolean),
-    // On a Mac the desktop's widgets and ordinary windows need no Accessibility permission, nor does keeping text free. The apps stay
-    // without "Windows" too: one that is chosen as never has its screen to itself in full screen.
+    // On a Mac the desktop's widgets and ordinary windows need no Accessibility permission. The apps stay without "Windows" too: one
+    // that is chosen as never has its screen to itself in full screen.
     walk() {
       const full = overFullScreen && { key: 'fullscreen', label: text('overFullScreen'), on: store.overFullScreen(), set: store.setOverFullScreen };
       if (!places) return full ? [full] : [];
       const icons = place('icons', text(dock ? 'placeIconsMac' : 'placeIcons')), given = !access || access.given();
       const outside = place('windows', text('placeWindows')), contents = given && outside.on && place('apps', text('placeApps'));
       return [full, icons, given && place('taskbar', text(dock ? 'placeDock' : 'placeTaskbar')), outside, contents,
-        apps(outside.on, Boolean(contents && contents.on)), { key: 'keepFree', label: text('keepFree'), hint: text('keepFreeIs'), on: store.keepFree(), set: store.setKeepFree },
+        apps(outside.on, Boolean(contents && contents.on)), given && { ...place('byHand', text('placeByHand')), hint: text('placeByHandIs') },
         access && { key: ACCESS, element: access.element }, pictures && access && given && icons.on && { key: 'pictures', element: pictures }].filter(Boolean);
     },
     size: () => (isFine() ? [{ key: 'extraSharp', label: text('extraSharp'), hint: text('extraSharpCosts'), on: store.extraSharp(), set: store.setExtraSharp }] : []),
