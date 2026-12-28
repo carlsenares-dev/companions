@@ -2,8 +2,7 @@
 //
 //   node tools/ci.mjs areas     from EVENT and BEFORE (github.event_name, github.event.before): writes
 //                               each area as true or false, and `base`, the commit to compare with (or
-//                               nothing), to GITHUB_OUTPUT. In any doubt every area is true. `by-hand` is no
-//                               file's: true when somebody started it by hand, as before a release.
+//                               nothing), to GITHUB_OUTPUT. In any doubt every area is true.
 //   node tools/ci.mjs verdict   from NEEDS (the `needs` of the last job, as JSON): exit code 1 unless
 //                               every job passed, or was left out because nothing it tests changed.
 import { execFileSync } from 'node:child_process';
@@ -28,7 +27,7 @@ const RULES = [
   [/^web\//, ['code', 'web']],
 ];
 // Which area each job of the workflow tests.
-export const JOBS = { checks: 'code', idle: 'code', web: 'web', gallery: 'gallery', 'desktop-tests': 'desktop', menu: 'desktop', app: 'desktop', 'app-tests': 'by-hand' };
+export const JOBS = { checks: 'code', idle: 'code', web: 'web', gallery: 'gallery', 'desktop-tests': 'desktop', menu: 'desktop', app: 'desktop' };
 
 export function areasOf(files) {
   const hit = new Set(files.flatMap(file => (RULES.find(([like]) => like.test(file)) ?? [null, AREAS])[1]));
@@ -36,12 +35,7 @@ export function areasOf(files) {
 }
 
 // `git(...args)`: its output, or it throws.
-export function plan(started, git) {
-  const p = changed(started, git);
-  return { ...p, areas: { ...p.areas, 'by-hand': started.event === 'workflow_dispatch' } };
-}
-
-function changed({ event, before }, git) {
+export function plan({ event, before }, git) {
   const commit = name => { try { return git('rev-parse', '--verify', '--quiet', `${name}^{commit}`).trim(); } catch { return ''; } };
   const everything = (why, base = '') => ({ why, base, areas: Object.fromEntries(AREAS.map(area => [area, true])) });
   let base;
@@ -77,7 +71,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === 'areas') {
     const { why, base, areas } = plan({ event: process.env.EVENT, before: process.env.BEFORE },
       (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }));
-    const lines = [`base=${base}`, ...Object.entries(areas).map(([area, is]) => `${area}=${is}`)];
+    const lines = [`base=${base}`, ...AREAS.map(area => `${area}=${areas[area]}`)];
     console.log([why, ...lines].join('\n'));
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
   } else if (process.argv[2] === 'verdict') {

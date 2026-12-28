@@ -26,7 +26,7 @@ pub(crate) async fn save_with_picker<Asked: Future<Output = Option<PathBuf>>>(
 use std::collections::BTreeMap;
 use std::fs;
 use std::future::Future;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -146,10 +146,6 @@ fn without_dots(path: &Path) -> PathBuf {
 /// Writes `text` to `place`: whole into a new file beside it, which then takes its place. Refused, what was there is still
 /// there, whole, and nothing of ours is left beside it.
 fn write_to(place: &Path, text: &str) -> Result<(), Refused> {
-    write_with(place, text, to_the_disk)
-}
-
-fn write_with(place: &Path, text: &str, sync: impl FnOnce(&fs::File) -> io::Result<()>) -> Result<(), Refused> {
     let (Some(folder), Some(name)) = (place.parent(), place.file_name()) else {
         return Err(refused(Code::BadPlace, "this is no place for a file"));
     };
@@ -161,29 +157,39 @@ fn write_with(place: &Path, text: &str, sync: impl FnOnce(&fs::File) -> io::Resu
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(not_written(folder, &e)),
         _ => {}
     }
-    crate::settings::replace_with(folder, place, text, sync).map_err(|e| not_written(folder, &e))
+    let (beside, mut file) = new_file_in(folder).map_err(|e| not_written(folder, &e))?;
+    let written = file.write_all(text.as_bytes()).and_then(|()| to_the_disk(&file));
+    drop(file);
+    written.and_then(|()| fs::rename(&beside, place)).map_err(|e| {
+        let why = not_written(folder, &e);
+        let _ = fs::remove_file(&beside);
+        why
+    })
 }
 
-#[cfg(not(target_os = "macos"))]
-fn to_the_disk(file: &fs::File) -> io::Result<()> {
-    file.sync_all()
-}
-
-#[cfg(target_os = "macos")]
-fn to_the_disk(file: &fs::File) -> io::Result<()> {
-    use std::os::fd::AsRawFd;
-    let fd = file.as_raw_fd();
-    let result = |rc| if rc == -1 { Err(io::Error::last_os_error()) } else { Ok(()) };
-    // SAFETY: file owns the open descriptor throughout both calls. F_FULLFSYNC takes no argument.
-    unsafe { full_sync(result(libc::fcntl(fd, libc::F_FULLFSYNC)), || result(libc::fsync(fd))) }
-}
-
-#[cfg(target_os = "macos")]
-fn full_sync(full: io::Result<()>, ordinary: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
-    match full {
-        Err(e) if matches!(e.raw_os_error(), Some(libc::ENOTSUP | libc::EOPNOTSUPP | libc::ENOSYS)) => ordinary(),
-        other => other,
+/// A new file in `folder`, under a name nothing there has.
+fn new_file_in(folder: &Path) -> io::Result<(PathBuf, fs::File)> {
+    let mut n = 1;
+    loop {
+        let path = folder.join(format!(".companions-{}-{n}.tmp", std::process::id()));
+        match fs::File::options().write(true).create_new(true).open(&path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 100 => n += 1,
+            opened => return opened.map(|file| (path, file)),
+        }
     }
+}
+
+/// Waits until it is on the disk.
+fn to_the_disk(file: &fs::File) -> io::Result<()> {
+    let synced = file.sync_all();
+    // macOS: Rust asks for more than a network drive may know (F_FULLFSYNC). What every drive knows is enough there.
+    #[cfg(target_os = "macos")]
+    let synced = synced.or_else(|e| {
+        use std::os::fd::AsRawFd;
+        // SAFETY: the descriptor belongs to `file`, which is open.
+        if unsafe { libc::fsync(file.as_raw_fd()) } == 0 { Ok(()) } else { Err(e) }
+    });
+    synced
 }
 
 /// Why nothing could be written in `folder`, in a code that a page has words for.
@@ -267,10 +273,6 @@ impl SaveAs {
     pub fn finish(&self) {
         drop(self.writing.lock().unwrap_or_else(|e| e.into_inner()));
     }
-
-    pub fn busy(&self) -> bool {
-        self.writing.try_lock().is_err()
-    }
 }
 
 /// What goes out: the text, and the name that is proposed for it.
@@ -317,23 +319,18 @@ async fn ask(window: WebviewWindow, name: String) -> Option<PathBuf> {
     let app = window.app_handle().clone();
     // In a test on a computer somebody uses nothing is asked.
     let asks = !app.state::<Overlays>().stays_behind();
-    let log = app.state::<Overlays>().logger();
-    ask_where(asks, name, &*log, |name| async move {
-        let (opened, mut opens) = tauri::async_runtime::channel(1);
-        // macOS wants it opened on the main thread, which goes on at once: the answer comes later.
-        app.run_on_main_thread(move || {
-            let _ = opened.try_send(rfd::AsyncFileDialog::new().set_parent(&window).add_filter("JSON", &["json"]).set_file_name(name).save_file());
-        }).ok()?;
-        let chosen = opens.recv().await?.await?;
-        Some(chosen.path().to_path_buf())
-    }).await
-}
-
-async fn ask_where<Chosen: Future<Output = Option<PathBuf>>>(
-    asks: bool, name: String, log: impl FnOnce(serde_json::Value), choose: impl FnOnce(String) -> Chosen,
-) -> Option<PathBuf> {
-    log(json!({ "kind": "save_as", "asks": asks }));
-    if asks { choose(name).await } else { None }
+    app.state::<Overlays>().logger()(json!({ "kind": "save_as", "proposed": name, "asks": asks }));
+    if !asks {
+        return None;
+    }
+    let (opened, mut opens) = tauri::async_runtime::channel(1);
+    // macOS wants it opened on the main thread, which goes on at once: the answer comes later.
+    app.run_on_main_thread(move || {
+        let _ = opened.try_send(rfd::AsyncFileDialog::new().set_parent(&window).add_filter("JSON", &["json"]).set_file_name(name).save_file());
+    })
+    .ok()?;
+    let chosen = opens.recv().await?.await?;
+    Some(chosen.path().to_path_buf())
 }
 
 /// Saves what is kept under `id` as a file where the person says: `"saved"`, or `"closed"` when they chose no place.
@@ -343,7 +340,7 @@ pub async fn save_as_file(window: WebviewWindow, id: String) -> Result<Done, Ref
     let saves = app.state::<SaveAs>();
     let answer = save_as(&saves, on_disk(app.clone(), move |parts| copy_of(parts, &id)), |name| ask(window, name)).await;
     let error = answer.as_ref().err();
-    app.state::<Overlays>().logger()(json!({ "kind": "save_as", "done": answer.as_ref().ok(), "code": error.map(|e| e.code) }));
+    app.state::<Overlays>().logger()(json!({ "kind": "save_as", "done": answer.as_ref().ok(), "code": error.map(|e| e.code), "error": error.map(|e| &e.message) }));
     answer
 }
 
@@ -399,19 +396,6 @@ mod tests {
     }
 
     // ---------- the name ----------
-
-    #[test]
-    fn the_export_name_goes_to_the_picker_and_stays_out_of_the_log() {
-        let name = "Private drawing.companion.json";
-        let mut lines = Vec::new();
-        let chosen = tauri::async_runtime::block_on(ask_where(true, name.into(), |entry| lines.push(entry), |suggested| async move {
-            assert_eq!(suggested, name);
-            Some(PathBuf::from("chosen.json"))
-        }));
-        assert_eq!(chosen, Some(PathBuf::from("chosen.json")));
-        assert_eq!(lines, [json!({ "kind": "save_as", "asks": true })]);
-        assert!(!serde_json::to_string(&lines).unwrap().contains(name));
-    }
 
     #[test]
     fn a_proposed_name_is_one_that_windows_and_macos_take() {
@@ -508,26 +492,6 @@ mod tests {
     }
 
     // ---------- the file ----------
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn only_an_unsupported_full_sync_allows_a_weaker_one() {
-        let folder = Folder::new("sync");
-        let place = folder.at("there.json");
-        fs::write(&place, "previous").unwrap();
-        for (error, expected) in [(libc::EIO, Code::WriteFailed), (libc::ENOSPC, Code::NoSpace)] {
-            let written = write_with(&place, PEBBLE, |_| full_sync(Err(io::Error::from_raw_os_error(error)), || Ok(())));
-            assert_eq!(code(written), Err(expected));
-            assert_eq!(folder.read("there.json").as_deref(), Some("previous"));
-            assert_eq!(folder.names(), ["there.json"]);
-        }
-        let unsupported = || Err(io::Error::from_raw_os_error(libc::ENOTSUP));
-        let written = write_with(&place, PEBBLE, |_| full_sync(unsupported(), || Err(io::ErrorKind::StorageFull.into())));
-        assert_eq!(code(written), Err(Code::NoSpace));
-        assert_eq!(folder.read("there.json").as_deref(), Some("previous"));
-        write_with(&place, PEBBLE, |_| full_sync(unsupported(), || Ok(()))).unwrap();
-        assert_eq!(folder.read("there.json").as_deref(), Some(PEBBLE));
-    }
 
     #[test]
     fn a_file_is_written_whole_and_nothing_is_left_beside_it() {
@@ -727,13 +691,11 @@ mod tests {
     fn quitting_waits_for_a_file_that_is_being_written() {
         let saves = SaveAs::default();
         let writing = saves.writing.lock().unwrap();
-        assert!(saves.busy());
         std::thread::scope(|scope| {
             let quitting = scope.spawn(|| saves.finish());
             std::thread::sleep(Duration::from_millis(100));
             assert!(!quitting.is_finished());
             drop(writing);
         });
-        assert!(!saves.busy());
     }
 }

@@ -206,21 +206,6 @@ export function aboutStall({ t, ms, doing, worked, on, stood, due, ran, beside }
 }
 
 // ---------- what is wrong ----------
-// Whether fewer than one in ten of at least five were ever at another place than at first. (One alone may well rest that long.)
-const FEW = 5, ELSEWHERE = 2;
-function nobodyMoves(entries, ids) {
-  const first = new Map(), went = new Set();
-  let looks = 0;
-  for (const e of entries) {
-    if (e.kind !== 'where') continue;
-    looks++;
-    for (const { id, x, y } of e.companions) {
-      const at = first.get(id);
-      if (!at) first.set(id, { x, y }); else if (Math.hypot(x - at.x, y - at.y) > ELSEWHERE) went.add(id);
-    }
-  }
-  return looks > 2 && ids.length >= FEW && first.size >= FEW && went.size < first.size / 10;
-}
 // What the app did wrong in one start of it (steps.mjs live()), with `samples` in the order of time: { findings: [{ t, what }],
 // notes }. `sleeps`: they may stay on the same spot as long as they like.
 export function wrongIn({ ids, missing, problems, entries }, samples, system, { sleeps = false } = {}) {
@@ -229,7 +214,6 @@ export function wrongIn({ ids, missing, problems, entries }, samples, system, { 
   const spells = stuckSpells(entries, [{ t: here.t, ids: ids.filter(id => !missing.includes(id)) }]);
   for (const s of spells) if (s.what === 'gone') findings.push({ t: s.from, what: `${s.id} is gone for ${lasts(s)}` });
   const stuck = spells.filter(s => s.what !== 'gone' && !(sleeps && s.what === 'still')).map(s => s.id), beside = offScreenSpells(entries, { rest: 5000, moving: 10000 }).map(s => s.id), names = list => [...new Set(list)].join(', ');
-  if (!sleeps && nobodyMoves(entries, ids)) findings.push({ t: null, what: 'nearly everyone stood on the same spot all the time, so its numbers are of companions at rest (does the computer ask for less motion?)' });
   if (stuck.length) notes.push(`for minutes not drawn, on the same spot or on the way: ${names(stuck)}.`);
   if (beside.length) notes.push(`for more than 5 s partly past the edge of the screen: ${names(beside)}.`);
   return { findings, notes };

@@ -154,9 +154,6 @@ function anySet(i, j, n) {
 }
 const area = ([l, t, r, b]) => (r - l) * (b - t);
 
-const EDGE = 0.01;                           // pixels: a point's place reaches a page as a rounded number
-export const insideBoxes = (boxes, p) => !!boxes?.some(b => p.x >= b.x - EDGE && p.x <= b.x + b.width + EDGE && p.y >= b.y - EDGE && p.y <= b.y + b.height + EDGE);
-
 // Whether what clickable() gave takes a click at a point of the screen: turned back as far as it was turned, it lies
 // in one of the parts or up to ROOM pixels beside it.
 export function takesClick(at, x, y) {

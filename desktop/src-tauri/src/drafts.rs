@@ -6,8 +6,7 @@
 //! ```
 //!
 //! - Its id is that of the companion it's for, or is going to be for. The two are kept apart: a draft never changes
-//!   its companion, and each store has numbers and an order of its own, so a change in one waits for none in the other. Only
-//!   a draft that went into a companion waits for that one's (`delete_used_in`): `Made::hold` first, then the drafts'.
+//!   its companion, and each store has numbers and an order of its own, so a change in one waits for none in the other.
 //! - Only the settings window hears of drafts. Nothing here has to do with who is on screen or what they look like.
 //! - One with a higher `version`, whatever else it says, with a field this version doesn't know, or with a source by a newer
 //!   one counts as a newer version's: it stays
@@ -39,16 +38,6 @@ pub(crate) mod outside {
         on: Option<u64>,
     ) -> Result<Gone, Refused> {
         super::delete(drafts, panel, id, on, true)
-    }
-
-    pub(crate) fn delete_used_in(
-        (made, drafts): (&Made, &Drafts),
-        panel: &Panel,
-        id: &str,
-        on: u64,
-        into: (&str, Option<u64>),
-    ) -> Result<Gone, Refused> {
-        super::delete_used_in((made, drafts), panel, id, Some(on), into)
     }
 
     pub(crate) fn restore(
@@ -85,8 +74,8 @@ use serde_json::value::RawValue;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::kept::{self, refused, Change, Clock, Code, Deleted, File, Gone, Kept, Listing, Now, Problem, Refused, Saved, Store};
-use crate::made::{self, asked_by_settings, off_thread, whole_from_one, Made};
+use crate::kept::{self, Change, Clock, Code, Deleted, File, Gone, Kept, Listing, Problem, Refused, Saved, Store};
+use crate::made::{self, asked_by_settings, off_thread, whole_from_one};
 use crate::panel::Panel;
 use crate::settings::Log;
 
@@ -211,10 +200,6 @@ impl Drafts {
         drop(self.hold());
     }
 
-    pub fn busy(&self) -> bool {
-        self.0.busy()
-    }
-
     /// Each one's whole file.
     pub fn whole(&self) -> Listing {
         self.0.listing(Draft::text)
@@ -243,17 +228,6 @@ fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, used: bool)
     drafts.0.delete(id, on, used, |change| announce(panel, change))
 }
 
-/// Deletes a draft that was used in what is kept as `into`, only if that is still there with the number the page last heard
-/// of. Another window can have changed it since, or deleted it: then this draft may be the only one left that has the drawing.
-fn delete_used_in((made, drafts): (&Made, &Drafts), panel: &Panel, id: &str, on: Option<u64>, into: (&str, Option<u64>)) -> Result<Gone, Refused> {
-    let _still = made.hold();
-    if !into.1.is_some_and(|rev| made.is_still(into.0, rev)) {
-        let why = refused(Code::Changed, "what it was used in has changed since, or is gone");
-        return Err(Refused { now: Some(Now::Companion(drafts.0.now(id))), ..why });
-    }
-    delete(drafts, panel, id, on, true)
-}
-
 fn restore(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, which: Option<&str>) -> Result<Kept, Refused> {
     drafts.0.restore(id, on, which, |change| announce(panel, change))
 }
@@ -271,27 +245,11 @@ pub async fn draft_save(window: WebviewWindow, id: String, text: String, on: u64
     on_disk(asked_by_settings(&window)?, move |drafts, panel| save(drafts, panel, &id, &text, on)).await
 }
 
-/// With `on`, only delete that revision. `used`: "Use it" has put it into its companion. That can have changed again since, so
-/// the last one used is kept too, but it is no deleted one: `draft_deleted` doesn't list it. With `into`, the id of what it was
-/// used in, and `into_rev`, the number that had then, it goes only if that is still so (`delete_used_in`).
+/// Deletes a draft (`Store::delete`): with `on`, only if nobody has changed it since that number. `used`: its drawing has
+/// just been saved in its companion, so with that number it goes for good and isn't among the deleted.
 #[tauri::command]
-pub async fn draft_delete(
-    window: WebviewWindow,
-    id: String,
-    on: Option<u64>,
-    used: Option<bool>,
-    into: Option<String>,
-    into_rev: Option<u64>,
-) -> Result<Gone, Refused> {
-    let app = asked_by_settings(&window)?;
-    let made = app.clone();
-    on_disk(app, move |drafts, panel| match into {
-        Some(into) if used == Some(true) => {
-            delete_used_in((made.state::<Made>().inner(), drafts), panel, &id, on, (&into, into_rev))
-        }
-        _ => delete(drafts, panel, &id, on, used == Some(true)),
-    })
-    .await
+pub async fn draft_delete(window: WebviewWindow, id: String, on: Option<u64>, used: Option<bool>) -> Result<Gone, Refused> {
+    on_disk(asked_by_settings(&window)?, move |drafts, panel| delete(drafts, panel, &id, on, used == Some(true))).await
 }
 
 /// Brings back a deleted one (`Store::restore`): the one that `which` names, with `on` only if that is its number. Without
@@ -746,15 +704,12 @@ mod tests {
         let (drafts, made) = (config.open(), config.made());
         {
             let _still = drafts.hold();
-            assert!(drafts.busy() && !made.busy());
             made.save(A, COMPANION, 0, |_| {}).unwrap();
         }
         {
             let _still = made.hold();
-            assert!(made.busy() && !drafts.busy());
             save(&drafts, &Panel::default(), A, &text("1"), 0).unwrap();
         }
-        assert!(!made.busy() && !drafts.busy());
         std::thread::scope(|scope| {
             let drafts = &drafts;
             let (saving, is_saving) = mpsc::channel();

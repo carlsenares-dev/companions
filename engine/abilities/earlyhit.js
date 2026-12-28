@@ -36,7 +36,7 @@ export default {
         const t = at(now);
         return t >= 1 ? null : { x: x0 + dir * REACH * s * lunge(t), y: me.y - Math.sin(Math.PI * t) * 1.5 * s, alpha: FAINT + 0.1, pose: { legs: 'walkB', stride: 0 } };
       });
-      ring = stick(g);
+      ring = stick(me);
       await wait(MS * HITS, g);
       mite.hit = 1;
       fx.star(mite.x - dir * 2 * s, mite.y - 4 * s, 420);

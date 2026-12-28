@@ -222,7 +222,6 @@ test('not with less motion, with a window over the whole page, with snowballs or
     await page(); await never('less motion');
   } finally { if (had) globalThis.matchMedia = had; else delete globalThis.matchMedia; }
   await page('clawd', { windows: [[0, 1600, 0, 900], ...WINDOWS], on: 'w1:top' }); await never('a film');
-  await page('clawd', { windows: [[0, 1600, 0, 900], ...WINDOWS], on: 'w1:top' }); desk.choose({ overFull: true }); await never('a film that it snows in front of');
   await page(); desk.choose({ balls: false }); await never('no snowballs');
   // (Playing with the pointer is off for most from the start, and that isn't meant: only for one that does it from the start it can be switched off.)
   for (const [id, what] of [['neko', 'pointer'], ['clawd', 'weather']]) { await page(id); desk.runtime.setCompanion(id, { does: { [what]: false } }); assert.equal(desk.me(id).does[what], false); await never(what); }

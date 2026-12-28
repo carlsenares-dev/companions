@@ -4,7 +4,7 @@
 import { colored, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { ID, put, small, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { ID, put, small, tinted } from './lib/drawn-skins.mjs';
 import { everyMoment } from './lib/made-plays.mjs';
 import { madeId, moved } from './lib/play-windows.mjs';
 import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
@@ -73,27 +73,30 @@ test('one that is chosen and isn\'t here counts, too: the list names it', async 
   assert.deepEqual(both(window), [[], []]);
 });
 
-test('of the companions somebody made, those with a skin; not one that is deleted, until it\'s back, nor a drawing that was never used', async () => {
+for (const isNew of [false, true]) test(`of the companions somebody made, those with a skin; not one that is deleted, until it's back (${isNew ? 'never used' : 'used'})`, async () => {
   const world = skinWindows(), window = await ready(await world.start()), { drafts, skins } = window;
-  await put(window, withTinted(small(), [A, 7]), { isNew: true });
-  assert.deepEqual([both(window), skins.canHave(ID)], [[[], []], false], 'what it brings along is for the companion it becomes');
-  await drafts.discard(ID);
-  await put(window, small());
+  await put(window, small(), { isNew });
   assert.deepEqual(both(window), [[], []]);
   const { id } = await skins.open(ID);
   assert.equal((await skins.use(ID, id, { skin: tinted(small(), 5, id), name: 'Sunset' })).became, 'kept');
   assert.deepEqual(both(window), [[ID], []]);
-  assert.equal(skins.list(ID).skins[0].worn, true);
-  // Its unfinished skin goes with it. What it wears stays chosen.
-  await skins.open(ID, { skin: id });
-  const kept = skins.keep(ID, id, tinted(small(), 6, id), 'Sunset');
-  await pass(800);
-  await kept;
-  const { rev } = await drafts.remove(ID);
-  assert.deepEqual([both(window), world.files.drafts.size, world.chosen(ID)], [[[], []], 0, id]);
-  await drafts.restore(ID, rev);
+  if (isNew) {
+    await drafts.discard(ID);
+    assert.deepEqual(both(window), [[], []]);
+    await drafts.undoDiscard(ID);
+  } else {
+    assert.equal(skins.list(ID).skins[0].worn, true);
+    // What is unfinished of its skin stays while it's gone, and so does what it wears. Both count again when it's back.
+    await skins.open(ID, { skin: id });
+    const kept = skins.keep(ID, id, tinted(small(), 6, id), 'Sunset');
+    await pass(800);
+    await kept;
+    const { rev } = await drafts.remove(ID);
+    assert.deepEqual([both(window), world.files.drafts.size, world.chosen(ID)], [[[], []], 1, id]);
+    await drafts.restore(ID, rev);
+  }
   const { skins: [row] } = skins.list(ID);
-  assert.deepEqual([both(window), row.id, row.draft, row.worn], [[[ID], []], id, true, true]);
+  assert.deepEqual([both(window), row.id, row.draft, row.worn], [[[ID], []], id, !isNew, !isNew]);
 });
 
 // ---------- the animations of a companion somebody made ----------
