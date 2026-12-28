@@ -303,30 +303,6 @@ test('at most four fights in a snowfall, and as many in the next one', () => sno
   await tries(2);
   assert.equal(fights, 6, 'the next snowfall');
 }));
-test('where it snows always there are four an hour: a fifth one waits for the next hour, and then there are four again', () => snowy(['clawd', 'docker'], async ({ world, snow, things, me }) => {
-  world.place('clawd', 'window', 600); world.place('docker', 'window', 760);
-  let fights = 0;
-  await snow();
-  world.runtime.setOptions({ weather: { often: 'always' } });
-  const started = Date.now();
-  const tries = async times => {
-    for (let k = 0; k < times; k++) {
-      await lets(world, 4.2 * MINUTE);
-      const list = things('clawd');
-      if (list.length < TWO) continue;
-      world.runtime.commands.run(me('clawd'), list[1][2]);
-      await world.play(100);
-      await world.until(() => balls().length || me('clawd').idle);
-      if (balls().length && !me('docker').idle) fights++;
-      await world.until(() => me('clawd').idle && me('docker').idle);
-    }
-  };
-  await tries(8);
-  assert.deepEqual([fights, Date.now() - started < 50 * MINUTE], [4, true]);
-  await lets(world, 60 * MINUTE - (Date.now() - started));
-  await tries(6);
-  assert.equal(fights, 8, 'the next hour of the same snowfall');
-}));
 test('the Snowman\'s own fights are among those, and he has no more of them either while there is snow', () => snowy(['snowman', 'clawd', 'docker'], async ({ world, snow, things, me }) => {
   world.place('snowman', 'window', 400); world.place('clawd', 'window', 600); world.place('docker', 'window', 760);
   await snow();

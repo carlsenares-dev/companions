@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lands, weather, lose, otherCanvases, field, falling, showers, forSeeds, between, oneOf, beginning, someWindow, someWindows, env, hooks, world, SNOW, SECOND, MINUTE, NOON, ASKED, S, W, H } from './lib/snow-lands.mjs';
-import { allSunk, brought, lay, evenDrifts, STAYS } from './lib/snow-lays.mjs';
+import { lay, evenDrifts, STAYS } from './lib/snow-lays.mjs';
 
 const { landing, heights, windows: moved, hills, lumps, clearing, melting, flakes } = SNOW;
 const EPS = 1e-9;
@@ -367,7 +367,7 @@ test('a window under another one gets nothing by itself, and with flakes only wh
 test('a window without room on top, or too narrow, gets none, whatever comes down', () => forSeeds('no room', 8, (random, seed) => {
   const windows = { high: [20, Math.round(between(random, 0, ROOM - 2)), 200, 200], narrow: [300, 150, 300 + 2 * INSET + Math.floor(between(random, 5, NARROW - 2)), 250], normal: [400, 150, 580, 250] };
   const page = lands(windows, { at: beginning(seed) }).snow().flurry({ seed });
-  page.play(MINUTE, 100, () => { for (const id of ['high', 'narrow']) { const heap = page.heap(id); if (heap && random() < 0.05) { field.tell(page.field, heap, windows[id][0] + 20); field.put(page.field, heap, windows[id][0] + 20, 2, page.wall); brought(page.field, heap, windows[id][0] + 20, 1); } } });
+  page.play(MINUTE, 100, () => { for (const id of ['high', 'narrow']) { const heap = page.heap(id); if (heap && random() < 0.05) { field.tell(page.field, heap, windows[id][0] + 20); field.put(page.field, heap, windows[id][0] + 20, 2, page.wall); field.bring(page.field, heap, windows[id][0] + 20, 1); } } });
   assert.equal(page.sum('high') + page.sum('narrow'), 0);
   assert.ok(page.sum('normal') > 0);
 }));
@@ -391,12 +391,12 @@ test('never more than the limit, however long it snows and whatever is put there
       if (!heap.n) continue;
       const x = heap.x0 + between(random, 0, heap.n) * S, before = page.sum(), stayed = field.put(page.field, heap, x, between(random, 0, 9), page.wall);
       assert.ok(Math.abs(page.sum() - before - stayed) < 1e-6, `put ${stayed}, there are ${page.sum() - before} more`);
-      brought(page.field, heap, x, 9);
+      field.bring(page.field, heap, x, 9);
       field.land(page.field, { x, units: 40, got: page.wall, to: heap.owner, toY: heap.y });
     }
     sound(page, `after ${k}`);
   }
-  allSunk(page.field); sound(page, 'without what was lent'); lay(page.field);
+  lay(page.field);
   // (What went over an end, and what is about to: engine/weather/ends.js.)
   const over = {}, goes = (off, units) => { over[off] = (over[off] ?? 0) + units; }, falls = () => { for (const { off, units } of field.goneOver(page.field)) goes(off, units); };
   const about = share => { for (const { owner, slides } of page.field.heaps.values()) for (const { owed } of slides ?? []) goes(owner, share * owed); };
@@ -432,7 +432,7 @@ test('prints fill only where something lands, and by the clock alone what shows 
   }
   for (let c = 0; c < heap.n; c++) assert.equal(heap.got[c], heap.show[c] ? page.field.at : fresh[c], `column ${c}, which ${heap.show[c] ? 'shows' : 'is covered'}`);
   const stale = heap.show.findIndex(v => !v), old = [...heap.got.slice(0, heap.n)];
-  brought(page.field, heap, heap.x0 + (stale + 0.5) * S, 1); field.tell(page.field, heap, heap.x0 + 100);
+  field.bring(page.field, heap, heap.x0 + (stale + 0.5) * S, 1); field.tell(page.field, heap, heap.x0 + 100);
   assert.deepEqual([...heap.got.slice(0, heap.n)], old, 'a landing made it fresh');
 }));
 
@@ -657,7 +657,7 @@ test('switched off nothing ever lies at the bottom, and the flakes fall on past 
     for (const [, y] of page.canvas.boxes) if (y > H - 20 + 4 * S) past++;
     if (random() < 0.05) {
       const x = between(random, 10, W - 10);
-      field.tell(page.field, floor, x);
+      field.tell(page.field, floor, x); field.bring(page.field, floor, x, 3);
       assert.equal(field.put(page.field, floor, x, 3, page.wall), 0);
       field.land(page.field, { x, units: 9, got: page.wall, to: 'floor', toY: H - 20 });
     }

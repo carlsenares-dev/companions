@@ -2696,7 +2696,7 @@ try {
       }
       return got;
     };
-    const reaches = got => got.length === 1 && !got[0].startsWith('companions-overlay'), isKept = got => got.every(t => t === 'companions-overlay: target');
+    const reaches = got => got.length === 1 && !got[0].startsWith('companions-overlay'), isKept = got => got.every(t => /^companions-overlay: targets?$/.test(t));      // (a mouse's click goes to what caught its press: all the targets)
     const about = async () => ` (settings ${await page.eval(`return ${SHADOW}.querySelector('dialog')?.open ? 'open' : 'closed';`)}; ${JSON.stringify(await regions(page))})`;
     const beside = await clickAt('beside', reaches);
     check(beside && reaches(beside), `${label}: a click next to a companion reaches the page`, (beside ? beside.join() || 'no click' : 'no spot beside one found') + (beside && reaches(beside) ? '' : await about()));
