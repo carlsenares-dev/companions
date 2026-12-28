@@ -13,6 +13,7 @@ import { readKept, readMade, writeMade } from '../engine/made-file.js';
 import { cleanSource } from '../engine/made-source.js';
 import { cleanAnimation, writeAnimation } from '../engine/own-file.js';
 import { build } from '../maker/plans/free.js';
+import { menuOf } from '../ui/actions.js';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { pretendHost } from './lib/kept-window.mjs';
 import { animated, asDance, given, playId } from './lib/made-plays.mjs';
@@ -24,8 +25,8 @@ const pebble = cleanSource(JSON.parse(readFileSync(new URL('./maker/bit.json', i
 const fileOf = source => writeMade({ design: { id: ID, ...build(source, { name: 'Pebble' }).design }, source });
 
 test('every moment is picked or switched', () => {
-  assert.deepEqual([PICKED, SWITCHED, MOMENTS], [['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'], ['idle', 'dance', 'travel'], [...PICKED, ...SWITCHED]]);
-  assert.deepEqual([...MOMENTS, 'jump', '', null, undefined].map(isSwitched), [...PICKED.map(() => false), true, true, true, false, false, false, false]);
+  assert.deepEqual([PICKED, SWITCHED, MOMENTS], [['walk', 'fly', 'sleep', 'attack'], ['idle', 'dance'], [...PICKED, ...SWITCHED]]);
+  assert.deepEqual([...MOMENTS, 'pointer', '', null, undefined].map(isSwitched), [false, false, false, false, true, true, false, false, false, false]);
 });
 
 test('a dance is a switch among its dances, on at the start, and Show me has it beside the ready ones', async () => {
@@ -38,7 +39,8 @@ test('a dance is a switch among its dances, on at the start, and Show me has it 
     assert.deepEqual([can(me, dance), possible(me.design, dance), me.design.moves.dance], [true, true, [dance]]);
     const keys = () => runtime.showMe.list('bit').map(({ key }) => key);
     assert.deepEqual([keys().includes(hop), keys().includes(dance), keys().includes('dance.bounce')], [true, true, true]);
-    assert.equal(me.design.plays.find(one => one.id === DANCE).label, MADE.dance.play.name);
+    const rows = menuOf(me, runtime.showMe.list('bit')).find(({ key }) => key === 'dance').rows.filter(({ id }) => id === dance);
+    assert.deepEqual(rows.map(({ label, keys }) => [label, keys]), [[MADE.dance.play.name, [{ key: dance, action: dance }]]]);
     // Switched off it's still there.
     runtime.setCompanion('bit', { does: { [dance]: false } });
     await step(20);

@@ -7,7 +7,6 @@
 //   app.restart();                             // every window is closed; the next open() is the next start
 //   app.made.files, app.made.deleted           // what is on the disk: Map id -> text, and id -> { text, at, wasOn }, the newest of each id
 //   app.made.older                             // those that were deleted before, under the same id: [{ id, text, at, wasOn, … }]
-//   app.savedAs                                // the texts it put into files where a person said ("Save as a file"), one after the other
 //   app.now                                    // what the clock says, for the next delete
 import { newRuntime } from './two-pages.mjs';                 // (first: it brings what the engine needs of a page while it loads)
 import { createMadeHost, followScreen } from '../../desktop/app/made-host.js';
@@ -21,7 +20,7 @@ const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKep
 export function keptApp() {
   const folder = () => ({ files: new Map(), deleted: new Map(), older: [] }), disk = { made: folder(), drafts: folder() };
   let names = 0;
-  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, savedAs: [], cast: new Set(), open, restart };
+  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, cast: new Set(), open, restart };
   let running = null;
   function restart() { running?.windows.forEach(one => one.drafts.stop()); running = null; }
   // One run of the app.
@@ -87,18 +86,10 @@ export function keptApp() {
         return { all, more: all.length < found.length };
       },
     });
-    // (The rules of save_as.rs: exactly what is kept, but nothing that a newer version wrote.)
-    function save_as_file({ id }) {
-      const { text } = now('made', id);
-      if (text === null) throw no('not-found', 'made', id);
-      if (!isGood.made(text)) throw no('newer', 'made', id);
-      app.savedAs.push(text);
-      return 'saved';
-    }
     const made = commands('made'), drafts = commands('drafts');
     const all = { made_save: made.save, made_delete: made.delete, made_restore: made.restore, made_deleted: made.deleted,
       draft_save: drafts.save, draft_delete: drafts.delete, draft_restore: drafts.restore, draft_deleted: drafts.deleted,
-      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file };
+      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file: ({ id }) => { throw no('write-failed', 'made', id); } };
     const listed = what => ({ rev: last[what], files: [...disk[what].files.keys()].map(id => now(what, id)) });
     return { windows, listed, async invoke(command, args) {
       if (app.refuses?.(command, args)) throw { code: app.refuses(command, args), message: 'the app was told to refuse' };
