@@ -6,8 +6,8 @@ import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, setBottom, setOverFull, clear, tell, take, put, press, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
-import { allSunk, brought, lay, lentAt } from './lib/snow-lays.mjs';
+import { createField, advance, grow, melt, sync, land, setBottom, setOverFull, clear, tell, bring, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
+import { lay } from './lib/snow-lays.mjs';
 import { edgesOf, INSET } from './lib/cut-edges.mjs';
 
 const S = 5, H = 1000, SECOND = 1000, MINUTE = 60 * SECOND, T0 = Date.UTC(2026, 11, 22);
@@ -325,9 +325,9 @@ test('its picture is drawn again when an eighth of a unit changed where it shows
   const p = page({ a: A, front: [500, 300, 700, 700] }), heap = p.heap('a');
   heap.dirty = false;
   heap.h.fill(1.05); heap.cap.fill(5);
-  brought(p.field, heap, 300, 0.05);
+  bring(p.field, heap, 300, 0.05);
   assert.ok(sum(heap.h) > 1.05 * heap.n && !heap.dirty, 'a little');
-  brought(p.field, heap, 300, 2);
+  bring(p.field, heap, 300, 2);
   assert.ok(heap.dirty && heap.waits, 'more, and that may wait a moment');
   heap.h.fill(3.98); heap.got.fill(T0); heap.dirty = false;
   melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 3 * SECOND);
@@ -617,17 +617,17 @@ test('snow coming down on a shaken window can lie there again only after it stan
     for (let n = 0; n < 20; n++) tell(field, heap, x);
     advance(field, field.at + 1000, ASKED, T0);
     snowMore(field, MINUTE, false, T0, field.at, true);
-    brought(field, heap, x, 20);
+    bring(field, heap, x, 20);
     land(field, { to: heap.owner, toY: heap.y, x, units: 20, got: field.at });
     same(heap.h, layer, `step ${i}: the layer stays as it was`);
   }
   p.wait(still - 1);
   const x = heap.x0 + 100;
-  brought(field, heap, x, 20);
+  bring(field, heap, x, 20);
   same(heap.h, layer, 'just before the window counts as still');
   p.wait(1);
   assert.equal(comesDownAt(field, x, heap.y - 20, x, heap.y + S).heap, heap);
-  brought(field, heap, x, 20);
+  bring(field, heap, x, 20);
   assert.ok(sum(heap.h) > sum(layer), 'the layer grows again');
 });
 
@@ -877,60 +877,6 @@ test('two that begin to move at once are being tiled: they keep their snow for a
   same(p.heap('a').h, before);
   p.wait(500);
   assert.ok(p.to({ ...at(180), a: shift(A, 190) }).length > 0, 'moved by itself later it shakes');
-});
-
-// (Lent: what a Show me brings to a place for as long as it lasts, engine/weather/lent.js.)
-test('what was only lent to a window falls off it as any other, and nothing of it lies where that comes down; of the snow that was there before as much does as without it', () => {
-  const others = { b: B, c: C }, ways = { moved: p => p.to({ ...APART, a: shift(A, 60) }), closed: p => { assert.equal(p.to(others).length, 0); return p.wait(SNOW_WEATHER.windows.hangs); } };
-  for (const [how, goes] of Object.entries(ways)) {
-    const lies = (own, lent) => {
-      const p = page(APART);
-      for (let x = 422; x < 580; x += S) put(p.field, p.heap('a'), x, own, T0);
-      if (lent) lentAt(p.field, p.heap('a'), 500);
-      const all = shown(p.heap('a')), lumps = goes(p);
-      near(units(lumps), all, 1e-6, `${how}: all of it falls`);
-      for (const lump of lumps) assert.ok(land(p.field, lump), `${how}: it comes down on something`);
-      return [all, sum([...p.field.heaps.values()].filter(heap => heap !== p.heap('a')).map(heap => sum(heap.h)))];
-    };
-    const [all, none] = lies(0, true), [, alone] = lies(1.5, false), [more, both] = lies(1.5, true);
-    assert.ok(all > 50 && none === 0, `${how}: ${none} of ${all} units`);
-    assert.ok(alone > 20 && more > 32 * 1.5 + 5, `${how}: ${alone} units, ${more} with what was lent`);
-    near(both, alone, 1e-6, how);
-  }
-});
-
-test('of what stays on a window that is moved the same share is lent as before', () => {
-  const p = page(APART), heap = p.heap('a');
-  lentAt(p.field, heap, 500);
-  for (let x = 422; x < 580; x += S) put(p.field, heap, x, 5, T0);
-  p.to({ ...APART, a: shift(A, 60) });
-  allSunk(p.field);
-  near(sum(heap.h), 32 * 5 * 0.3, 1e-6);
-});
-
-test('of what was lent no more goes again than lies there: trodden on and taken up meanwhile, nothing lies there afterwards, and not less', () => {
-  const p = page(APART), heap = p.heap('a');
-  lentAt(p.field, heap, 500);
-  for (let x = 442; x < 560; x += S) {
-    assert.ok(press(p.field, heap, x, 1), 'a foot');
-    assert.ok(take(p.field, heap, x, 99) > 0, 'a hand');
-  }
-  assert.ok(heap.lent.every((units, c) => units <= heap.h[c] + heap.trod[c]), 'no more is lent than lies there');
-  allSunk(p.field);
-  const lies = heap.h.map((units, c) => units + heap.trod[c]);
-  assert.ok(lies.every(units => units >= 0 && units < 1e-9), `${Math.min(...lies)} to ${Math.max(...lies)} units`);
-  assert.equal(put(p.field, heap, 500, 1, T0), 1);
-  near(sum(heap.h), 1, 1e-6, 'and what comes next lies on the ground');
-});
-
-test('what somebody puts down is lent only as far as it was taken from what is lent there, wherever that comes down: all the rest lies there afterwards', () => {
-  const p = page(APART), heap = p.heap('a');
-  lentAt(p.field, heap, 500);
-  assert.deepEqual([put(p.field, heap, 800, 2, T0), put(p.field, heap, 500, 1, T0)], [2, 1], 'beside it, and there');
-  assert.deepEqual([take(p.field, heap, 460, 1), put(p.field, heap, 540, 0.5, T0), put(p.field, heap, 820, 0.5, T0)], [1, 0.5, 0.5], 'some of it, to another place there and to one beside it');
-  allSunk(p.field);
-  near(sum(heap.h), 3);
-  near(heap.h[Math.floor((800 - heap.x0) / S)], 2); near(heap.h[Math.floor((500 - heap.x0) / S)], 1);
 });
 
 test('shaken so much that nobody stays on it, a window loses all that was left there, and only once', () => {

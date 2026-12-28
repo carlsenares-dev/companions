@@ -354,11 +354,11 @@ async function waits(what, windows = [WINDOW, OTHER], frames = 5) {
 test('a chosen fight or snowman: a window is put in front of one or both of them before it begins, they come out from there, and have it where they can be seen', async () => {
   for (const what of ['fight', 'snowman']) for (const covered of [['clawd'], ['bit'], ['clawd', 'bit']]) {
     // (For one of them nearly as long as they wait for snow at all: where they come out they have as much time again.)
-    const it = await waits(what, undefined, covered.length === 1 ? (SNOW_WEATHER.playing.settles - SECOND) / 32 : 5), said = `${what}, ${covered} covered`;
+    const it = await waits(what, undefined, covered.length === 1 ? (SNOW_WEATHER.playing.settles[1] - 6 * SECOND) / 32 : 5), said = `${what}, ${covered} covered`;
     cover(covered, 6 * S);
-    await desk.play(desk.every);                         // (in a moment they are on their way out)
+    await desk.play(2 * desk.every);
     assert.ok(covered.every(id => unseen(desk.me(id))), said);
-    if (covered.length === 1) for (const end = desk.world.now + 3 * SECOND; desk.world.now < end; await desk.play(desk.every)) bare([...desk.windows, []]);
+    if (covered.length === 1) for (const end = desk.world.now + 8 * SECOND; desk.world.now < end; await desk.play(desk.every)) bare([...desk.windows, []]);
     await desk.lie();
     let begun = false, hid = false;
     await desk.until(() => { const on = what === 'fight' ? fighters() : site(); begun ||= !!on; if (on) hid ||= all().some(me => unseen(me)); return it.answer; }, 2 * MINUTE);
