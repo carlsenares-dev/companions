@@ -5,7 +5,7 @@ import { ACTIONS } from '../../../engine/catalog.js';
 import { env } from '../../../engine/core.js';
 import { language } from '../../../engine/i18n.js';
 import { asChosen } from '../../../engine/settings.js';
-import { WEATHER_OFTEN, WEATHER_PILES, knowsOften } from '../../../engine/weather-options.js';
+import { WEATHER_OFTEN, WEATHER_PILES } from '../../../engine/weather-options.js';
 import { snowToStop } from '../../../engine/weather/showers.js';
 import { SCREEN_LEVELS, actionName, companionName, levelForAll, levelName } from '../../content.js';
 import { nextSize } from '../../size.js';
@@ -73,10 +73,8 @@ function weather(place, does) {
     does.reveal(section); does.reveal(currentTarget);          // (in a low window the section is higher than what is seen of it)
   }
   const turned = (key, is, about, says = null) => line(named(t(`weather.${key}`), says, about), sw({ focus: `weather.${key}`, on: is, label: t(`weather.${key}`), toggle: to => set({ [key]: to }, t(`weather.${key}`)) }), { key, kind: 'inner' });
-  // (Always, or own times: shown as they are saved.)
-  const its = on && knowsOften(often) && !WEATHER_OFTEN.includes(often) ? [[often, often]] : [];
   return group(t('weather.title'),
-    line(named(t('everyone.snow'), null, t('weather.about')), value(does, { focus: 'weather', label: t('everyone.snow'), now: on ? often : 'off', options: [['off', t('everyone.off')], ...WEATHER_OFTEN.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), ...its], pick }), { key: 'snow' }),
+    line(named(t('everyone.snow'), null, t('weather.about')), value(does, { focus: 'weather', label: t('everyone.snow'), now: on ? often : 'off', options: [['off', t('everyone.off')], ...WEATHER_OFTEN.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)])], pick }), { key: 'snow' }),
     canStop ? hinted({ class: 'line', key: 'snow-now', 'data-line': 'snow-now', 'data-else': 'weather' }, stop, now) : null,
     on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), value(does, { focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
@@ -89,13 +87,12 @@ function look(place, does, on) {
   does.snow(on);
   now.timer = on ? setTimeout(() => { now.timer = 0; does.snow(false); }, SEEN) : 0;
 }
-// The clock can change what can be done with the snow even while the menu stays open. (A timer takes no more than LONGEST, some weeks: after that long it is looked at again. One told of more would be over at once.)
-const LONGEST = 2 ** 31 - 1;
+// The clock can change what can be done with the snow even while the menu stays open.
 function again(place, does, at) {
   const now = place.here('everyone:again', () => ({ at: 0, timer: 0, end() { clearTimeout(this.timer); } }));
   if (now.at === at) return;
   clearTimeout(now.timer);
-  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.min(LONGEST, Math.max(0, at - Date.now()))) });
+  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.max(0, at - Date.now())) });
 }
 
 // ---------- what happens now and then ----------
