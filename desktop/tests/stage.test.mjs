@@ -45,6 +45,7 @@ test('the app has the one settings menu it shows, whole, and nothing of the othe
     const out = temp(t), is = menu ?? MENU, what = menu ?? 'as the app is';
     execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out, ...(menu ? ['--menu', menu] : [])], { stdio: ['ignore', 'ignore', 'inherit'] });
     const files = new Set([...filesIn(out, 'ui'), ...filesIn(out, 'app')]);
+    for (const file of ['ui/menu/picker.js', 'ui/menu/css/picker.js']) assert.ok(!files.has(file), `${what}: includes ${file}`);
     for (const [whose, own] of Object.entries(OWN)) assert.deepEqual(own.filter(file => files.has(file)), whose === is ? own : [], `${what}: of the ${whose} one`);
     assert.match(readFileSync(join(out, 'app/which-menu.js'), 'utf8'), new RegExp(`^export const MENU = '${is}';$`, 'm'), what);
     // Whatever a file there wants is there. (The settings page asks for the old menu's own parts only with that menu.)
@@ -69,7 +70,7 @@ test('the settings window gets what makes a companion from a skin, a drawing or 
   const folders = ['editor', 'app-icon'], isIn = folder => file => file.startsWith(`${folder}/`);
   for (const folder of folders) assert.deepEqual(files.filter(isIn(folder)).sort(), readdirSync(resolve(desktop, '../maker', folder)).map(name => `${folder}/${name}`).sort());
   assert.ok(files.includes('editor/editor.js') && files.includes('app-icon/index.js'));
-  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['arms.js', 'arrow.js', 'carry-plays.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'frame-link.js', 'guess.js', 'kept-things.js', 'own-animations.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'room.js', 'scene-check.js', 'scene-keys.js', 'scene-link.js', 'scene-moves.js', 'scene-show.js', 'scene-world.js', 'scene.css', 'scene.html', 'scene.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+  assert.deepEqual(files.filter(file => !folders.some(folder => isIn(folder)(file))).sort(), ['animation-still.js', 'arms.js', 'arrow.js', 'carry-plays.js', 'choices.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts-with-companion.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'frame-link.js', 'guess.js', 'kept-things.js', 'own-animations.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'plans/with-skins.js', 'room.js', 'scene-check.js', 'scene-keys.js', 'scene-link.js', 'scene-moves.js', 'scene-show.js', 'scene-world.js', 'scene.css', 'scene.html', 'scene.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
     'skins-in-drawing.js', 'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-loop.js', 'stage-name.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js', 'ways-seen.js']);
 });
 

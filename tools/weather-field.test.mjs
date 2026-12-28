@@ -241,6 +241,23 @@ test('it lies for 45 dry minutes and is gone 10 minutes later, thin places first
   for (const { owner, h } of p.field.heaps.values()) assert.ok(h.every(v => v === 0), owner);
 });
 
+test('thawing, clearing and shaking leave the expected heights in a layer', () => {
+  const p = page({ a: A }), { field } = p, heap = p.heap('a');
+  const heights = [3.99, 4, 5, 6], at = 40, left = () => heap.h.slice(at, at + heights.length);
+  const { melting, clearing } = SNOW_WEATHER, thaw = T0 + melting.lies;
+  // Both take off three units, preserving the fractional height of the thinnest column.
+  heap.h.set(heights, at); heap.got.fill(T0);
+  melt(field, thaw, thaw + 3 * melting.melts / heap.most);
+  same(left(), [0.99, 1, 2, 3], 'after thawing');
+  heap.h.set(heights, at);
+  clear(field, T0 + 3 * clearing.heaps / heap.most);
+  same(left(), [0.99, 1, 2, 3], 'after clearing');
+  // A shake leaves 30 percent, but drops a remainder under 1.2 units.
+  heap.h.set(heights, at);
+  p.to({ a: shift(A, 10) });
+  same(left(), [0, 1.2, 1.5, 1.8], 'after shaking');
+});
+
 test('a full column ends the way of a flake like any other, also one that can hold none', () => {
   const p = page({ a: A }), heap = fill(p.field) && p.heap('a');
   for (let c = 0; c < heap.n; c++) {
@@ -589,9 +606,12 @@ test('a film of snow too thin to be seen is gone with the first drag, and nothin
 
 test('snow coming down on a shaken window can lie there again only after it stands still', () => {
   const p = page({ a: A }), { field } = p, heap = p.heap('a'), { still } = SNOW_WEATHER.slips;
-  heap.h.fill(3);
+  heap.h.fill(4);
+  p.to({ a: shift(A, 10) }, { ms: 50 });
+  const layer = heap.h.slice();
+  near(layer[20], 1.2, 1e-6, 'the shake leaves a layer');
   for (let i = 1; i <= 8; i++) {
-    p.to({ a: shift(A, 10 * i) }, { ms: 50 });
+    if (i > 1) p.to({ a: shift(A, 10 * i) }, { ms: 50 });
     const x = heap.x0 + 100;
     assert.equal(comesDownAt(field, x, heap.y - 20, x, heap.y + S).heap, null);
     for (let n = 0; n < 20; n++) tell(field, heap, x);
@@ -599,16 +619,16 @@ test('snow coming down on a shaken window can lie there again only after it stan
     snowMore(field, MINUTE, false, T0, field.at, true);
     bring(field, heap, x, 20);
     land(field, { to: heap.owner, toY: heap.y, x, units: 20, got: field.at });
-    assert.equal(sum(heap.h), 0, `step ${i}`);
+    same(heap.h, layer, `step ${i}: the layer stays as it was`);
   }
   p.wait(still - 1);
   const x = heap.x0 + 100;
   bring(field, heap, x, 20);
-  assert.equal(sum(heap.h), 0);
+  same(heap.h, layer, 'just before the window counts as still');
   p.wait(1);
   assert.equal(comesDownAt(field, x, heap.y - 20, x, heap.y + S).heap, heap);
   bring(field, heap, x, 20);
-  assert.ok(sum(heap.h) > 0);
+  assert.ok(sum(heap.h) > sum(layer), 'the layer grows again');
 });
 
 test('of another width its snow stays where it is on the screen, whichever ends moved and however far each', () => {

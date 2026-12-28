@@ -41,6 +41,8 @@ const hasColor = (canvas, hex) => {
   for (let i = 0; i < data.length; i += 4) if (rgb.every((v, n) => data[i + n] === v) && data[i + 3] === 255) return true;
   return false;
 };
+// Whether the companion's picture on its page gets this color, or loses it. (It lives there: a moment later it can be drawn in another way.)
+const getsColor = (me, hex, has = true) => until(() => hasColor(portrait(me), hex) === has, 'its picture').then(() => true, () => false);
 // All of it can be seen in its card, in this window.
 function isWhole(me, el) {
   el.scrollIntoView({ block: 'nearest' });
@@ -121,11 +123,11 @@ await part('changed, renamed, taken off and put on', async () => {
 
 await part('deleted and brought back', async () => {
   await me.click(`skin:delete:bit:${id}`); await until(() => me.on(`skin:undo:bit:${id}`), 'an Undo');
-  await until(() => !hasColor(portrait(me), RED), 'its picture').catch(() => {});
-  check('Delete goes at once, with an Undo in its place, and Bit has its own colors on', { lines: lines(me), focus: me.focus(), tiles: tiles(me) }, lines(me).join() === 'Sunset was deleted' && !tiles(me).length && me.focus() === 'skins:make' && !hasColor(portrait(me), RED) && its.worn(me) !== 'Sunset');
+  const lost = await getsColor(me, RED, false);
+  check('Delete goes at once, with an Undo in its place, and Bit has its own colors on', { lines: lines(me), focus: me.focus(), tiles: tiles(me), ...(!lost && { picture: 'still red' }) }, lines(me).join() === 'Sunset was deleted' && !tiles(me).length && me.focus() === 'skins:make' && lost && its.worn(me) !== 'Sunset');
   await me.click(`skin:undo:bit:${id}`); await until(() => tiles(me).length, 'Sunset');
-  await until(() => hasColor(portrait(me), RED), 'its picture').catch(() => {});
-  check('Undo brings it back, and it’s on again', { tiles: tiles(me), focus: me.focus() }, tiles(me).join() === 'Sunset (on)' && me.focus() === `own:${id}` && hasColor(portrait(me), RED));
+  const back = await getsColor(me, RED);
+  check('Undo brings it back, and it’s on again', { tiles: tiles(me), focus: me.focus(), ...(!back && { picture: 'not red' }) }, tiles(me).join() === 'Sunset (on)' && me.focus() === `own:${id}` && back);
 });
 
 await part('“Recently deleted”', async () => {
@@ -224,7 +226,9 @@ await part('for others', async () => {
   me.panel.choose(luma); await pause(60);
   await me.click(`skin:delete:${luma}:${rose}`); await until(() => !tiles(me).length, 'it to go');
   await me.click('makeentry'); await openBin(me);
-  const row = () => me.all(its.gone).find(one => one.textContent.includes('Rose')), had = row()?.textContent;
+  const row = () => me.all(its.gone).find(one => one.textContent.includes('Rose'));
+  await until(row, 'its row').catch(() => {});                  // (the list is read when it opens)
+  const had = row()?.textContent;
   const isLumaThere = () => me.all(its.gone).some(one => one.textContent.includes('Luma') && !one.textContent.includes('Rose'));
   await me.made.remove(luma); me.panel.openMake(); await openBin(me); await until(() => isLumaThere() && !row(), 'only its companion’s row').catch(() => {});   // (the list is read anew first)
   check('deleted, it’s in the list, but not while its companion is deleted itself', had, had?.includes(say('editor.skin.title', { name: 'Luma' })) && isLumaThere() && !row());

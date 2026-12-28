@@ -12,6 +12,7 @@
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { ACTIVITY, GATHERINGS } from '../engine/activity.js';
+import { choice, screenSize } from '../engine/setting-values.js';
 import { SKINS, skinsFor, lookFor, holdSkins } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
@@ -20,7 +21,7 @@ import { duelOn } from '../engine/duel.js';
 import { busyIn } from '../engine/world.js';
 import { count } from '../engine/particles.js';
 import { paintBubble } from '../engine/speech.js';
-import { tick } from '../engine/core.js';
+import { env, tick } from '../engine/core.js';
 import { loadApart } from '../engine/load-apart.js';
 import { wave as waveAct, restBox, boxesAhead } from '../engine/acts.js';
 import { drawPortrait as paintPortrait } from '../ui/draw-portrait.js';
@@ -68,7 +69,7 @@ function tagOptions(tag) {
   if (!d) return {};
   const o = {};
   if (d.companions !== undefined) o.companions = d.companions.split(',').map(id => id.trim()).filter(Boolean);
-  if (d.size) o.size = Number(d.size);
+  if (d.size) o.size = d.size;
   if (d.activity) o.activity = d.activity;
   if (d.gatherings) o.gatherings = d.gatherings;
   if (d.language) o.language = d.language;
@@ -101,6 +102,13 @@ function startingSpots(spots, world, ids) {
   return result;
 }
 
+// The size a page asks for. Whatever isn't one gives the usual one, and that is said.
+function sizeFrom(wanted, phone) {
+  const usual = phone ? DEFAULTS.phoneSize : DEFAULTS.size;
+  if (wanted != null && !screenSize(wanted, 0)) warn(`size "${wanted}" is not one from ${env.MIN_S} to ${env.MAX_S}, like 4 or 2.5; using ${usual}.`);
+  return screenSize(wanted, usual);
+}
+
 // Who's on screen, the size and the levels, after the page's options and the visitor's choices.
 function choose(options, ids, store, phone) {
   const listed = new Set(ids), unknown = new Set();
@@ -118,16 +126,12 @@ function choose(options, ids, store, phone) {
   };
   const companions = store.roster(saved).filter(id => listed.has(id));
 
-  const fallback = phone ? DEFAULTS.phoneSize : DEFAULTS.size, wanted = phone ? options.phone?.size : options.size;
-  let size = Number(wanted ?? fallback);
-  if (!Number.isFinite(size)) { warn(`size "${wanted}" is not a number; using ${fallback}.`); size = fallback; }
-  const savedSize = store.get('size');
-  if (savedSize !== null && Number.isFinite(Number(savedSize))) size = Number(savedSize);
+  const size = screenSize(store.get('size'), sizeFrom(phone ? options.phone?.size : options.size, phone));
 
   const level = (key, levels, saved = store.get(key)) => {
-    const wanted = options[key];
-    if (wanted !== undefined && !(wanted in levels)) warn(`${key} "${wanted}" is not one of ${Object.keys(levels).join(', ')}; ignored.`);
-    return saved in levels ? saved : wanted in levels ? wanted : DEFAULTS[key];
+    const wanted = options[key], level = choice(levels, wanted);
+    if (wanted !== undefined && !level) warn(`${key} "${wanted}" is not one of ${Object.keys(levels).join(', ')}; ignored.`);
+    return choice(levels, saved, level ?? DEFAULTS[key]);
   };
   // The gatherings level is only ever the page's (the settings don't offer it any more), so a
   // visitor's old choice is left alone.
@@ -495,7 +499,7 @@ function install() {
     syncHolds(true);
 
     return {
-      runtime, orders, signal, builds, world: pageWorld, canvas: overlay.canvas, emit, on: api.on,
+      runtime, orders, signal, builds, phone, world: pageWorld, canvas: overlay.canvas, emit, on: api.on,
       scroll,
       get motion() { return motion; },
       get regions() { return regions; },
@@ -589,6 +593,7 @@ function install() {
       const { motion, alive, ...rest } = next, run = need();
       if (motion !== undefined) run.setMotion(motion);
       else if (typeof alive === 'boolean') run.setMotion(alive ? 'moving' : 'still');
+      if (Object.hasOwn(rest, 'size')) rest.size = sizeFrom(rest.size, run.phone);
       if (Object.keys(rest).length) run.runtime.setOptions(rest);
     },
 

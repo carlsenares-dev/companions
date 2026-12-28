@@ -27,6 +27,7 @@ import { travelTo, hopStop, arrive, fallDown, baseOf, wayBack } from './travel.j
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
 import { activityOf } from './activity.js';
+import { playsFor } from './plays-here.js';
 
 const HISTORY = 2000;            // ms of where the pointer went that it keeps
 const PURPOSE_MS = 300;          // over this long, a move with purpose...
@@ -164,7 +165,7 @@ export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
   if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
   if (lingers(me, LINGER, now)) return true;
-  if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
+  if (playsFor(me.design)?.playNow(me, 'pointer') || ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
 }
 
@@ -173,13 +174,16 @@ export function calls(me, now = clockNow()) {
 // (they asked), and with a pretend one when there is none on its screen. Afterwards it waits a
 // while before it plays again (its activity level makes that longer or shorter).
 export async function play(g, { shown = false } = {}) {
-  const me = g.me, own = ownPlay(me);
+  const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, 'pointer'), own = ownPlay(me);
+  let again = AGAIN;
   me.playingPointer = true;
   try {
+    if (picked && await player.pointerIn(picked, g, { shown })) return;
+    again = own?.again || AGAIN;
     await (own ? own.play(g, { shown }) : playAlong(g, { shown }));
   } finally {
     me.playingPointer = false;
-    const [lo, hi] = own?.again || AGAIN;
+    const [lo, hi] = again;
     me.pointerAgain = clockNow() + rand(lo, hi) * 1000 * activityOf(me).rest;
     me.hurry = false;
   }
@@ -200,15 +204,16 @@ export const halfWidth = (me, s = me.s) => (Math.max(me.shapes.normal.bw, me.sha
 // A spot on the surface under the point p, beside it on the side `from` is (its own x by default):
 // right under it when the point is high enough above that surface for its head to stay clear of
 // it, else beside it, clear of it (`under`: right under it whatever, for a point that isn't the
-// pointer; `sameSide`: never on the other side of it than `from`). Where another companion is (or is
-// going), the other side if allowed, or a step further out. Null when there's no such spot
-// (no room there, it doesn't show, or it's floor it may not stay on).
-export function spotBeside(me, p, { from = me.x, under = false, sameSide = false } = {}) {
+// pointer; `sameSide`: never on the other side of it than `from`; `reach`: beside it on that side in any
+// case, with this much room to each side). Where another companion is (or is going), the other side if
+// allowed, or a step further out. Null when there's no such spot (no room there, it doesn't show, or it's
+// floor it may not stay on).
+export function spotBeside(me, p, { from = me.x, under = false, reach = 0, sameSide = reach > 0 } = {}) {
   const s = me.s, below = surfaceBelow(p.x, p.y, undefined, undefined, l => fits(me, l)), l = below.ledge, g = below.g;
-  const size = spotScale(me, { ledge: l }), half = 9 * s, clear = clearOf(me, size), low = !under && p.y > g.y - heightOf(me, size) - clear;
+  const size = spotScale(me, { ledge: l }), half = Math.max(9 * s, reach), clear = clearOf(me, size), low = reach || (!under && p.y > g.y - heightOf(me, size) - clear);
   if (g.x2 - g.x1 < 2 * half) return null;
   const ends = restOnScreen(me, size, g.x1 + half, g.x2 - half, half, true), seat = seatX(me, g, size);
-  const side = Math.sign(from - p.x) || 1, gap = halfWidth(me, size) + clear, step = 2 * halfWidth(me);
+  const side = Math.sign(from - p.x) || 1, gap = Math.max(halfWidth(me, size), reach) + clear, step = 2 * Math.max(halfWidth(me), reach);
   const tries = low ? [side * gap, -side * gap, side * (gap + step), -side * (gap + step)] : [0, side * step, -side * step];
   for (const off of tries) {
     const x = seat ?? clamp(p.x + off, ...ends);
@@ -257,11 +262,13 @@ export async function stopHere(g, ledges) {
 // Off to where the pointer is, in a hurry: along its surface and by small hops (and, `far`, its
 // own ways to anywhere), aiming again whenever the pointer moves on, until it's there (true). It
 // stops where it is (false) when the person starts working with the pointer (not for a Show me),
-// when the pointer goes, or when it can't get there its way. `until`: a time it gives up at.
-export async function chase(g, { far = false, shown = false, until = Infinity } = {}) {
+// when the pointer goes, or when it can't get there its way. `until`: a time it gives up at. `at`: where the
+// pointer is (null: it's over), `find`: its spot for a pointer there, `close`: how near that spot it's there.
+export async function chase(g, { far = false, shown = false, until = Infinity, at = () => target(g.me, shown),
+  find = p => spotBeside(g.me, p, { sameSide: true }), close = 3 } = {}) {
   const me = g.me;
   for (let tries = 0; tries < 8 && clockNow() < until; tries++) {
-    const p = target(me, shown), spot = p && spotBeside(me, p, { sameSide: true });
+    const p = at(), spot = p && find(p);
     if (!spot || (!shown && !calm())) return false;
     const from = me.anchor ? baseOf(me.anchor) : null;
     const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S, 5, hopStop(me)) : [];
@@ -279,18 +286,18 @@ export async function chase(g, { far = false, shown = false, until = Infinity } 
       return beside(me.x) && beside(end.x) && (!near || route.every(h => beside(h.takeoff) && beside(h.land)));
     };
     if (!clear(p)) return false;
-    if (from?.id === spot.ledge.id && Math.abs(spotPoint(me, spot).x - me.x) < 3 * me.s) return true;
+    if (from?.id === spot.ledge.id && Math.abs(spotPoint(me, spot).x - me.x) < close * me.s) return true;
     if (!near) { await travelTo(spot, g); continue; }        // its own way, far: never cut short in mid-air
     // On the way it looks now and then whether the pointer moved on (a little way along is fine).
     let checked = 0, moved = false;
     const stop = () => {
       if (!shown && !calm()) return true;
-      const q = target(me, shown);
+      const q = at();
       if (!clear(q)) return true;
       const now = clockNow();
       if (now - checked > 150) {
         checked = now;
-        const next = spotBeside(me, q, { sameSide: true });
+        const next = find(q);
         moved = !next || next.ledge.id !== spot.ledge.id || Math.abs(next.dx - spot.dx) > 20 * me.s;
       }
       return moved;

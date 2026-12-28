@@ -279,6 +279,11 @@ impl Made {
         self.store.busy()
     }
 
+    /// Whether `id` is there with this number (`Store::is_still`). The caller holds `hold`.
+    pub fn is_still(&self, id: &str, rev: u64) -> bool {
+        self.store.is_still(id, rev)
+    }
+
     /// Whether `id` is there now and of a kind that can be on screen: a companion a person made.
     pub fn is_companion(&self, id: &str) -> bool {
         self.store.has(id, |file| file.kind.on_screen)

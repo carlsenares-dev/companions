@@ -38,9 +38,11 @@ export function menuRows({ text, language, store, dock, start, overFullScreen, p
     return { ...row, says: !out.length ? text('all') : out.length <= NAMES ? text('chooseAppsNot', { names: names() }) : text('countOn', { n: all.length - out.length, m: all.length }) };
   }
 
+  // A login is what every computer has, so it's what a system without places says too (Linux). Only Windows is named.
+  const windows = !dock && places;
   return {
     computer: () => [
-      { key: 'start', label: text(dock ? 'startMac' : 'startWindows'), on: start.on(), set: start.set,
+      { key: 'start', label: text(windows ? 'startWindows' : 'startMac'), on: start.on(), set: start.set,
         ...(start.blocked?.() && { hint: text('startUnavailable'), off: text('startUnavailable') }) },
       overFullScreen && { key: 'fullscreen', label: text('overFullScreen'), on: store.overFullScreen(), set: store.setOverFullScreen },
       places && { key: 'bigAttacks', label: text('bigAttacksOver'), hint: text('bigAttacksOverAbout'), on: store.bigAttacksOver(), set: store.setBigAttacksOver },
@@ -51,11 +53,11 @@ export function menuRows({ text, language, store, dock, start, overFullScreen, p
       if (!places) return [];
       const icons = place('icons', text(dock ? 'placeIconsMac' : 'placeIcons')), permission = access && { key: ACCESS, element: access.element };
       if (access && !access.given()) return [icons, permission];
-      return [icons, place('taskbar', text(dock ? 'placeDock' : 'placeTaskbar')), place('apps', text('placeApps')), store.placeOn('apps') && apps(), place('byHand', text('placeByHand')),
+      return [icons, place('taskbar', text(dock ? 'placeDock' : 'placeTaskbar')), place('apps', text('placeApps')), store.placeOn('apps') && apps(), { ...place('byHand', text('placeByHand')), hint: text('placeByHandIs') },
         permission, pictures && access && icons.on && { key: 'pictures', element: pictures }].filter(Boolean);
     },
     size: () => (isFine() ? [{ key: 'extraSharp', label: text('extraSharp'), hint: text('extraSharpCosts'), on: store.extraSharp(), set: store.setExtraSharp }] : []),
-    about: () => [version(), { key: 'licenses', label: text('licenses'), hint: text('licensesHint'), text: text('licensesShow'), go: licenses }],
+    about: () => [version(), { key: 'licenses', label: text('licenses'), hint: text('licensesHint'), text: text('settings.open'), go: licenses }],
   };
 }
 

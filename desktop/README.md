@@ -343,13 +343,16 @@ Known limits of what is kept:
     last change is there; pausing and the windows' places never wait.
 - **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
   of them, and nothing about them changes who is on screen or what they look like. The commands are
-  `draft_save { id, text, on }`, `draft_delete { id, on, used }` (without `on`: any that was told) and
+  `draft_save { id, text, on }`, `draft_delete { id, on, used, into, intoRev }` (without `on`: any that was told) and
   `draft_restore { id, on, which }` (as `made_restore`, but `on` can be left out), `draft_deleted` (as `made_deleted`), the events
   `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
   starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. With `used: true` its companion
   has the drawing, so it isn't one of the deleted: `draft_deleted` doesn't list it, and it pushes none of them out. In case the companion
   changed meanwhile, the last one used of each id is kept beside them all the same (`<id>.<number>-used.json`), and
-  `draft_restore` with its `which` brings it back.
+  `draft_restore` with its `which` brings it back. With `into` and `intoRev`, the id of what the drawing was used in (a companion,
+  a skin or an animation) and the number that had then, it goes only if that is still there and has that number, and the app
+  changes neither meanwhile. (Another program could, in that very moment: then the one kept beside the deleted is left.) If not,
+  it stays, refused with `changed` and, as ever, the draft itself in `now`.
 - **Save as a file** (`src-tauri/src/save_as.rs`): `save_as_file { id }` puts what is saved under this id into a file of
   its own, to the letter, where the person says in the system's own window. The page names nothing but the id and never
   hears of the place. The answer is `"saved"`, or `"closed"` when they chose none, or when such a window is open already:
@@ -886,7 +889,7 @@ Besides window tops and the taskbar, companions find places inside apps:
   companion covers what is behind it. Nobody goes there on their own; whoever is put there, or falls onto it after
   being let go, stays until it moves on by itself. At most 40 in a window, none closer than 6 points to another
   place. When what covers a part of a line grows or shrinks (another song's title in a player's bar), whoever stands
-  on that line, free or by hand, stays where they are. The switch **Also where they cover something** takes them away. Known limit: one put on a place that is
+  on that line, free or by hand, stays where they are. The switch **Wherever you put them** takes them away. Known limit: one put on a place that is
   free at that moment leaves once something comes to be right above it.
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
@@ -1022,7 +1025,7 @@ answer for something in the way isn't safe as it stands: on a Mac the frame of a
 scrolls, and Safari names a label's control, which is elsewhere.) In Safari a panel's own SVG picture can
 pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
 in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
-box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Also where they cover something** off,
+box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Wherever you put them** off,
 whoever sits on a line that an open panel leaves free falls when what is in the panel scrolls: what the panel hides is out of the way only while
 the panel itself answers at some point, and a row of it may be there next. A chat's message box often tells only of its line of words (one up to 31 points high counts as
 that; that it is 31 and not 27 rests on the boxes for code of one site) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
@@ -1112,8 +1115,8 @@ and out over the side of the screen, until its place isn't on the screen any mor
 `runtime/README.md`, World provider).
 
 **Where companions go** (in the settings window, all on until switched off): **Desktop icons** (on a Mac **Desktop
-icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Also where
-they cover something** (the lines by hand, above), and under them a
+icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Wherever
+you put them** (the lines by hand, above), and under them a
 switch for every app that had a window on screen, by its name and with its icon, most recently seen
 first, also for one with no place inside. The list remembers apps after they close, so an app can be switched off before it opens
 again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off (its inside or its windows)

@@ -724,6 +724,81 @@ fn a_used_draft_is_kept_with_the_same_checks_as_a_discard() {
 }
 
 #[test]
+fn a_used_draft_goes_only_while_what_it_was_used_in_is_as_the_page_knows_it() {
+    let (folder, panel) = (Folder::new(), Panel::default());
+    let (made, drafts) = (folder.made(), folder.drafts());
+    let (live, file) = (format!("drafts/{A}.json"), format!("{B}.json"));
+    let draw = |name: &str| draft::save(&drafts, &panel, A, &drawing(name), drafts.whole().rev).unwrap().rev;
+    let use_in = |on: u64, into: &str, rev: Option<u64>| draft::delete_used_in((&made, &drafts), &panel, A, on, (into, rev));
+    // Refused as a draft that changed: it is still there, the page is told what it says, and nobody hears of a change.
+    let stays = |on: u64, into: &str, rev: Option<u64>, why: &str| {
+        let (heard, there) = (panel.listen(), folder.read(&live));
+        let refused = refuse(use_in(on, into, rev), "changed");
+        assert_eq!(refused["now"], json!({ "id": A, "rev": on, "text": there }), "{why}");
+        assert_eq!((folder.read(&live), folder.names("drafts/deleted").len()), (there, 0), "{why}");
+        assert!(heard.lock().unwrap().is_empty(), "{why}");
+    };
+    let on = draw("the only one");
+    let first = save(&made, B, &text("1"));
+    let second = save(&made, B, &text("2"));
+    stays(on, B, Some(first), "an older number");
+    stays(on, B, Some(second + 1), "a number there never was");
+    stays(on, B, None, "no number");
+    stays(on, C, Some(0), "nothing is kept under this id, which has the number 0");
+    stays(on, "../settings", Some(0), "no id at all");
+
+    // Somebody else changed its file, or took it away, and the app hasn't noticed yet.
+    folder.write(&file, &text("theirs"));
+    stays(on, B, Some(second), "another file is there");
+    fs::remove_file(folder.at(&file)).unwrap();
+    stays(on, B, Some(second), "no file is there");
+    folder.write(&file, &text("2"));
+
+    // Deleted, which has a number too.
+    let gone = delete(&made, B);
+    stays(on, B, Some(gone.rev), "it was deleted");
+    let back = made.restore(B, gone.rev, |_| {}).unwrap().rev;
+    stays(on, B, Some(second), "it came back with another number");
+
+    // A write that was refused changes nothing: the number still counts.
+    refuse(made.save(B, &text("refused"), second, quiet), "changed");
+    // The draft's own number counts as before.
+    refuse(use_in(on + 1, B, Some(back)), "changed");
+    assert_eq!(folder.read(&live), Some(drawing("the only one")));
+    let gone = use_in(on, B, Some(back)).unwrap();
+    assert_eq!((folder.read(&live), folder.read(&file)), (None, Some(text("2"))));
+    assert!(gone.which.unwrap().ends_with("-used"));
+    assert!(draft::deleted(&drafts).unwrap().all.is_empty());
+}
+
+#[test]
+fn a_used_draft_waits_for_a_change_of_what_it_was_used_in() {
+    let (folder, panel) = (Folder::new(), Panel::default());
+    let (made, drafts) = (folder.made(), folder.drafts());
+    let on = draft::save(&drafts, &panel, A, &drawing("the only one"), 0).unwrap().rev;
+    let rev = save(&made, A, &text("with the drawing"));
+    std::thread::scope(|scope| {
+        let mut used = None;
+        // Asked while another window's change is under way: it has no answer before that is through.
+        made.save(A, &text("without it"), rev, |_| {
+            let (begins, begun) = std::sync::mpsc::channel();
+            let (made, drafts, panel) = (&made, &drafts, &panel);
+            let asked = scope.spawn(move || {
+                begins.send(()).unwrap();
+                draft::delete_used_in((made, drafts), panel, A, on, (A, Some(rev)))
+            });
+            begun.recv().unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(!asked.is_finished());
+            used = Some(asked);
+        })
+        .unwrap();
+        refuse(used.unwrap().join().unwrap(), "changed");
+    });
+    assert_eq!(drafts.whole().files.len(), 1);
+}
+
+#[test]
 fn a_used_draft_that_was_never_loaded_is_kept() {
     let (folder, panel) = (Folder::new(), Panel::default());
     for n in 0..50 {

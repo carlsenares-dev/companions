@@ -1151,6 +1151,8 @@ try {
     await a.eval(`Companions.setCompanion('ares', { skin: 'golden', parachute: { pattern: 'dots' } });
       Companions.setOptions({ events: { parties: false } });
       Companions.setOnScreen('bit', false);`);
+    // (Chrome hands what one page wrote to the other one record at a time: until all three are there, there is nothing to survive.)
+    await b.waitFor("return localStorage['tabs.companion.ares'] && localStorage['tabs.events'] && !localStorage['tabs.onScreen'].includes('bit');");
     const both = await b.eval(`Companions.setCompanion('ares', { size: 1, parachute: { color: 'gold' } });
       Companions.setOptions({ events: { fights: false } });
       await Companions.setOnScreen('duck', true);
@@ -1246,6 +1248,11 @@ try {
       for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith(prefix)) s.removeItem(k);
       return ok;`);
     check(neighbors, "reset: only the embed's keys in each store go, including old and custom looks");
+    const screen = await page.eval(`await Companions.destroy();
+      localStorage.setItem('looks-check.size', '0x6'); localStorage.setItem('looks-check.activity', 'constructor');
+      await Companions.start({ ...${JSON.stringify(startOptions)}, size: 3.5, activity: 'lively' }); return Companions.getOptions();`);
+    check(screen.size === 3.5 && screen.activity === 'lively', 'looks: unreadable screen choices leave the page defaults in effect');
+    await page.eval('await Companions.reset();');
     reportLogs(page, 'looks');
     await page.close();
   }
@@ -2529,18 +2536,21 @@ try {
     if (there) await page.eval(`const s = ${SHADOW}; ${MENUS.new.everybody}`);
     check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENUS.new.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
     await page.shot('source-open');
-    // The page's own start(): unknown ids are ignored with one warning, the button can go,
+    // The page's own start(): unknown ids are ignored with one warning, and so is a size there is none of, also later, the button can go,
     // and pause() / resume() hold and release everything.
     const own = await page.eval(`await Companions.destroy();
-      await Companions.start({ companions: ['clawd', 'nobody'], settingsButton: false });
+      await Companions.start({ companions: ['clawd', 'nobody'], size: '9', settingsButton: false });
       const button = !!${SHADOW}.querySelector('.opener');
       await new Promise(r => setTimeout(r, 200));
       Companions.pause(); const f = window.__test.frames; await new Promise(r => setTimeout(r, 400)); const paused = window.__test.frames - f;
       const watching = [...__test.watched.values()].some(nodes => nodes.includes(document));
       Companions.resume(); await new Promise(r => setTimeout(r, 300)); const resumed = window.__test.frames - f - paused;
-      return { button, paused, watching, resumed, companions: Companions.getOptions().companions.join() };`);
+      return { button, paused, watching, resumed, companions: Companions.getOptions().companions.join(), size: Companions.getOptions().size,
+        later: [6, 10].map(size => { Companions.setOptions({ size }); return Companions.getOptions().size; }) };`);
     const unknown = page.logs.filter(l => l.level === 'warning' && /nobody/.test(l.text)).length;
     check(own.companions === 'clawd' && unknown === 1, 'source: an unknown companion id is ignored with one warning', `${own.companions}, ${unknown} warnings`);
+    const sizes = page.logs.filter(l => l.level === 'warning' && /size "/.test(l.text)).map(l => l.text);
+    check(own.size === 4 && own.later.join() === '6,4' && sizes.length === 2 && /size "9"/.test(sizes[0]) && /size "10"/.test(sizes[1]), 'source: a size past the largest gives the usual one with a warning, at the start and later', `${own.size}, ${own.later}, ${sizes.join(' | ') || 'no warning'}`);
     check(!own.button, 'source: settingsButton: false leaves the button out');
     check(own.paused === 0 && own.resumed > 3, 'source: pause() stops the frames and resume() continues them', JSON.stringify(own));
     check(!own.watching, 'source: pause() stops watching the page');

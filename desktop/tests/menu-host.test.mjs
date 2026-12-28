@@ -364,7 +364,7 @@ test('the window around the menu has the look somebody chose before, and takes e
 });
 
 // ---------- what the system asks for ----------
-test('only activity nobody chose follows reduced motion at startup and when it changes, and Normal can be chosen all the same', { timeout: 120000 }, async t => {
+test('only activity nobody chose follows reduced motion at startup and when it changes, and the menu lets them move', { timeout: 120000 }, async t => {
   const kept = { files: new Map(), store: { language: 'en', 'companion.clippy': '{"activity":"calm"}' }, cast: ['bit', 'clippy'] };
   const app = await startApp({ browser, server, kept });
   t.after(() => app.close());
@@ -378,12 +378,19 @@ test('only activity nobody chose follows reduced motion at startup and when it c
   await motion('reduce');
   await overlay.until(`${levels}[0] === 'still'`, 'Bit follows reduced motion again');
   assert.deepEqual(kept.store, { language: 'en', 'companion.clippy': '{"activity":"calm"}' });
-  // The menu says Normal, as nobody has chosen anything: that very choice counts.
   const hand = await handsOn(await app.openSettings());
   await hand.press('everyone');
-  assert.equal(await hand.text('level'), 'Normal');
-  await hand.press('level', '.pop button.on');
-  await overlay.until(`${levels}[0] === null`, 'an explicit Normal also overrides reduced motion');
+  assert.equal(await hand.text('level'), 'Still');
+  await hand.turned('letMove', false);
+  await hand.press('letMove');
+  await overlay.until(`${levels}[0] === null`, 'they move, though the system asks for less motion');
+  assert.equal(kept.store.activity, 'normal');
+  await hand.reads('level', 'Normal');
+  await hand.undo();
+  await overlay.until(`${levels}[0] === 'still'`, 'taken back, nobody has chosen anything');
+  assert.equal(kept.store.activity, '');
+  await hand.press('level', '.pop button:nth-of-type(2)');
+  await overlay.until(`${levels}[0] === null`, 'Normal can be chosen, too');
   assert.equal(kept.store.activity, 'normal');
   await overlay.close();
   const reopened = await app.openOverlay(0);

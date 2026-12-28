@@ -1,4 +1,4 @@
-// The things a host unfolds at a party, and the lights round each dancer.
+// The speaker and lights come with the party (together.js).
 import { env } from './core.js';
 import { mixHex } from './color.js';
 import { blit } from './pixels.js';
@@ -52,15 +52,20 @@ export function standPixels(beat, lit) {
   return px;
 }
 
+// Both unfold from the floor up.
+function revealed(p, pixels, now) {
+  blit(pixels.filter(([, r]) => r >= -p.reveal), p.x, p.y, p.s, now, null);
+}
+
 export function drawSpeaker(p, now) {
   const b = playing(p, now), pump = b ? Math.max(0, 1 - b.f * 4) : 0;
-  blit(speakerPixels(pump, !!b).filter(([, r]) => r >= -p.reveal), p.x, p.y, p.s, now, null);
+  revealed(p, speakerPixels(pump, !!b), now);
 }
 
 export function drawStand(p, now) {
   const b = playing(p, now);
   if (b) drawBeams(p, now, b);
-  blit(standPixels(b ? b.n : 0, p.lit).filter(([, r]) => r >= -p.reveal), p.x, p.y, p.s, now, null);
+  revealed(p, standPixels(b ? b.n : 0, p.lit), now);
 }
 
 // ---------- party lights ----------

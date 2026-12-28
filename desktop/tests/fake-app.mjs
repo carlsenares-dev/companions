@@ -197,7 +197,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     ask_desktop_pictures: ({ open }) => { app.picturesAsked = [...app.picturesAsked ?? [], open]; return app.config?.desktopPictures ?? null; },
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
-    draft_delete: ({ id, on, used }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell, used), text: null }; },
+    draft_delete: ({ id, on, used, into, intoRev }, tell) => {
+      if (used && into != null && (!kept.files.has(into) || now(into).rev !== intoRev)) throw refused('changed', drafts.now(id));
+      drafts.there(id);
+      return { ...drafts.change(id, null, on, tell, used), text: null };
+    },
     draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
     draft_deleted: () => drafts.deleted(),
     made_deleted: () => deletedIn(deleted, kept.files, now),

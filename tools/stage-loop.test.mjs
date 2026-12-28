@@ -94,6 +94,29 @@ test('... and another animation, or one that fails, leaves none behind', async t
   assert.equal(marks(told).at(-1), null);
 });
 
+for (const as of ['hop', 'travel', 'pointer', 'win', 'lose']) test(`${as} in the editor repeats and can be cut during a picture`, async t => {
+  const { loop, frames, fit, arrow, me, until } = await staged(t, animated(design('bit'), as));
+  assert.equal(await loop(MY), 'played');
+  const seen = await frames(360), on = seen.filter(one => one.look !== null);
+  assert.ok(on.length > 10);
+  if (as === 'hop' || as === 'travel') {
+    const xs = on.map(one => one.x);
+    assert.ok(xs.some((x, i) => x > xs[i - 1]) && xs.some((x, i) => x < xs[i - 1]));
+    if (as === 'travel') assert.ok(seen.some(one => fit().shelves.some(ledge => one.y === ledge.y)));
+    else assert.ok(on.some(one => one.box.b < fit().floor.y - 2));
+  } else {
+    assert.ok(on.every(one => one.y === fit().floor.y));
+    if (as === 'pointer') assert.ok(arrow() && Math.abs(arrow().x - me().x) > me().s);
+    else assert.equal(on.some(one => one.effects > 0), as === 'lose');
+  }
+  assert.ok(await until(() => me().pose.variant?.startsWith(MY)));
+  await loop(null);
+  const stopped = await frames(60);
+  assert.ok(stopped.slice(-20).every(one => one.look === null && !one.effects));
+  assert.equal(arrow(), null);
+  assert.equal(me().jump, 0);
+});
+
 // ---------- what every kind of round is ----------
 for (const [who, d] of [['Bit', design('bit')], ['Medusa', design('medusa')], ['one that hovers', design('jellyfish')], ['one somebody made', walker()]]) {
   test(`now and then, ${who}: turn after turn on the floor, a short rest between them, and nothing else`, async t => {

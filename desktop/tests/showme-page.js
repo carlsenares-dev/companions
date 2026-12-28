@@ -5,7 +5,7 @@ import { loadDesigns } from '../../engine/designs.js';
 import { arrive, baseOf } from '../../engine/travel.js';
 import { snapShape } from '../../engine/companion.js';
 import { discoverLedges, FLOOR } from '../../engine/world.js';
-import { ACTIONS, ownTravel, possible } from '../../engine/catalog.js';
+import { ACTIONS, readyTravel, possible } from '../../engine/catalog.js';
 
 export const W = 1440, H = 900;             // the screen, in its logical pixels
 const MENU_BAR = 30, DOCK = 830;            // where windows start, and the top of the Dock
@@ -65,7 +65,7 @@ export async function generalWays() {
 // Every companion's own ways: [{ way, id }], each once.
 export async function ownWays() {
   const found = new Map();
-  for (const d of Object.values(await loadDesigns())) for (const way of ownTravel(d)) if (!found.has(way)) found.set(way, { way, id: d.id });
+  for (const d of Object.values(await loadDesigns())) for (const way of readyTravel(d)) if (!found.has(way)) found.set(way, { way, id: d.id });
   return [...found.values()];
 }
 // The general ways in use on this frame, by what the companion wears or has put into the world: a pack

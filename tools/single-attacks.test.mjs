@@ -28,20 +28,22 @@ test('one that is off is kept while its moves aren\'t here, and counts as soon a
     assert.ok(await live.until(() => here));
     const ares = live.all.ares;
     assert.deepEqual([ability('hoplite'), attackMoves(ares.design), attacksOn(ares)], [null, [], []]);
-    // Whether the move is there nobody can tell yet; an "on", another companion's and what is no switch at all are nothing to keep.
-    assert.deepEqual(does(), { [THRUST]: false, 'attack.hoplite.nosuch': false, 'party.host': true });
+    // Whether the move is there nobody can tell yet. What we don't know stays in the store alone.
+    const other = { 'attack.thunderer.bolt': false, 'attack.hoplite.warcry': 'off', nosuch: false };
+    assert.deepEqual([does(), ares.does], [{ 'party.host': true }, { 'party.host': true }]);
     runtime.setCompanion('ares', { skin: 'gold' });
-    assert.deepEqual([does(), stored()], [{ [THRUST]: false, 'attack.hoplite.nosuch': false, 'party.host': true }, { [THRUST]: false, 'attack.hoplite.nosuch': false, 'party.host': true }], 'also when something else is changed');
+    assert.deepEqual(stored(), off, 'also when something else is changed');
     here = false;
     runtime.ready(['ares']).then(() => { here = true; });
     assert.ok(await live.until(() => here));
     assert.ok(ability('hoplite'));
     assert.deepEqual([can(ares, THRUST), can(ares, BASH), attacksOn(ares).length], [false, true, attackMoves(ares.design).length - 1]);
+    assert.deepEqual(does(), { [THRUST]: false, 'party.host': true });
     runtime.setCompanion('ares', { skin: 'red' });
-    assert.deepEqual(does(), { [THRUST]: false, 'party.host': true }, 'and one there is not goes with the next change');
+    assert.deepEqual(stored(), { ...does(), 'attack.hoplite.nosuch': false, ...other });
     runtime.setCompanion('ares', { does: { ...does(), [BASH]: false } });
     runtime.setCompanion('ares', { does: { [BASH]: false } });
-    assert.deepEqual([does(), stored(), can(ares, THRUST), can(ares, BASH)], [{ [BASH]: false }, { [BASH]: false }, true, false]);
+    assert.deepEqual([does(), stored(), can(ares, THRUST), can(ares, BASH)], [{ [BASH]: false }, { [BASH]: false, 'attack.hoplite.nosuch': false, ...other }, true, false]);
     assert.deepEqual(live.errors, []);
   } finally { await live.stop(); }
 });

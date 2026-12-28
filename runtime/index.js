@@ -19,7 +19,8 @@ import { duelOn, duelApart } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
-import { applySettings, goBy, isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
+import { applySettings, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wornOf } from '../engine/settings.js';
+import { choice, screenSize } from '../engine/setting-values.js';
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
@@ -34,7 +35,7 @@ import theGames from './together-source.js';
 import { createTogether } from './together.js';
 import thePaint from './paint-source.js';
 import { createPaint } from './paint.js';
-import { createStorage, loadSettings } from './storage.js';
+import { changedSettings, createStorage, loadSettings, readRecord, recordText } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { comesOut, intoSight } from './sight.js';
 import theShows from './showme-source.js';
@@ -102,8 +103,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // the whole ones (2.5) is drawn in whole pixels of the screen, `density` of them to a canvas
     // pixel: at the next whole size where that is one.
     const pixelScale = Number(options.pixelScale) > 0 ? Number(options.pixelScale) : 1;
-    let size = Number(options.size ?? 5);
-    size = Number.isFinite(size) ? clamp(size, env.MIN_S, env.MAX_S) : 5;
+    let size = screenSize(options.size);
     let density = globalThis.devicePixelRatio ?? 1;            // (the world's, once there is one: resizeCanvas)
     const applySize = () => {
       env.unit = pixelScale;
@@ -135,7 +135,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // What a page wants of some of them for now (forNow): id -> { activity, does }, over what the person chose.
     const passing = new Map();
     const activitySaved = options.activity ?? store.get('activity');
-    let activityChosen = Object.hasOwn(ACTIVITY, activitySaved), reducedMotion = options.reducedMotion === true;
+    let activityChosen = !!choice(ACTIVITY, activitySaved), reducedMotion = options.reducedMotion === true;
     const defaultsToStill = () => reducedMotion && !activityChosen;
     function behavior(me, now = passing.get(me.design.id)) {
       if (defaultsToStill() && me.chosen.activity === null && now?.activity === undefined) {
@@ -143,7 +143,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       } else goBy(me, now);
     }
     const runs = new WeakMap();                               // request order and run generations, private to this runtime
-    const add = (id, base) => {
+    const storedSettings = (id, base, text) => {
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
       const page = looks.get(id) || {}, defaults = { size: page.size,
@@ -158,8 +158,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (base.outfits?.includes(slot) && Object.hasOwn(wardrobe(base, slot), key)) defaults.outfit[slot] = key;
         else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
       }
+      return loadSettings(store, id, defaults, text);
+    };
+    const add = (id, base) => {
       // (Which of the animations play is one of its settings.)
-      const settings = loadSettings(store, id, defaults), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
+      const settings = storedSettings(id, base), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
       applySettings(me, settings); behavior(me);
       runs.set(me, {});
       all[id] = me;                                            // only once all of it worked
@@ -206,7 +209,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           for (const id of mine) if (all[id]) registerDesigns({ [id]: all[id].design });   // (here already, maybe newer: replaceDesign. That one counts)
           addEach(Object.fromEntries(fresh.map(id => [id, found[id]])));
           const came = mine.filter(id => found[id] && all[id]);
-          if (moves) for (const id of came) withMoves.add(id);
+          if (moves) for (const id of came) {
+            if (!fresh.includes(id) && !withMoves.has(id)) {
+              Object.assign(all[id].chosen.does, savedSwitches(all[id]));
+              behavior(all[id]);
+            }
+            withMoves.add(id);
+          }
           if (came.length) emit('change', { type: 'loaded', ids: came, moves });
           for (const id of fresh) ownFiles.tell(id);
         })();
@@ -1184,10 +1193,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // A browser host can share these records with other tabs. Tell it which member
     // changed, or what the person edited, before writing the record.
-    function saveChoice(key, next, before) {
-      store.set(key, JSON.stringify(storage?.mergeChoices?.(key, next, before) ?? next));
-    }
-    function saveOnScreen(id) { savedList = listToSave(); saveChoice('onScreen', savedList, id); }
+    const merged = (key, next, before) => storage?.mergeChoices?.(key, next, before) ?? next;
+    function saveOnScreen(id) { savedList = listToSave(); store.set('onScreen', JSON.stringify(merged('onScreen', savedList, id))); }
+    // The text of a record after a change. toSave (settingsToSave, eventsToSave) lays what another version of the app wrote beside
+    // the choices. Beside those from before, too: a host that merges sees no edit in it.
+    const recordFor = (key, chosen, before, toSave, change) =>
+      recordText(store.get(key), chosen, saved => merged(key, toSave(chosen, saved, change), toSave(before, saved)));
     function keepSaved(me) {
       const id = me.design.id;
       if (visitors.has(me)) return;
@@ -1315,10 +1326,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         ownFiles.tell(id);
       });
     }
+    // (What only the apps ask for begins with a return for the website's script, so the rest of it is left out there: web/build.mjs.)
     // Another design for a companion: off the screen, swapped, and back on in its place, with its saved
     // look and switches as far as the new design has them. All of it at once, when the new one is
     // ready; if it can't be loaded, everything stays as it was.
     async function replaceDesign(id, given) {
+      if (import.meta.companionsEmbed) return;
       checkLive();
       if (!known.has(id)) throw new Error('Unknown companion: ' + id);
       if (!isDesign(given)) throw new Error(`No design to replace ${id} with.`);
@@ -1369,6 +1382,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // The new companion where the old one was: resting where that rested, else on what is under it
     // (up in the air it falls). A visit (a Show me's) ends instead.
     function takePlace(me, old) {
+      if (import.meta.companionsEmbed) return;
       const at = cast.indexOf(old), member = at >= 0 && !visitors.has(old);
       if (busy.has(old)) { setBusy(old, false); setBusy(me, true); }
       letGo(old);                                              // hanging by its feet: upright where its body is
@@ -1413,12 +1427,25 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       env.ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
       env.ctx.imageSmoothingEnabled = false;
     }
-    function setCompanion(id, settings) {
+    // What would be saved for it now, after this change of what it had before.
+    function companionText(id, change, before) {
+      const me = companion(id), chosen = settingsOf(me);
+      return recordFor('companion.' + me.design.id, chosen, before ?? chosen, (its, saved, change) => settingsToSave(me.design, its, saved, change), change);
+    }
+    const savedSwitches = me => newSwitches(me, readRecord(store.get('companion.' + me.design.id))?.does);
+    function setCompanion(id, change) {
+      const me = companion(id), settings = changedSettings(settingsOf(me), change);
+      // An ability can arrive before ready() finishes. The menu hasn't seen its switches yet.
+      if (!withMoves.has(me.design.id)) settings.does = { ...savedSwitches(me), ...settings.does };
+      putSettings(me, settings, change);
+    }
+    function readCompanion(id, text) {
+      putSettings(companion(id), storedSettings(id, ownFiles.base(id), text));
+    }
+    function putSettings(me, settings, change) {
       checkLive();
-      const me = companion(id), old = settingsOf(me), wasStill = keepsStill(me), now = passing.get(me.design.id);
-      paint.apply(me, { ...old, ...settings,
-        outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
-        does: settings.does ?? old.does });
+      const id = me.design.id, old = settingsOf(me), wasStill = keepsStill(me), now = passing.get(id);
+      paint.apply(me, settings);
       if (me.size !== old.size) me.resized = me.gen;
       // (What is chosen counts at once: what a page wanted there is over, and stays so for the rest. For what has no switch nobody
       // chose anything, whatever was saved for it once: there the page's wish stays.)
@@ -1428,9 +1455,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         for (const action of Object.keys(now.does)) if (hasSwitch(action) && does[action] !== old.does[action]) delete now.does[action];
       }
       behavior(me, now);
-      saveChoice('companion.' + me.design.id, settingsOf(me), old);
+      if (change) store.set('companion.' + id, companionText(id, change, old));
       goesBy(me, wasStill);
-      emit('change', { type: 'companion', id: me.design.id });
+      emit('change', { type: 'companion', id });
     }
     // It goes by other settings than before.
     function goesBy(me, wasStill) {
@@ -1450,7 +1477,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       checkLive();
       if (!known.has(id)) throw new Error('Unknown companion: ' + id);
       const level = wants?.activity, now = { does: Object.fromEntries(Object.entries(wants?.does ?? {}).filter(([, on]) => typeof on === 'boolean')) };
-      if (level === null || Object.hasOwn(OWN_LEVELS, level)) now.activity = level;
+      if (level === null || choice(OWN_LEVELS, level)) now.activity = level;
       if (wants) passing.set(id, now); else passing.delete(id);
       const me = all[id];
       if (!me) return;
@@ -1463,20 +1490,28 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const me = companion(id), worn = wornOf(me), other = worn.skin !== me.chosen.skin || worn.chute !== me.chosen.chute;
       return { ...settingsOf(me), ...(other && { worn }) };
     }
+    const screenActivity = value => choice(ACTIVITY, value, 'normal');
+    const storedEvents = text => cleanEvents(readRecord(text));
+    function readEvents(text) {
+      checkLive();
+      forAll.events = storedEvents(text);
+      emit('change', { type: 'options' });
+    }
     function setOptions(next) {
       checkLive();
-      if (next.size != null && Number.isFinite(Number(next.size))) {
-        size = clamp(Number(next.size), env.MIN_S, env.MAX_S); resize();
+      if (Object.hasOwn(next, 'size')) {
+        size = screenSize(next.size); resize();
       }
       const wasDefaultStill = defaultsToStill();
       if (typeof next.reducedMotion === 'boolean') reducedMotion = next.reducedMotion;
-      for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
-        if (!Object.hasOwn(levels, next[key])) continue;
-        pace[key] = next[key];
-        if (key === 'activity') {
-          activityChosen = true;
-          store.set(key, next[key]);
-        } else if (!hostsPace) store.set('together', next[key]);
+      if (Object.hasOwn(next, 'activity')) {
+        pace.activity = screenActivity(next.activity);
+        store.set('activity', next.activity === null ? '' : pace.activity);   // (null: nobody has chosen any more)
+        activityChosen = !!choice(ACTIVITY, store.get('activity'));   // (as at the next start: a host that hears of a level it doesn't know keeps that one)
+      }
+      if (choice(GATHERINGS, next.gatherings)) {
+        pace.gatherings = next.gatherings;
+        if (!hostsPace) store.set('together', next.gatherings);
       }
       if (defaultsToStill() !== wasDefaultStill) {
         for (const me of Object.values(all)) {
@@ -1490,7 +1525,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (typeof next.events === 'object' && next.events) {
         const before = forAll.events;
         forAll.events = cleanEvents(next.events);
-        saveChoice('events', forAll.events, before);
+        store.set('events', recordFor('events', forAll.events, before, eventsToSave, next.events));
       }
       if (typeof next.alive === 'boolean' && alive !== next.alive) {
         alive = next.alive;
@@ -1525,12 +1560,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
     // the host's alone, and what is chosen while it runs isn't saved. (It's saved as `together`: a `gatherings` of an old
     // version was chosen long ago, in a menu that has been gone since, and nobody would know why.)
-    pace.activity = activityChosen ? activitySaved : 'normal';
-    const hostsPace = Object.hasOwn(GATHERINGS, options.gatherings), togetherSaved = store.get('together', 'normal');
-    pace.gatherings = hostsPace ? options.gatherings : Object.hasOwn(GATHERINGS, togetherSaved) ? togetherSaved : 'normal';
-    let eventsSaved = null;
-    try { eventsSaved = JSON.parse(store.get('events', 'null')); } catch { /* nobody switched any, as far as anybody knows */ }
-    forAll.events = cleanEvents(options.events ?? eventsSaved);
+    pace.activity = screenActivity(activitySaved);
+    const hostsPace = choice(GATHERINGS, options.gatherings);
+    pace.gatherings = hostsPace ?? choice(GATHERINGS, store.get('together'), 'normal');
+    forAll.events = options.events == null ? storedEvents(store.get('events')) : cleanEvents(options.events);
     resizeCanvas();
     let saved = storedList();
     savedList = saved ?? [];
@@ -1547,7 +1580,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // language: the choice ('auto' or a code); languageInUse: the language whose texts are in use
     // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here,
     // systemLanguageFrom: whether the 'page' says so or the 'system'.
-    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, events: { ...forAll.events }, companions: members(), weather: weather.options(),
+    // activityChosen: whether somebody chose the level. With reducedMotion and without a choice they keep still.
+    const getOptions = () => ({ size, alive, activity: pace.activity, activityChosen, reducedMotion, gatherings: pace.gatherings, events: { ...forAll.events }, companions: members(), weather: weather.options(),
       language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system(), systemLanguageFrom: lang.systemFrom() });
 
     // ---------- moving between runtimes ----------
@@ -1559,6 +1593,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // off this runtime. Resolves to where it left ({ x, y }), or null when it stays: it is busy
     // (a game, a party, held, asleep), or something interrupts it on the way.
     function leave(id, side) {
+      if (import.meta.companionsEmbed) return;
       const me = companion(id);
       if (destroyed || !started || !SIDES.has(side) || !freeToGo(me)) return Promise.resolve(null);
       let finish;
@@ -1597,6 +1632,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // from another screen): it follows that pointer's moves and drops when it lets go. While stopped
     // nothing comes into the hand: it's let go there at once, and false.
     function hold(id, { x, y, pointerId }) {
+      if (import.meta.companionsEmbed) return;
       if (!started) { drop(id, { x, y }); return false; }
       const me = hangAt(id, x, y);
       if (me) pickUp(me, pointerId, { x, y }, true);
@@ -1604,12 +1640,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // On screen let go at (x, y), as if it had been held there until now.
     function drop(id, { x, y }) {
+      if (import.meta.companionsEmbed) return;
       const me = hangAt(id, x, y);
       if (me) command([me], () => run(me, land, { snap: false }));
       return !!me;
     }
     // Hanging below that point, as in the hand (acts.js: dragged). Whatever was in the hand is let go: the app has moved this one already.
     function hangAt(id, x, y) {
+      if (import.meta.companionsEmbed) return;
       const me = companion(id);
       if (destroyed || !Number.isFinite(x) || !Number.isFinite(y)) return null;
       wanted.set(id, true);                                    // (as in enter)
@@ -1685,7 +1723,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn }),
+      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, companionText, readCompanion, readEvents }),
       getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
