@@ -1,19 +1,10 @@
-// Files a person gives a part of the page: what is in them (bytesOf), and those they drag onto it and let go there (takeDrops). Only files
-// count: text and links dragged around change nothing, and the browser never opens what is dropped.
+// Files a person drags onto a part of the page and lets go there. Only files count: text and links dragged
+// around change nothing, and the browser never opens what is dropped.
 const hasFiles = e => [...(e.dataTransfer?.types ?? [])].includes('Files');
 const isField = node => !!node?.closest?.('input, textarea, [contenteditable]');
 // Some browsers say nothing when a drag ends or leaves in an unusual way. While one is over the page they
 // report it all the time, so without a report for this long it's gone.
 const GONE = 700;   // ms
-const READ = 20000; // ms: what hasn't been read by then never may be, as a file that is only in a cloud
-
-// The first bytes of a file, as many as `most`. Null for one that can't be read (a folder, a file that is gone) or takes too long:
-// whatever still comes of that is for nobody.
-export function bytesOf(file, most) {
-  let limit = 0;
-  const late = new Promise(done => { limit = setTimeout(done, READ, null); });
-  return Promise.race([file.slice(0, most).arrayBuffer().then(all => new Uint8Array(all), () => null), late]).finally(() => clearTimeout(limit));
-}
 
 // target: the element; over(on): files are above it now, or not any more; take(files): they were dropped.
 // Returns a function that ends it.

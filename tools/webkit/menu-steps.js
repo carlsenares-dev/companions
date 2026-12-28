@@ -24,39 +24,34 @@ const instead = (object, name, other) => () => {
 };
 const ignored = instead(runtime, 'setOptions', () => {});
 
-const page = key => () => press(focusOn(key), () => focusOn(key).hasAttribute('aria-current'));
-const add = page('add'), everyone = page('everyone');
-await size(1040);
-await openPage('bit');
-await notices('a press that does nothing', unheard('click'), add, everyone);
-await notices('a press on something that is so already', () => () => {}, everyone, everyone);
+const shrink = () => { const { size } = runtime.getOptions(); return press(focusOn('top:smaller'), () => runtime.getOptions().size === size - 1); };
+const grow = () => { const { size } = runtime.getOptions(); return press(focusOn('top:bigger'), () => runtime.getOptions().size === size + 1); };
+await notices('a press that does nothing', unheard('click'), grow, grow);
+await notices('a press on something that is so already', () => () => {}, grow, () => press(focusOn('top:bigger'), () => true));
 const styled = text => () => {
   const rule = Object.assign(document.createElement('style'), { textContent: text });
   document.head.append(rule);
   return () => rule.remove();
 };
-await notices('a press on a button that takes no clicks', styled('[data-focus="everyone"] { pointer-events: none !important; }'), add, everyone);
+await notices('a press on a button that takes no clicks', styled('[data-focus="top:bigger"] { pointer-events: none !important; }'), grow, grow);
 await notices('a press on a button with something over it', () => {
-  const { left, top, width, height } = focusOn('add').getBoundingClientRect(), over = document.createElement('div');
+  const { left, top, width, height } = focusOn('top:smaller').getBoundingClientRect(), over = document.createElement('div');
   over.style.cssText = `position: fixed; z-index: 99; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px`;
   document.body.append(over);
   return () => over.remove();
-}, everyone, add);
+}, shrink, shrink);
 await notices('the size of the menu', styled('#panel { width: 1000px !important; }'), () => size(900), () => size(1040));
-await add();
-await notices('the scroll bars', styled('.body::-webkit-scrollbar { width: 5px !important; }'), () => bars(true), () => bars(false));
-const list = one('.body');
+await notices('the scroll bars', styled('.list::-webkit-scrollbar { width: 5px !important; }'), () => bars(true), () => bars(false));
+const list = one('.list');
 await notices('scrolling', () => {
   Object.defineProperty(list, 'scrollTop', { get: () => 0, set() {}, configurable: true });
   return () => { delete list.scrollTop; };
 }, () => scroll(list, 300), () => scroll(list, 600));
 await notices('another language', ignored, () => speak('de'), () => speak('es'));
-await notices('another language without its texts', instead(runtime, 'setOptions', ({ language }) => { one('.companions-menu').lang = language; }), () => speak('fr'), () => speak('it'));
+await notices('another language without its texts', instead(runtime, 'setOptions', ({ language }) => { one('.companion-settings').lang = language; }), () => speak('fr'), () => speak('it'));
 await notices('who is on screen', ignored, () => onScreen(['tux']), () => onScreen(['bit']));
-await notices('other colors', instead(runtime, 'setPreference', () => {}), () => dress('dark', 'mint'), () => dress('light', 'sky'));
+await notices('other colors', instead(runtime, 'setPreference', () => {}), () => dress('dark', 'neutral'), () => dress('light', 'blue'));
 await notices('opening the menu again', instead(window, 'openMenu', () => {}), () => openAgain(), () => openAgain());
 await notices("a companion's page", instead(panel, 'choose', () => true), () => openPage('tux'), () => openPage('clawd'));
-await speak('en');
-await add();
 await notices('the search', unheard('input'), () => search('penguin'), () => search('owl'));
 return JSON.stringify(results);

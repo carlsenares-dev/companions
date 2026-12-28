@@ -4,8 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrowserInput } from '../runtime/input.js';
 import { live } from './lib/live.mjs';
-import { env } from '../engine/core.js';
-import { shows } from '../engine/lost.js';
 
 // A page and the companions' canvas on it. `fails`: the listener that can't be had, counted from 1.
 function stage({ fails = 0 } = {}) {
@@ -92,25 +90,6 @@ test('a move without a button waits for its release, and ends the grab only when
   end();
 });
 
-test('one move without buttons suffices even if the pointer then rests', t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const s = stage(), end = s.start();
-  const waiting = () => { s.tell(s.canvas, 'pointerdown'); s.tell(s.page, 'pointermove'); };
-  waiting();
-  t.mock.timers.tick(99);
-  assert.ok(s.canvas.captured.has(1));
-  t.mock.timers.tick(1);
-  assert.deepEqual(s.heard.splice(0).map(e => e.type), ['down', 'cancel']);
-  assert.equal(s.canvas.captured.size, 0);
-  waiting(); s.tell(s.canvas, 'pointerup');
-  waiting(); s.tell(s.page, 'pointermove', { buttons: 1 });
-  t.mock.timers.tick(100);
-  assert.ok(s.canvas.captured.has(1));
-  s.tell(s.page, 'pointermove'); end();
-  t.mock.timers.tick(100);
-  assert.deepEqual(s.heard.map(e => e.type), ['down', 'up', 'down', 'move']);
-});
-
 test('when one of its listeners can\'t be had, none of them stays', () => {
   const whole = stage();
   whole.start()();
@@ -130,32 +109,4 @@ test('a runtime ends although its host fails to stop the input or the world, and
   }
   await (await live(['clawd'])).close();
   assert.deepEqual(said, ['input', 'world']);
-});
-
-test('a canvas that refuses its initial size leaves no redraw callback', async () => {
-  const marker = () => {}, add = Set.prototype.add;
-  let callbacks;
-  try {
-    Set.prototype.add = function (value) { if (value === marker) callbacks = this; return add.call(this, value); };
-    shows(marker)();
-  } finally { Set.prototype.add = add; }
-  const before = [...callbacks];
-  for (let i = 0; i < 2; i++) {
-    const canvas = document.createElement('canvas');
-    canvas.getContext('2d').setTransform = () => { throw new Error('No size'); };
-    await assert.rejects(live(['clawd'], { canvas }), /No size/);
-    assert.deepEqual([...callbacks], before);
-  }
-});
-
-test('a lost canvas cannot prevent destruction or the next runtime', async () => {
-  const world = await live(['clawd']), heard = [];
-  world.runtime.on('hitRegions', boxes => heard.push(boxes));
-  world.runtime.on('destroy', () => heard.push('destroy'));
-  env.ctx.clearRect = () => { throw new Error('Lost canvas'); };
-  await world.close();
-  assert.deepEqual(world.errors.map(e => e.message), ['Lost canvas']);
-  assert.deepEqual(heard, [[], 'destroy']);
-  assert.equal(env.ctx, null);
-  await (await live(['clawd'])).close();
 });

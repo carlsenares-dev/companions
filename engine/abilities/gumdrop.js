@@ -13,7 +13,7 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { arc } from './pebble.js';
 import { bagProp, aimAt, dollopProp, splatter } from './pipingbag.js';
-import { coat, spread } from './paintover.js';
+import { coat } from './paintover.js';
 
 const BUTTON = [5, 8];             // the top gumdrop on his front (its middle, in his front drawing)
 const CHEST = -2.3;                // his arm turned in across his front, his hand at the gumdrop
@@ -106,7 +106,7 @@ const icing = {
       splatter(q.x, q.y, s, 9);
       bag.stream = null;
       if (mite.foe) {
-        if (mite.connected) spread(320, g, mite.foe, coat(mite.foe, 'white', 1400)).catch(() => {});
+        if (mite.connected) { const c = coat(mite.foe, 'white', 1400); animate(320, g, t => { c.progress = t; }).catch(() => {}); }
         killMite(mite);
       } else {
         blob = dollopProp(me, mite.x, mite.y);

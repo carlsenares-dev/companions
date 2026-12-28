@@ -194,7 +194,6 @@ export function createHand({ tool, paints, color, size, mirrored, colorAt, hasRo
       down, move: goOn, up, mix, typing, end, settle, takeBack, leave, close,
       open: kind => (open?.kind === kind ? open : null),
       isOpen: () => !!open,
-      paints: () => paints.includes(tool),
       colors() {
         const mine = own(), has = new Set(mine.map(([, one]) => one.toLowerCase()));
         return { own: mine, mixed: mixed.filter(one => !has.has(one)), last, chosen: color };
