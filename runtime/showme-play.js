@@ -283,7 +283,6 @@ export function createPlayer(rt) {
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
       case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
       case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me) })));
-      case 'fight.beds': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true, beds: true })));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
@@ -352,7 +351,7 @@ export function createPlayer(rt) {
     const members = new Set([me, partner].filter(Boolean));
     if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
     // (One duel at a time, and an attack on another companion is one, too: a new one only takes the place of its own two's.)
-    if ((/^fight\.(duel|ultra|beds)$/.test(key) || attackOf(me, key)?.partner) && !rt.canDuel(me, partner)) return no('partner');
+    if ((key === 'fight.duel' || key === 'fight.ultra' || attackOf(me, key)?.partner) && !rt.canDuel(me, partner)) return no('partner');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)
