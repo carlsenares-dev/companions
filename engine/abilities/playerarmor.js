@@ -1,6 +1,6 @@
 // Armor of its own for a player skin: a moon, a lion or thorns (playerarmorsets.js). It puts it on
-// piece by piece (playerdressing.js), ends in a pose, and goes about its day in it for a minute
-// or so; then it shakes it off again. Which one is its own goes by its colors, and it's always the same one.
+// piece by piece (playerdressing.js), ends in a pose, and goes about its day in it for a few minutes;
+// then it shakes it off again. Which one is its own goes by its colors, and it's always the same one.
 // A person can also choose one under Clothes ("clothes" in the design): that one stays on.
 //
 // While it's worn, boards, skirts and tails swing along, and in a duel every hit knocks a piece off.
@@ -22,8 +22,8 @@ import { SETS } from './playerarmorsets.js';
 import { putOn, shakeOff, worn, dust } from './playerdressing.js';
 import { drawWorn, swinging, comesOff, pieceOf, placeOf, colorOf } from './playerworn.js';
 
-const WEARS = [45000, 90000], AGAIN = 5 * 60000;     // how long it keeps it on, and how long until it feels like it again (ms)
-const FORGETS = 2 * 60000;                           // on this much longer, it's gone by itself (it had no chance to take it off)
+const WEARS = [100000, 190000], AGAIN = 5 * 60000;   // how long it keeps it on, and how long until it feels like it again (ms)
+const FORGETS = 6 * 60000;                           // on this much longer, it's gone by itself (it had no chance to take it off)
 const TALL = 16;
 
 const setOf = key => SETS.find(set => set.id === key) || null;
@@ -68,13 +68,21 @@ function duelling(me, set, now) {
       q.duel = null;
     }
     q.hits = 0;
-    if (me.over && q.gone.length === set.pieces.length) { me.over = null; q.gone = []; q.won = undefined; return; }
+    if (me.over && !me.over.stays && q.gone.length === set.pieces.length) { me.over = null; q.gone = []; q.won = undefined; return; }
     if (now < q.next || me.alpha < 1) return;
     q.next = now + 280;
     const id = q.gone.pop(), at = id && placeOf(pieceOf(set, id), 0, as.show);
     if (id && isOn(me, set, id)) fx.star(me.x + at.x * me.s, me.y - me.jump + at.y * me.s, 420);
-    if (!id) { if (q.won) LIVES[set.id].won?.(me); q.won = undefined; }
+    if (!id) { if (q.won) LIVES[set.id].won?.(me); q.won = undefined; if (me.over) me.over.stays = false; }
   }
+}
+// Off with what it put on for one duel (playersuit.js), and nothing stays behind of what it lost in that: the pieces it still had fall off it
+// (seen: false: it is gone already).
+export function dropSuit(me, seen = true) {
+  const set = setOf(me.over.key);
+  if (seen) for (const { id } of set.pieces) if (isOn(me, set, id)) comesOff(me, set, id, LIVES[set.id].as(me, clockNow()));
+  me.over = null;
+  lost.delete(me);
 }
 function isOn(me, set, id) {
   if (lostBy(me).gone.includes(id) || (me.outfit.head !== 'none' && set.hatOn === undefined && pieceOf(set, id).head)) return false;
@@ -99,7 +107,7 @@ for (const set of SETS) bringClothes(set.id, {
 });
 
 // Room above for all of it, where it stands. Never on a line of text.
-function roomFor(me, set) {
+export function roomFor(me, set) {
   const base = me.anchor && baseOf(me.anchor), q = base?.geom(), tall = (TALL + 2 + set.high) * me.s;
   return !!q && base.kind !== 'text' && !q.at && (q.room == null || q.room >= tall) && me.y >= tall;
 }
@@ -119,8 +127,6 @@ export const undress = (g, set = wornBy(g.me)) => shakeOff(g, set, LIVES[set.id]
 const rested = new WeakMap();                    // until when it doesn't feel like it
 export default {
   label: 'Puts on armor',
-  // Its own armor has been on long enough: that comes off before it does anything else of its own (acts.js).
-  due: me => !!me.over?.until && !!wornBy(me) && clockNow() > me.over.until && !duelOn()?.f.has(me),
   async idle(g) {
     const me = g.me, asked = !me.idle, on = wornBy(me), now = clockNow();
     if (duelOn()?.f.has(me)) return;

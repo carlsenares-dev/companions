@@ -95,7 +95,7 @@ import { PAINT_LETTERS, isLetter } from '../engine/design-check.js';
 import { cleanName } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { namesOf } from '../engine/own-file.js';
-import { areAlike, behindOf, chosenEyes, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
+import { areAlike, behindOf, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { createHistory } from './source.js';
 
@@ -146,11 +146,8 @@ export function openColoring(given, { skin, from, id, name, byStep = false } = {
 
   return {
     moving: !!start.moving, lost: kept?.lost ?? [], another: !!kept?.another,
-    hasIris: Object.hasOwn(it.ours, 'iris'),
     drawings: () => workOut(current).drawings,
     worn: () => workOut(current).worn,
-    // The eyes while trying a color, with the choices already made for the rest of them.
-    trialEyes: choices => chosenEyes({ ...current.colors, ...choices }, it.body, design, ownSkin(design, it.from)),
     result: () => resultOf(current),
     paint, choose, setPlain, colorToo, rename, step,
     undo: () => go(history.undo),
@@ -600,7 +597,7 @@ function figureOf(design, from) {
   }
   const drawn = new Map();
   for (const [key, rows] of today) for (const ch of rows.join('')) if (ch !== EMPTY) drawn.set(ch, (drawn.get(ch) ?? 0) + (about.get(key).isMain ? 1 : 0));
-  return { from: own ? from : undefined, body, today, figures, about, drawn, ours: oursIn(design, body, own ? from : undefined) };
+  return { from: own ? from : undefined, today, figures, about, drawn, ours: oursIn(design, body, own ? from : undefined) };
 }
 
 // What is drawn beside the body (limbDrawings in drawings.js), by families: a limb as the front shows it, the same one from the
@@ -631,19 +628,15 @@ function familiesOf(body, limbs) {
   });
 }
 
-// The dark squares of an open eye, as drawEyes in rig.js draws them.
-export const hasIris = (body, skin) => body.eyes?.style === 'block' || !!(skin?.eyes?.iris ?? body.eyes?.iris);
-
-// By letter, and by the names of the parts it has. from: in that skin.
+// By letter, and by the names of the parts it has (the eyes as drawEyes in rig.js draws them). from: in that skin.
 export function oursIn(design, body, from) {
   const own = from && design.skins[from], look = stillLook(design, from ?? 'original'), { style, color, white, iris, lid } = { ...body.eyes, ...own?.eyes }, out = {};
   for (const [key, value] of Object.entries({ ...body.palette, ...own?.colors })) if (isLetter(key, { made: false })) out[key] = value;
   const parts = { ...limbColors(body) };
   if (style && style !== 'none') {
-    const separate = hasIris(body, own);
-    if (style === 'pupil' || !separate) parts.eye = own?.eye ?? color ?? '#1A1A1A';
+    if (style === 'pupil' || (style !== 'block' && !iris)) parts.eye = own?.eye ?? color ?? '#1A1A1A';
     if (style !== 'notch') parts.white = white ?? '#FFFFFF';
-    if (separate) parts.iris = iris ?? '#1A1A1A';
+    if (iris || style === 'block') parts.iris = iris ?? '#1A1A1A';
     if (lid) parts.lid = lid;
   }
   for (const key of PARTS) if (Object.hasOwn(parts, key)) out[key] = solidIn(look, own?.colors?.[key] ?? parts[key]);

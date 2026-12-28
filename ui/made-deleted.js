@@ -4,12 +4,14 @@
 // after whatever changes it: nothing says by itself that it changed. A host without one has no such part of the page.
 //
 // Known limits: a skin of a companion somebody made that was deleted, brought back and then deleted for good still has the row of the
-// first time.
+// first time. In the menu of ui/panel.js the list counts as seen while it's folded up as well: one that is back only then opens its page all the same.
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
 import { companionName } from './content.js';
+import { h, icon } from './dom.js';
 import { lazyPicture } from './portrait.js';
 
+const PICTURE = { w: 48, h: 44 };
 const midnight = time => new Date(time).setHours(0, 0, 0, 0);
 
 // ctx: { made, runtime, skins() gives skins-menu.js or null, moves() own-moves.js or null, redraw(), during(job) counts what is under way, focus(key, …), say(text) for screen readers,
@@ -23,7 +25,7 @@ export function createDeleted(ctx) {
   const partOf = ({ kind }) => KINDS[kind]?.part() ?? null;
   // rows: as made.deleted gives them. In one that something was said of: failed (that), and over (it isn't in the list
   // any more: only the words are left in its place, until the list is asked for again).
-  let list = null, asked = 0;
+  let list = null, asked = 0, isShown = false;
   // (There can be more of one id: a companion, and drawings of it that were discarded before.)
   // (A skin is named by its companion, too: a copied one has skins with the same ids.)
   const keyOf = ({ kind, for: whose, id, rev, which, draft }) => [kind, whose, id, rev, which, draft?.rev, draft?.which].join(' ');
@@ -94,6 +96,13 @@ export function createDeleted(ctx) {
   const rowOf = (row, coloring, size) => ({ key: keyOf(row), focus: focusOf(row), name: nameOf(row), label: t('made.bin.backOne', { name: nameOf(row) }), failed: row.failed ?? null, isOver: !!row.over, isBusy: !!row.isBusy,
     about: [row.kind ? whose(row) : null, row.rev === null ? t('made.unfinished') : null, when(row.at)].filter(Boolean),
     picture: () => pictureOf(row, coloring, size), bringBack: () => bringBack(row) });
+  function drawn({ focus, name, label, about, failed, isOver, isBusy, picture, bringBack: press }) {
+    if (isOver) return h('div', { class: 'draft' }, h('p', { class: 'draft-name' }, h('b', { dir: 'auto' }, name), h('small', {}, failed)));
+    return h('div', { class: 'draft', 'aria-busy': isBusy ? 'true' : null },
+      h('span', { class: 'draft-pic' }, picture()),
+      h('div', { class: 'draft-name' }, h('b', { dir: 'auto' }, name), h('small', {}, about.join(' · ')), failed ? h('small', {}, failed) : null),
+      h('button', { type: 'button', class: 'btn', 'data-focus': focus, 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null, onclick: press }, icon('undo'), t('made.bin.back')));
+  }
   // All of it, or null while there is nothing: { rows, count, days, older }, days and older in words or null. size: of the pictures.
   function about(coloring, size) {
     const rows = list?.rows.filter(isSeen) ?? [];
@@ -105,5 +114,15 @@ export function createDeleted(ctx) {
     load: () => load(),
     has: (id, rev) => !!list?.rows.some(row => !row.kind && row.id === id && row.rev === rev && !row.over),   // whether this deletion can be brought back from here
     about,
+    // The part of the page, or null while there is nothing in it.
+    section(coloring) {
+      const its = about(coloring, PICTURE);
+      if (!its) return null;
+      return h('details', { class: 'card where', open: isShown, ontoggle: e => { isShown = e.currentTarget.open; } },
+        h('summary', { 'data-focus': 'made:bin' }, icon('down'), h('span', {}, t('made.bin', { n: its.count }))),
+        its.days ? h('p', {}, its.days) : null,
+        h('div', { class: 'bin' }, its.rows.map(drawn)),
+        its.older ? h('p', {}, its.older) : null);
+    },
   };
 }

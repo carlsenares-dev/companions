@@ -678,7 +678,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { view: 'everyone', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', away: false, row: null, bin: false, idle: null, built: 0, kept: false, held: null, looks: null };   // looks: which kind of its looks was opened last. idle: what is on in the editor, now and then; held: when a Quit was
+    const shown = { view: 'everyone', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', away: false, row: null, bin: false, idle: null, built: 0, kept: false, held: null };   // idle: what is on in the editor, now and then; held: when a Quit was
     // While the app keeps nothing (`stall`): what waits for the end of that, the skins somebody changed, by their names.
     let stalls = false;
     const waiting = new Map();
@@ -775,13 +775,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           }
           Object.assign(shown, { view: 'one', id: which, notes: [] });
         }
-        if (what === 'kind') shown.looks = which;
-        if (['made:save', 'made:delete'].includes(on) && shown.looks !== 'made') missing();
         if (on === 'made:save') saveAs(shown.id);
         if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
         if (['everyone', 'add'].includes(on)) shown.view = on;
         if (on === 'makeentry') Object.assign(shown, { view: 'make', bin: false });
-        if (['everyone', 'add', 'makeentry'].includes(on)) shown.looks = null;
         if (on === 'make:companion') { if (shown.view !== 'make') missing(); shown.view = 'new'; }
         if (['made:color', 'made:app'].includes(on) && shown.view !== 'new') missing();
         if (on === 'made:bin') {
@@ -867,7 +864,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ skin: which }); });
         }
       },
-      type({ into, text }) { if (into === 'name') { shown.skin.name = text; return; } if (shown.looks !== 'made') throw new Error(`there is no ${into}`); shown.typed = text; },
+      type({ into, text }) { if (into === 'name') shown.skin.name = text; else shown.typed = text; },
       look: () => ({ title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : STRINGS.everyone, notices: shown.says, notes: shown.notes, said: shown.said, lists: [STRINGS[shown.away ? 'motionHidden' : 'onScreen']], hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {

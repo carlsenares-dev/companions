@@ -5,7 +5,7 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
@@ -17,7 +17,6 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
-import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
@@ -375,30 +374,26 @@ export async function chairBreak(g) {
 // nightcap, pulled down over its eyes (where there's no room for that above its head, it sleeps
 // without one). It sleeps at least minMs, and until awake() says so.
 // bed: true asks for the bed whatever its switch says (a Show me); 'maybe' is its own choice.
-// way: it lies there already, and sleeps on this way ({ sleeping, zeds, wakeUp, cutShort }, as an ability's `sleep`), without a yawn.
 export async function sleep(g, awake, how) {
   // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
   // What it keeps at hand for the night (me.napGear), and at whose feet it lies (me.beneath), goes with the nap, however that ends.
   // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
   const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
-  // (Its own way may not be for tonight: one that is a bed, with that switched off. Then it sleeps as one without a way of its own.)
-  const its = BUILT_IN.has(style) ? null : ability(style)?.sleep;
-  const own = how?.way ? how.way : play ? plays.sleepIn(play) : its?.tonight?.(g.me, how) === false ? null : its;
+  const own = play ? plays.sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
   try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; g.me.nextPicture = Infinity; }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
-async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe', way = null } = {}) {
+async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   const me = g.me, p = me.pose, s = me.s, t0 = clockNow();
   let nightcap = !own;
+  if (nightcap) me.restoreHead = me.outfit.head;
+  // A big yawn and a stretch.
+  Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
+  await wait(800, g);
+  if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   let inBed = false;
-  if (!way) {
-    // A big yawn and a stretch.
-    Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
-    await wait(800, g);
-    if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
-  }
-  if (own) { if (!way) await own.fallAsleep(g, { bed, awake }); }
+  if (own) await own.fallAsleep(g, { bed });
   else {
     sitsToSleep(me);
     // The bed, when it sleeps in one and there's room on the floor.
@@ -409,18 +404,17 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe', way = null
     nightcap = !me.anchor || fitsWearing(me, baseOf(me.anchor), 'nightcap');
     if (nightcap) {
       p.armR = 'up'; await wait(300, g);
-      wearForNow(me, { head: 'nightcap' });
+      me.outfit = { ...me.outfit, head: 'nightcap' };
       fx.star(me.x + 3 * s, me.y - 8 * s, 400);
       await wait(300, g);
       p.capDown = true; await wait(350, g);
-    }
+    } else restoreHead(me);
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
-  let nextZ = 0, nextBreath = 0, woken = false;
-  while (clockNow() - t0 < minMs || !(woken || awake())) {
+  let nextZ = 0, nextBreath = 0;
+  while (clockNow() - t0 < minMs || !awake()) {
     await tick(g);
-    if (way) woken ||= awake();                            // (what wakes it in its shortest sleep isn't lost)
     const now = clockNow();
     if (now > nextBreath) {                                // slow breathing: the blanket or the body rises and falls
       if (inBed) me.bed.breathIn = !me.bed.breathIn; else p.breath = !p.breath;
@@ -429,7 +423,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe', way = null
     own?.sleeping?.(me, now);                              // its own way of sleeping may move it as it sleeps
     if (now > nextZ) {                                     // z's above its head (its own way of sleeping may say where that is,
       nextZ = now + 1700;                                  // or false: none, it shows its sleep its own way: Beep's sparks)
-      const at = own?.zeds?.(me), z = at || { x: me.x + (me.view === 'side' ? me.face : 1) * 5 * s, y: me.y - liftOf(me) - (inBed ? 9 : 7) * s };
+      const at = own?.zeds?.(me), z = at || { x: me.x + (me.view === 'side' ? me.face : 1) * 5 * s, y: me.y - (inBed ? 9 : 7) * s };
       if (at !== false) fx.zed(z.x, z.y, s);
     }
   }
@@ -447,10 +441,17 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe', way = null
   Object.assign(p, { sit: false, legs: 'stand', armL: 'up', armR: 'up' }); setShape(me, 'tall');
   await wait(560, g);
   p.armR = 'up'; await wait(200, g);
-  if (nightcap) wearChosen(me);
+  if (nightcap) restoreHead(me);
   fx.puff(me.x, Math.min(me.y - 7 * s, topOf(me) + 3 * s), s);   // by its head, on a tall one too
   if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   await lookAround(g);
+}
+
+// A choice made while it wore something else belongs to it, too.
+export function restoreHead(me) {
+  if (!('restoreHead' in me)) return;
+  me.outfit = { ...me.outfit, head: me.restoreHead };
+  delete me.restoreHead;
 }
 
 async function getIntoBed(g) {
@@ -503,12 +504,12 @@ export function attackOf(me) {
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
 // An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
-// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+// say ("pest", or "near" and "far"), and never the same twice running where there are two that go for a pest.
 const FAR = 20;                  // far: more than so many of its pixels away
 export const oneOf = moves => async (g, mite) => {
-  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, weigh = m => m.pest ?? (far ? m.far : m.near) ?? 1;
   standHere(me);                 // (up off an edge it sat on)
-  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  const m = weighted(moves.filter(m => m.id !== me.lastMove), weigh) ?? weighted(moves, weigh) ?? pick(moves);
   me.lastMove = m.id;
   await m.move.attack(g, mite);
 };
@@ -765,13 +766,12 @@ async function dwell(ms, g, state) {
   return ms - (clockNow() - start) / activityOf(me).rest;
 }
 
-// One of its own things to do (an ability, like a capybara grazing), if it has any: first one that has something to
-// finish (`due(me)`: the armor a player skin has worn long enough), else any of them.
+// One of its own things to do (an ability, like a capybara grazing), if it has any.
 async function somethingOfItsOwn(g) {
   const { me } = g, ways = ownIdle(me.design).filter(id => can(me, id) && ability(id)?.idle && idleFitsRoom(me, id));
   if (!ways.length) return;
   me.atIt = g.n;
-  await ability(ways.find(id => ability(id).due?.(me)) ?? ways[Math.floor(Math.random() * ways.length)]).idle(g);
+  await ability(ways[Math.floor(Math.random() * ways.length)]).idle(g);
   me.atIt = 0;
 }
 
@@ -813,11 +813,10 @@ export async function aliveLoop(g, state) {
 // The nap it takes by itself when nobody has been at the computer for a while. `napping` tells that one from any other
 // sleep (dozing off for a moment, a Show me's), so that the weather wakes only this one, by the same request a click
 // makes. A request goes with its nap, however that ends: the next one isn't cut short by it.
-// how: another way than its usual one (sleep).
-export async function nap(g, state, how = unseen(g.me) ? { bed: false } : undefined) {
+async function nap(g, state) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => me.lost || state.wakeUp(me), how); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => me.lost || state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the

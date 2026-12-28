@@ -3,7 +3,7 @@
 // told, and focus that goes where the menu sends it.
 //
 //   const page = await movesPage(t, window);                 // of a window (own-hosts-outside.mjs, animation-windows.mjs)
-//   await page.make('walk');                           page.editor.draws(drawn(1, …), 'My walk');      await page.editor.use();
+//   await page.click('moves:new:walk');                page.editor.draws(drawn(1, …), 'My walk');      await page.editor.use();
 //   page.tiles('walk')      what stands in a group: ['Wobbles', '(My walk)', …], the ones that count in brackets, with their words behind them
 //   page.lines()            what is said over the groups, and above the menu: page.words()
 //   page.menu(id)           what its small menu has.    await page.choose(id, 'Delete')      one of those

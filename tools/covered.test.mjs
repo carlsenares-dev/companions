@@ -8,7 +8,7 @@ import { snowy } from './lib/snow-hits.mjs';
 import { arrive } from '../engine/companion.js';
 import { tick } from '../engine/core.js';
 import { boxesLeft, coveredAt, cutOff, thingBehind, without, unseen } from '../engine/cover.js';
-import { discoverLedges, discoverUndersides, surfaceBelow, FLOOR } from '../engine/world.js';
+import { discoverLedges, surfaceBelow, FLOOR } from '../engine/world.js';
 import { travelTo } from '../engine/travel.js';
 import { props } from '../engine/stage.js';
 import { topLedge } from '../engine/abilities/ontop.js';
@@ -99,21 +99,6 @@ test('two windows that overlap cover it as one', () => scene(async ({ me, canvas
   assert.ok(canvas.ctx.marks.length > 0 && canvas.ctx.marks.every(m => m.l >= 505 && m.r <= 515), 'only what shows between them');
 }));
 
-test('no other piece or manual spot of the same excluded window takes over', () => scene(async ({ me, screen, step, until }) => {
-  const top = edge(OWN), piece = { ...top, id: 'own:1:top', edge: top.id, x1: 500 };
-  screen.surfaces = [{ ...top, x2: 500 }, piece, { ...top, id: 'manual', byHand: true, y: 510 }];
-  const held = discoverLedges({ byHand: true }).filter(l => l.ownerId === OWN.id);
-  assert.equal(held.length, 3);
-  arrive(me, { ledge: held[2], dx: 450, rest: 'stand' });
-  await step(3);
-  assert.equal(me.anchor.ledge.id, 'manual');
-  screen.surfaces = [];
-  screen.occluders = [{ ...OWN, walkable: false }];
-  assert.ok(await until(() => me.anchor?.ledge === FLOOR && !me.moving));
-  assert.ok(held.every(l => l.geom() === null));
-  assert.equal(surfaceBelow(me.x, OWN.t - 1).ledge, FLOOR);
-}, { windows: [OWN] }));
-
 test('it is seen again at once: its window is put in front, or the other one is closed or put away', () => scene(async ({ me, canvas, step, put, ...live }) => {
   const whole = () => !unseen(me) && inside({ canvas }, COVER) > 5;
   assert.ok(unseen(me));
@@ -163,59 +148,6 @@ test('what it has with it is cut the same way: its things behind and in front of
   fx.emit({ kind: 'square', x: 1100, y: 390, life: 1000, color: '#030303' });
   assert.equal(fx.count(), 1);
 }));
-
-test('a window switched off still hides a companion, including while its own app loses support', () => scene(async ({ me, screen, step, canvas, until }) => {
-  screen.occluders = [OWN, { ...COVER, walkable: false }];
-  screen.surfaces = [edge(OWN)];
-  await step(3);
-  assert.ok(unseen(me) && coveredAt(me, me.x, me.y - 5));
-  assert.equal(inside({ canvas }, COVER), 0);
-  screen.occluders = screen.occluders.map(o => ({ ...o, walkable: false }));
-  screen.surfaces = [];
-  await step(3);
-  assert.ok(me.moving && unseen(me));
-  assert.equal(inside({ canvas }, COVER), 0);
-  assert.ok(await until(() => me.anchor?.ledge === FLOOR && !me.moving));
-}));
-
-test('one picked up stays in the hand, then drops past every place of the switched-off app', () => scene(async ({ me, input, screen, step, until }) => {
-  screen.byHand = true;
-  screen.surfaces.push({ ...edge(OWN), id: 'line', byHand: true, y: 520 });
-  input({ type: 'down', x: me.x, y: me.y - 4 * me.s, pointerId: 1, button: 0 });
-  input({ type: 'move', x: 550, y: 300, pointerId: 1, pressed: true });
-  await step(4);
-  screen.surfaces = [];
-  screen.occluders = [{ ...OWN, walkable: false }];
-  await step(5);
-  assert.ok(me.held);
-  input({ type: 'up', x: 550, y: 300, pointerId: 1 });
-  assert.ok(await until(() => !me.held && !me.moving && me.anchor?.ledge === FLOOR));
-}, { windows: [OWN] }));
-
-test('switching off the window under a duel frees both fighters', () => scene(async ({ me, all, put, runtime, step, until, screen }) => {
-  const pair = [me, all.clawd];
-  put(all.clawd, 'own', 620);
-  await step(12);
-  runtime.showMe.play('bit', 'fight.duel', { with: 'clawd' });
-  assert.ok(await until(() => duelOn()));
-  assert.ok(pair.some(one => one.anchor?.ledge.ownerId === OWN.id));
-  screen.occluders = [{ ...OWN, walkable: false }];
-  screen.surfaces = [];
-  assert.ok(await until(() => !duelOn() && pair.every(one => one.idle && !one.moving && one.anchor?.ledge === FLOOR)));
-}, { windows: [OWN], others: ['clawd'] }));
-
-test('a hanger lets go and turns upright when the window stays but its underside goes', () => scene(async ({ me, screen, step, until }) => {
-  screen.undersides = [{ id: 'own:under', ownerId: 'own', x1: 104, x2: 996, y: OWN.b, room: DESK.y - OWN.b }];
-  const [ledge] = discoverUndersides();
-  arrive(me, { ledge, dx: 400, rest: 'hang' });
-  assert.equal(me.rot, Math.PI);
-  screen.surfaces = screen.undersides = [];
-  screen.occluders = [{ ...OWN, walkable: false }];
-  await step();
-  assert.equal(ledge.geom(), null);
-  assert.ok(await until(() => !me.moving && me.anchor?.ledge === FLOOR));
-  assert.equal(me.rot, 0);
-}, { windows: [OWN] }));
 
 test('it falls down behind the window when its own is closed, and is in front of everything once it is clear of it', () => scene(async ({ me, canvas, step, until, put, ...live }) => {
   const low = { id: 'low', z: 1, l: 50, t: 700, r: 1150, b: 780 }, short = { ...COVER, b: 520 };

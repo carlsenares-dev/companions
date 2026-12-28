@@ -18,7 +18,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG } from './playerblocks.js';
 import { cushion, drawCushion, toss, tumble, dust, darkGap, letGoOf, meanwhile, look, halfOf, highOf, handsOf, asTwo, placeAt, partnerFor } from './playerbox.js';
-import { roomFor } from './playerbedparts.js';
+import { roomFor } from './playerfort.js';
 import { walkOver } from './pond.js';
 
 const AGAIN = 6 * 60000;          // this seldom at most, whoever starts it (ms, at normal activity)

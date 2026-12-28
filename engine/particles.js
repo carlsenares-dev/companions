@@ -4,6 +4,7 @@ import { clockNow } from './clock.js';
 import { env, rand } from './core.js';
 import { hooks } from './hooks.js';
 import { HEART, ZED } from './props.js';
+import { floorY } from './world.js';
 
 const list = [];
 
@@ -18,7 +19,7 @@ export const redraws = () => (list.length ? ['active', 'drift'].find(level => li
 
 // p: { kind, x, y, vx, vy, g, life, size, color }, and for one that moves slowly `redraw`: 'drift' or 'calm'
 export function emit(p) {
-  const behind = hooks.effectBehind?.(p.x, p.y);             // (cover.js: the windows it is behind; null: the one it comes from is covered)
+  const behind = hooks.effectBehind?.(p.x, p.y, p.owner);    // (cover.js: the windows it is behind; null: the one it comes from is covered)
   if (behind !== null) list.push({ vx: 0, vy: 0, g: 0, size: 1, ...p, born: clockNow(), behind });
 }
 
@@ -68,7 +69,8 @@ function paint(p, x, y, age) {
   if (p.kind === 'square') {
     const s = Math.max(1, Math.round(env.S * p.size * (p.shrink ? 1 - age * 0.7 : 1)));
     ctx.fillStyle = p.color;
-    ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+    const top = Math.round(y - s / 2), height = p.aboveFloor ? Math.min(s, floorY() - top) : s;
+    if (height > 0) ctx.fillRect(Math.round(x - s / 2), top, s, height);
   } else if (p.kind === 'star') {
     const u = p.unit ?? Math.max(1, Math.round(env.S * 0.5)), arm = Math.round(Math.sin(age * Math.PI) * 2);
     const cx = Math.round(x), cy = Math.round(y);

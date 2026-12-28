@@ -211,7 +211,7 @@ test('a companion kept before anything was known of mouths opens as it was, and 
     const next = work.now().source;
     assert.deepEqual([steps.length, next.front.mouth], [1, name === 'Pebble' ? { how: 'auto', boxes: [mouth] } : source.front.mouth]);
     assert.equal((await drafts.use(id, { design: build(next).design, source: next, name })).became, 'kept', name);
-    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false, kept: { into: id, rev: made.get(id).rev } }, []]);
+    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false }, []]);
   }
 });
 
@@ -848,10 +848,10 @@ test('a save that somebody overtakes right after it was confirmed: the drawing i
   assert.deepEqual([answer.became, kept(id), kept(answer.id), files.drafts.size], ['as-new', 7, 2, 0]);
 });
 
-test('an answer that is lost, or an error that says what is there now, makes no second drawing', async () => {
+test('an answer that is lost, or says it failed when it did not, makes no second drawing', async () => {
   const { start, draft, files } = world(), window = await start(), { drafts } = window, id = newMadeId();
   for (const [n, now] of [[1, true], [2, false], [3, true]]) {
-    window.hook = async (go, name) => { const answer = await go(); if (name !== 'drafts.save') return answer; window.hook = null; throw Object.assign(new Error('no answer'), now && { now: answer }); };
+    window.hook = async (go, name) => { const answer = await go(); if (name !== 'drafts.save') return answer; window.hook = null; throw refusal('write-failed', now ? answer : null); };
     const answer = drafts.keep(id, colored(n));
     await drafts.flush();
     assert.equal((await answer).became, now ? 'kept' : 'refused');
@@ -941,8 +941,7 @@ test('a deleted companion takes its draft along, draft first, and both come back
   assert.deepEqual(await drafts.remove(id), { id, rev: 2 }, 'the number of the deletion, for its undo');
   assert.deepEqual([files.made.size, files.drafts.size], [0, 0]);
   assert.deepEqual(await drafts.restore(id), { id, onScreen: true });
-  assert.deepEqual(changes.map(({ kind, text }) => `${kind} ${text === null ? 'gone' : 'there'}`).filter((one, i, all) => one !== all[i - 1]), ['drafts there', 'drafts gone', 'made gone', 'drafts there', 'made there'],
-    'written first: that it goes along');
+  assert.deepEqual(changes.map(({ kind, text }) => `${kind} ${text === null ? 'gone' : 'there'}`).filter((one, i, all) => one !== all[i - 1]), ['drafts gone', 'made gone', 'drafts there', 'made there']);
   await pass(800);
   assert.deepEqual([kept(id), draft(id), window.isOn(id)], [1, 3, true]);
   assert.equal((await drafts.use(id, { design, source: colored(4), name: 'Pebble' })).became, 'kept', 'and they still belong together');
@@ -1086,10 +1085,8 @@ test('when what comes back is newer than what this page had painted on, both sta
   two.drafts.keep(id, colored(7));
   await two.drafts.flush();
   one.drafts.keep(id, colored(3));
-  // (What only this page has is kept before anything goes, and the other window's drawing has its place by then.)
-  const [gone, said] = await asNew(one, () => one.drafts.remove(id));
-  assert.deepEqual([gone.id, draft(id)], [id, null]);
-  const answer = await one.drafts.restore(id);
+  assert.deepEqual([(await one.drafts.remove(id)).id, draft(id)], [id, null]);
+  const [answer, said] = await asNew(one, () => one.drafts.restore(id));
   one.deaf = false;
   for (const give of late) give();
   assert.deepEqual([answer, kept(id), draft(id), said.length], [{ id, onScreen: false }, 1, 7, 1]);
@@ -1115,7 +1112,7 @@ test('a draft that came back is still the one this page works on', async () => {
 });
 
 test('what an undo is bringing back counts as not kept until the answer is there, and a closing window waits for it', async () => {
-  for (const [away, back] of [['discard', 'undoDiscard']]) {   // (what goes with its companion is kept before that)
+  for (const [away, back] of [['discard', 'undoDiscard'], ['remove', 'restore']]) {
     const { start, disk, draft } = world(), id = newMadeId();
     await disk.save(id, companion(id, 1), 0);
     const window = await start(), { drafts } = window;
@@ -1152,12 +1149,10 @@ test('when a draft can not come back, what was never sent is still kept here, an
     window.hook = (go, name) => { if (['drafts.restore', 'drafts.save'].includes(name)) throw refusal('write-failed'); return go(); };
     const answer = await drafts[back](id);
     assert.equal((answer.refused ?? answer.draft).code, 'write-failed', back);
-    // (What goes with its companion is kept before that, so then the host has it.)
-    const isOnlyHere = away === 'discard';
-    assert.deepEqual([drafts.unsent().map(one => one.id), (await drafts.flush()).length, colors(window)], isOnlyHere ? [[id], 1, [3]] : [[], 0, []], back);
+    assert.deepEqual([drafts.unsent().map(one => one.id), (await drafts.flush()).length, colors(window)], [[id], 1, [3]], back);
     window.hook = null;
     await pass(5000);
-    assert.deepEqual([draft(id), files.drafts.size, drafts.unsent()], isOnlyHere ? [3, 1, []] : [null, 0, []], back);
+    assert.deepEqual([draft(id), files.drafts.size, drafts.unsent()], [3, 1, []], back);
     assert.equal((await drafts[back](id)).id, id);
     assert.equal(draft(id), 3);
   }
@@ -1174,8 +1169,7 @@ test('Delete that fails halfway and can not put the draft back: it is not lost, 
     if (late) drafts.keep(id, colored(late));
     window.hook = (go, name) => { if (['made.remove', 'drafts.restore', 'drafts.save'].includes(name)) throw refusal('write-failed'); return go(); };
     const answer = await drafts.remove(id);
-    // (A newer stroke that can't be kept: nothing goes at all.)
-    assert.deepEqual([answer.refused.code, answer.draft?.code, kept(id), draft(id)], ['not-deleted', ...late ? [undefined, 1, 2] : ['write-failed', 1, null]]);
+    assert.deepEqual([answer.refused.code, answer.draft?.code, kept(id), draft(id)], ['not-deleted', 'write-failed', 1, null]);
     assert.deepEqual(drafts.unsent().map(one => one.id), late ? [id] : []);
     window.hook = null;
     assert.equal((await drafts.remove(id)).id, id);
@@ -1225,7 +1219,7 @@ async function byChance(seed) {
       let error = null;
       const answer = await go().catch(e => { error = e; });
       if (!calm && chance(never)) return new Promise(() => {});
-      if (!calm && !error && name === 'drafts.save' && chance(0.05)) error = Object.assign(new Error('no answer'), chance(0.5) && { now: now() });
+      if (!calm && !error && name === 'drafts.save' && chance(0.05)) error = refusal('write-failed', chance(0.5) ? now() : null);
       await sometime();
       if (error) throw error;
       return answer;

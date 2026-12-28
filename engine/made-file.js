@@ -505,8 +505,6 @@ function checkBody(body, plan) {
 //   an animation for one of ours, { "plan": "animation", "by": 1, "for", "id", "colors", "follows", "on", "play" }, the last four as in
 //     its file (own-file.js), with that id in "play". The draft has an id of its own here too
 // In a drawing's source there can be, besides, "enablePointer": true: with "Use it" the companion's switch for playing with the pointer goes on.
-// And in any source, "withCompanion": true or "wentAlong": true, for the way to the deleted ones: it went there with its companion and that
-// one's unfinished skins as one (maker/drafts-with-companion.js), or alone with what it's a draft of (maker/drafts.js).
 // name null: it's called what the kept one is called. was: the mark of the kept one when the work on it began (markOf: of
 // the companion's source, or of the skin or the animation without its id and name), null for one that is still to come.
 const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
@@ -517,9 +515,8 @@ export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 
 // The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
-export function writeDraft({ name = null, was = null, source, withCompanion = false, wentAlong = false, enablePointer = false }) {
+export function writeDraft({ name = null, was = null, source, withCompanion = false, enablePointer = false }) {
   if (withCompanion) source = { ...source, withCompanion: true };
-  if (wentAlong) source = { ...source, wentAlong: true };
   if (enablePointer) source = { ...source, enablePointer: true };
   return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
 }
@@ -540,15 +537,13 @@ export function readDraft(text) {
   // Only for the trip to Recently deleted. It isn't part of what somebody colored.
   const withCompanion = file.source.withCompanion === true;
   if (withCompanion) delete file.source.withCompanion;
-  const wentAlong = file.source.wentAlong === true;
-  if (wentAlong) delete file.source.wentAlong;
   const { plan } = file.source, kind = typeof plan === 'string' && Object.hasOwn(READ, plan) && { kind: plan };
   const enablePointer = !kind && file.source.enablePointer === true;
   if (enablePointer) delete file.source.enablePointer;
   const { name = null, was = null } = file, source = (kind ? READ[plan] : cleanSource)(file.source);
   const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
     && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
-  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
+  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(enablePointer && { enablePointer }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
 // The source of a skin's draft with everything known here that is right, or null when it can't be used.
 const SKIN_WORK_BY = 1;

@@ -9,7 +9,7 @@
 //   - a coloring that is used is that skin: once in the file, and nothing unfinished is left
 // Some of these companions have no names for their colors at the start, as files of before there were any, some have eyes in two colors,
 // whose halves the build step gives letters of its own, some have all 64 colors on the body, some use a color again that something else
-// had, and some have the app closed in between. A drawing that was never used only has the skins it came with, until it's used.
+// had, and some have the app closed in between.
 //   node --test tools/skins-letters-chance.test.mjs                        some sequences: seconds
 //   LETTER_RUNS=3000 node --test tools/skins-letters-chance.test.mjs       so many (LETTER_START: the first one's number)
 //   node tools/skins-letters-chance.test.mjs 1000 3000                     the same without settings: 1,000 from number 3,000
@@ -37,7 +37,7 @@ const full = () => small([...Array.from({ length: 8 }, (_, r) => PAINT_LETTERS.s
 
 async function byChance(seed, seen) {
   const random = randomFrom(seedOf(`letters of an open drawing ${seed}`)), chance = p => random() < p, whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)];
-  const isNew = chance(0.25), w = world(one(['preview', 'app'])), trail = [];
+  const isNew = chance(0.5), w = world(one(['preview', 'app'])), trail = [];
   // What is special about this companion (chosen apart, so that it says which sequence this is and not how it goes on).
   const kind = randomFrom(seedOf(`the companion of ${seed}`)), hasHalves = kind() < 0.35, again = kind() < 0.4 ? 0.3 : 0, isClosed = kind() < 0.25, isNameless = kind() < 0.5, isFull = !hasHalves && kind() < 0.2;
   const special = [hasHalves && 'eyes in two colors', isFull && 'all colors on the body', again && 'colors used again', isClosed && 'closed in between', isNameless && 'no names at the start'].filter(Boolean);
@@ -242,10 +242,8 @@ async function byChance(seed, seen) {
     saved(home(), sourceIn(w), source, source.skins);
     for (const [where, file] of files()) check(where, file);
     const LUCK = ['paint', 'paint', 'paint', 'recolor', 'merge', 'merge', 'cover', 'animate', 'stop', 'undo', 'undo', 'redo', 'keep', 'keep', 'keep', 'use', 'use', 'color', 'color', 'color', 'remove', 'restore', 'open', 'close', 'begin', 'begin', 'finish', 'rename', 'look', 'swap', 'swap'];
-    const SKINS = ['color', 'begin', 'finish', 'rename', 'look', 'remove', 'restore'];
     for (let step = 0; step < STEPS; step++) {
       const what = one(LUCK);
-      if (SKINS.includes(what) && !w.made().has(ID)) { assert.equal(other.skins.canHave(ID), false); continue; }
       trail.push(what);
       await DOES[what]();
       for (const [where, file] of files()) check(where, file);
