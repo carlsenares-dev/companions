@@ -68,21 +68,6 @@ for (const kind of ['preview', 'app']) {
     }
   });
 
-  test(`Replace leaves all of them alone when another window has kept the drawing right after what was waited for here (${kind})`, async t => {
-    const { w, window } = await begin(t, kind, 1), other = await w.open(), { drafts } = window.host, { save } = drafts, red = n => paint(source, 'front', [[0, 0]], `#${n}00000`);
-    await window.drafts.open(ID);
-    window.drafts.keep(ID, red(7), 'Seven');
-    const { on } = window.made.replacement(ID, 'companion'), nine = writeDraft({ source: red(9), name: 'Nine' });
-    drafts.save = async (...args) => {
-      drafts.save = save;
-      const answer = await save(...args);
-      await other.host.drafts.save(ID, nine, answer.rev);
-      return answer;
-    };
-    assert.equal((await window.drafts.remove(ID, on)).refused?.code, 'changed');
-    assert.deepEqual([w.made().has(ID), w.drafts().get(ID), w.drafts().size], [true, nine, 2]);
-  });
-
   test(`a full list can hide all its drafts, then show one at a time (${kind})`, async t => {
     const { w, window } = await begin(t, kind, 3), before = new Map(w.drafts());
     await put(window, source, { id: copy });
@@ -233,7 +218,7 @@ for (const [what, begins, left] of [
   const next = await open(), { rows } = await next.drafts.deleted();
   assert.deepEqual(rows.map(({ id }) => id), [copy]);
   assert.equal((await next.drafts.restoreDeleted(rows[0])).draft, undefined);
-  for (const [at, text] of before) if (second.some(id => at.endsWith(id))) assert.equal(entries.get(at).replace(/^\d+ /, '').replace(',"wentAlong":true', ''), text, at);
+  for (const [at, text] of before) if (second.some(id => at.endsWith(id))) assert.equal(entries.get(at).replace(/^\d+ /, ''), text, at);
 });
 
 test('a full storage never gives up what is marked while its companion is there: the next start brings it back', async t => {

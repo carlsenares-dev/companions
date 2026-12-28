@@ -9,7 +9,6 @@ import { duelOn } from '../engine/duel.js';
 import * as theGames from '../engine/together.js';
 import { createMade } from '../web/made.js';
 import { goTo, party, putAt } from '../web/directed.js';
-import { createOrders } from '../web/orders.js';
 import { sender } from './lib/comes-later.mjs';
 import { PLAYED, withRound } from './lib/hostile-designs.mjs';
 
@@ -28,12 +27,7 @@ async function start(ids, { surfaces = [BOX, OTHER], options = {}, ...rest } = {
   const { runtime } = live, events = [];
   const page = { runtime, events, emit: (name, e) => events.push([name, e]), world: { startIds: el => [el.name + ':top', el.name + ':h'] },
     showMe: (id, key, { step, ended }) => runtime.showMe.run(id, key, { step, ended, puff: page.puff }) };
-  const orders = createOrders(runtime);
-  function put(id, place, newest) {
-    const order = orders.next(id);
-    return putAt(page, id, place, newest ?? order.newest, order);
-  }
-  return { page, me: id => runtime.inspect.all[id], put };
+  return { page, me: id => runtime.inspect.all[id], put: (id, place, newest = () => true) => putAt(page, id, place, newest) };
 }
 // What a promise came to by now: undefined while it is open.
 const watch = promise => { const seen = {}; promise.then(v => { seen.value = v; }, e => { seen.error = e.message; }); return seen; };

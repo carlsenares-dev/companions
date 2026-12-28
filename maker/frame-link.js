@@ -28,7 +28,7 @@ const WATCH = 1000;
 let frames = 0;                                                // every load has its own number
 
 export function createFrameLink(parent, { page, label = '', hears, lost, rests }) {
-  let frame = null, number = 0, ready = false, gone = false, watching = 0;
+  let frame = null, number = 0, ready = false, gone = false;
   let wantsRest = false, seen = true, beatAt = 0, watchedAt = 0, loadedAt = 0, patience = 1;
   const resting = () => wantsRest || !seen || document.hidden;
 
@@ -44,14 +44,12 @@ export function createFrameLink(parent, { page, label = '', hears, lost, rests }
     beatAt = watchedAt = loadedAt = performance.now();
     seeing.observe(frame);
     parent.append(frame);
-    checkWatch();
   }
   function unload() {
     if (!frame) return;
     seeing.unobserve(frame);
     frame.remove();                                            // (its runtime ends with its page: stage.js, scene.js)
     frame = null; ready = false;
-    checkWatch();
   }
   // (A function with a body, so that WebKit names this window as the source: see tell in stage.js.)
   function put(type, data) { frame.contentWindow.postMessage({ stage: number, type, ...data }, location.origin); }
@@ -66,14 +64,9 @@ export function createFrameLink(parent, { page, label = '', hears, lost, rests }
   }
 
   // ---------- whether it lives ----------
-  function checkWatch() {
-    if (frame && !resting()) watching ||= setInterval(watch, WATCH);
-    else { clearInterval(watching); watching = 0; }
-  }
   function rested() {
     if (gone) return;
     beatAt = performance.now();
-    checkWatch();
     rests();
   }
   function watch() {
@@ -93,6 +86,7 @@ export function createFrameLink(parent, { page, label = '', hears, lost, rests }
   });
   addEventListener('message', heard);
   document.addEventListener('visibilitychange', rested);
+  const watching = setInterval(watch, WATCH);
 
   return {
     load, unload, put,
@@ -104,6 +98,7 @@ export function createFrameLink(parent, { page, label = '', hears, lost, rests }
     get number() { return number; },
     destroy() {
       gone = true;
+      clearInterval(watching);
       removeEventListener('message', heard);
       document.removeEventListener('visibilitychange', rested);
       unload();

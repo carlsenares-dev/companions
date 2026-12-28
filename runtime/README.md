@@ -56,8 +56,8 @@ earliest, or for the next Show me or command. `runtime/fights.js` is where the r
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
 When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
-10% of the time by default, or at the chance set by its built-in `fight.daring` value. The duel
-settles this once at the start and plays out normally until the last exchange. A god that needs
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
+is the result picked at the start, unless someone can help in the last exchange. A god that needs
 to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
 ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
 an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
@@ -65,15 +65,28 @@ designs with a loaded ultra. An ordinary opponent with an ultra of its own, such
 skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
 demonstrations.
 
-Two gods whose ultras can meet (`meets`, `comes` and `through` in the ability; also a god and Clawd) fight as equals. Once a
-duel, when either is about to lose or to finish it, or when time is up, it is settled by their ultras, one after the other
-(`clashOfGods` in `engine/fights.js`; what the two share is in `engine/abilities/godsclash.js`). Whoever has more hits left wins;
-with as many, whoever landed the last blow, else the first of the two. The one that is going to lose goes first: its attack
-comes at the other (`comes`) and is held right before it, until the other's own goes through it there (`through`). The first
-one goes to pieces, all that is large of it in that same frame, and the second one flies on to whoever began and hits, once.
-An ability brings these two for itself, never for a pair, so any two of them can meet. The one that lost goes down on one
-knee before the other, which stands in a small glow, and nobody pops but an evil one that lost, after that: it is itself again.
-Nobody who watches is struck.
+At the first blow that would beat either fighter, or when time runs out, a friend may
+come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
+two, three or at least four consecutive god wins. The nearest available friend
+(`engine/friends.js`) with a way behind the god goes first. From three wins on,
+a spectator can step in if no friend can reach the fight. With help, each fighter has
+an even chance. The same roll at the start decides all three questions. The helper
+uses its own run. Interrupting it leaves the two fighters to finish with that result.
+They both stop if either fighter leaves before the result.
+
+Ares can also protect Aphrodite from a finishing blow, even against a god.
+When he can reach her, she wins. This rescue ignores the count and leaves it unchanged. He goes before
+a friend who is already on the way, and he can come at the blow that would decide the last exchange.
+
+Whoever a big attack is aimed at has up to half a second to end what it is doing (a hop, a trip) and be on its feet.
+One that needs longer is left out. When nobody needs any, the attack begins in the same frame.
+
+Two gods with a big attack each (Clawd counts as one) fight as equals. Once either is about to lose or finish it,
+or time is up, the fighter with more hits left wins. Ties go to whoever landed the last blow, then to the first
+fighter. The winner uses its big attack on the other. Three times in ten the other tries its own first
+(`engine/gods-finish.js`): the winner gets out of its way at the last moment, it comes down on the empty place, and then
+comes the winner's. That takes an attack that can miss (`clear` beside its `ultra`: `engine/abilities/miss.js`) and a place to
+go. Whoever is struck is knocked out for a moment and is helped up. Only an evil one pops. Nobody watching is struck.
 
 Known limits of a duel:
 
@@ -224,7 +237,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   taken for a bug, nor in a duel (the plain blows everybody has stay). With all of them off all count. One that was switched off is also kept while the moves aren't here yet. An
   animation somebody made for bugs is played instead of any of them.
   An own `false` for what can be switched for everyone (`events`, above) is kept even where it is off anyway. `turn(design, does, id, on)`
-  (`engine/catalog.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
+  (`ui/turn.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
   what the companion does without one.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
@@ -670,7 +683,11 @@ These stay in storage alone, up to 16 KiB per record including the choices this 
 A host that updates its store from another window calls `readCompanion(id, text)` for a loaded design or
 `readEvents(text)` with the whole record. These apply it without saving it again. A design that comes later
 reads the updated store when it arrives.
-The preview also retains its old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+The preview also retains its old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
+against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
+Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
@@ -826,7 +843,7 @@ is on is then in front of the companion, too (`engine/cover.js`):
   off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
   hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
 - **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
-- **Big attacks.** From when one goes off in a duel (an ultra, or two gods' that settle it) until that duel is over, everybody it is about
+- **Big attacks.** From when one goes off in a duel (an ultra) until that duel is over, everybody it is about
   and all they have on the screen is in front of all windows. After it each of them goes back behind a window only once clear of it, and moves on to where it can be
   seen. Clicks there are the window's all the while. `attacksInFront: false` in the world switches this off, also in the middle of one.
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two

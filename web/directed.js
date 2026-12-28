@@ -54,7 +54,7 @@ export async function putAt(page, id, place, newest, order = {}) {
   const me = runtime.inspect.all[id];
   if (!me || !newest() || cast.includes(me)) return false;
   const entered = spotAt(page, me, there);
-  if (!entered || !runtime.commands.enter(id, { spot: entered }) || !newest()) return false;
+  if (!entered || !runtime.commands.enter(id, { spot: entered })) return false;
   // A paused page may change completely before the next frame. Withdraw the entry before it
   // can be drawn elsewhere, and confirm only a successful frame at the requested spot.
   return new Promise((resolve, reject) => {
@@ -75,7 +75,9 @@ export async function putAt(page, id, place, newest, order = {}) {
       } catch (e) { done(false, e); }
     }
     order.cancel = () => done(false);
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
+    // (Sent off before that, in Hidden or a pause: whoever has it come back since wants it wherever it is then.)
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel),
+      runtime.on('change', c => { if ((c.type === 'onScreen' || c.type === 'visit') && c.id === id && !c.on) done(false); })];
   });
 }
 

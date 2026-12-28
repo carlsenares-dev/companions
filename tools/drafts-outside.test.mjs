@@ -403,10 +403,8 @@ for (const method of ['remove', 'restore']) {
     await wire.drain();
     const count = wire.history.length;
     void page.drafts[method](first);
-    // (Before Delete takes the drawing away, it writes in it that it goes along.)
-    const writes = () => wire.history.slice(count).filter(one => one.method !== 'save');
-    for (let n = 0; !writes().length && n < 30; n++) await wire.next();
-    const [write] = writes();
+    for (let n = 0; wire.history.length === count && n < 30; n++) await wire.next();
+    const [write] = wire.history.slice(count);
     assert.deepEqual([write?.kind, write?.method, write?.error], ['draft', method, undefined]);
     wire.cut(page);
     const back = await wire.open(), opened = await openDrawing(wire, back, first);
@@ -423,8 +421,8 @@ scenario('after a delete that stopped halfway, the next one can be undone with t
   expectKept(await keep(wire, author, first, drawing(1), 'First edit'), first);
   await wire.drain();
   void deleting.drafts.remove(first);
-  for (let n = 0; wire.history.at(-1).method !== 'remove' && n < 30; n++) await wire.next(job => job.page === deleting);
-  assert.deepEqual([wire.history.at(-1).kind, wire.history.at(-1).method], ['draft', 'remove']);
+  assert.ok(await wire.next(job => job.page === deleting && job.phase === 'request' && job.info?.method === 'remove'));
+  assert.equal(wire.history.at(-1).kind, 'draft');
   wire.cut(deleting);
   await wire.drain();
   assert.equal((await openDrawing(wire, other, first)).from, 'companion');

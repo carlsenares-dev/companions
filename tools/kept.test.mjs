@@ -266,7 +266,7 @@ async function shown(t, values) {
   const copy = browser(), opens = async () => making(t, copy.tab().kept);
   for (const [key, entry] of values) copy.values.set(key, entry);
   const look = async here => {
-    const files = [...(await here.host.list()).files, ...(await here.host.drafts.list()).files.map(file => ({ ...file, isDraft: true }))].map(({ id: at, text, isDraft }) => `${isDraft ? 'draft ' : ''}${at} ${text.replace(',"wentAlong":true', '')}`).sort();   // (that is only for the list of the deleted ones)
+    const files = [...(await here.host.list()).files, ...(await here.host.drafts.list()).files.map(file => ({ ...file, isDraft: true }))].map(({ id: at, text, isDraft }) => `${isDraft ? 'draft ' : ''}${at} ${text}`).sort();
     return { files, rows: (await here.drafts.deleted()).rows };
   };
   const here = await opens(), { files, rows } = await look(here);
@@ -422,43 +422,6 @@ for (const drawn of [false, true]) test(`full storage: a companion with an unfin
   assert.deepEqual(await texts(), changed);
   assert.deepEqual(await (await here.drafts.remove(one)).forGood(), { id: one, permanent: true });
   for (const entry of values.values()) assert.match(entry, /^\d+$/);
-});
-
-test('full storage: older drafts beyond the list do not hide Delete for good after a refused deletion', async t => {
-  const { tab, room, how } = browser(), { kept } = tab(), here = await making(t, kept);
-  await put(here, small(), { id: MINE });
-  const skin = one => writeDraft({ name: 'Sun', source: skinWork({ for: MINE, skin: ofMine(1, one) }) });
-  // Several unfinished versions of one skin count together for storage, separately in the list.
-  for (let n = 100; n < 151; n++) {
-    const file = await kept.drafts.save(id(n), skin(OLD), 0);
-    await kept.drafts.remove(file.id, file.rev);
-  }
-  assert.ok((await kept.drafts.deleted()).more);
-  await kept.drafts.save(id(2), skin(SKIN), 0);
-  room();
-  const first = await here.drafts.remove(MINE);
-  assert.equal(first.draft, undefined);
-  assert.equal(typeof first.forGood, 'function');
-  room(Infinity);
-  how.blocked = 'made.' + MINE;                              // this time the draft has to come back
-  const last = await here.drafts.remove(MINE);
-  assert.equal(last.draft, undefined);
-  assert.deepEqual((await kept.drafts.list()).files.map(file => file.text), [skin(SKIN)]);
-  how.blocked = false;
-  assert.deepEqual(await last.forGood(), { id: MINE, permanent: true });
-  assert.ok((await kept.drafts.deleted()).more);
-});
-
-test('full storage: Delete for good waits when a draft from this deletion cannot come back', async t => {
-  const { tab, how } = browser(), { kept } = tab(), here = await making(t, kept);
-  await put(here, small(), { id: MINE });
-  await kept.drafts.save(id(2), writeDraft({ name: 'Sun', source: skinWork({ for: MINE, skin: ofMine(1) }) }), 0);
-  let writes = 0;
-  how.blocked = () => ++writes > 2;                         // only marking and taking the draft work
-  const answer = await here.drafts.remove(MINE);
-  assert.equal(answer.draft?.code, 'not-restored');
-  assert.equal(answer.forGood, undefined);
-  assert.equal((await kept.drafts.deleted()).all[0].id, id(2));
 });
 
 test('full storage: what was deleted long ago gives a companion and its unfinished skins the room to come back', async t => {
