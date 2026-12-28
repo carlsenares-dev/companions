@@ -28,6 +28,11 @@ function ownOf(node, name) {
 // <img name="currentScript"> would stand in for the script, and the files next to it would come from that picture's server.
 export const runningScript = doc => ownOf(doc, 'currentScript').get.call(doc);
 export const scriptsOf = doc => [...ownOf(doc, 'scripts').get.call(doc)];
+export const documentElementOf = doc => ownOf(doc, 'documentElement').get.call(doc);
+// Whether it is an element at all, also for a window, nothing, or a form with a field named "nodeType". (Not by the page's `Element`: that can be one of its own.)
+export function isElement(it) {
+  try { return ownOf(it, 'nodeType').get.call(it) === 1; } catch { return false; }
+}
 
 export function reading(doc) {
   const own = doc.createElement('div'), win = doc.defaultView, dom = {};

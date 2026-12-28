@@ -8,7 +8,7 @@ import { testDesign } from './skin/test-design.mjs';
 import { bedFight, tellBeds } from './fights/beds.mjs';
 
 const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js'), { overlap } = await import('./fights/squares.mjs');
-const { bedOf } = await import('../engine/abilities/playerbedtime.js');
+const { bedOf } = await import('../engine/abilities/playerbedtime.js'), { DRAWN: EXTRAS } = await import('../engine/abilities/playerextras.js');
 const { DRAWN } = await import('../engine/abilities/playerfight.js'), { RULES } = await import('../engine/abilities/playerbedfight.js'), { chooseSpot } = await import('../engine/acts.js'), { spotPoint } = await import('../engine/companion.js');
 const skins = ['gardener', 'keeper', 'courier', 'soot', 'reefling', 'knight'].map(testDesign), [gardener, keeper] = skins;
 for (const design of skins) designs[design.id] = design;
@@ -28,7 +28,7 @@ async function begun(seed, then, { screen = FLOOR, on = 'floor', ids = [gardener
     const pair = ids.map(world.me);
     world.runtime.commands.startDuel(...pair);
     let D = null;
-    await world.until(() => (D ??= duelOn()) && D.turn, 9000);
+    await world.until(() => (D ??= duelOn()) && D.beds?.sides, 9000);
     const [left, right] = D.beds.sides;
     await then({ world, D, a: pair[0], b: pair[1], left, right });
     assert.deepEqual(world.errors.map(String), [], seed);
@@ -241,6 +241,19 @@ test('the wall gone in the middle of the beating: that is the end of it, and wha
   }));
 });
 
+test('a bed that goes by itself takes its wall with it', async () => {
+  await begun('by itself', async run => {
+    const { world, D, left, right } = run;
+    await fighting(run);
+    right.bed.breaks();
+    await world.play(100);
+    assert.deepEqual([props.has(right.wall), props.has(left.wall)], [false, true]);
+    D.endAt = world.now;
+    await over(world, left.me, right.me);
+    assert.deepEqual(ours(), []);
+  });
+});
+
 test('a bed that is gone isn\'t anybody\'s any more, also when whoever has won had none left or has something else to do', async () => {
   for (const [how, own] of [['without one', false], ['called away', true]]) await begun(how, async run => {
     const { world, D, left, right } = run, beds = [left, right].map(q => q.bed);
@@ -326,6 +339,32 @@ test('armor from before it: every hit takes pieces, and none of them comes back 
   assert.ok(back, 'none of them came back');
 });
 
+test('the last blow is the last however much the other one has left, and its armor stays on until then', async () => {
+  const [{ applySettings }, { wornNow }, { SETS }] = await Promise.all(['../engine/settings.js', '../engine/outfits.js', '../engine/abilities/playerarmorsets.js'].map(f => import(f)));
+  const moon = SETS.find(set => set.id === 'moonarmor'), wears = me => { const { on } = wornNow(me, me.look.wear, 1).own?.state || {}; return on ? moon.pieces.filter(p => on(p.id)).length : 0; };
+  let landed = 0;
+  for (const seed of ['one', 'two', 'three', 'four']) await ruled({ raids: [60000, 60000, 0], hurry: 60000 }, () => begun(`last armor ${seed}`, async run => {
+    const { world, D, left, right } = run;
+    applySettings(right.me, { outfit: { body: 'moonarmor' } });
+    await fighting(run);
+    right.wall.breaks(); right.bed.breaks();
+    await world.until(() => [left, right].every(q => q.me.anchor && !q.f.heldBy && !q.f.attack), 9000);
+    Object.assign(right.f, { hp: 3, max: 3 });
+    await world.play(100);
+    const all = wears(right.me);
+    assert.equal(all, moon.pieces.length);
+    D.endAt = world.now + 5000;
+    await world.until(() => said(D).includes('last blow') || D.result, 6000);
+    while (!D.result) {
+      await world.frame();
+      if (!said(D).includes('beaten')) assert.deepEqual([right.f.hp, wears(right.me)], [3, all], said(D).join());
+    }
+    if (said(D).includes('beaten')) { landed++; assert.equal(right.f.hp, 0); }
+    await over(world, left.me, right.me);
+  }));
+  assert.ok(landed > 2, `${landed} of 4`);
+});
+
 test('Show me of a duel is one without beds, whatever is drawn', async () => {
   const world = await live([gardener.id, keeper.id], { ...FLOOR, seed: 'show me a duel', options: { gatherings: 'never' } });
   try {
@@ -352,6 +391,20 @@ test('Show me: it is there only with another one of them, and plays with beds wh
     await world.play(3000);
     assert.deepEqual([ours(), world.errors], [[], []]);
   } finally { DRAWN.beds = usual; await world.close(); }
+  // Where they are there is no room for it, but on the floor there is; and where there is none anywhere it says so, and nothing else takes its place.
+  for (const width of [1600, 380]) {
+    const world = await live([gardener.id, keeper.id], { surfaces: [{ id: 'short', kind: 'edge', x1: 20, x2: 340, y: 500 }], size: 4, width, height: 900, seed: `show me ${width}`, options: { gatherings: 'never' } });
+    try {
+      world.place(gardener.id, 'short', 100); world.place(keeper.id, 'short', 260);
+      await world.play(200);
+      let answer = null, D = null;
+      world.runtime.showMe.play(gardener.id, 'fight.beds').then(a => { answer = a; });
+      await world.until(() => { D ??= duelOn(); return answer; }, 90000);
+      if (width > 1000) assert.deepEqual([answer.played, D.beds.told[0].what, D.beds.place.base.kind], [true, 'built', 'floor']);
+      else assert.deepEqual([answer, D], [{ played: false, reason: 'room' }, null]);
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
   const alone = await live([gardener.id, 'bit'], { ...FLOOR, seed: 'alone', options: { gatherings: 'never' } });
   try { assert.ok(!alone.runtime.showMe.list(gardener.id).some(({ key }) => key === 'fight.beds')); } finally { await alone.close(); }
 });
@@ -370,8 +423,8 @@ test('it fits on the floor of a screen at every size, and on most windows', asyn
         await world.play(100);
         world.runtime.commands.startDuel(world.me(gardener.id), world.me(keeper.id));
         let D = null;
-        await world.until(() => (D ??= duelOn()) && (D.turn || D.endAt < Infinity), 12000);
-        if (on === 'floor') { floor += !!D.turn; n++; } else windows += !!D.turn;
+        await world.until(() => (D ??= duelOn()) && (D.beds?.sides || D.endAt < Infinity), 12000);
+        if (on === 'floor') { floor += !!D.beds; n++; } else windows += !!D.beds;
         assert.deepEqual(world.errors, []);
       } finally { await world.close(); }
     }
@@ -381,7 +434,8 @@ test('it fits on the floor of a screen at every size, and on most windows', asyn
   lines.forEach(line => t.diagnostic(line));
 });
 
-test('where there is no room for it, it is a duel like any other', async () => {
+test('where there is no room for it, it is a duel like any other, with what they have with them in one', async () => {
+  EXTRAS.id = 'charm';
   const world = await live([gardener.id, keeper.id], { surfaces: [{ id: 'short', kind: 'edge', x1: 400, x2: 760, y: 500 }], size: 4, width: 1600, height: 900, seed: 'short', options: { gatherings: 'never' } });
   try {
     world.place(gardener.id, 'short', 450); world.place(keeper.id, 'short', 700);
@@ -389,8 +443,9 @@ test('where there is no room for it, it is a duel like any other', async () => {
     world.runtime.commands.startDuel(world.me(gardener.id), world.me(keeper.id));
     let D = null;
     await world.until(() => (D ??= duelOn()) && D.endAt < Infinity, 9000);
-    assert.equal(D.turn, undefined);
+    assert.deepEqual([D.beds, D.extras?.size], [false, 2]);
     assert.deepEqual(ours().filter(kind => kind !== 'weapon'), []);
     assert.deepEqual(world.errors, []);
   } finally { await world.close(); }
+  try { await begun('with room', async run => { await fighting(run); assert.equal(run.D.extras?.size, undefined); }); } finally { EXTRAS.id = undefined; }
 });

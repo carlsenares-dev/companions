@@ -17,7 +17,6 @@ import { bigAttack, duelOn } from '/engine/duel.js';
 import { attackOnce, ultraOnce } from '/engine/fights.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
-import { watcher } from '/tools/fights/reach-watch.mjs';
 
 const q = new URLSearchParams(location.search), ids = q.get('ids').split(','), spots = q.get('on').split(',').map(s => s.split(':'));
 Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
@@ -36,14 +35,13 @@ const runtime = await createRuntime({ canvas, designs: { ...await loadDesigns(id
 runtime.on('change', c => { if (c.type === 'failed') failed.push(`${c.id}: ${c.text}`); });
 runtime.start();
 const settle = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
-let watch = null, fight = null;                                                     // the one there is, or was last
+let fight = null;                                                     // the one there is, or was last
 async function frame() {
   at += 1000 / 60; date += 1000 / 60;
   const due = frames; frames = new Map();
   for (const fn of due.values()) fn(at);
   await settle();
   fight = duelOn() ?? fight;
-  if (began !== null) { watch ??= watcher(pair, () => at - began); watch.frame(); }
   const D = big && duelOn();
   if (!D?.gods || D.endAt === Infinity || D.gods.tries !== undefined) return;
   Object.assign(D.gods, { tries: big === 'misses' });
@@ -155,7 +153,7 @@ async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
   const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(new Blob(parts)); });
   return { data: url.slice(url.indexOf(',') + 1), over, pictures: n, codec };
 }
-window.desk = { reach: () => watch.told(), hide, desk, page, moves, film, failed, whole: async () => { for (let k = 0; k < BEFORE; k++) await frame(); begin(); while (!done() && now() < 90000) await frame(); },
+window.desk = { hide, desk, page, moves, film, failed, whole: async () => { for (let k = 0; k < BEFORE; k++) await frame(); begin(); while (!done() && now() < 90000) await frame(); },
   tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), had: fight && pair.map(me => fight.f.get(me).kit?.extra).filter(Boolean), winner: fight?.result?.winner?.design.id,
     beds: fight?.beds?.told?.map(q => `${(q.t / 1000).toFixed(1)} ${q.who ?? ''} ${q.what}`).join(' | ') }) };
 window.ready = true;

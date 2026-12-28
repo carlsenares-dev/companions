@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, designs, ids } from './lib/live.mjs';
 import { lookFor, evilLook, skinsFor } from '../engine/skins.js';
-import { GLITCH_SCHEMES, BUG_LOOKS, makePest } from '../engine/pests.js';
+import { GLITCH_SCHEMES, BUG_LOOKS, makePest } from '../engine/pestkinds.js';
 import { blit } from '../engine/pixels.js';
 import { env } from '../engine/core.js';
 

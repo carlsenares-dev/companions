@@ -37,7 +37,7 @@ test('both beaten in one exchange: with two beds both come back, with one its ow
       await world.play(200);
       world.runtime.commands.startDuel(world.me(gardener.id), world.me(keeper.id));
       let D = null;
-      await world.until(() => (D ??= duelOn())?.turn && D.endAt < Infinity, 16000);
+      await world.until(() => (D ??= duelOn())?.beds?.sides && D.endAt < Infinity, 16000);
       const { sides } = D.beds, [left, right] = sides, count = what => D.beds.told.filter(q => q.what === what).length, middle = (left.bed.at().x + right.bed.at().x) / 2;
       await world.until(() => sides.every(q => q.me.anchor && !q.f.heldBy && !q.f.attack), 9000);
       sides.forEach((q, i) => world.place(q.me.design.id, 'floor', middle + (i ? 27 : -27)));

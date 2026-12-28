@@ -213,7 +213,7 @@ import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
 import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
-import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
+import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
 import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';

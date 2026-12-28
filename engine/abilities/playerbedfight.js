@@ -100,8 +100,9 @@ function placeOn(D, base, [L, R], alone) {
   }
   return best;
 }
-function placeFor(D) {
-  const pair = [...D.fighters].sort((a, b) => a.x - b.x), bases = pair.map(me => baseOf(me.anchor)).filter((b, i, all) => all.findIndex(o => o.id === b.id) === i);
+// asked: somebody wants to see it now. Then the floor will do as well, when there is no room where they are.
+function placeFor(D, asked) {
+  const pair = [...D.fighters].sort((a, b) => a.x - b.x), bases = [...pair.map(me => baseOf(me.anchor)), ...(asked ? [FLOOR] : [])].filter((b, i, all) => all.findIndex(o => o.id === b.id) === i);
   for (const alone of [true, false]) for (const base of bases) { const place = placeOn(D, base, pair, alone); if (place) return place; }
   return null;
 }
@@ -122,30 +123,34 @@ function asksAway(D, place) {
 }
 
 // ---------- the duel ----------
-// Gives what each of the two does in the place of its bow. (It is settled then, for both of them, whether there is room: else it is a duel like any other.)
-export function bedfight(D) {
+// Gives what each of the two does in the place of its bow (next: the bow, and what else comes with it, engine/abilities/playerplaces.js). It is
+// settled then, for both of them, whether there is room: else it is a duel like any other, and without(g, foe, next) is what they do.
+export function bedfight(D, without, asked) {
   const here = new Set();
   let place, ok = null, by = 0, all = null;
-  return async (g, foe, bow) => {
+  return async (g, foe, next) => {
     here.add(g.me);
     while (here.size < 2) await tick(g);
     if (place === undefined) {
-      place = (D.support?.step && placeFor(D)) || null;
-      if (place) asksAway(D, place); else ok = false;
+      place = (D.support?.step && placeFor(D, asked)) || null;
+      if (place) asksAway(D, place);
       by = clockNow() + 2600;
     }
-    await bow(g, foe);
+    if (!place) { await without(g, foe, next); return; }
+    await next(g, foe);
     while (ok === null) {
       if (!inTheWay(D, place)) ok = true; else if (clockNow() > by) ok = false; else await tick(g);
     }
-    if (!ok) return;
+    if (!ok) { await without(g, foe, null); return; }                  // (they have bowed)
     all ??= begin(D, place);
     await all.builds(g);
   };
 }
+// Whether these two would have room for it, somewhere, if they were asked now.
+bedfight.fits = (a, b) => !!a.anchor && !!b.anchor && !!placeFor({ fighters: [a, b] }, true);
 
 function begin(D, place) {
-  const { base } = place, { step, face, mark, bang, litUp, roomToward } = D.support, t0 = clockNow(), given = { area: D.area, ledges: D.ledges };
+  const { base } = place, its = D.parts.beds, { step, face, mark, bang, litUp, roomToward } = D.support, t0 = clockNow(), given = { area: D.area, ledges: D.ledges };
   let started = false, over = false, timeUp = false, final = null, both = false, asked = t0, seenBy = 0, parcels = [];
   const wrecks = [], falling = [];
 
@@ -290,6 +295,7 @@ function begin(D, place) {
     Object.assign(q, { state: 'out', since: clockNow(), leaps: false, coup: hurries() || chance(RULES.coup) });
     S.freeze(); S.die();
     queueMicrotask(() => { f.hurt = null; });
+    D.parts.extras?.drops(me);
     tell('out', q);
     return true;
   }
@@ -664,18 +670,22 @@ function begin(D, place) {
   }
 
   // ----- whose go it is -----
-  function turn(me) {
-    const q = sides.get(me), o = q.foe, { f } = q, now = clockNow();
+  function must(me) {
+    const q = sides.get(me);
     if (over) return null;
     if (!started) {
       started = true;
       D.endAt = t0 + RULES.most;
       D.area = { get x1() { return until(left); }, get x2() { return until(right); } };
-      for (const p of pair) p.raidAt = now + rand(RULES.raids[0], RULES.raids[1]);
+      for (const p of pair) p.raidAt = clockNow() + rand(RULES.raids[0], RULES.raids[1]);
     }
     if (q.state === 'out') return ['goes to its bed', g => comesBack(g, q), true];
     if (q.blown) { const it = q.blown; q.blown = null; return ['is thrown back', g => thrown(g, q, it), true]; }
-    if (f.answer || timeUp || final) return null;
+    return null;
+  }
+  function turn(me) {
+    const q = sides.get(me), o = q.foe, { f } = q, now = clockNow();
+    if (over || f.answer || timeUp || final) return null;
     if (hurries()) q.raidAt = Math.min(q.raidAt, now + q.eager);
     if (q.grief) { q.grief = false; return ['sees that its bed is gone', g => grieves(g, q), true]; }
     const P = parcels[0];
@@ -685,12 +695,11 @@ function begin(D, place) {
   }
 
   // Hardly any time left, and one of them has more than the other, who has no bed any more: from then on that one hardly gets out of the way and
-  // begins nothing more, the other one goes for it as soon as it can, and the next blow is the last.
+  // begins nothing more, the other one goes for it as soon as it can, and the next blow is the last, however much it has left.
   function lastBlow() {
     const [a, b] = worths(), { f, foe } = a > b ? right : left;
     if (a === b || stands(sides.get(f.me)) || f.attack || pair.some(q => q.state !== 'up' || q.grief || q.blown || q.f.heldBy)) return;
     final = { f, by: foe.f };
-    f.hp = Math.min(f.hp, 0.25);
     tell('last blow', foe);
   }
 
@@ -711,8 +720,10 @@ function begin(D, place) {
     if (started && now > D.endAt) { if (!timeUp) { timeUp = true; tell('time up'); } goOut(); D.stop = true; for (const { f } of pair) f.dodging = true; }
     else if (started && now > D.endAt - RULES.last) {
       if (!final) lastBlow();
-      if (final) { const { f, by } = final; f.open = f.next = D.endAt; f.counter = null; by.next = Math.min(by.next, now + 300); }
+      if (final) { const { f, by } = final; f.open = f.next = D.endAt; f.counter = null; by.next = Math.min(by.next, now + 300); if (by.attack) by.attack.power = Math.max(by.attack.power ?? 1, f.hp); }
     }
+    // (A bed can go by itself, when something covers the ground under it: then its wall does, too.)
+    for (const q of pair) if (q.bed && !stands(q)) q.wall?.breaks();
     for (const it of [...falling]) {
       it.v += 230 * dt; it.b.up = Math.max(it.to, it.b.up - it.v * dt); it.b.since = now;
       if (it.b.up > it.to && it.b.there) continue;
@@ -750,7 +761,7 @@ function begin(D, place) {
     over = true;
     const live = D.live();
     props.delete(eye);
-    Object.assign(D, { area: given.area, ledges: given.ledges, turn: null, saves: null, eyed: null });
+    Object.assign(D, { area: given.area, ledges: given.ledges, eyed: null });
     if (live && pair.every(q => q.f.hp > 0)) settles();
     goOut();
     for (const w of wrecks) w.goes = clockNow() + (live ? 3200 : 0);
@@ -815,7 +826,9 @@ function begin(D, place) {
     me.jump = 0; look(me, 0);
   }
 
-  Object.assign(D, { turn, saves, undo, joy });
+  // (Beaten already and on its way: nothing else has a say in that. And it comes back with nothing on it.)
+  Object.assign(its, { must, turn, away: me => !over && sides.get(me).state === 'out', saves, undo });
+  D.joy = joy;
   return { builds };
 }
 

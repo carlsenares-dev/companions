@@ -284,11 +284,16 @@ test('one that was only visiting and leaves while they load comes back for the d
   assert.ok(duel);
 });
 
-test('one already in the hand when a Show me is asked for plays it', async () => {
+test('one already in the hand when a Show me is asked for stays there and plays nothing; let go, it plays the next one', async () => {
   await start(['duck']);
-  await pickUp('duck');
+  const letGo = await pickUp('duck');
+  assert.deepEqual(await answer(live.runtime.showMe.play('duck', 'think')), { played: false, reason: 'replaced' });
+  await live.step(30);
+  assert.equal(live.all.duck.held, true);
+  letGo();
+  assert.ok(await live.until(() => live.all.duck.idle && !live.all.duck.held));
   const shown = live.runtime.showMe.play('duck', 'think');
-  assert.ok(await live.until(() => live.runtime.inspect.all.duck.idle === false && !live.all.duck.held));
+  assert.ok(await live.until(() => !live.all.duck.idle));
   await live.until(() => live.all.duck.idle);
   await live.step(5);
   assert.deepEqual(await shown, { played: true, reason: null });

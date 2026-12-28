@@ -39,7 +39,7 @@ import { evilLook } from '../skins.js';
 import { apart, mixHex } from '../color.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, burst, ownColor } from './playerblocks.js';
-import { cushion, drawCushion, toss, tumble, fluff, dust } from './playerbox.js';
+import { cushion, drawCushion, whereIs, toss, tumble, fluff, dust } from './playerbox.js';
 import { designOf } from './weapons.js';
 
 const STROLL = 60;               // it goes this far at most to where there's room
@@ -97,14 +97,11 @@ export function sole(me, i, x, y, turn, size = 1) {
   ctx.restore();
 }
 
-// Whether the ground is gone from under something that stands on `ledge` at x: no surface under its x any more (or under `mid`, its pixels from there), or a window
-// that ends before all of it does, from l to r of its pixels (without: only that place). Where only the screen ends, or a notch is, the window goes on: from, to and alongEdge in edges.js.
-function groundGone({ ledge, x, s }, reach, mid = 0) {
-  const q = ledge.geom(), at = x + mid * s;
-  if (!q || at < q.x1 || at > q.x2) return true;
-  if (!reach) return false;
+// Whether a window ends before all of something does that stands on `ledge` at x, from l to r of its pixels. Where only the screen ends, or something lies
+// in front, the window goes on: from, to and alongEdge in edges.js.
+function endsUnder({ ledge, x, s }, { l, r }) {
   const edge = alongEdge(ledge).geom();
-  return x + (reach.l + 1) * s < (edge.from ?? edge.x1) || x + (reach.r - 1) * s > (edge.to ?? edge.x2);       // (a pixel over the end is none)
+  return x + (l + 1) * s < (edge.from ?? edge.x1) || x + (r - 1) * s > (edge.to ?? edge.x2);       // (a pixel over the end is none)
 }
 
 // ---------- the bed's sizes ----------
@@ -297,8 +294,13 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne(), { cloth = OWN_CLOTH
   }
   const inHand = () => !!bed.held || bed.size < 0.5;       // (small, it's in front of who holds it)
   const place = () => { const q = bed.held?.() ?? middle(); bed.base = { x: q.x, y: q.y, m: (bed.l + bed.r) / 2 }; };
+  // Whether its ground is gone from under it: no surface under its x any more, or none under all of it. (A pillow and a blanket alone lie as well as whoever has them.)
+  function lost() {
+    const q = bed.ledge.geom(), { x } = at();
+    return !q || x < q.x1 || x > q.x2 || (!bed.bare && endsUnder(bed, bed));
+  }
   bed.draw = now => {
-    if (groundGone(at(), bed.bare ? null : bed)) { bed.breaks(); return; }        // (a pillow and a blanket alone lie as well as whoever has them)
+    if (lost()) { bed.breaks(); return; }
     bed.each?.(now);
     if (bed.going) leaves(now);
     if (!props.has(bed) || !bed.size || inHand()) return;
@@ -371,20 +373,22 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
   };
   wall.packs = ({ to = null } = {}) => {
     if (wall.going || !props.has(wall)) return;
+    // (One that is still on its way to its place goes from where it is.)
+    for (const b of all()) if (b.t < 1) { const q = whereIs(me, at, b); Object.assign(b, { dx: q.x - b.x, dup: q.up - b.up, turn: q.rot - b.rot }); }
     wall.going = { t0: clockNow(), to, list: all().reverse() };
   };
   // On its way into the pocket: how far each of those is that are still out ([it, 0..1]), and where.
   const packing = now => wall.going.list.map((b, i) => [b, clamp((now - wall.going.t0 - i * AFTER) / MS, 0, 1)]).filter(([b, k]) => b.there && k < 1);
   const onItsWay = (b, k) => {
-    const s = me.s, h = wall.going.to?.(), e = easeInOut(k), x = wall.x + b.x * s, y = wall.y - (b.up - HIGH / 2) * s;
-    return { x: h ? lerp(x, h.x, e) : x, y: h ? lerp(y, h.y, e) : y, size: 1 - 0.75 * e, rot: h ? k * 4 : 0, flat: Math.round(h ? 0 : 4 * e) };
+    const s = me.s, h = wall.going.to?.(), e = easeInOut(k), x = wall.x + (b.x + b.dx) * s, y = wall.y - (b.up + b.dup - HIGH / 2) * s;
+    return { x: h ? lerp(x, h.x, e) : x, y: h ? lerp(y, h.y, e) : y, size: 1 - 0.75 * e, rot: b.turn * (1 - e) + (h ? k * 4 : 0), flat: Math.round(h ? 0 : 4 * e) };
   };
   wall.breaks = () => {
     if (!props.has(wall)) return;
     at();
     const left = wall.going ? packing(clockNow()) : all().map(b => [b, 0]);
-    // (One that has got smaller on its way bursts there.)
-    for (const [b, k] of left) if (k) { const q = onItsWay(b, k); Object.assign(b, { dx: (q.x - wall.x) / me.s - b.x, dup: (wall.y - q.y) / me.s + HIGH / 2 - b.up, flat: 2, t: 1 }); }
+    // (Each from where it is just now; one that has got smaller on its way bursts there.)
+    if (wall.going) for (const [b, k, q] of left.map(([b, k]) => [b, k, onItsWay(b, k)])) Object.assign(b, { t: 1, dx: (q.x - wall.x) / me.s - b.x, dup: (wall.y - q.y) / me.s + (HIGH - q.flat) / 2 * q.size - b.up, flat: k ? 2 : 0 });
     props.delete(wall);
     tumble(me, at, left.map(([b]) => b));
   };
@@ -412,10 +416,12 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
     }
     env.ctx.drawImage(sheet, Math.round(wall.x) - -Math.round(l * s), Math.round(wall.y) - Math.round(top * s), sheet.width / dpr, sheet.height / dpr);
   }
-  // Its ground has to reach under those that are there. What is gone needs none, nor what is on its way into the pocket.
+  // Its ground has to reach under those that are there (as long as there are none: under all of their places). What is gone needs none, nor what is on its way
+  // into the pocket.
   function lost() {
-    const xs = all().map(b => b.x), l = Math.min(...xs) - LONG / 2, r = Math.max(...xs) + LONG / 2;
-    return xs.length ? groundGone(at(), { l, r }, (l + r) / 2) : !wall.ledge.geom();
+    if (!wall.ledge.geom()) return true;
+    const some = all(), xs = (some.length ? some : wall.blocks).map(b => b.x);
+    return !wall.going && endsUnder(at(), { l: Math.min(...xs) - LONG / 2, r: Math.max(...xs) + LONG / 2 });
   }
   wall.draw = () => { if (lost()) wall.breaks(); };
   wall.drawFront = now => {

@@ -474,7 +474,7 @@ async function fightOut(D) {
   duelBegins(D);
   try {
     try {
-      if (D.runHelper || D.extras || [...D.f.values()].some(f => f.ultra)) {
+      if (D.runHelper || D.parts || [...D.f.values()].some(f => f.ultra)) {
         const part = fightSupport();
         D.support = await (part?.then ? soon(D, part) : part);
         if (!D.live()) throw new Cancelled();

@@ -81,7 +81,7 @@ for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage noth
       await world.play(200);
       world.runtime.commands.startDuel(...pair);
       let D = null;
-      await world.until(() => (D ??= duelOn()) && D.turn, 9000);
+      await world.until(() => (D ??= duelOn()) && D.beds?.sides, 9000);
       const [left, right] = D.beds.sides, it = { world, D, left, right, k };
       if (at.fighting || at.beaten || at.lost || at.time) {
         await world.until(() => D.endAt < Infinity, 15000);

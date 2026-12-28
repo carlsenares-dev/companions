@@ -482,6 +482,35 @@ test('over a control of the page the snow gives way, and for a finger there is n
   assert.ok(things(its).length > 0, 'and beside it they are back');
 });
 
+test('after a pause snow has no targets until the pointer moves again', async () => {
+  const controls = [], its = await page(['bit'], { controls });
+  await its.snows({ helpings: 8 });
+  desk.mouse.to({ x: 5, y: 5 });
+  await desk.play(500);
+  const { x, y, width, height } = its.told.at(-1).flatMap(r => r.parts).find(box => box.y < TOP);
+  controls.push({ l: x, t: y, r: x + width, b: y + height });
+  its.runtime.pause();
+  desk.mouse.to({ x: x + width / 2, y: y + height / 2 });
+  its.runtime.resume();
+  await desk.play(200);
+  assert.deepEqual(things(its), []);
+  desk.mouse.to({ x: x + width / 2 + 1, y: y + height / 2 });
+  assert.deepEqual(things(its), [], 'the link still gets the press');
+  desk.mouse.to({ x: 5, y: 5 });
+  await desk.play(200);
+  assert.ok(things(its).length);
+});
+
+test('a press already on its way cannot grab snow after the pointer is forgotten', async () => {
+  const its = await page(['bit']);
+  await its.snows({ helpings: 8 });
+  desk.mouse.to({ x: 5, y: 5 });
+  await desk.play(500);
+  const { x, y, width, height } = its.told.at(-1).flatMap(r => r.parts).find(box => box.y < TOP);
+  desk.hears({ type: 'out', pointerId: 2 });
+  assert.equal(desk.hears({ type: 'down', pointerId: 2, x: x + width / 2, y: y + height / 2 }), false);
+});
+
 // (That the script does it once its companions are stopped is in web-snow-page.test.mjs.)
 test('once the companions are gone, what stood in for the snow holds nothing of them, and the next ones can have snow', async () => {
   for (const snows of [true, false]) {

@@ -41,6 +41,7 @@ import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
+import { bringPests } from '../engine/pestkinds.js';
 import { comesLater, waitForFile } from './later.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
@@ -126,11 +127,12 @@ export function createShowMe(rt, source) {
   const loading = new AbortController(), file = promise => waitForFile(promise, loading.signal);
   const ready = async id => { try { return await file(rt.ready([id]).then(() => true)); } catch { return false; } };
 
-  // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
-  // the companion's own is known once its design is here (`me`).
-  const sky = { bring: bringSky };
+  // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows, the pests. That a dance
+  // or an attack is the companion's own is known once its design is here (`me`).
+  const sky = { bring: bringSky }, pests = { bring: bringPests };
+  const onPest = (key, me) => /^pests:/.test(key) || (!!me && attackMoves(me.design).some(({ id }) => id === key));
   const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
-    : key === 'skywindows' ? sky : null);
+    : key === 'skywindows' ? sky : onPest(key, me) ? pests : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {
     const turn = rt.nextTurn();
@@ -163,7 +165,7 @@ export function createShowMe(rt, source) {
     const here = (await file(Promise.all(coming.values())))?.every(Boolean);
     if (here && !rt.destroyed()) wake?.();
     if (!rt.started()) return no('paused');
-    if (!here) return no('failed');                            // what plays it, a fight, a game or the sky windows, and they can't be had
+    if (!here) return no('failed');                            // what plays it, a fight, a game, the sky windows or a pest, and they can't be had
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
     return player.play({ me, partner, key, what, turn, puff, step, ended });
   }

@@ -23,14 +23,14 @@ export async function bedFight({ live, duelOn, props, overlap }, a, b, seed, { o
     const still = pair.map(() => ({ up: 0, n: 0 }));
     world.runtime.on('drawn', now => {
       // Somebody who just hangs there in the air: longer than a leap takes to turn.
-      if (D?.turn && !D.result) pair.forEach((me, i) => {
+      if (D?.beds?.sides && !D.result) pair.forEach((me, i) => {
         if (me.anchor && !me.moving && Math.abs(me.y - (D.beds.place.base.geom()?.y ?? me.y)) > 2) r.off++;
         const q = still[i], up = me.jump / me.s, side = D.beds?.sides?.find(one => one.me === me);
         q.n = up > 4 && Math.abs(up - q.up) < 0.1 && me.alpha >= 0.5 && !/box/i.test(D.f.get(me).doing) && !side?.bed?.under.length && !D.f.get(me).heldBy ? q.n + 1 : 0;
         q.up = up;
         if (q.n === 14) r.hangs.push([Math.round(world.now - t0), me.design.id.slice(5), D.f.get(me).doing, Math.round(up)]);
       });
-      if (watched && D?.turn && !D.result && D.endAt < Infinity) {
+      if (watched && D?.beds?.sides && !D.result && D.endAt < Infinity) {
         const me = world.me(watched), { place } = D.beds, q = place.base.geom();
         r.watching++;
         if (q && Math.abs(me.y - q.y) < 2 && me.jump < 2 * size && me.x > q.x1 + place.from && me.x < q.x1 + place.to) { r.inside++; if (!me.moving) r.stays++; }

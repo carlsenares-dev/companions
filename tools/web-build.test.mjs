@@ -16,7 +16,8 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 33000, SNOW_MOST = 155000;
+// Bytes gzip. (Measured with the player skins' beds in: fights 32,842, snow 154,139.)
+const FIGHTS_MOST = 33500, SNOW_MOST = 155000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -38,6 +39,22 @@ test("a companion's file brings how far its idle animations reach, and the scrip
   for (const id of ['bit', 'spark']) {
     const text = await readFile(path.join(parts, files.find(name => name.startsWith(id + '-'))), 'utf8');
     assert.deepEqual(reachIn(text), Object.values(IDLE_REACH[id]).map(({ up, left, right }) => [up, left, right]), id);
+  }
+});
+
+test('only a run without its own tag looks for one file address by name', async t => {
+  const { parts } = buildWith(t, [], ['bit']);
+  const { sources, sourcesContent } = JSON.parse(await readFile(path.join(parts, '../c.js.map'), 'utf8'));
+  const code = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
+  const from = new Function('runningScript', 'scriptsOf', 'document', `${code.slice(code.indexOf('const SRC'), code.indexOf('export const catalog'))} return { SRC, part };`);
+  const lookup = (own, ...addresses) => from(() => own, () => addresses.map(src => ({ src })), {});
+  const a = 'https://one.example/path/companions.min.js?v=1', b = a.replace('one.', 'two.');
+  assert.equal(lookup({ src: b }, a).SRC, b);
+  assert.ok(!lookup({ src: '' }, a).SRC, 'an inline tag is still the running tag');
+  assert.equal(lookup(null, 'https://other.example/x.js?name=companions.min.js', 'https://other.example/companions.js/other.js',
+    'https://companions.js', 'https://other.example/mycompanions.js', 'http://[', a, a).SRC, a);
+  for (const ambiguous of [[a, b], [a, a.replace('v=1', 'v=2')], []]) {
+    await assert.rejects(lookup(null, ...ambiguous).part('bit'), /can't tell where companions\.min\.js was loaded from/);
   }
 });
 
@@ -76,7 +93,7 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
   // What the player skins fight with is one file, loaded with their first duel.
   assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
   assert.equal([...there].filter(file => /^made-playerbedfight-.*\.js$/.test(file)).length, 1);
@@ -86,6 +103,8 @@ test('the script knows every companion by name and group, in the order of the li
   assert.equal(scenes.length, 1);
   assert.ok((await readFile(path.join(folder, 'companions', FILES.directed), 'utf8')).includes(`import("./${scenes[0]}")`));
   assert.deepEqual(sources.filter(name => /engine\/weather\//.test(name)), []);
+  // How bugs and glitches look and go is a file of its own, loaded with the first of them. What an attack does with one is in the script.
+  assert.deepEqual(sources.filter(name => /engine\/pest/.test(name)).map(name => path.basename(name)), ['pests.js']);
 });
 
 test('the table of the attacks\' times says the same once it is packed', async () => {

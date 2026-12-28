@@ -286,8 +286,9 @@ export function createPlayer(rt) {
       // (What they do there can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
       case 'fight.beds': return rt.runDuel(me, partner, both(async (gA, gB) => {
         const here = await Promise.race([Promise.resolve(ability(attackStyle(me.design)).beds()).catch(() => null), wait(PARTNER_WAIT, gA)]);
-        if (!isCurrent(gA) || !isCurrent(gB)) return;
-        if (here) await rt.fights.code.duel(gA, gB, { shown: true, beds: true }); else couldnt(me, 'failed');
+        if (!isCurrent(gA)) return;
+        const why = !isCurrent(gB) ? 'partner' : !here ? 'failed' : here.fits(me, partner) ? null : 'room';
+        if (why) couldnt(me, why); else await rt.fights.code.duel(gA, gB, { shown: true, beds: true });
       }));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);

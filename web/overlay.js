@@ -4,6 +4,7 @@
 // settings sheet. Empty page areas keep their clicks, scrolling, text selection and hover.
 import { addStyles } from '../ui/styles.js';
 import { language, tr } from '../engine/i18n.js';
+import { documentElementOf } from './dom.js';
 
 const CSS = `
 :host { all: initial; }
@@ -18,6 +19,7 @@ const CSS = `
 }
 .target:active { cursor: grabbing; }
 .target:focus-visible { background: #d7775766; }
+div.target { touch-action: auto; }
 .opener {
   position: absolute;
   width: 36px; height: 36px; padding: 0; margin: 0; box-sizing: border-box; display: grid; place-items: center;
@@ -35,13 +37,13 @@ const OPENER = 30;                                  // the opener's portrait, in
 
 const el = (tag, className) => Object.assign(document.createElement(tag), className ? { className } : {});
 
-export function createOverlay({ nonce, mount, body, button = true, nameOf = id => id, activate, onOpen = () => {}, warn = () => {} } = {}) {
+export function createOverlay({ nonce, mount, body, button = true, nameOf = id => id, activate, onOpen = () => {}, onTouch, warn = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
   // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them). All but `translate`, which a
   // script or an animation of the page can change (see `placed`; what its rules say about everything in its body doesn't count):
   // so each by its name, as an `all` that is important would hold `translate`, too.
   const OWN = { position: 'fixed', inset: '0', 'z-index': '2147483000', 'pointer-events': 'none', overflow: 'clip' };
-  host.style.cssText = [...getComputedStyle(document.documentElement)].filter(name => !/^(translate|direction|unicode-bidi|--.*|inset.*|overflow-[xybi].*)$/.test(name)).map(name => `${name}: initial !important`).join('; ');
+  host.style.cssText = [...getComputedStyle(documentElementOf(document))].filter(name => !/^(translate|direction|unicode-bidi|--.*|inset.*|overflow-[xybi].*)$/.test(name)).map(name => `${name}: initial !important`).join('; ');
   for (const [name, value] of Object.entries(OWN)) host.style.setProperty(name, value, 'important');
   host.style.setProperty('translate', 'none');
   const root = host.attachShadow({ mode: 'open' });
@@ -49,6 +51,7 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
   const canvas = el('canvas', 'stage');
   canvas.setAttribute('aria-hidden', 'true');
   const targets = el('div', 'targets');
+  targets.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') onTouch?.(); }, { capture: true, passive: true });
   root.append(canvas, targets);
 
   let opener = null, portrait = null;
