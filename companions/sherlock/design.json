@@ -202,7 +202,8 @@
           ".CxCCxCCxC.",
           ".xxxxxxxxx."
         ],
-        "eyes": []
+        "eyes": [],
+        "hat": { "head": { "cols": [1, 9], "top": 7 } }
       },
       "old": {
         "art": [

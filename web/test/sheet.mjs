@@ -1,19 +1,21 @@
 // The settings sheet (web/sheet.js) with the menu in it, in headless Chrome: the built files on a page whose policy lets nothing in but
 // what is its own. What the menu itself does is looked at elsewhere (tools/check-menu.mjs); here it's what only the website has around it.
 //
-//   node web/test/sheet.mjs [--no-build] [--only looks,rows,keeps,had,behind,plays,narrow,again,sizes] [--shots <folder>] [--menu old]
+//   node web/test/sheet.mjs [--no-build] [--only looks,rows,keeps,had,behind,stays,plays,narrow,again,typed,sizes] [--shots <folder>]
 //
 //   looks     the head and the menu are one: the same ground, nothing between them, light, dark, and in the color somebody has it in
 //   rows      what isn't on a website isn't there: making one's own, files, hiding everyone, what a click opens, the computer, getting together
 //   keeps     who only looks around leaves nothing behind; the first change is kept, and which names it's kept under
-//   had       what somebody saved with the menu there was before counts, and nothing of it is written anew or lost
+//   had       saved choices are read, and storage stays as it was until a choice changes
 //   behind    what is pressed in the sheet is the sheet's, also where a companion stands on the page behind it
+//   stays     the page hears of no key and no click that is the sheet's, and of every other one
 //   plays     a move plays on the page itself, in Moving, Still and Hidden; a second press ends it; why it can't is said
 //   narrow    under 700 the side bar is the first page, and nothing sticks out, in any language
 //   again     what can't be loaded is said, and the next opening tries again; without the still pictures the moves have their names
+//   typed     every page of it on a page with Trusted Types and no policy of its own: nothing is made from markup
 //   sizes     what comes with the first opening, and what with the tab Moves: every file once, each packed as a server would (gzip, 9)
 //
-// --shots: pictures of its pages, light and dark, in a large and a small window and on a phone. --menu old: the sizes of the one before.
+// --shots: pictures of its pages, light and dark, in a large and a small window and on a phone.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -23,12 +25,12 @@ import { ROOT, launchBrowser, openTarget, serve, sleep } from './harness.mjs';
 import { decodePng } from './png.mjs';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const isOld = arg('--menu') === 'old', SHOTS = arg('--shots'), ONLY = arg('--only')?.split(',') ?? null;
+const SHOTS = arg('--shots'), ONLY = arg('--only')?.split(',') ?? null;
 const ALL = JSON.parse(fs.readFileSync(path.join(ROOT, 'companions/index.json'), 'utf8')).length;
 const POLICY = "default-src 'self'";
 
 if (!process.argv.includes('--no-build')) {
-  const build = spawnSync(process.execPath, [path.join(ROOT, 'web/build.mjs'), ...(isOld ? ['--menu', 'old'] : [])], { stdio: 'inherit' });
+  const build = spawnSync(process.execPath, [path.join(ROOT, 'web/build.mjs')], { stdio: 'inherit' });
   if (build.status !== 0) { console.error('The build failed.'); process.exit(1); }
 }
 
@@ -41,7 +43,7 @@ function check(ok, label, detail = '') {
 
 // ---------- a page with the companions ----------
 const SHADOW = "document.querySelector('companions-overlay').shadowRoot", at = key => `[data-focus="${key}"]`, LEVELS = ['error', 'assert'];
-const server = await serve({ csp: POLICY }), strict = await serve({ csp: "default-src 'none'; script-src 'self'; style-src 'self'" });
+const server = await serve({ csp: POLICY }), strict = await serve({ csp: "default-src 'none'; script-src 'self'; style-src 'self'" }), typed = await serve({ csp: `${POLICY}; require-trusted-types-for 'script'` });
 const { cdp, close: closeBrowser } = await launchBrowser();
 setTimeout(async () => { console.error('The check timed out.'); await closeBrowser(); process.exit(1); }, 15 * 60000).unref();
 
@@ -94,10 +96,10 @@ async function open({ width = 1280, height = 800, dpr = 1, isPhone = false, isDa
     },
     point: (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 }),
     async over(what) { const { left, top, width, height } = await page.see(`$(${JSON.stringify(what)}).scrollIntoView({ block: 'center' }); await new Promise(requestAnimationFrame); return box(${JSON.stringify(what)});`); await page.point(left + width / 2, top + height / 2); },
-    async key(key, { code = key, number = { Escape: 27 }[key] ?? 0, modifiers = 0 } = {}) { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: number, modifiers }); await sleep(80); },
+    async key(key, { code = key, number = { Escape: 27 }[key] ?? 0, modifiers = 0, text } = {}) { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: number, modifiers, ...(type === 'keyDown' && { text }) }); await sleep(80); },
     // A choice in the small menu that a value opens.
     async choose(key, n) { await page.press(at(key)); await page.press('.pop button', n); },
-    async openSheet() { await page.press('.opener'); if (!await page.seen(isOld ? "$('.companion-settings .search input')" : "$('.companions-menu .list')", 15000)) throw new Error("The menu didn't come."); },
+    async openSheet() { await page.press('.opener'); if (!await page.seen("$('.companions-menu .list')", 15000)) throw new Error("The menu didn't come."); },
     isOpen: () => page.see("return $('dialog').open;"),
     kept: () => page.eval('return { ...localStorage };'),
     async picture(clip) { return Buffer.from((await send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) })).data, 'base64'); },
@@ -272,7 +274,7 @@ const CHECKS = {
 
   async had() {
     const store = { 'companions.panel.theme': 'dark', 'companions.panel.colors': 'neutral', 'companions.panel.list': 'grid', 'companions.panel.density': 'compact', 'companions.panel.columns': '1', 'companions.panel.filter': 'on', 'companions.panel.tab': 'does',
-      'companions.onScreen': '["chrome","clippy"]', 'companions.size': '5', 'companions.activity': 'lively', 'companions.companion.clippy': '{"skin":"gold","does":{"jetpack":true}}', 'companions.companion.duck': '{"skin":"rainbow"}' };
+      'companions.onScreen': '["chrome","clippy"]', 'companions.size': '5', 'companions.activity': 'lively', 'companions.companion.clippy': '{"skin":"gold","does":{"sunglasses":false}}', 'companions.companion.duck': '{"skin":"rainbow"}' };
     const page = await open({ store }), before = await page.kept();
     await page.openSheet();
     const now = await page.see("return { theme: $('.sheet').dataset.theme, color: $('.sheet').dataset.color, density: $('.companions-menu').dataset.density, them: $$('.them [data-item]').map(node => node.dataset.item), size: $('[data-focus=\"size\"]').getAttribute('aria-valuetext') };");
@@ -280,12 +282,12 @@ const CHECKS = {
     await page.press(at('roster:clippy'));
     const skin = await page.see("return $('[data-focus=\"skin:gold\"]').getAttribute('aria-pressed');");
     await movesOf(page);
-    if (!await page.see(`return !!$('${at('does:jetpack')}');`)) await page.press(at('moves:basics'));
-    check(skin === 'true' && await page.see(`return $('${at('does:jetpack')}').getAttribute('aria-checked') === 'true';`), 'had: its skin, and what it does');
+    if (!await page.see(`return !!$('${at('does:sunglasses')}');`)) await page.press(at('moves:basics'));
+    check(skin === 'true' && await page.see(`return $('${at('does:sunglasses')}').getAttribute('aria-checked') === 'false';`), 'had: its skin, and what it does');
     await go(page, 'add');
     check(await page.see("return !$('[data-focus=\"kind:new\"]') && !!$('[data-focus=\"kind:before\"]');"), 'had: nobody is new to them, and the duck they had set a skin for was used before');
     await page.key('Escape');
-    check(same(await page.kept(), before) && same(before, { ...before, ...store }), 'had: all of it is as it was, the names that only the menu before reads as well', await page.kept());
+    check(same(await page.kept(), before) && same(before, { ...before, ...store }), 'had: opening and closing preserves all saved values', await page.kept());
     // One change writes that and the two lists, and nothing else.
     await page.openSheet();
     await PAGES.settings(page);
@@ -312,6 +314,75 @@ const CHECKS = {
     }
     check(pressed.length === 4 && pressed.every(one => one.endsWith(': mousedown,click')) && await page.isOpen(), 'behind: a press in the sheet is the sheet\'s, also where a companion stands on the page behind it', pressed);
     await page.fine('behind');
+  },
+
+  async stays() {
+    const page = await open(), WRITES = "$('[data-focus=\"find\"]').value";
+    // What the page hears on its document: on the way down to where it happens, and on the way up.
+    await page.eval(`window.__heard = [];
+      for (const type of ['keydown', 'keypress', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'])
+        for (const capture of [true, false]) document.addEventListener(type, e => __heard.push((capture ? 'down' : 'up') + ' ' + type + (e.key ? ' ' + e.key : '')), capture);`);
+    const heard = () => page.eval('return __heard.splice(0);');
+    const write = async text => { for (const key of text) await page.key(key, { code: key === ' ' ? 'Space' : `Key${key.toUpperCase()}`, number: key.toUpperCase().charCodeAt(0), text: key }); };
+    const all = key => ['down keydown', 'up keydown', 'down keyup', 'up keyup'].map(one => `${one} ${key}`);
+    await page.openSheet();
+    await heard();
+
+    await PAGES.add(page);
+    await page.press(at('find'));
+    const clicks = await heard();
+    check(clicks.includes('down click') && !clicks.some(one => one.startsWith('up')), 'stays: a click in the sheet doesn\'t come up to the page', clicks);
+    await write('duck');
+    let keys = await heard();
+    check(!keys.length && await page.see(`return ${WRITES} === 'duck' && $$('.tile-pick').length < 20;`), 'stays: what is written in the sheet the page doesn\'t hear', { keys, text: await page.see(`return ${WRITES};`) });
+    await page.see("$('.sheet-head .icon-btn').focus();");
+    await write(' ');
+    keys = (await heard()).filter(one => one.includes('key'));
+    const isOpen = await page.see("return !$('.languages').hidden;");
+    await page.key('Escape');
+    const escape = await heard();
+    check(isOpen && !keys.length && await page.isOpen() && await page.see("return $('.languages').hidden;") && escape.join() === 'down keydown Escape', 'stays: nor a space bar that presses a button, and an Escape that closes something in the sheet ends there', { isOpen, keys, escape });
+
+    // Nothing in the menu has the keyboard's focus after a click beside everything, and nothing at all has it when what had it is gone.
+    for (const [where, leave, letter, all] of [
+      ['after a click beside everything', () => page.press('.page .head h1'), 's', 'ducks'], ['while nothing has the focus', () => page.see('s.activeElement?.blur();'), 'y', 'ducksy'],
+    ]) {
+      await leave();
+      const isFree = await page.see("return !$('.companions-menu').contains(s.activeElement);");
+      await heard();
+      await write(' ');
+      const space = await heard();
+      await write(letter);
+      keys = await heard();
+      check(isFree && !space.length && !keys.length && await page.see(`return ${WRITES} === '${all}';`), `stays: a key pressed ${where} is the sheet's as well, and a letter still goes to the search`, { isFree, space, keys, text: await page.see(`return ${WRITES};`) });
+    }
+    await PAGES.everyone(page);
+    const LEVEL = "return $('[data-focus=\"level\"]').textContent;", was = await page.see(LEVEL);
+    await page.choose('level', 0);
+    const now = await page.see(LEVEL);
+    await page.press('.page .head h1');
+    await heard();
+    await page.key('z', { code: 'KeyZ', number: 90, modifiers: 2 });
+    keys = await heard();
+    const back = await page.see(LEVEL);
+    // (What the menu takes of the shortcuts is stopped on its way up.)
+    check(was !== now && back === was && same(keys, ['down keydown z']), 'stays: and so is Undo', { was, now, back, keys });
+
+    // All else goes on.
+    await page.see("$('.sheet-close').focus();");
+    for (const [what, key, more] of [['a shortcut', 'k', { code: 'KeyK', number: 75, modifiers: 2 }], ['a function key', 'F2', { number: 113 }]]) {
+      await page.key(key, more);
+      keys = await heard();
+      check(same(keys, all(key)), `stays: ${what} nobody in the sheet has a use for goes on to the page`, keys);
+    }
+    await page.key('Escape');
+    keys = await heard();
+    check(!await page.isOpen() && same(keys, all('Escape')), 'stays: so does an Escape that closes the sheet itself', keys);
+    await write('a');
+    await page.press('.opener');
+    keys = await heard();
+    check(all('a').every(key => keys.includes(key)) && keys.includes('up click'), 'stays: with the sheet closed the page hears everything as ever', keys);
+    await page.fine('stays');
   },
 
   async plays() {
@@ -369,17 +440,26 @@ const CHECKS = {
     await page.openSheet();
     const first = await page.see("return { sheet: box('.sheet'), pane: $('.companions-menu').dataset.pane, list: !!$('.list').getClientRects().length, page: !!$('.page').getClientRects().length, lit: $$('.lit').length };");
     check(Math.abs(first.sheet.left) < 1 && Math.abs(first.sheet.width - 360) < 1 && Math.abs(first.sheet.bottom - 740) < 2 && first.pane === 'list' && first.list && !first.page && !first.lit, 'narrow, 360: the sheet is as wide as the phone, and the side bar is the first page', first);
-    const out = { list: await page.see(OUT) }, ways = [];
+    const out = { list: await page.see(OUT) }, ways = [], kinds = [];
     for (const [name, key] of Object.entries({ everyone: 'everyone', add: 'add', looks: 'roster:clawd', settings: 'appentry' })) {
       await page.press(at(key));
       ways.push(await page.see("return !$('.list').getClientRects().length && !!$('[data-focus=\"back\"]')?.getClientRects().length;"));
       out[name] = await page.see(OUT);
-      if (name === 'looks') { await movesOf(page); out.moves = await page.see(OUT); }
+      if (name === 'looks') {
+        for (const kind of await page.see("return $$('.of-looks [role=tab]').map(tab => tab.dataset.focus);")) {
+          await page.press(at(kind));
+          kinds.push(await page.see(`return { kind: '${kind}', open: $('.of-looks [aria-selected=true]').dataset.focus, choices: $$('.kind button, .kind input').length };`));
+          out[kind] = await page.see(OUT);
+        }
+        await movesOf(page);
+        out.moves = await page.see(OUT);
+      }
       await page.press(at('back'));
       ways.push(await page.see(`return !!$('.list').getClientRects().length && s.activeElement === $('[data-focus="${key}"]');`));
     }
     check(ways.every(Boolean), 'narrow, 360: every page lies over it, and Back leads to where one was', ways);
     check(!Object.values(out).flat().length, 'narrow, 360: nothing is wider than the phone', out);
+    check(kinds.length > 3 && kinds.every(({ kind, open, choices }) => open === kind && choices), 'narrow, 360: every kind of its looks opens, with something to choose', kinds);
     // One added from Add companions: from its page Back leads there again, and then to the side bar.
     await page.press(at('add'));
     await page.press(at('add:duck'));
@@ -399,6 +479,20 @@ const CHECKS = {
     }
     check(pop.codes.length > 10 && !wrong.length, 'narrow, 360: the head has room for its words in every language', wrong);
     await page.fine('narrow, 360');
+    // A phone that lies on its side: the languages are in the sheet, and each can be scrolled to and pressed.
+    for (const [width, height] of [[667, 375], [740, 360]]) {
+      const lies = await open({ width, height, dpr: 2, isPhone: true });
+      await lies.openSheet();
+      await lies.press('.sheet-head .icon-btn');
+      const seen = await lies.see(`const pop = $('.languages'), all = $$('.lang'), isSeen = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [top + 1, top + height - 1].every(y => node.contains(s.elementFromPoint(left + width / 2, y))); };
+        const within = box(pop).bottom <= box('.sheet').bottom && box(pop).top >= box('.sheet').top && box(pop).left >= box('.sheet').left; pop.scrollTop = 0; const first = isSeen(all[0]); pop.scrollTop = pop.scrollHeight;
+        return { within, first, last: isSeen(all.at(-1)), all: all.length, moved: $('.sheet').scrollTop, room: [pop.clientHeight, pop.scrollHeight] };`);
+      check(seen.within && seen.first && seen.last && seen.all > 10 && !seen.moved, `narrow, ${width} x ${height}: every language can be reached`, seen);
+      const last = await lies.see("return $$('.lang').at(-1).dataset.focus.slice(5);");
+      await lies.press(at(`lang:${last}`));
+      check(await lies.eval("return Companions.getOptions().language;") === last, `narrow, ${width} x ${height}: and chosen`, last);
+      await lies.fine(`narrow, ${width} x ${height}`);
+    }
     // The sheet keeps 16 on both sides of a window that has room: at 731 the menu is 699 wide, at 732 it's 700.
     for (const [width, isNarrow] of [[731, true], [732, false]]) {
       const wide = await open({ width, height: 700 });
@@ -429,6 +523,28 @@ const CHECKS = {
     await none.close();
   },
 
+  async typed() {
+    const tried = await open({ from: typed });                 // (a page of its own: what it refuses here is no fault of the sheet's)
+    check(await tried.eval("try { document.createElement('i').innerHTML = '<b></b>'; return false; } catch { return true; }"), 'typed: the page itself takes no markup');
+    await tried.close();
+    const page = await open({ from: typed }), found = {};
+    await page.openSheet();
+    // On each page something to press, and a drawing in every place that is for one.
+    const look = () => page.see("return { keys: $$('.page [data-focus]').length, icons: $$('.ic').length, empty: $$('.ic').filter(node => !node.querySelector('svg > *')).length };");
+    for (const name of Object.keys(PAGES)) { await PAGES[name](page); found[name] = await look(); }
+    await go(page, 'roster:chrome');                           // (Clawd has one color: nothing to choose)
+    await page.press(at('tab:looks'));
+    await page.press(at('skin:blue'));                         // (only what has a color can keep one)
+    await page.press(at('recolor'));
+    await page.see("$('.recolor-pick').focus();");
+    await page.key('Home');                                    // (the line is around what the keyboard is on)
+    found.recolor = { ...await look(), lines: await page.see("return $$('.recolor-line path').length;") };
+    await page.press('.sheet-head .icon-btn');
+    found.languages = await look();
+    check(Object.values(found).every(({ keys, icons, empty }) => keys > 3 && icons > 4 && !empty) && found.recolor.lines > 0, 'typed: every page of the menu is there, with its icons', found);
+    await page.fine('typed');
+  },
+
   async sizes() {
     const page = await open(), files = new Map(), had = new Set(), ours = url => url.startsWith(server.base + '/web/dist/');
     const packed = url => { const file = path.join(ROOT, decodeURIComponent(new URL(url).pathname)), contents = fs.readFileSync(file); return file.endsWith('.png') ? contents.length : gzipSync(contents, { level: 9 }).length; };
@@ -448,25 +564,17 @@ const CHECKS = {
     const reached = await came('the pointer on the settings button');
     await page.openSheet();
     const opened = await came('the first opening');
-    if (isOld) {
-      await page.press(at('roster:terminal'));
-      await page.seen("$('.acts .act')", 15000);
-      await came('the page of one who isn\'t on the page');
-      await page.press(at('roster:clawd'));
-      await came('the page of one who is');
-    } else {
-      await go(page, 'add');
-      await page.press(at('add:terminal'));
-      const looked = await came('Add companions, and the page of one who isn\'t on the page');
-      await page.press(at('tab:moves'));
-      await page.seen("$('.film')", 15000);
-      const moves = await came('its tab Moves');
-      await PAGES.moves(page);
-      await page.seen("$('.film')", 15000);
-      const theirs = await came('the tab Moves of one who is');
-      check(![reached, opened, looked].some(({ names }) => names.some(name => /stills/.test(name))) && moves.names.filter(name => /stills/.test(name)).length === 2 && theirs.names.join().split('stills').length === 3, 'sizes: the still pictures come with the tab Moves, one companion\'s at a time');
-      check(!theirs.twice, 'sizes: no script is asked for twice', theirs);
-    }
+    await go(page, 'add');
+    await page.press(at('add:terminal'));
+    const looked = await came('Add companions, and the page of one who isn\'t on the page');
+    await page.press(at('tab:moves'));
+    await page.seen("$('.film')", 15000);
+    const moves = await came('its tab Moves');
+    await PAGES.moves(page);
+    await page.seen("$('.film')", 15000);
+    const theirs = await came('the tab Moves of one who is');
+    check(![reached, opened, looked].some(({ names }) => names.some(name => /stills/.test(name))) && moves.names.filter(name => /stills/.test(name)).length === 2 && theirs.names.join().split('stills').length === 3, 'sizes: the still pictures come with the tab Moves, one companion\'s at a time');
+    check(!theirs.twice, 'sizes: no script is asked for twice', theirs);
     await page.fine('sizes');
   },
 };
@@ -486,7 +594,7 @@ async function pictures(folder) {
   }
 }
 
-const which = ONLY ?? (isOld ? ['sizes'] : Object.keys(CHECKS));
+const which = ONLY ?? (Object.keys(CHECKS));
 try {
   for (const name of which) {
     try { await CHECKS[name](); } catch (error) { check(false, `${name}: the check itself ran to the end`, error.stack.split('\n').slice(0, 4).join(' ')); }
@@ -495,7 +603,7 @@ try {
 } catch (error) {
   check(false, 'the check itself ran to the end', error.stack.split('\n').slice(0, 4).join(' '));
 } finally {
-  await closeBrowser(); server.close(); strict.close();
+  await closeBrowser(); server.close(); strict.close(); typed.close();
 }
 const failed = results.filter(({ ok }) => !ok).length;
 console.log(failed ? `${failed} of ${results.length} checks failed` : `all ${results.length} checks passed`);

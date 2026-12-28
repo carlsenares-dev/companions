@@ -4,8 +4,8 @@ export const settings = {
   'settings.computer': 'This computer',                 // what is set for the computer: starting with it, over full screen
   'settings.walk': 'Where they walk',                   // where companions go: icons, the Dock, inside apps
   'settings.about': 'About',
-  'settings.theme': 'Look',                             // how the menu looks: light or dark
-  'settings.sameTheme': 'Same as computer',
+  'settings.theme': 'Appearance',                       // how the menu looks: light or dark (not “Look”: a companion’s page has the tab “Looks”)
+  'settings.sameTheme': 'Same as computer',              // light or dark, and the language
   'settings.sky': 'Sky',                                // what color the menu has: these five
   'settings.lilac': 'Lilac',
   'settings.mint': 'Mint',

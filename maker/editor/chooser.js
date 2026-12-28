@@ -37,7 +37,9 @@ export function openChooser(parent, { t, title, sub, color, groups, on }) {
     dot.style.left = `${strong * 100}%`; dot.style.top = `${(1 - light) * 100}%`; dot.style.backgroundColor = hex;
     knob.style.left = `${hue / 360 * 100}%`; knob.style.backgroundColor = fromHsv([hue, 1, 1]);
     now.style.backgroundColor = hex;
-    field.setAttribute('aria-valuetext', colorName(t, hex)); bar.setAttribute('aria-valuenow', String(Math.round(hue))); bar.setAttribute('aria-valuetext', colorName(t, fromHsv([hue, 1, 1])));
+    field.setAttribute('aria-valuenow', String(Math.round(light * 100)));
+    field.setAttribute('aria-valuetext', `${colorName(t, hex)} ${hex}`);
+    bar.setAttribute('aria-valuenow', String(Math.round(hue))); bar.setAttribute('aria-valuetext', colorName(t, fromHsv([hue, 1, 1])));
     if (!typed) code.value = hex;
   }
   function set(next, write = true) { hsv = [next[1] && next[2] ? next[0] : hsv[0], next[1], next[2]]; paint(!write); tell(fromHsv(hsv)); }   // (a gray has no hue: the bar stays where it is)

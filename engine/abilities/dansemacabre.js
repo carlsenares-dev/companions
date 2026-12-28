@@ -8,7 +8,7 @@
 // every run token (its own first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, tick, isCurrent, easeOut } from '../core.js';
+import { wait, animate, tick, still, isCurrent, easeOut } from '../core.js';
 import { cast, setShape, fits, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -93,10 +93,14 @@ export async function danse(tokens) {
       const body = (async () => { while (clockNow() < end) { await tick(g); const beat = (clockNow() - t0) / BEAT; if (beat < total) step(me, bar, Math.min(1, beat - n), n, at.get(me)); } })();
       body.catch(() => {});
       await strike(g, TUNE[n % TUNE.length], n % 2 ? 'R' : 'L', BEAT * 0.8);
-      if (n % 4 === 2) { const o = all[1 + (bar % Math.max(1, all.length - 1))]; if (o) note(me, bar, o.me.x, o.me.y - 18 * s); }
+      if (n % 4 === 2) {
+        const guestsNow = all.slice(1).filter(isCurrent), o = guestsNow[bar % Math.max(1, guestsNow.length)];
+        if (o) note(me, bar, o.me.x, o.me.y - 18 * s);
+      }
       await body;
     }
     await settled;
+    still(g);
     for (const t of all) if (isCurrent(t)) Object.assign(t.me, { rot: 0, jump: 0, moving: false });
     // A bow; they loved it.
     handsDown(me);

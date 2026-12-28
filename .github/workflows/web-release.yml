@@ -186,6 +186,11 @@ jobs:
           git push origin gh-pages
           echo "NEWEST=$newest" >> "$GITHUB_ENV"
 
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: pages
+          include-hidden-files: true
+
       - name: Summary
         run: |
           file="pages/v$VERSION/companions.min.js"
@@ -206,3 +211,17 @@ jobs:
             echo "<script defer src=\"$url\" integrity=\"$sri\" crossorigin=\"anonymous\" data-companions=\"clawd,chrome\"></script>"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

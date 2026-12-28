@@ -11,7 +11,6 @@ import { clockNow } from '../clock.js';
 import { wait, animate, lerp, chance, easeInOut, isCurrent, Cancelled } from '../core.js';
 import { cast, setShape, spotPoint, handPoint, pulse } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
-import { stoppable } from '../pointer.js';
 import { gatherings } from '../activity.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -20,7 +19,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { along, EMPTY } from './weapons.js';
 import { putAway } from './archery.js';
-import { free, sameSurface, beside } from './company.js';
+import { free, sameSurface, beside, together } from './company.js';
 import { placeOn } from './footing.js';
 import { glints, ting } from './gilded.js';
 import { shoots, flies, arc, sticks, timeFor, purseProp, ropeProp, leaves, intoBush, outOfBush, crouches, rises, sneaks, roomTo } from './robinparts.js';
@@ -70,9 +69,8 @@ export async function share([g, gF, gP]) {
   if (!me.anchor) return;
   if (!F) { await bothHands(g); return; }
   const robin = g, rich = gF, poor = gP;
-  const parted = () => !isCurrent(robin) || !isCurrent(rich);
-  [g, gF] = [g, gF].map(one => stoppable(one, parted));
-  if (gP) gP = stoppable(gP, parted);
+  [g, gF] = together([robin, rich]);
+  if (poor) gP = together([robin, rich, poor])[2];
   standHere(F);
   if (!onFoot(gF)) return;
   const out = [], put = o => { out.push(o); return o; }, richHere = () => onFoot(gF), poorHere = () => onFoot(gP);

@@ -1,15 +1,14 @@
-// A person's own skins on a companion's page (ui/skins-menu.js, ui/looks.js): what stands in the row "Skin", every way into the editor
+// A person's own skins on a companion's page (ui/skins-menu.js, ui/menu/pages/looks.js): what stands in the row "Skin", every way into the editor
 // and out of it, every answer to "Use it", and what is deleted, discarded and brought back. With skins that answer what they're told,
 // then with real ones on both hosts. What is seen: tools/check-menu.mjs skins.   node --test tools/skins-menu.test.mjs
 import { A, B, C, NEW, pretendSkins, settle, skinsPage } from './lib/skins-page.mjs';   // (first: it sets up a page without a browser)
 import { colored, inSkin, skinWindows, which } from './lib/skin-windows.mjs';
-import { ID, NAME as PEBBLE, put, skinsIn, small, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { ID, put, skinsIn, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { design } from './live-runtime.mjs';
 import { isTaken } from '../engine/made-file.js';
-import { SKINS } from '../engine/skins.js';
 import { MOST_OF } from '../runtime/made.js';
 import { writeSkin } from '../engine/own-file.js';
 import { STRINGS } from '../ui/strings.js';
@@ -33,19 +32,20 @@ const opened = async (m, key = 'skins:make') => { await m.page.click(key); m.did
 // ---------- the row ----------
 test('without the host’s part the row is as it was: one’s own are among the companion’s, and there is no way to a new one', async t => {
   const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A });
-  const { looksCard } = await import('../ui/looks.js'), card = looksCard({ recolor: { open: false }, room: Infinity, undo: () => null, rerender() {}, showMeButton: () => null, setCompanion() {} }, m.page.all[BIT]);
-  const chips = from => from.querySelectorAll('.pchip[data-focus^="own:"]').map(one => `${one.dataset.focus}${one.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`), ofBit = Object.keys(design('bit').skins ?? {}).filter(key => !SKINS[key]).map(key => `own:${key}`);
-  assert.deepEqual([chips(card), card.querySelector('[data-focus="skins:make"]')], [[...ofBit, 'own:candy', `own:${A} (on)`], null]);
-  assert.deepEqual([m.page.tiles(), chips(m.page.row)], [['Fern (on)'], [...ofBit, 'own:candy']], 'with it, they have a strip of their own');
+  const card = m.page.without(), own = `skin:${A}`;
+  assert.equal(card.querySelector(`[data-focus="${own}"]`).getAttribute('aria-pressed'), 'true');
+  assert.equal(card.querySelector('[data-focus="skins:make"]'), null);
+  assert.ok(m.page.find('skin:candy'));
+  assert.deepEqual([m.page.tiles(), m.page.find(own)], [['Fern (on)'], null]);
 });
 
-test('with none there is only the way to a new one, in no strip; and nothing at all for a companion that can have none', t => {
+test('with none there is only the way to a new one, where one’s own would be; and nothing at all for a companion that can have none', t => {
   const m = start(t);
   assert.deepEqual([m.page.tiles(), m.page.lines(), m.page.make()], [[], [], { off: false, why: '' }]);
   const button = m.page.find('skins:make');
-  assert.deepEqual([button.textContent, button.closest('.strip'), button.parentNode.className], ['Make your own skin', null, 'look-body']);
+  assert.deepEqual([button.getAttribute('aria-label'), button.parentNode.getAttribute('aria-label')], [STRINGS['made.skin.make'], STRINGS['looks.yours']]);
   m.is.can = () => false;
-  assert.equal(m.page.menu.row(m.page.all[BIT]), null);
+  assert.equal(m.page.menu.about(m.page.all[BIT]), null);
 });
 
 test('every kind of tile and line, with its buttons', t => {
@@ -60,7 +60,7 @@ test('every kind of tile and line, with its buttons', t => {
   assert.equal(m.page.label(), 'Fern');
   const label = key => m.page.find(key).getAttribute('aria-label');
   assert.deepEqual([`skin:change:bit:${A}`, `skin:delete:bit:${A}`, `skin:discard:bit:${A}`, 'skin:continue:bit:my-000000000004'].map(label), ['Change “Fern”', 'Delete “Fern”', 'Discard Fern', 'Continue with Half']);
-  assert.equal(m.page.row.querySelectorAll('.strip').find(one => one.getAttribute('aria-label') === STRINGS['made.skin.list']).querySelector('.stillmark').getAttribute('aria-label'), STRINGS['made.unfinishedChanges']);
+  assert.equal(m.page.find(`own:${A}`).querySelector('.stillmark').getAttribute('title'), STRINGS['made.unfinishedChanges']);
 });
 
 test('one that a newer version wrote can be worn and deleted, not changed; the one that was chosen and isn’t there is nowhere, and not in the label', t => {
@@ -77,7 +77,8 @@ test('there are as many as there can be: the button is off, the reason stands be
   const m = start(t, { noMore: { code: 'too-many', text: 'You have 100.' } });
   assert.deepEqual([m.page.make(), m.page.find('skins:make').title ?? m.page.find('skins:make').getAttribute('title')], [{ off: true, why: 'You have 100.' }, 'You have 100.']);
   await m.page.click('skins:make');
-  assert.deepEqual([m.did(), m.page.isOpen(), m.page.heard()], [[], false, 'You have 100.']);
+  assert.deepEqual([m.did(), m.page.isOpen()], [[], false]);
+  // The frame says why on a click (tools/webkit/menu-skins.js).
 });
 
 test('a companion from a newer version of the app: its skins can be worn, and nothing else', t => {
@@ -282,10 +283,10 @@ test('left meanwhile: no page opens and no focus moves; only what failed or went
     m.page.editor.back();
     await settle();
     m.did();
-    m.page.find('swatch::gold').focus();
+    m.page.find('skin:gold').focus();
     ends.resolve(answer);
     await over; await settle();
-    assert.deepEqual([m.page.did().filter(what => what.startsWith('page')), m.page.focus(), m.page.words()], [[], 'swatch::gold', says]);
+    assert.deepEqual([m.page.did().filter(what => what.startsWith('page')), m.page.focus(), m.page.words()], [[], 'skin:gold', says]);
   }
 });
 
@@ -690,11 +691,21 @@ test('a refused Discard says why in its line; opened again, there is no Undo for
 });
 
 // ---------- when it's drawn again ----------
-test('it’s drawn again when its skins change, not for the steps of the open one, nor for an id that is no companion’s', async t => {
+test('a change redraws the list even when the companion is gone, but steps in the editor leave it alone', async t => {
   const m = start(t);
   await settle();
   const count = does => { const was = m.page.redraws; does(); return m.page.redraws - was; };
-  assert.deepEqual([count(() => m.tell(BIT)), count(() => m.tell(A)), count(() => m.tell(BIT, { id: A, became: 'kept' }))], [1, 0, 1]);
+  assert.deepEqual([count(() => m.tell(BIT)), count(() => m.tell(BIT, { id: A, became: 'kept' }))], [1, 1]);
+  // An unfinished skin can still be in Yours, and the last one can go away.
+  let left = [begun(B, 'Fern')];
+  m.skins.whose = () => [];
+  m.skins.unfinished = () => left.map(() => ({ kind: 'companion-skin', for: A }));
+  m.skins.draftsOf = id => id === A ? left : [];
+  assert.equal(count(() => m.tell(A)), 1);
+  assert.equal(m.page.menu.theirs()[0].rows[0].name, 'Fern');
+  left = [];
+  assert.equal(count(() => m.tell(A)), 1);
+  assert.deepEqual(m.page.menu.theirs(), []);
   await opened(m);
   assert.deepEqual([count(() => m.tell(BIT, { id: NEW, became: 'kept' })), count(() => m.tell(BIT))], [0, 0]);
 });
@@ -729,7 +740,7 @@ for (const kind of ['preview', 'app']) test(`colored, used, changed, taken off, 
   await page.editor.use(); await settle();
   assert.deepEqual([page.tiles(), inSkin(w.made().get(id))], [['Dusk (on)'], 2], 'its new name, too');
   // Off, and on again.
-  await page.click('swatch::gold');
+  await page.click('skin:gold');
   assert.deepEqual([page.tiles(), page.lines()], [['Dusk'], []]);
   await page.click(`own:${id}`);
   assert.deepEqual([page.tiles(), window.chosen(BIT)], [['Dusk (on)'], id]);
@@ -782,22 +793,25 @@ for (const kind of ['preview', 'app']) test(`a skin that was colored in one wind
   assert.deepEqual([...w.made().values()].map(inSkin), [2]);
 });
 
-for (const kind of ['preview', 'app']) test(`its companion is deleted in another window while a step waits: what is colored after that is lost, and that is said, also once the first one is kept (${kind})`, async t => {
+for (const kind of ['preview', 'app']) test(`the last strokes wait for a companion deleted in another window (${kind})`, async t => {
   for (const way of ['Back', 'closing']) {
     const w = world(kind), window = await w.open(), other = await w.open();
     t.after(() => { for (const one of [...w.windows]) one.close(); });
     await put(window, small());
     const page = skinsPage(t, window, { chosen: ID });
     await page.click('skins:make');
-    const { id } = page.editor.given, lost = words('made.skin.lost', { name: PEBBLE, skin: 'Sunset' });
+    const { id } = page.editor.given, last = tinted(small(), 2, id, { does: it => it.paint('front', [[2, 1], [3, 1]], '#ffd700') });
     page.editor.color(tinted(small(), 1, id), 'Sunset');
     await settle();
-    await other.drafts.remove(ID); await settle();
-    assert.equal(await page.editor.color(tinted(small(), 2, id), 'Sunset'), false);
-    mock.timers.tick(800); await settle();
-    assert.deepEqual([w.drafts().size, page.did().filter(what => what.startsWith('bar')), page.words(), page.visits.unsaved()], [1, [], [STRINGS['made.no.gone']], true], way);
-    if (way === 'closing') assert.equal(await page.visits.finish(), lost);
-    else { page.editor.back(); await settle(); assert.deepEqual(page.words(), [lost]); }
+    const { rev } = await other.drafts.remove(ID); await settle();
+    assert.equal(window.skins.canHave(ID), false);
+    const kept = page.editor.color(last, 'Sunset');
+    if (way === 'closing') assert.equal(await page.visits.finish(), null);
+    else { page.editor.back(); await settle(); }
+    assert.deepEqual([await kept, w.drafts().size, page.words(), page.visits.unsaved()], [true, 1, [], false], way);
+    await other.drafts.restore(ID, rev); await settle();
+    const later = await w.restart(), { from, editor } = await later.skins.open(ID, { skin: id });
+    assert.deepEqual([from, editor.skin.colors, editor.skin.inks, editor.skin.drawings.front.ink], ['draft', last.colors, last.inks, last.drawings.front.ink], way);
   }
 });
 
