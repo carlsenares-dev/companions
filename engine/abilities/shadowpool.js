@@ -11,7 +11,7 @@ import { setShape, pulse, spotPoint, spotScale } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { shadowPool, soulsProp, soulBurst, smoke, hurried } from './souls.js';
+import { shadowPool, soulsProp, smoke, hurried } from './souls.js';
 
 const WIDE = 8;                  // the pool, its pixels either side of the middle
 
@@ -56,8 +56,6 @@ export async function riseUp(g, ledge, ms = 1100) {
 
 export default {
   label: 'Shadow pool',
-  // (It leaps out of the way of a big attack, or comes down: getaway.js.)
-  leaves(me, x, y, lands) { smoke(me, x, y - (lands ? 1 : 6) * me.s, lands ? 6 : 14, 5); if (!lands) soulBurst(me, x, y - 6 * me.s, 4); },
   async travel(spot, g0, from) {
     const g = hurried(g0), me = g.me;
     let end = spotPoint(me, spot);

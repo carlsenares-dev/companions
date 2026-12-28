@@ -6,10 +6,11 @@
 // runs after it on a path of stars, over the one that is struck and past it, and away. Small white flowers of the moon grow out of the arrow. One
 // fawn is late. It looks round, and runs after the others.
 //
-// ultra(g, targets, strike, slips): there is one arrow and one path, past all of them, and strike(target) is called as the arrow goes through each. She takes the
-// side of the screen with more room; whoever is still behind the arrow there gets a hound that turns round, a moment later. Her
-// foe may get away in the breath before she lets go (miss.js): then the arrow stands steep in the bare ground, the hunt rushes past there, after nobody, and
-// she and the moon part at once. Everything is worked out as if she shot to the right, and shown the other way round when she doesn't (`along`). The pictures are in silverpack.js, in her outfit's moonlight.
+// ultra(g, targets, strike): there is one arrow and one path, past all of them, and strike(target) is called as the arrow goes through each. She takes the
+// side of the screen with more room; whoever is still behind the arrow there gets a hound that turns round, a moment later. Against another god (godsclash.js) the
+// arrow is held right before that one, and where it is struck through the string tears, the moon swings back onto its feet and rolls off, and the stags sit
+// down; her answer is the arrow alone. Everything is worked out as if she shot to the right, and shown the other way round when she doesn't
+// (`along`). The pictures are in silverpack.js, in her outfit's moonlight.
 
 import { clockNow } from '../clock.js';
 import { env, tick, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut } from '../core.js';
@@ -17,18 +18,17 @@ import { cast, setShape, pulse, handPoint, spotPoint } from '../companion.js';
 import { duelOn } from '../duel.js';
 import { props } from '../stage.js';
 import { baseOf, fallDown } from '../travel.js';
-import { floorY } from '../world.js';
+import { floorY, surfaceBelow } from '../world.js';
 import * as fx from '../particles.js';
 import { slam } from './warleap.js';
 import { fist } from './weapons.js';
-import { UP, putAway } from './archery.js';
+import { UP, putAway, arrowTip } from './archery.js';
 import { glint, motes, flare } from './moonlight.js';
 import { leaves } from './leapshot.js';
-import { emptyPlace, room } from './miss.js';
+import { before, flies, middleOf, clash } from './godsclash.js';
 import { silverOf, show, moonShape, moonPicture, arrowPictures, herdPictures, flowerPictures, FEET } from './silverpack.js';
 
 const CALLS = 620, FALLS = 1250, LEAPS = 760, TURNS = 480, STRINGS = 300, DRAWS = 1150, BREATH = 900, HUNTS = 760, BLOOMS = 900, RISES = 1050, RESTS = 900;   // ms
-const LAST = 300, MISSED = { stands: 260, rises: 760 };      // ms: how long before she lets go her foe may still get away, and how long the rest takes once it has
 const STEPS = 7;                       // so many drawings the moon has, from unbent to bent
 const PULL = 0.17, STANCE = 0.119;     // how far the string is drawn beyond the horns, and how far behind the moon's middle its inner edge is (of its size)
 const HORN = 0.475;                    // from its middle to the end of a horn (of its size)
@@ -38,7 +38,7 @@ const ON_ITS_BACK = Math.PI / 2;       // how the moon is turned when its horns 
 const partOf = c => clamp(1.35 * env.H / 270 / c, 0.8, 1.35);
 const part = (t, from, to) => clamp((t - from) / (to - from), 0, 1), smooth = t => t * t * (3 - 2 * t);
 const groundUnder = o => { const g = o.anchor && baseOf(o.anchor)?.geom?.(); return g ? { y: g.y, x1: g.x1, x2: g.x2 } : { y: o.y, x1: 0, x2: env.W }; };
-const bodyOf = o => ({ x: o.x, y: o.y - o.jump - (o.shape.bh + o.shape.leg) * o.s / 2 });
+const bodyOf = o => (o.before ? { x: o.x, y: o.y } : middleOf(o));
 
 // Fill each run's canvases in the quiet opening, one picture or batch of moon rows per frame.
 async function prepare(g, pictures) {
@@ -63,7 +63,6 @@ function pathOf(points) {
 // ---------- the scene ----------
 // Who runs in the hunt: how it passes the foe (-1 over it, 1 along the ground), how long after the shot it leaps out of the arrow's trail (ms), and
 // where (0 at the moon, 1 close to the foe). One above, one below in turns, evenly apart: none hides another.
-const CHASES = 1.7;                      // how much faster they are after nobody
 const PACK = [['stag', -1, 150, 0.9], ['hound', 1, 200, 0.79], ['hound', -1, 250, 0.64], ['stag', 1, 310, 0.52], ['stag', -1, 370, 0.42], ['hound', 1, 430, 0.3], ['stag', -1, 490, 0.2], ['stag', 1, 550, 0.08]];
 const LEAP = 430, FAST = 0.65;         // ms one of their leaps takes, and how much of the screen's width they run in a second
 const TURNED = 480, BACK = 420;        // ms after the shot the hounds that turn round begin to be there, and how long each is on its way
@@ -78,13 +77,13 @@ function sceneOf(me, dir, currentTargets) {
     for (let i = 0; i < STEPS; i++) { moons.push(yield* moonPicture(r, i / (STEPS - 1), silver)); yield; }
     yield* arrowPictures(pictures, Math.max(60, Math.round(0.5 * W / c)), silver);
     yield* herdPictures(herd, parts, silver);
-    yield* flowerPictures(flowers, silver);
+    if (!currentTargets()[0]?.before) yield* flowerPictures(flowers, silver);
   }
   const stars = Array.from({ length: 52 }, (_, i) => ({ a: (hash(i, 1, 5) * 0.9 + (i % 9) / 9 + 0.05) % 1 * W, y: hash(i, 2, 5) ** 1.3 * 0.78 * H, big: hash(i, 3, 5) < 0.3, beat: 500 + 900 * hash(i, 4, 5) }));
   const path = Array.from({ length: 54 }, (_, i) => ({ far: (i + hash(i, 1, 8)) / 54, lane: i % 2 ? 1 : -1, off: (hash(i, 2, 8) - 0.5) * 0.05 * H, big: hash(i, 3, 8) < 0.45, beat: 180 + 240 * hash(i, 4, 8) }));
   let last = null;
   const scene = { kind: 'moonbow', owner: me, aboveFloor: true, alpha: 1, size, u, c, dir, silver, herd, along, horn, at: (a, y) => ({ x: along(a), y }), clock: 0, dusk: 0, still: false, moon: { a: 0, y: -size, rot: ON_ITS_BACK, k: 0, alpha: 1 }, string: 0, hum: 0,
-    arrow: null, loosed: Infinity, trail: 1, wake: null, rings: [], splinters: [], fawn: null, nobody: false, ahead: [], behind: [], hounds: [], long: 0,
+    arrow: null, loosed: Infinity, trail: 1, wake: null, rings: [], splinters: [], fawn: null, waits: false, ahead: [], behind: [], hounds: [], long: 0,
     // Where everything goes, for where its foes are now. Its middle (O), the way she aims (radians, down), the path, and the end of it in the ground.
     art, moonAt, flowers,
     aims() {
@@ -115,7 +114,7 @@ function sceneOf(me, dir, currentTargets) {
       end.m = Math.max(end.m || lands, 0.12);
       // At the lip there is room to pin the arrow in the foe, with its shaft on-screen.
       if (room >= 3 * s) {
-        const low = Math.min(ground.y, floorY()), down = Math.max(low - end.y, 2 * s), far = scene.nobody ? 10 * s : clamp(down / Math.max(0.42, end.m), 9 * s, 0.2 * W);
+        const low = Math.min(ground.y, floorY()), down = Math.max(low - end.y, 2 * s), far = clamp(down / Math.max(0.42, end.m), 9 * s, 0.2 * W);
         points.push({ a: end.a + Math.min(far, room), y: low, m: Math.max(0.5, end.m) });
       }
       scene.path = pathOf(points);
@@ -178,12 +177,12 @@ function sceneOf(me, dir, currentTargets) {
   }
   // One of them where it is just now, or null: where, how large, which quarter of its leap, how it is turned. It leaps out of the trail onto its row.
   scene.runner = (i, now) => {
-    const [kind, lane, late, from] = PACK[i], t = (now - scene.loosed) * (scene.nobody ? CHASES : 1) - late, first = scene.path.points[1].a;
+    const [kind, lane, late, from] = PACK[i], t = now - scene.loosed - late, first = scene.path.points[1].a;
     if (t < 0) return null;
-    const born = lerp(scene.nobody ? Math.max(scene.O.a, first - room()) : scene.O.a, first - 0.07 * W, from), a = born + FAST * W * t / 1000;
+    const born = lerp(scene.O.a, first - 0.07 * W, from), free = born + FAST * W * t / 1000, stop = first + lerp(0.17, -0.13, i / (PACK.length - 1)) * W, a = scene.waits ? Math.min(free, stop) : free;
     if (a > 1.2 * W) return null;
     const apart = smooth(part(t, 0, 300)), q = scene.lane(a, lane, apart, FEET[kind]), leap = (t / LEAP) % 1, ahead = scene.lane(a + 0.02 * W, lane, apart, FEET[kind]), steep = Math.atan2(ahead.y - q.y, 0.02 * W);
-    return { kind, lane, a, t, born, y: q.y - 0.18 * H * leap * (1 - leap), size: q.size * lerp(0.4, 1, easeOut(part(t, 0, 220))), frame: leap < 0.16 ? 0 : leap < 0.6 ? 1 : leap < 0.84 ? 2 : 3, rot: steep * 0.7 + lerp(-0.24, 0.24, leap), k: Math.min(1, t / 110) * (scene.nobody ? Math.min(1, 2 * scene.trail) : 1) };
+    return { kind, lane, a, t, born, y: q.y - 0.18 * H * leap * (1 - leap), size: q.size * lerp(0.4, 1, easeOut(part(t, 0, 220))), frame: leap < 0.16 ? 0 : leap < 0.6 ? 1 : leap < 0.84 ? 2 : 3, rot: (a < free ? 0 : steep * 0.7) + lerp(-0.24, 0.24, leap), k: Math.min(1, t / 110) };
   };
   // (All of them behind whoever is struck: that one is seen the whole time.)
   function hunt(ctx, now) {
@@ -296,20 +295,17 @@ function bloom(me, spots, pictures, c, ms) {
 }
 
 // ---------- the move ----------
-// Which way she shoots, 1 to the right: from the side with more room.
-const shoots = x => (x > env.W / 2 ? 1 : -1);
-// How long the arrow is on its way from one place to another, in ms.
-const flight = (from, to) => clamp(110 + 210 * (to - from) / env.W, 130, 330);
 // Her glints go by themselves a moment later, but not when she is cut short: then nothing of hers stays.
 const noGlints = me => { for (const prop of [...props]) if (prop.owner === me && prop.kind === 'glint') props.delete(prop); };
-async function moonbow(g, targets, strike, slips = () => null) {
+// `hold`: the first one of these foes is another god, whose own big attack goes through this one before it lands (godsclash.js).
+async function moonbow(g, targets, strike, hold = null) {
   const me = g.me, s = me.s, p = me.pose, { W, H } = env, foes = targets.filter(Boolean), home = me.anchor;
   const duel = duelOn(), watches = duel?.ultra?.targets === targets ? duel.watchers : null;
   const runs = new Map(foes.map(o => [o, o.gen]));
   // The duel starts the opponent's awe run during the charge. Spectators must stay in their original run.
-  const present = o => o.empty || cast.includes(o) && !o.held && (o === foes[0] || (o.gen === runs.get(o) && (!watches || watches.has(o))));
-  const currentTargets = () => foes.filter(present);
-  const dir = foes[0] ? shoots(foes[0].x) : me.x < W / 2 ? 1 : -1, scene = sceneOf(me, dir, currentTargets), { moon, size, c, silver, along } = scene;
+  const present = o => cast.includes(o) && !o.held && (o === foes[0] || (o.gen === runs.get(o) && (!watches || watches.has(o))));
+  const currentTargets = () => hold ? foes : foes.filter(present);
+  const dir = foes[0] ? (foes[0].x > W / 2 ? 1 : -1) : me.x < W / 2 ? 1 : -1, scene = sceneOf(me, dir, currentTargets), { moon, size, c, silver, along } = scene;
   let flowers = null, sways = 0;
   // Where she floats: with her bow hand on the line of the arrow, `back` behind the moon's middle.
   const stand = back => { const { O, angle } = scene, hand = fist(me); return { x: along(O.a - Math.cos(angle) * back) - (hand.x - me.x), y: O.y - Math.sin(angle) * back - (hand.y - me.y) }; };
@@ -379,15 +375,8 @@ async function moonbow(g, targets, strike, slips = () => null) {
     // One breath. Nothing.
     scene.still = true;
     p.eyes = 'closed';
-    let asked = foes.length !== 1;               // (only the one it is all for)
-    await animate(BREATH, g, t => {
-      steady(); laid();
-      if (t > 0.7) p.eyes = dir > 0 ? 'right' : 'left';
-      if (asked || (1 - t) * BREATH > LAST) return;
-      asked = true;
-      const { path } = scene, from = path.points[0].a, place = emptyPlace(slips, foes[0], (1 - t) * BREATH + flight(from, path.end.a) * part(along(foes[0].x), from, path.end.a));
-      if (place) { foes[0] = place; scene.nobody = true; }
-    });
+    const breath = hold ? 620 : BREATH;
+    await animate(breath, g, t => { steady(); laid(); if (t > 0.7) p.eyes = dir > 0 ? 'right' : 'left'; });
     scene.still = false;
     // She lets go, and the arrow is on its way: through all of them, into the ground.
     scene.aims();
@@ -395,22 +384,23 @@ async function moonbow(g, targets, strike, slips = () => null) {
     p.grip = UP;
     pulse(me, 'sideSquash');
     const back = inner + 0.14 * size, springs = () => { const t = clockNow() - scene.loosed, q = Math.exp(-t / 150); moon.k = clamp(0.16 * q * (1 + Math.cos(t / 38)) + Math.max(0, 1 - t / 50), 0, 1); scene.hum = 0.03 * size * Math.exp(-t / 260); moon.a = scene.O.a + 0.012 * size * Math.sin(t / 45) * q; };
+    if (hold) scene.waits = true;
     // (What falls off the hunt as it runs.)
     const sparks = () => { for (let i = 0; i < PACK.length; i++) { const q = scene.runner(i, clockNow()); if (q && q.a < W && Math.random() < (q.t < 60 ? 1 : 0.3)) for (let n = q.t < 60 ? 2 : 1; n > 0; n--) { const at = scene.at(q.a - rand(0, 16) * c, q.y + rand(-4, 12) * c); fx.emit({ kind: 'square', owner: me, aboveFloor: true, ...at, vx: dir * rand(2, 12) * s, vy: rand(-3, 5) * s, life: rand(300, 560), size: rand(0.5, 1), color: pick(silver.slice(0, 4)), shrink: true, fade: 0.9 }); } } };
-    const { path } = scene, start = path.points[0].a, goal = path.end.a;
+    const { path } = scene, start = path.points[0].a, spot = hold && along(foes[0].x), goal = hold ? spot : path.end.a;
     scene.arrow = { a: start, y: path.y(start), angle: scene.angle, long: scene.long, k: 1, ahead: true };
     scene.wake = { a: start, y: 0, angle: 0, long: 0, at: clockNow() };
     scene.hounds = scene.behind.map((o, i, all) => ({ o, at: scene.loosed + TURNED + 200 * i / all.length, ...bodyOf(o), there: false }));
-    const flies = a => {
+    const flight = a => {
       const long = scene.long; let tail = a - long * 0.9;
       for (let i = 0; i < 3; i++) tail = a - long * Math.cos(Math.atan2(path.y(a) - path.y(tail), a - tail));
       Object.assign(scene.arrow, { a, y: path.y(a), angle: Math.atan2(path.y(a) - path.y(tail), a - tail) });
       const { y, angle } = scene.arrow;
       Object.assign(scene.wake, { a, y, angle, long: (a - scene.O.a) / Math.cos(angle) + 0.1 * W });
     };
-    flies(start);
+    flight(start);
     const left = [...scene.ahead], strikes = (o, contact) => {
-      if (o.empty || !present(o)) return;
+      if (!present(o)) return;
       const { x, y } = bodyOf(o), main = o === scene.main;
       if (!strike(o)) return;
       const a = along(x), at = clockNow();
@@ -420,54 +410,51 @@ async function moonbow(g, targets, strike, slips = () => null) {
       flare(me, x, y, silver, { n: main ? 26 : 10, speed: main ? 60 : 26, arm: main ? 6 : 3, aboveFloor: true });
       if (main) slam(me, o.x, o.y, 1.4, false, true);
     };
-    await animate(flight(start, goal) + (foes.length > 2 ? 90 : 0), g, t => {
+    const flying = clamp(110 + 210 * (goal - start) / W, 130, 330) + (foes.length > 2 ? 90 : 0);
+    await animate(flying, g, t => {
       springs(); floats(stand(back), 0.2); sparks();
-      flies(lerp(start, goal, t));
+      flight(lerp(start, goal, t));
       scene.wake.at = clockNow();
+      if (hold) return;
       while (left.length && left[0].a <= scene.arrow.a) { const contact = left.shift(); strikes(contact.o, contact); }
     });
+    if (hold) { await breaks(g, scene, foes[0], hold, () => { springs(); floats(stand(back), 0.2); }); return; }
     // There it stands, and trembles. (Never flat on the ground: its end comes up.)
-    const pinned = path.end === scene.last, at = { ...scene.arrow, y: pinned ? path.end.y : Math.min(path.end.y + 2 * c, floorY()) }, stands = clamp(at.angle, scene.nobody ? 0.6 : 0.3, 0.95), hit = clockNow();
+    const pinned = path.end === scene.last, at = { ...scene.arrow, y: pinned ? path.end.y : Math.min(path.end.y + 2 * c, floorY()) }, stands = clamp(at.angle, 0.3, 0.95), hit = clockNow();
     const trembles = () => { const t = clockNow() - hit; scene.arrow.angle = lerp(at.angle, stands, easeOut(part(t, 0, 160))) + 0.045 * Math.sin(t / 17) * Math.exp(-t / 210); Object.assign(scene.wake, { a: scene.arrow.a, y: scene.arrow.y, angle: scene.arrow.angle }); };
     Object.assign(scene.arrow, { a: at.a, y: at.y, ahead: false });
-    if (!pinned) slam(me, along(at.a), path.end.y, scene.nobody ? 0.5 : 0.9, false, true);
+    if (!pinned) slam(me, along(at.a), path.end.y, 0.9, false, true);
     p.eyes = 'wide';
     // And after it, out of the light it left behind, comes the hunt. A hound for each it didn't go through.
-    if (scene.nobody) await animate(MISSED.stands, g, () => { trembles(); springs(); floats(stand(back), 0.2); sparks(); });
-    else {
-      await animate(HUNTS, g, () => {
-        trembles(); springs(); floats(stand(back), 0.2); sparks();
-        for (const hound of scene.hounds) {
-          if (hound.there) continue;
-          if (present(hound.o)) Object.assign(hound, bodyOf(hound.o));
-          if (clockNow() >= hound.at) { hound.there = true; strikes(hound.o); }
-        }
-      });
-      // Small white flowers grow out of it, and around it. And there comes one more.
-      const { x1, x2, y: groundY } = scene.ground, spots = [];
-      for (let i = 0; i < 15; i++) { const far = (0.05 + 0.9 * (i + rand(0, 0.7)) / 15) * scene.long; spots.push({ x: along(at.a - Math.cos(stands) * far), y: at.y - Math.sin(stands) * far - c, late: 60 + i * 45 + rand(0, 60), most: pick([2, 3, 4, 4]) }); }
-      for (let i = 0; i < 9; i++) { const x = along(at.a) + (i - 4 + rand(-0.4, 0.4)) * 0.018 * W; if (x > x1 && x < x2) spots.push({ x, y: groundY, late: 40 * Math.abs(i - 4) + rand(0, 80), most: pick([2, 3, 4, 4]) }); }
-      flowers = bloom(me, spots, scene.flowers, c, BLOOMS + RISES + RESTS - 120);
-      const main = scene.ahead.find(q => q.o === scene.main)?.a ?? 0.7 * W, low = scene.main ? groundUnder(scene.main) : { y: floorY(), x1: 0, x2: W }, edge = Math.min(along(low.x1), along(low.x2));
-      scene.fawn = { at: clockNow() + 160, from: Math.max(-0.08 * W, edge - 0.02 * W, main - 0.55 * W), stop: Math.max(edge + 0.02 * W, main - Math.max(0.1 * W, 22 * s)), y: low.y };
-      if (scene.fawn.from < edge) scene.fawn.from = edge;
-      putAway(me);
-      p.eyes = dir > 0 ? 'right' : 'left';
-      await animate(BLOOMS, g, t => { trembles(); springs(); floats(stand(back), 0.1); sparks(); scene.arrow.k = 1 - smooth(part(t, 0.35, 1)); });
-      scene.arrow = null;
-    }
+    await animate(HUNTS, g, () => {
+      trembles(); springs(); floats(stand(back), 0.2); sparks();
+      for (const hound of scene.hounds) {
+        if (hound.there) continue;
+        if (present(hound.o)) Object.assign(hound, bodyOf(hound.o));
+        if (clockNow() >= hound.at) { hound.there = true; strikes(hound.o); }
+      }
+    });
+    // Small white flowers grow out of it, and around it. And there comes one more.
+    const { x1, x2, y: groundY } = scene.ground, spots = [];
+    for (let i = 0; i < 15; i++) { const far = (0.05 + 0.9 * (i + rand(0, 0.7)) / 15) * scene.long; spots.push({ x: along(at.a - Math.cos(stands) * far), y: at.y - Math.sin(stands) * far - c, late: 60 + i * 45 + rand(0, 60), most: pick([2, 3, 4, 4]) }); }
+    for (let i = 0; i < 9; i++) { const x = along(at.a) + (i - 4 + rand(-0.4, 0.4)) * 0.018 * W; if (x > x1 && x < x2) spots.push({ x, y: groundY, late: 40 * Math.abs(i - 4) + rand(0, 80), most: pick([2, 3, 4, 4]) }); }
+    flowers = bloom(me, spots, scene.flowers, c, BLOOMS + RISES + RESTS - 120);
+    const main = scene.ahead.find(q => q.o === scene.main)?.a ?? 0.7 * W, low = scene.main ? groundUnder(scene.main) : { y: floorY(), x1: 0, x2: W }, edge = Math.min(along(low.x1), along(low.x2));
+    scene.fawn = { at: clockNow() + 160, from: Math.max(-0.08 * W, edge - 0.02 * W, main - 0.55 * W), stop: Math.max(edge + 0.02 * W, main - Math.max(0.1 * W, 22 * s)), y: low.y };
+    if (scene.fawn.from < edge) scene.fawn.from = edge;
+    putAway(me);
+    p.eyes = dir > 0 ? 'right' : 'left';
+    await animate(BLOOMS, g, t => { trembles(); springs(); floats(stand(back), 0.1); sparks(); scene.arrow.k = 1 - smooth(part(t, 0.35, 1)); });
+    scene.arrow = null;
     // The moon goes up again, and she comes down.
-    // (After nobody the hunt is still running.)
-    const { nobody } = scene, up = { ...moon }, away = { x: me.x, y: me.y };
-    if (nobody) putAway(me);
+    const up = { ...moon }, away = { x: me.x, y: me.y };
     Object.assign(p, { legs: 'spread', armL: 'down', armR: 'down', eyes: 'down' });
     setShape(me, 'normal', 'front');
     scene.string = 0; moon.k = 0;
-    await animate(nobody ? MISSED.rises : RISES, g, t => {
+    await animate(RISES, g, t => {
       const to = home && spotPoint(me, home), k = easeInOut(t);
       moon.rot = lerp(up.rot, ON_ITS_BACK, easeOut(Math.min(1, t * 1.6))); moon.y = lerp(up.y, -0.62 * size, t * t);
-      scene.dusk = 1 - (nobody ? 1 : 0.6) * t;
-      if (nobody) { scene.trail = 1 - part(t, 0.45, 1); scene.arrow.k = 1 - smooth(part(t, 0.3, 0.9)); }
+      scene.dusk = 1 - 0.6 * t;
       if (to) { me.x = lerp(away.x, to.x, k); me.y = lerp(away.y, to.y, t * t) - 0.05 * H * Math.sin(Math.PI * t); }
       me.rot = 0.05 * Math.sin(t * 9) * (1 - t);
       if (Math.random() < 0.4) motes(me, me.x, me.y, silver, { n: 1, spread: 4, rise: 6, aboveFloor: true });
@@ -476,7 +463,7 @@ async function moonbow(g, targets, strike, slips = () => null) {
     if (home && spotPoint(me, home)) { Object.assign(me, { anchor: home, dest: null, moving: false, ...(({ x, y }) => ({ x, y }))(spotPoint(me, home)) }); } else { Object.assign(me, { dest: null, moving: false }); await fallDown(g); }
     Object.assign(p, { legs: 'stand', armL: 'side', armR: 'side', eyes: dir > 0 ? 'right' : 'left' });
     pulse(me, 'squash'); leaves(me, me.x, me.y, 4, true); moon.alpha = 0;
-    if (!nobody) await animate(RESTS, g, t => { scene.dusk = 0.4 * (1 - t); scene.trail = 1 - easeOut(part(t, 0.3, 1)); });
+    await animate(RESTS, g, t => { scene.dusk = 0.4 * (1 - t); scene.trail = 1 - easeOut(part(t, 0.3, 1)); });
   } finally {
     for (const prop of [scene, flowers]) props.delete(prop);
     noGlints(me);
@@ -485,10 +472,111 @@ async function moonbow(g, targets, strike, slips = () => null) {
     Object.assign(me, { rot: 0, rotAround: 'feet', dest: null, moving: false });
   }
 }
+// She is up in the air over what is under her there: whoever goes on from here brings her down (jump).
+function over(me) {
+  const { ledge, g } = surfaceBelow(me.x, me.y);
+  Object.assign(me, { anchor: { ledge, dx: me.x - g.x1, rest: 'stand' }, jump: Math.max(0, g.y - me.y), y: g.y });
+}
+
+// ---------- against another god ----------
+// The arrow hangs in the air right before that one, and the hunt, to both sides of it, runs on the spot.
+async function breaks(g, scene, spot, hold, floats) {
+  const { me } = g, p = me.pose, tip = scene.arrow, dir = scene.dir;
+  await hold.until(g, () => ({ x: spot.x, y: spot.y }), () => {
+    const { a, y, angle } = tip;
+    for (let i = 0; i < 40; i++) { const far = scene.long * i / 40, q = scene.at(a - Math.cos(angle) * far, y - Math.sin(angle) * far); fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: q.x, y: q.y, vx: rand(-10, 10) * me.s, vy: -rand(-4, 22) * me.s, g: 46 * me.s, life: rand(380, 760), size: rand(0.8, 1.8), color: pick(scene.silver.slice(0, 4)), shrink: true, fade: 1 }); }
+    props.delete(scene);
+    hold.leaves(rollsOff(me, scene, spot));
+  }, () => { floats(); Object.assign(tip, { a: scene.along(spot.x), y: spot.y + 0.5 * me.s * Math.sin(clockNow() / 16) }); });
+  over(me);                              // (so that what the blow does to the ground is done to the ground)
+  const t0 = clockNow();
+  p.eyes = 'wide'; p.grip = UP;
+  await hold.struck(g, () => { const t = Math.min(1, (clockNow() - t0) / 220); me.rot = -dir * 0.12 * t; });
+}
+// What is left of it: the string has torn, the moon swings back onto its feet, rolls off along the ground and up into the sky again, and the stags sit down.
+const ROLLS = 660, SITS = 1700, ROLL_SCALE = 0.28;
+function rollsOff(me, scene, foe) {
+  const { silver, u, c, dir, size, herd, moon } = scene, { W, H } = env, t0 = clockNow(), r = Math.floor(HORN * size / u), picture = scene.moonAt(0), own = moonShape(r, 0).radius * u, radius = own + 0.12 * r * u, ends = scene.horn(0), taken = [];
+  const low = floorY(), from = { a: moon.a - Math.cos(moon.rot) * own * ROLL_SCALE, y: moon.y - Math.sin(moon.rot) * own * ROLL_SCALE }, sits = PACK.map((q, i) => (q[0] === 'stag' ? scene.runner(i, t0) : null)).filter(q => q && q.a < 0.97 * W).slice(0, 3)
+    // (Beside the other god and beside each other, never on top of anybody.)
+    .map((q, i) => { const { x: runs } = scene.at(q.a, 0), room = 30 * partOf(c) * c, free = x => x > 0 && x < W && [foe.x, ...taken].every(other => Math.abs(other - x) >= room), x = [0, 1, -1, 2, -2, 3, -3, 4, -4].map(n => runs + n * room / 2).find(free) ?? runs, g = (taken.push(x),  surfaceBelow(x, q.y).g); return { x, from: q.y, y: g.y - FEET.sits * partOf(c) * c, face: i % 2 ? -dir : dir }; });
+  const prop = { kind: 'moonrolls', owner: me, moonSize: size * ROLL_SCALE, aboveFloor: true, alpha: 1, draw(now) {
+    const { ctx } = env, t = now - t0;
+    if (t >= Math.max(ROLLS, SITS)) { props.delete(prop); return; }
+    if (t < ROLLS) {
+      // (It rolls like the whole moon would, whose middle this is.)
+      const drops = easeInOut(part(t, 0, 190)), rolls = part(t, 190, ROLLS) ** 1.5, rises = part(t, 370, ROLLS) ** 2, a = lerp(from.a, moon.a, drops) - 1.5 * own * rolls, y = lerp(from.y, low - radius * ROLL_SCALE, drops) - rises * (H + 1.4 * own * ROLL_SCALE);
+      const rot = lerp(moon.rot, ON_ITS_BACK, drops) + 0.2 * Math.sin(part(t, 190, 420) * 2 * Math.PI) - 1.5 * rolls;
+      ctx.save();
+      if (dir < 0) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+      ctx.translate(Math.round(a), Math.round(y)); ctx.rotate(rot); ctx.scale(ROLL_SCALE, ROLL_SCALE); ctx.translate(own, 0);
+      // The two ends of the string.
+      for (const side of [-1, 1]) if (t < 310) { ctx.save(); ctx.globalAlpha = 1 - t / 310; ctx.translate(ends.x, side * ends.y); ctx.rotate(-side * (Math.PI / 2 + 0.9 * Math.sin(t / 60) * Math.exp(-t / 260) + 0.7 * easeOut(part(t, 0, 200)))); ctx.fillStyle = silver[0]; ctx.fillRect(0, -c, ends.y * (1 - 0.5 * part(t, 0, 300)), 2 * c); ctx.restore(); }
+      show(ctx, picture, u);
+      ctx.restore();
+    }
+    for (const q of sits) { const k = part(t, 0, 260); ctx.save(); ctx.globalAlpha = part(SITS - t, 0, 420); ctx.translate(Math.round(q.x), Math.round(lerp(q.from, q.y, k * k))); if (q.face < 0) ctx.scale(-1, 1); show(ctx, k < 1 ? herd.stag[2] : herd.sits, c); ctx.restore(); }
+  } };
+  return prop;
+}
+
+// Her own through another god's: her bow drawn, a small moon around it, and the arrow of moonlight, as large as from the moon.
+async function shootsThrough(g, from, foe, hit) {
+  const me = g.me, s = me.s, p = me.pose, { W, H } = env, dir = Math.sign(foe.x - me.x) || me.face || 1, silver = silverOf(me), c = Math.max(2, Math.round(H / 270)), long = Math.max(16, Math.round(0.42 * W / c)), pictures = {}, herd = {}, flowers = [];
+  let small;
+  function* art() {
+    small = yield* moonPicture(12, 0.4, silver); yield;
+    yield* arrowPictures(pictures, long, silver);
+    yield* herdPictures(herd, partOf(c), silver, true);
+    yield* flowerPictures(flowers, silver);
+  }
+  const aim = () => { const hand = fist(me), at = from.there ? from : middleOf(foe); return clamp(Math.atan2(at.y - hand.y, Math.abs(at.x - hand.x)), -0.7, 0.7); };
+  const glow = { kind: 'smallmoon', owner: me, aboveFloor: true, alpha: 0, draw() { if (!small) return; const { ctx } = env, q = fist(me); ctx.save(); ctx.translate(Math.round(q.x + dir * 3 * s), Math.round(q.y)); if (dir < 0) ctx.scale(-1, 1); ctx.rotate(Math.PI / 2 - p.armR); show(ctx, small, s); ctx.restore(); } };
+  const it = { kind: 'silverarrow', owner: me, aboveFloor: true, alpha: 1, head: null, at: null, drawFront(now) {
+    if (!it.at) return;
+    const { head, shaft } = pictures, { ctx } = env, { x, y, way, far } = it.at, n = clamp(Math.round(far / c) - 15, 0, shaft.w), angle = Math.atan2(way[1], way[0]);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle); if (dir < 0) ctx.scale(1, -1); ctx.imageSmoothingEnabled = false;
+    if (n) ctx.drawImage(shaft.canvas, 0, 0, n, shaft.h, -(n + 15) * c, shaft.y * c, n * c, shaft.h * c);
+    show(ctx, head, c);
+    // (A stag on either side of it.)
+    for (const side of [-1, 1]) if (far > 90 * c * (side < 0 ? 0.7 : 1)) { ctx.save(); ctx.translate(-(side < 0 ? 44 : 70) * c, side * 19 * c); ctx.rotate(0.2 * Math.sin(now / 60 + side)); show(ctx, herd.stag[Math.floor(now / 85 + side) % 4], c * 0.62); ctx.restore(); }
+    ctx.restore();
+  } };
+  setShape(me, 'side', 'side', dir);
+  try {
+    Object.assign(p, { variant: 'nobow', grip: UP, wrist: 0, eyes: 'wide', armR: 0.35 });
+    props.add(glow);
+    const ready = k => {
+      p.armR = lerp(0.35, Math.PI / 2 - aim(), k); p.grip = k > 0.35 ? 'bowPulled' : UP; glow.alpha = 0.9 * k; me.rot = -dir * 0.08 * k;
+      const q = fist(me), w = rand(0, 2 * Math.PI), d = rand(9, 16) * s;
+      fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: q.x + Math.cos(w) * d, y: q.y + Math.sin(w) * d, vx: -Math.cos(w) * d * 3, vy: -Math.sin(w) * d * 3, life: 320, size: rand(0.6, 1.2), color: pick(silver.slice(0, 3)), fade: 1 });
+    };
+    await Promise.all([prepare(g, art()), animate(420, g, t => ready(easeOut(t)))]);
+    await from.comes(g, () => ready(1));
+    p.grip = UP; pulse(me, 'sideSquash');
+    props.add(it);
+    await flies(g, arrowTip(me), from, foe, at => { it.at = at; it.head = { x: at.x, y: at.y }; glow.alpha = Math.max(0, glow.alpha - 0.08); }, (at, way) => {
+      hit(at, way);
+      flare(me, at.x, at.y, silver, { n: 26, speed: 46, arm: 5, aboveFloor: true });
+      slam(me, foe.x, foe.y, 1, false, true);
+      props.delete(it);
+      const low = groundUnder(foe), spots = foe.jump < foe.s ? Array.from({ length: 9 }, (_, i) => ({ x: foe.x + (i - 4) * 5 * s + rand(-s, s), y: low.y, late: 60 * Math.abs(i - 4), most: pick([2, 3, 4]) })).filter(q => q.x > low.x1 && q.x < low.x2) : [];
+      from.leaves(bloom(me, spots, flowers, c, 1700));
+      for (let i = 0; i < 40; i++) { const far = Math.min(it.at.far, long * c) * i / 40; fx.emit({ kind: 'square', owner: me, aboveFloor: true, x: at.x - way[0] * far, y: at.y - way[1] * far, vx: way[0] * rand(4, 26) * s, vy: rand(-8, 8) * s, life: rand(300, 620), size: rand(0.8, 1.7), color: pick(silver.slice(0, 4)), shrink: true, fade: 1 }); }
+    });
+    await animate(420, g, t => { me.rot = -dir * 0.08 * (1 - t); p.armR = lerp(Math.PI / 2, 0.35, easeInOut(t)); });
+  } finally {
+    for (const prop of [it, glow]) props.delete(prop);
+    noGlints(me);
+    putAway(me);
+    p.eyes = 'center'; me.rot = 0;
+  }
+}
 
 export default {
   label: 'Moon bow',
-  ultra: moonbow,
-  // Toward her, low under the arrow. (On the other side the hunt runs on.)
-  clear: (me, foe) => { const dir = shoots(foe.x); return [{ side: -dir, low: true }, { side: 0, over: 0.45 * env.H, after: MISSED.stands + 0.7 * MISSED.rises }]; },
+  meets: { lands: 4460, clash },
+  ultra: (g, targets, strike) => moonbow(g, targets, strike),
+  comes: (g, foe, hold) => moonbow(g, [before(foe, g.me)], null, hold),
+  through: shootsThrough,
 };
