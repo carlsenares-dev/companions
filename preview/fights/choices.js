@@ -65,8 +65,9 @@ export const thingsFor = (designs, c) => THINGS.filter(t => canDo(t, both(design
 export const doersFor = (designs, c) => thingOf(c).by?.(both(designs, c)) ?? [];
 export const rowsFor = (designs, c) => thingOf(c).rows?.(designs, c, both(designs, c)) ?? {};
 export const thirdFor = (designs, c) => thingOf(c).third?.(both(designs, c)) ?? null;
-// Where they can start. (Somebody who comes to them needs a place beside them, on the same thing.)
-export const placesFor = (designs, c) => [option('floor', 'Floor'), option('window', 'Window'), ...(c.third ? [] : [option('windows', 'Two windows')])];
+// Where they can start. (Somebody who comes to them needs a place beside them, on the same thing. And whoever has to get away from a big attack
+// needs all the room there is, also up over it.)
+export const placesFor = (designs, c) => [option('floor', 'Floor'), ...(c.end === 'past' ? [] : [option('window', 'Window'), ...(c.third ? [] : [option('windows', 'Two windows')])])];
 
 // Who can be chosen for a place, the ones that fit best there first.
 export function whoFor(designs, c, place) {

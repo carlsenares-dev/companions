@@ -80,7 +80,7 @@ function show() {
     third && choice.do !== 'together' && el('button', { id: 'third', className: 'face', onclick: () => open('third') }, ...(choice.third ? [picture(choice.third), designs[choice.third].name] : ['+ Friend'])),
     rows.wins && part(rows.wins, choice.wins, wins => choose({ wins })),
     rows.winner && part(sides(rows.winner), choice.winner, winner => choose({ winner }), withFace),
-    part(placesFor(designs, choice), choice.on, on => choose({ on })),
+    placesFor(designs, choice).length > 1 && part(placesFor(designs, choice), choice.on, on => choose({ on })),
   ].filter(Boolean));
   showRun();
   fit();

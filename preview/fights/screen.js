@@ -1,7 +1,8 @@
-// The two desks: a wide one, and one for a narrow page, each always of the same size. The windows as in fights.html.
+// The two desks: a wide one, and one for a narrow page, each always of the same size (l, t, w, h of its two windows). Under the windows there is room
+// for the biggest of them on the floor, and over them for a weapon that is heaved up.
 export const DESKS = {
-  wide: { w: 1290, h: 540, browser: [38, 170, 645, 292], writer: [710, 206, 542, 262] },
-  narrow: { w: 642, h: 441, browser: [14, 166, 346, 208], writer: [374, 198, 254, 182] },
+  wide: { w: 1290, h: 540, browser: [38, 176, 645, 208], writer: [710, 212, 542, 184] },
+  narrow: { w: 642, h: 501, browser: [14, 176, 346, 178], writer: [374, 208, 254, 152] },
 };
 const BAR = 30, FLOOR = 6;
 

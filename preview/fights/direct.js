@@ -72,15 +72,17 @@ export function directing(c, all, run) {
     const live = duelOn();
     if (live && live !== D) {
       D = live; began = null;
-      const make = PLANS[c.do]?.(c, D, { me, sides });
-      plan = make ?? null;
+      plan = PLANS[c.do]?.(c, D, { me, sides }) ?? null;
       if (plan) D.asks = who => (plan ? plan.asks(who) : null);
     }
     if (live && third?.idle && !live.result) run(third, g => watch(g, live));
     if (!live || !plan) return;
     if (D.endAt !== Infinity) began ??= now;
     if (began !== null) plan.each(now, now - began);
-    if (plan.came()) { plan = null; D.asks = null; for (const f of D.f.values()) if (f.next === Infinity) Object.assign(f, { next: now + 400, runAt: 0, high: 0 }); }
+    if (!plan.came()) return;
+    // (It is there: from here on they do as they like again.)
+    plan = null; D.asks = null;
+    for (const f of D.f.values()) for (const [key, by] of [['next', now + 400], ['runAt', 0], ['high', 0]]) if (f[key] === Infinity) f[key] = by;
   };
 }
 

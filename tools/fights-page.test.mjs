@@ -3,49 +3,11 @@
 //   node --test tools/fights-page.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { live, designs } from './lib/live.mjs';
-import { testDesign } from './skin/test-design.mjs';
+import { designs, play } from './lib/page-fight.mjs';
 
-const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await import('../engine/abilities.js'), { DRAWN } = await import('../engine/abilities/playerextras.js');
-const { FIRST, THINGS, doersFor, placesFor, read, rowsFor, said, settled, thingsFor, whoFor, write } = await import('../preview/fights/choices.js');
-const { directing, equip, place, winsFor } = await import('../preview/fights/direct.js'), { DESKS, snapshotOf } = await import('../preview/fights/screen.js');
-for (const key of ['gardener', 'keeper']) { const design = testDesign(key); designs[design.id] = design; }
-await loadAbilities(designs);
+const { FIRST, THINGS, doersFor, placesFor, read, rowsFor, settled, thingsFor, whoFor, write } = await import('../preview/fights/choices.js');
 const [SKIN, OTHER] = ['skin-gardener', 'skin-keeper'];
 
-// One fight as the page starts it, to its end: what came in it, and when. The first picture of a big attack counts, and what it did.
-async function play(wanted, { seed = '1', desk = 'wide', most = 70000 } = {}) {
-  const c = settled(designs, { ...wanted, seed }), usual = { ...DRAWN }, { w: width, h: height } = DESKS[desk], screen = snapshotOf(DESKS[desk]);
-  const kept = new Map([['gods.wins', winsFor(c)]]), storage = { get: key => kept.get(key) ?? null, set: (key, value) => { kept.set(key, value); } };
-  const ids = [c.left, c.right, c.third].filter(Boolean);
-  const world = await live(ids, { surfaces: screen.surfaces, occluders: screen.occluders, layered: true, floor: screen.floor, width, height, size: 3, storage, seed: Object.values(said(designs, c)).join(),
-    options: { gatherings: 'never', initialSpots: Object.fromEntries(ids.map(id => [id, { surfaceId: 'floor', at: 0.5, rest: 'stand' }])) } });
-  const saw = { c, big: [], came: {}, errors: world.errors };
-  try {
-    const { all } = world.runtime.inspect;
-    place(c, all); equip(c, all);
-    for (let k = 0; k < 14; k++) await world.frame();
-    const direct = directing(c, all, world.runtime.commands.run), from = world.now, note = what => { saw.came[what] ??= world.now - from; };
-    world.runtime.commands.startDuel(all[c.left], all[c.right]);
-    let D = null, last = null;
-    while (!D || duelOn() || ids.some(id => !all[id].idle)) {
-      assert.ok(world.now - from < most, `it ends: ${write(designs, c)}`);
-      await world.frame();
-      direct(world.now);
-      D ??= duelOn();
-      if (!D) continue;
-      const U = D.ultra;
-      if (U && U !== last) { last = U; saw.big.push({ U, by: U.by.design.id, with: U.friend?.design.id ?? null, name: D.f.get(U.by).ultra }); note('big'); }
-      if (D.help) { saw.helper = D.help.me.design.id; note('help'); if (D.help.hit) saw.helped = true; }
-      for (const [me, f] of D.f) {
-        if (f.attack?.connected) note(`${me.design.id} ${f.attack.id}`);
-        if (f.kit?.extra?.used) note(`${me.design.id} uses ${f.kit.extra.id}`);
-      }
-    }
-    for (const one of saw.big) one.struck = [...one.U.struck].map(me => me.design.id);
-    return Object.assign(saw, { result: D.result, winner: D.result?.winner?.design.id ?? null, gods: kept.get('gods.wins') });
-  } finally { Object.assign(DRAWN, usual); await world.close(); }
-}
 const fine = ({ errors, c }) => assert.deepEqual(errors.map(e => e.stack ?? String(e)), [], write(designs, c));
 // Every way this thing can be chosen for a pair.
 function ways(wanted) {
