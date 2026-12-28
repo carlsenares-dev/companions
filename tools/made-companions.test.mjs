@@ -744,10 +744,10 @@ test('a file of another kind is no companion: not shown, not counted, and named 
 });
 
 test('a file that comes in for another companion is set like that one, as far as it has that, before it is on screen', async () => {
-  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', does: { jetpack: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
+  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', does: { nap: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
   live.runtime.setCompanion(old, { ...chosen, skin });         // (a skin of its own, which only that one can have)
   const { worn, skin: wears, ...was } = live.runtime.getCompanion(old);
-  assert.deepEqual([worn?.skin, wears, was.size, was.activity, was.outfit.head, was.does], ['original', skin, 2, 'calm', 'crown', { jetpack: false }], 'there is something to take over');
+  assert.deepEqual([worn?.skin, wears, was.size, was.activity, was.outfit.head, was.does], ['original', skin, 2, 'calm', 'crown', { nap: false }], 'there is something to take over');
   const { id, onScreen } = await made.takeIn(file, { how: 'both', like: old });
   assert.deepEqual([onScreen, live.runtime.getCompanion(id)], [true, { ...was, skin: 'original' }]);
   assert.deepEqual(JSON.parse(live.saved.get(`companion.${id}`)), live.runtime.getCompanion(id), 'and it is saved');

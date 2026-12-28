@@ -269,7 +269,7 @@ if (debug) window.__companions = { runtime, store, config, pacer };
 // It runs while this monitor isn't paused (the tray, a locked screen, full screen in front) and
 // someone is on it (a visitor for a Show me too, or one about to come for it): an empty overlay
 // draws nothing and costs nothing.
-const LAST_FRAMES = 1000;   // ms: the last one's puff plays out, then the canvas is clear
+const LAST_FRAMES = 1000;   // ms: the last one's puff plays out, then the canvas is cleared
 let paused = config.paused, running = false, resting = null, showing = 0, arriving = false;
 if (!paused) lease.begin(config.stretch);
 const someone = () => runtime.inspect.cast.length > 0 || showing > 0 || arriving;
@@ -280,14 +280,19 @@ function update() {
   if (want) { if (!running) { runtime.resume(); running = true; } return; }
   if (!running) return;
   if (paused) { runtime.pause(); running = false; return; }
-  // The last one left: frames go on until its puff is over and the canvas is clear, then it
-  // rests (after that frame is done: pausing inside it would leave its next frame queued).
+  // The last one left: frames go on until its puff is over, then it rests (after that frame is done:
+  // pausing inside it would leave its next frame queued). What isn't over by then would stay as it is until somebody comes.
   let since = null;
   resting = runtime.on('frame', now => {
     since ??= now;
     if (now - since < LAST_FRAMES) return;
     resting?.(); resting = null;
-    setTimeout(() => { if (!someone() && running) { runtime.pause(); running = false; } }, 0);
+    setTimeout(() => {
+      if (someone() || !running) return;
+      runtime.pause(); running = false;
+      const ctx = canvas.getContext('2d');
+      ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
+    }, 0);
   });
 }
 

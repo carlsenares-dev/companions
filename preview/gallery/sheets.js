@@ -94,6 +94,7 @@ import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
+import * as playercake from '../../engine/abilities/playercake.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
 import { remind } from '../../engine/abilities/reminder.js';
 import { copyTo } from '../../engine/abilities/filecopy.js';
@@ -389,7 +390,7 @@ function posesOf(design, S) {
     ['picked up', d({ pose: { legs: 'kick', armL: 'up', armR: 'up', eyes: 'wide' }, rot: 0.3, rotAround: 'top' })],
     ['dancing', d({ pose: { armL: 'up', armR: 'up', legs: 'spread', glasses: true }, rot: 0.14 })],
   ];
-  list.push(['suit and top hat', d({ outfit: { body: 'suit', head: 'tophat' } })]);   // every outfit is on the outfits sheet
+  if (Object.hasOwn(wardrobe(design, 'body'), 'suit')) list.push(['suit and top hat', d({ outfit: { body: 'suit', head: 'tophat' } })]);   // every outfit is on the outfits sheet
   // Its looks, but not the frames of its idle animation or pieces drawn as part of something else
   // (the Kitsune's tails behind a disguise): those show in its moves.
   const pieces = Object.keys(design.body.variants || {}).filter(v => design.body.variants[v].piece);
@@ -2033,6 +2034,15 @@ const STRIPS = [
       await buildAcross(spot, g, from, { slip: true });
       arrive(g.me, spot);
     } },
+  // ... and their cake (abilities/playercake.js), for one friend and for everybody.
+  { id: 'player-cake', title: 'Player skins: a cake for two', S: 3, w: 92, h: 38, frames: 24, wrap: 6, longest: 20000, start: ['floor', 14], cast: ['clawd'],
+    about: 'It brings a friend a big round cake on its hands, iced in its own main color. It cuts one slice and holds it out, and eats that itself. Then it pushes all the rest over: that is for you. The friend eats up to the last slice and pushes that back, and they share it.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 64] }] }],
+    run: (g, w, [friend]) => playercake.two([g, friend], playercake.tableForTwo(g.me, friend.me)) },
+  { id: 'player-cake-all', title: 'Player skins: cake for everybody', S: 3, w: 180, h: 78, frames: 20, wrap: 4, longest: 30000, start: ['floor', 80], blocks: [[4, 50, 38], [128, 176, 44]], cast: ['clawd', 'duck', 'chrome', 'cat', 'ghost'],
+    about: 'It rings on the plate with its sword, and up to five come from wherever they are. Each gets a slice, eats it and goes back to its place. The last slice was to be its own, but somebody hasn\'t had any. So what is left for the baker is the cherry.',
+    rows: ds => [{ design: testDesign('keeper'), label: 'Lighthouse keeper\n(a test skin)', with: [[ds.clawd, 'floor', 57], [ds.duck, 'floor', 122], [ds.chrome, 0, 26], [ds.cat, 1, 162], [ds.ghost, 1, 138]].map(([design, ...start]) => ({ design, start })) }],
+    run: (g, w, others) => { const table = playercake.tableForAll(g.me, others.map(o => o.me)); return playercake.all([g, ...table.guests.map(({ o }) => others.find(one => one.me === o))], table); } },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
     hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
@@ -2473,6 +2483,13 @@ const STRIPS = [
     about: 'Back it tips, then forward, and a slosh of coffee flies over the rim and comes down on the bug.',
     rows: ds => [{ design: ds.coffee, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('coffeesplash').attack(g, mite); } } },
+  { ...ACT, id: 'mocha-balloon', title: 'Mocha goes by balloon', S: 3, w: 104, h: 104, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['coffee'],
+    about: 'Its steam draws a hot-air balloon, and this one holds. Slowly up, then across. It nods off, the balloon goes limp like a nightcap, and one big puff catches it.',
+    rows: ds => [{ design: ds.coffee, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'steamballoon') },
+  // Ferris (abilities/alwayssideways.js).
+  { ...ACT, id: 'ferris-sideways', title: 'Ferris only goes sideways', S: 3, w: 104, h: 70, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['ferris'],
+    about: 'It turns until the way there is sideways, one click too far and back, and scuttles off through thin air. Half way it feels for the ground. There is none.',
+    rows: ds => [{ design: ds.ferris, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'alwayssideways') },
   // The Kasa-obake's prank on a friend, its umbrella tricks (abilities/licksurprise.js, umbrellaspin.js,
   // umbrelladrift.js, gustride.js) and its nap in an umbrella stand (umbrellastand.js).
   { ...ACT, id: 'kasa-prank', title: 'Kasa-obake: a lick and a boo', S: 3, w: 84, h: 40, frames: 16, wrap: 8, start: ['floor', 16], cast: ['kasa-obake', 'clawd', 'duck'],
@@ -3706,6 +3723,9 @@ const STRIPS = [
     about: 'He loads a walnut and fires the kernel.',
     rows: ds => [{ design: ds.nutcracker, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('walnutshot').attack(g, mite); } } },
+  { ...ACT, id: 'nutcracker-cannon', title: 'The Nutcracker and his toy cannon', S: 3, w: 104, h: 84, frames: 30, wrap: 6, start: ['floor', 16], blocks: [[64, 102, 36]], cast: ['nutcracker'],
+    about: 'A salute, in he climbs, and nothing. He has a look. Boom! His moustache comes after him by itself.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'toycannon') },
   { ...ACT, id: 'nutcracker-nap', title: 'The Nutcracker asleep on duty', S: 5, w: 40, h: 28, frames: 24, wrap: 6, start: ['floor', 19], cast: ['nutcracker'],
     about: 'A snore comes out, falls back in and cracks in two.',
     rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6400, bed: false }) },
@@ -4070,7 +4090,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     await add(() => ({ ...companionSheet(design), file: `${design.id}/poses.png` }));
     await add(() => ({ ...skinsSheet(design), file: `${design.id}/skins.png` }));
     if (design.body.kind === 'block') for (const [make, name] of [[paintedSheet, 'painted'], [ownMovesSheet, 'own-moves']]) await add(() => ({ ...make(design), file: `${design.id}/${name}.png` }));
-    await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
+    if (design.outfits?.length) await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
     for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
@@ -4095,7 +4115,7 @@ export async function buildSheets(onProgress = () => {}) {
     await add(() => companionSheet(design));
     await add(() => skinsSheet(design));
     if (design.body.kind === 'block') for (const make of [paintedSheet, ownMovesSheet]) await add(() => make(design));
-    await add(() => outfitsSheet(design));
+    if (design.outfits?.length) await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }
   await add(() => whatColorsSheet());

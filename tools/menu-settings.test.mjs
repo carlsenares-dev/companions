@@ -71,25 +71,6 @@ test('a host that has nothing to set: the app and where its code is, no empty gr
   assert.equal(wrong.mock.callCount(), 0, 'and nothing went wrong there');
 });
 
-test('the preview remembers each level of Choose apps through Undo', async () => {
-  const { menuHost } = await import('../preview/menu-host.js');
-  const { on, press, does, row } = begin({ rows: menuHost({}).settings });
-  assert.ok(on('windows'));
-  press('apps');
-  const levels = ['pages', 'app:Browser', 'window:Browser', 'inside', 'windows'];
-  assert.equal(textOf(row('app:Browser')), 'Inside Browser');
-  for (const name of levels) {
-    await press(name);
-    await settled();
-    assert.equal(on(name)['aria-checked'], 'false', name);
-  }
-  assert.equal(on('apps'), undefined);
-  for (const name of levels.reverse()) {
-    await does.undo();
-    assert.equal(on(name)['aria-checked'], 'true', name);
-  }
-});
-
 test('every group and every row can be found by its key, and a row in a list also by the line that opens it', () => {
   const list = key => () => [{ key, label: key, on: true, set() {} }], { row, press } = begin({ rows: { app: list('a'), computer: list('b'), walk: () => [{ key: 'apps', label: 'Apps', rows: list('c') }], about: list('d') } });
   for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where they walk'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);

@@ -39,7 +39,7 @@ export function movesOf(runtime, me, theirs = []) {
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
   const these = (...ids) => ids.map(one => actions.find(action => action.id === one)).filter(Boolean).map(habit);
-  // The ways to travel that everybody has: one with ways of its own starts without them.
+  // The general ways to travel, where it can go by them: one that somebody made, with ways of its own, starts without them.
   const general = startsWithIt => actions.filter(action => action.general && canByDefault(design, action.id) === startsWithIt).map(habit);
 
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);

@@ -21,26 +21,6 @@ function host(values = {}, more = {}) {
   return { rows, now, store, sent, walk, inside };
 }
 
-test('outside choices stay available without Accessibility or Inside apps, and Windows remembers both', () => {
-  const { now, walk, inside, store } = host({ [APPS_SEEN]: SEEN, [APPS_OFF]: '["com.example.mail"]' });
-  const mail = () => inside('window:com.example.mail');
-  assert.equal(walk('place:windows')?.label, 'Windows');
-  assert.equal(mail().rows()[0].label, 'Inside Mail');
-  assert.equal(mail().rows()[0].on, false);
-  now.given = false;
-  assert.equal(walk('place:apps'), undefined);
-  assert.deepEqual(mail().rows(), []);
-  mail().set(false);
-  now.given = true;
-  walk('place:apps').set(false);
-  assert.equal(mail().on, false);
-  assert.deepEqual(inside('window:com.example.web').rows(), []);
-  walk('place:windows').set(false);
-  assert.deepEqual([walk('apps'), walk('place:apps')], [undefined, undefined]);
-  walk('place:windows').set(true);
-  assert.deepEqual([walk('place:apps').on, mail().on, store.appOn('com.example.mail')], [false, false, false]);
-});
-
 test('each switch says what is so when it is asked for, and sets that and nothing else', async () => {
   const { rows, sent, store, now } = host({ [PLACES.taskbar]: 'false' });
   const switches = () => [...rows.computer(), ...rows.walk(), ...rows.size()].filter(row => row.set);

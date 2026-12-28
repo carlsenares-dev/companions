@@ -1422,7 +1422,7 @@ try {
     await place.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }, { urlPattern: '*/directed-*.js' }] });
     await place.eval(`const el = document.createElement('div'); el.id = 'win'; el.style.cssText = 'position: fixed; left: 700px; top: 300px; width: 300px; height: 200px; background: #dde';
       el.setAttribute('data-companions-surface', ''); document.body.append(el);
-      window.__went = 'loading'; Companions.showMe('clawd', 'jetpack', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
+      window.__went = 'loading'; Companions.showMe('clawd', 'todosteps', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
     for (let i = 0; i < 50 && !(files(place) && files(place, 'directed')); i++) await sleep(100);
     const asked = [files(place), files(place, 'directed'), await place.eval('return __went;')];
     await place.send('Fetch.disable');
@@ -1561,12 +1561,15 @@ try {
 
   // ---------- the sky windows: a file of their own, for whoever goes that way ----------
   {
+    // (Whoever has ways of its own never takes them, so it's one of the page's own that does.)
+    const MINE = 'my-robin0000001', comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })}); await Companions.setOnScreen('${MINE}', true);`;
     const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;
     const files = page => page.requests.filter(u => /\/web\/dist\/companions\/sky-[A-Z0-9]+\.js$/.test(u)).length;
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
     await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await page.eval(comes);
     const before = files(page);
-    await page.eval("window.__sky = null; Companions.showMe('clawd', 'skywindows').then(shown => { window.__sky = shown; });");
+    await page.eval(`window.__sky = null; Companions.showMe('${MINE}', 'skywindows').then(shown => { window.__sky = shown; });`);
     const open = await page.waitFor(`return ${windows};`, 15000), done = await page.waitFor('return window.__sky !== null;', 30000);
     const shown = done && await page.eval('return window.__sky;');
     check(before === 0 && open && shown === true && files(page) >= 1, 'sky windows: a Show me of them loads them and plays', JSON.stringify({ before, open: !!open, shown, loaded: files(page) }));
@@ -1576,7 +1579,8 @@ try {
 
     const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] }, blocked: ['*/web/dist/companions/sky-*.js'] });
     await without.waitFor('return window.__started && Companions.regions().length === 1;');
-    const played = await without.eval("return await Companions.showMe('clawd', 'skywindows');"), other = await without.eval("return await Companions.showMe('clawd', 'jetpack');");
+    await without.eval(comes);
+    const played = await without.eval(`return await Companions.showMe('${MINE}', 'skywindows');`), other = await without.eval(`return await Companions.showMe('${MINE}', 'jetpack');`);
     const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
     check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
       JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
@@ -1674,6 +1678,44 @@ try {
     const before = files(without), refused = await without.eval(`const why = await Companions.addDesign(${design}).then(() => '', e => e.message);
       return { why, known: Companions.getCompanions().includes('${MINE}'), on: Companions.regions().length };`);
     check(before === 0 && /made-stomp/.test(refused.why) && !refused.known && refused.on === 2, "the page's own design: a page without one loads nothing for it; one whose move can't be had is refused", JSON.stringify({ before, ...refused }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- the general ways: the jetpack, the hook, the wormhole and the parachute come with the page's own companions ----------
+  {
+    const MINE = 'my-robin0000001', FOUR = ['jetpack', 'hook', 'wormhole', 'parachute'], modules = "globalThis[Symbol.for('companions.modules')]";
+    const does = { ...Object.fromEntries(PLAYED.moves.travel.map(way => [way, false])), ...Object.fromEntries(FOUR.map(way => [way, true])) };
+    const comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })});`, loaded = page => page.requests.map(u => u.match(/\/companions\/([\w-]+)-[A-Z0-9]{8}\.js$/)?.[1]).filter(Boolean);
+    const startOptions = { companions: ['clawd'], activity: 'background', gatherings: 'never', storage: 'ways-check' };
+    const page = await openPage('/web/test/spots.html', { startOptions });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await sleep(500);
+    const first = loaded(page).length, none = await page.eval(`return await Companions.showMe('clawd', 'jetpack');`), more = loaded(page).slice(first);
+    check(none === false && more.every(name => name === 'showme'), 'the general ways: clawd has no jetpack, and asking for it loads nothing but what answers a Show me', JSON.stringify({ none, more }));
+    // One that comes long after the page opened. What is seen of each way: its pack, its canopy, its gun or its wormholes.
+    await sleep(3000);
+    const went = await page.eval(`for (const [left, top] of [[60, 560], [900, 330]]) { const el = document.createElement('div'); el.style.cssText = 'position: fixed; width: 320px; height: 150px; background: #dde; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); }
+      ${comes} Companions.setCompanion('${MINE}', { does: ${JSON.stringify(does)} }); Companions.setOnScreen('${MINE}', true);
+      const { cast } = ${modules}['engine/companion.js'], { props } = ${modules}['engine/stage.js'], me = () => cast.find(o => o.design.id === '${MINE}'), its = kind => [...props].some(p => p.kind === kind && p.owner === me());
+      for (let i = 0; i < 100 && !(me()?.anchor && !me().moving); i++) await new Promise(r => setTimeout(r, 100));
+      const seen = new Set(), off = Companions.on('frame', () => { const o = me(); if (o.pose.pack) seen.add('jetpack'); if (o.chute === 1) seen.add('parachute'); if (its('hook')) seen.add('hook'); if (its('wormhole')) seen.add('wormhole'); });
+      const all = {};
+      for (const way of ${JSON.stringify(FOUR)}) { seen.clear(); all[way] = [await Companions.showMe('${MINE}', way), seen.has(way), me().alpha, me().chute || 0, its('hook') || its('wormhole')].join(); }
+      off(); return all;`);
+    check(FOUR.every(way => went[way] === 'true,true,1,0,false'), "the general ways: a design of the page's own, added long after the page opened, goes by each of the four", JSON.stringify(went));
+    reportLogs(page, 'the general ways');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // The file that brings them can't be had: then there is no companion that would need them, and the others go on.
+    const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/made-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 1;');
+    const left = await without.eval(`const why = await (async () => { ${comes} })().then(() => '', e => e.message);
+      return { why: !!why, known: Companions.getCompanions().includes('${MINE}'), jetpack: await Companions.showMe('clawd', 'jetpack'), far: await Companions.showMe('clawd', 'far'), on: Companions.regions().length };`);
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(left.why && !left.known && left.jetpack === false && left.far === true && left.on === 1 && !errors.length,
+      'the general ways: with their file missing the page hears that its design didn\'t come, clawd gets about as ever, and there is no error', JSON.stringify({ ...left, errors: errors.map(e => e.text).slice(0, 3) }));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
   }

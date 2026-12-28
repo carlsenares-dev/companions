@@ -78,6 +78,7 @@ pub struct Answer {
 
 impl Answer {
     /// The part itself, where the page told of it.
+    #[cfg(any(target_os = "macos", test))]
     pub fn of(parts: &[Part], part: usize) -> Answer {
         Answer { part, rect: parts[part].rect, named: true }
     }

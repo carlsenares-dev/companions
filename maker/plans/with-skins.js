@@ -45,7 +45,8 @@ export function joined(skins, own, base) {
   return skins.length + more.length > MOST.skins ? null : [...skins, ...more];
 }
 
-// Its file says so itself (`built` in engine/made-file.js), whatever version built it. Else it has to be what the build step gives
+// Its file says so itself (`built` in engine/made-file.js), whatever version built it. That is about the design alone, so one with an
+// animation that its drawing has lost since (somebody changed the file) isn't built again. Else it has to be what the build step gives
 // today. For one from before files said it: an earlier drawing had no marks for the mouth, and a skin no paint on an animation's
 // pictures. The name of a skin alone doesn't change what was colored.
 const checked = new WeakMap();                                 // one answer per kept file
@@ -56,7 +57,7 @@ export function canRebuild(file) {
 function agrees({ design, source, built: said }) {
   const { id, group, skins: worn = {}, ...kept } = design, built = build(source, { name: design.name }).design;
   if (!built) return false;
-  if (said === true) return true;
+  if (said === true) return (kept.plays ?? []).every(({ id: play }) => source.plays?.some(one => one.id === play));
   const had = new Set((source.skins ?? []).map(one => one.id)), skins = Object.fromEntries(Object.entries(worn).filter(([key]) => had.has(key)));
   const { skins: made = {}, ...drawn } = built;
   if (!said && !kept.body.mouths && !kept.body.side?.mouths) {

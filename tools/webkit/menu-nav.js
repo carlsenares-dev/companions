@@ -115,7 +115,7 @@ await part('names of actions', async () => {
   await speak('de');
   await size(760, 520);
   const names = all('.act-text'), widths = names.map(node => node.getBoundingClientRect().width), narrow = Math.min(...widths), blank = names.filter(node => !node.querySelector('.act-label')?.textContent.trim()).length;
-  check('room for the names of actions, de, 760 px', `${Math.round(narrow)} px at least, ${names.length} names, ${blank} blank`, names.length > 20 && narrow >= 100 && !blank);
+  check('room for the names of actions, de, 760 px', `${Math.round(narrow)} px at least, ${names.length} names, ${blank} blank`, names.length > 12 && narrow >= 100 && !blank);
   await speak('en');
   await size(1040);
 });
@@ -335,7 +335,9 @@ await part('focus ring', async () => {
 await part('undo', async () => {
   const id = 'bit', does = () => JSON.stringify(runtime.getCompanion(id).does), undo = () => focusOn('undo');
   await openPage(id);
-  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false } });
+  // (Of its ways to travel one is off, so that all of them on is a change as well as all of them off.)
+  const [firstWay] = runtime.inspect.all[id].design.moves.travel;
+  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false, [firstWay]: false } });
   await frames();
   const before = does();
   for (const from of ['allOn:travel', 'allOff:travel', 'reset']) {
@@ -353,10 +355,11 @@ await part('undo', async () => {
   }
   const ways = () => all('[data-section="travel"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
   const key = `companion.${id}`, record = () => JSON.parse(saved.get(key)), switches = () => record().does;
-  saved.set(key, JSON.stringify({ ...record(), does: { ...switches(), jetpack: 'sometimes', 'party.join': 'often', skate: false } }));
+  saved.set(key, JSON.stringify({ ...record(), does: { ...switches(), pointer: 'sometimes', 'party.join': 'often', skate: false } }));
+  await press(focusOn('allOff:idle'), () => !all('[data-section="idle"] .sw.on').length);
+  check('All off clears a saved value even for one that is off by default', JSON.stringify(switches()),
+    !Object.hasOwn(switches(), 'pointer') && switches()['party.join'] === 'often' && switches().skate === false);
   await press(focusOn('allOff:travel'), () => ways() === 0);
-  check('All off clears a saved value even for a way off by default', JSON.stringify(switches()),
-    !Object.hasOwn(switches(), 'jetpack') && switches()['party.join'] === 'often' && switches().skate === false);
   let there = Boolean(undo());
   await press(focusOn('does:chair'), () => chair() !== was);
   check('Undo goes at the next change', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}, ${ways()} ways on`, there && !undo() && ways() === 0);

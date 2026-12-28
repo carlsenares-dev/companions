@@ -114,7 +114,7 @@ test('with --all every key Show me has is played, file basketball too, though it
     return unreached.map(text => text.slice(id.length + 1));
   };
   const throws = await asked('terminal');
-  for (const key of ['near', 'pests:bug', 'dance.step', 'party.join', 'jetpack', 'lean', 'basketball.throw']) assert.ok(throws.includes(key), `${key} is missing: ${throws.join(', ')}`);
+  for (const key of ['near', 'pests:bug', 'dance.step', 'party.join', 'lettertrain', 'lean', 'basketball.throw']) assert.ok(throws.includes(key), `${key} is missing: ${throws.join(', ')}`);
   assert.ok((await asked('kasa-obake')).includes('basketball.catch'));
   assert.ok(!(await asked('bit')).some(key => key.startsWith('basketball')), 'Bit takes no part in it');
 });

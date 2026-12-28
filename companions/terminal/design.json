@@ -34,13 +34,6 @@
     "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol"],
     "travel": ["lettertrain"]
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "skins": {
     "black": {
       "off": true
@@ -58,5 +51,25 @@
       "fx": "matrix",
       "colors": { "L": "#0B1A0F", "b": "#6BFF95", "D": "#050805", "P": "#6BFF95", "C": "#6BFF95", "arms": "#123A1E", "legs": "#123A1E" }
     }
+  },
+  "wardrobe": {
+    "suit": { "arms": "j", "legs": "p",
+      "front": { "on": ["jjjlwkkwljjj", "jjjjlttljjjj", "jjjjjttjjjjj", "jjjjjttjjjjj"] },
+      "side": { "on": ["jjjjjlwkw", "jjjjjjltl", "jjjjjjjtj", "jjjjjjjtj"] } },
+    "hoodie": { "arms": "m",
+      "front": { "behind": [-1, -1, ["h............h"]], "on": ["hhhhhhhhhhhh", "mmmmsmmsmmmm", "mmmpsppspmmm", "mmmppppppmmm"] },
+      "side": { "behind": [-2, -1, ["hh", "hh"]], "on": ["hhhhhhhhh", "mmmmmsmms", "mmmmpspps", "mmmmppppp"] } },
+    "cape": {
+      "front": { "behind": [-3, -1, ["..oo..........oo..", "..oiiiiiiiiiiiio..", ".ooiiiiiiiiiiiioo.", ".ooiiiiiiiiiiiioo.", "oooiiiiiiiiiiiiooo", "oooiiiiiiiiiiiiooo"]], "on": ["o..........o", "............", "............", "............"], "over": [0, -1, ["oo........go"]] },
+      "side": { "behind": [-4, -1, ["...oo....", "..oooiii.", "..oooiii.", ".ooooiii.", ".ooooiii.", "oooooiii."]], "on": ["o........", ".........", ".........", "........."], "over": [0, -1, ["oog"]] } },
+    "armor": { "arms": "m", "legs": "p",
+      "front": { "behind": [-1, -1, ["l............l"]], "on": ["lmdllllmmdlm", "mmdlmmmmmdmm", "dddmmmmmmddd", "mmmddddddmmm"] },
+      "side": { "on": ["lmdllllmd", "mmdlmmmmd", "dddmmmmmd", "mmmdddddd"] } },
+    "scarf": {
+      "front": { "on": ["rrrrrrrrrrrr", "dddddddddddd", ".DDDDDD.....", "............"], "over": [8, 2, ["rd", "ws", "rd"]] },
+      "side": { "on": ["rrrrrrrrr", "ddddddddd", ".DDDDD...", "........."], "over": [6, 2, ["rd", "ws", "rd"]] } },
+    "chain": { "give": 0,
+      "front": { "on": ["ggD........g", ".dgDD....gd.", ".DDgdDDdgDD.", "............"], "over": [5, 3, ["ll", "ll"]] },
+      "side": { "on": ["ggD.....g", ".dgDD..gd", ".DDgdgdg.", "........."], "over": [5, 3, ["ll", "ll"]] } }
   }
 }

@@ -137,10 +137,10 @@ test('one switch goes back to what it does by itself, and the others stay', asyn
 
 test('choosing the default clears only the named switches and picks in storage', async t => {
   const { does, runtime, of } = await begin(t), key = 'companion.bit';
-  const text = JSON.stringify({ does: { jetpack: 'sometimes', chair: 'rarely' }, plays: { walk: 'skip', swim: 'float' } });
+  const text = JSON.stringify({ does: { drip: 'sometimes', chair: 'rarely' }, plays: { walk: 'skip', swim: 'float' } });
   runtime.setPreference(key, text);
   runtime.readCompanion('bit', text);
-  does.set('bit', { does: { jetpack: null }, plays: { walk: null } }, 'Reset');
+  does.set('bit', { does: { drip: null }, plays: { walk: null } }, 'Reset');
   const saved = JSON.parse(runtime.getPreference(key));
   assert.deepEqual([of('bit').does, of('bit').plays], [{}, {}]);
   assert.deepEqual([saved.does, saved.plays], [{ chair: 'rarely' }, { swim: 'float' }]);

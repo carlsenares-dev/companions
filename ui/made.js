@@ -259,25 +259,21 @@ export function createMadeMenu(ctx) {
     undo.say(answer.refused ? answer.refused.text : words);
     redraw();
   }
-  // The same change on Looks and Yours. Keep just that part, as it came back from the file.
-  const editing = new Map();                 // (made keeps two quick changes of the same part in order)
-  function edit(id, what, save = () => made.change(id, what)) {
-    if (!ctx.did) return save();
-    const [field] = Object.keys(what), read = () => field === 'name' ? all[id]?.design.name : made.get(id)?.source?.[field];
-    const part = `${id} ${field}`, previous = editing.get(part), current = { value: read() }, saving = save();
-    editing.set(part, current);
-    ctx.did(saving.then(answer => {
-      if (editing.get(part) === current) editing.delete(part);
-      const was = previous ? previous.value : current.value, now = current.value = read();
+  // The same change on Looks and Yours. Its step of Undo keeps just that part, as this change wrote it and as it was before: by the time the
+  // answer is here, another window can have changed it once more.
+  function edit(id, what, save = () => made.change(id, what, { history: true })) {
+    const saving = save(), [field] = Object.keys(what), read = () => field === 'name' ? all[id]?.design.name : made.get(id)?.source?.[field];
+    ctx.did?.(saving.then(answer => {
+      const [was, now] = [answer.was, answer.now].map(look => (field === 'name' ? look?.design.name : look?.source?.[field]));
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      if (answer.refused || was === undefined || now === undefined || same(was, now)) return null;
-      const give = during(async value => {
-        const back = await made.change(id, { [field]: value });
+      if (same(was, now)) return null;
+      const give = during(async (to, from) => {
+        const back = await made.change(id, { [field]: to }, { from: { [field]: from } });
         if (back.refused) tellOf(id, back.refused.text);
         return back;
       });
-      return { name: t(field === 'name' ? 'moves.own.rename' : field === 'eyes' ? 'made.eyes' : 'made.arms'), keys: [part],
-        back: () => give(was), again: () => give(now), matches: isBack => all[id] && same(read(), isBack ? was : now), untouched: () => !!all[id] };
+      return { name: t(field === 'name' ? 'moves.own.rename' : field === 'eyes' ? 'made.eyes' : 'made.arms'), keys: [`${id} ${field}`],
+        back: () => give(was, now), again: () => give(now, was), matches: isBack => all[id] && same(read(), isBack ? was : now), untouched: () => !!all[id] };
     }));
     return saving;
   }
@@ -289,10 +285,9 @@ export function createMadeMenu(ctx) {
   // Another file takes the place of its picture. Undo has the one before it, with the eyes and arms that were chosen for that: so it's a step
   // of those as well.
   function otherFile(id, bytes, how) {
-    const was = ctx.did && made.lookOf(id), saving = made.useFile(id, bytes, how);
-    if (was) ctx.did(saving.then(answer => {
-      const now = made.lookOf(id);
-      if (answer.id !== id || !now || made.hasLook(id, was)) return null;
+    const saving = made.useFile(id, bytes, { ...how, history: true });
+    ctx.did?.(saving.then(({ was, now }) => {
+      if (!was) return null;
       const give = during(async (to, from) => {
         const back = await made.putLook(id, to, from);
         if (back.refused) tellOf(id, back.refused.text);
@@ -332,7 +327,7 @@ export function createMadeMenu(ctx) {
   const sendEyes = during(async () => {
     clearTimeout(typed);
     typed = 0;
-    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box });
+    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box }, { history: true });
     draft.sent?.(saving);
     const answer = await saving;
     if (state.draft === draft) state.draft = null;

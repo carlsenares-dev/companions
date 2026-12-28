@@ -1,4 +1,4 @@
-// new-looks: 40 checks, on the preview
+// new-looks: 41 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
 // on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -67,13 +67,7 @@ await part('trying on', async () => {
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
   check('what is pressed is what stays', me.runtime.getCompanion('clawd').skin, me.runtime.getCompanion('clawd').skin === 'blue' && me.on('skin:blue').getAttribute('aria-pressed') === 'true');
   undo(me); await until(() => set(me, 'clawd') === before, 'as it was');
-  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.one('[data-focus^="chute:"]'); });
-  me.panel.choose(flyer); await pause(60);
-  const color = me.runtime.getCompanion(flyer).parachute.color;
-  me.on('chute:gold').scrollIntoView({ block: 'nearest' }); on(me, 'chute:gold', 'pointerenter'); await pause(260);
-  const air = me.asks.scene;
-  leaves(me, 'chute:gold'); await pause(300);
-  check(`a parachute’s color is seen in the air, and saved no more than the rest (${flyer})`, `${air}, then ${me.asks.scene}`, air === 'chute' && me.asks.scene === 'close' && me.runtime.getCompanion(flyer).parachute.color === color);
+  check('one of ours, with a way to travel of its own, has no parachute', String(!!me.one('[data-focus^="chute:"]')), !me.one('[data-focus^="chute:"]'));
 });
 
 await part('a press', async () => {
@@ -239,6 +233,11 @@ await part('one that somebody made', async () => {
   await me.drafts.use(luma, { design: build(source, { name: 'Luma' }).design, source, name: 'Luma' });
   me.panel.choose(luma); await until(() => me.on('made:name'), 'its page');
   check('it can be changed; one of ours has no such button, and offers a copy', me.on('made:edit').textContent, !!me.on('made:edit') && !me.on('made:copy'));
+  const color = me.runtime.getCompanion(luma).parachute.color;
+  me.on('chute:gold').scrollIntoView({ block: 'nearest' }); on(me, 'chute:gold', 'pointerenter'); await pause(260);
+  const air = me.asks.scene;
+  leaves(me, 'chute:gold'); await pause(300);
+  check('a parachute’s color is seen in the air, and saved no more than the rest', `${air}, then ${me.asks.scene}`, air === 'chute' && me.asks.scene === 'close' && me.runtime.getCompanion(luma).parachute.color === color);
   const field = me.on('made:name');
   field.focus(); field.value = 'Lumi'; field.dispatchEvent(new me.w.Event('input', { bubbles: true }));
   me.runtime.setCompanion(luma, { skin: 'gold' }); me.runtime.setOptions({ size: 6 }); await pause(80);

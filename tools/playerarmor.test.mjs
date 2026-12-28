@@ -1,5 +1,4 @@
-// The player skins' armor (engine/abilities/playerarmor*.js) and what they find in the kitchen
-// (playerkitchen.js): on and off, cut short at any moment, on
+// The player skins' armor (engine/abilities/playerarmor*.js): on and off, cut short at any moment, on
 // every skin, in little room, and what it does while it's worn.
 //   node --test tools/playerarmor.test.mjs             RUNS=100 before it for more random runs (20 by default)
 
@@ -11,7 +10,6 @@ import { TEST_SKINS } from './skin/test-skins.mjs';
 
 const { SETS } = await import('../engine/abilities/playerarmorsets.js');
 const { dress, undress, ownSet } = await import('../engine/abilities/playerarmor.js');
-const { expedition } = await import('../engine/abilities/playerkitchen.js');
 const { moonStep, LIVES } = await import('../engine/abilities/playerarmorlives.js');
 const { hatAbove, heightOf, drawCompanion, holdIdle } = await import('../engine/companion.js');
 const { findSpots } = await import('../engine/acts.js');
@@ -21,7 +19,7 @@ const { duel } = await import('../engine/fights.js');
 
 const skins = Object.keys(TEST_SKINS).map(testDesign);
 await loadAbilities(Object.fromEntries(skins.map(d => [d.id, d])));
-const armor = ability('playerarmor'), kitchen = ability('playerkitchen');
+const armor = ability('playerarmor');
 const wears = me => { const { on } = wornNow(me, me.look.wear, 1).own?.state || {}; return on ? SETS.find(s => s.id === (me.over?.key ?? me.outfit.body)).pieces.filter(p => on(p.id)).map(p => p.id) : []; };
 
 // Runs script(g) of one of the skins until it's at rest again; cut(stage, me) happens once, `at` ms in.
@@ -90,7 +88,7 @@ test('random skins, sizes, colors and cuts', async () => {
   let r = 12345; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647, one = list => list[Math.floor(rnd() * list.length)];
   for (let i = 0; i < runs; i++) {
     const wide = one([20, 26, 60, 200]), x1 = one([0, 40, 298 - wide]);
-    await play(rnd() < 0.3 ? expedition : rnd() < 0.7 ? dress : undress, { design: one(skins), set: one(SETS), s: one([2, 3, 4, 5, 7]), skin: one([undefined, 'gold', 'rainbow']), worn: true, seed: i,
+    await play(rnd() < 0.7 ? dress : undress, { design: one(skins), set: one(SETS), s: one([2, 3, 4, 5, 7]), skin: one([undefined, 'gold', 'rainbow']), worn: true, seed: i,
       ground: { x1, x2: x1 + wide, rise: one([10, 40, 90]) }, x: x1 + 10 + rnd() * (wide - 20), ...(rnd() < 0.8 ? { at: rnd() * 13000, cut: one([drop, stop, gone]) } : {}), name: `run ${i}` });
   }
 });
@@ -142,26 +140,10 @@ test('it needs room for its helmet, a hat takes the helmet\'s place, and other c
 });
 
 test('other clothes chosen in the middle of it: it ends there, without an error', async () => {
-  for (const [script, ms] of [[dress, 10000], [undress, 2600], [expedition, 11500]]) for (let at = 200; at < ms; at += ms / 7) {
+  for (const [script, ms] of [[dress, 10000], [undress, 2600]]) for (let at = 200; at < ms; at += ms / 7) {
     const { over, me } = await play(script, { set: SETS[Math.round(at / (ms / 7)) % 3], worn: script === undress, at, cut: suit, name: `${script.name}, new clothes` });
     assert.ok(!over && me.outfit.body === 'suit', `${script.name} at ${Math.round(at)}: ${me.outfit.body}, ${over?.key}`);
   }
-});
-
-test('the kitchen: on a wide window, a narrow one, and cut short, it leaves nothing on or behind', async () => {
-  for (const wide of [140, 26]) {
-    const { over, ms } = await play(expedition, { ground: { x1: 20, x2: 20 + wide, rise: 40 }, x: 20 + wide / 2, name: `kitchen, ${wide} wide` });
-    assert.ok(!over && ms < 17000 && ms > (wide > 100 ? 11000 : 6000), `${wide} wide: ${ms} ms`);
-  }
-  const cuts = [drop, stop, gone];
-  for (let at = 250, k = 0; at < 14500; at += 950, k++) assert.ok(!(await play(expedition, { design: skins[k % skins.length], at, cut: cuts[k % 3], name: 'kitchen' })).over);
-});
-
-test('asked for the kitchen in its good armor, it takes that off first; by itself it leaves it on', async () => {
-  const asked = await play(async g => { g.me.idle = false; await kitchen.idle(g); }, { worn: true, name: 'kitchen, asked' });
-  assert.equal(asked.over, null);
-  const itself = await play(async g => { g.me.idle = true; await kitchen.idle(g); }, { worn: true, name: 'kitchen, by itself' });
-  assert.equal(itself.over.key, 'moonarmor');
 });
 
 test('its looks: the lion\'s one open eye, and flowers that shut at night and grow where it stood', async () => {

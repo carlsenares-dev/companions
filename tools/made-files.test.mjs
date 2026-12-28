@@ -2,7 +2,7 @@
 // has its place, what Replace does, and "Save as a file". The menu on a page that is only remembered, with the
 // real maker/companions.js and browser tabs (tools/lib/two-pages.mjs). What is seen: tools/check-menu.mjs made.
 // node --test tools/made-files.test.mjs
-import { control, nodesIn, tick } from './lib/remembered-page.mjs';   // (first: what follows needs a page while it loads)
+import { control, Node, nodesIn, tick } from './lib/remembered-page.mjs';   // (first: what follows needs a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -198,8 +198,8 @@ test('a file that never finishes loading is refused after a while, and the next 
 // ---------- another file for a player skin ----------
 const COURIER = await encodePng(TEST_SKINS.courier.draw()), GARDENER = await encodePng(TEST_SKINS.gardener.draw());
 // A menu whose Undo has a list, with one from the keeper's skin. choose: the button "Use another skin file", and that file.
-async function skinned(t) {
-  const history = createHistory(), m = await open(t, tabs(), {}, null, history.add);
+async function skinned(t, world = tabs()) {
+  const history = createHistory(), m = await open(t, world, {}, null, history.add);
   await m.take(file('nova.png', PNG));
   const [id] = m.page.files.all();
   async function choose(bytes) {
@@ -250,6 +250,63 @@ test('the way back from another skin file is gone once something else has change
   await other.made.change(m.id, { arms: 'slim' });
   await m.world.heard();
   assert.deepEqual([await m.history.redo(), m.kept().source.arms], [null, 'slim'], 'and so do their arms');
+});
+
+// (Where its eyes are is picked on its face, which is drawn. Nobody looks at that here.)
+function withCanvas(run) {
+  Node.prototype.getContext = () => ({ fillRect() {} });
+  try { return run(); } finally { delete Node.prototype.getContext; }
+}
+// Each thing that has an Undo here: how somebody changes it in this window, and how in another one, to something else.
+const PLACE = { c: 2, r: 4, w: 1, h: 1 }, EDITS = {
+  'another skin file': [m => m.choose(COURIER), (made, id) => made.useFile(id, GARDENER)],
+  'its arms': [m => m.arms('slim'), (made, id) => made.change(id, { arms: 'wide' })],
+  'its eyes': [async m => { const none = () => control(withCanvas(() => m.card(m.id)), 'made:eyes:none'); if (!none()) control(m.card(m.id), 'made:eyes').click(); none().click(); await m.menu.finish(); }, (made, id) => made.change(id, { eyes: PLACE })],
+  'its name': [async m => { m.menu.theirs(null).rows.find(({ id }) => id === m.id).does.rename('Ada'); await m.menu.finish(); }, (made, id) => made.change(id, { name: 'Kim' })],
+};
+// Browser tabs in which something happens once, at the next save of the first one. when: "asked", before that is done, or "done", before it
+// is answered. That tab has heard of it by then.
+function meanwhile(when) {
+  let next = null;
+  const world = tabs({ async wait(page, name, now) {
+    if (!next || name !== 'save' || now !== when || page !== world.pages[0]) return;
+    const go = next;
+    next = null;
+    await go();
+    await world.heard();
+  } });
+  return Object.assign(world, { once(go) { next = go; } });
+}
+for (const [what, [here, there]] of Object.entries(EDITS)) {
+  test(`${what}: another window changes that once more before this one hears that its own is kept, and Undo leaves theirs`, async t => {
+    const world = meanwhile('done'), m = await skinned(t, world), other = await world.open(), before = m.text(m.id);
+    let own = null;
+    world.once(async () => { own = m.text(m.id); assert.deepEqual(await there(other.made, m.id), { id: m.id }); });
+    await here(m);
+    const theirs = m.text(m.id);
+    assert.equal(new Set([before, own, theirs]).size, 3);
+    assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [null, true]);
+    // What is changed after that has its way back to theirs.
+    await here(m);
+    assert.notEqual(m.text(m.id), theirs);
+    assert.ok(await m.history.undo());
+    assert.equal(m.text(m.id), theirs);
+  });
+  test(`${what}: another window changes that while Undo is on its way to the host, and theirs stays`, async t => {
+    const world = meanwhile('asked'), m = await skinned(t, world), other = await world.open();
+    let theirs = null;
+    await here(m);
+    world.once(async () => { await there(other.made, m.id); theirs = m.text(m.id); });
+    assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [false, true]);
+    assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [null, true], 'and that step is gone');
+  });
+}
+test('its arms are changed twice, faster than the host answers: each has its own way back', async t => {
+  const m = await skinned(t), ARMS = words('made.arms'), now = () => m.kept().source.arms;
+  for (const how of ['slim', 'wide']) control(m.card(m.id), `made:arms:${how}`).click();
+  await m.menu.finish();
+  assert.equal(now(), 'wide');
+  for (const [how, arms] of [['undo', 'slim'], ['undo', 'auto'], ['redo', 'slim'], ['redo', 'wide']]) assert.deepEqual([await m.history[how](), now()], [ARMS, arms]);
 });
 
 test('the same picture again, one that is refused and one that is asked about leave no step', async t => {

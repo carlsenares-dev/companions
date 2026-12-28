@@ -68,7 +68,7 @@ for (const host of [browser, app, website]) test(`recoloring one part leaves a n
 test('two tabs of a website keep each other\'s choices and those of a newer version', async () => {
   const both = { skin: 'gold', trail: 'ice', outfit: { head: 'halo', feet: 'skates' }, does: { skate: false, think: 'often' }, plays: { swim: WALK } };
   const disk = website({ [BIT]: JSON.stringify(both), events: '{"races":true}' }), { runtime } = await open(disk, page);
-  const other = { ...both, skin: 'red', outfit: { head: 'halo', body: 'cape', feet: 'skates' }, does: { ...both.does, jetpack: false }, plays: { swim: WALK, walk: WALK } };
+  const other = { ...both, skin: 'red', outfit: { head: 'halo', body: 'cape', feet: 'skates' }, does: { ...both.does, drip: false }, plays: { swim: WALK, walk: WALK } };
   disk.kept.set(BIT, JSON.stringify(other));
   disk.kept.set('events', '{"races":true,"parties":false}');
   runtime.setCompanion('bit', { size: 1, does: { ...runtime.getCompanion('bit').does, chair: false }, plays: { sleep: WALK } });
@@ -79,7 +79,7 @@ test('two tabs of a website keep each other\'s choices and those of a newer vers
   assert.deepEqual(read(disk, 'events'), { races: true, parties: false, bugs: false });
   // What is chosen again counts, also when this tab showed it all the time.
   runtime.setCompanion('bit', { skin: 'gold', outfit: { head: 'none' }, does: { think: true }, plays: {} });
-  assert.deepEqual(kept(), { ...other, size: 1, skin: 'gold', outfit: { ...other.outfit, head: 'none' }, does: { skate: false, jetpack: false }, plays: { swim: WALK, walk: WALK } });
+  assert.deepEqual(kept(), { ...other, size: 1, skin: 'gold', outfit: { ...other.outfit, head: 'none' }, does: { skate: false, drip: false }, plays: { swim: WALK, walk: WALK } });
   runtime.setOptions({ events: {} });
   assert.deepEqual(read(disk, 'events'), { races: true, parties: false });
   // Another tab put everything back.
@@ -190,7 +190,7 @@ test('old and current records mean the same at the start and when another window
   const legacy = { ...defaults, skin: 'red', outfit: { head: 'party', body: 'cape' }, parachute: { color: 'gold', pattern: 'dots' } };
   const looks = { skin: 'gold', size: 1, outfit: { head: 'crown', body: 'suit' }, parachute: { color: 'red', pattern: 'stripes' } };
   const full = { ...defaults, skin: 'red', size: -1, activity: 'calm', paint: { arms: false }, outfit: { head: 'fedora', body: 'armor' },
-    parachute: { color: 'gold', pattern: 'rainbow' }, does: { jetpack: false }, plays: { sleep: WALK } };
+    parachute: { color: 'gold', pattern: 'rainbow' }, does: { todosteps: false }, plays: { sleep: WALK } };
   for (const [name, saved, start, want] of [
     ['nothing', {}, {}, defaults],
     ['individual choices', old, {}, legacy],
@@ -198,7 +198,7 @@ test('old and current records mean the same at the start and when another window
     ['unreadable', { ...old, [key]: '{' }, looks, { ...legacy, size: 1 }],
     ['not a record', { ...old, [key]: '[]' }, {}, legacy],
     ['empty wins over individual choices', { ...old, [key]: '{}' }, {}, defaults],
-    ['before activity and plays', { [key]: '{"skin":"gold","size":"-2","does":{"jetpack":false}}' }, {}, { ...defaults, skin: 'gold', size: -2, does: { jetpack: false } }],
+    ['before activity and plays', { [key]: '{"skin":"gold","size":"-2","does":{"todosteps":false}}' }, {}, { ...defaults, skin: 'gold', size: -2, does: { todosteps: false } }],
     ['short', { ...old, [key]: '{"outfit":{"body":"hoodie"},"parachute":{"color":"gold"}}' }, looks,
       { ...defaults, ...looks, outfit: { head: 'crown', body: 'hoodie' }, parachute: { color: 'gold', pattern: 'stripes' } }],
     ['all choices', { [key]: JSON.stringify(full) }, looks, full],

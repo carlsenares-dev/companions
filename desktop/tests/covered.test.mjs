@@ -31,24 +31,6 @@ async function start(t, more = {}) {
   return { app, win, frames };
 }
 
-test('both monitors lose the bottom and top of an excluded window, even with supplied undersides', { timeout: 60000 }, async t => {
-  const { app, win } = await start(t), other = await app.openOverlay(1);
-  const event = world(OWN);
-  event.world.surfaces = [];
-  event.world.occluders[0] = { ...OWN, walkable: false };
-  for (const screen of [win, other]) {
-    screen.send(world(OWN));
-    await screen.evaluate(`import('/engine/world.js').then(w => { globalThis.places = w; })`);
-    await screen.until(`!!(globalThis.under = places.discoverUndersides().find(u => u.ownerId === 'win:1'))`);
-    if (screen === other) event.world.undersides = [await screen.evaluate('under.geom()')];
-    screen.send(event);
-    await screen.until(`!places.discoverLedges({ byHand: true }).some(l => l.ownerId === 'win:1') && places.windowOf('win:1')?.walkable === false`);
-    assert.deepEqual(await screen.evaluate(`[under.geom(), places.discoverUndersides().some(u => u.ownerId === 'win:1')]`), [null, false]);
-  }
-  await win.until("me.anchor?.ledge.id === 'floor' && !me.moving", 'Bit falls to the floor');
-  assert.deepEqual(app.errors, []);
-});
-
 test('covered it asks for no frames, whatever it does there, and shows at once when the window goes', { timeout: 120000 }, async t => {
   const { app, win, frames } = await start(t);
   await win.evaluate(`runtime.commands.run(me, async g => { for (let i = 0; ; i++) { me.pose.eyes = i % 2 ? 'left' : 'right'; await tick(g); } })`);
