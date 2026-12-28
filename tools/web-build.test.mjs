@@ -62,11 +62,22 @@ test('the script knows every companion by name and group, in the order of the li
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
   for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  // What the player skins fight with is one file, loaded with their first duel.
+  assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
+  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing)\.js$/.test(name)), []);
   // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
   const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
   assert.equal(scenes.length, 1);
   assert.ok((await readFile(path.join(folder, 'companions', FILES.directed), 'utf8')).includes(`import("./${scenes[0]}")`));
   assert.deepEqual(sources.filter(name => /engine\/weather\//.test(name)), []);
+});
+
+test('the table of the attacks\' times says the same once it is packed', async () => {
+  const { TIMES } = await import('../engine/fight-times.js'), { packedTimes } = await import('../web/packed-times.mjs');
+  const packed = await import('data:text/javascript,' + encodeURIComponent(packedTimes(TIMES)));
+  assert.deepEqual(packed.TIMES, Object.fromEntries(Object.entries(TIMES).map(([name, [first, all, how = '']]) => [name, [first, all, how]])));
+  assert.throws(() => packedTimes({ odd: [905, 1000] }), /odd|10 ms/);
+  assert.throws(() => packedTimes({ long: [10, 90000] }), /too long/);
 });
 
 // (Everything a visitor's page gets when a duel is due. It may grow, but not unnoticed.)

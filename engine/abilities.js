@@ -16,8 +16,11 @@
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how
-//                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself
-//     ultra: async (g, targets, strike, slips = () => null) => { ... }, // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
+//                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself.
+//                                                           // later: it came to be when many had chosen among the others (catalog.js); blow: in a duel it is this one, as blows.js has them; odds: how often
+//                                                           // that hits, whoever it is for; partner: its Show me takes another companion
+//     kit: (me, f) => ({ moves, fits, may, guards, guard }), // which of its moves it brings along to a duel, and from where each may begin (playerfight.js)
+//     ultra: async (g, targets, strike, slips) => { ... },  // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
 //     clear: (me, foe) => [{ side, over, after }, ...],     // ... that can miss: the ways out of it (abilities/miss.js)
 //     quick: true,                                          // a way to travel that has it off its place at once, out of a big attack's way (getaway.js)
 //     leaves: (me, x, y, lands) => { ... },                 // what flies up where it leaps out of one's way, or comes down (its own, beside its travel)

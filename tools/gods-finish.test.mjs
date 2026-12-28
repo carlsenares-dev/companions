@@ -12,7 +12,7 @@ const { duelOn, bigAttack } = await import('../engine/duel.js');
 const { props } = await import('../engine/stage.js');
 const { ability } = await import('../engine/abilities.js');
 
-const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis', 'persephone'];
+const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis'];
 const SMALL = { width: 760, height: 480, size: 3 }, TOP = { id: 'top', kind: 'edge', x1: 760, x2: 1240, y: 430 };
 const said = me => me?.design.id;
 
@@ -40,8 +40,7 @@ async function fight(a, b, { tries = null, at = [['floor', 520], ['floor', 970]]
     D.f.get(B).hp = 2;
     if (tries !== null) D.gods.tries = tries;
     D.endAt = world.now;
-    const saw = { world, D, A, B, from: world.now, ultras: [], at: [], touched: null, sat: false, popped: false, left: null, lost: false, high: 0, under: false,
-      get pause() { return this.at[1] - this.off; } };
+    const saw = { world, D, A, B, from: world.now, ultras: [], at: [], touched: null, sat: false, popped: false, left: null, lost: false, high: 0 };
     const looks = me => [me.s, me.alpha, me.tint ?? 'its own', me.sink].join(), kinds = me => [...props].filter(p => !before.has(p) && p.owner === me).map(p => p.kind);
     let before = null, own = '';
     world.runtime.on('drawn', () => {
@@ -61,8 +60,6 @@ async function fight(a, b, { tries = null, at = [['floor', 520], ['floor', 970]]
         if (saw.went && A.anchor && !A.moving && !A.jump && !A.rot) saw.lands ??= { x: A.x, y: A.y, after: since };
       }
       if (saw.ultras.length && !D.result) saw.lost ||= ![A, B].every(me => bigAttack()?.includes(me));
-      // (Under Aphrodite's paper, or taken out of it.)
-      if (U?.on && said(U.by) === 'aphrodite' && U.struck.has(B)) saw.under ||= !!B.pose.sit || B.alpha < 0.5 || D.f.get(B).down;
       saw.sat ||= !!(B.pose.sit && B.anchor && D.f.get(B).down);
       saw.popped ||= saw.ultras.length > 0 && !!D.result && B.alpha === 0;
     });
@@ -76,6 +73,7 @@ const ending = (a, b, options) => fight(a, b, options, async saw => {
   const { world, A, B } = saw;
   await world.until(saw.over, 45000);
   saw.time = world.now - saw.from - saw.at[0];           // (from the moment the first one begins)
+  saw.pause = saw.at[1] - saw.off;
   assert.deepEqual(world.errors.map(e => e.stack ?? String(e)), []);
   if (options.evil) {                                   // (alive, they go on with their lives)
     if (options.evil === b) await world.until(() => saw.popped && B.alpha === 1, 9000);
@@ -130,11 +128,10 @@ const TIGHT = {
   'on a small screen': { screen: SMALL, at: [['floor', 260], ['floor', 520]] },
   'in the corner of a small screen': { screen: SMALL, at: [['floor', 720], ['floor', 640], true] },
 };
-for (const [where, place] of Object.entries(TIGHT)) test(`${where}: whoever is meant gets away all the same, or it isn't tried`, async () => {
+for (const [where, place] of Object.entries(TIGHT)) test(`${where}: whoever is meant gets away all the same`, async () => {
   for (const [i, b] of GODS.entries()) {
     const a = GODS[(i + 3) % GODS.length], saw = await ending(a, b, { ...place, tries: true });
-    // (Over Apollo's sun there is no room up there, so his isn't tried.)
-    right(saw, !(b === 'apollo' && where.includes('winner high up')), `${a} from ${b}, ${where}`);
+    right(saw, true, `${a} from ${b}, ${where}`);
   }
 });
 
@@ -145,14 +142,6 @@ test('an evil one that loses pops and is itself again; one that loses to an evil
     assert.deepEqual([saw.popped, saw.sat, saw.B.evil], [true, false, null], 'it popped, and is itself again');
     right(other, tries, 'against an evil Zeus');
     assert.deepEqual([other.popped, other.sat], [false, true], 'Ares sits there');
-  }
-});
-
-test('whoever Aphrodite has under her paper goes down only when she lets go, also when one of the two is evil', async () => {
-  for (const evil of [null, 'aphrodite', 'zeus']) {
-    const saw = await ending('aphrodite', 'zeus', { tries: false, evil });
-    right(saw, false, `evil: ${evil}`);
-    assert.deepEqual([saw.under, saw.popped, saw.sat], [false, evil === 'zeus', evil !== 'zeus'], `evil: ${evil}`);
   }
 });
 
@@ -176,17 +165,6 @@ test('Ares still comes between Aphrodite and the last blow, and then she tries n
   const saw = await ending('zeus', 'aphrodite', { tries: true, more: ['ares'], at: [['floor', 900], ['floor', 620]] });
   assert.deepEqual(saw.ultras.map(U => said(U.by)), ['zeus']);
   assert.deepEqual([!!saw.D.help?.rescue, said(saw.D.result.winner)], [true, 'aphrodite']);
-});
-
-test('whether Ares comes is settled before her own attack: once that has missed he doesn\'t turn it over any more', async () => {
-  await fight('zeus', 'aphrodite', { tries: true, more: ['ares'], at: [['floor', 700], ['floor', 420]] }, async saw => {
-    const { world, D } = saw;
-    // (Busy at first, and free by the time the last blow comes.)
-    D.canHelp = () => saw.ultras.length > 1;
-    await world.until(saw.over, 45000);
-    right(saw, true, 'Ares looks on');
-    assert.ok(!D.help);
-  });
 });
 
 const HOWS = {

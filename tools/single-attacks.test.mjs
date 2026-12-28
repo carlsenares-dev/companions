@@ -28,10 +28,12 @@ test('one that is off is kept while its moves aren\'t here, and counts as soon a
     assert.ok(await live.until(() => here));
     const ares = live.all.ares;
     assert.deepEqual([ability('hoplite'), attackMoves(ares.design), attacksOn(ares)], [null, [], []]);
-    // Whether the move is there nobody can tell yet; an "on", another companion's and what is no switch at all are nothing to keep.
-    assert.deepEqual(does(), { [THRUST]: false, 'attack.hoplite.nosuch': false, jetpack: true });
+    // Whether the move is there nobody can tell yet, nor whether it is one that came later, whose "on" counts, too; another companion's and
+    // what is no switch at all are nothing to keep.
+    const kept = { [THRUST]: false, 'attack.hoplite.nosuch': false, [BASH]: true, jetpack: true };
+    assert.deepEqual(does(), kept);
     runtime.setCompanion('ares', { skin: 'gold' });
-    assert.deepEqual([does(), stored()], [{ [THRUST]: false, 'attack.hoplite.nosuch': false, jetpack: true }, { [THRUST]: false, 'attack.hoplite.nosuch': false, jetpack: true }], 'also when something else is changed');
+    assert.deepEqual([does(), stored()], [kept, kept], 'also when something else is changed');
     here = false;
     runtime.ready(['ares']).then(() => { here = true; });
     assert.ok(await live.until(() => here));

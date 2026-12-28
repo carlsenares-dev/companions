@@ -499,6 +499,6 @@ async function moonbow(g, targets, strike, slips = () => null) {
 export default {
   label: 'Moon bow',
   ultra: moonbow,
-  // Toward her, low under the arrow. (On the other side the hunt runs on.) Or up, until the last of that has run through under one's feet.
-  clear: (me, foe) => { const dir = shoots(foe.x); return [{ side: -dir, low: true }, { side: 0, over: 0.45 * env.H, after: MISSED.stands + 0.45 * MISSED.rises }]; },
+  // Toward her, low under the arrow. (On the other side the hunt runs on.)
+  clear: (me, foe) => { const dir = shoots(foe.x); return [{ side: -dir, low: true }, { side: 0, over: 0.45 * env.H, after: MISSED.stands + 0.7 * MISSED.rises }]; },
 };

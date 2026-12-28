@@ -179,6 +179,8 @@ export function blockWork(me, at) {
     Object.assign(b, { loose: true, x: q.x, y: q.y, vx: vx * s, vy: vy * s, spin, rot: q.rot || 0, hits: 0, hit: -Infinity });
     b.ground = surfaceBelow(q.x, q.y - 3 * s).g.y;
   };
+  // One of them is gone, at once.
+  work.take = b => { if (list.includes(b)) list.splice(list.indexOf(b), 1); };
   // Lets go of all of it, one block after the other, `every` ms apart, in the order they were put
   // down (or the other way round).
   work.letGo = ({ every = 45, after = 0, backward = false } = {}) => {
