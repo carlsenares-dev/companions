@@ -3,10 +3,10 @@
 //
 //   const place = theirPlace({ drafts, files, host });        // drafts: createDrafts's, files: bindMade's
 //
-// Where they are: in the companion's file, and as long as it never was used in its draft (holding and changeSkins in maker/drafts.js,
-// which find out which of the two it is by themselves). A change of one is one write of that file as it is by then, and nothing else in
-// it changes, and the skin is kept as it is given. What it says of a letter that is something else in the drawing by now waits: that is
-// for whoever looks at it (counts, below, and counted in maker/source.js).
+// Where they are: in the companion's file, and nowhere else (holding and changeSkins in maker/drafts.js). What an unfinished drawing says of
+// skins is a copy, so one that never was used has none here yet. A change of one is one write of that file as it is by then, and nothing
+// else in it changes, and the skin is kept as it is given. What it says of a letter that is something else in the drawing by now waits:
+// that is for whoever looks at it (counts, below, and counted in maker/source.js).
 //
 // ---------- one that is deleted ----------
 // It can come back like everything that is deleted: from the host's list, for 30 days, after a restart too. That list has only files. So
@@ -14,7 +14,7 @@
 // deleted text for each id. What is in it: writeTaken in engine/made-file.js. In this order:
 //   1   that file is saved
 //   2   that file is deleted, so it's among the deleted ones
-//   3   the companion's file (or the draft) is written without the skin, if the skin is still the one of step 1. Else all of it again
+//   3   the companion's file is written without the skin, if the skin is still the one of step 1. Else all of it again
 // It can end after each of them: the window is closed, the app ends, the host refuses or never answers. Then there is
 //   before 1 is done    the skin, as before
 //   after 1             the skin. Nobody wears that file and no list shows it, and the next start deletes it (tidy)
@@ -59,11 +59,11 @@ function bareIn(design, source) {
 }
 
 export function theirPlace({ drafts, files, host }) {
-  let step = null;                                             // the build step (plans/with-skins.js), once it's here: only a drawing that was never used needs it
   const taken = new Map();                                     // the id of a deleted one's file -> what is in it (readTaken), as far as this page has read it
   const last = new Map();                                      // "companion skin" -> { rev, file }: its last deletion here
   const went = new Set();                                      // "companion skin": deleted here. What somebody still colors of it is a new one, as with a file that was deleted
   const skinsIn = id => drafts.holding(id)?.skins ?? [], find = (skins, id) => skins?.find(one => one.id === id);
+  const inIt = ({ locked, kept }, skin) => ({ thing: skin, locked, on: skin, kept });
   const keyOf = (id, skin) => `${id} ${skin}`;
   // make(source) as in maker/drafts.js. Rejects with its code, as a host does.
   async function write(id, make) {
@@ -100,6 +100,8 @@ export function theirPlace({ drafts, files, host }) {
     }
     try { rev = await files.remove(file, rev); } catch (error) {
       const found = await isDeleted(file);
+      // Only the copy. The skin is still in the drawing.
+      if (!found && error?.noRoom) await host.removeForGood([], { id: file, rev });
       if (!found) throw error;
       rev = found.rev;
     }
@@ -113,7 +115,7 @@ export function theirPlace({ drafts, files, host }) {
   }
   files.ready.then(tidy).catch(error => console.error(error));   // (nobody waits for that)
 
-  const whose = () => [...files.all('companion'), ...drafts.all({ every: true }).filter(one => one.new).map(({ id }) => id)].filter(id => drafts.holding(id));
+  const whose = () => files.all('companion').filter(id => drafts.holding(id));
   const without = (id, skin, isIt) => write(id, source => {
     const is = find(source.skins, skin);
     return !is ? no('gone') : isIt(is) ? removeSkin(source, skin) : no('changed');
@@ -123,19 +125,19 @@ export function theirPlace({ drafts, files, host }) {
     ready: Promise.all([files.ready, drafts.ready]),
     isFor: isMadeId,
     whose,
-    canHave(id) { const its = drafts.holding(id); return !!its && (!its.isNew || !step || !!step.bareOf(its.source)); },
+    canHave: id => !!drafts.holding(id),
     nameOf: id => drafts.holding(id)?.name ?? t('made.myDrawing'),
-    async prepare(id) { if (drafts.holding(id)?.isNew) step ??= await import('./plans/with-skins.js'); },
-    bare(id) { const its = drafts.holding(id), design = its?.isNew ? step?.bareOf(its.source) : its && files.kept(id).design; return design ? bareIn(design, its.source) : null; },
+    async prepare() {},                                        // (its design is in its file)
+    bare(id) { const its = drafts.holding(id); return its ? bareIn(files.kept(id).design, its.source) : null; },
     on(fn) {
-      const heard = new Set(), tell = id => { if (files.kept(id)) heard.add(id); if (heard.has(id)) fn(id); }, stops = [host.subscribe(({ id }) => tell(id)), drafts.on(id => fn(id))];
-      return () => stops.forEach(stop => stop?.());
+      const heard = new Set();
+      return host.subscribe(({ id }) => { if (files.kept(id)) heard.add(id); if (heard.has(id)) fn(id); });
     },
-    isFree: skin => !whose().some(id => hasId(drafts.holding(id).source, skin) || find(skinsIn(id), skin)),
+    isFree: skin => !whose().some(id => hasId(drafts.holding(id).source, skin)),
     isThere: () => false,
     noMore(id) { const its = drafts.holding(id); return its && (isFull(id, its.source)?.refused ?? null); },
-    all: id => { const { skins = [], locked } = drafts.holding(id) ?? {}; return skins.map(skin => ({ thing: skin, locked, on: skin })); },
-    get(id, skin) { const is = find(skinsIn(id), skin); return is ? { thing: is, locked: drafts.holding(id).locked, on: is } : null; },
+    all: id => { const its = drafts.holding(id); return (its?.skins ?? []).map(skin => inIt(its, skin)); },
+    get(id, skin) { const its = drafts.holding(id), is = find(its?.skins, skin); return is ? inIt(its, is) : null; },
     add: (id, skin) => put(id, skin, (is, source) => (hasId(source, skin.id) || went.has(keyOf(id, skin.id)) ? no('changed') : isFull(id, source))),
     // (Only for looking at it and for coloring it. Whatever is written or compared is the skin as it's kept, or what waits in it would be lost.)
     counts(id, skin) { const its = drafts.holding(id); return its ? counted(skin, its.source) : skin; },

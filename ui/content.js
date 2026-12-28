@@ -8,7 +8,7 @@
 //                              its name doesn't say it
 //   companion.<id>.about       its description                    companion.santa.about: Santa Claus, round …
 //   group.<Group>              a group of companions               group.Critters: Animals
-//   action.<id>                an action from engine/catalog.js     action.nap: Naps while away
+//   action.<id>                an action from engine/catalog.js     action.bed: Sleeps in bed   (only one with a switch)
 //   ability.<name>             an ability's own label (its own ways  ability.sleigh: Flying sleigh
 //                              to travel and things to do, and how   ability.spook: Says boo
 //                              it walks, fights and sleeps)
@@ -36,7 +36,7 @@ import { SKINS, lookFor } from '../engine/skins.js';
 import { OUTFITS } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
-import { ACTIVITY, OWN_LEVELS } from '../engine/activity.js';
+import { ACTIVITY, OWN_LEVELS, STILL } from '../engine/activity.js';
 import { GROUP_ORDER, groupOf } from './groups.js';
 
 // Companions in the order of their groups.
@@ -74,9 +74,14 @@ export function skinName(design, key) {
   if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
+// Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
+export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);
 export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);
 export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);
 export const levelName = key => tr(`level.${key}`, OWN_LEVELS[key]?.label ?? key);
+// The level of everybody without one of their own (options: the runtime's getOptions()). Where the system asks for less motion that is Still
+// until somebody chooses one.
+export const levelForAll = ({ activity, activityChosen, reducedMotion }) => (reducedMotion && !activityChosen ? STILL : activity);
 export const sizeName = step => tr(`size.${step}`, SIZES[step] ?? String(step));

@@ -11,13 +11,8 @@
   "lounge": {"at":9,"of":"740a4f25"},
   "text": {"at":10,"of":"8a92e5b2"},
   "think": {"at":11,"of":"f34a624e"},
-  "jetpack": {"at":12,"of":"f34a624e"},
-  "hook": {"at":13,"of":"f34a624e"},
-  "wormhole": {"at":14,"of":"f34a624e"},
-  "skywindows": {"at":15,"of":"0feaf62a"},
-  "parachute": {"at":16,"of":"5ca72e86"},
-  "party.host": {"at":17,"of":"f34a624e"},
-  "party.join": {"at":18,"of":"f34a624e"},
-  "fight.evil": {"at":19,"of":"2dbdd94c"},
-  "weather": {"at":20,"of":"2602aad6"}
+  "party.host": {"at":12,"of":"f34a624e"},
+  "party.join": {"at":13,"of":"f34a624e"},
+  "fight.evil": {"at":14,"of":"2dbdd94c"},
+  "weather": {"at":15,"of":"2602aad6"}
 }

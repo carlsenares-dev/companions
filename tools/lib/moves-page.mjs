@@ -3,7 +3,7 @@
 // told, and focus that goes where the menu sends it.
 //
 //   const page = await movesPage(t, window);                 // of a window (own-hosts-outside.mjs, animation-windows.mjs)
-//   await page.click('moves:new:walk');                page.editor.draws(drawn(1, …), 'My walk');      await page.editor.use();
+//   await page.make('walk');                           page.editor.draws(drawn(1, …), 'My walk');      await page.editor.use();
 //   page.tiles('walk')      what stands in a group: ['Wobbles', '(My walk)', …], the ones that count in brackets, with their words behind them
 //   page.lines()            what is said over the groups, and above the menu: page.words()
 //   page.menu(id)           what its small menu has.    await page.choose(id, 'Delete')      one of those
@@ -109,10 +109,20 @@ export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', liv
     // A click, or the same button with the keyboard; and all that comes of it at once.
     async click(key) { click(button(key)); await settle(); },
     async key(key) { const el = button(key); el.focus(); send(el, 'click', { detail: 0 }); await settle(); },
+    async make(group, moment) {
+      await its.click(`moves:new:${group}`);
+      if (place.pop) {
+        const choices = container.querySelectorAll('.pop button');
+        const pick = moment ? choices.find(one => text(one) === moment) : choices[0];
+        if (!pick) throw new Error(`No ${moment} in ${group}`);
+        click(pick);
+        await settle();
+      }
+    },
     async menu(id) { if (place.pop !== `own:more:${id}`) await its.click(`own:more:${id}`); const list = container.querySelectorAll('.pop button').map(one => (one.hasAttribute('aria-disabled') ? `${text(one)} (${one.getAttribute('title')})` : text(one))); return list; },
     async choose(id, what, { byKey = false } = {}) {
       await its.menu(id);
-      const one = container.querySelectorAll('.pop button').find(item => text(item) === what);
+      const one = container.querySelectorAll('.pop button').find(item => text(item.querySelector('b')) === what);
       if (!one) throw new Error(`There is no ${what} in its menu`);
       if (byKey) { one.focus(); send(one, 'click', { detail: 0 }); } else click(one);
       await settle();
