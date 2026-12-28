@@ -602,11 +602,11 @@ test('a second Replace copies the latest settings and waits for them before dele
 test('a later draft arriving at deletion is never taken on a second try', async t => {
   const m = await open(t), other = await m.world.open(), host = m.page.host.drafts, remove = host.remove;
   await m.take(file('nova.json', companion(A)));
-  const first = await host.save(A, writeDraft({ source: DRAWN.source, name: 'Star' }), 0);
+  await host.save(A, writeDraft({ source: DRAWN.source, name: 'Star' }), 0);
   const newer = writeDraft({ source: DRAWN.source, name: 'Sun' });
   host.remove = async (...args) => {
     host.remove = remove;
-    await other.host.drafts.save(A, newer, first.rev);
+    await other.host.drafts.save(A, newer, args[1]);
     return remove(...args);
   };
   await replace(m);
