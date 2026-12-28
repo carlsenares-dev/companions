@@ -144,7 +144,7 @@ const view = Object.assign(new Target(), { document, CustomEvent, KeyboardEvent:
 document.defaultView = view;
 Object.assign(globalThis, { document, CSS: { escape: String }, CustomEvent, getComputedStyle: () => ({ direction: 'ltr' }),
   requestAnimationFrame: does => setTimeout(does), cancelAnimationFrame: clearTimeout, ImageData: class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } },
-  IntersectionObserver: class { observe() {} unobserve() {} } });   // (nothing ever comes into view, so the list's pictures aren't drawn)
+  IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} } });   // (nothing ever comes into view, so the list's pictures aren't drawn)
 // The repo's own files, which the page asks for.
 const fromWeb = globalThis.fetch;
 globalThis.fetch = async url => (String(url).startsWith('file:') ? { ok: true, json: async () => JSON.parse(await readFile(new URL(url), 'utf8')) } : fromWeb(url));

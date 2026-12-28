@@ -17,7 +17,7 @@ import { TEST_SKINS } from '../skin/test-skins.mjs';
 const { discoverLedges } = await import('../../engine/world.js');
 const { travelTo } = await import('../../engine/travel.js');
 const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubble: 'bubbleSpot' };   // (what looks for room there)
-const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace'];                                // ("ultra": the giant, in a duel)
+const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake', 'playerbalcony'];                  // ("ultra": the giant, in a duel)
 const RESTS = ['playerarmor', 'playerbows', 'playerlikeness', 'playerpockets', 'playerswap'];
 
 const { values: options } = parseArgs({ options: { for: { type: 'string', default: '540' }, seed: { type: 'string', default: '1' }, moves: { type: 'string' }, only: { type: 'string' } } });
@@ -89,7 +89,8 @@ async function tryOne(move, k) {
       for (const o of cast) if (![o.x, o.y, o.rot, o.jump, o.sink, o.bob, o.s].every(Number.isFinite)) throw new Error(`${o.design.id}: not a number`);
       if (el <= 400 || cast.some(o => o.busy || o.held)) return false;
       over ||= el;
-      return el > over + 5000;                               // (what flies about has gone by then)
+      // What flies about has gone by then. A flower of the thorns' belongs to its place and folds up by itself, later.
+      return el > over + 5000 && ![...props].some(p => p.kind === 'thornflower');
     });
     tally.runs++;
     if (!ended) bad('still going after a minute');

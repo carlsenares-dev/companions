@@ -109,7 +109,7 @@ test('a defeat cut short on the way down leaves no glow', async () => {
   await play(['glyph'], [60], async ([g]) => {
     const me = g.me;
     Object.assign(me, { anchor: null, moving: true, y: me.y - 60 * me.s });
-    const end = fights.defeat(g, { ledges: () => [FLOOR], f: new Map([[me, {}]]) }).catch(() => {});
+    const end = fights.defeat(g, { ledges: () => [FLOOR] }).catch(() => {});
     await wait(60, g);
     lit = !!me.tint;
     startRun(me);                                                     // (picked up: its run is over)

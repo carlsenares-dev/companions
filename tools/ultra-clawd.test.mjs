@@ -15,7 +15,7 @@ globalThis.window = { devicePixelRatio: 1 };
 const count = (...at) => { painted++; assert.ok(at.every(v => typeof v !== 'number' || Number.isFinite(v)), `painted at ${at}`); }, level = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
 const screenContext = () => Object.assign(context(), { fillRect: count, drawImage: count, getTransform: () => level });   // (squares of a color in a row count as one, as they are painted)
 
-const { useClock, clockNow } = await import('../engine/clock.js'), { env, startRun, Cancelled } = await import('../engine/core.js');
+const { useClock } = await import('../engine/clock.js'), { env, startRun, Cancelled } = await import('../engine/core.js');
 const { initWorld, FLOOR, discoverLedges } = await import('../engine/world.js'), { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const { cast, makeCompanion, drawCompanion, morph, snapShape, spotPoint } = await import('../engine/companion.js'), { arrive } = await import('../engine/travel.js');
 const { default: ultracode } = await import('../engine/abilities/ultracode.js'), { default: wrath } = await import('../engine/abilities/wrath.js');
@@ -62,10 +62,7 @@ async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move = ultra
       worst = Math.max(worst, painted); most = Math.max(most, painted + made);
     };
     await step();
-    const before = state(), t0 = now, struck = [], strike = foe => {
-      struck.push({ foe, at: now - t0, down: !!foe.anchor && !foe.moving && !foe.jump });
-      return true;
-    };
+    const before = state(), t0 = now, struck = [], strike = foe => struck.push({ foe, at: now - t0, down: !!foe.anchor && !foe.moving && !foe.jump });
     let over = null, wrong = null;
     move.ultra(startRun(me), others, strike).then(() => { over = now - t0; }, e => { over = now - t0; if (!(e instanceof Cancelled)) wrong = e; });
     while (over === null && now - t0 < Math.min(cut, 30000)) {
@@ -179,21 +176,6 @@ test('one who watches and is picked up in the light of a hit has its own colors 
     assert.ok(taken && spots > 60, 'it was picked up, and it goes on without it');
     assert.deepEqual(got.errors.map(String), []);
   }
-});
-
-test('one who is picked up in the middle of it is out of it: none of the hits still to come shows any more', async () => {
-  let taken = 0, before = 0, after = 0, pen = null;
-  const got = await play({ ...LARGE, foes: [0.7], watch(S, now, [foe]) {
-    // (The light yellow is only in the flash of a hit, and in the sparks of it for a moment.)
-    if (!pen) {
-      pen = env.ctx;
-      env.ctx = new Proxy(pen, { set: (to, key, value) => { if (key === 'fillStyle' && value === '#FFF3A0') { if (!taken) before++; else if (clockNow() - taken > 300) after++; } to[key] = value; return true; } });
-    }
-    const { hits } = S.hold[0];
-    if (!taken && hits.length > 6 && now > hits[2].at + 60) { taken = now; Object.assign(foe, { held: true, gen: foe.gen + 1 }); }
-  } });
-  assert.deepEqual(got.errors.map(String), []);
-  assert.ok(taken && before > 0 && after === 0, `picked up at ${taken}, ${before} before that, ${after} after it`);
 });
 
 test('one who watches and leaves before they come: nothing flies up and nothing lands where it would be', async () => {

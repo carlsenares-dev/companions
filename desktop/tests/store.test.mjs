@@ -20,6 +20,35 @@ test('the size is 3 until one is chosen, and a saved size stays', () => {
   assert.equal(store({ [KEYS.size]: 'big' }).s.saved().size, 3, 'a broken one falls back');
 });
 
+test('somebody who had paused everyone: with a menu that has no button for that they are alive, and what was saved stays', async () => {
+  const PAUSED = { [KEYS.alive]: 'false' };
+  // A page as it is with this menu: its runtime with what it can be told, which hears everything that is changed.
+  function page(values, more) {
+    const sent = [], told = [], hears = [], s = createStore({ values, send: async (key, value) => { sent.push([key, value]); }, ...more });
+    let now = s.saved();
+    const runtime = { getOptions: () => now, getCompanions: () => [], on: (type, hear) => { hears.push(hear); return () => {}; },
+      setOptions(next) { told.push(next); now = { ...now, ...next }; for (const hear of hears) hear({ type: 'options' }); } };
+    s.bind(runtime);
+    return { s, sent, told, runtime };
+  }
+  const now = page(PAUSED, {});
+  assert.equal(now.s.saved().alive, true);
+  now.s.apply(KEYS.alive, 'true'); now.s.apply(KEYS.alive, 'false');           // (from another page: nothing to hear)
+  now.runtime.setOptions({ alive: false }); now.runtime.setOptions({ alive: true });
+  now.runtime.setOptions({ size: 5 });
+  await settle();
+  assert.deepEqual([now.told, now.sent, now.s.get(KEYS.alive)], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
+  // The menu with the button: what was saved counts again, and what is chosen is saved.
+  const before = page(PAUSED, { hasPause: true });
+  assert.equal(before.s.saved().alive, false);
+  before.runtime.setOptions({ alive: true });
+  before.s.apply(KEYS.alive, 'false');
+  await settle();
+  assert.deepEqual([before.told, before.sent], [[{ alive: true }, { alive: false }], [[KEYS.alive, 'true']]]);
+  // The test switch counts with both.
+  for (const hasPause of [true, false]) assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true, hasPause }).saved().alive, false);
+});
+
 test('until switched, a click opens the settings only for the companions of the first start', () => {
   const { s } = store();
   assert.equal(s.opensSettings('clawd'), true);
@@ -217,7 +246,7 @@ test("the weather's settings go to the app one after the other, the kind last", 
   await settle();
   assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
   s.set('weather', 'off');
-  s.set('weather', 'snow'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
+  s.set('weather', 'snow'); s.set('weather.overFull', 'true'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
   let gone = false;
   s.allSent().then(() => { gone = true; });
   assert.deepEqual(await next(), [['weather.started', '2']]);
@@ -226,6 +255,7 @@ test("the weather's settings go to the app one after the other, the kind last", 
   assert.deepEqual(await next(), [['weather.piles', 'fast']]);
   assert.deepEqual(await next(), [['weather.balls', 'false']]);
   assert.deepEqual(await next(), [['weather.bottom', 'true']]);
+  assert.deepEqual(await next(), [['weather.overFull', 'true']]);
   assert.deepEqual(await next(), [['weather', 'snow']]);
   assert.equal(gone, false);
   await next();
@@ -257,18 +287,20 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
   s.apply('weather.bottom', 'true');
+  s.apply('weather.overFull', 'true');
   s.apply('weather.started', '1234:2345');
   s.apply('weather', 'off');
   assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
-    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true' },
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined, overFull: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined, overFull: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: undefined },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
   ]);
   await settle();
   assert.deepEqual(sent, []);

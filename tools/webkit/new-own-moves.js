@@ -30,8 +30,14 @@ async function open(id, { size, way = 'tiles', stills = true } = {}) {
       return them?.length ? (them[0].design.plays ?? []).map(play => play.id) : null;
     },
     async moves(which = id) { me.panel.choose(which); await pause(40); await me.click('tab:moves'); await pause(80); },
-    // (Whatever scrolls closes a small menu, also when that is told a moment later.)
-    async choose(one, what) { me.on(`own:more:${one}`).scrollIntoView({ block: 'nearest' }); await pause(60); await me.click(`own:more:${one}`); const item = me.all('.pop button').find(node => node.textContent === text(what)); if (!item) throw new Error(`no ${what} in its menu`); await me.click(item); await pause(60); },
+    // (Whatever scrolls closes a small menu, also when that is told a moment later: on a busy computer after it was opened. Then once more.)
+    async choose(one, what) {
+      const item = () => me.all('.pop button').find(node => node.textContent === text(what));
+      me.on(`own:more:${one}`).scrollIntoView({ block: 'nearest' });
+      for (let tries = 0; tries < 5 && !item(); tries++) { await pause(60); if (!me.one('.pop')) await me.click(`own:more:${one}`); }
+      if (!item()) throw new Error(`no ${what} in its menu`);
+      await me.click(item()); await pause(60);
+    },
     // One that is there without the editor.
     async has(as, name, { uses = true } = {}) {
       const { id: its, editor } = await me.animations.open(id, { as }), work = createPlayWork({ ...editor, as, id: its, name: '' });

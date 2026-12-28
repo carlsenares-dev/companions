@@ -169,7 +169,8 @@
             "..sSStSSSSs.",
             "...s.s.s.s.."
           ],
-          "eyes": []
+          "eyes": [],
+          "head": { "cols": [3, 11], "top": 1 }
         },
         "peek": {
           "art": [
@@ -185,7 +186,8 @@
             "..sSStSFFBFN",
             "...s.s.ff..."
           ],
-          "eyes": []
+          "eyes": [],
+          "head": { "cols": [3, 11], "top": 1 }
         },
         "sniff": {
           "art": [

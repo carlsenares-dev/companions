@@ -36,6 +36,7 @@ unicode-segmentation = "1.13"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+  "Wdk_System_SystemServices",
   "Win32_Foundation",
   "Win32_Globalization",
   "Win32_Graphics_Dwm",
@@ -65,6 +66,11 @@ windows = { version = "0.62", features = [
 ] }
 # The overlay webviews' rasterization scale and memory target (the same version Tauri uses).
 webview2-com = "0.39"
+
+# For the tests: what the windows crate's `implement` writes names this crate, which is in the app anyway
+# (UI Automation's events in windows_apps/tab_switch.rs).
+[target.'cfg(windows)'.dev-dependencies]
+windows-core = "0.62"
 
 # macOS: AppKit, CoreGraphics and Foundation through objc2 (the versions Tauri itself uses).
 [target.'cfg(target_os = "macos")'.dependencies]
