@@ -7,16 +7,19 @@
 //     it neither moves nor poses it, doesn't strike it, and doesn't look where it is. emptyPlace asks, and is what is left to aim at.
 //   clear(me, foe): beside it, for an attack that can miss: the ways out of it, the best one first. { side } is the side of the empty place (-1 left,
 //     1 right, 0 the place itself) on which nothing of it comes down or goes by. { over }: so high above the place (screen pixels) one has to be at
-//     the blow to get there, because the attack itself comes along there. { after }: so many ms after the blow one may come down there at the
-//     earliest. { early }: so many ms before the blow it is there already, and one has to be up there. { low }: it comes along above that side, so
-//     one goes low over the ground. (What it leaves there itself stays within room() of the place.)
+//     the blow to get there, because the attack itself comes along there (with less room than that above it, it's no way). { after }: so many ms
+//     after the blow one may come down there at the earliest. { early }: so many ms before the blow it is there already, and one has to be up
+//     there. { low }: it comes along above that side, so one goes low over the ground. (What it leaves there itself stays within room() of the place.)
+//   strike(target): asked once for each, before anything is drawn on that one, and remembered. `false` is no (it is in somebody's hand by now, or has
+//     gone, or somebody saves it). What the attack itself does may be there all the same: its bolt, its wave, a hole in the ground. What belongs to
+//     the one struck may not: a burst on it, cracks under it, a tick on its head.
 // Once it has missed, it is over at most 1.2 s after its blow, and leaves nothing behind for longer than a moment.
 
 import { env, clockNow, tick } from '../core.js';
 
-// null where the target stays. Else, in place of the companion that stood there: as large, and it doesn't move.
+// null where the target stays, as everybody does without `slips`. Else, in place of the companion that stood there: as large, and it doesn't move.
 export function emptyPlace(slips, foe, ms) {
-  const { s, face, anchor } = foe, shape = Object.freeze({ ...foe.shape }), at = slips(foe, ms);
+  const { s, face, anchor } = foe, shape = Object.freeze({ ...foe.shape }), at = slips?.(foe, ms);
   return at ? Object.freeze({ x: at.x, y: at.y, s, face, shape, anchor, jump: 0, bob: 0, empty: true }) : null;
 }
 

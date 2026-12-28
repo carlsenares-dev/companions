@@ -27,7 +27,8 @@ test('friends are built in, mutual and listed only once', async () => {
       n++;
     }
   }
-  assert.equal(n, 50);
+  assert.equal(n, 52);
+  assert.ok(friendsOf('apollo').includes('artemis'));
   assert.deepEqual(friendsOf('bit'), ['byte']);
   assert.ok(!friendsOf('bee').includes('frog'));
 });
