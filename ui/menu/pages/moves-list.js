@@ -3,7 +3,7 @@
 // everybody has, by their ids below. Every switch has one place and every Show me can be played from here, which
 // tools/menu-moves.test.mjs holds for all companions: an action that is new in engine/catalog.js needs a place in here.
 import { actionsFor, attackMoves, attacksOn, can, canByDefault, eventOf, hasSwitch, turn } from '../../../engine/catalog.js';
-import { ability } from '../../../engine/abilities.js';
+import { ability, readyUltras } from '../../../engine/abilities.js';
 import { isPlayName } from '../../../engine/plays-here.js';
 import { asChosen } from '../../../engine/settings.js';
 import { actionName, attackMoveName, attackName, sleepName, walkName } from '../../content.js';
@@ -45,7 +45,7 @@ export function movesOf(runtime, me, theirs = []) {
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
   const attacks = several.length ? several.map(one => ({ id: one.id, key: one.id, label: attackMoveName(one), on: left.includes(one.id), isSwitch: true, locked: left.length === 1 && left[0] === one.id ? t('moves.keepOne') : null }))
     : [always('attack', 'pests:bug', attackName(design))];
-  const ultra = design.fight?.ultra, last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [];
+  const [ultra] = readyUltras(design), last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [];
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
   return [
