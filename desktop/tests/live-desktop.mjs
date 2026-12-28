@@ -29,7 +29,7 @@ const IN_SNOW = { bit: 300, robot: 800 }, R = 12;
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 // One made in the editor, by what it does now and then: that is part of its looks.
-const THIRD = 'my-000000000003', SECOND = 'my-000000000002', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
+const THIRD = 'my-000000000003', SECOND = 'my-000000000002', DRAWING = 'the second one, unfinished', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
 
 export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 0, versions = {} } = {}) {
   let version = {};                                               // (of the app that runs)
@@ -639,6 +639,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       };
       say({ kind: 'show_me', ticket, id, key });
       if (!c) return at(100, () => over(false));
+      if (is('one gets stuck') && c === cast[0] && time - t0 > HOUR) return at(100, () => over(false, 'room'));
       // A thing of its own that it does where it is.
       if (c.moves && key !== 'far') {
         if (!c.moves.idle.includes(key) || is('nothing plays')) return at(100, () => over(false, 'unknown'));
@@ -677,7 +678,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { view: 'everyone', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', away: false, row: null, bin: false, idle: null, built: 0, kept: false, held: null };   // idle: what is on in the editor, now and then; held: when a Quit was
+    const shown = { view: 'everyone', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', away: false, row: null, bin: false, idle: null, built: 0, kept: false, held: null, looks: null };   // looks: which kind of its looks was opened last. idle: what is on in the editor, now and then; held: when a Quit was
     // While the app keeps nothing (`stall`): what waits for the end of that, the skins somebody changed, by their names.
     let stalls = false;
     const waiting = new Map();
@@ -774,10 +775,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           }
           Object.assign(shown, { view: 'one', id: which, notes: [] });
         }
+        if (what === 'kind') shown.looks = which;
+        if (['made:save', 'made:delete'].includes(on) && shown.looks !== 'made') missing();
         if (on === 'made:save') saveAs(shown.id);
         if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
         if (['everyone', 'add'].includes(on)) shown.view = on;
         if (on === 'makeentry') Object.assign(shown, { view: 'make', bin: false });
+        if (['everyone', 'add', 'makeentry'].includes(on)) shown.looks = null;
         if (on === 'make:companion') { if (shown.view !== 'make') missing(); shown.view = 'new'; }
         if (['made:color', 'made:app'].includes(on) && shown.view !== 'new') missing();
         if (on === 'made:bin') {
@@ -803,7 +807,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
-        if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
+        if (what === 'move') {
+          Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
+          if (!is('a drawing is not kept while it is unfinished')) at(800, () => disk.drafts.set(DRAWING, JSON.stringify({ name: null, source: { id: SECOND, idle: shown.idle } })));
+        }
         if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
         // A skin somebody colors, with what is colored of it and not kept yet.
         if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
@@ -819,6 +826,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
           keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));
+          if (!is('a used drawing stays among the unfinished ones')) at(40, () => disk.drafts.delete(DRAWING));
           at(80, () => { Object.assign(shown, { view: 'one', id: SECOND, row: null }); comes(SECOND, is('the screen has the old one') && picked(BY_ITSELF)); });
         }
         // (A small menu under it: off, and how often it snows.)
@@ -863,7 +871,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ skin: which }); });
         }
       },
-      type({ into, text }) { if (into === 'name') shown.skin.name = text; else shown.typed = text; },
+      type({ into, text }) { if (into === 'name') { shown.skin.name = text; return; } if (shown.looks !== 'made') throw new Error(`there is no ${into}`); shown.typed = text; },
       look: () => ({ title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : STRINGS.everyone, notices: shown.says, notes: shown.notes, said: shown.said, lists: [STRINGS[shown.away ? 'motionHidden' : 'onScreen']], hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {

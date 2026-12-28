@@ -51,7 +51,7 @@ const { makeCompanion, drawCompanion, morph, snapShape, arrive, cast } = await i
 const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
 const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
 const { skinEffects, skinsFor, lookFor } = await import('../engine/skins.js');
-const { OUTFITS } = await import('../engine/outfits.js');
+const { OUTFITS, wardrobe } = await import('../engine/outfits.js');
 const { ability, loadAbilities, registerDesigns } = await import('../engine/abilities.js');
 const fx = await import('../engine/particles.js');
 
@@ -205,7 +205,7 @@ const SHUT = [6400, 7400], everybody = Array.from({ length: Math.ceil(ids.length
 for (const part of [0, 1, 2, 3]) test(`while the ground is shut there is nothing to be seen of anybody, whatever it has on, nor of what flies off it (${part + 1} of 4)`, async t => {
   let tried = 0;
   for (const them of everybody.filter((_, i) => i % 4 === part)) {
-    const wears = them.map(id => { const looks = skinsFor(designs[id]).map(skin => lookFor(designs[id], typeof skin === 'string' ? skin : skin.id ?? skin.key)); return [...Object.keys(OUTFITS.head).flatMap(head => Object.keys(OUTFITS.body).map(body => ({ outfit: { head, body } }))), ...looks.map(look => ({ look }))]; });
+    const wears = them.map(id => { const looks = skinsFor(designs[id]).map(skin => lookFor(designs[id], typeof skin === 'string' ? skin : skin.id ?? skin.key)); return [...Object.keys(OUTFITS.head).flatMap(head => Object.keys(wardrobe(designs[id], 'body')).map(body => ({ outfit: { head, body } }))), ...looks.map(look => ({ look }))]; });
     let own = null;
     await play({ screen: SCREENS[tried % 2], them, moved: (ms, { foes }) => {
       if (ms < SHUT[0]) return;

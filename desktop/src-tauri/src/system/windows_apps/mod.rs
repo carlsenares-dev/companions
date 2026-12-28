@@ -852,23 +852,23 @@ impl Looker {
             page.tab.retitled(now);
         }
         // The document of a page behind may go on answering as if it still showed.
-        if page.asked.is_some_and(|t| now.saturating_duration_since(t) >= UNASKED * self.control.pace().factor()) {
+        if !rests && page.asked.is_some_and(|t| now.saturating_duration_since(t) >= UNASKED * self.control.pace().factor()) {
             page.tab.unsure();
         }
         let (t0, mut calls) = (Instant::now(), 0);
         let gone = page.tab.gone(self.control.pace().factor(), now, |was, why| {
             if rests {
-                return Ok(false); // nobody may ask now, and with another title it may be another one
+                return Ok(why != Why::Title); // nobody may ask now, and with another title it may be another one
             }
             calls = 2;
             match self.pages.document(hwnd(id)) {
                 Ok(Some((_, is))) => Ok(is == *was),
                 Err(e) if timed_out(&e) => Err(e),
                 // (None for a moment, and nothing says that the page changed: it is read now and then, which tells whether it is gone.)
-                Ok(None) | Err(_) => Ok(false && why == Why::Now),
+                Ok(None) | Err(_) => Ok(why == Why::Now),
             }
         });
-        if calls > 0 || rests {
+        if calls > 0 {
             page.asked = Some(now);
         }
         let failed = gone.is_err();

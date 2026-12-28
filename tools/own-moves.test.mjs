@@ -25,7 +25,7 @@ import { lineProp, mapWay } from '../engine/abilities/metroline.js';
 
 // The screen gets lower than Corner is, in the middle of a drift: no room up or down any more.
 test('Corner drifting on a screen that gets lower than it is switches off and on somewhere it fits', async () => {
-  const world = await live(['corner'], { surfaces: [], width: 850, height: 700, size: 10, seed: 'low' });
+  const world = await live(['corner'], { surfaces: [], width: 850, height: 700, size: 8, seed: 'low' });
   try {
     await world.play(1500);
     const me = world.me('corner');

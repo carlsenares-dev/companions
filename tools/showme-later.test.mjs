@@ -106,6 +106,17 @@ test('two asked for while it loads both play, and it is asked for once', async (
   fine();
 });
 
+test('a late party stays over even after the walk that took its place has ended', async () => {
+  const games = bringing(await import('../engine/together.js'));
+  const showMe = await start(['clawd', 'bit'], null, { together: games.from });
+  const party = showMe.play('clawd', 'party.host');
+  assert.deepEqual(await over(showMe.play('clawd', 'near')), PLAYED);
+  games.arrive();
+  assert.deepEqual(await answer(party), not('replaced'));
+  assert.deepEqual(events, ['clawd near on', 'clawd near off']);
+  fine();
+});
+
 test('of two for the same companion the later one counts, also when only the earlier one needed more', async () => {
   const host = sender(), showMe = await start(['duck', 'bit'], host.from);
   const first = showMe.play('duck', 'think'), second = showMe.play('duck', 'nap');
@@ -285,7 +296,7 @@ test('without a way to bring it it is here from the start: it begins before the 
   const showMe = await start(['clawd', 'duck', 'bit'], null, { options: { companions: ['clawd', 'bit'] } });
   let frames = 0;
   live.runtime.on('frame', () => { frames++; });
-  for (const [id, key] of [['clawd', 'far'], ['duck', 'think'], ['clawd', 'skywindows'], ['clawd', 'dance.step'], ['bit', 'fight.duel']]) {
+  for (const [id, key] of [['clawd', 'far'], ['duck', 'think'], ['clawd', 'todosteps'], ['clawd', 'dance.step'], ['bit', 'fight.duel']]) {
     const at = frames, shown = showMe.play(id, key);
     await setImmediate();
     assert.deepEqual([events.pop(), frames - at, here().includes(id)], [`${id} ${key} on`, 0, true]);

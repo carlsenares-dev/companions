@@ -74,13 +74,13 @@ const TWICE = {
 for (const kind of HOSTS) for (const [what, { first, second, thing, fresh }] of Object.entries(TWICE)) for (const how of ['used at once', 'left unfinished'])
   test(`It begins twice under one id, with ${what}, and a skin colored on the first (${how}) colors nothing of the second (${kind})`, () => quietly(async () => {
     const [was, is] = [await first(), await second()], w = world(kind), one = await w.open(), two = await w.open(), of = (source, [[c, r]]) => source.colors[source.front.art[r][c]];
-    const keep = async source => { const answer = one.drafts.keep(ID, source, NAME); await one.drafts.flush(); assert.equal(ok(await answer).became, 'kept'); };
+    const uses = async source => { const { id, became } = await one.drafts.use(ID, { design: designOf(source), source, name: NAME }); assert.deepEqual([id, became], [ID, 'kept']); };
     assert.deepEqual([of(was, thing), of(is, fresh)].map(color => typeof color), ['string', 'string']);
-    await keep(was);
+    await uses(was);
     const work = (await coloringIn(two, { id: ID })).color(thing, RED);
     if (how === 'used at once') ok(await work.use()); else await work.keep();
-    // Undo, the first question, and the other one is on the grid. It has the place of the first as soon as it's kept.
-    await keep(is);
+    // Undo, the first question, and the other one is on the grid. It has the place of the first as soon as it's used.
+    await uses(is);
     const places = { BODY, FRESH: fresh }, own = { BODY: of(is, BODY), FRESH: of(is, fresh) };
     if (how === 'left unfinished') {
       const again = await coloringIn(two, { id: ID, skin: work.id });
@@ -91,9 +91,8 @@ for (const kind of HOSTS) for (const [what, { first, second, thing, fresh }] of 
     }
     assert.deepEqual(look(w, work.id, places, { id: ID }), own);
     assert.deepEqual(bareOf(savedIn(w, { id: ID }).source), bareOf(is));
-    // And used, it's the same.
-    const { id, became } = await one.drafts.use(ID, { design: designOf(is), source: is, name: NAME });
-    assert.deepEqual([id, became], [ID, 'kept']);
+    // And used once more, it's the same.
+    await uses(is);
     assert.deepEqual(look(w, work.id, places, { id: ID }), own);
     for (const window of [...w.windows]) window.close();
   }));

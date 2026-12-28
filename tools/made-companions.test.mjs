@@ -10,6 +10,9 @@ import { applyPlan, PLANS } from '../engine/plans.js';
 import { isMadeId, newMadeId, readMade, withId, writeMade } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { createMade, nameFromFile } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
+import { begun, changeColor, paint } from '../maker/source.js';
+import { drawing } from './lib/drawn-sources.mjs';
 import { build } from '../maker/plans/free.js';
 import { encodePng, openSkin, reopenSkin } from '../maker/skin/index.js';
 import { bindMade } from '../runtime/made.js';
@@ -283,11 +286,29 @@ test('what somebody colored on it and its animations stay through every change o
     assert.ok(now.design.body.ink.drawings.front[0] === 'aaaaaaaa' && now.design.body.ink.drawings.leftArm[4] === '.b');
     same(live.all[id].design, applyPlan(now.design));
   }
+  for (const png of [pngs.courier, pngs.keeper]) {
+    assert.deepEqual(await made.useFile(id, png), { id });
+    const now = readMade((await made.saveFile(id)).text, { id, source: true });
+    assert.equal(now.source.skin, (await openSkin(png)).source.skin);
+    for (const [field, value] of Object.entries(added)) assert.deepEqual(now.source[field], value, field);
+    assert.equal(now.design.body.ink.drawings.front[0], 'aaaaaaaa');
+  }
   // After a start its picture is looked at again, with all of it.
   const again = createMade({ runtime: live.runtime, host });
   await again.ready;
   for (const [field, value] of Object.entries(added)) assert.deepEqual(again.get(id).source[field], value);
-  assert.ok(await live.until(() => again.get(id).notes));
+  assert.ok(await live.until(() => again.get(id, { picture: true }).notes));
+});
+
+test('another file cannot take away paint that is only in the finished figure', async () => {
+  const id = await add(), { design } = await openSkin(pngs.courier, {
+    colors: { a: '#ff5fa2' }, painted: { front: { head: Array(8).fill('aaaaaaaa') } },
+  });
+  const text = writeMade({ design: { ...design, id, name: 'Kim' } });
+  await keep(id, text);
+  assert.ok(await live.until(() => live.all[id].design.body.ink));
+  refused(await made.useFile(id, pngs.keeper), 'not-saved');
+  assert.equal((await files())[id], text);
 });
 
 test('another file: its name, hat and size stay, its eyes and arms are looked for again', async () => {
@@ -488,6 +509,24 @@ test('one without its picture can be renamed, but not redrawn until it gets one'
   assert.ok(made.get(id).source);
 });
 
+test('Use it keeps a color choice through a change of shade but never gives it to a new color with the same letter', async t => {
+  const drafts = createDrafts({ host, made }), id = 'my-000000000001', { runtime } = live;
+  t.after(drafts.stop);
+  const use = source => drafts.use(id, { source, design: build(source, { name: 'Pebble' }).design, name: 'Pebble' });
+  const first = begun(drawing(['AAAAAA', 'ABAAAA', 'AAAAAA', 'AAAAAA', 'AAAAAA', 'AAAAAA']));
+  assert.equal((await use(first)).became, 'kept');
+  runtime.setCompanion(id, { skin: 'gold', paint: { A: true, B: false } });
+  const shade = changeColor(first, 'B', '#aa5566');
+  assert.equal((await use(shade)).became, 'kept');
+  assert.deepEqual(runtime.getCompanion(id).paint, { A: true, B: false });
+  const erased = paint(shade, 'front', [[1, 1]], null), next = paint(erased, 'front', [[4, 4]], '#57ab56');
+  assert.equal(next.front.art[4][4], 'B');
+  assert.notEqual(next.names.B, first.names.B);
+  assert.equal((await use(next)).became, 'kept');
+  assert.deepEqual(runtime.getCompanion(id).paint, { A: true });
+  assert.deepEqual(JSON.parse(live.saved.get(`companion.${id}`)).paint, { A: true });
+});
+
 test('one that was drawn comes on screen, keeps its drawing when it gets a name, and no skin changes it', async () => {
   const source = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), id = newMadeId();
   const { design: drawn } = build(source, { name: 'Pebble' });
@@ -513,7 +552,7 @@ test('an error in one who hears of a picture that was looked at keeps nobody els
   assert.ok(await live.until(() => live.all[id]));
   made.on(() => { throw new Error('a page that breaks'); });
   made.on(which => heard.push(which));
-  made.get(id);
+  made.get(id, { picture: true });
   assert.ok(await live.until(() => said.mock.callCount()));
   assert.deepEqual([heard, said.mock.calls.map(call => call.arguments[0].message)], [[id], ['a page that breaks']]);
 });
@@ -523,11 +562,51 @@ test('what its picture says is found again after a start', async () => {
   await keep(id, writeMade({ design: { ...design, id, name: 'Kim' }, source }));
   assert.ok(await live.until(() => live.all[id]));
   const off = made.on(which => heard.push(which));
-  assert.equal(made.get(id).notes, null);
+  assert.equal(made.get(id, { picture: true }).notes, null);
   assert.ok(await live.until(() => heard.length));
   off();
   assert.deepEqual(heard, [id]);
   assert.deepEqual(made.get(id).notes, (await openSkin(pngs.keeper)).notes);
+});
+
+test('only the change controls read a saved player picture, once per version and never when locked', async t => {
+  const first = readFileSync(new URL('./skin/saved-1.json', import.meta.url), 'utf8'), { design: { id }, source } = readMade(first, { source: true });
+  const decode = globalThis.atob, card = () => made.get(id, { picture: true });
+  let reads = 0;
+  globalThis.atob = text => { reads++; return decode(text); };
+  t.after(() => { globalThis.atob = decode; });
+  await keep(id, first);
+  await bindMade(live.runtime, host).settled(id);
+  assert.equal(made.get(id).notes, null);
+  assert.equal(reads, 0);
+  card(); card();
+  assert.ok(await live.until(() => card().notes));
+  assert.equal(reads, 1);
+  assert.deepEqual(await made.change(id, { eyes: 'none' }), { id });
+  assert.equal(reads, 2, 'only the new choice');
+  await keep(id, writeMade({ design: (await kept(id)).design, source: { ...source, by: 2 } }));
+  assert.equal(card().locked, true);
+  assert.equal(reads, 2);
+});
+
+test('a different player in the picture gets the new arms and leaves the saved companion alone', async () => {
+  const id = await add(), { design } = await kept(id), { source } = await openSkin(pngs.courier);
+  const text = writeMade({ design, source });
+  await keep(id, text);
+  const next = await made.change(id, { arms: 'slim' });
+  assert.ok(next.id && next.id !== id);
+  assert.deepEqual((await kept(next.id)).design.body, (await reopenSkin(source, { arms: 'slim' })).design.body);
+  assert.equal((await files())[id], text);
+});
+
+test('a PNG prefix alone gives no eye controls and another picture starts a new companion', async () => {
+  const id = await add(), { design, source } = await kept(id), text = writeMade({ design, source: { ...source, skin: 'iVBORw0KGgo=' } });
+  await keep(id, text);
+  assert.ok(await live.until(() => made.get(id, { picture: true }).unreadable));
+  refused(await made.change(id, { eyes: 'none' }), 'no-picture');
+  const next = await made.useFile(id, pngs.keeper);
+  assert.ok(next.id && next.id !== id);
+  assert.equal((await files())[id], text);
 });
 
 // ---------- deleting ----------
@@ -665,10 +744,10 @@ test('a file of another kind is no companion: not shown, not counted, and named 
 });
 
 test('a file that comes in for another companion is set like that one, as far as it has that, before it is on screen', async () => {
-  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', does: { jetpack: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
+  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', does: { nap: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
   live.runtime.setCompanion(old, { ...chosen, skin });         // (a skin of its own, which only that one can have)
   const { worn, skin: wears, ...was } = live.runtime.getCompanion(old);
-  assert.deepEqual([worn?.skin, wears, was.size, was.activity, was.outfit.head, was.does], ['original', skin, 2, 'calm', 'crown', { jetpack: false }], 'there is something to take over');
+  assert.deepEqual([worn?.skin, wears, was.size, was.activity, was.outfit.head, was.does], ['original', skin, 2, 'calm', 'crown', { nap: false }], 'there is something to take over');
   const { id, onScreen } = await made.takeIn(file, { how: 'both', like: old });
   assert.deepEqual([onScreen, live.runtime.getCompanion(id)], [true, { ...was, skin: 'original' }]);
   assert.deepEqual(JSON.parse(live.saved.get(`companion.${id}`)), live.runtime.getCompanion(id), 'and it is saved');

@@ -82,6 +82,8 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
 
   // (Only what the log says after an answer counts from then on.)
   const { until, ask, openSettings, closeSettings, byHand, choose, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
+  // What only one that somebody made has (its name, its file, Delete) is one of the kinds in the list on its page.
+  const itsCard = () => byHand({ do: 'press', on: 'kind:made' });
   const quit = async () => {
     askedToQuit ||= !app.exit;
     const held = await ends();
@@ -354,6 +356,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   };
   const remove = async (id = mine) => {
     await byHand({ do: 'press', on: `roster:${id}` });
+    await itsCard();
     await byHand({ do: 'press', on: 'made:delete' });
     await gone('it was deleted', id);
   };
@@ -448,11 +451,16 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     // Another companion, from a ready shape. It is gone again before the next start, which is about the first one.
     let second = null;
     await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {
+      const before = app.drafts().map(d => d.text);
       for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
       const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
+      const unfinished = () => app.drafts().filter(({ text }) => !before.includes(text));
+      await until('the drawing is kept while it is unfinished', () => (unfinished().length ? null : 'it is not'), 10000);
       await byHand({ do: 'press', on: 'use' });
       await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);
       second = saved().entry.id;
+      // (The page says which file it is in now and that file's number; the app takes the unfinished one away only if both are so.)
+      await until('its drawing is no longer among the unfinished ones', () => (unfinished().length ? 'it is still kept' : null), 10000);
       const file = files().find(f => f.id === second), has = list => (list?.[PICK.as] ?? []).includes(PICK.move);
       if (!file || file.problem) throw new Error(`its file ${file ? `can't be read (${file.problem})` : 'is not there'}`);
       if (!has(file.moves)) throw new Error(`in its file it does ${file.moves?.[PICK.as]?.join(', ') || 'nothing'}, without ${PICK.move}`);
@@ -509,6 +517,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
       // (Its page can take a second to come up on a slow machine, and nobody types before it's there. The name it has.)
+      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: skin.name });
       const from = app.log.read();
       app.command({ do: 'type', into: 'made:name', text: renamed.name }, { do: 'closeSettings' });
@@ -525,6 +534,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
       // (Its page is busy at that moment, as it can be on a slow machine.)
+      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: again.name, busy: 1500 });
       if (!notKept(again)) throw new Error('it was saved before Quit already');
       try { await quit(); } finally { if (!notKept(again)) named = again; }   // (saved, however the app ended)
@@ -674,6 +684,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     }
     const typeName = async name => {
       await byHand({ do: 'press', on: `roster:${mine}` });
+      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: name });
     };
     const closes = () => { const from = app.log.read(); app.command({ do: 'closeSettings' }); return from; };
@@ -975,6 +986,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await until('Bit was sent somewhere', rests, 60000);
       const far = Math.abs(u(here('bit').x - x));
       const next = { ...skin, name: RENAMED };
+      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: next.name });
       await byHand({ do: 'press', on: 'roster:bit' });
       try { await until('the new name', () => notKept(next), 5000); } finally { if (!notKept(next)) as = next; }
@@ -1360,6 +1372,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await opens();
       const id = await dropSkin(skin), name = () => app.made().find(c => c.id === id)?.name;
       // (The field isn't left, so its page has sent nothing yet.)
+      await itsCard();
       await byHand({ do: 'type', into: 'made:name', text: renamed.name });
       if (name() !== skin.name) throw new Error(`before Quit it was called ${name()} already, not ${skin.name}`);
       const from = app.log.read();
@@ -1524,7 +1537,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
   });
 
-  // ---------- Show me for every general way to travel ----------
+  // ---------- Show me for every way to travel they have ----------
   await run('travel', PLAYERS, both, async () => {
     // (Everyone on the floor first, so nobody is in the other's way up on the window.) `room`: there is
     // certainly room for every way, so the app has no reason to decline.

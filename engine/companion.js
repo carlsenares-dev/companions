@@ -9,7 +9,7 @@ import { canSee, clickable } from './clickable.js';
 import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
-import { hatHeight, hatRow, clothesOf, hatOn, wornNow } from './outfits.js';
+import { hatHeight, hatRow, clothesOf, hatOn, outfitHere, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges, windowOf } from './world.js';
 import { placesHeld, piecesUnder } from './edges.js';
 import { playsFor } from './plays-here.js';
@@ -26,6 +26,7 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
   nod: 0,      // nod: how far its head is lowered at the neck, 0..1 (a sheep grazing; needs "neck" in its side view)
   pace: 1,     // pace: how fast its idle animation ("cycle") runs, 1 as designed (a sinking ghost's hem ripples faster)
   tail: 0,     // tail: how much further its tail turns, in radians (a wag; needs "tail" in its side view)
+  legsTurn: 0, // legsTurn: how far its block legs turn on top of how they stand or walk, in radians (upright legs under a bent body)
   armsFront: false,   // armsFront: both block arms drawn over the body (fists on its chest)
   apart: null,        // apart: { L, R, legs }: its arms so much further out and its legs so much further down than they are, with something over what is between (a snowball it is in)
   grip: null, wrist: 0 });   // grip: an item in its block hand that turns with the arm (a sword), wrist: turned that much further
@@ -58,9 +59,10 @@ export function makeCompanion(design, s) {
     chute: 0,
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
-    // What was chosen for it (settings.js). `look` above and the parachute's color below are what it wears of that: a
-    // skin somebody made can be chosen and not be there.
-    chosen: { skin: 'original', chute: 'match', activity: null, does: {} },
+    // What was chosen for it (settings.js). `look` and `outfit` above and the parachute below are what it wears of that: a
+    // skin somebody made can be chosen and not be there, and a nightcap is on for the night only (wornForNow, else null).
+    chosen: { skin: 'original', chute: 'match', outfit: { body: 'none', head: 'none' }, pattern: 'plain', activity: null, does: {} },
+    wornForNow: null,
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, fall: null, win: null, atop: false, rig: null, babies: [], chair: null, bed: null,
   };
@@ -178,11 +180,17 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 // nor the hat it wears (its own, its skin's, or the nightcap while it sleeps).
 const rowsOf = (me, own) => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me, own);
 export const heightOf = (me, s = me.s) => Math.max(rowsOf(me) + 2, drawnReach(me).up) * s;   // (steam or a string may rise higher than its body)
-// `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: restoreHead).
+// `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: wearForNow).
+// The hat sits where its drawing marks the head: that of the skin it wears, and it turns, so from the side as well, whichever is higher.
+// (`own` is how it stands there: from the front.)
 export function hatAbove(me, own = false) {
-  const worn = own && 'restoreHead' in me ? me.restoreHead : me.outfit.head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
-  const { cols: [L0, R0], top = 0 } = me.design.body.head || { cols: [0, 0] }, capDown = !own && me.pose.capDown;
-  const hat = head ? Math.max(0, hatHeight(head, capDown) - hatRow(head, { L0, R0, top, eyes: me.design.body.eyes?.at }, { capDown })) : 0;
+  const worn = (own && me.wornForNow ? outfitHere(me) : me.outfit).head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
+  const { body } = me.look.design || me.design, capDown = !own && me.pose.capDown, { normal, side } = me.shapes;
+  const above = (view, eyes, { bh, leg }) => {
+    const { cols: [L0, R0], top = 0 } = (body.hat && view.hat?.head) || view.head || { cols: [0, 0] };
+    return hatHeight(head, capDown) - hatRow(head, { L0, R0, top, eyes }, { capDown }) + bh + leg - normal.bh - normal.leg;
+  };
+  const hat = head ? Math.max(0, above(body, body.eyes?.at, normal), !own && body.side ? above(body.side, body.side.eyes, side) : 0) : 0;
   const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)
   return !chosen ? Math.max(hat, high) : hatted === undefined ? hat : Math.max(hatted + hat, high);
 }
@@ -465,8 +473,8 @@ export function pointOf(me, cell) {
 // design that's resized with care).
 export function pointIn(me, cell, art) {
   const now = clockNow(), look = me.look || {}, pose = drawnPose(me, look, { ...me.outfit, head: hatOn(me, look.wear) });
-  const [c, r] = squareAt(look.design || me.design, pose, idleHeld ? 0 : now, cell, art && [art[0].length, art.length]);
-  return { x: me.x + c * me.s, y: me.y - me.jump + me.bob + hoverBob(me, now) + r * me.s };
+  const [c, r] = squareAt(look.design || me.design, pose, idleIsHeld(me) ? 0 : now, cell, art && [art[0].length, art.length]);
+  return { x: me.x + c * me.s, y: me.y - me.jump - liftOf(me) + me.bob + hoverBob(me, now) + r * me.s };
 }
 
 // Where its hand is on screen, at the hand pixel's middle, as last drawn: it follows jumps and
@@ -474,7 +482,7 @@ export function pointIn(me, cell, art) {
 // drawn on its own (the grappling hook's gun).
 export function handPoint(me, arm) {
   const rig = me.rig, h = rig?.hand[arm] || [arm === 'R' ? 7 : -8, -3], s = me.s;
-  const X = Math.round(me.x), Y = Math.round(me.y - me.jump + me.bob + hoverBob(me, clockNow()));
+  const X = Math.round(me.x), Y = Math.round(me.y - me.jump - liftOf(me) + me.bob + hoverBob(me, clockNow()));
   const x = X + (h[0] + 0.5) * s, y = Y + (h[1] + 0.5) * s;
   if (Math.abs(me.rot) < 0.001 || !rig) return { x, y };
   const { pivot } = putAt(me, rig, X, Y), cos = Math.cos(me.rot), sin = Math.sin(me.rot);
@@ -486,14 +494,20 @@ export function handPoint(me, arm) {
 // (what hangs from it hangs straight down).
 let idleHeld = false;
 export function holdIdle(on) { idleHeld = !!on; }
-export const idleIsHeld = () => idleHeld;
+export const idleIsHeld = me => idleHeld || !!me?.frozenPose;   // (one companion alone: its skin stands still, too)
+
+// Something under it lifts it so many pixels on screen, in the drawing alone (0: nothing does any more): what somebody puts under
+// a sleeper leaves alone what that one does, where it is and its own jump (abilities/playerbedgift.js).
+const lifts = new WeakMap();
+export function liftUp(me, high) { if (high) lifts.set(me, high); else lifts.delete(me); }
+export const liftOf = me => lifts.get(me) || 0;
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
 // whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried, nor while a move holds
 // it `steady` (a tower on its back).
 export function hoverBob(me, now) {
   const b = me.design.body.bob;
-  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
+  if (!b || idleIsHeld(me) || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
   return Math.round(Math.sin(now * 2 * Math.PI / b[1]) * b[0]) * me.s;
 }
 
@@ -506,9 +520,12 @@ export function aboveHead(me) {
 
 // Its pose as the rig draws it, in a look and with an outfit on: where it looks, its shape and all it has on.
 function drawnPose(me, look, outfit) {
-  const eyes = me.pose.eyes === 'center' && me.gaze ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
+  const eyes = me.pose.eyes === 'center' && me.gaze && !me.frozenPose ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
   const glasses = me.pose.glasses || (!!look.wear?.glasses && me.pose.eyes !== 'sleep');   // (its skin's sunglasses, while awake)
-  return { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape, ...(idleHeld && { pace: 0 }) };
+  const pose = { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape };
+  if (idleIsHeld(me)) pose.pace = 0;
+  if (me.frozenPose) { pose.blink = false; pose.time ??= me.frozenPose.time; }
+  return pose;
 }
 
 // ---------- drawing ----------
@@ -527,7 +544,7 @@ function drawingOf(me, now) {
   // What it has on: its own outfit, and its skin's hat when no other hat is on. (Clothes that draw themselves go by whatever they like: with
   // those on, it's drawn anew each time.)
   const look = lookNow(me), pose = drawnPose(me, look, wornNow(me, look.wear, now)), design = look.design || me.design;   // (a skin with drawings of its own: an outfit)
-  const at = idleHeld ? 0 : now, last = drawings.get(me);
+  const at = idleIsHeld(me) ? 0 : now, last = drawings.get(me);
   // What a move gives as a function (pose.swap) counts by what it says now. (pose.fly is asked by the time, where it's drawn: flown in rig.js.)
   for (const key in pose) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
   if (last && last.design === design && !pose.outfit?.own && isSame(last.pose, pose, DEEP) && answersAsBefore(last.answers, at)) return last;
@@ -561,12 +578,13 @@ const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 const HANGS = new Set(['arm', 'item', 'tail']);             // (limbs: rig.js)
 
 export function drawCompanion(me, now) {
+  if (me.frozenPose) now = 0;
   const before = me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
   const ctx = env.ctx, s = me.s, look = lookNow(me), drawing = drawingOf(me, now), { rig, box: b } = drawing;
   const sunk = sunkBy(me);
-  const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;
+  const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump - liftOf(me) + me.bob + hover + sunk;
   const turned = Math.abs(me.rot) >= 0.001, at = putAt(me, rig, X, Y);
   if (sunk) { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, me.y + 1e5); ctx.clip(); }
   ctx.globalAlpha = me.alpha;

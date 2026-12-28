@@ -92,6 +92,9 @@ const WEATHER_BALLS: &str = "weather.balls";
 /// The size of everybody on screen, and the app's own until one is chosen (desktop/app/store.js).
 const SIZE: &str = "desktop.size";
 const APP_SIZE: f64 = 3.0;
+/// The sizes there are, and how much more or less than that a companion can have (engine/setting-values.js, `SIZES` in engine/companion.js).
+const SIZES: std::ops::RangeInclusive<f64> = 2.0..=8.0;
+const OWN_SIZES: [f64; 5] = [-2.0, -1.0, 0.0, 1.0, 2.0];
 /// Each system's default for it, or `None` where there is no switch (full screen always hides
 /// and pauses). macOS: on, since people work in full-screen apps there; Windows: no switch yet
 /// (full screen there is mostly games and videos).
@@ -918,10 +921,14 @@ struct Sizes {
 impl Sizes {
     fn set(&mut self, key: &str, value: &str) {
         if key == SIZE {
-            self.all = value.parse().ok().filter(|s: &f64| s.is_finite() && *s > 0.0);
+            self.all = value.parse().ok().filter(|size| SIZES.contains(size));
         } else if let Some(id) = key.strip_prefix("companion.") {
-            let own = serde_json::from_str::<serde_json::Value>(value).ok().and_then(|v| v.get("size")?.as_f64()).unwrap_or_default();
-            self.own.insert(id.to_string(), own);
+            // (It was saved as a word once.)
+            let own = serde_json::from_str::<serde_json::Value>(value).ok().and_then(|v| match v.get("size")? {
+                serde_json::Value::String(size) => size.parse().ok(),
+                size => size.as_f64(),
+            });
+            self.own.insert(id.to_string(), own.filter(|size| OWN_SIZES.contains(size)).unwrap_or_default());
         }
     }
 
@@ -2389,14 +2396,23 @@ mod tests {
         assert_eq!((sizes.smallest(&[]), sizes.smallest(&both)), (APP_SIZE, APP_SIZE));
         sizes.set("desktop.size", "5");
         sizes.set("companion.clawd", r#"{"skin":"gold","size":-2}"#);
-        sizes.set("companion.duck", r#"{"size":-3}"#);
+        sizes.set("companion.duck", r#"{"size":-1}"#);
         assert_eq!((sizes.smallest(&both), sizes.smallest(&both[..1]), sizes.smallest(&[])), (3.0, 5.0, 5.0));
+        sizes.set("companion.clawd", r#"{"size":"-1"}"#);
+        assert_eq!(sizes.smallest(&both), 4.0);
         // All of them larger; and what can't be read counts as nothing chosen.
         sizes.set("companion.clawd", r#"{"size":1}"#);
         assert_eq!(sizes.smallest(&both[1..]), 6.0);
         sizes.set("companion.clawd", "[");
-        sizes.set("desktop.size", "big");
-        assert_eq!(sizes.smallest(&both), APP_SIZE);
+        for size in ["big", "1", "8.5", "NaN", "inf", ""] {
+            sizes.set("desktop.size", size);
+            assert_eq!(sizes.smallest(&both), APP_SIZE, "{size:?}");
+        }
+        // A size there isn't counts as the usual one, as on the pages.
+        for size in ["-3", "0.5", "7", r#""huge""#, "null"] {
+            sizes.set("companion.clawd", &format!(r#"{{"size":{size}}}"#));
+            assert_eq!(sizes.smallest(&both), APP_SIZE, "{size}");
+        }
     }
 
     #[test]

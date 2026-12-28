@@ -817,18 +817,25 @@ fn the_pieces_of_a_top_under_a_notch_go_with_its_window() {
 }
 
 #[test]
-fn our_own_settings_window_stays_a_place_whatever_is_switched_off() {
+fn our_own_settings_window_is_no_place_only_while_all_windows_are_switched_off() {
     let snap = two_monitors(vec![of(std::process::id(), win(1, 2, Rect::new(200, 200, 900, 800))), win(2, 1, Rect::new(300, 100, 1500, 900))]);
     let mut told = Told::default();
-    // The other window's program can't be told.
-    for rules in [SpotRules::default().with_windows(false), SpotRules::default().with_windows_off(["editor.exe"])] {
-        let snap = followed(&mut programs::Programs::default(), &snap, &rules, Instant::now(), &mut told);
-        assert_eq!((snap.barred.as_slice(), snap.programs.len()), ([2].as_slice(), 0), "nor is it an app in the list");
-        let world = to_world(&snap, PRIMARY, 4.0).unwrap();
-        assert_eq!(owners(&world), ["win:1"]);
-        assert_eq!(occluder(&world, "win:1").unwrap().walkable, None);
-    }
-    assert_eq!(told.asked, 2, "nobody asks for our own");
+    let mut look = |rules: SpotRules| followed(&mut programs::Programs::default(), &snap, &rules, Instant::now(), &mut told);
+    // One program switched off. The other window's can't be told.
+    let one = look(SpotRules::default().with_windows_off(["editor.exe"]));
+    assert_eq!((one.barred.as_slice(), one.programs.len()), ([2].as_slice(), 0), "nor is it an app in the list");
+    let world = to_world(&one, PRIMARY, 4.0).unwrap();
+    assert_eq!(owners(&world), ["win:1"]);
+    assert_eq!(occluder(&world, "win:1").unwrap().walkable, None);
+    // All of them, and ours with them. It still hides what is behind it.
+    let none = look(SpotRules::default().with_windows(false));
+    assert_eq!((none.barred.as_slice(), none.programs.len()), ([1, 2].as_slice(), 0));
+    let world = to_world(&none, PRIMARY, 4.0).unwrap();
+    assert!(owners(&world).is_empty(), "{:?}", owners(&world));
+    assert_eq!(occluder(&world, "win:1").unwrap().walkable, Some(false));
+    // And on again.
+    assert!(look(SpotRules::default()).barred.is_empty());
+    assert_eq!(told.asked, 3, "nobody asks for our own");
 }
 
 #[test]

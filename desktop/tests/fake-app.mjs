@@ -11,10 +11,9 @@ import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
 // `instead`: { a file's path there: its text }, for a test that needs another one in its place.
-// menu: which settings menu they have, where it isn't the one the app shows (app/which-menu.js).
-export async function servePages({ instead = {}, menu = null } = {}) {
+export async function servePages({ instead = {} } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
-  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root, ...(menu ? ['--menu', menu] : [])], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   for (const [file, text] of Object.entries(instead)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -197,7 +196,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     ask_desktop_pictures: ({ open }) => { app.picturesAsked = [...app.picturesAsked ?? [], open]; return app.config?.desktopPictures ?? null; },
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
-    draft_delete: ({ id, on, used }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell, used), text: null }; },
+    draft_delete: ({ id, on, used, into, intoRev }, tell) => {
+      if (used && into != null && (!kept.files.has(into) || now(into).rev !== intoRev)) throw refused('changed', drafts.now(id));
+      drafts.there(id);
+      return { ...drafts.change(id, null, on, tell, used), text: null };
+    },
     draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
     draft_deleted: () => drafts.deleted(),
     made_deleted: () => deletedIn(deleted, kept.files, now),

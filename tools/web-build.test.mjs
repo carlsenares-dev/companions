@@ -16,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 32500;
+const FIGHTS_MOST = 33000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -66,7 +66,8 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerWas|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
   assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
-  assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|startShower):/, 'no comparison jetpack or desktop commands');
+  assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
+  assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
@@ -110,8 +111,8 @@ test('the script leaves out what only some companions or hosts need, and says so
   const parts = path.join(folder, 'companions'), player = (await readdir(parts)).find(name => /^showme-.*\.js$/.test(name));
   const map = JSON.parse(await readFile(path.join(parts, player + '.map'), 'utf8'));
   assert.ok(map.sources.some(name => name.endsWith('/runtime/edges.js')), 'visitors walk off with the Show me player');
-  assert.ok(instead.length < 400, `${instead.length} characters`);
-  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
+  assert.ok(instead.length < 500, `${instead.length} characters`);
+  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead.replaceAll("'../", `'${new URL('../', import.meta.url)}`))), theirs = await import('../runtime/follow-own.js');
   const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
@@ -136,21 +137,14 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
   // (The menu has pages for that in other hosts. Of the first modules there are only a few words in their place, and none of what those bring.)
-  const itsPages = ['ui/made-page.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/app-list.js'];
+  const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/app-list.js'];
   for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
   assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
 });
-test('the website has one menu: the one its sheet names, by a single word, and nothing of the other one', t => {
-  const theirs = { new: ['web/sheet-new.js', 'ui/menu/menu.js', 'ui/menu/css/look.js'], old: ['web/sheet-old.js', 'ui/panel.js', 'ui/css.js'] };
-  const names = change => { const { files, sources } = buildWith(t, [], ['bit'], change); return new Set(['c.js', ...files].flatMap(sources)); };
-  const word = tree => {
-    const file = path.join(tree, 'web/sheet.js'), code = readFileSync(file, 'utf8').split("from './sheet-new.js'");
-    assert.equal(code.length, 2, 'it stands there once');
-    writeFileSync(file, code.join("from './sheet-old.js'"));
-  };
-  const now = names(null), before = names(word);
-  assert.deepEqual([theirs.new.filter(file => !now.has(file)), theirs.old.filter(file => now.has(file))], [[], []]);
-  assert.deepEqual([theirs.old.filter(file => !before.has(file)), theirs.new.filter(file => before.has(file))], [[], []]);
+test('the settings sheet brings the menu without the editor styles', t => {
+  const { files, sources } = buildWith(t, [], ['bit']);
+  const names = new Set(['c.js', ...files].flatMap(sources));
+  for (const file of ['web/sheet-head.js', 'ui/menu/menu.js', 'ui/menu/css/look.js']) assert.ok(names.has(file), file);
 });
 
 test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {

@@ -131,9 +131,12 @@ test('it comes down on what is there: the window again, an edge below, or the fl
   assert.deepEqual(d.world.errors, []);
 });
 
-test('from high up it opens its parachute, once it has turned over', async t => {
-  const d = await desk(t, ['terminal'], { window: [200, 200, 1100, 420] }), { me } = d;
-  d.world.runtime.setCompanion('terminal', { does: { lettertrain: false, parachute: true } });
+test('from high up one that has a parachute opens it, once it has turned over', async t => {
+  // (One that a person made: ours go by their own ways only, and come down without one.)
+  const id = 'my-robin0000001', { travel, ...moves } = designs.terminal.moves;
+  designs[id] = { ...designs.terminal, id, moves };
+  t.after(() => { delete designs[id]; });
+  const d = await desk(t, [id], { window: [200, 200, 1100, 420] }), { me } = d;
   await d.shake(() => flies(me));
   d.close();                                                 // (nothing between it and the floor)
   let open = 0, turned = 0;

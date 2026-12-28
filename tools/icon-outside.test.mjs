@@ -802,7 +802,9 @@ test('the app\'s own worker gives the same as the page, for icons and for pictur
   t.after(() => threads.forEach(({ thread }) => thread.terminate()));
   const asked = Object.entries(pictures).map(([what, one]) => [what, ask(one, { name: 'Kitewell', category: 'public.app-category.games' })]);
   for (const [what, got] of asked) assert.deepEqual(await onceOnly(got, what), inPage[what], what);
-  assert.deepEqual(threads.map(({ broke, isOver }) => [broke, isOver]), Object.keys(pictures).map(() => [undefined, true]));
+  // (And it takes one that the page doesn't.)
+  assert.equal((await onceOnly(ask(huge(2048, 2048)), 'huge')).problem ?? 'some', 'some');
+  assert.deepEqual(threads.map(({ broke, isOver }) => [broke, isOver]), [...Object.keys(pictures), 'huge'].map(() => [undefined, true]));
 });
 const NONSENSE = one => [undefined, null, 'companion', 7, [], {}, { characters: [] }, { characters: null }, { characters: 'three' }, { characters: [null] }, { characters: [{}] }, { characters: [{ design: one.design }] }, { problem: null }, { problem: { is: 'odd' } }, { problem: 'odd' }];
 test('a worker that answers with nonsense: there is one answer all the same, and the worker is let go', async t => {
@@ -845,7 +847,7 @@ test('no worker, and a window that nobody sees for a while: the companions are t
 
 const huge = (w, h) => picture(w, h, kite);
 const PICTURES = {
-  'one pixel': [picture(1, 1, () => [200, 80, 40]), 'some'], 'two by one': [picture(2, 1, x => [255 * x, 80, 40]), null], '8 pixels a side': [icon(kite, 8), 'some'], '16 pixels a side': [icon(kite, 16), 'some'], 'huge': [() => huge(2048, 2048), 'some'], 'wide': [picture(300, 20, () => [200, 80, 40]), 'some'], 'one row': [picture(500, 1, () => [200, 80, 40]), null], 'high': [picture(7, 400, pond), 'some'],
+  'one pixel': [picture(1, 1, () => [200, 80, 40]), 'some'], 'two by one': [picture(2, 1, x => [255 * x, 80, 40]), null], '8 pixels a side': [icon(kite, 8), 'some'], '16 pixels a side': [icon(kite, 16), 'some'], 'as large as the page takes without a worker': [() => huge(512, 512), 'some'], 'larger than that': [() => huge(513, 512), 'slow'], 'huge': [() => huge(2048, 2048), 'slow'], 'wide': [picture(300, 20, () => [200, 80, 40]), 'some'], 'one row': [picture(500, 1, () => [200, 80, 40]), null], 'high': [picture(7, 400, pond), 'some'],
   'half see-through': [picture(64, 64, (x, y) => { const c = kite(x, y); return c && [...c, 128]; }), 'some'], 'nearly gone': [picture(64, 64, (x, y) => { const c = kite(x, y); return c && [...c, 3]; }), null], 'a dot in the corner': [picture(64, 64, (x, y) => (x < 0.03 && y < 0.03 ? [9, 9, 9] : null)), null],
   'all in one color': [picture(64, 64, () => [40, 90, 200]), 'some'], 'all white': [picture(64, 64, () => [255, 255, 255]), 'some'], 'all black': [picture(64, 64, () => [0, 0, 0]), 'some'],
   'clear all over': [picture(64, 64, () => null), 'empty'], 'clear, with colors under it': [picture(64, 64, () => [200, 80, 40, 0]), 'empty'],

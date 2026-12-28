@@ -3,7 +3,7 @@ import { markOf, newMadeId, readDraft, readMade, writeDraft, writeMade } from '.
 import { createMade } from '../../maker/companions.js';
 import { createDrafts } from '../../maker/drafts.js';
 import { createRuntime } from '../../runtime/index.js';
-import { mountSettings } from '../../ui/panel.js';
+import { mountSettings } from '../../ui/menu.js';
 import { STRINGS as words } from '../../ui/strings.js';
 import { createKept } from '../../preview/kept.js';
 
@@ -184,7 +184,11 @@ async function withMenu(options, run) {
     },
     async start(key = 'made:color') {
       const n = visits.length;
-      if (!at(key) && (key === 'made:color' || key.startsWith('continue:'))) panel.openMake();
+      if (!at(key) && (key === 'made:color' || key.startsWith('continue:'))) {
+        panel.openMake();
+        if (key === 'made:color') m.click('make:companion');
+        else if (!at(key)) m.click('make:yours');
+      }
       await until(() => at(key), key);
       m.click(key);
       await until(() => visits.length > n, 'editor');
@@ -255,13 +259,11 @@ const waysOut = {
   Escape: () => keyboard(document.activeElement, 'Escape'),
   list: async m => {
     m.click('back');
-    const toList = () => m.by(words.allCompanions) ?? m.by(words.companions) ?? m.by(words['editor.back']);
-    await until(() => m.at('roster:clawd') || toList(), () =>
-      `list reachable after Back; buttons ${[...m.root.querySelectorAll('button')].filter(visible).slice(0, 20).map(label).join(' | ')}`);
-    if (!m.at('roster:clawd')) press(toList(), 'return to the companion list');
-    await until(() => m.at('roster:clawd'), 'Clawd in the companion list');
-    m.click('roster:clawd');
-    await until(() => m.title().includes('Clawd'), 'list opens Clawd');
+    await until(() => m.at('add') || m.at('back'), 'the way back to the list');
+    if (!m.at('add')) m.click('back');
+    m.click('add');
+    m.click('add:clawd');
+    await until(() => m.title().includes('Clawd'), 'Add opens Clawd');
   },
   'App settings': m => m.panel.openApp(),
   'skin drop': importSkin,
@@ -303,15 +305,23 @@ function standIn(place, callbacks, visit, onChange, onDone, build) {
   };
 }
 
+async function discardNew(m) {
+  m.panel.openMake();
+  m.click('make:yours');
+  m.click(`more:companion ${ID}`);
+  await until(() => m.by(words['made.discard']), 'Discard');
+  m.say(words['made.discard']);
+}
+
 export const cases = {
   async 'without drawing the skin-only menu still works'() {
     await withMenu({ bare: true }, async m => {
-      equal(m.title(), ['Bit'], 'starting page');
-      m.click('roster:clawd');
+      equal(m.title(), [words.everyone], 'starting page');
+      m.click('add'); m.click('add:clawd');
       await until(() => m.title().includes('Clawd'), 'Clawd');
       m.panel.openMake();
-      await until(() => m.by(words['made.choose']), 'skin chooser');
-      equal(m.count(words['made.drop']), 1, 'skin drop instructions');
+      await until(() => m.at('made:choose'), 'skin chooser');
+      equal(m.count(words['make.star']), 1, 'skin drop instructions');
       equal(m.at('made:color'), undefined, 'color control');
       equal(m.count(words['made.unfinished']), 0, 'unfinished labels');
     });
@@ -370,22 +380,18 @@ Object.assign(cases, {
       await until(() => m.files.drafts.size === 1, 'first draft');
       const [id] = m.files.drafts.keys();
       equal(m.saved(id).name, 'Little Leaf', 'the name was kept');
-      ok(m.count(words['made.unfinished']) && m.at(`roster:${id}`), 'unfinished in the roster');
+      m.panel.openMake();
+      m.click('make:yours');
+      await until(() => m.at(`continue:${id}`)?.closest('.tile')?.textContent.includes('Little Leaf'), 'unfinished in Yours');
       equal(m.runtime.getOptions().companions, ['bit'], 'draft does not count as a companion');
-      const search = m.root.querySelector('input[type="search"]');
-      ok(search, 'list search');
-      search.value = 'Little Leaf';
-      search.dispatchEvent(new Event('input', { bubbles: true }));
-      await frame();
-      ok(m.at(`roster:${id}`) && !m.at('roster:bit'), 'search finds the draft by its name');
-      m.click(`roster:${id}`);
-      await until(() => m.current() !== visit, 'open from the filtered roster');
-      sameDrawing(m.current().initial, m.saved(id), 'roster opens the saved draft');
+      m.click(`continue:${id}`);
+      await until(() => m.current() !== visit, 'open from Yours');
+      sameDrawing(m.current().initial, m.saved(id), 'Yours opens the saved draft');
     });
   },
 
   async 'redraw and a language change leave the open editor and its focus alone'() {
-    const de = { 'menu.editor.back': 'Zurück zum Menü', 'menu.find': 'Begleiter suchen' };
+    const de = { 'menu.editor.back': 'Zurück zum Menü', 'menu.everyone': 'Alle' };
     await withMenu({ draft: newDraft, loadLanguage: async code => code === 'de' ? de : {} }, async m => {
       const visit = await m.start(`continue:${ID}`);
       const back = m.at('back'), grid = document.activeElement;
@@ -397,7 +403,7 @@ Object.assign(cases, {
         m.panel.refresh();
         await frame();
         m.runtime.setOptions({ language: 'de' });
-        await until(() => m.root.querySelector('input[type="search"]')?.placeholder === de['menu.find'], 'menu changes language');
+        await until(() => m.runtime.getOptions().languageInUse === 'de', 'language changes');
         equal(m.at('back') === back && back.textContent === words['editor.back'], true, 'Back is still in the open editor language');
         equal(m.visits.length, 1, 'editor only opened once');
         equal(document.activeElement === grid, true, 'grid still focused');
@@ -405,6 +411,7 @@ Object.assign(cases, {
           'redraw never detaches the editor');
         back.click();
         await until(() => visit.destroyed, 'Back closes editor');
+        await until(() => m.at('everyone')?.textContent === de['menu.everyone'], 'the menu speaks German');
         await m.start(`continue:${ID}`);
         equal(m.at('back').textContent.trim(), de['menu.editor.back'], 'reopened editor uses the new language');
       } finally { observer.disconnect(); }
@@ -441,7 +448,7 @@ Object.assign(cases, {
       await until(() => m.count(words['made.sinceOn']), 'on-screen message with later changes');
       m.click('back');
       await until(() => m.count(words['made.unfinishedChanges']) && m.title().includes('Moss'), 'Back opens its companion page');
-      equal(m.at('hero:onScreen')?.getAttribute('aria-checked'), 'true', 'switch agrees with screen');
+      equal(m.at(`onscreen:${ID}`)?.getAttribute('aria-checked'), 'true', 'switch agrees with screen');
       ok(m.runtime.getOptions().companions.includes(ID), 'companion is on screen');
     });
   },
@@ -642,12 +649,10 @@ Object.assign(cases, {
 
   async 'Discard on Make your own and Undo restore the exact draft'() {
     await withMenu({ draft: named('Moss in red', painted(0)) }, async m => {
-      m.panel.openMake();
-      await until(() => m.at(`discard:${ID}`), 'Discard');
       const before = m.files.drafts.get(ID);
-      m.click(`discard:${ID}`);
+      await discardNew(m);
       await until(() => !hasFile(m) && m.at(`undo:draft:${ID}`), 'Undo');
-      await until(() => !m.at(`roster:${ID}`) && !m.at(`continue:${ID}`), 'the draft leaves the roster and Make your own');
+      await until(() => !m.at(`roster:${ID}`) && !m.at(`continue:${ID}`), 'the draft leaves Yours');
       m.click(`undo:draft:${ID}`);
       await until(() => hasFile(m) && m.at(`continue:${ID}`), 'restored draft');
       equal(m.files.drafts.get(ID), before, 'identical file after Undo');
@@ -717,10 +722,10 @@ Object.assign(cases, {
   async 'the On screen switch follows an external change while the companion stays saved'() {
     await withMenu({ companion: newDraft }, async m => {
       m.panel.choose(ID);
-      await until(() => m.at('hero:onScreen'), 'On screen switch');
+      await until(() => m.at(`onscreen:${ID}`), 'On screen switch');
       for (const on of [false, true, false]) {
         await m.runtime.setOnScreen(ID, on);
-        await until(() => m.at('hero:onScreen')?.getAttribute('aria-checked') === String(on), `switch reads ${on}`);
+        await until(() => m.at(`onscreen:${ID}`)?.getAttribute('aria-checked') === String(on), `screen state ${on}`);
         equal(m.runtime.getOptions().companions.includes(ID), on, 'screen state');
         sameDrawing(m.finished(), newDraft, 'on-screen change leaves file alone');
       }
@@ -847,8 +852,8 @@ async function order(m, choose, log) {
       });
       if (unfinished()) actions.set('discard', async () => {
         if (made) m.panel.choose(ID); else m.panel.openMake();
-        await until(() => m.at(`discard:${ID}`), 'Discard');
-        m.click(`discard:${ID}`);
+        if (made) m.click(`discard:${ID}`);
+        else await discardNew(m);
         await until(() => m.at(`undo:draft:${ID}`), 'Undo');
         undo = draft;
         draft = null;

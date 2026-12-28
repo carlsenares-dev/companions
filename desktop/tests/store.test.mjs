@@ -20,8 +20,26 @@ test('the size is 3 until one is chosen, and a saved size stays', () => {
   assert.equal(store({ [KEYS.size]: 'big' }).s.saved().size, 3, 'a broken one falls back');
 });
 
+test('window choices are independent of old contents choices, including for apps no longer seen', async () => {
+  const off = 'desktop.apps.windowsOff', master = 'desktop.places.windows';
+  const { s, sent } = store({ [APPS_OFF]: '["mail"]', [off]: '[null, " Notes ", 7, ""]', [master]: 'no' });
+  assert.equal(PLACES.windows, master);
+  assert.equal(s.placeOn('windows'), true);
+  assert.deepEqual(s.apps().map(a => [a.app, a.window, a.on]), [['mail', true, false], ['notes', false, true]]);
+  assert.equal(store({ [off]: '{bad' }).s.windowOn('Notes'), true);
+  assert.equal(store().s.windowOn('New'), true);
+  await s.allSent();
+  assert.deepEqual(sent, []);
+  s.setWindowOn(' MAIL ', false);
+  s.setPlace('windows', false);
+  await s.allSent();
+  assert.deepEqual(sent, [[off, '["notes","mail"]'], [master, 'false']]);
+  s.setWindowOn('NOTES', true);
+  assert.deepEqual([s.windowOn('notes'), s.windowOn('Mail'), s.placeOn('windows'), s.appOn('mail')], [true, false, false, false]);
+});
+
 test('somebody who had paused everyone: with a menu that has no button for that they are alive, and what was saved stays', async () => {
-  const PAUSED = { [KEYS.alive]: 'false' };
+  const PAUSED = { 'desktop.alive': 'false' };
   // A page as it is with this menu: its runtime with what it can be told, which hears everything that is changed.
   function page(values, more) {
     const sent = [], told = [], hears = [], s = createStore({ values, send: async (key, value) => { sent.push([key, value]); }, ...more });
@@ -33,20 +51,12 @@ test('somebody who had paused everyone: with a menu that has no button for that 
   }
   const now = page(PAUSED, {});
   assert.equal(now.s.saved().alive, true);
-  now.s.apply(KEYS.alive, 'true'); now.s.apply(KEYS.alive, 'false');           // (from another page: nothing to hear)
+  now.s.apply('desktop.alive', 'true'); now.s.apply('desktop.alive', 'false');  // (from another page: nothing to hear)
   now.runtime.setOptions({ alive: false }); now.runtime.setOptions({ alive: true });
   now.runtime.setOptions({ size: 5 });
   await settle();
-  assert.deepEqual([now.told, now.sent, now.s.get(KEYS.alive)], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
-  // The menu with the button: what was saved counts again, and what is chosen is saved.
-  const before = page(PAUSED, { hasPause: true });
-  assert.equal(before.s.saved().alive, false);
-  before.runtime.setOptions({ alive: true });
-  before.s.apply(KEYS.alive, 'false');
-  await settle();
-  assert.deepEqual([before.told, before.sent], [[{ alive: true }, { alive: false }], [[KEYS.alive, 'true']]]);
-  // The test switch counts with both.
-  for (const hasPause of [true, false]) assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true, hasPause }).saved().alive, false);
+  assert.deepEqual([now.told, now.sent, now.s.get('desktop.alive')], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
+  assert.equal(createStore({ values: { 'desktop.alive': 'true' }, send: async () => {}, frozen: true }).saved().alive, false);
 });
 
 test('until switched, a click opens the settings only for the companions of the first start', () => {
@@ -210,10 +220,10 @@ test('what another window saves takes the place of what was refused here: then n
 test('a choice that was refused and taken back is what the app has, also when it has it in other words or not at all: nothing is unsaved', async () => {
   for (const before of [undefined, '{"skin":"grey"}', '{"skin":"grey","plays":{}}']) {
     const sent = [], page = createStore({ values: before ? { [FOX]: before } : {}, report() {}, send: async (key, value) => { sent.push(value); throw new Error('refused'); } });
-    // (A runtime writes all of a companion's settings, and tells what it wears only when that is another skin.)
+    // The runtime knows how it would write these settings now.
     let skin = 'grey', heard;
     const choose = to => { skin = to; page.set(FOX, JSON.stringify({ skin, plays: {} })); };
-    page.bind({ getOptions: () => ({}), getCompanions: () => ['fox', 'cat'], isReady: id => id === 'fox', getCompanion: () => ({ skin, plays: {}, worn: { skin: 'original' } }), on(what, fn) { heard = fn; } });
+    page.bind({ getOptions: () => ({}), getCompanions: () => ['fox', 'cat'], isReady: id => id === 'fox', companionText: () => JSON.stringify({ skin, plays: {} }), on(what, fn) { heard = fn; } });
     choose('red');
     assert.deepEqual([page.underWay(), page.refused()], [[FOX], []], 'on its way');
     assert.deepEqual(await page.storage.unsaved(), [FOX], 'whoever chose it hears that it was refused');
@@ -308,12 +318,11 @@ test('weather from another page reaches the runtime as stored, always with its t
 
 test('what another page switched for everyone reaches the runtime whole, and is never sent back', async () => {
   const { s, sent } = store(), told = [];
-  // (The runtime saves what it is given, as in runtime/index.js.)
-  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => { told.push(next); s.set('events', JSON.stringify(next.events)); } });
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readEvents: text => told.push(text) });
   s.apply('events', '{"parties":false,"evil":true}');
   s.apply('events', '{"parties":false,"evil":true}');
   s.apply('events', '{}');
-  assert.deepEqual(told, [{ events: { parties: false, evil: true } }, { events: {} }]);
+  assert.deepEqual(told, ['{"parties":false,"evil":true}', '{}']);
   await settle();
   assert.deepEqual(sent, []);
 });
@@ -426,7 +435,7 @@ test('the list shows the apps seen, most recent first, then any switched off it 
     7,
   ]);
   const { s } = store({ [APPS_SEEN]: seen, [APPS_OFF]: '["notepad.exe", "gone.exe"]' });
-  const plain = { web: null, page: false };
+  const plain = { window: true, web: null, page: false };
   assert.deepEqual(s.apps(), [
     { app: 'chrome.exe', name: 'Google Chrome', on: true, ...plain },
     { app: 'Notepad.exe', name: 'Notepad', on: false, ...plain },
@@ -458,7 +467,7 @@ test('where the web pages of an engine are on until somebody chooses, and both c
   await settle();
   assert.deepEqual(sent.slice(2), [[APPS_PAGES, '["com.example.chat","com.example.mail"]'], [APPS_PAGES_OFF, '[]']]);
   // One the list no longer has still shows, so it can be switched on again.
-  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', on: true, web: 'page', page: false }]);
+  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', window: true, on: true, web: 'page', page: false }]);
 });
 
 test("an app's web page that nobody chose is off where the app names no engine, and has a key of its own", async () => {
@@ -488,7 +497,7 @@ test("an app's web page that nobody chose is off where the app names no engine, 
   assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES_OFF, '["chrome.exe"]'], [APPS_PAGES, '["discord.exe"]']]);
   // A page switched on that the list no longer has still shows, so it can be switched off.
   const left = store({ [APPS_PAGES]: '["slack.exe", 4]' }).s;
-  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', on: true, web: 'page', page: true }]);
+  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', window: true, on: true, web: 'page', page: true }]);
   // A list that can't be read switches no page on.
   assert.equal(store({ [APPS_PAGES]: 'discord.exe' }).s.pageOn('discord.exe'), false);
   // From another page (the settings window), applied without being sent back.
@@ -503,16 +512,16 @@ test("a language or a companion's Still chosen in the settings window reaches th
     getOptions: () => ({ size: 3, alive: true }),
     getCompanions: () => ['clawd'],
     isReady: () => true,
-    getCompanion: () => ({}),
+    companionText: () => '{}',
     setOptions: next => options.push(next),
-    setCompanion: (id, settings) => companions.push([id, settings]),
+    readCompanion: (id, text) => companions.push([id, text]),
     on: () => () => {},
   };
   s.bind(runtime);
   s.apply('language', 'de');
   s.apply('companion.clawd', JSON.stringify({ activity: 'still' }));
   assert.deepEqual(options, [{ language: 'de' }]);
-  assert.deepEqual(companions, [['clawd', { activity: 'still' }]]);
+  assert.deepEqual(companions, [['clawd', '{"activity":"still"}']]);
   assert.equal(s.get('language'), 'de');
   await settle();
   assert.deepEqual(sent, [], 'what another page changed is never sent back');

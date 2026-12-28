@@ -6,9 +6,8 @@
 // and Still (on the page's spots, never over text or controls, moving only with the page) at 1280x800,
 // 1440x900 and on a phone. Needs Node 22+ and Chrome; no packages (web/test/harness.mjs). (What is in the settings sheet: web/test/sheet.mjs.)
 //
-//   node web/check.mjs [--no-build] [--shots <folder>] [--menu old]
+//   node web/check.mjs [--no-build] [--shots <folder>]
 //
-// --menu old: with the settings menu there was before.
 //
 // Prints a pass/fail line per check and saves screenshots (desktop 1280x800 and phone 390x844,
 // settings closed and open, each site page) to --shots (default: a temporary folder). Exit code 1
@@ -30,14 +29,8 @@ const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? proce
 const SHOTS = path.resolve(arg('--shots') || path.join(os.tmpdir(), 'companions-web-shots'));
 // The menu in the sheet, by what is done with it here (in the page, `s` is its root): there it is; the page of one who isn't on the page,
 // with what it says about it (gives that); its moves; back to Clawd; and everybody there is, one after the other.
-const MENUS = {
-  new: { is: '.companions-menu .list', about: `s.querySelector('[data-focus="add"]').click(); s.querySelector('[data-focus="add:terminal"]').click(); s.querySelector('[data-focus="hero:about"]').click(); await moment(); return s.querySelector('.page .note p').textContent;`,
-    moves: `s.querySelector('[data-focus="tab:moves"]').click();`, move: '.companions-menu .movetile [role="checkbox"]', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: `s.querySelector('[data-focus="add"]').click();`, one: '.companions-menu [data-focus^="add:"]' },
-  old: { is: '.companion-settings .search input', about: `s.querySelector('[data-focus="roster:terminal"]').click(); await moment(); return s.querySelector('.companion-settings .hero .about').textContent;`,
-    moves: '', move: '.companion-settings .acts .act', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: '', one: '.companion-settings [data-focus^="roster:"]' },
-};
-const menuNow = arg('--menu') ?? 'new', MENU = MENUS[menuNow];
-if (!MENU) { console.error(`--menu is new or old, not ${menuNow}.`); process.exit(1); }
+const MENU = { is: '.companions-menu .list', about: `s.querySelector('[data-focus="add"]').click(); s.querySelector('[data-focus="add:terminal"]').click(); s.querySelector('[data-focus="hero:about"]').click(); await moment(); return s.querySelector('.page .note p').textContent;`,
+    moves: `s.querySelector('[data-focus="tab:moves"]').click();`, move: '.companions-menu .movetile [role="checkbox"]', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: `s.querySelector('[data-focus="add"]').click();`, one: '.companions-menu [data-focus^="add:"]' };
 
 // ---------- results ----------
 const results = [], notes = [];
@@ -48,7 +41,7 @@ function check(ok, label, detail = '') {
 
 // ---------- the bundle ----------
 if (!process.argv.includes('--no-build')) {
-  const build = spawnSync(process.execPath, [path.join(WEB, 'build.mjs'), '--menu', menuNow], { stdio: 'inherit' });
+  const build = spawnSync(process.execPath, [path.join(WEB, 'build.mjs')], { stdio: 'inherit' });
   if (build.status !== 0) { console.error('The build failed.'); process.exit(1); }
 } else if (!fs.existsSync(path.join(WEB, 'dist/companions.min.js'))) {
   console.error('No web/dist/companions.min.js: run node web/build.mjs first.'); process.exit(1);
@@ -525,21 +518,19 @@ try {
     const load = await page.eval(`const script = performance.getEntriesByType('resource').find(e => e.name.endsWith('companions.min.js'));
       return { download: script.responseEnd, overlay: window.__test.overlayAt };`);
     notes.push(`the script arrived at ${load.download.toFixed(0)} ms; its overlay was up (parsed, run, designs ready) at ${load.overlay.toFixed(0)} ms`);
-    if (menuNow === 'new') {
-      const observed = `[...__test.watched.values()].flat().filter(n => n.matches?.('canvas.pic'))`;
-      await page.eval(`${SHADOW}.querySelector('[data-focus="add"]').click();`);
-      check(await page.waitFor(`return ${observed}.length > 5;`), 'destroy: offscreen pictures are waiting');
-      await page.eval(`const s = ${SHADOW}; ${MENU.back}`);
-      check(await page.waitFor(`return !!${SHADOW}.querySelector('input[data-focus="size"]');`), 'destroy: the size slider is there');
-      check(await page.eval(`return !${observed}.some(n => !n.isConnected);`), 'leaving the list releases its offscreen pictures');
-      const ended = await page.eval(`const before = __test.listeners.size;
-        ${SHADOW}.querySelector('input[data-focus="size"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-        const pulling = __test.listeners.size > before;
-        await Companions.destroy();
-        return { pulling, listeners: __test.listeners.size, pictures: ${observed}.length };`);
-      check(ended.pulling && !ended.listeners, 'destroy: a pull in progress releases its window listeners', JSON.stringify(ended));
-      check(!ended.pictures, 'destroy: even detached pictures are no longer watched', JSON.stringify(ended));
-    }
+    const observed = `[...__test.watched.values()].flat().filter(n => n.matches?.('canvas.pic'))`;
+    await page.eval(`${SHADOW}.querySelector('[data-focus="add"]').click();`);
+    check(await page.waitFor(`return ${observed}.length > 5;`), 'destroy: offscreen pictures are waiting');
+    await page.eval(`const s = ${SHADOW}; ${MENU.back} s.querySelector('[data-focus="kind:size"]').click();`);
+    check(await page.waitFor(`return !!${SHADOW}.querySelector('input[data-focus="size"]');`), 'destroy: the size slider is there');
+    check(await page.eval(`return !${observed}.some(n => !n.isConnected);`), 'leaving the list releases its offscreen pictures');
+    const ended = await page.eval(`const before = __test.listeners.size;
+      ${SHADOW}.querySelector('input[data-focus="size"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      const pulling = __test.listeners.size > before;
+      await Companions.destroy();
+      return { pulling, listeners: __test.listeners.size, pictures: ${observed}.length };`);
+    check(ended.pulling && !ended.listeners, 'destroy: a pull in progress releases its window listeners', JSON.stringify(ended));
+    check(!ended.pictures, 'destroy: even detached pictures are no longer watched', JSON.stringify(ended));
     check(await page.eval('await Companions.destroy(); return !__test.timers.size;'), 'destroy: no timers at resolution after loading every design');
     const cost = await page.eval(`
       let t = performance.now(); await Companions.start(); const start = performance.now() - t;
@@ -1151,6 +1142,8 @@ try {
     await a.eval(`Companions.setCompanion('ares', { skin: 'golden', parachute: { pattern: 'dots' } });
       Companions.setOptions({ events: { parties: false } });
       Companions.setOnScreen('bit', false);`);
+    // (Chrome hands what one page wrote to the other one record at a time: until all three are there, there is nothing to survive.)
+    await b.waitFor("return localStorage['tabs.companion.ares'] && localStorage['tabs.events'] && !localStorage['tabs.onScreen'].includes('bit');");
     const both = await b.eval(`Companions.setCompanion('ares', { size: 1, parachute: { color: 'gold' } });
       Companions.setOptions({ events: { fights: false } });
       await Companions.setOnScreen('duck', true);
@@ -1246,6 +1239,11 @@ try {
       for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith(prefix)) s.removeItem(k);
       return ok;`);
     check(neighbors, "reset: only the embed's keys in each store go, including old and custom looks");
+    const screen = await page.eval(`await Companions.destroy();
+      localStorage.setItem('looks-check.size', '0x6'); localStorage.setItem('looks-check.activity', 'constructor');
+      await Companions.start({ ...${JSON.stringify(startOptions)}, size: 3.5, activity: 'lively' }); return Companions.getOptions();`);
+    check(screen.size === 3.5 && screen.activity === 'lively', 'looks: unreadable screen choices leave the page defaults in effect');
+    await page.eval('await Companions.reset();');
     reportLogs(page, 'looks');
     await page.close();
   }
@@ -1417,7 +1415,7 @@ try {
     await place.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }, { urlPattern: '*/directed-*.js' }] });
     await place.eval(`const el = document.createElement('div'); el.id = 'win'; el.style.cssText = 'position: fixed; left: 700px; top: 300px; width: 300px; height: 200px; background: #dde';
       el.setAttribute('data-companions-surface', ''); document.body.append(el);
-      window.__went = 'loading'; Companions.showMe('clawd', 'jetpack', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
+      window.__went = 'loading'; Companions.showMe('clawd', 'todosteps', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
     for (let i = 0; i < 50 && !(files(place) && files(place, 'directed')); i++) await sleep(100);
     const asked = [files(place), files(place, 'directed'), await place.eval('return __went;')];
     await place.send('Fetch.disable');
@@ -1556,12 +1554,15 @@ try {
 
   // ---------- the sky windows: a file of their own, for whoever goes that way ----------
   {
+    // (Whoever has ways of its own never takes them, so it's one of the page's own that does.)
+    const MINE = 'my-robin0000001', comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })}); await Companions.setOnScreen('${MINE}', true);`;
     const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;
     const files = page => page.requests.filter(u => /\/web\/dist\/companions\/sky-[A-Z0-9]+\.js$/.test(u)).length;
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
     await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await page.eval(comes);
     const before = files(page);
-    await page.eval("window.__sky = null; Companions.showMe('clawd', 'skywindows').then(shown => { window.__sky = shown; });");
+    await page.eval(`window.__sky = null; Companions.showMe('${MINE}', 'skywindows').then(shown => { window.__sky = shown; });`);
     const open = await page.waitFor(`return ${windows};`, 15000), done = await page.waitFor('return window.__sky !== null;', 30000);
     const shown = done && await page.eval('return window.__sky;');
     check(before === 0 && open && shown === true && files(page) >= 1, 'sky windows: a Show me of them loads them and plays', JSON.stringify({ before, open: !!open, shown, loaded: files(page) }));
@@ -1571,7 +1572,8 @@ try {
 
     const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] }, blocked: ['*/web/dist/companions/sky-*.js'] });
     await without.waitFor('return window.__started && Companions.regions().length === 1;');
-    const played = await without.eval("return await Companions.showMe('clawd', 'skywindows');"), other = await without.eval("return await Companions.showMe('clawd', 'jetpack');");
+    await without.eval(comes);
+    const played = await without.eval(`return await Companions.showMe('${MINE}', 'skywindows');`), other = await without.eval(`return await Companions.showMe('${MINE}', 'jetpack');`);
     const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
     check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
       JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
@@ -1669,6 +1671,44 @@ try {
     const before = files(without), refused = await without.eval(`const why = await Companions.addDesign(${design}).then(() => '', e => e.message);
       return { why, known: Companions.getCompanions().includes('${MINE}'), on: Companions.regions().length };`);
     check(before === 0 && /made-stomp/.test(refused.why) && !refused.known && refused.on === 2, "the page's own design: a page without one loads nothing for it; one whose move can't be had is refused", JSON.stringify({ before, ...refused }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- the general ways: the jetpack, the hook, the wormhole and the parachute come with the page's own companions ----------
+  {
+    const MINE = 'my-robin0000001', FOUR = ['jetpack', 'hook', 'wormhole', 'parachute'], modules = "globalThis[Symbol.for('companions.modules')]";
+    const does = { ...Object.fromEntries(PLAYED.moves.travel.map(way => [way, false])), ...Object.fromEntries(FOUR.map(way => [way, true])) };
+    const comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })});`, loaded = page => page.requests.map(u => u.match(/\/companions\/([\w-]+)-[A-Z0-9]{8}\.js$/)?.[1]).filter(Boolean);
+    const startOptions = { companions: ['clawd'], activity: 'background', gatherings: 'never', storage: 'ways-check' };
+    const page = await openPage('/web/test/spots.html', { startOptions });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await sleep(500);
+    const first = loaded(page).length, none = await page.eval(`return await Companions.showMe('clawd', 'jetpack');`), more = loaded(page).slice(first);
+    check(none === false && more.every(name => name === 'showme'), 'the general ways: clawd has no jetpack, and asking for it loads nothing but what answers a Show me', JSON.stringify({ none, more }));
+    // One that comes long after the page opened. What is seen of each way: its pack, its canopy, its gun or its wormholes.
+    await sleep(3000);
+    const went = await page.eval(`for (const [left, top] of [[60, 560], [900, 330]]) { const el = document.createElement('div'); el.style.cssText = 'position: fixed; width: 320px; height: 150px; background: #dde; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); }
+      ${comes} Companions.setCompanion('${MINE}', { does: ${JSON.stringify(does)} }); Companions.setOnScreen('${MINE}', true);
+      const { cast } = ${modules}['engine/companion.js'], { props } = ${modules}['engine/stage.js'], me = () => cast.find(o => o.design.id === '${MINE}'), its = kind => [...props].some(p => p.kind === kind && p.owner === me());
+      for (let i = 0; i < 100 && !(me()?.anchor && !me().moving); i++) await new Promise(r => setTimeout(r, 100));
+      const seen = new Set(), off = Companions.on('frame', () => { const o = me(); if (o.pose.pack) seen.add('jetpack'); if (o.chute === 1) seen.add('parachute'); if (its('hook')) seen.add('hook'); if (its('wormhole')) seen.add('wormhole'); });
+      const all = {};
+      for (const way of ${JSON.stringify(FOUR)}) { seen.clear(); all[way] = [await Companions.showMe('${MINE}', way), seen.has(way), me().alpha, me().chute || 0, its('hook') || its('wormhole')].join(); }
+      off(); return all;`);
+    check(FOUR.every(way => went[way] === 'true,true,1,0,false'), "the general ways: a design of the page's own, added long after the page opened, goes by each of the four", JSON.stringify(went));
+    reportLogs(page, 'the general ways');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // The file that brings them can't be had: then there is no companion that would need them, and the others go on.
+    const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/made-*.js'] });
+    await without.waitFor('return window.__started && Companions.regions().length === 1;');
+    const left = await without.eval(`const why = await (async () => { ${comes} })().then(() => '', e => e.message);
+      return { why: !!why, known: Companions.getCompanions().includes('${MINE}'), jetpack: await Companions.showMe('clawd', 'jetpack'), far: await Companions.showMe('clawd', 'far'), on: Companions.regions().length };`);
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(left.why && !left.known && left.jetpack === false && left.far === true && left.on === 1 && !errors.length,
+      'the general ways: with their file missing the page hears that its design didn\'t come, clawd gets about as ever, and there is no error', JSON.stringify({ ...left, errors: errors.map(e => e.text).slice(0, 3) }));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
   }
@@ -2478,27 +2518,29 @@ try {
   }
 
   // ---------- the unbundled source (ES modules, fetching designs), under the same CSP ----------
-  // (Its sheet has the new menu, whichever is in the build.)
   {
     const page = await openPage('/web/test/source.html');
     check(await page.waitFor('return window.Companions && Companions.regions().length === 2;', 15000), 'source: companions appear from the unbundled modules');
     await page.eval('Companions.openSettings();');
-    const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENUS.new.is)});`, 3000);
-    if (there) await page.eval(`const s = ${SHADOW}; ${MENUS.new.everybody}`);
-    check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENUS.new.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
+    const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 3000);
+    if (there) await page.eval(`const s = ${SHADOW}; ${MENU.everybody}`);
+    check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENU.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
     await page.shot('source-open');
-    // The page's own start(): unknown ids are ignored with one warning, the button can go,
+    // The page's own start(): unknown ids are ignored with one warning, and so is a size there is none of, also later, the button can go,
     // and pause() / resume() hold and release everything.
     const own = await page.eval(`await Companions.destroy();
-      await Companions.start({ companions: ['clawd', 'nobody'], settingsButton: false });
+      await Companions.start({ companions: ['clawd', 'nobody'], size: '9', settingsButton: false });
       const button = !!${SHADOW}.querySelector('.opener');
       await new Promise(r => setTimeout(r, 200));
       Companions.pause(); const f = window.__test.frames; await new Promise(r => setTimeout(r, 400)); const paused = window.__test.frames - f;
       const watching = [...__test.watched.values()].some(nodes => nodes.includes(document));
       Companions.resume(); await new Promise(r => setTimeout(r, 300)); const resumed = window.__test.frames - f - paused;
-      return { button, paused, watching, resumed, companions: Companions.getOptions().companions.join() };`);
+      return { button, paused, watching, resumed, companions: Companions.getOptions().companions.join(), size: Companions.getOptions().size,
+        later: [6, 10].map(size => { Companions.setOptions({ size }); return Companions.getOptions().size; }) };`);
     const unknown = page.logs.filter(l => l.level === 'warning' && /nobody/.test(l.text)).length;
     check(own.companions === 'clawd' && unknown === 1, 'source: an unknown companion id is ignored with one warning', `${own.companions}, ${unknown} warnings`);
+    const sizes = page.logs.filter(l => l.level === 'warning' && /size "/.test(l.text)).map(l => l.text);
+    check(own.size === 4 && own.later.join() === '6,4' && sizes.length === 2 && /size "9"/.test(sizes[0]) && /size "10"/.test(sizes[1]), 'source: a size past the largest gives the usual one with a warning, at the start and later', `${own.size}, ${own.later}, ${sizes.join(' | ') || 'no warning'}`);
     check(!own.button, 'source: settingsButton: false leaves the button out');
     check(own.paused === 0 && own.resumed > 3, 'source: pause() stops the frames and resume() continues them', JSON.stringify(own));
     check(!own.watching, 'source: pause() stops watching the page');

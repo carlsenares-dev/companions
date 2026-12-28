@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { side } = await import('../ui/menu/side.js'), { page } = await import('../ui/menu/page.js'), { hasOf } = await import('../ui/menu/has.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { draw, h } = await import('../ui/menu/tree.js');
+const { inSkin, layOver, takeOff } = await import('../engine/look-over.js');
 const { EVEN, riseOf } = await import('../ui/menu/pics.js'), { OUTFITS, hatHeight } = await import('../engine/outfits.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
@@ -64,6 +65,13 @@ test('one that was switched off stays where it is until the page is left, so tha
   assert.equal(every(tree(), props => props['data-focus'] === 'onscreen:clawd')[0].props['aria-checked'], 'false');
   place.go('settings');
   assert.deepEqual(listed(tree()), ['bit', 'tux']);
+});
+
+test('a switch has the same name on and off, with what a click does as its title: “Take Clawd off screen, on” would say the opposite', () => {
+  const { at, tree } = begin(['bit', 'clawd']), its = () => { const { props } = every(tree(), one => one['data-focus'] === 'onscreen:clawd')[0]; return [props['aria-label'], props['aria-checked'], props.title]; };
+  assert.deepEqual(its(), ['On screen: Clawd', 'true', 'Take Clawd off screen']);
+  at.on = ['bit'];
+  assert.deepEqual(its(), ['On screen: Clawd', 'false', 'Put Clawd on screen']);
 });
 
 test('in the place of one that was deleted there is its Undo', () => {
@@ -150,6 +158,14 @@ test('small signs say who stopped, who keeps still and whose changes aren’t fi
   const signs = Object.fromEntries(every(tree(), isClass('pick')).map(node => [node.props['data-item'], every(node, props => props.role === 'img').map(one => one.props['aria-label'])]));
   applySettings(all.clawd, {});
   assert.deepEqual(signs, { bit: ['Not on screen right now'], clawd: ['Still'], tux: ['Unfinished changes'] });
+});
+
+test('its picture there is as it was chosen, also while it wears something else for a moment', () => {
+  const { tree } = begin(), its = () => every(tree(), (props, node) => node.tag === 'canvas')[0].props.mark, before = its(), layer = inSkin('gold');
+  layOver(all.bit, layer);
+  try { assert.equal(its(), before); } finally { takeOff(all.bit, layer); }
+  applySettings(all.bit, { skin: 'gold' });
+  try { assert.notEqual(its(), before, 'a skin that was chosen is to be seen'); } finally { applySettings(all.bit, {}); }
 });
 
 test('many on the screen, or a compact list: the rows are lower', () => {

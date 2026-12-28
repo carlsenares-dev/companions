@@ -1,7 +1,7 @@
 // The visitor's choices stay in this browser: localStorage under a prefix ("companions." by
 // default), and the Pause choice in sessionStorage, for this visit only. Blocked storage (private
 // windows, blocked site data) and a full quota fall back to memory.
-import { createStorage } from '../runtime/storage.js';
+import { createStorage, isRecord, readRecord } from '../runtime/storage.js';
 import { isMadeId } from '../engine/made-name.js';
 
 const memory = new Map();   // only writes the browser refused, across starts on this page
@@ -14,12 +14,13 @@ function area(name) {
 export const prefixOf = name => String(name ?? 'companions').replace(/\.?$/, '.');
 
 // Apply only the fields changed here, down to individual outfit slots and switches.
+const fields = value => (isRecord(value) ? value : {});
 function edited(saved, next, before) {
   const result = { ...saved };
   for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
     const value = next[key];
     if (value === before[key]) continue;
-    if (value && typeof value === 'object') result[key] = edited(saved?.[key], value, before[key] ?? {});
+    if (isRecord(value)) result[key] = edited(fields(saved[key]), value, fields(before[key]));
     else if (value === undefined) delete result[key];
     else result[key] = value;
   }
@@ -50,10 +51,14 @@ export function namespaced(name, prefix) {
   // Read at the edit itself, even before a storage event arrives or after Back
   // restores a frozen page. A missing record that used to exist means reset.
   store.mergeChoices = (key, next, before) => {
+    const text = store.get(key);
+    if (text === null && !had.has(key)) return next;
+    if (key !== 'onScreen') {
+      const saved = text === null ? {} : readRecord(text);
+      return saved ? edited(saved, next, before) : next;
+    }
     let saved;
-    try { saved = JSON.parse(store.get(key)); } catch { return next; }
-    if (saved === null && !had.has(key)) return next;
-    if (key !== 'onScreen') return edited(saved, next, before);
+    try { saved = JSON.parse(text); } catch { return next; }
     const list = store.roster(saved), id = before;
     if (!next.includes(id)) return list.filter(one => one !== id);
     if (!list.includes(id)) {

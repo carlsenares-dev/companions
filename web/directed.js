@@ -4,6 +4,8 @@
 import { happyHop } from '../engine/acts.js';
 import { keepsStill } from '../engine/activity.js';
 import { can, ownTravel } from '../engine/catalog.js';
+import { ability } from '../engine/abilities.js';
+import { isPlayName } from '../engine/plays-here.js';
 import { clockNow } from '../engine/clock.js';
 import { freeBeside } from '../engine/apart.js';
 import { bodyAt, cast, fits, marginOn, restOnScreen, pulse, spotPoint, spotScale } from '../engine/companion.js';
@@ -73,7 +75,9 @@ export async function putAt(page, id, place, newest, order = {}) {
       } catch (e) { done(false, e); }
     }
     order.cancel = () => done(false);
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
+    // (Sent off before that, in Hidden or a pause: whoever has it come back since wants it wherever it is then.)
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel),
+      runtime.on('change', c => { if ((c.type === 'onScreen' || c.type === 'visit') && c.id === id && !c.on) done(false); })];
   });
 }
 
@@ -102,9 +106,10 @@ export async function goTo(page, id, way, request, was = false) {
       runtime.on('frame', () => { if (me.held || (arrived && me.riding)) ends(); }));   // (its place left the screen right after: it goes with it, for as long as that takes)
     page.showMe(id, way, { ...options, ended: () => isOver, async step(g) {
       try {
-        const spot = spotAt(page, me, there);
+        const isOwn = !isAny && isPlayName(way), spot = spotAt(page, me, isOwn ? { ...there, rest: 'stand' } : there);
         if (!spot || (way === 'parachute' && spotPoint(me, spot).y < me.y + 4 * me.s)) return;   // (one of those only goes down)
-        await travelTo(spot, g, isAny ? undefined : way);
+        if (isOwn && !ability(way)?.goes?.(me, spot)) return;
+        await travelTo(spot, g, isAny ? undefined : way, isAny || way === 'hop');   // (with the hop somebody drew for it, as in a Show me)
         arrived = isAt(page, me, there);                       // (whatever has become of `spot`: a surface can be given anew while it lands)
       } finally { if (!arrived) ends(); }
     } }).then(ends, e => over(reject, e));

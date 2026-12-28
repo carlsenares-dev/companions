@@ -129,7 +129,8 @@
           ],
           "eyes": [],
           "legs": [],
-          "arms": false
+          "arms": false,
+          "hat": { "head": { "cols": [1, 10], "top": 0 } }
         },
         "nap": {
           "art": [

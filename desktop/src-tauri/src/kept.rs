@@ -788,6 +788,14 @@ impl<F: File> Store<F> {
         self.files().loaded.get(id).is_some_and(such)
     }
 
+    /// Whether the file of `id` is there as it was kept last, and `rev` is the number of its last change. The caller holds
+    /// `hold`: while it does, that stays so.
+    pub fn is_still(&self, id: &str, rev: u64) -> bool {
+        let Ok(id) = Id::of(id) else { return false };
+        let newest = self.files().rev_of(&id.0);
+        newest == rev && matches!(self.look_again(&id), Found::Good(there) if self.is_known(&id, &there))
+    }
+
     /// Each one, with what `text` takes of it.
     pub fn listing(&self, text: impl Fn(&F) -> &str) -> Listing {
         let files = self.files();

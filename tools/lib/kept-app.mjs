@@ -8,6 +8,7 @@
 //   app.made.files, app.made.deleted           // what is on the disk: Map id -> text, and id -> { text, at, wasOn }, the newest of each id
 //   app.made.older                             // those that were deleted before, under the same id: [{ id, text, at, wasOn, … }]
 //   app.drafts.used                            // id -> the last drawing of it that was used, as in `deleted`: kept beside those, never listed
+//   app.savedAs                                // the texts it put into files where a person said ("Save as a file"), one after the other
 //   app.now                                    // what the clock says, for the next delete
 import { newRuntime } from './two-pages.mjs';                 // (first: it brings what the engine needs of a page while it loads)
 import { createMadeHost, followScreen } from '../../desktop/app/made-host.js';
@@ -21,7 +22,7 @@ const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKep
 export function keptApp() {
   const folder = () => ({ files: new Map(), deleted: new Map(), older: [], used: new Map() }), disk = { made: folder(), drafts: folder() };
   let names = 0;
-  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, cast: new Set(), open, restart };
+  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, savedAs: [], cast: new Set(), open, restart };
   let running = null;
   function restart() { running?.windows.forEach(one => one.drafts.stop()); running = null; }
   // One run of the app.
@@ -46,9 +47,17 @@ export function keptApp() {
     }
     const revOf = was => (was.run === run ? was.rev : 0);         // (what was deleted before this start has none)
     const buildsOn = (what, id, on) => { if ((on ?? null) !== null && now(what, id).rev !== on) throw no('changed', what, id); };
+    // (What Rust says to a page that leaves something out, or sends something else: a text, without a code, and nothing is done.)
+    const isNumber = n => Number.isSafeInteger(n) && n >= 0, isNumberOrNone = n => (n ?? null) === null || isNumber(n);
+    function takes(command, args, needs) {
+      for (const [key, isRight] of Object.entries(needs)) if (!isRight(args[key])) throw `invalid args \`${key}\` for command \`${command}\``;
+    }
+    const isText = text => typeof text === 'string', isFlag = is => (is ?? null) === null || typeof is === 'boolean', isTextOrNone = text => (text ?? null) === null || isText(text);
     const commands = what => ({
       save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
-      delete({ id, on, used = false }) {
+      // into, intoRev: what it was used in, which has to be there with that number still.
+      delete({ id, on, used = false, into, intoRev }) {
+        if (used && into !== undefined && (now('made', into).text === null || now('made', into).rev !== intoRev)) throw no('changed', what, id);
         buildsOn(what, id, on);
         const { text } = now(what, id);
         if (text === null) throw no('not-found', what, id);
@@ -90,12 +99,26 @@ export function keptApp() {
         return { all, more: all.length < found.length };
       },
     });
+    // (The rules of save_as.rs: exactly what is kept, but nothing that a newer version wrote.)
+    function save_as_file({ id }) {
+      const { text } = now('made', id);
+      if (text === null) throw no('not-found', 'made', id);
+      if (!isGood.made(text)) throw no('newer', 'made', id);
+      app.savedAs.push(text);
+      return 'saved';
+    }
     const made = commands('made'), drafts = commands('drafts');
     const all = { made_save: made.save, made_delete: made.delete, made_restore: made.restore, made_deleted: made.deleted,
       draft_save: drafts.save, draft_delete: drafts.delete, draft_restore: drafts.restore, draft_deleted: drafts.deleted,
-      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file: ({ id }) => { throw no('write-failed', 'made', id); } };
+      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file };
     const listed = what => ({ rev: last[what], files: [...disk[what].files.keys()].map(id => now(what, id)) });
+    // (As the commands in lib.rs are written: which of these have to be there.)
+    const needs = {
+      made_save: { id: isText, text: isText, on: isNumber }, made_delete: { id: isText, on: isNumber }, made_restore: { id: isText, on: isNumber, which: isTextOrNone },
+      draft_save: { id: isText, text: isText, on: isNumber }, draft_delete: { id: isText, on: isNumberOrNone, used: isFlag, into: isTextOrNone, intoRev: isNumberOrNone },
+      draft_restore: { id: isText, on: isNumberOrNone, which: isTextOrNone } };
     return { windows, listed, async invoke(command, args) {
+      takes(command, args, needs[command] ?? {});
       if (app.refuses?.(command, args)) throw { code: app.refuses(command, args), message: 'the app was told to refuse' };
       return app.answers[command] ? app.answers[command](args) : all[command](args);
     } };

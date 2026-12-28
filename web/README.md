@@ -5,15 +5,15 @@ headings, lines of text, search fields and cards, walk and hop between them, nap
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
 build step on your side, no account, no cookies. A page starts with the script (121 kB gzip limit)
-and the files of those on screen (8.3–70.8 kB each, including shared parts that load once). With
+and the files of those on screen (12.7–70.5 kB each, including shared parts that load once). With
 nobody on screen, the settings button can load one companion's file for its face.
 
-Reaching for the settings loads the menu (92.2 kB gzip) and the Show me player. Opening the menu
-brings every design for the pictures and descriptions (241.1 kB gzip). The Moves tab loads still
-pictures for that companion (20 kB on average). Fights load when a duel is due, after an hour or
-two (40.4 kB gzip including shared parts). Parties and file basketball load when one is due,
-after some ten minutes (10.6 kB gzip). The sky windows come when somebody would go by them
-(8.1 kB gzip), and the code for colors a visitor chose comes with a companion that has some
+Reaching for the settings loads the menu (98.7 kB gzip) and the Show me player. Opening the menu
+brings every design for the pictures and descriptions (234.2 kB gzip). The Moves tab loads still
+pictures for that companion (16 kB on average). Fights load when a duel is due, after an hour or
+two (40.3 kB gzip including shared parts). Parties and file basketball load when one is due,
+after some ten minutes (11.7 kB gzip). The sky windows come when somebody would go by them
+(7.9 kB gzip), and the code for colors a visitor chose comes with a companion that has some
 (3.9 kB gzip). These example sizes come from a build with 152 companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -75,7 +75,7 @@ companions' files load as module scripts; GitHub Pages allows that from any site
 | Attribute | What it does |
 |---|---|
 | `data-companions="bit,chrome"` | Who comes, as a comma-separated list of ids (the folder names in [`companions/`](../companions/index.json)). Unknown ids are left out with a warning in the console. Without it, Bit (the app's face) comes alone. Phones get only the first one. |
-| `data-size="4"` | The pixel scale, 2 to 8. The default is 4. One between the whole ones (2.5) is drawn in whole pixels of the screen, so at 3 where a CSS pixel is one. Phones use 3 instead (see `phone` below). |
+| `data-size="4"` | The pixel scale, 2 to 8. The default is 4, also for any other value, with a warning in the console. One between the whole ones (2.5) is drawn in whole pixels of the screen, so at 3 where a CSS pixel is one. Phones use 3 instead (see `phone` below). |
 | `data-activity="calm"` | How lively they are: `lively`, `normal`, `calm` (the default), `chill` or `background`. |
 | `data-gatherings="normal"` | How often they play together or throw a party: `often`, `normal` (the default), `sometimes`, `rarely` or `never`. Parties and games happen on one clock for the page, about every 6 to 10 minutes at `normal` activity and rarer the calmer it is (every 12 to 20 at `calm`); this makes them that much more or less frequent, and the visits and games some companions start with others too. The page's choice only: the settings don't offer it, and it isn't saved. |
 | `data-language="de"` | The page's language: the settings' "Like this page" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
@@ -166,7 +166,7 @@ doesn't count.
 | `openSettings(opener)`, `closeSettings()` | Opens or closes the settings sheet. Focus goes back to `opener` (an element) when it closes. |
 | `on(name, callback)` | Listens to an event (below). Returns a function that stops listening. |
 | `getOptions()` | `{ size, activity, gatherings, companions, alive, motion, language, languageInUse, systemLanguage, systemLanguageFrom }`: `companions` are the ids on screen, `motion` is the visitor's Pause choice, `'moving'`, `'still'` or `'hidden'`; `language` the language chosen (`'auto'` or a code), `languageInUse` the one whose texts are in use (English while a language has no texts yet), `systemLanguage` what `'auto'` picks on this page, `systemLanguageFrom` whether your page says so (`'page'`) or the visitor's browser (`'system'`). |
-| `setOptions(changes)` | Changes any of `size`, `activity`, `gatherings` (for this visit: it isn't saved), `companions` (the ids on screen), `motion` and `language` (`'auto'` or a code; saved). Those in `companions` that haven't loaded yet come once they have. |
+| `setOptions(changes)` | Changes any of `size` (as `data-size`: what isn't one from 2 to 8 gives the default, with a warning), `activity`, `gatherings` (for this visit: it isn't saved), `companions` (the ids on screen), `motion` and `language` (`'auto'` or a code; saved). Those in `companions` that haven't loaded yet come once they have. |
 | `setOnScreen(id, on)` | Brings one companion onto the page or takes it off. One that isn't on the page yet first loads its file: then it returns a promise, and it comes unless it was taken off again meanwhile. With `{ place: { on, x } }` it stands at that very point from the start: see [At a point you say](#at-a-point-you-say). |
 | `addDesign(design)`, `removeDesign(id)` | A companion of your own, made in the pixel editor or from a player skin: see [Companions of your own](#companions-of-your-own). Both return a promise. |
 | `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, paint, does }`. `paint` is which of its colors take a skin's color (`{}`: as designed; `runtime/README.md`). `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` or `paint` object replaces the old one). |
@@ -178,7 +178,7 @@ doesn't count.
 | `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
 | `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
-| `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in its current looks. |
+| `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in the skin, the hat and the clothes that were chosen for it. |
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
 | `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them, and all of them while it is over a control it can't leave): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
@@ -294,7 +294,7 @@ While they run, `await Companions.addDesign(design)` lists it (`designs()`, the 
 - Only a script on your page can add one; an attribute, the address or saved choices can't. Yours stay over `reset()`, `destroy()`
   and another `start()`, until the page is left. A visitor's saved looks for one are found again the next time. If a visitor put
   it on the page, it is there again only when you add it before the start.
-- The first one loads the code for it (37.8 kB gzip), each a small file for every move it has, and one from a player skin the 3.9 kB
+- The first one loads the code for it (47.8 kB gzip), each a small file for every move it has, and one from a player skin the 3.9 kB
   for chosen colors. A page without one loads nothing of it.
 
 ### At a point you say
@@ -326,7 +326,8 @@ if (there) picture.hidden = true;                     // it has just been drawn 
 
 `showMe(id, way, { place })` has one go to such a point by one of its ways to travel: `'jetpack'`, `'hook'`, `'wormhole'`,
 `'skywindows'`, `'parachute'` (only down) or one of its own. `true` once it is there, `false` when it can't stand there or
-the place went away, or something lay over it and it came down beside the point. Every companion has the general ones, those of your own too, unless its design leaves one out.
+the place went away, or something lay over it and it came down beside the point. The general ones are for companions without a
+way of their own, and for those you add yourself (unless the design leaves one out); in `shows(id)` its ways have `way: true`.
 
 With `'far'` it goes there by whichever of its ways it would take by itself, which every companion can: up, down or along (then it
 walks). Picked up or sent away on the way it hasn't arrived: `false`, at once. Sent away before it has set out, it stays away.
@@ -504,7 +505,7 @@ The script works under a strict policy, like `default-src 'self'`: no inline scr
 styles, no `eval`, no fonts. It loads its companions' files as module scripts
 from its own folder, so served from your own site, `script-src 'self'` is all it needs. Its styles go in a constructable stylesheet inside its own
 shadow root, and positions are set as style properties; a policy allows both without
-`'unsafe-inline'`.
+`'unsafe-inline'`. With Trusted Types (`require-trusted-types-for 'script'`) it needs no policy of its own there.
 
 One thing in the settings is more than scripts: the small pictures of a companion's moves, on its tab Moves. They are a list
 (`stills.json`) and a picture (`stills.png`) from the same folder. Under a policy with a `default-src` that doesn't allow that
@@ -742,7 +743,8 @@ viewport.
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion, cut to the parts of it that take clicks, and the round settings button. |
 | `sheet.js` | The settings sheet: the shared menu in a dialog, with its head: the Pause control, the language and close. |
-| `sheet-new.js`, `sheet-old.js` | Which menu the sheet shows, and how its head looks: `ui/menu/`, or the one there was before (`ui/panel.js`). `sheet.js` names one of them, a build has only that one, and `node web/build.mjs --menu old` builds the other. |
+| `keep-inside.js` | What is pressed in the open sheet stays there: the page around it hears of no click, and of no key that is for the sheet. |
+| `sheet-head.js` | the head above the [settings menu](../ui/menu/README.md) |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `on-demand.js` | Where the parts come from that only a page's own script asks for (`made.js`, `directed.js`): modules when unbundled; in the build, their own files. |
 | `made.js`, `made-moves.js` | The companions a page brings itself (`addDesign`): checked, with their moves, kept for the next start. |
@@ -766,7 +768,6 @@ cd web && npm ci && cd ..                # once: esbuild, pinned in package.json
 node web/build.mjs                       # web/dist/companions.min.js, its .map, web/dist/companions/ and LICENSES.txt
 node web/build.mjs --only clawd,chrome   # with just these
 node web/build.mjs --out <file>          # the script somewhere else (companions/ and LICENSES.txt next to it)
-node web/build.mjs --menu old            # with the settings menu there was before
 ```
 
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
@@ -828,6 +829,10 @@ The sky windows (`engine/skywindows.js`), one of the general ways to travel, are
 script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that
 once (`engine/travel.js`), and a Show me of them, or one with a `place`, waits until they are here. Where they can't be had,
 everybody goes by the other ways, a trip asks for them again ten minutes later at the earliest, and that Show me says no.
+The other four, the jetpack, the parachute, the grappling hook and the wormhole (`engine/generalways.js`), aren't in the script
+either, which has `ways-later.js` in their place. All of ours have ways of their own, so only those a page brings itself go by
+these, and `made-<hash>.js` (below) brings them: they are here before the first such companion is, and nobody waits for them. One
+of ours without a way of its own would have them in its own file.
 
 The colors a person chose (`engine/paint.js`) are a file of their own as well, `paint-<hash>.js`, and come along with the menu,
 where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
@@ -836,7 +841,7 @@ later), so a visitor who has none never loads them. Where they can't be had, a c
 and the choice stays saved.
 
 The companions a page brings itself (`addDesign`) have `made-<hash>.js`: the check of a design (`engine/made-file.js`, `engine/design-check.js`),
-what a player skin's plan adds, and the code for `"fit": "careful"` and `"hanging"`. Each move they can have
+what a player skin's plan adds, the code for `"fit": "careful"` and `"hanging"`, and the four ways to travel above. Each move they can have
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
@@ -856,7 +861,7 @@ or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget tak
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
 the limit after reviewing the size and documenting new headroom here. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
 same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
-left out: `LEFT_OUT` in `build.mjs`.) The designs already weigh
+left out: `LEFT_OUT` in `build.mjs`. So is what the runtime does only for the apps, wherever the code asks for `import.meta.companionsEmbed`. Without the jetpack and the other three it is 118.3 kB.) The designs already weigh
 more than the main script; loading them by group is the next step if menu loading becomes slow.
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
@@ -870,7 +875,6 @@ opens nothing.
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP
 node web/check.mjs --no-build --shots <dir>  # with the file already built; screenshots there
-node web/check.mjs --menu old                # with the settings menu there was before
 node web/test/sheet.mjs                      # what is in the settings sheet; --shots <dir> takes pictures of its pages
 node web/test/sheet.mjs --only sizes         # which files its first opening and its tab Moves bring, and how large they are
 node web/check-world.mjs                     # the page world on every fixture page

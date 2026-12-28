@@ -430,7 +430,7 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
                 SpotKind::Line => {
                     let lines = spread(&members, cap);
                     for i in members.into_iter().filter(|i| !lines.contains(i)) {
-                        if bodies.iter().any(|b| is_near(&spots[i], b) && super::covered::sat_on(&spots[i], bodies).next().is_some()) {
+                        if bodies.iter().any(|b| is_near(&spots[i], b)) {
                             spots[i].hold = Hold::Leaving;
                         }
                     }
@@ -498,6 +498,7 @@ fn spread<T: Copy>(items: &[T], n: usize) -> Vec<T> {
 /// it that show the most (windows left out still cover the ones behind them).
 /// Our own settings window is among a snapshot's windows but is never looked into: its top is its
 /// only place, and it isn't an app in the list of where companions go.
+#[cfg(test)]
 pub fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool) -> Vec<&AppWindow> {
     let (front, windows) = ranked(snapshot, allowed);
     windows.into_iter().take(front.saturating_add(back)).map(|(w, _)| w).collect()

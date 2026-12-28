@@ -10,7 +10,7 @@ import { writeMade } from '../../engine/made-file.js';
 import { designOf, small } from '../../tools/lib/drawn-skins.mjs';
 import { COLORS } from '../../ui/menu/css/look.js';
 import { STRINGS } from '../../ui/strings.js';
-import { APPS_OFF, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
+import { WINDOWS_OFF, APPS_OFF, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
 import { servePages, startApp } from './fake-app.mjs';
 import { clickOn, handsOn } from './window-hands.mjs';
 
@@ -122,7 +122,7 @@ test('an app that canâ€™t hide them: they stay, and the menu says that it didnâ€
 });
 
 test('somebody who had them paused in an older version gets companions that move, and what was saved stays', { timeout: 120000 }, async t => {
-  const { app, kept, overlay, settings, hand } = await start(t, { store: { [KEYS.alive]: 'false' }, frozen: false });
+  const { app, kept, overlay, settings, hand } = await start(t, { store: { 'desktop.alive': 'false' }, frozen: false });
   for (const page of [overlay, settings]) assert.equal(await page.evaluate('__companions.runtime.getOptions().alive'), true, page.label);
   assert.ok(await drawn(overlay) > 0);
   await hand.press('hide');
@@ -130,7 +130,7 @@ test('somebody who had them paused in an older version gets companions that move
   await hand.press('hide');
   await back(overlay);
   assert.equal(await overlay.evaluate('__companions.runtime.getOptions().alive'), true);
-  assert.deepEqual([kept.store[KEYS.alive], app.asked.filter(({ args }) => args.key === KEYS.alive)], ['false', []], 'nobody writes it');
+  assert.deepEqual([kept.store['desktop.alive'], app.asked.filter(({ args }) => args.key === 'desktop.alive')], ['false', []], 'nobody writes it');
 });
 
 // ---------- who opens the window ----------
@@ -195,7 +195,7 @@ test('all of them switched while one is deleted: that taken back and the compani
   const mine = 'my-000000000001', source = small(), files = new Map([[mine, writeMade({ design: { ...designOf(source, 'Pebble'), id: mine }, source })]]);
   const { app, kept, overlay, hand } = await start(t, { files, cast: ['bit', mine], store: { [CLICK_OPENS + mine]: 'true' } }), was = aboutClicks(kept);
   await opens(app, overlay, { [mine]: true });
-  await hand.press(`roster:${mine}`, 'made:delete');
+  await hand.press(`roster:${mine}`, 'kind:made', 'made:delete');
   await overlay.until(`!__companions.runtime.inspect.cast.some(me => me.design.id === '${mine}')`, 'it goes');
   await hand.press('appentry', 'clicks', 'allOff');
   await hand.turned('clicks:bit', false);
@@ -289,13 +289,14 @@ const listed = (kept, key) => JSON.parse(kept.store[key] || '[]');
 test('Where they walk: each place, Choose apps, an app and its pages go to the app as they are switched', { timeout: 120000 }, async t => {
   const { app, kept, hand } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: MAC });
   await hand.press('appentry');
-  for (const which of ['icons', 'taskbar', 'apps', 'byHand']) {
+  for (const which of ['icons', 'taskbar', 'windows', 'apps', 'byHand']) {
     const key = `place:${which}`;
     assert.equal(await hand.isOn(key), true, which);
     await hand.press(key);
     await hand.turned(key, false);
     await soon(() => kept.store[PLACES[which]] === 'false', `${which}: off in the app`);
-    if (which === 'apps') assert.equal(await hand.has('apps'), false, 'there is nothing to choose then');
+    if (which === 'apps') assert.equal(await hand.has('apps'), true, 'windows still have their choices');
+    if (which === 'windows') assert.deepEqual([await hand.has('apps'), await hand.has('place:apps')], [false, false]);
     await hand.press(key);
     await hand.turned(key, true);
     await soon(() => kept.store[PLACES[which]] !== 'false', `${which}: on again`);
@@ -312,17 +313,58 @@ test('Where they walk: each place, Choose apps, an app and its pages go to the a
   await hand.turned(`app:${CHAT}`, false);
   await soon(() => listed(kept, APPS_PAGES_OFF).includes(CHAT), 'an app that is only a page');
   await hand.press('apps');
-  assert.match(await hand.text('apps'), /Notes and Chat$/, 'closed, it says which are left out');
+  assert.ok((await hand.text('apps')).endsWith('Not in Notes and Chat'), 'closed it names those whose inside is off');
   await hand.undo();
   await soon(() => listed(kept, APPS_PAGES_OFF).join() === FOX, 'the last one back');
   assert.deepEqual(app.errors, []);
+});
+
+test('Windows, an app and its contents have separate Undo steps and a refused change goes back', { timeout: 120000 }, async t => {
+  const { app, kept, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN, [WINDOWS_OFF]: '["gone"]' }, config: { places: true, pagesOn: ['webkit'] } });
+  await hand.press('appentry', 'apps');
+  const appRow = `window:${FOX}`, inside = `app:${FOX}`, pages = `pages:${FOX}`;
+  for (const name of ['place:windows', appRow, 'place:apps', inside, pages]) {
+    app.fail.store_set = 1;
+    await hand.press(name);
+    await hand.hears(FAILED);
+    await hand.turned(name, true);
+    await hand.undo();
+    await hand.hears(STRINGS['frame.nothingToUndo']);
+  }
+  assert.deepEqual(app.errors, Array(5).fill('settings: write-failed'));
+  await hand.press('window:gone');
+  await hand.turned('window:gone', true);
+  await hand.undo();
+  await hand.turned('window:gone', false);
+  await hand.press(pages, inside, appRow);
+  await hand.turned(appRow, false);
+  assert.equal(await hand.has(inside), false);
+  await hand.press('apps');
+  assert.match(await hand.text('apps'), /Fox and gone$/);
+  await hand.press('place:apps', 'place:windows');
+  await hand.turned('place:windows', false);
+  await hand.undo();
+  await hand.turned('place:windows', true);
+  assert.equal(await hand.isOn('place:apps'), false);
+  await hand.undo();
+  await hand.turned('place:apps', true);
+  await hand.press('apps');
+  for (const name of [appRow, inside, pages]) {
+    await hand.turned(name, false);
+    await hand.undo();
+    await hand.turned(name, true);
+  }
+  assert.deepEqual(listed(kept, WINDOWS_OFF), ['gone']);
+  settings.send({ type: 'stored', key: WINDOWS_OFF, value: JSON.stringify([FOX]) });
+  await hand.turned(appRow, false);
+  assert.equal(await hand.has(inside), false);
 });
 
 test('the Accessibility row asks the Mac, and the places are there as soon as it lets them', { timeout: 120000 }, async t => {
   const { app, asked, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: { ...MAC, accessibility: false, dialog: true } });
   const button = '[data-section="accessibility"] button', rows = () => settings.evaluate(`[...document.querySelectorAll('[data-section="places"] [data-section]')].map(one => one.dataset.section)`);
   await hand.press('appentry');
-  assert.deepEqual(await rows(), ['place:icons', 'accessibility'], 'without it they find nothing but the widgets');
+  assert.deepEqual(await rows(), ['place:icons', 'place:windows', 'apps', 'accessibility'], 'windows and widgets without permission');
   assert.equal(await hand.text(button), STRINGS['access.allow']);
   await hand.press(button);
   await hand.reads('[data-section="accessibility"]', STRINGS['access.asked']);
@@ -332,7 +374,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   assert.deepEqual(asked('ask_accessibility')[1], { open: true });
   app.config.accessibility = true;
   await hand.sees('place:taskbar');
-  assert.deepEqual(await rows(), ['place:icons', 'place:taskbar', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
+  assert.deepEqual(await rows(), ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
   assert.ok((await hand.text('[data-section="accessibility"]')).includes(STRINGS['access.on']));
   // The pictures on the desktop have a row like it, for as long as companions go there.
   await hand.press('[data-section="pictures"] button');
@@ -342,7 +384,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   // Taken away again in System Settings.
   app.config.accessibility = false;
   await settings.until(`!document.querySelector('[data-focus="place:taskbar"]')`, 'the places go');
-  assert.deepEqual([await rows(), app.errors], [['place:icons', 'accessibility'], []]);
+  assert.deepEqual([await rows(), app.errors], [['place:icons', 'place:windows', 'apps', 'accessibility'], []]);
 });
 
 // ---------- the window around it ----------
@@ -364,7 +406,7 @@ test('the window around the menu has the look somebody chose before, and takes e
 });
 
 // ---------- what the system asks for ----------
-test('only activity nobody chose follows reduced motion at startup and when it changes, and Normal can be chosen all the same', { timeout: 120000 }, async t => {
+test('only activity nobody chose follows reduced motion at startup and when it changes, and the menu lets them move', { timeout: 120000 }, async t => {
   const kept = { files: new Map(), store: { language: 'en', 'companion.clippy': '{"activity":"calm"}' }, cast: ['bit', 'clippy'] };
   const app = await startApp({ browser, server, kept });
   t.after(() => app.close());
@@ -378,12 +420,19 @@ test('only activity nobody chose follows reduced motion at startup and when it c
   await motion('reduce');
   await overlay.until(`${levels}[0] === 'still'`, 'Bit follows reduced motion again');
   assert.deepEqual(kept.store, { language: 'en', 'companion.clippy': '{"activity":"calm"}' });
-  // The menu says Normal, as nobody has chosen anything: that very choice counts.
   const hand = await handsOn(await app.openSettings());
   await hand.press('everyone');
-  assert.equal(await hand.text('level'), 'Normal');
-  await hand.press('level', '.pop button.on');
-  await overlay.until(`${levels}[0] === null`, 'an explicit Normal also overrides reduced motion');
+  assert.equal(await hand.text('level'), 'Still');
+  await hand.turned('letMove', false);
+  await hand.press('letMove');
+  await overlay.until(`${levels}[0] === null`, 'they move, though the system asks for less motion');
+  assert.equal(kept.store.activity, 'normal');
+  await hand.reads('level', 'Normal');
+  await hand.undo();
+  await overlay.until(`${levels}[0] === 'still'`, 'taken back, nobody has chosen anything');
+  assert.equal(kept.store.activity, '');
+  await hand.press('level', '.pop button:nth-of-type(2)');
+  await overlay.until(`${levels}[0] === null`, 'Normal can be chosen, too');
   assert.equal(kept.store.activity, 'normal');
   await overlay.close();
   const reopened = await app.openOverlay(0);
