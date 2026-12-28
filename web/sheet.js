@@ -73,6 +73,7 @@ export function createSheet({ root, runtime, nonce, motion, setMotion, showMe, o
 
   // Its texts, in the language now (again after the language changes).
   function texts() {
+    dialog.lang = language();
     title.textContent = t('appName');
     group.setAttribute('aria-label', t('motion'));
     MOTIONS.forEach(([, label, hint], i) => {

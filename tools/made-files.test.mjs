@@ -818,6 +818,7 @@ test('a host that saves by itself: saved, closed, and why not; nothing waits for
   const app = keptApp(), window = await app.open(), { made: files } = downloads(t), wait = Promise.withResolvers();
   const m = menuOn(t, window);
   await m.take(file('nova.json', companion(A)));
+  m.at.page = A;   // its card is open
   const before = m.said(), save = async () => { await m.press(m.card(A), words('made.saveFile')); await tick(); };
   app.answers.save_as_file = async ({ id }) => { assert.equal(id, A); await wait.promise; return 'closed'; };
   await save();

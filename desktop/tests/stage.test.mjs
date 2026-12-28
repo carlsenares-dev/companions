@@ -41,7 +41,7 @@ test('the app has the whole settings menu and every file its pages import', t =>
   execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   const files = new Set([...filesIn(out, 'ui'), ...filesIn(out, 'app')]);
   for (const file of ['ui/menu.js', 'ui/menu/menu.js', 'ui/menu/pages/everyone.js', 'ui/menu/css/look.js', 'ui/menu/picture.js']) assert.ok(files.has(file), file);
-  for (const file of ['ui/menu/picker.js', 'ui/menu/css/picker.js', 'ui/menu-old.js', 'ui/panel.js', 'app/old-menu.js', 'app/old-menu.css']) assert.ok(!files.has(file), file);
+  for (const file of ['ui/menu/picker.js', 'ui/menu/css/picker.js']) assert.ok(!files.has(file), file);
   for (const file of files) {
     if (!file.endsWith('.js')) continue;
     const code = readFileSync(join(out, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');

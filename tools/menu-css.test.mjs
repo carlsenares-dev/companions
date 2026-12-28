@@ -30,6 +30,14 @@ test('every page’s styles are joined', () => {
   for (const [name, text] of Object.entries(ALL)) assert.equal(text.split('{').length, text.split('}').length, `${name}: a bracket is missing`);
 });
 
+test('the size slider has the same thumb at the marks in both engines', () => {
+  const props = name => declarations(PARTS.parts.match(new RegExp(`^& \\.track input::${name} \\{[^}]+\\}`, 'm'))?.[0] ?? '');
+  const thumb = name => Object.fromEntries(props(name).filter(([key]) => !['appearance', 'border-radius'].includes(key)));
+  assert.equal(thumb('-webkit-slider-thumb').width, 'var(--thumb)');
+  assert.deepEqual(thumb('-moz-range-thumb'), thumb('-webkit-slider-thumb'));
+  assert.deepEqual(props('-moz-range-track'), [['background', 'transparent']]);
+});
+
 // It can stand in a ShadowRoot on somebody else's page: it finds what is its own from its own elements.
 test('nothing in the menu looks for something in the whole page', () => {
   const files = readdirSync(new URL('../ui/menu/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js'));

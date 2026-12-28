@@ -135,6 +135,38 @@ for (const [together, first] of [[true, ['size', 'level', 'together', 'weather']
   assert.deepEqual(every(tree(), props => props['data-focus']).slice(0, first.length).map(({ props }) => props['data-focus']), first);
 });
 
+test('with less motion asked everybody keeps still and the page says so, until they are let move or a level is chosen', async t => {
+  const { choose, menu, press, line, runtime, saved, does, at, on, row } = await begin(t, { ids: ['bit', 'tux'], options: { reducedMotion: true } }), levels = () => ['bit', 'tux'].map(id => runtime.inspect.all[id].activity);
+  runtime.setCompanion('tux', { activity: 'calm' });
+  const now = () => [levels(), on('level')['aria-label'], isOn(on('letMove')), saved.get('activity') || null], still = [['still', 'calm'], 'Activity: Still', false, null];
+  assert.deepEqual([...now(), saved.has('activity')], [...still, false]);
+  assert.match(textOf(row('letMove')), /^Let them move Your device asks for less motion/);
+  press('letMove');
+  assert.deepEqual(now(), [[null, 'calm'], 'Activity: Normal', true, 'normal']);
+  assert.ok(menu('level').every(one => textOf(one.children[1]) !== 'Still'), 'which is no level to choose for everybody');
+  await does.undo();
+  assert.deepEqual([now(), at.said.at(-1)], [still, 'Undone: Let them move']);
+  choose('level', 'Normal');
+  assert.deepEqual(now(), [[null, 'calm'], 'Activity: Normal', true, 'normal'], 'Normal is a choice, too');
+  choose('level', 'Chill');
+  press('letMove');
+  assert.deepEqual(now(), still);
+  await does.undo();
+  assert.deepEqual(now(), [[null, 'calm'], 'Activity: Chill', true, 'chill'], 'the level there was, not just any');
+  runtime.setOptions({ reducedMotion: false });
+  assert.deepEqual([on('letMove'), on('level')['aria-label']], [undefined, 'Activity: Chill']);
+});
+
+test('undo of the first level anybody chooses leads back to no choice', async t => {
+  const { choose, runtime, does, on } = await begin(t, { ids: ['bit'] });
+  assert.equal(on('letMove'), undefined, 'nobody asked for less motion');
+  choose('level', 'Calm');
+  await does.undo();
+  assert.deepEqual([runtime.getOptions().activity, runtime.getOptions().activityChosen], ['normal', false]);
+  runtime.setOptions({ reducedMotion: true });
+  assert.equal(on('level')['aria-label'], 'Activity: Still');
+});
+
 test('of many it says how many', async t => {
   const { line, runtime } = await begin(t, { ids: ['bit', 'clawd', 'tux', 'duck'] });
   runtime.setCompanion('duck', { does: { 'fight.duel': false } });
@@ -429,16 +461,16 @@ test('a shower that comes by itself adds the row on the clock, keeps it while sn
   await does.undo();
   assert.deepEqual([now().weather.kind, now().weather.started, now().weather.ended, on('weather.stop')], ['snow', 0, wall, undefined]);
 });
-test('more about the snow: how it piles up, the bottom of the screen, snowballs, each with its Undo', async t => {
+test('more about the snow: how it piles up, the bottom of the screen, full-screen windows, snowballs, each with its Undo', async t => {
   const { choose, place, press, now, does, on } = await begin(t);
   choose('weather', 'Rarely');
   place.fold('weather.fold', true);
-  const { started, piles, bottom, balls } = now().weather;
+  const { started, piles, bottom, overFull, balls } = now().weather;
   choose('weather.piles', piles === 'fast' ? 'Slowly' : 'Fast');
-  press('weather.bottom'); press('weather.balls');
-  assert.deepEqual([now().weather.piles !== piles, now().weather.bottom, now().weather.balls, isOn(on('weather.balls'))], [true, !bottom, !balls, !balls]);
-  for (let i = 0; i < 3; i++) await does.undo();
-  assert.deepEqual(now().weather, { ...now().weather, piles, bottom, balls, started, kind: 'snow' });
+  press('weather.bottom'); press('weather.overFull'); press('weather.balls');
+  assert.deepEqual([now().weather.piles !== piles, now().weather.bottom, now().weather.overFull, now().weather.balls, isOn(on('weather.balls'))], [true, !bottom, !overFull, !balls, !balls]);
+  for (let i = 0; i < 4; i++) await does.undo();
+  assert.deepEqual(now().weather, { ...now().weather, piles, bottom, overFull, balls, started, kind: 'snow' });
 });
 
 // ---------- the rows only a host has ----------

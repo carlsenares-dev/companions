@@ -311,7 +311,10 @@ export const STRINGS = {
   placeIconsMac: 'Desktop icons and widgets',
   placeTaskbar: 'The taskbar’s search box',
   placeDock: 'The Dock’s icons',
+  placeWindows: 'Windows',
   placeApps: 'Inside apps',
+  insideApp: 'Inside {name}',
+  windowAppsNone: 'Open an app to see it here.',
   placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
   placeByHandIs: 'Also where they cover something',
   chooseApps: 'Choose apps',                             // the apps companions go into: opens the list, each with a switch
@@ -323,6 +326,7 @@ export const STRINGS = {
   extraSharp: 'Extra sharp',
   extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
   startWindows: 'Start with Windows',
+  startUnavailable: 'Can’t start with Windows',
   startMac: 'Open at login',
   'closing.again': 'Close the window again to close it anyway.',
   'closing.quitAgain': 'Quit again to quit anyway, or close only this window.',
@@ -331,6 +335,8 @@ export const STRINGS = {
   'closing.settings': 'Your last changes aren’t saved yet.',
   'closing.setting': 'A setting couldn’t be saved.',
   notSaving: 'Changes can’t be saved right now. Quit the app and start it again.',
+  newerSettings: 'Your settings are from a newer version of this app. Update the app to use them.',
+  settingsKeptAside: 'Your settings file was damaged, so some settings may be reset. The old file was kept as {name}.',
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
@@ -357,6 +363,8 @@ export const STRINGS = {
   'weather.nobody': 'It snows once a companion is on screen.',
   'weather.bottom': 'Snow at the bottom of the screen, too',
   'weather.bottomAbout': 'Without it, snow only settles on windows and companions.',
+  'weather.overFull': 'Snow over full-screen windows',
+  'weather.overFullAbout': 'It also falls in front of a window that covers the whole screen, like a film or a game.',
   'weather.balls': 'Snowballs to throw',
   'weather.ballsAbout': 'Press into deep snow and drag to roll a snowball, or take the one a companion holds out beside your pointer. Throw it, or set it on another one: two make a snowman.',
   licenses: 'Licenses',
@@ -381,6 +389,7 @@ export const STRINGS = {
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
   'tray.settings': 'Settings…',
   'tray.update': 'Install update {version}',
+  'tray.updateFailed': 'Update {version} could not be installed',
   'tray.updating': 'Installing update {version}…',
   'tray.quit': 'Quit Companions',
   'move.ask': 'Move {name} to your Applications folder?',

@@ -66,6 +66,7 @@ await part("a companion's page", async () => {
 
 await part('a change that leaves the small pictures alone', async () => {
   await openPage('bit');
+  await press(focusOn('kind:size'), () => !!focusOn('size'));
   const input = focusOn('size');
   input.focus(); await frames();
   const size = await work(async () => { input.value = '3'; input.dispatchEvent(new Event('input', { bubbles: true })); await frames(); });

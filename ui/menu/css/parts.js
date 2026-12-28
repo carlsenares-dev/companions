@@ -68,6 +68,8 @@ ${SWITCH}
 & .ticks i { width: 2px; height: 10px; margin: 0 -1px; background: var(--track); }
 & .track input { position: absolute; inset: 0; width: 100%; height: 26px; margin: 0; appearance: none; background: none; cursor: pointer; }
 & .track input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: 18px; border: 0; background: var(--set); box-shadow: 0 0 0 3px var(--sheet); }
+& .track input::-moz-range-thumb { width: var(--thumb); height: 18px; border: 0; border-radius: 0; background: var(--set); box-shadow: 0 0 0 3px var(--sheet); }
+& .track input::-moz-range-track { background: transparent; }
 /* (a place on the slider with a name: a click on the name goes back there) */
 & .slider.marked { align-items: flex-start; flex-basis: 330px; }
 & .marked .little-one { margin-top: 10px; }
@@ -93,9 +95,10 @@ ${SWITCH}
 & .line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--line-high); }
 & .line + .line, & .line + .grouprow, & .grouprow + .line { border-top: 1px solid var(--rule); }
 & .line > .name { min-width: 0; padding: var(--space-1) 0; line-height: 1.25; }
-/* (where there isn't room for both, the name breaks first, down to its longest word, and only then the text of the button) */
+/* (where there isn't room for both, the name breaks first, down to its longest word, and only then the text of the button, at last inside a word) */
+& .line:has(> .value) { gap: var(--space-2); }
 & .line:has(> :is(.btn, .value)) > .name { min-width: min-content; flex-shrink: 99999; }
-& .line > :is(.btn, .value) { flex: 0 1 auto; padding-block: var(--space-0); white-space: normal; text-align: start; }
+& .line > :is(.btn, .value) { flex: 0 1 auto; padding-block: var(--space-0); white-space: normal; overflow-wrap: anywhere; text-align: start; }
 & .line.inner { margin-inline-start: var(--indent); min-height: var(--line-low); }
 & .way { width: 100%; padding: var(--space-2) 0; text-align: start; }
 & .way small { display: block; margin-top: var(--space-0); color: var(--ink-3); }
@@ -147,6 +150,7 @@ ${SWITCH}
   & .search { width: 190px; }
   & .slider:not(.marked) { gap: var(--space-2); }
   & .line .track { min-width: 90px; }
+  & .line > .value { gap: var(--space-1); padding-inline-start: var(--space-2); }        /* (so “Appearance” and “Same as computer” have one line, also beside a scroll bar) */
 }
 /* (where the page’s name leaves it no room it has a row of its own, and all of that) */
 @container menu (width < 700px) {

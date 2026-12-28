@@ -6,7 +6,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
-const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
+const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.overFull', 'weather.balls', 'weather.now'];
 
 let me = null;
 await part('the page', async () => {
@@ -156,21 +156,21 @@ await part('hiding the panel during a snow preview', async () => {
 });
 
 await part('moving from a screen with half sizes to one without', async () => {
-  const me = await openFresh(), { w, d, runtime } = me;
+  // (Before its scripts run: a getter that comes later isn't seen in WebKit by code that has asked for the ratio before.)
+  let ratio = 2;
+  const me = await openFresh(undefined, w => Object.defineProperty(w, 'devicePixelRatio', { get: () => ratio })), { w, d, runtime } = me;
   const { mountSettings } = await w.eval("import('/ui/menu/menu.js')"), { env } = await w.eval("import('/engine/core.js')");
   me.panel.destroy();
   const density = new w.EventTarget(), media = w.matchMedia.bind(w);
   w.matchMedia = query => query.includes('resolution') ? density : media(query);
-  delete w.devicePixelRatio;    // Otherwise WebKit can keep reading the screen's own in the runtime.
-  Object.defineProperty(w, 'devicePixelRatio', { value: 2, writable: true });
   const panel = mountSettings({ root: d.querySelector('#settings'), runtime }), input = d.querySelector('[data-focus="size"]');
   for (const size of [2.5, 3.5]) {
-    w.devicePixelRatio = 2;
+    ratio = 2;
     runtime.setOptions({ size });
     density.dispatchEvent(new w.Event('change'));
     await until(() => env.S === size, 'half size');
     const read = () => [input.valueAsNumber, input.getAttribute('aria-valuetext'), env.S], half = read();
-    w.devicePixelRatio = 1;
+    ratio = 1;
     density.dispatchEvent(new w.Event('change'));
     const whole = Math.round(size);
     await until(() => env.S === whole, 'whole size');

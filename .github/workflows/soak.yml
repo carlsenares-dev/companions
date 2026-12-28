@@ -40,6 +40,7 @@
 #
 # tests: only some test files, and one script of ours with its arguments, on Linux, Windows or macOS; or only some of the desktop
 # app's own tests, compiled on Windows, or on macOS with `system` macos: for a state that isn't ready for everything test.yml does.
+# What the script writes into the repository can be downloaded from the run ("written").
 name: Long random runs
 run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || (inputs.kind == 'press' && 'What becomes of a press over something of ours') || (inputs.kind == 'electron' && 'What an app made with Electron says about a screen reader') || 'Long random runs' }}
 
@@ -449,6 +450,22 @@ jobs:
           read -ra words <<< "$SCRIPT"
           if [ "$RUNNER_OS" = Linux ]; then export CHROME; CHROME="$(command -v google-chrome)"; fi
           node "${words[@]}"
+      # (Pictures or a table, for example: the run hands them back.)
+      - name: What the script wrote
+        if: ${{ !cancelled() && inputs.script != '' }}
+        run: |
+          { git diff --name-only --diff-filter=d -z; git ls-files --others --exclude-standard -z; } > "$RUNNER_TEMP/written.txt"
+          [ -s "$RUNNER_TEMP/written.txt" ] || { echo "nothing"; exit 0; }
+          mkdir "$RUNNER_TEMP/written"
+          tar --null -T "$RUNNER_TEMP/written.txt" -cf - | tar -C "$RUNNER_TEMP/written" -xf -
+          tr '\0' '\n' < "$RUNNER_TEMP/written.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && inputs.script != '' }}
+        with:
+          name: written
+          path: ${{ runner.temp }}/written
+          if-no-files-found: ignore
+          retention-days: 7
 
   rust:
     name: The desktop app's own tests

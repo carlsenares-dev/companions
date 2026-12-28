@@ -115,8 +115,8 @@ for (const id of WHO) test(`${id}: a picture of it as it stands is what stands t
     // (A skin of ours with a drawing of its own can be a little different from its picture: own-plays-from-outside.test.mjs.)
     for (const key of [...skinsFor(design), PAINTED]) if (!play.notIn?.includes(key) && (key === PAINTED || !lookFor(design, key).design)) for (const more of [{}, { evil: true }, { eyes: 'closed' }, { outfit: hats[1] }, { outfit: hats[2] }]) for (const face of [1, -1]) {
       const off = differ(seen(laid, key, pictureOf(laid, play, 0, { face, ...more })), seen(laid, key, { view, face, ...more }));
-      // (From the side the arm behind it may be a shade off.)
-      if (off.length > (view === 'side' ? 1 : 0)) bad.push(`${key}, ${view} ${face} ${JSON.stringify(more)}: ${off.length} squares, ${off[0]}`);
+      // (From the side the arm behind it may be a shade off. The cape lies on its shoulders, so also on the zombie's arms where those are part of the picture.)
+      if (off.length > (view === 'side' ? 1 : id === 'zombie' && more.outfit?.body === 'cape' ? 4 : 0)) bad.push(`${key}, ${view} ${face} ${JSON.stringify(more)}: ${off.length} squares, ${off[0]}`);
       count++;
     }
   }

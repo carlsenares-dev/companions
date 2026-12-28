@@ -22,7 +22,7 @@ const isSame = (a, b) => a.length === b.length && a.every((fact, i) => Object.is
 
 const CHANGES = {
   'a newer version of the app made it': ({ has }) => { has.locked = true; },
-  'the picture in its file cannot be opened': ({ has }) => { has.unreadable = true; },
+  'the picture in its file cannot be opened': ({ has }) => { has.unreadable = 'It can’t be read.'; },
   'something didn’t work': ({ state }) => state.notes.set(ID, 'No room.'),
   'something else didn’t work': ({ state }) => state.notes.set(ID, 'It’s gone.'),
   'its unfinished changes aren’t back': ({ state }) => state.halfBack.set(ID, 'Try again.'),

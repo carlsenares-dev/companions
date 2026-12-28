@@ -19,6 +19,14 @@ async function listens(me) {
 const on = (me, key, type) => me.on(key).dispatchEvent(new me.w.PointerEvent(type, { bubbles: type !== 'pointerenter' && type !== 'pointerleave', pointerType: 'mouse' }));
 const leaves = (me, key) => me.on(key).closest('[role="group"]').dispatchEvent(new me.w.PointerEvent('pointerleave', { pointerType: 'mouse' }));
 const told = me => me.one('.told').textContent, undo = (me, more = {}) => me.key('z', { metaKey: true, ...more }), set = (me, id = 'bit') => JSON.stringify(me.runtime.getCompanion(id));
+// One like that companion, and with a parachute. (Ours all go by ways of their own. One that somebody makes has none, so it goes by this one, too.
+// To be alive in the big picture it needs the id of one that somebody made, and pixels of its own: Bit has those.)
+async function flies(me, of, id = 'flyer') {
+  const { design } = me.runtime.inspect.all[of];
+  if (!me.runtime.inspect.all[id]) await me.runtime.addDesign({ ...design, id, name: 'Flyer', moves: { ...design.moves, travel: [] } });
+  me.panel.choose(id); await until(() => me.on('kind:parachute'), 'its parachute');
+  return id;
+}
 // One of somebody's own, colored without the editor.
 async function skinFor(me, whose, name, hex) {
   const { editor, id } = await me.skins.open(whose), { skins, ...bare } = editor.design, coloring = openColoring(bare, { id, name });
@@ -71,8 +79,7 @@ await part('trying on', async () => {
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
   check('what is pressed is what stays', me.runtime.getCompanion('clawd').skin, me.runtime.getCompanion('clawd').skin === 'blue' && me.on('skin:blue').getAttribute('aria-pressed') === 'true');
   undo(me); await until(() => set(me, 'clawd') === before, 'as it was');
-  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.on('kind:parachute'); });
-  me.panel.choose(flyer); await pause(60);
+  const flyer = await flies(me, 'bit', 'my-000000000005');
   await me.kind('parachute');
   const color = me.runtime.getCompanion(flyer).parachute.color;
   me.on('chute:gold').scrollIntoView({ block: 'nearest' }); on(me, 'chute:gold', 'pointerenter'); await pause(260);
@@ -104,7 +111,7 @@ await part('trying on', async () => {
 });
 
 await part('what is tried on, and its control goes', async () => {
-  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.on('kind:parachute'); }), box = menu(me).parentElement, seen = {};
+  const flyer = await flies(me, 'clawd'), box = menu(me).parentElement, seen = {};
   // (Longer than anything takes that waits until something is tried on, or until that is over.)
   const later = () => pause(400), ways = {
     async 'its parachute is switched off elsewhere'() { me.runtime.setCompanion(flyer, { does: { parachute: false } }); await later(); },
@@ -212,7 +219,7 @@ const boxOf = el => { const { left, top, right, bottom } = el.getBoundingClientR
 const KINDS = me => me.all('.of-looks [role="tab"]').map(el => el.dataset.focus.slice(5));
 await part('the list', async () => {
   me.close(); me = await listens(await openFresh());
-  me.panel.choose('clawd'); await pause(100);
+  await flies(me, 'clawd'); await pause(100);
   const around = () => ['.stage', '.tabs', '.of-looks', '.of-looks [role="tab"]:last-child'].map(one => boxOf(me.one(one)).join()).join(' '), before = around(), kinds = KINDS(me), wrong = [], groups = {};
   for (const kind of [...kinds.slice(1), kinds[0]]) {
     await me.kind(kind); await pause(40);
@@ -260,7 +267,7 @@ await part('the list with the keyboard', async () => {
   menu(me).dir = '';
   // Undo opens the kind it has changed: whoever is in the list goes on from there, and nobody else is taken anywhere.
   me.runtime.setCompanion('clawd', { outfit: { head: 'none' } });
-  await me.kind('hat'); await me.click('hat:crown'); me.on('kind:hat').focus(); press('End'); press('ArrowLeft');
+  await me.kind('hat'); await me.click('hat:crown'); me.on('kind:hat').focus(); press('End');
   const from = me.focus();
   undo(me); await until(() => open() === 'hat', 'the hats').catch(() => {}); await pause(40);
   const at = [from, open(), me.focus()], next = press('ArrowRight');
@@ -476,10 +483,9 @@ await part('leaving a kind while its editor opens', async () => {
   seen.push(await meanwhile('skins:make', async () => { undo(me); await until(() => open1() === 'hat', 'the hats'); }));
   check('a late answer leaves the other kind open, also when Undo has opened it', seen, seen.join(' ') === 'make,false,hat change,false,size make,false,hat');
   // Its parachute is switched off elsewhere while that is open, so its skins are there, and switched on again while an editor opens.
-  const uses = on => me.runtime.setCompanion('bit', { does: { parachute: on } });
-  uses(true); await pause(60);
+  const flyer = await flies(me, 'bit'), uses = on => me.runtime.setCompanion(flyer, { does: { parachute: on } });
   const back = await meanwhile('skins:make', async () => { uses(true); await until(() => open1() === 'parachute', 'its parachute'); }, async () => { await me.kind('parachute'); uses(false); await until(() => open1() === 'skin', 'its skins'); });
-  uses(null);
+  me.panel.choose('bit'); await pause(60);
   check('and so it does when a kind that was gone is there again', back, back === 'make,false,parachute');
   const same = await meanwhile('skins:make', () => me.click('kind:skin'));
   check('a press on the kind that is open anyway changes nothing: the editor comes', same, same.startsWith('make,true'));

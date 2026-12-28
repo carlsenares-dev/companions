@@ -7,10 +7,10 @@ import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { ICONS } from '../../ui/menu/icons.js';
 import { settings as TEXTS } from '../../ui/menu/texts/settings.js';
-import { APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
+import { WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
 import { servePages, startApp } from './fake-app.mjs';
 
-// Between the page and its menu. A path is a part of Settings and the rows on the way: ['walk', 'apps', 'app:notes'].
+// Between the page and its menu. A path is a part of Settings and the rows on the way: ['walk', 'apps', 'window:notes'].
 const BETWEEN = `
 import { mountSettings as mount } from './menu/menu.js';
 import { hostRows } from './menu/host-rows.js';
@@ -45,10 +45,11 @@ const SYSTEMS = {
   Linux: { dock: false, places: false, overFullScreenDefault: null, accessibility: null, desktopPictures: null, fineScreen: false },
 };
 // The rows there are, by their keys, with the ones in "Choose apps" and under an app.
-const APP_ROWS = ['apps', 'apps/app:com.example.notes', 'apps/app:com.example.fox', 'apps/app:com.example.fox/pages:com.example.fox', 'apps/app:com.example.chat'];
+const outside = app => `apps/window:com.example.${app}`, inside = app => `${outside(app)}/app:com.example.${app}`;
+const APP_ROWS = ['apps', outside('notes'), inside('notes'), outside('fox'), inside('fox'), `${inside('fox')}/pages:com.example.fox`, outside('chat'), inside('chat')];
 const ROWS = {
-  macOS: { computer: ['start', 'fullscreen', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
-  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
+  macOS: { computer: ['start', 'fullscreen', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
+  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
   Linux: { computer: ['start'], walk: [], size: [], about: ['version', 'licenses'] },
 };
 
@@ -68,7 +69,7 @@ async function open(t, system, { store = {}, starts = false, hidden = false, con
     asked: command => app.asked.filter(one => one.command === command && !['panel.known', 'panel.used'].includes(one.args?.key)),
   };
 }
-// Every row by its path, one after the other: 'walk/apps/app:com.example.notes' and so on.
+// Every row by its path, one after the other: 'walk/apps/window:com.example.notes' and so on.
 const flat = parts => Object.entries(parts).flatMap(([part, list]) => list.flatMap(row => under(part, row)));
 const under = (path, row) => [[`${path}/${row.key}`, row], ...(row.rows ?? []).flatMap(one => under(`${path}/${row.key}`, one))];
 const switches = parts => Object.fromEntries(flat(parts).filter(([, row]) => 'on' in row).map(([path, { on }]) => [path, on]));
@@ -113,12 +114,14 @@ for (const system of Object.keys(SYSTEMS)) {
 const LISTS = [APPS_PAGES, APPS_PAGES_OFF];
 const SAVES = {
   'computer/start': ['start'], 'computer/fullscreen': [KEYS.overFullScreen], 'computer/bigAttacks': [KEYS.bigAttacksOver], 'size/extraSharp': [KEYS.extraSharp],
-  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:apps': [PLACES.apps], 'walk/place:byHand': [PLACES.byHand],
-  'walk/apps/app:com.example.notes': [APPS_OFF], 'walk/apps/app:com.example.fox': [APPS_OFF],
-  'walk/apps/app:com.example.fox/pages:com.example.fox': LISTS, 'walk/apps/app:com.example.chat': LISTS,
+  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:windows': [PLACES.windows], 'walk/place:apps': [PLACES.apps], 'walk/place:byHand': [PLACES.byHand],
+  ...Object.fromEntries(['notes', 'fox', 'chat'].map(app => [`walk/${outside(app)}`, [WINDOWS_OFF]])),
+  [`walk/${inside('notes')}`]: [APPS_OFF], [`walk/${inside('fox')}`]: [APPS_OFF],
+  [`walk/${inside('fox')}/pages:com.example.fox`]: LISTS, [`walk/${inside('chat')}`]: LISTS,
 };
 // Rows that are of use only while another is on.
-const NEEDS = { 'walk/place:apps': path => path.startsWith('walk/apps'), 'walk/place:icons': path => path === 'walk/pictures' };
+const NEEDS = { 'walk/place:windows': path => path.startsWith('walk/apps') || path === 'walk/place:apps',
+  'walk/place:apps': path => path.includes('/app:'), 'walk/place:icons': path => path === 'walk/pictures' };
 
 for (const system of Object.keys(SYSTEMS)) {
   test(`${system}: a switch saves what it is for and nothing else, and all the others stay as they were`, { timeout: 60000 }, async t => {
@@ -130,7 +133,7 @@ for (const system of Object.keys(SYSTEMS)) {
         await until(() => changed().length, `${path} ${on} is saved`);
         await sleep(30);                                        // (time for what doesn't belong there)
         assert.deepEqual(changed().filter(key => !SAVES[path].includes(key)), [], `${path} ${on}: nothing else is saved`);
-        const now = await page.rows(), gone = NEEDS[path] ?? (() => false), isOther = one => one !== path && !gone(one);
+        const now = await page.rows(), gone = NEEDS[path] ?? (() => false), isOther = one => one !== path && !gone(one) && !one.startsWith(path + '/');
         assert.equal(switches(now)[path], on, `${path} says ${on}`);
         const others = parts => flat(parts).filter(([one]) => isOther(one)).map(([one, row]) => [one, row.on ?? null]);
         assert.deepEqual(others(now), others(start), `${path} ${on}: the others`);
@@ -149,7 +152,8 @@ test('what was saved the other way round is what the rows say when the page open
   const page = await open(t, 'macOS', { store, starts: true });
   assert.deepEqual(switches(await page.rows()), {
     'computer/start': true, 'computer/fullscreen': false, 'computer/bigAttacks': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
-    'walk/apps/app:com.example.notes': false, 'walk/apps/app:com.example.fox': true, 'walk/apps/app:com.example.fox/pages:com.example.fox': false, 'walk/apps/app:com.example.chat': false,
+    'walk/place:windows': true, [`walk/${outside('notes')}`]: true, [`walk/${outside('fox')}`]: true, [`walk/${outside('chat')}`]: true,
+    [`walk/${inside('notes')}`]: false, [`walk/${inside('fox')}`]: true, [`walk/${inside('fox')}/pages:com.example.fox`]: false, [`walk/${inside('chat')}`]: false,
     'walk/place:byHand': false, 'size/extraSharp': true,
   });
   assert.deepEqual(page.asked('store_set'), [], 'and looking at them saves nothing');
@@ -159,12 +163,23 @@ test('what another page saves is what a row says when it is asked for the next t
   const page = await open(t, 'macOS');
   for (const [path, key, value, on] of [
     ['computer/fullscreen', KEYS.overFullScreen, 'false', false], ['computer/bigAttacks', KEYS.bigAttacksOver, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
-    ['walk/apps/app:com.example.notes', APPS_OFF, '["com.example.notes"]', false], ['walk/apps/app:com.example.chat', APPS_PAGES_OFF, '["com.example.chat"]', false], ['size/extraSharp', KEYS.extraSharp, 'true', true],
+    ['walk/place:windows', PLACES.windows, 'false', false], ['walk/place:windows', PLACES.windows, 'true', true],
+    [`walk/${outside('fox')}`, WINDOWS_OFF, '["com.example.fox"]', false],
+    [`walk/${inside('notes')}`, APPS_OFF, '["com.example.notes"]', false], [`walk/${inside('chat')}`, APPS_PAGES_OFF, '["com.example.chat"]', false], ['size/extraSharp', KEYS.extraSharp, 'true', true],
   ]) {
     page.win.send({ type: 'stored', key, value });
     await until(async () => switches(await page.rows())[path] === on, `${path} says ${on}`);
   }
   assert.deepEqual(page.asked('store_set'), [], 'and none of it is sent back');
+});
+
+test('a different Windows startup command leaves the switch off and says why it is unavailable', { timeout: 60000 }, async t => {
+  const page = await open(t, 'Windows', { config: { startBlocked: true } });
+  const [row] = (await page.rows()).computer;
+  assert.deepEqual([row.on, row.off, row.hint], [false, 'Can’t start with Windows', 'Can’t start with Windows']);
+  page.win.send({ type: 'startWithWindows', on: true, blocked: false });
+  await until(async () => !(await page.rows()).computer[0].off, 'the conflict cleared');
+  assert.equal((await page.rows()).computer[0].on, true);
 });
 
 test('starting with the computer: refused by the system, the row says what is so', { timeout: 60000 }, async t => {
@@ -184,11 +199,12 @@ test('starting with the computer: refused by the system, the row says what is so
 // ---------- rows that depend on each other ----------
 const keysOf = async (page, part) => (await page.rows())[part].map(({ key }) => key);
 
-test('"Inside apps" off takes "Choose apps" away, and on again every app is as it was', { timeout: 60000 }, async t => {
+test('"Inside apps" off leaves just the windows in "Choose apps", and on again every app is as it was', { timeout: 60000 }, async t => {
   for (const system of ['macOS', 'Windows']) {
     const page = await open(t, system, { store: { [APPS_OFF]: '["com.example.notes"]' } }), before = (await page.rows()).walk;
     await page.turn('walk/place:apps', false);
-    assert.ok(!(await keysOf(page, 'walk')).includes('apps'), system);
+    const windows = (await page.rows()).walk.find(row => row.key === 'apps').rows;
+    assert.deepEqual(windows.map(row => row.rows), [[], [], []], system);
     await page.turn('walk/place:apps', true);
     assert.deepEqual((await page.rows()).walk, before, system);
   }
@@ -197,14 +213,14 @@ test('"Inside apps" off takes "Choose apps" away, and on again every app is as i
 test('"Choose apps" says how the switches in it stand', { timeout: 60000 }, async t => {
   const page = await open(t, 'Windows', { config: { pagesOn } }), says = async () => (await page.rows()).walk.find(({ key }) => key === 'apps').says;
   const all = await says();
-  await page.turn('walk/apps/app:com.example.notes', false);
+  await page.turn(`walk/${outside('notes')}`, false);
   assert.match(await says(), /Notes/);
   assert.doesNotMatch(await says(), /Fox|Chat/);
-  await page.turn('walk/apps/app:com.example.fox', false);
-  await page.turn('walk/apps/app:com.example.chat', false);
+  await page.turn(`walk/${outside('fox')}`, false);
+  await page.turn(`walk/${outside('chat')}`, false);
   const none = await says();
   assert.ok(none && none !== all, 'with every one off it does not say what it says with every one on');
-  for (const app of ['notes', 'fox', 'chat']) await page.turn(`walk/apps/app:com.example.${app}`, true);
+  for (const app of ['notes', 'fox', 'chat']) await page.turn(`walk/${outside(app)}`, true);
   assert.equal(await says(), all);
 });
 
@@ -215,13 +231,13 @@ test('while no app was seen there is nothing to choose, and the row says so or i
   await until(async () => (await keysOf(page, 'walk')).includes('apps'), 'it comes with the first app');
 });
 
-test('macOS: with the permission taken away only the icons and the permission are left, and with it they come back', { timeout: 60000 }, async t => {
+test('macOS: with the permission taken away the icons, windows and permission stay, and with it they come back', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS'), all = await keysOf(page, 'walk');
   // (A row is asked about the permission only while it can be seen.)
   await page.evaluate(`__companions.panel.openApp('places') && 0`);
   page.app.config.accessibility = false;
   await until(async () => (await keysOf(page, 'walk')).length < all.length, 'the page hears of it');
-  assert.deepEqual(await keysOf(page, 'walk'), ['place:icons', 'accessibility']);
+  assert.deepEqual(await keysOf(page, 'walk'), ['place:icons', 'place:windows', 'apps', 'accessibility']);
   page.app.config.accessibility = true;
   await until(async () => (await keysOf(page, 'walk')).length === all.length, 'and that it is given again');
   assert.deepEqual(await keysOf(page, 'walk'), all);
@@ -334,6 +350,16 @@ async function wrongly(page, answers) {
   return wrong;
 }
 
+test('Settings answers regularly with the current page number even while idle', { timeout: 60000 }, async t => {
+  const page = await open(t, 'Windows');
+  const answers = () => page.asked('page_alive').map(call => call.args);
+  await until(() => answers().length >= 2, 'two answers');
+  assert.deepEqual(answers().slice(0, 2), Array(2).fill({ page: 1, world: null }));
+  await page.win.close();
+  await page.app.openSettings();
+  await until(() => answers().some(answer => answer.page === 2), 'the new page answers');
+});
+
 test('the three answers about a newer version come through, and nothing but the question goes to the app', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS');
   await sleep(100);
@@ -342,7 +368,7 @@ test('the three answers about a newer version come through, and nothing but the 
     page.app.newer = answer;
     assert.equal(await look(page), says);
   }
-  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command));
+  const asked = page.app.asked.slice(length).filter(({ command }) => !/_state$/.test(command) && command !== 'page_alive');
   assert.deepEqual(asked.map(({ from, command, args }) => [from, command, args]), Array(4).fill(['settings', 'check_for_updates', {}]));
 });
 

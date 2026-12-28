@@ -20,7 +20,7 @@
 //             the tiles is on where only one can be
 // TILE: { id, on, needs, part, waits, stays, more, mood }
 //   id        a move of engine/made-moves.js, null (its plain hop, how it flies by itself, or the play with the pointer everyone has)
-//             or GENERAL (the ways to travel everyone has: they're on when it has none of its own)
+//             or GENERAL (the general ways to travel, as a jetpack: they're on when it has none of its own)
 //   needs     what it lacks: "arms", "wideArms" or "legs", null when it can do it. part: the row of "Body" that has it
 //   stays     it can't be taken off: one that floats needs a way that goes up, and this is the one it has by itself
 //   more      behind "More"          mood: calm, funny, magic or null

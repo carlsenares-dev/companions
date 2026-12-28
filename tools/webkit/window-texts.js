@@ -5,11 +5,11 @@
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, onScreen, openPage } = window.steps;
 const { LANGUAGES, language: spoken } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
-const { attackMoves, can, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
+const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
 const { colorGroups } = await import('/ui/colorgroups.js'), { skinName } = await import('/ui/content.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
-const { WAYS, area, check, createTexts, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
+const { WAYS, area, check, createTexts, expectRefusal, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
 const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { menuRows } = await import('/app/menu-rows.js'), { versionRow } = await import('/ui/menu/host-rows.js');
 const { config, made, drafts, skins, animations, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
 
@@ -132,16 +132,20 @@ const PARTS = {
     opens.all(true); await drawn();
     await visit('Settings on a Mac');
     await fold('apps');
+    await until2('app:notes');
     await visit('Settings, the apps', page);
+    await pressed('place:apps', () => !focusOn('app:notes'));
+    await visit('Settings, only windows', page);
+    await pressed('place:apps', () => focusOn('app:notes'));
     await fold('apps', false);
-    store.setAppOn('notes', false); await drawn();
+    store.setWindowOn('notes', false); await drawn();
     await visit('Settings, all apps but one', page);
     const others = ['mail', 'maps', 'music'], had = store.apps();
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(['Notes', 'Mail', 'Maps', 'Music', 'Firefox'].map(name => ({ app: name.toLowerCase(), name }))) });
-    for (const name of others) store.setAppOn(name, false);
+    for (const name of others) store.setWindowOn(name, false);
     await drawn();
     await visit('Settings, one app of five', page);
-    for (const name of ['notes', ...others]) store.setAppOn(name, true);        // (one that is off is in the list, whether it was seen or not)
+    for (const name of ['notes', ...others]) store.setWindowOn(name, true);        // (one that is off is in the list, whether it was seen or not)
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: '[]' });
     await until(() => focusOn('apps')?.getAttribute('aria-disabled') === 'true', 'no apps');
     await visit('Settings, no apps yet', page);
@@ -177,12 +181,17 @@ const PARTS = {
     one('dialog button').click();
     await until(() => !one('dialog'), 'its end');
     // On Windows some of it has other words, and there is no permission.
-    const { computer, walk } = menuRows({ text: t, language: spoken, store, dock: false, start: { on: () => true, set() {} }, overFullScreen: true, places: true, isFine: () => false, access: null, pictures: null,
+    let isBlocked = false;
+    const { computer, walk } = menuRows({ text: t, language: spoken, store, dock: false, start: { on: () => !isBlocked, blocked: () => isBlocked, set() {} }, overFullScreen: true, places: true, isFine: () => false, access: null, pictures: null,
       icon: (_, name) => Object.assign(document.createElement('span'), { className: 'appicon letter', textContent: name[0] }), version: () => versionRow({ version: '0.9.0', look: () => 'newest' }), licenses() {} });
     await instead(settings, { computer, walk }, async () => {
       panel.openApp(); await drawn();
       await until(says1('startWindows'), 'the rows of Windows');
       await visit('Settings on Windows', page);
+      // (Something else there starts with the computer under this app's name.)
+      isBlocked = true; await drawn();
+      await until(says1('startUnavailable'), 'why it can’t start with Windows');
+      await visit('Settings on Windows, where it can’t start with that', () => one('[data-section="start"]'));
     });
     app.given = false;
     panel.openApp('accessibility');
@@ -207,13 +216,18 @@ const PARTS = {
     await until2('extraSharp');
     await visit('Everyone, a screen for Extra sharp', page);
     app.tell({ type: 'fineScreen', on: false });
+    runtime.setOptions({ reducedMotion: true });
+    await until2('letMove');
+    await visit('Everyone, where the computer asks for less motion', page);
+    runtime.setOptions({ reducedMotion: false });
     runtime.setOptions({ gatherings: 'never' });
     for (const key of ['level', 'together', 'weather']) await small(key, `Everyone, the choice ${key}`);
     await visit('Everyone, never together', page);
     runtime.setOptions({ gatherings: 'normal', weather: { kind: 'snow' } });
     await fold('weather.fold');
     await visit('Everyone, the weather', page);
-    await pressed('weather.stop', says1('everyone.snowNow'), 'the button for snow now');
+    runtime.setOptions({ weather: { started: 1, ended: Date.now() } });   // (nothing lies any more either, whatever fell by itself in the last half hour)
+    await until(says1('everyone.snowNow'), 'the button for snow now');
     await visit('Everyone, no snow for the moment', page);
     await small('weather.piles', 'Everyone, how high the snow gets');
     await pressed('weather.now', says1('weather.more'), 'more snow');
@@ -315,7 +329,9 @@ const PARTS = {
     await openPage('bit');
     await visit('Bit, Looks');
     await eachKind('Bit, Looks');
-    const flyer = Object.keys(companions).find(id => !made.isMade(id) && possible(companions[id].design, 'parachute') && can(companions[id], 'parachute'));
+    // (Ours all have ways of their own to travel, so it's one that somebody made, and that has it switched on.)
+    const flyer = Object.keys(companions).find(id => possible(companions[id].design, 'parachute')), { does } = companions[flyer];
+    runtime.setCompanion(flyer, { does: { ...does, parachute: true } });
     await openPage(flyer);
     await kind('parachute');
     await until2('chute:match', 'its parachute');
@@ -329,7 +345,7 @@ const PARTS = {
     runtime.setCompanion(flyer, { skin: 'my-000000000001', parachute: { color: 'my-000000000001' } });
     await until(says1('looks.notHere'), 'that its skin isn’t there');
     await visit('one whose skin isn’t there, Looks', page);
-    runtime.setCompanion(flyer, { skin: 'original', parachute: { color: 'match' } });
+    runtime.setCompanion(flyer, { skin: 'original', parachute: { color: 'match' }, does: { ...does } });
     // Which parts take the color.
     const press = key => one('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), row = () => one('.recolor').closest('.kind');
     const now = () => one('.recolor-says').textContent, said = new Set();
@@ -815,9 +831,11 @@ const PARTS = {
       if (quits) { await until(now('closing.saved'), 'that all is saved'); await visit('quitting, all is saved by now', above, { quick: true }); focusOn('notice:0').click(); }
       await until(() => !one('.notice'), 'the end of that message');
     };
+    const writeRefused = expectRefusal('write-failed');
     app.fail.store_set = 'write-failed';
     runtime.setCompanion('bit', { size: 1 });
     await closing('a setting couldn’t be saved', () => focusOn('notice:0').click());
+    writeRefused();
     delete app.fail.store_set;
     const settingsCome = late('store_set');
     runtime.setCompanion('bit', { size: 0 });
@@ -842,7 +860,7 @@ const PARTS = {
   // About something that couldn't be opened, kept, used or brought back. (A counted text for one and for several, and every name as long as it can be.)
   async above() {
     const name = longest(), vars = { name, animation: name, skin: name, was: name, which: `${name}, …`, names: `${name}, ${name}`, n: 12 }, heardOnly = /\.(make|list|wears|saved|yes|ask|plays)$/;
-    const keys = [...keysOf('made.draft.', 'made.skin.', 'made.play.', 'made.since', 'moves.own.no.', 'moves.own.lost', 'moves.own.since').filter(key => !heardOnly.test(key)), 'made.noCopy', 'made.isBack', 'made.bin.no.not-shown', 'made.problemNewer', 'listNotSaved', 'notSaving'];
+    const keys = [...keysOf('made.draft.', 'made.skin.', 'made.play.', 'made.since', 'moves.own.no.', 'moves.own.lost', 'moves.own.since').filter(key => !heardOnly.test(key)), 'made.noCopy', 'made.isBack', 'made.bin.no.not-shown', 'made.problemNewer', 'listNotSaved', 'notSaving', 'newerSettings', 'settingsKeptAside'];
     await aboveAll('said above the pages', ...keys.flatMap(key => (typeof STRINGS[key] === 'object' ? [1, 2] : [1]).map(n => t(key, { ...vars, ...(typeof STRINGS[key] === 'object' && { n }) }))));
   },
   // For a moment at the bottom: what Undo did, why something can't be done, and what became of it.

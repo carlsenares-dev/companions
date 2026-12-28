@@ -78,8 +78,12 @@ test('which group: by its own moves and by what it starts with, not by a name', 
   const of = id => Object.fromEntries(movesOf(runtime, runtime.inspect.all[id]).map(({ key, rows }) => [key, rows.map(row => row.id)]));
   const GENERAL = ACTIONS.filter(({ general }) => general).map(({ id }) => id), { bit, clawd, ares } = { bit: of('bit'), clawd: of('clawd'), ares: of('ares') };
   assert.deepEqual(bit.travel, designs.bit.moves.travel);
-  assert.deepEqual(GENERAL.filter(id => bit.basics.includes(id)), GENERAL.filter(id => !designs.bit.moves.no?.includes(id)), 'Bit has ways of its own, so it starts without these');
-  assert.deepEqual(clawd.travel, [...designs.clawd.moves.travel ?? [], ...GENERAL.filter(id => canByDefault(designs.clawd, id))]);
+  assert.deepEqual([clawd.travel, GENERAL.filter(id => [...Object.values(bit), ...Object.values(clawd)].flat().includes(id))], [designs.clawd.moves.travel, []], 'ours go by their own ways only');
+  // One that a person made has the general ways, too: with ways of its own it starts without them, else it goes by them.
+  const { travel, ...moves } = designs.bit.moves, [both, none] = ['my-robin0000001', 'my-robin0000002'];
+  await runtime.addDesign({ ...designs.bit, id: both }); await runtime.addDesign({ ...designs.bit, id: none, moves });
+  assert.deepEqual([of(both).travel, GENERAL.filter(id => of(both).basics.includes(id))], [travel, GENERAL]);
+  assert.deepEqual([of(none).travel, GENERAL.filter(id => of(none).basics.includes(id))], [GENERAL, []]);
   assert.ok(clawd.free.includes('babies') && clawd.free.at(-1) === 'pointer');
   assert.deepEqual(ares.attacks, [...attackMoves(designs.ares).map(({ id }) => id), 'fight.duel', 'ultra'], 'one by one, a duel and the last resort');
   assert.equal(of('recycle-bin').free.at(-1), 'basketball');

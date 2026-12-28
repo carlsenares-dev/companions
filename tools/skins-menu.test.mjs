@@ -39,11 +39,11 @@ test('without the host’s part the row is as it was: one’s own are among the 
   assert.deepEqual([m.page.tiles(), m.page.find(own)], [['Fern (on)'], null]);
 });
 
-test('with none there is only the way to a new one, beside the choices; and nothing at all for a companion that can have none', t => {
+test('with none there is only the way to a new one, where one’s own would be; and nothing at all for a companion that can have none', t => {
   const m = start(t);
   assert.deepEqual([m.page.tiles(), m.page.lines(), m.page.make()], [[], [], { off: false, why: '' }]);
   const button = m.page.find('skins:make');
-  assert.deepEqual([button.getAttribute('aria-label'), button.parentNode.classList.contains('choices')], [STRINGS['made.skin.make'], true]);
+  assert.deepEqual([button.getAttribute('aria-label'), button.parentNode.getAttribute('aria-label')], [STRINGS['made.skin.make'], STRINGS['looks.yours']]);
   m.is.can = () => false;
   assert.equal(m.page.menu.about(m.page.all[BIT]), null);
 });

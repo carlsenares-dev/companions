@@ -19,7 +19,6 @@ function comesWith(start) {
 
 test('the menu brings its pages and supplies the window colors', async () => {
   const now = comesWith('ui/menu.js');
-  for (const file of ['ui/menu-old.js', 'ui/panel.js']) assert.ok(!now.includes(file), file);
   assert.ok(now.includes('ui/menu/menu.js') && now.includes('ui/menu/pages/everyone.js') && now.length > 80, `${now.length} files`);
   const entry = await import('../ui/menu.js');
   assert.deepEqual(Object.keys(entry).sort(), ['groundsOf', 'mountSettings']);

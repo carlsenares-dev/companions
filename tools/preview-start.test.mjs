@@ -10,7 +10,7 @@ import { TEST_SKINS } from './skin/test-skins.mjs';
 
 // A move that only they have, and that can't be loaded.
 const MOVE = '/engine/abilities/playerbows.js';
-const MENU = 'companions-menu';                                // the only settings menu on the page
+const MENU = 'companions-menu';
 let broken = false;
 const server = await serve({ csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:",
   rewrite: (path, params, body) => (broken && path === MOVE ? "throw new Error('This move is broken.');" : body) });
@@ -38,7 +38,7 @@ async function open(before = '', { query = '', inspect } = {}) {
     if (Date.now() > end) assert.fail(`The preview didn't start:\n${page.logs.map(l => l.text).join('\n')}`);
   }
   const seen = await evaluate(inspect ?? `({ onScreen: __companion.runtime.getOptions().companions, saved: JSON.parse(localStorage.getItem('onScreen')),
-    kept: localStorage.getItem('made.${id}') !== null, lang: document.querySelector('.companions-menu')?.lang, menu: [...document.querySelectorAll('.companions-menu, .companion-settings')].map(one => one.classList[0]).join(),
+    kept: localStorage.getItem('made.${id}') !== null, lang: document.querySelector('.companions-menu')?.lang, menu: [...document.querySelectorAll('.companions-menu')].map(one => one.classList[0]).join(),
     warns: !!document.querySelector('#unkept')?.getClientRects().length })`);
   await page.close();
   return seen;
@@ -69,12 +69,9 @@ test('without storage the preview says so and asks before losing a draft or a co
   assert.deepEqual(seen, { before: [true, false], drawing: [1, true, true], used: [true, 0, true, true] });
 });
 
-test('a bookmarked address still opens the same menu', { timeout: 60000 }, async () => {
-  for (const query of ['?menu=old', '?lang=de&menu=old']) {
-    const { onScreen, menu, lang } = await open('', { query });
-    assert.deepEqual([onScreen, menu], [['clawd', id], MENU], query);
-    if (query.includes('lang=de')) assert.equal(lang, 'de');
-  }
+test('the preview opens in the language named in its address', { timeout: 60000 }, async () => {
+  const { onScreen, menu, lang } = await open('', { query: '?lang=de' });
+  assert.deepEqual([onScreen, menu, lang], [['clawd', id], MENU, 'de']);
 });
 
 test('one whose design can not be loaded stays away, and the page starts', { timeout: 60000 }, async () => {

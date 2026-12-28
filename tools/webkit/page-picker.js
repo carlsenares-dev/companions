@@ -1,4 +1,4 @@
-// page-picker: 54 checks, on the menu alone
+// page-picker: 57 checks, on the menu alone
 // The grid that stands alone (ui/menu/picker.js), in a root of its own beside the menu: what has room, what scrolls, clicks, keys and the
 // focus. Who is shown, and that it only shows what its host says, is menu-picker.test.mjs in Node. Returns a JSON list of { what, saw, ok }.
 const { check, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
@@ -182,6 +182,33 @@ await part('the keyboard', async () => {
     me.focus() === 'find' && typed === 'crab' && me.on('pick:ferris') && me.tiles().length < 20);
   me.key('Escape'); await frames();
   me.close();
+});
+
+await part('the bar scrolls with the pictures', async () => {
+  const style = `@container menu (height < 150px) {
+    .tree.picker { overflow-y: auto; overscroll-behavior: contain; }
+    .tree.picker .body { flex: none; overflow: visible; }
+  }`;
+  const low = await open([393, 140], { style });
+  try {
+    await low.click('search');
+    await low.write('a');
+    const tree = low.one('.tree');
+    tree.scrollTop = 220;
+    await frames();
+    const top = tree.scrollTop;
+    low.picker.refresh();
+    await frames();
+    check('refresh keeps the scroll position of the whole picker', [top, tree.scrollTop], top > 0 && tree.scrollTop === top && low.body().scrollTop === 0);
+
+    await low.write('e');
+    const view = low.box(tree), first = low.tiles()[0];
+    check('a new search shows its first result from the top', [tree.scrollTop, low.box(first).top], tree.scrollTop === 0 && low.box(first).top >= view.top && low.box(first).bottom <= view.bottom + 0.5);
+    first.focus({ preventScroll: true });
+    low.key('ArrowDown');
+    const next = low.inside.activeElement, seen = low.box(next);
+    check('the arrow keys scroll the whole picker to the result', [tree.scrollTop, next.dataset.focus, seen.top], next !== first && tree.scrollTop > 0 && seen.top >= view.top && seen.bottom <= view.bottom + 0.5 && low.body().scrollTop === 0);
+  } finally { low.close(); }
 });
 
 await part('a picture under the pointer', async () => {

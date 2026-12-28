@@ -20,10 +20,11 @@ export { checkSkinFile, decodePng, encodePng, looksLikeSkin, normalize, readSkin
 // Which version of the import made a design ("by" in its source). It goes up when the same skin would
 // come out better, so that saved companions can be made again from the picture they keep.
 export const SKIN_BY = 1;
+export const SKIN_MACOS = 'macOS 13.3+';
 
 const TEXTS = {
   ...PROBLEMS,
-  'too-old': 'This needs a newer browser. On a Mac, update macOS.',
+  'too-old': `This needs a newer browser. On a Mac, update macOS. (${SKIN_MACOS})`,
   'not-skin': 'This is a picture, not a player skin.',
   unsure: "This may be a picture and not a player skin. If it's a skin, go on.",
 };

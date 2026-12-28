@@ -502,7 +502,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (!sameSkins(file.source, had)) {
         const { joined } = await import('./plans/with-skins.js');
         const { refused } = await made.changeSkins(id, source => {
-          const skins = sameSkins(source, had) ? file.source.skins ?? [] : joined(source.skins ?? [], file.source.skins ?? []);
+          const skins = sameSkins(source, had) ? file.source.skins ?? [] : joined(source.skins ?? [], file.source.skins ?? [], had.skins);
           return skins ? withSkins(source, skins) : refuse('changed');
         });
         if (refused) return { isWhole: false };
@@ -658,14 +658,13 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     if (!host.removeForGood || (withOwner && !kept)) return failed;
     const ids = () => withOwner ? [...new Set([...files.keys(), ...work.keys()])].filter(at => isKept(at) && !isLocked(at) && ownerOf(at) === owner) : [id];
     const drafts = ids().map(at => ({ id: at, rev: there(at)?.rev, w: work.get(at), state: work.get(at)?.state }));
-    const saved = drafts.filter(one => one.rev !== undefined).map(({ id, rev }) => ({ id, rev }));
-    const children = () => withOwner && group ? childrenOf(id) : [], together = children();
-    if (together.some(file => file.locked)) return failed;
-    for (const { id, rev } of together) saved.push({ id, rev });
-    const unchanged = () => children().length === together.length && together.every(file => others.get(file.id) === file)
-      && !(withOwner && group && [...kinds.values()].some(one => one.pendingFor(id)))
-      && ownerOf(id) === owner && ids().length === drafts.length && drafts.every(({ id: at, rev, w, state }) =>
-      ownerOf(at) === owner && there(at)?.rev === rev && work.get(at) === w && w?.state === state && !w?.sending);
+    const theirs = () => (withOwner && !kind ? unfinishedFor(id) : []), children = theirs();   // (what goes with a companion)
+    if (children.some(file => file.locked)) return failed;
+    const saved = [...drafts.filter(one => one.rev !== undefined), ...children].map(({ id, rev }) => ({ id, rev }));
+    const goesAlong = files => files.map(({ id, rev }) => ({ id, rev }));
+    const unchanged = () => ownerOf(id) === owner && ids().length === drafts.length && drafts.every(({ id: at, rev, w, state }) =>
+      ownerOf(at) === owner && there(at)?.rev === rev && work.get(at) === w && w?.state === state && !w?.sending)
+      && same(goesAlong(theirs()), goesAlong(children)) && !(withOwner && !kind && isWaitedFor(id));
     const forGood = () => inTurn(id, async () => {
       if (!unchanged()) return refuse('changed');
       for (const { w } of drafts) if (w) pause(w);
@@ -743,11 +742,10 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
 
   // Keep the last stroke before taking the files. A refused save leaves the whole group here.
   const pending = id => [...work.values()].filter(w => w.unsent && (kind ? w.state.source.for === id : w.id === id));
-  const childrenOf = id => [...others.values()].filter(file => file.source?.for === id);
+  const unfinishedFor = id => [...others.values()].filter(file => file.source?.for === id);
+  const isWaitedFor = id => [...kinds.values()].some(one => one.pendingFor(id));
   async function removeTogether(id, on) {
-    const children = () => childrenOf(id);
-    const managers = [...kinds.values()];
-    const waiting = () => managers.some(one => one.pendingFor(id));
+    const managers = [...kinds.values()], children = () => unfinishedFor(id), waiting = () => isWaitedFor(id);
     if (!children().length && !waiting()) return null;
     const rev = made.get(id)?.rev;
     if (!rev) return refuse('gone');
@@ -762,9 +760,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (children().length || waiting() || pending(id).length || (there(id) && !isLocked(id))) return refuse('changed');
       return made.remove(id, { rev: on?.rev ?? rev, draft: version(id), together: true });
     });
-    if (answer.noRoom && !answer.draft && !on) return offer(id, true);
     if (answer.id) remember(id, answer.rev, []);
-    return answer;
+    return answer.noRoom && !answer.draft ? offer(id, true) : answer;
   }
 
   // All drafts of that owner go: a skin can have several, since each window can have begun one. The one that was asked for goes last

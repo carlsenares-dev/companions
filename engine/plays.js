@@ -291,12 +291,9 @@ const loseIn = (play, g, face, fault) => wholeIn(play, g, 0, face, undefined, fa
 async function pointerIn(play, g, { shown }, fault) {
   const me = g.me, pretend = shown ? target(me, true) : null, at = () => pointerAt()?.hover ? target(me, shown) : pretend;
   const allowed = () => shown || (calm() && can(me, 'pointer'));
-  const find = () => {
-    const p = at();
-    return p && allowed() && spotBeside(me, p, { reach: reachOf(me) * me.s });
-  };
+  const find = p => spotBeside(me, p, { reach: reachOf(me) * me.s });
   if (!allowed()) return true;
-  const reached = await chase(g, { shown, find, close: 0.5, until: clockNow() + 6000 });
+  const reached = await chase(g, { shown, at: () => (allowed() ? at() : null), find, close: 0.5, until: clockNow() + 6000 });
   if (!reached && !shown) return true;
   const p = at();
   if (!p) return true;

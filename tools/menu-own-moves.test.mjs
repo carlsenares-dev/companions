@@ -234,9 +234,9 @@ for (const ways of ['tiles', 'groups']) {
     assert.deepEqual([page.isOn('does:' + A), page.lines()], [true, []]);
   });
 
-  onBoth(FILE, `${ways}: twelve trips of one’s own leave the ways everybody has alone`, async its => {
-    const files = Array.from({ length: 12 }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
-    const { page } = await begin(its, files, { ways, chosen: 'coffee', window: { here: ['coffee'] } });
+  onBoth(FILE, `${ways}: twelve trips of one’s own leave the general ways alone`, async its => {
+    const files = Array.from({ length: 12 }, (_, n) => [n + 1, 'travel', 'Way ' + n]), { moves: { travel, ...moves }, ...rest } = designOf(BIT);   // (without a way of its own it goes by the general ones)
+    const { page } = await begin(its, files, { ways, window: { bases: { [BIT]: { ...rest, moves } } } });
     if (ways === 'groups') await page.click('moves:travel');
     assert.deepEqual([page.isOn('does:jetpack'), page.why('does:jetpack')], [true, null]);
     await page.click('does:jetpack');

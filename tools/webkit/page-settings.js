@@ -1,4 +1,4 @@
-// page-settings: 42 checks, on the preview
+// page-settings: 45 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
 // What is in it and what a press does are tools/menu-settings.test.mjs; here is what only a browser knows. What stands around it is
 // page-frame.js. Returns a JSON list of { what, saw, ok }.
@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -34,6 +34,20 @@ await part('switches', async () => {
   const many = me.one('.list').classList.contains('many');
   undo(me); await pause(60);
   check('“Compact list” makes the rows of the side bar lower at once, and Undo higher again', [many, me.one('.list').classList.contains('many')], many && !me.one('.list').classList.contains('many'));
+});
+
+await part('windows and their contents', async () => {
+  await me.click('apps');
+  const outside = 'window:Browser', inside = 'app:Browser', node = me.on(outside);
+  const starts = [outside, inside, 'pages'].map(name => box(row(me, name).querySelector('.name'))[0]);
+  check('one check for the window, another for the inside, further in, and the browser’s one for its pages further in than that', starts,
+    node.getAttribute('role') === 'checkbox' && me.on(inside).getAttribute('aria-label') === 'Inside Browser' && starts[1] > starts[0] && starts[2] - starts[1] === starts[1] - starts[0]);
+  await me.click('pages'); await pause(60);
+  await me.click(outside); await pause(60);
+  check('the window keeps the focus and its contents go away', [me.focus(), keys(me)], me.focus() === outside && me.on(outside) === node && !me.on(inside) && !me.on('pages'));
+  undo(me); await pause(60);
+  check('keyboard Undo brings them back with the page choice intact', keys(me), me.on('pages')?.getAttribute('aria-checked') === 'false');
+  await me.click('apps');
 });
 
 await part('light and dark', async () => {
@@ -158,7 +172,7 @@ async function dress(me, { apps = 30, long = false } = {}) {
   const { PAGES } = await me.w.eval("import('/ui/menu/menu.js')"), was = PAGES.settings, off = new Set(['app 3']), say = text => (long ? `${text}: ${LONG}` : text), made = { login: false };
   const sign = () => Object.assign(me.d.createElement('canvas'), { width: 18, height: 18 }), signs = new Map(), element = me.d.createElement('div'), button = Object.assign(me.d.createElement('button'), { type: 'button', textContent: 'Allow…' });
   element.append(Object.assign(me.d.createElement('p'), { textContent: say('What the host drew itself') }), button);
-  const app = i => ({ key: `app ${i}`, label: say(`App ${i}`), icon: signs.get(i) ?? signs.set(i, sign()).get(i), hint: i % 7 ? null : say('Takes some more power'), on: !off.has(`app ${i}`), set: to => { if (to) off.delete(`app ${i}`); else off.add(`app ${i}`); }, ...(i === 0 && { rows: () => [{ key: 'pages', label: say('Its pages'), on: true, set() {} }] }) });
+  const app = i => ({ key: `app ${i}`, label: say(`App ${i}`), icon: signs.get(i) ?? signs.set(i, sign()).get(i), hint: i % 7 ? null : say('Takes some more power'), on: !off.has(`app ${i}`), set: to => { if (to) off.delete(`app ${i}`); else off.add(`app ${i}`); }, ...(i === 0 && { rows: () => [{ key: 'contents', label: say('Inside App 0'), on: true, set() {}, rows: () => [{ key: 'pages', label: say('Its pages'), on: true, set() {} }] }] }) });
   const settings = {
     computer: () => [{ key: 'login', label: say('Open at login'), icon: 'file', on: made.login, set: to => { made.login = to; } }, { key: 'never', label: say('Not here'), on: false, off: 'Not on this computer', set() {} }],
     walk: () => [{ key: 'access', element }, { key: 'inside', label: say('Inside other apps'), hint: say('A few words'), on: true, set() {}, rows: () => [{ key: 'by', label: say('More of it'), on: false, set() {} }] },
@@ -237,6 +251,9 @@ await part('two menus in one document', async () => {
   const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
   for (const { panel, root } of menus) {
     panel.choose(id);
+    await until(() => root.querySelector('[data-focus="kind:made"]'), 'the kinds of its looks');
+    root.querySelector('[data-focus="kind:made"]').click();
+    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its card');
     root.querySelector('[data-focus="made:eyes"][aria-expanded="false"]')?.click();
   }
   await until(() => menus.every(({ root }) => root.querySelector('.eyes-face')), 'both faces');
@@ -275,8 +292,11 @@ await part('every size', async () => {
       const words = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
       while (long && words.nextNode()) words.currentNode.data = words.currentNode.data.replace(/\p{L}{4,}/gu, word => word + word.slice(-Math.round(word.length / 2.4)));
       look(long ? 'long' : 'short');
-      // (In English there is room for each button's words in one line.)
-      for (const node of long ? [] : me.all('.body .line > :is(.btn, .value)')) if (node.offsetHeight > 33) wrong.push(`${node.textContent} breaks`);
+      // (In English there is room for each button's words in one line. Only the letters of a Linux computer are a good deal wider: there the
+      // longest may take two.)
+      const pen = me.d.createElement('canvas').getContext('2d'); pen.font = me.w.getComputedStyle(me.one('.body .value')).font;
+      const areWide = pen.measureText('Same as computer').width > 114;
+      for (const node of long ? [] : me.all('.body .line > :is(.btn, .value)')) if (node.offsetHeight > 33 && !(areWide && node.textContent === 'Same as computer')) wrong.push(`${node.textContent} breaks`);
       menu(me).dir = 'rtl'; await pause(40);
       look(long ? 'long, from right to left' : 'from right to left');
       me.close();
