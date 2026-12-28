@@ -1,6 +1,6 @@
 {
   "near": {"at":0,"of":"a328e29e"},
-  "nap": {"at":1,"of":"e7f0f9d2"},
+  "nap": {"at":1,"of":"c7d34107"},
   "vinedrop": {"at":2,"of":"8c863ae6"},
   "pumpkinroll": {"at":3,"of":"cca12f56"},
   "batlift": {"at":4,"of":"d82e210c"},
@@ -18,14 +18,9 @@
   "sunglasses": {"at":16,"of":"d6b35b25"},
   "chair": {"at":17,"of":"9308fcd3"},
   "think": {"at":18,"of":"c4206a57"},
-  "jetpack": {"at":19,"of":"c4206a57"},
-  "hook": {"at":20,"of":"c4206a57"},
-  "wormhole": {"at":21,"of":"c4206a57"},
-  "skywindows": {"at":22,"of":"ed0861fd"},
-  "parachute": {"at":23,"of":"ca4f75c2"},
-  "pests:bug": {"at":24,"of":"844e1d5c"},
-  "party.host": {"at":25,"of":"c4206a57"},
-  "party.join": {"at":26,"of":"c4206a57"},
-  "fight.evil": {"at":27,"of":"add8425a"},
-  "weather": {"at":28,"of":"ecfbc202"}
+  "pests:bug": {"at":19,"of":"844e1d5c"},
+  "party.host": {"at":20,"of":"c4206a57"},
+  "party.join": {"at":21,"of":"c4206a57"},
+  "fight.evil": {"at":22,"of":"add8425a"},
+  "weather": {"at":23,"of":"ecfbc202"}
 }

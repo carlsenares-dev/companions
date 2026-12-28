@@ -86,7 +86,8 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
     drafts: {
       list: async () => ({ ...drafts, problems: draftProblems }),
       save: (id, text, on) => ofDrafts.inLine(id, async () => ({ ...await invoke('draft_save', { id, text, on }), text })),
-      remove: (id, on = null, used = false) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on, ...(used && { used }) })),   // (null: any that was told)
+      // on null: any that was told. used: { into, rev }, the file it was used in; the app looks whether that is still so. Or true.
+      remove: (id, on = null, used = false) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on, ...(used && { used: true, ...(used.into && { into: used.into, intoRev: used.rev }) }) })),
       restore: (id, on, which) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(on !== undefined && { on }), ...(which != null && { which }) })),
       deleted: () => invoke('draft_deleted'),
       subscribe(fn) { draftListeners.add(fn); return () => draftListeners.delete(fn); },

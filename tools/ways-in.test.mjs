@@ -568,6 +568,19 @@ test('while it’s worked out the old drawing stays, with a sign, and “Go on�
   assert.deepEqual([page.begun[0].source.front.art.length, slow.asked.at(-1).size], [36, 36]);
 });
 
+test('what was still to be said about a picture isn’t said any more once another one is begun', async () => {
+  const slow = slowly(), page = pictures({ files: { 'a.png': { picture: photo }, 'b.png': { picture: photo } }, reader: slow.reader });
+  page.choose('a.png');
+  await until(() => slow.asked.length, 'the first');
+  slow.answer(24);
+  page.choose('b.png');
+  await until(() => slow.asked.length === 2, 'the second');
+  await rest(600);                                             // (it's said half a second after the drawing is there)
+  assert.equal(page.said(), words('picture.opening'));
+  slow.answer(30);
+  await until(() => page.said().includes(words('picture.now', { w: 30, h: 30, n: 1 })), 'it’s said');
+});
+
 test('“Go on” that still waits is over with another picture: that one is seen first', async () => {
   const slow = slowly(), opens = {}, page = pictures({ reader: slow.reader, open: async one => (await (opens[one.name] = Promise.withResolvers()).promise) }), go = () => page.find(key('picture:go'));
   const choose = async (name, result) => { page.choose(name); if (result) opens[name].resolve(result); await rest(5); };

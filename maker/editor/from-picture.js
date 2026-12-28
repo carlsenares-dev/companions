@@ -76,6 +76,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   function fail(code) { opens = null; why = code; show(); say(whyWords()); }
   function begin(file, picture) {
     asks = null; why = null; parts = null;
+    clearTimeout(later);                                       // (that was about the one before)
     its = { picture, name: nameFromFile(file.name), part: null, size: SIZES.usual, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
     listen(); show('picture:go'); ask();
   }

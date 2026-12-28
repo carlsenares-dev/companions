@@ -555,10 +555,15 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
   it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
   else deleted since.
-- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so it isn't one of the
-  deleted: `deleted()` doesn't have it, and it takes the place of none that is there. (The app keeps the last one of an id all the same,
-  should its companion have changed meanwhile; the preview doesn't.)
-- `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
+- `remove(id, on, used)`: it needn't be among the deleted ones. `used` is `{ into, rev }` when all of it is in another file by now
+  ("Use it" made its companion or its skin of it): the id of that file and the number it had when the page saw that. The page can be behind,
+  so the host looks whether that file is still there with this number, in the same moment in which it takes the draft away: nobody can change
+  either in between. If it isn't, nothing is taken away, and it's refused with `changed`, with the draft as it is in `now`. Its number
+  says then that it was the other file; `maker/drafts.js` asks again only once it knows a newer number of that one. `used` is `true` when nothing
+  was left in the draft. In both cases `deleted()` never lists it. Both hosts still have the last one of an id for a while, and bring
+  it back for its number (`restore(id, on)`, in the app with its `which`); in the preview it's the first to go when there is no room.
+- `deleted()` is the same. The menu leaves out one that says nothing its companion or its skin doesn't say: the drawing, the name, and that
+  the pointer switch is to be turned on.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
 - The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host

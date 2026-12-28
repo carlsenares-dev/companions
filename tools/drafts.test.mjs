@@ -211,7 +211,7 @@ test('a companion kept before anything was known of mouths opens as it was, and 
     const next = work.now().source;
     assert.deepEqual([steps.length, next.front.mouth], [1, name === 'Pebble' ? { how: 'auto', boxes: [mouth] } : source.front.mouth]);
     assert.equal((await drafts.use(id, { design: build(next).design, source: next, name })).became, 'kept', name);
-    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false }, []]);
+    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false, kept: { into: id, rev: made.get(id).rev } }, []]);
   }
 });
 
