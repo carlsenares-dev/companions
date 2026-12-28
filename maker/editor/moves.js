@@ -25,7 +25,6 @@
 //   stays     it can't be taken off: one that floats needs a way that goes up, and this is the one it has by itself
 //   more      behind "More"          mood: calm, funny, magic or null
 // In `waits` needs can also be "floats", "ground" or "other": another kind of body, or what nobody can add in the editor.
-import { possible } from '../../engine/catalog.js';
 import { NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { isMadeId } from '../../engine/made-name.js';
@@ -36,11 +35,9 @@ import { pickMove } from '../source.js';
 import { nameOnStage } from '../stage-name.js';
 
 export const MOODS = ['calm', 'funny', 'magic'], MOST = 12;   // (MOST: as many as picksOf in engine/made-source.js keeps)
-const MOMENTS = ['walk', 'hop', 'fly', 'travel', 'sleep', 'attack', 'win', 'lose', 'idle', 'dance', 'pointer'], SEVERAL = new Set([...SOME, ...SWITCHED]), GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
+const MOMENTS = ['walk', 'hop', 'fly', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer'], SEVERAL = new Set([...SOME, ...SWITCHED]), GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
 export const UP = MADE_DEFAULTS.floats.travel[0];              // the way one that floats has by itself
-const resultOfFight = as => as === 'win' || as === 'lose';
-export const placesOf = (kind, design) => MOMENTS.filter(as => !(kind === 'floats' ? GROUND : AIR).has(as)
-  && (!resultOfFight(as) || !design || possible(design, 'fight.duel')));
+export const placesOf = kind => MOMENTS.filter(as => !(kind === 'floats' ? GROUND : AIR).has(as));
 
 // What a drawing lacks for a move: { needs, part } with the words above, null when nothing.
 function lack(id, { kind }, design, table) {
@@ -66,10 +63,10 @@ function movesNow({ kind, picks }, design) {
 
 export function momentsOf(source, design, table = MADE_MOVES) {
   const moves = movesNow(source, design), floats = source.kind === 'floats';
-  return placesOf(source.kind, design).map(as => {
+  return placesOf(source.kind).map(as => {
     const several = SEVERAL.has(as), lacks = id => lack(id, source, design, table);
     const all = [source.picks[as] ?? []].flat(), own = all.filter(isMadeId), picks = all.filter(id => !isMadeId(id));
-    const isPlayed = !several && own.length > 0 && !!design?.plays?.some(play => own.includes(play.id)), on = isPlayed || resultOfFight(as) ? [] : [moves[as] ?? (several ? [] : null)].flat().filter(id => !isMadeId(id));
+    const isPlayed = !several && own.length > 0 && !!design?.plays?.some(play => own.includes(play.id)), on = isPlayed ? [] : [moves[as] ?? (several ? [] : null)].flat().filter(id => !isMadeId(id));
     if (as === 'travel' && !floats && !on.length) on.push(GENERAL);
     const waits = picks.filter(id => !on.includes(id) && lacks(id)).map(id => ({ id, needs: lacks(id).needs }));
     // One that floats keeps the way it has by itself for as long as none of the others goes up.
@@ -94,7 +91,7 @@ export function keyOf(as, id) {
   if (isSwitched(as) && isMadeId(id)) return nameOnStage(id);
   if (as === 'walk') return 'near';
   if (as === 'fly') return 'far';
-  if (as === 'hop' || resultOfFight(as)) return as;
+  if (as === 'hop') return 'hop';
   if (as === 'sleep') return id === 'bed' ? 'bed' : 'nap';
   if (as === 'attack') return 'pests:bug';
   if (as === 'pointer') return 'pointer';
@@ -109,7 +106,7 @@ export function picked(source, design, as, id, table = MADE_MOVES) {
   if (!row.several) return tile.on && !waiting.length && !row.own.length ? played : { ...played, source: pickMove(source, as, id) };
   if (tile.stays || (id === GENERAL && tile.on)) return played;
   // The general ways are there while it has none of its own. What waits stays.
-  if (id === GENERAL) return { ...played, source: pickMove(source, as, [...waiting, ...row.own]) };
+  if (id === GENERAL) return { ...played, source: pickMove(source, as, waiting) };
   // What it is chosen from: the picks, as long as one of them fits. Else what it does by itself, which is what is on then.
   // (An animation somebody made stays picked beside them, whether or not it can be played.)
   const picks = source.picks[as], isChosen = picks && (!picks.length || picks.some(one => !waiting.includes(one) && !row.own.includes(one)));

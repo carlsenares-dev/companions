@@ -1,4 +1,4 @@
-// new-moves: 43 checks, on the preview
+// new-moves: 40 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the moves of one companion, the second tab of its page. What stands
 // around it is new-frame.js; which move stands where, for all companions, is tools/menu-moves.test.mjs. Here are what a click, the
 // keyboard and the engines' layout do with it. Returns a JSON list of { what, saw, ok }.
@@ -40,7 +40,6 @@ await part('as tiles, without pictures', async () => {
   const titles = me.all('.moves-of').map(node => node.dataset.part);
   check('its groups stand in their order', titles, titles.join() === ['editor.walk', 'editor.sleep', 'moves.travel', 'moves.free', 'editor.when.dance', 'moves.attacks', 'moves.basics'].map(key => STRINGS[key]).join());
   check('without pictures a tile has its sign and its name', me.shows().length, me.shows().length > 8 && !me.one('.still') && !me.one('.film') && me.shows().every(node => node.querySelector('.ic') && node.querySelector('.name').textContent.trim()));
-  check('and nothing around its check mark', me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter, me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter === 'none');
   check('its file of pictures is asked for once', me.asked, me.asked.join() === 'bit');
   check('the basics are closed, and say what is on in them', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !me.on('does:lounge') && me.on('moves:basics').textContent.length > STRINGS['moves.basics'].length + 10);
   const head = me.on('moves:basics');
@@ -102,32 +101,10 @@ await part('playing on the screen', async () => {
   await me.moves('bit');
 });
 
-await part('Back while Show me is loading', async () => {
-  const { mountSettings } = await me.w.eval("import('/ui/menu/menu.js')"), { runtime } = me, { play } = runtime.showMe;
-  const [key] = runtime.inspect.all.bit.design.moves.idle, answers = [];
-  for (const host of ['runtime', 'here', 'elsewhere']) {
-    const root = me.d.createElement('div'), click = name => root.querySelector(`[data-focus="${name}"]`).click();
-    root.style.cssText = 'width: 540px; height: 680px'; me.d.body.append(root);
-    let release, answer;
-    const wait = (id, move, how) => new Promise(done => { release = () => play(id, move, how).then(value => { answer = value; done(value); }); });
-    if (host === 'runtime') runtime.showMe.play = wait;
-    const panel = mountSettings({ root, runtime, ...(host !== 'runtime' && { showMe: wait, playsHere: host === 'here' }) });
-    try {
-      panel.choose('bit'); click('tab:moves');
-      const before = me.gen();
-      root.querySelector(`[data-focus^="show:"][data-focus$=":${key}"]`).click();
-      click('back'); release();
-      await until(() => answer || me.gen() !== before, 'a move or its answer');
-      answers.push([host, answer?.reason, me.gen() === before]);
-    } finally { runtime.showMe.play = play; panel.destroy(); root.remove(); }
-  }
-  check('nothing starts after Back on any host', answers, answers.every(([, why, still]) => why === 'replaced' && still));
-});
-
 await part('one that keeps still', async () => {
   const before = !!me.one('.page .note');
   me.runtime.setCompanion('bit', { activity: 'still' }); await pause(60);
-  check('says that it does none of this by itself', me.one('.page .note')?.textContent, !before && me.one('.page .note')?.textContent === STRINGS['one.still']);
+  check('says that it does none of this by itself', me.one('.page .note')?.textContent, !before && me.one('.page .note')?.textContent === STRINGS.stillActions);
   me.runtime.setCompanion('bit', { activity: null }); await pause(60);
 });
 
@@ -164,9 +141,6 @@ await part('with pictures', async () => {
   check('it fills its tile, whose edge cuts it', [wide, box(still).width], box(film).left <= box(still).left + 1 && box(film).right >= box(still).right - 1 && me.w.getComputedStyle(still).overflow === 'hidden');
   const without = me.show(second);
   check('one that nobody filmed stands with its sign and its name, as high as the others', without.textContent, !without.querySelector('.film') && !!without.querySelector('.still .ic') && without.textContent.trim() && box(without.querySelector('.still')).height === box(still).height);
-  // (A picture can have any color at the place where a sign lies: the wormhole's upper end is as blue as the check mark.)
-  const plate = me.w.getComputedStyle(still).backgroundColor, around = node => me.w.getComputedStyle(node).filter;
-  check('the signs on a picture have the color of its ground around them, the check mark behind it, too', [plate, around(still.querySelector('.ic'))], [still.querySelector('.ic'), me.on(`does:${first}`).querySelector('span')].every(node => around(node).split(plate).length === 5) && me.w.getComputedStyle(me.on(`does:${first}`).querySelector('span')).backgroundImage.includes(plate));
   await me.click(`does:${first}`); await pause(60);
   check('switched off its picture is pale, and its name stays readable', me.w.getComputedStyle(me.show(first).querySelector('.film')).opacity, Number(me.w.getComputedStyle(me.show(first).querySelector('.film')).opacity) < 0.9 && me.w.getComputedStyle(me.show(first).querySelector('.name')).opacity === '1');
   me.close();
@@ -234,15 +208,8 @@ await part('every size', async () => {
       }
       if (way === 'tiles') await me.click('moves:basics');
     }
-    // (Half as long again, as in the languages with the longest words: its Activity goes under the tabs then.)
-    await me.moves('ares');
-    const level = me.on('level'), words = level.querySelector('span') ?? level, high = box(me.one('.tabs')).height, longer = `${level.textContent.trim()} ${level.textContent.trim().slice(0, 14)}`;
-    (words === level ? level.firstChild : words).textContent = longer;
-    const tabs = box(me.one('.tabs')), at = box(level);
-    if (at.right > tabs.right + 1 || at.bottom > tabs.bottom - 1 || !level.textContent.includes(longer)) wrong.push(`${size[0]}: a longer Activity goes over the edge: ${Math.round(at.right)} of ${Math.round(tabs.right)}`);
-    if (size[0] === 760 && !(tabs.height > high)) wrong.push('760: a longer Activity stays beside the tabs');
     me.close();
   }
-  check('nothing is outside, cut off or over something else, with longer words either', wrong.slice(0, 8), looked > 300 && !wrong.length);
+  check('nothing is outside, cut off or over something else', wrong.slice(0, 8), looked > 300 && !wrong.length);
 });
 return JSON.stringify(results);

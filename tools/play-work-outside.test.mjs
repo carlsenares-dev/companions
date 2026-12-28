@@ -486,7 +486,7 @@ test('The grid stops growing at forty-eight squares and says why.', () => {
   verify(work, paper);
 });
 
-test('Medusa’s last space can be filled and the picture copied again.', () => {
+test('Medusa’s last space can be filled, and one more copy is explained.', () => {
   const design = shipped('medusa'), work = begun(design);
   setMirror(work, false);
   const room = work.room(), [w] = work.size();
@@ -496,10 +496,7 @@ test('Medusa’s last space can be filled and the picture copied again.', () => 
     stroke(work, [i % w, 0], newColor);
   }
   assert.equal(work.room(), 0);
-  work.add();
-  const pictures = work.result().out.play.pictures;
-  assert.equal(pictures.length, 11);
-  assert.deepEqual(pictures.at(-1), pictures.at(-2));
+  noStep(work, () => work.add(), 'play.full');
   verify(work, design);
 });
 

@@ -42,7 +42,7 @@ async function withChanceOf(seed, run) {
 const sameColor = (a, b) => a.toLowerCase() === b.toLowerCase(), MAIN = [0, 1, 2, 3, 4, 5];   // (the rows of its body)
 async function byChance(seed, seen) {
   const random = randomFrom(seedOf(`orders of letters ${seed}`)), chance = p => random() < p, whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)];
-  const isNew = chance(0.25), hasHalves = chance(0.25), isOld = !hasHalves && chance(0.5), isFull = chance(0.25), w = world(one(['preview', 'app'])), trail = [], found = new Map();
+  const isNew = chance(0.5), hasHalves = chance(0.25), isOld = !hasHalves && chance(0.5), isFull = chance(0.25), w = world(one(['preview', 'app'])), trail = [], found = new Map();
   const about = () => `order ${seed} (LETTER_FROM=${seed} LETTER_ORDERS=1, ${[w.kind, isNew ? 'never used' : 'used', hasHalves && 'eyes in two colors', isOld && 'from before', isFull && 'colors listed that nothing has'].filter(Boolean).join(', ')})`;
   const wrong = (rule, words) => { if (!found.has(rule)) found.set(rule, `${about()}: ${words}\nafter ${trail.join(', ')}`); };
   const book = bookOf(), names = namesAgainst(book), EYES = hasHalves ? ['1,2', '2,2', '1,3', '2,3', '5,2', '6,2', '5,3', '6,3'] : ['1,2', '6,2'], FREE = [0, 1, 3, 5].flatMap(r => Array.from({ length: 8 }, (_, c) => [c, r])).filter(at => !EYES.includes(at.join())), isEye = letter => letter === D || (hasHalves && letter === 'C');
@@ -52,7 +52,7 @@ async function byChance(seed, seen) {
   let shades = 0, dyes = 0, n = 0;
   const chosenFor = new Map(), newShade = () => hex(0x100000 + 0x101 * ++shades), newDye = () => hex(0xf00000 + 0x101 * ++dyes);
   // What a skin has: { on: thing -> color, maybe: thing -> color (of something that was away while the skin was colored), ink, name }. Never changed, only replaced.
-  let kept = new Map();                                        // the skins of the companion. (As long as it never was used it can have none.)
+  let kept = new Map();                                        // the skins of the companion, or of its draft as long as it never was used
   // All that were deleted: { id, rev, its }. (One that came back stays among them. It isn't listed as long as its companion has it, but changed
   // and deleted again there are two in the list, as it was then and as it was last: maker/skins-in-drawing.js.)
   const gone = [];
@@ -254,7 +254,7 @@ async function byChance(seed, seen) {
     await put(mine, start, { isNew });
     other = chance(0.6) ? await w.open() : mine;
     await opens(); checkAll();
-    for (let step = 0; step < STEPS; step++) { const what = one(LUCK); if (Object.hasOwn(SKINS, what) && !w.made().has(ID)) continue; trail.push(what); await DOES[what](); seen[what] = (seen[what] ?? 0) + 1; checkAll(); }
+    for (let step = 0; step < STEPS; step++) { const what = one(LUCK); trail.push(what); await DOES[what](); seen[what] = (seen[what] ?? 0) + 1; checkAll(); }
   } catch (error) { wrong('goes', `${error.message}\n${error.stack.split('\n').find(line => line.includes('letters-from-outside-chance'))?.trim().replace(/\(?file:.*\//, '(') ?? ''}`); } finally { for (const window of [...w.windows]) window.close(); }
   return found;
 }

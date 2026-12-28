@@ -48,8 +48,8 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), hold: id => work.hold(id), away: id => work.away(id) },
     holds(on) { if (on) roomy = null; }, escape, keys });
   const telling = createTelling(about => {
-    const { out, draft, problem, begun } = work.result(about), answer = onChange(out ?? draft ?? null, about.name, problem, begun);
-    return out || draft || problem === 'none' ? answer : Promise.resolve(answer).then(() => false);
+    const { out, problem, begun } = work.result(about), answer = onChange(out, about.name, problem, begun);
+    return out || problem === 'none' ? answer : Promise.resolve(answer).then(() => false);
   });
   let gone = false, roomy = null;                              // roomy: the tool there was when somebody began to make the pictures larger; that ends with another tool, and with a stroke
 
@@ -148,12 +148,15 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   function pasted() { work.paste(); parts.grid.focus(); }
 
   // ---------- its pictures, and all that is one for all of them ----------
+  // How many more there is room for takes a moment to find out the first time: only once something is shown.
+  let room = null;
   function pictures() {
     const { message, as } = work.state(), about = work.now(), at = message?.at === 'row' ? message : null, forMoment = at?.key.startsWith('play.not.'), says = at && t(at.key, at.vars);
     const row = work.row(), [{ pace }] = row.pictures;
-    parts.row.show(row, { says: forMoment ? null : says });
+    parts.row.show(row, { room, says: forMoment ? null : says });
     parts.card.show({ moments: work.moments(), as, alone: row.pictures.length < 2, pace: row.pictures.every(one => one.pace === pace) ? pace : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
   }
+  function countRoom() { const next = work.now().pictures.length ? work.room() : null; if (next !== room) { room = next; pictures(); } }
 
   // ---------- how it begins ----------
   let start = null;
@@ -162,13 +165,13 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     const isNew = !start;
     start ??= createPlayStart(screen.body, { t, name: design.name, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id) { work.begin(id); parts.grid.focus(); } } });
     start.show({ ways: work.ways(), moments: work.moments(), as, view, views: work.views(), goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
-    if (isNew) { parts.preview.rest(true); start.focus(); }
+    if (isNew && parts) start.focus();
   }
 
   // ---------- what there is to say about it ----------
   let said = null;
   function words() {
-    if (start && !work.state().begins) { const had = start.hasKeyboard(); start.destroy(); start = null; parts.preview.rest(false); if (had) parts.grid.focus(); }
+    if (start && !work.state().begins) { const had = start.hasKeyboard(); start.destroy(); start = null; if (had) parts.grid.focus(); }
     const about = work.now();
     if (work.state().begins || !work.known(about)) return;
     const { problem, at, less, seconds, eyes, mirrored } = work.result(about);
@@ -176,6 +179,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
       seconds && t('play.seconds', { n: Math.round(seconds) }), less.includes('ms') && t('play.less.ms'), less.includes('times') && t('play.less.times'),
       eyes && t(eyes.all ? 'play.stares' : 'play.staresIn', { n: eyes.at.length, at: numbers(eyes.at) }), mirrored && t('play.mirrored')].filter(Boolean);
     if (all.join(' ') !== said) { said = all.join(' '); parts.preview.say(said || null); }
+    countRoom();
   }
 
   // ---------- keys ----------
@@ -203,8 +207,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
 
   function focus() { if (start) start.focus(); else screen.focus(); }
   return {
-    now() { work.settle(); const { out, draft } = work.result(); telling.now(); return { out: out ?? draft ?? null, name: work.now().name }; },
-    loss() { return work.known(work.now()) && work.result().problem === 'wrong' ? t('play.fault') : null; },
+    now() { work.settle(); const { out } = work.result(); telling.now(); return { out, name: work.now().name }; },
     using: screen.using, kept(value) { if (!telling.waits()) screen.kept(value); }, focus,
     destroy() { gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
   };
