@@ -57,7 +57,6 @@ import owlfall from '../../engine/abilities/owlfall.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import ultrathink from '../../engine/abilities/ultrathink.js';
 import playergiantfight from '../../engine/abilities/playergiantfight.js';
-import { RULES as bedRules } from '../../engine/abilities/playerbedfight.js';
 import playerfight from '../../engine/abilities/playerfight.js';
 import { RISE } from '../../engine/abilities/playermace.js';
 import { DRAWN } from '../../engine/abilities/playerextras.js';
@@ -1897,6 +1896,9 @@ function music() {
 }
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
+const MISSES = [['skin', 'sword'], ['clawd', 'own'], ['lag', 'own'], ['hamster', 'own'], ['raccoon', 'munch'], ['raccoon', 'scratch'], ['capybara', 'own'], ['sloth', 'swipe'], ['cow', 'own'], ['snail', 'own'], ['bat', 'capeswirl'], ['bat', 'nibble'],
+  ['ghost', 'boo'], ['cactus', 'own'], ['odd-sock', 'own'], ['krampus', 'switchswat'], ['leprechaun', 'bonk'], ['discord', 'own'], ['duo', 'own'], ['ferris', 'own'], ['tux', 'own'], ['ziggy', 'own'], ['hannah', 'own'], ['frankenstein', 'own'],
+  ['ares', 'thrust'], ['ares', 'warcry'], ['athena', 'counter'], ['medusa', 'tailslam'], ['jiangshi', 'own'], ['clawd', 'shove'], ['raccoon', 'charge'], ['duck', 'jump']];
 
 // One attack with a weapon of the player skins, on another companion that far off: options are attackOnce's (engine/fights.js), and odds how
 // likely the mace's second and third landing hit.
@@ -1933,29 +1935,6 @@ const EXTRA = { S: 3, longest: 60000,
   } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
-// Two player skins with their beds (abilities/playerbedfight.js): all of it, or from one thing that happens in it to another (what is told there, by
-// name), and a bit: { from, until, after ms }. Before that, prepare(D, sides) puts it as it is to be; rules: other ones for this one.
-const BEDFIGHT = { S: 3, w: 140, h: 56, frames: 24, wrap: 4, longest: 60000, start: ['floor', 52],
-  async run(g, w, [foe]) {
-    const { from, until, after = 300, prepare = () => {}, rules = {}, hits = [2, 2] } = g.me.shows, usual = { ...bedRules };
-    Object.assign(bedRules, { raids: [60000, 60000, 0] }, rules);
-    try {
-      let failed = null;
-      const fight = fights.duel(g, foe, { beds: true, hits, area: pictureOf(w) }), D = fights.duelOn();
-      const over = fight.then(() => true, e => { failed = e; return true; }), told = what => D.beds.told?.find(q => q.what === what);
-      let ready = false, done = false;
-      over.then(() => { done = true; });
-      while (!done && !(until && told(until) && seenFor(told(until), after))) {
-        if (!ready && Number.isFinite(D.endAt)) { ready = true; prepare(D, D.beds.sides); }
-        await tick(g);
-        if (from && told(from) && !told(from).shown) { told(from).shown = true; w.begins(); }
-      }
-      if (failed) throw failed;
-      if (!told('built')) throw new Error('No beds');
-    } finally { Object.assign(bedRules, usual); }
-  } };
-const seenFor = (it, ms) => clock.now() - (it.seen ??= clock.now()) >= ms;
-const bedRow = (a, b, what, shows = {}, at = 90, on = 'floor') => ({ design: testDesign(a), label: `${what}`, setup: me => { me.shows = shows; }, with: [{ design: testDesign(b), start: [on, at] }] });
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
 const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
@@ -2194,6 +2173,39 @@ const STRIPS = [
     about: 'An evil one with no hits left (or one struck by the biggest move of a god) reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
     rows: ds => ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'].map(id => ({ design: ds[id], label: ds[id].name })),
     run: async g => { const fall = ability(g.me.design.fight?.fall)?.fall; await (fall ? fall(g) : fights.goDown(g)); await wait(350, g); } },
+  ...[0, 1].map(part => ({ id: `near-misses-${part + 1}`, title: 'Duel: goes past', S: 3, w: 64, h: 40, frames: 13, start: ['floor', 20], longest: 20000, cast: 'all',
+    about: 'Each of these goes past in front of the other one, who gets back out of its way.',
+    rows: ds => MISSES.map(([id, move]) => ({ design: id === 'skin' ? testDesign('gardener') : ds[id], label: `${id}\n${move}`, with: [{ design: id === 'clawd' ? ds.duck : ds.clawd, start: ['floor', 46] }],
+      setup: me => { if (id === 'skin') registerAbilities({ playerfight }); me.stripMove = move; } })).filter((_, i) => i % 2 === part),
+    async run(g, w, [foe]) {
+      let over = false;
+      const fight = fights.attackOnce(g, foe, { move: g.me.stripMove, fate: 'out', way: 'back', area: pictureOf(w), ledges: () => [FLOOR] }).finally(() => { over = true; });
+      fight.catch(() => {});
+      while (!over && foe.me.jump < 1) await tick(g);
+      w.begins();
+      const from = clock.now();
+      while (!over && clock.now() - from < 780) await tick(g);
+    } })),
+  { id: 'sword-steps', title: 'Duel: one who moves on', S: 3, w: 104, h: 40, frames: 24, wrap: 8, start: ['floor', 24], longest: 90000, cast: 'all',
+    about: 'The other one moves on while the sword is drawn: a little, and it is followed; far, and nobody strikes; not at all; and out of its way.',
+    rows: ds => [['a little further', 13, 'hit'], ['far away', 44, 'hit'], ['stays', 0, 'hit'], ['back', 0, 'out']].map(([label, by, fate]) => ({ design: testDesign('gardener'), label, with: [{ design: testDesign('knight'), start: ['floor', 60] }],
+      setup: me => { registerAbilities({ playerfight }); me.stripBy = by; me.stripFate = fate; } })),
+    async run(g, w, [foe]) {
+      const fight = fights.duel(g, foe, { hits: [9, 9], area: pictureOf(w), ledges: () => [FLOOR] }), D = fights.duelOn(), f = D.f.get(g.me), o = foe.me, by = g.me.stripBy;
+      fight.catch(() => {});
+      let S = null, left = by * o.s;
+      const near = q => q.x < (by > 20 ? 0.42 : 0.6) * w.w;
+      while (!(S = f.attack?.id === 'sword' && f.attack.fate === g.me.stripFate && (g.me.stripFate === 'hit' || f.attack.way === 'back') && near(o) && o.x > g.me.x ? f.attack : null)) { if (!D.live()) throw new Error('No such attack'); await tick(g); }
+      w.begins();
+      for (const from = clock.now(); clock.now() - from < 1750;) {
+        if (left > 0 && clock.now() - from > 120) { const dx = Math.min(left, 3 * o.s); left -= dx; o.x += dx; if (o.anchor) o.anchor = { ...o.anchor, dx: o.anchor.dx + dx }; }
+        await tick(g);
+      }
+      D.over = true;
+    } },
+  { ...DUEL, id: 'skins-duel', title: 'Duel of two skins', S: 3, w: 110, h: 44, frames: 72, wrap: 9, cast: 'all', about: 'Two player skins in a duel.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\nvs Knight', with: [{ design: testDesign('knight'), start: ['floor', 74] }], setup: () => { registerAbilities({ playerfight }); } }],
+    run: (g, w, [foe]) => duelIn(g, foe, null, w) },
   // Every attack in a duel, landing on Clawd (on Termi for Clawd's own): one row per attack.
   { id: 'duel-attacks', title: 'Duel: every attack', S: 2, w: 90, h: 46, frames: 8, start: ['floor', 18], longest: 20000,
     cast: 'all',
@@ -2292,24 +2304,6 @@ const STRIPS = [
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
-  // Two player skins and their beds (abilities/playerbedfight.js).
-  { ...BEDFIGHT, id: 'player-beds', title: 'Player skins: my bed, your bed', S: 2, w: 150, h: 96, frames: 40, wrap: 5, start: ['dragged:top', 58], drags: { window: [2, 148, 40, 6], way: () => 0 },
-    about: 'Now and then two of them bring their beds along to a duel. As long as its bed stands, whoever is beaten comes back: a light flies there, the blanket bulges, and out it leaps with one hit left. So the other one goes for the bed.',
-    rows: () => [bedRow('gardener', 'keeper', 'All of it,\non a window', { rules: { raids: bedRules.raids } }, 92, 'dragged:top')] },
-  { ...BEDFIGHT, id: 'player-beds-built', title: 'Player skins: beds and walls',
-    about: 'A bow, and each runs to its end, puts its bed down and its cushions in front of it. A look at each other, and off they go.',
-    rows: () => [bedRow('gardener', 'knight', 'Gardener,\nKnight', { until: 'built', after: 900 }), bedRow('courier', 'reefling', 'Courier,\nReefling', { until: 'built', after: 900 })] },
-  { ...BEDFIGHT, id: 'player-beds-back', title: 'Player skins: back out of bed',
-    about: 'The blow that would have beaten it, but its bed stands. A light flies there, the blanket bulges, a face looks out, and over its own wall it jumps. The other one has gone to work on the wall meanwhile: a beat of its carpet beater for each cushion, or a parcel with a burning cord, which throws both of them back.',
-    rows: () => [bedRow('gardener', 'keeper', 'With the\nbeater', { hits: [2, 1], from: 'out', until: 'back', after: 500, rules: { parcel: 0 } }), bedRow('knight', 'soot', 'With the\nparcel', { hits: [1, 2], from: 'out', until: 'burst', after: 1700, rules: { parcel: 1 } })] },
-  { ...BEDFIGHT, id: 'player-beds-broken', title: 'Player skins: no bed any more',
-    about: 'The wall is open. One beat, and the bed stands askew; one more, and there are feathers everywhere. Whoever sleeps there is not amused, and from now on it doesn\'t come back.',
-    rows: () => [bedRow('courier', 'gardener', 'Before\nits eyes', { hits: [2, 2], from: 'raid', until: 'broken', after: 1700, rules: { parcel: 0, both: 0 }, prepare: (D, sides) => { const [q, o] = sides; for (const { wall } of sides) wall.breaks(); q.raidAt = 0; o.raidAt = Infinity; o.f.next = clock.now() + 4000; } }),
-      bedRow('keeper', 'reefling', 'On its way\nback into it', { hits: [2, 1], from: 'out', until: 'broken', after: 1200, rules: { parcel: 0, coup: 1 }, prepare: (D, sides) => { for (const q of sides) { q.wall.breaks(); q.cracked = true; } } })] },
-  { ...BEDFIGHT, id: 'player-beds-end', title: 'Player skins: who sleeps well',
-    about: 'Whoever has won jumps about on its bed, if it still has one, puts it into its pocket and helps the other one up. When the time is up and nobody has more than the other, they sit down on what is left and shake hands.',
-    rows: () => [bedRow('keeper', 'knight', 'With its bed', { from: 'beaten', prepare: (D, [, q]) => { q.bed.breaks(); q.f.hp = 0.25; q.f.next = clock.now() + 60000; } }), bedRow('gardener', 'soot', 'Without', { hits: [2, 1], from: 'beaten', prepare: (D, sides) => { for (const q of sides) { q.bed.breaks(); q.wall.breaks(); } } }),
-      bedRow('reefling', 'courier', 'Nobody has\nwon', { from: 'time up', prepare: D => { D.endAt = clock.now() + 200; } })] },
   // The weapons of the player skins (abilities/playermace.js, playerarcher.js, playerrod.js, playertower.js), each hitting and missing.
   { ...WEAPON, id: 'player-mace', title: 'Player skins: the mace', w: 92, h: 100, start: ['floor', 24], cast: ['clawd', 'duck'],
     about: 'A pincushion as big as a head on a short stick, so heavy that it takes a wind to get it off the ground. High over the other one it turns over and comes down head first. The air it presses out throws it up again, and it comes down once more, and once more, less and less likely each time. Beside the other one it sticks fast in the ground, stands on its hands up there, topples over and sits in its own dust.',
