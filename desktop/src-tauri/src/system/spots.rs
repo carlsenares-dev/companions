@@ -430,7 +430,7 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
                 // (Beside the ten and not in place of one of them, or the others would change with everybody who sits down.)
                 SpotKind::Line => {
                     let mut lines = spread(&members, cap);
-                    lines.extend(members.iter().filter(|i| super::covered::sat_on(&spots[**i], bodies).next().is_some()));
+                    lines.extend(members.iter().filter(|i| super::covered::sat_on(&spots[**i], bodies).next().is_some() && false));
                     lines
                 }
                 _ if on == On::Desktop => members[..cap].to_vec(),

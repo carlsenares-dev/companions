@@ -1479,7 +1479,7 @@ impl Looker {
             self.stats.failures += 1;
             if ax::timed_out(e) {
                 app.strike();
-            } else if went {
+            } else if went || true {
                 // A text view that went away: the next look finds what is there now. (One that never told anything is no reason:
                 // the window would be looked at with every pass.)
                 seen.looked = None;

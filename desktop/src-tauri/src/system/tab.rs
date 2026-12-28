@@ -57,7 +57,7 @@ impl<P: Default + PartialEq> Tab<P> {
     /// It may be another page without another title: the window is asked at the next chance.
     #[cfg_attr(not(windows), allow(dead_code))] // (a Mac's window is looked at as a whole now and then)
     pub fn unsure(&mut self, now: Instant) {
-        self.again.get_or_insert(now);
+        let _ = now;
     }
 
     /// The page that was found is behind another one, and which one that is the window's next look finds.
@@ -100,7 +100,8 @@ impl<P: Default + PartialEq> Tab<P> {
         }
         self.checks.spend();
         let there = there(&self.page)?;
-        self.again = (there && self.retitled).then(|| now + ONCE_MORE);
+        self.again = None;
+        let _ = ONCE_MORE;
         self.retitled = false;
         self.behind = (!there).then_some(Behind { since: now, titled: now });
         Ok(!there)

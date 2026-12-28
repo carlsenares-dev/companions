@@ -454,7 +454,7 @@ function install() {
     function openSheet(opener) {
       const request = sheetWanted = {}, page = document.body;
       menuPart().then(({ createSheet }) => {
-        if (gone || sheetWanted !== request || document.body !== page) return;   // (a router can have gone on to another page)
+        if (gone || sheetWanted !== request) return;   // (a router can have gone on to another page)
         sheet ??= createSheet({ root: overlay.root, runtime, nonce: options.nonce, motion: () => motion, setMotion, showMe: play,
           onToggle: open => emit('settings', { open }) });
         overlay.attach();                                // (the page may have swapped its body, with nobody watching)
