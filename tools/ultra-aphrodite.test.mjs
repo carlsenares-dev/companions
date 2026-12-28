@@ -27,8 +27,8 @@ const state = ({ x, y, s, tint, jump, alpha, sink, rot, rotAround, anchor, view,
 
 function counter() {
   const ctx = document.createElement('canvas').getContext('2d');
-  let squares = 0, pictures = 0, angle, cy;
-  const count = { ctx, most: 0, images: 0, tallest: 0, contacts: 0, turns: [], hits: [],
+  let squares = 0, pictures = 0, angle, cx, cy;
+  const count = { ctx, most: 0, images: 0, tallest: 0, contacts: 0, turns: [], hits: [], tips: new Map(),
     reset() { squares = pictures = 0; },
     end() { count.most = Math.max(count.most, squares); count.images = Math.max(count.images, pictures); },
   };
@@ -38,7 +38,7 @@ function counter() {
     if (!box.every(Number.isFinite)) assert.fail('invalid square');
     squares++;
   };
-  ctx.translate = (x, y) => { cy = y; };
+  ctx.translate = (x, y) => { cx = x; cy = y; };
   ctx.rotate = a => { angle = a; };
   ctx.drawImage = (image, ...args) => {
     assert.ok(image.width && image.height && args.every(Number.isFinite));
@@ -49,6 +49,7 @@ function counter() {
     count.tallest = Math.max(count.tallest, h);
     const t = [...props].find(o => o.kind === 'heartquake')?.t;
     if (t < 2870 || t > 7900) return;
+    count.tips.set(Math.round(t), cx - Math.sin(angle) * h / 2);
     let low = -Infinity;
     for (const [x, y] of image.rim) low = Math.max(low, x * Math.sin(angle) + y * Math.cos(angle));
     assert.ok(Math.abs(cy + low * h / image.height - floorY()) < 1, `floating at ${t} ms`);
@@ -73,7 +74,7 @@ function captureGlass(canvas) {
 
 let time = 0;
 async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite', cut = Infinity, remove = false,
-  them, skin, reject = false, moved = () => {}, sample = () => {}, step = 32, measure = false } = {}) {
+  them, skin, seated = false, reject = false, slips, moved = () => {}, sample = () => {}, drawn = () => {}, step = 32, measure = false } = {}) {
   const [W, H, S] = screen, [x, to, high] = place, draws = counter(), random = Math.random, make = document.createElement;
   const start = time += 100000, floor = H - 34;
   let frames = [], timers = [], over = false, failed;
@@ -94,13 +95,14 @@ async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite
     if (skin) me.look = lookFor(me.design, skin);
     const foes = Array.from({ length: them?.length ?? n }, (_, i) => stand(them?.[i] ?? ['terminal', 'duck', 'clawd'][i % 3],
       i ? 0.06 + i * 0.12 : to, high > 0 && !i));
+    if (seated) foes[0].pose.sit = true;
     const all = [...foes, me], before = all.map(state);
     cast.splice(0, cast.length, ...all);
     const attack = ability(me.design.fight.ultra);
     attack.ultra(startRun(me), foes, o => {
       draws.hits.push([foes.indexOf(o), time - start, o.x, o.y]);
       return !reject;
-    }).then(() => { over = true; }, e => { over = true; if (!(e instanceof Cancelled)) failed = e; });
+    }, slips).then(() => { over = true; }, e => { over = true; if (!(e instanceof Cancelled)) failed = e; });
     async function frame(delta) {
       time += delta;
       const due = frames; frames = [];
@@ -120,6 +122,7 @@ async function play({ screen = small, place = places[0], n = 1, who = 'aphrodite
       }
       for (const c of cast) drawCompanion(c, time);
       drawStageFront(time); fx.draw(time);
+      drawn(time - start, foes);
       draws.end();
     }
     const fast = cut !== Infinity;
@@ -151,6 +154,45 @@ for (const screen of [small, big]) test(`one blow each from either side and on a
     }
     assert.ok(hits.every(([, t], i) => !i || t > hits[i - 1][1]));
   }
+});
+
+test('breaking on the empty spot never startles someone beside her', async () => {
+  let asked = 0, eyes;
+  const { hits, ms } = await play({ place: [0.4, 0.5], step: 16,
+    slips(foe, until) {
+      asked++;
+      assert.ok(until >= 350 && until <= 850);
+      eyes = foe.pose.eyes;
+      return { x: foe.x, y: foe.y };
+    },
+    sample(t, [foe]) {
+      if (asked) assert.equal(foe.pose.eyes, eyes);
+      assert.equal(fx.count(), 0);
+    },
+  });
+  assert.deepEqual([asked, hits], [1, []]);
+  assert.ok(ms < 3600);
+});
+
+test('the point meets each runner where it began, including an uneven row', async () => {
+  for (const [x, to, n] of [[0.7, 0.85, 1], [0.3, 0.15, 1], [0.44, 0.93, 3], [0.56, 0.07, 3]]) {
+    const { hits, tips } = await play({ screen: big, place: [x, to], n, step: 10, measure: true });
+    for (const [i, t, at] of hits) {
+      assert.ok(Math.abs(at - big[0] * (i ? 0.06 + i * 0.12 : to)) < 1, `runner ${i} moved to ${at}`);
+      assert.ok(Math.abs(tips.get(t) - at) < 1, `point at ${tips.get(t)}, runner at ${at}`);
+    }
+  }
+});
+
+test('the glass rolls behind her and unhurt onlookers all the way out', async () => {
+  let seen = 0;
+  await play({ place: [0.55, 0.74], measure: true, step: 40, sample(t, foes, draws) {
+    if (t >= 6230 && t < 7900) {
+      assert.ok(draws.tips.has(t), `glass missing behind companions at ${t}`);
+      seen++;
+    }
+  } });
+  assert.ok(seen > 40);
 });
 
 test('both shoulders and the point roll on the floor, right up to full height', async () => {
@@ -210,6 +252,35 @@ test('her own outfits can all blow the kiss', async () => {
   for (const skin of Object.keys(designs.aphrodite.skins)) await play({ skin, step: 80 });
 });
 
+test('a seated cat gets up to run and the admirer lands on its feet', async () => {
+  let saw = false;
+  await play({ them: ['cat'], seated: true, place: [0.2, 0.7, 1],
+    sample(t, [cat]) {
+      if (t > 2700 && t < 6200) assert.equal(cat.pose.sit, false);
+    },
+    drawn(t, [cat]) {
+      if (t > 8750 && t < 8940) {
+        saw = true;
+        assert.ok(cat.bbox.b <= floorY(), `feet at ${cat.bbox.b} below ${floorY()}`);
+      }
+    },
+  });
+  assert.ok(saw);
+});
+
+test('turning to run keeps the stride and eases the lean through upright', async () => {
+  let last;
+  await play({ step: 16, sample(t, [c]) {
+    if (t < 4200 || t > 4500) return;
+    if (last) {
+      assert.ok(Math.abs(c.rot - last.rot) < 0.05, `lean at ${t}`);
+      assert.ok(c.pose.stride > last.stride && c.pose.stride - last.stride < 0.3, `stride at ${t}`);
+    }
+    last = { rot: c.rot, stride: c.pose.stride };
+  } });
+  assert.ok(last.rot > 0.2);
+});
+
 test('a spectator runs off the ledge and can be picked up where it appears', async () => {
   await scene('aphrodite', async ({ world, C, D }) => {
     await world.play(5010);
@@ -224,21 +295,34 @@ test('a spectator runs off the ledge and can be picked up where it appears', asy
   });
 });
 
-test('a friendly knockback stays with the paper and the admirer who springs out of it', async () => {
-  await scene('aphrodite', async ({ world, B, D }) => {
+for (const friendly of [true, false]) test(`${friendly ? 'a friendly knockback' : 'whoever is beaten by an evil one'} stays with the paper and the admirer who springs out of it`, async () => {
+  await scene('aphrodite', async ({ world, B, C, E, D }) => {
+    D.friendly = friendly;
     await world.play(6704);
     assert.ok(D.ultra.struck.has(B));
     assert.ok(D.f.get(B).heldBy?.still);
+    const watchers = [C, E].map(c => D.watchRuns.get(c));
+    assert.ok(watchers.every(Boolean));
     const offsets = [];
     const stop = world.runtime.on('frame', () => offsets.push([B.hit?.x - B.x, B.hit?.y - B.y + B.jump]));
-    await world.play(2320);
+    await world.play(1584);
+    for (const c of [B, C, E]) {
+      assert.equal(c.jump, 0);
+      assert.ok(c.y < floorY() - 6 * c.s && Math.abs(c.hit.y - c.y) < 1, `${c.design.id} at ${c.y}`);
+      assert.equal(c.alpha, 1);
+    }
+    await world.play(736);
     stop();
+    assert.deepEqual([C, E].map(c => D.watchRuns.get(c)), watchers);
     assert.ok(offsets.length > 100);
     for (const [x, y] of offsets) {
       assert.ok(Math.abs(x) <= 9 * B.s && Math.abs(y) <= B.s, `click offset ${x}, ${y}`);
     }
+    assert.deepEqual([!!B.pose.sit, B.alpha], [false, 1], 'it goes down only when she lets go');
     await world.until(() => !D.ultra.on);
     assert.equal(D.f.get(B).heldBy, null);
+    await world.until(() => !C.alpha && !E.alpha, 5000);
+    if (!friendly) await world.until(() => B.alpha === 0, 5000);                 // (and then it pops)
     assert.deepEqual(world.errors, []);
   });
 });

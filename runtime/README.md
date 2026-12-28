@@ -79,9 +79,12 @@ a friend who is already on the way, and he can come at the blow that would decid
 Whoever a big attack is aimed at has up to half a second to end what it is doing (a hop, a trip) and be on its feet.
 One that needs longer is left out. When nobody needs any, the attack begins in the same frame.
 
-Two gods with matching big attacks (including Clawd) fight as equals. Once either is about to lose or finish it,
+Two gods with a big attack each (Clawd counts as one) fight as equals. Once either is about to lose or finish it,
 or time is up, the fighter with more hits left wins. Ties go to whoever landed the last blow, then to the first
-fighter. The winner uses its big attack on the other. Nobody watching is struck.
+fighter. The winner uses its big attack on the other. Three times in ten the other tries its own first
+(`engine/gods-finish.js`): the winner gets out of its way at the last moment, it comes down on the empty place, and then
+comes the winner's. That takes an attack that can miss (`clear` beside its `ultra`: `engine/abilities/miss.js`) and a place to
+go. Whoever is struck is knocked out for a moment and is helped up. Only an evil one pops. Nobody watching is struck.
 
 Known limits of a duel:
 
