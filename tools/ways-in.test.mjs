@@ -17,6 +17,10 @@ import { canCopy, createFromCompanion, lostWords, NOT_COPIED } from '../maker/ed
 import { createFromPicture, sourceOf } from '../maker/editor/from-picture.js';
 import { textsWith } from '../maker/editor/kit.js';
 import { createStart, OPEN_PICTURE } from '../maker/editor/start.js';
+import { openPicture } from '../maker/picture-file.js';
+import { MAX_BYTES } from '../maker/skin/file.js';
+import { encodePng, openSkin } from '../maker/skin/index.js';
+import { chunk } from '../maker/skin/png.js';
 import { cleanSource } from '../maker/source.js';
 import { groundFor, pictureOf } from './lib/test-pictures.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
@@ -235,11 +239,12 @@ const file = (name, type = 'image/png') => ({ name, type, size: 100, slice: () =
 
 // A PNG that says it has this size. What is in it is for the test to say.
 function png(name, width, height) {
-  const bytes = new Uint8Array(40), view = new DataView(bytes.buffer);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); view.setUint32(8, 13); bytes.set([0x49, 0x48, 0x44, 0x52], 12); view.setUint32(16, width); view.setUint32(20, height);
-  return Object.assign(new Blob([bytes], { type: 'image/png' }), { name });
+  const head = new Uint8Array(13), view = new DataView(head.buffer);
+  view.setUint32(0, width); view.setUint32(4, height); head.set([8, 6], 8);
+  return new File([Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', head), chunk('IDAT', Uint8Array.of(1)), chunk('IEND')], name, { type: 'image/png' });
 }
 const icon = made(64, 64, (x, y) => (Math.hypot(x - 32, y - 32) < 28 ? [200, 60 + y, 90, 255] : [0, 0, 0, 0]));
+const skinFile = async (picture = TEST_SKINS.gardener.draw()) => new File([await encodePng(picture)], 'skin.png', { type: 'image/png' });
 
 // The page for a picture, with files that are what the test says. drawn: what is asked of the reader; without it it's worked out in the page.
 function pictures({ files = {}, onSkin = null, reader, kind = 'legs', ...own } = {}) {
@@ -281,7 +286,7 @@ test('what the browser has lost is there again: the picture and its drawing, and
   assert.ok(squares.size > 50);
   lose();
   assert.deepEqual([page.find('.ed-photo').pixels?.data, drawn.squares], [sprite.data, squares]);
-  page.choose(png('skin.png', 64, 64));
+  page.choose(await skinFile());
   await until(() => page.find('.ed-is-skin'), 'the question');
   const { data } = page.find('.ed-photo').pixels;
   lose();
@@ -358,8 +363,8 @@ test('every refusal says what to do, and leaves the picture that was there', () 
 }));
 
 test('nothing to draw: one line, no empty page, and no way on', () => quietly(async () => {
-  const plain = made(60, 60, () => [70, 130, 170, 255]), nothing = made(60, 60, () => [0, 0, 0, 0]), thin = made(1200, 12, x => [x % 40 < 20 ? 200 : 40, 60, 60, 255]);
-  for (const [picture, code] of [[plain, 'one-color'], [nothing, 'empty'], [thin, 'narrow'], [{ ...plain, data: plain.data.subarray(8) }, 'damaged']]) {
+  const plain = made(60, 60, () => [70, 130, 170, 255]), nothing = made(60, 60, () => [0, 0, 0, 0]), thin = made(480, 8, x => [x % 40 < 20 ? 200 : 40, 60, 60, 255]);
+  for (const [picture, code] of [[plain, 'one-color'], [nothing, 'empty'], [thin, 'narrow'], [made(513, 400, () => [1, 2, 3, 255]), 'damaged'], [{ ...plain, data: plain.data.subarray(8) }, 'damaged']]) {
     const page = pictures({ files: { 'a.png': { picture } } }), { error } = console;
     console.error = () => {};
     page.choose('a.png');
@@ -374,9 +379,9 @@ test('nothing to draw: one line, no empty page, and no way on', () => quietly(as
 
 test('a player skin is asked about, and an icon of the same size isn’t', () => quietly(async () => {
   const skin = TEST_SKINS.gardener.draw();
-  const given = [], choose = (page, name) => page.choose(png(name, 64, 64)), files = { 'skin.png': { picture: skin }, 'icon.png': { picture: icon } };
+  const given = [], files = { 'skin.png': { picture: skin }, 'icon.png': { picture: icon } };
   const page = pictures({ files, onSkin: file => given.push(file.name) });
-  choose(page, 'skin.png');
+  page.choose(await skinFile());
   await until(() => page.find(key('picture:asSkin')), 'the question');
   assert.deepEqual([page.find('.ed-says').textContent, page.focus()], [words('picture.skin'), 'picture:asPicture']);
   page.to('picture:asSkin');
@@ -385,18 +390,50 @@ test('a player skin is asked about, and an icon of the same size isn’t', () =>
   await page.drawn();
   // Without anybody who takes one it says where that is done.
   const alone = pictures({ files });
-  choose(alone, 'skin.png');
+  alone.choose(await skinFile());
   await until(() => alone.find(key('picture:asPicture')), 'the question');
   assert.deepEqual([alone.find(key('picture:asSkin')), alone.find('.ed-is-skin').textContent.includes(words('picture.skinWhere'))], [null, true]);
-  choose(alone, 'icon.png');
+  alone.choose(new File([await encodePng(icon)], 'icon.png'));
   await alone.drawn();
   assert.equal(alone.find('.ed-is-skin'), null);
+}));
+
+test('choosing and dropping a picture agree with adding the PNG as a player skin', () => quietly(async () => {
+  const skin = TEST_SKINS.gardener.draw(), old = TEST_SKINS.keeper.draw();
+  const larger = (picture, k) => made(64 * k, picture.height * k, (x, y) => {
+    const at = (Math.floor(y / k) * 64 + Math.floor(x / k)) * 4;
+    return picture.data.subarray(at, at + 4);
+  });
+  const large = new File([await encodePng(skin), new Uint8Array(MAX_BYTES)], 'large.png', { type: 'image/png' });
+  const broken = await encodePng(skin);
+  broken[29] ^= 1;    // the header's checksum
+  const damaged = new File([broken], 'broken.png', { type: 'image/png' });
+  for (const [picture, file] of [[skin], [old], [larger(skin, 2)], [larger(old, 4)], [larger(skin, 8)], [skin, large], [skin, damaged]]) {
+    const input = file ?? await skinFile(picture), direct = await openSkin(new Uint8Array(await input.arrayBuffer()));
+    assert.equal(!!direct.refused, !!file);
+    const chosen = pictures({ open: openPicture, onSkin() {} });
+    const ready = page => input === damaged ? page.find('.ed-why')?.textContent === words('picture.no.damaged') : page.find('.ed-is-skin, .ed-picture-work');
+    let start, sent = false;
+    globalThis.createImageBitmap = async () => ({ ...picture, pixels: picture, close() {} });
+    try {
+      chosen.choose(input);
+      await until(() => ready(chosen), input.name);
+      assert.equal(!!chosen.find(key('picture:asSkin')), !direct.refused);
+      if (input === large) await chosen.drawn();
+      chosen.way.destroy();
+      start = ask();
+      assert.ok(asks(start, 'dropped', { files: [input], otherwise: () => { sent = true; } }));
+      await until(() => sent || ready(start), input.name);
+      assert.equal(sent, !direct.refused);
+      if (input === large) await until(() => start.find('.ed-view canvas.spr')?.width, 'the drawing');
+    } finally { delete globalThis.createImageBitmap; start?.start.destroy(); }
+  }
 }));
 
 test('left while it asks about a skin, or while a picture is still being opened, that is there again', () => quietly(async () => {
   const files = { 'skin.png': { picture: TEST_SKINS.gardener.draw() }, 'a.png': { picture: photo }, 'b.png': { picture: sprite } };
   const asked = pictures({ files });
-  asked.choose(png('skin.png', 64, 64));
+  asked.choose(await skinFile());
   await until(() => asked.find(key('picture:asPicture')), 'the question');
   let state = asked.way.state();
   asked.way.destroy();
@@ -462,7 +499,7 @@ test('of several files dropped at once one is used, and the page names the other
   drop(page, file('bad.png'), json);
   await until(() => note().textContent.includes(words('picture.no.damaged')), 'the reason');
   assert.deepEqual([note().textContent, page.said()], Array(2).fill(`${words('picture.no.damaged')} ${said('Kim.json')}`));
-  drop(page, png('skin.png', 64, 64), json);
+  drop(page, await skinFile(), json);
   await until(() => page.find('.ed-is-skin'), 'the question');
   assert.equal(note().textContent, said('Kim.json'));
   page.way.destroy();
@@ -481,7 +518,7 @@ test('files dropped at the first question: a picture among them opens its page, 
   const skin = TEST_SKINS.gardener.draw();
   globalThis.createImageBitmap = async () => ({ ...skin, pixels: skin, close() {} });
   try {
-    assert.equal(drop(json, png('skin.png', skin.width, skin.height), file('photo.jpg', 'image/jpeg')), true);
+    assert.equal(drop(json, await skinFile(skin), file('photo.jpg', 'image/jpeg')), true);
     await until(() => sent.length, 'they are handed on', 3000);
   } finally { delete globalThis.createImageBitmap; }
   assert.deepEqual([sent.splice(0), !!page.find('.ed-kinds')], [[['Kim.json', 'skin.png', 'photo.jpg']], true], 'and the question stays');
@@ -546,13 +583,14 @@ test('a picture that’s dropped on the question opens its page, and anything el
   const skins = [], notes = Object.assign(new Blob(['words'], { type: 'text/plain' }), { name: 'notes.txt' });
   let inside = null;                                           // (what the browser finds in the newest one)
   globalThis.createImageBitmap = async () => ({ ...inside, pixels: inside, close() {} });
-  const one = (name, picture) => { inside = picture; return png(name, picture.width, picture.height); }, aSkin = () => one('skin.png', TEST_SKINS.gardener.draw()), aPhoto = () => one('photo.png', photo);
+  const one = (name, picture) => { inside = picture; return png(name, picture.width, picture.height); }, aPhoto = () => one('photo.png', photo);
+  const aSkin = async () => { inside = TEST_SKINS.gardener.draw(); return skinFile(inside); };
   const drop = (page, ...files) => asks(page, 'dropped', { files, otherwise: () => skins.push(files[0].name) }), isQuestion = page => !!page.find('.ed-kinds');
   const drawn = (page, width) => until(() => page.find('.ed-view canvas.spr')?.width === width, 'its drawing', 3000);
   try {
     const page = ask();
     assert.deepEqual([drop(page, notes), skins, isQuestion(page)], [false, [], true]);
-    assert.equal(drop(page, aSkin()), true);
+    assert.equal(drop(page, await aSkin()), true);
     await until(() => skins.length, 'the skin is handed on', 3000);
     assert.deepEqual([skins, isQuestion(page)], [['skin.png'], true]);
     assert.equal(drop(page, one('icon.png', icon)), true, 'an icon of the same size');
@@ -581,7 +619,7 @@ test('a picture that’s dropped on the question opens its page, and anything el
     await drawn(there, 24);
     assert.equal(drop(there, one('sprite.png', sprite)), true);
     await drawn(there, 14);
-    assert.equal(drop(there, aSkin()), true);
+    assert.equal(drop(there, await aSkin()), true);
     await until(() => there.find(key('picture:asPicture')), 'whether it is a skin', 3000);
     assert.deepEqual(skins, ['skin.png'], 'it is asked first');
     there.start.destroy();
@@ -626,7 +664,7 @@ test('a drawing of any kind goes into a clean source', () => {
 
 // ---------- the frame ----------
 function framed(width = 400, height = 300) {
-  const page = openPage(), told = [], crop = createCrop({ width, height, label: 'part', onChange: part => told.push(part) });
+  const page = openPage(), told = [], crop = createCrop({ width, height, t, onChange: part => told.push(part) });
   page.body.append(crop.element);
   crop.element.box = [100, 50, 200, 150];                      // (half as large on the page as it is)
   const at = (x, y) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100 + x / 2, clientY: 50 + y / 2 });
@@ -668,6 +706,26 @@ test('with the keys the arrows move the frame, and with Shift they change its si
   assert.equal(told.at(-1), null, 'as large as the picture it’s none');
   crop.show([10, 10, 20, 20]);
   assert.equal(frame.style.left, '2.5%');
+});
+
+test('the frame says where the part begins and how large it is in the picture', () => {
+  const { frame, told, crop } = framed(), said = crop.element.querySelector('[role="status"]');
+  assert.ok(said);
+  assert.equal(frame.getAttribute('aria-describedby'), said.getAttribute('id'));
+  assert.equal(said.textContent, 'Column 1, row 1: 400 × 300');
+  for (const [arrow, shiftKey] of [['Left', true], ['Up', true], ['Right', false], ['Down', false], ['Right', true], ['Down', true]]) {
+    press(frame, `Arrow${arrow}`, { shiftKey });
+    const [x, y, w, h] = told.at(-1) ?? [0, 0, 400, 300];
+    assert.equal(said.textContent, `Column ${x + 1}, row ${y + 1}: ${w} × ${h}`);
+  }
+});
+
+test('the paper and the picture repeat a square of four equal quarters', () => {
+  for (const [css, name, size] of [[EDITOR_CSS, '.ed-paper', 'calc(var(--sq) * 2)'], [WAYS_CSS, '.ed-crop', '16px']]) {
+    const rule = css.split(name + ' {')[1].split('}')[0];
+    assert.match(rule, /background: conic-gradient\((.+) 0deg 90deg, (.+) 90deg 180deg, \1 180deg 270deg, \2 270deg 360deg\)/);
+    assert.ok(rule.includes(`0 0 / ${size} ${size};`));
+  }
 });
 
 // Both can be on the page at once. (One name for the page with a picture and for the small pictures of an animation squeezed

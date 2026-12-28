@@ -4,14 +4,17 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { AT_ONCE, checkPicture, LIMITS, openPicture, PROBLEMS } from '../maker/picture-file.js';
-import { encodePng } from '../maker/skin/png.js';
+import { checkSkinFile } from '../maker/skin/file.js';
+import { chunk, encodePng } from '../maker/skin/png.js';
 
 const text = value => [...value].map(ch => ch.charCodeAt(0));
 const big = (value, n) => Array.from({ length: n }, (_, i) => Math.floor(value / 256 ** (n - 1 - i)) & 255), small = (value, n) => big(value, n).reverse();
 const bytes = (...parts) => Uint8Array.from(parts.flat());
 
 // The beginning of a file of each kind, as far as its size and a little further.
-const png = (w, h) => bytes(0x89, text('PNG\r\n\u001a\n'), big(13, 4), text('IHDR'), big(w, 4), big(h, 4), 8, 6, 0, 0, 0, big(0, 4), text('....'));
+const signature = bytes(0x89, text('PNG\r\n\u001a\n'));
+const header = (w, h, kind = 6, bits = 8) => chunk('IHDR', bytes(big(w, 4), big(h, 4), bits, kind, 0, 0, 0));
+const png = (w, h) => Buffer.concat([signature, header(w, h), chunk('IDAT', bytes(1)), chunk('IEND')]);
 const segment = (mark, data) => [0xff, mark, big(data.length + 2, 2), data].flat();
 const jpeg = (w, h, { before = [segment(0xe0, text('JFIF\0....')), segment(0xdb, Array(65).fill(1))], mark = 0xc0, after = [] } = {}) => bytes(0xff, 0xd8, before.flat(), segment(mark, [8, big(h, 2), big(w, 2), 3, Array(9).fill(1)].flat()), 0xff, 0xda, 0, 2, after.flat());
 // first: where its first picture lies, [left, top, width, height]. between: what stands before that.
@@ -32,6 +35,29 @@ test('each kind says its size', () => {
 test('a PNG that was really written says it, too', async () => {
   const file = await encodePng({ width: 7, height: 5, data: new Uint8ClampedArray(140) });
   assert.deepEqual(checkPicture(file), { kind: 'png', width: 7, height: 5 });
+});
+test('pictures and skins make the same checks before decoding a PNG', async () => {
+  const head = header(64, 32, 3), colors = chunk('PLTE', bytes(1, 2, 3)), clear = chunk('tRNS', bytes(150));
+  const pixels = chunk('IDAT', bytes(7)), end = chunk('IEND'), parts = [head, colors, clear, pixels, end];
+  const join = (...chunks) => Buffer.concat([signature, ...chunks]);
+  const bad = part => { const copy = part.slice(); copy[copy.length - 1] ^= 1; return copy; };
+  const odd = join(head, bad(chunk('tEXt')), colors, clear, pixels, end, head);
+  assert.deepEqual(checkPicture(odd), { kind: 'png', width: 64, height: 32 });
+  assert.deepEqual(Buffer.from(checkSkinFile(odd).png), join(...parts));
+  assert.equal(checkPicture(odd.subarray(0, 33), odd.length).height, 32);
+  let decoded = false;
+  for (const wrong of [
+    ...parts.map((part, i) => join(...parts.with(i, bad(part)))),
+    join(header(64, 32, 3, 16), colors, pixels, end), join(head, head, colors, pixels, end),
+    join(head, pixels, end), join(head, clear, colors, pixels, end), join(head, colors, pixels, clear, end),
+    join(head, colors, colors, pixels, end), join(head, colors, chunk('BadA'), pixels, end),
+    join(head, colors, end), join(head, colors, pixels), join(...parts).subarray(0, -1),
+  ]) {
+    assert.throws(() => checkSkinFile(wrong), { code: 'damaged' });
+    assert.throws(() => checkPicture(wrong), refused('damaged'));
+    assert.equal((await openPicture(file(wrong), { decode() { decoded = true; } })).refused.code, 'damaged');
+  }
+  assert.equal(decoded, false);
 });
 test('a JPEG’s size is found behind whatever comes before it', () => {
   const notes = segment(0xe1, Array(60000).fill(0xff)), before = [notes, notes, segment(0xc4, [0, 1, 2]), [0xff, 0xff, 0xff], segment(0xfe, text('a comment')).slice(1)];
@@ -79,7 +105,7 @@ test('any other bytes behind the first ones give a size or are refused', () => {
   let seed = 7;
   const random = () => ((seed = (seed * 16807) % 2147483647) & 255);
   for (const file of [png(20, 30), jpeg(20, 30), gif(20, 30), webp.lossy(20, 30), webp.lossless(20, 30), webp.more(20, 30)]) for (let i = 0; i < 500; i++) {
-    const wrong = file.slice();
+    const wrong = Uint8Array.from(file);
     for (let k = 0; k < 4; k++) wrong[random() % wrong.length] = random();
     try { const { width, height } = checkPicture(wrong); assert.ok(width > 0 && height > 0 && width <= LIMITS.side && height <= LIMITS.side && width * height <= LIMITS.pixels); } catch (err) { assert.equal(err.name, 'PictureFileError'); }
   }
@@ -173,6 +199,28 @@ test('one that takes longer than ten seconds is given up, and closed when it com
     next.done();
     assert.equal((await after).picture.width, 9);
   } finally { mock.timers.reset(); }
+});
+test('a late decoder keeps its place until it gives back its bitmap or fails', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const input = file(png(20, 20)), { log, browser, done } = pretended(20, 20);
+  for (const fails of [false, true, false]) {
+    let reject;
+    const first = openPicture(input, fails ? { decode: () => new Promise((_, no) => { reject = no; }) } : browser);
+    await until(() => fails ? !!reject : log.length === 1);
+    const others = [openPicture(input, browser), openPicture(input, browser)];
+    t.mock.timers.tick(LIMITS.wait);
+    assert.equal((await first).refused.code, 'slow');
+    await soon();
+    assert.deepEqual(log, fails ? [] : ['decode image/png']);
+    for (const other of others) assert.equal((await other).refused.code, 'slow');
+    if (fails) reject(new Error()); else done();
+    await soon();
+    assert.deepEqual(log.splice(0), fails ? [] : ['decode image/png', 'close']);
+  }
+  const last = openPicture(input, browser);
+  await until(() => log.length === 1);
+  done();
+  assert.equal((await last).picture.width, 20);
 });
 test('a file that can’t be read to its end is given up as well, and the next one opens', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });

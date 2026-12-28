@@ -5,7 +5,8 @@
 //
 // What kind of picture it is and how large is read from its bytes here, before anything decodes it: a small file can
 // say it's 60,000 pixels wide, and a decoder makes room for all of them. Then the browser decodes it. Nothing leaves the page.
-// (A player skin is a PNG with the size of one, isSkinSize in skin/file.js: who opens a file asks that first, with checkPicture.)
+import { pngSize } from './skin/file.js';
+import { isPng } from './skin/png.js';
 
 const MB = 1024 * 1024;
 export const LIMITS = { bytes: 20 * MB, pixels: 24e6, side: 10000, wait: 10000 };   // 24 million pixels are 96 MB decoded; wait in milliseconds
@@ -28,10 +29,7 @@ const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from
 const viewOf = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 // (A DataView throws past its end: a file that ends too early.)
 const KINDS = [
-  { kind: 'png', is: bytes => startsWith(bytes, 0, '\u0089PNG\r\n\u001a\n'), size(view, bytes) {
-    if (view.getUint32(8) !== 13 || !startsWith(bytes, 12, 'IHDR')) return null;
-    return [view.getUint32(16), view.getUint32(20)];
-  } },
+  { kind: 'png', is: isPng, size: (_, bytes, length) => pngSize(bytes, { checkSize, headerOnly: bytes.length < length }) },
   { kind: 'jpeg', is: bytes => startsWith(bytes, 0, '\u00ff\u00d8\u00ff'), size: jpegSize },
   { kind: 'gif', is: bytes => startsWith(bytes, 0, 'GIF87a') || startsWith(bytes, 0, 'GIF89a'), size: gifSize },
   { kind: 'webp', is: bytes => startsWith(bytes, 0, 'RIFF') && startsWith(bytes, 8, 'WEBP'), size: webpSize },
@@ -102,11 +100,14 @@ function checked(bytes, length) {
   const found = KINDS.find(({ is }) => is(bytes));
   if (!found) throw new PictureFileError('not-picture');
   let size = null;
-  try { size = found.size(viewOf(bytes), bytes); } catch (err) { if (!(err instanceof RangeError)) throw err; }
+  try { size = found.size(viewOf(bytes), bytes, length); } catch (err) { if (!(err instanceof RangeError)) throw err; }
   if (!size || size.includes(0)) throw new PictureFileError('damaged');
   const [width, height, end = length] = size;
-  if (Math.max(width, height) > LIMITS.side || width * height > LIMITS.pixels) throw new PictureFileError('too-large');
+  checkSize(width, height);
   return { kind: found.kind, width, height, end };
+}
+function checkSize(width, height) {
+  if (Math.max(width, height) > LIMITS.side || width * height > LIMITS.pixels) throw new PictureFileError('too-large');
 }
 
 // ---------- its pixels ----------
@@ -129,21 +130,25 @@ const BROWSER = {
 };
 
 // One after the other: two large ones at once would need twice the memory.
-let before = Promise.resolve();
+let before = Promise.resolve(), decoding = false;
 // Returns a promise for { picture: { width, height, data } } or { refused: { code, text } }; it never fails.
 export function openPicture(file, browser = BROWSER) {
   const mine = before.then(() => opened(file, browser)).then(picture => ({ picture }), err => {
     const code = err instanceof PictureFileError ? err.code : 'damaged';
     return { refused: { code, text: PROBLEMS[code] } };
   });
-  before = mine;
+  before = mine.then(() => {});
   return mine;
 }
 async function opened(file, { decode, pixels }) {
+  // A decoder that outlived its deadline still has the place until it answers.
+  if (decoding) throw new PictureFileError('slow');
   if (file.size > LIMITS.bytes) throw new PictureFileError('too-big');
   const { kind, width, height, end } = checked(new Uint8Array(await inTime(file.arrayBuffer())), file.size);
   // (Its kind goes along, so that nothing else in it is taken for one.)
-  const bitmap = await inTime(decode(file.slice(0, end, `image/${kind}`)));
+  const job = decode(file.slice(0, end, `image/${kind}`));
+  decoding = true;
+  const bitmap = await inTime(Promise.resolve(job).finally(() => { decoding = false; }));
   try {
     const { width: w, height: h } = bitmap;
     if (!(w === width && h === height) && !(w === height && h === width)) throw new PictureFileError('damaged');   // (it said something else)

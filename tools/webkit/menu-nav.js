@@ -182,8 +182,10 @@ await part('search', async () => {
     check(`search “${text}”`, found().join(', ') || 'nothing', found().includes(id));
   }
   await search('bit');
+  await new Promise(done => setTimeout(done, 700));
+  const heard = one('.said[role="status"]').textContent;
   const names = all('.pick').map(words), last = names.findLastIndex(name => /bit/i.test(name)), first = names.findIndex(name => !/bit/i.test(name));
-  check('names come before descriptions', names.join(', '), first > 0 && last < first && all('.group h3').at(-1).textContent === 'Found in the description');
+  check('names come before descriptions and the count includes both', [names, heard], Number.parseInt(heard, 10) === found().length && first > 0 && last < first && all('.group h3').at(-1).textContent === 'Found in the description');
   await search('enguin');
   check('a description is searched by the start of its words', found().join(', ') || 'nothing', !found().includes('tux'));
   await speak('ja');
