@@ -267,6 +267,25 @@ test('a stalled player times out without playing when the file eventually arrive
   assert.deepEqual(events, []);
 });
 
+test('out of sight, where a Show me wakes everybody, it says that something could not be had, and not that they are paused', async () => {
+  const host = sender(), showMe = await start(['duck'], host.from);
+  live.runtime.pause();
+  let woken = 0;
+  const wake = () => { woken++; live.runtime.resume(); };
+  const asked = showMe.play('duck', 'think', { wake }), without = showMe.play('duck', 'think');
+  await setImmediate();
+  host.fail();
+  assert.deepEqual([await asked, await without, woken], [not('failed'), not('paused'), 0]);
+  warnings = [];
+  const again = showMe.play('duck', 'think', { wake });
+  await setImmediate();
+  host.arrive();
+  let answer;
+  again.then(result => { answer = result; });
+  assert.ok(await live.until(() => answer));
+  assert.deepEqual([answer, woken], [{ played: true, reason: null }, 1]);
+});
+
 test('a runtime destroyed while it comes leaves nothing behind, and the next one has its Show me', async () => {
   const host = sender(), showMe = await start(['clawd', 'duck'], host.from, { options: { companions: ['clawd'] } });
   const shown = ['clawd', 'duck'].map(id => showMe.play(id, 'think')), brought = showMe.bring();
