@@ -196,6 +196,23 @@ test('one who is picked up in the middle of it is out of it: none of the hits st
   assert.ok(taken && before > 0 && after === 0, `picked up at ${taken}, ${before} before that, ${after} after it`);
 });
 
+test('one who is taken away once it has landed gets no tick any more', async () => {
+  const ticks = async takes => {
+    let seen = 0, pen = null, taken = false;
+    const got = await play({ ...LARGE, foes: [0.7], watch(S, now, [foe]) {
+      if (!pen) {
+        pen = env.ctx;
+        env.ctx = new Proxy(pen, { set: (to, key, value) => { if (key === 'fillStyle' && value === '#2FA45B') seen++; to[key] = value; return true; } });
+      }
+      if (takes && !taken && S.hold[0].struck) { taken = true; Object.assign(foe, { held: true, anchor: null, gen: foe.gen + 1, x: foe.x - 900 }); }
+    } });
+    assert.deepEqual([got.errors.map(String), taken], [[], takes]);
+    return seen;
+  };
+  const [stays, taken] = [await ticks(false), await ticks(true)];
+  assert.ok(stays > 0 && taken === 0, `${stays} for one who stays, ${taken} for one in a hand`);
+});
+
 test('one who watches and leaves before they come: nothing flies up and nothing lands where it would be', async () => {
   const flies = async leaves => {
     let its = null, left = false, near = 0;
