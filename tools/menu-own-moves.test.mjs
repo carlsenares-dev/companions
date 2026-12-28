@@ -1,16 +1,20 @@
 // A person's own animations on a companion's tab Moves (ui/menu/own-moves.js, ui/menu/pages/moves-own.js), as somebody uses them: with the
 // page's own buttons, on both hosts, over what is really kept (maker/own-animations.js) on their disks.
 //   node --test tools/menu-own-moves.test.mjs        node tools/menu-own-moves.test.mjs 400      (that many random runs, in the place of four)
-import { drawn, fileOf, idFor, later, numberOf, redrawn, settle } from './lib/animation-windows.mjs';  // (first: it brings what the engine needs of a page while it loads)
+import { designOf, drawn, fileOf, gate, idFor, later, numberOf, redrawn, settle } from './lib/animation-windows.mjs';  // (first: it brings what the engine needs of a page while it loads)
 import { movesPage } from './lib/moves-page.mjs';
 import { hostWorld, onBoth } from './lib/own-hosts-outside.mjs';
 import { sixes } from './lib/play-windows.mjs';
-import { press } from './lib/pretend-page.mjs';
+import { paintedOf } from './lib/our-plays.mjs';
+import { press, until } from './lib/pretend-page.mjs';
 import assert from 'node:assert/strict';
+import { forAll } from '../engine/activity.js';
 import { readKept } from '../engine/made-file.js';
-import { writeAnimation } from '../engine/own-file.js';
+import { writeAnimation, writeSkin } from '../engine/own-file.js';
+import { STRINGS } from '../ui/strings.js';
 
 const FILE = 'menu-own-moves', [A, B, C, D] = [1, 2, 3, 4].map(idFor), BIT = 'bit';
+const SAVE = STRINGS['made.saveFile'] + STRINGS['made.saveHolds'];
 const inKept = text => { const { play } = JSON.parse(text); return { id: play.id, name: play.name, as: play.as, n: numberOf(JSON.parse(text)) }; };
 const kept = w => [...w.made().values()].map(inKept).map(({ name, as, n }) => `${name} ${as} ${n}`).sort(), begun = w => [...w.drafts().values()].map(text => JSON.parse(text)).map(({ name, source }) => `${name ?? '-'} ${numberOf(source)}`).sort();
 
@@ -25,7 +29,7 @@ async function begin({ w, finish, t }, files = [], how = {}) {
 }
 // Somebody makes a new one in that group and uses it.
 async function makes({ page, finish }, group, n, name, { as, uses = true } = {}) {
-  await page.click(`moves:new:${group}`);
+  await page.make(group);
   const { id, as: its } = page.editor.given;
   page.editor.draws(drawn(n, { id, as: as ?? its }), name);
   await settle();
@@ -38,10 +42,10 @@ async function makes({ page, finish }, group, n, name, { as, uses = true } = {})
 onBoth(FILE, 'where one can be made, there is a way to a new one; Dances are only there for that', async its => {
   const { page, window } = await begin(its);
   assert.deepEqual(page.groups(), ['Walk', 'Sleep', 'Travel', 'Free time', 'Dances', 'Attacks', 'Basics']);
-  assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['+'], '+', '+', '+', '+', false]);
+  assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['+'], '+', '+', '+', '+', true]);
   assert.equal(page.find('does:walk'), null, 'nothing to choose from yet');
-  for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'attack']]) {
-    await page.click(`moves:new:${group}`);
+  for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['travel', 'travel'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'attack']]) {
+    await page.make(group);
     assert.deepEqual([page.isOpen(), page.editor.given.as, page.editor.given.design.id], [true, as, BIT], group);
     page.editor.back();
     await settle();
@@ -83,6 +87,242 @@ onBoth(FILE, 'one that is left unfinished waits in its group, goes on, and can b
   assert.deepEqual([page.theirs('walk'), kept(its.w), begun(its.w)], [['(My walk)'], ['My walk walk 1'], []]);
 });
 
+onBoth(FILE, 'each animation keeps its own still until the drawing or the skin changes', async its => {
+  const { page, window } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp']]);
+  await its.finish(until(() => page.find(`own:${A}`).querySelector('.still'), 'the strip of stills'));
+  const picture = id => page.find(`own:${id}`).querySelector('.still canvas');
+  const first = picture(A), other = picture(B);
+  assert.ok(first && other && first !== other);
+  assert.equal(first.getContext('2d').colors.size, 0, 'nothing has come into view');
+  await page.click(`does:${B}`);
+  assert.ok(picture(A) === first && picture(B) === other);
+  await page.choose(A, 'Change');
+  page.editor.draws(drawn(7, { id: A, as: 'walk' }), 'Strut'); await settle();
+  page.editor.back(); await settle();
+  const draft = picture(A);
+  assert.ok(draft && draft !== first && picture(B) === other);
+  page.render();
+  assert.ok(picture(A) === draft);
+  window.runtime.setCompanion(BIT, { skin: 'gold' }); await settle(); page.render();
+  const gold = picture(A);
+  assert.ok(gold && gold !== draft && picture(B) && picture(B) !== other);
+  await page.choose(A, 'Discard changes');
+  const saved = picture(A);
+  assert.ok(saved && saved !== gold);
+});
+
+for (const ways of ['tiles', 'groups']) {
+  onBoth(FILE, `${ways}: the moment is heard once, and only shown where there is more than one moment`, async its => {
+    const files = [[1, 'hop', 'Bounce'], [2, 'travel', 'Glide'], [3, 'win', 'Cheers'], [4, 'lose', 'Sigh']];
+    const { page } = await begin(its, files, { ways });
+    for (const [n, as, name] of files) {
+      const group = 'moves:' + ({ hop: 'walk', travel: 'travel', win: 'attacks', lose: 'attacks' })[as];
+      if (ways === 'groups' && !page.place.isOpen(group)) await page.click(group);
+      const button = page.find(`own:${idFor(n)}`), words = STRINGS[`editor.when.${as}`], label = button.getAttribute('aria-label');
+      assert.ok(label.includes(name));
+      assert.equal(label.split(words).length, 2);
+      assert.equal(button.textContent.includes(words), as !== 'travel');
+      assert.ok(!button.querySelector('.still')?.textContent.includes(words));
+    }
+  });
+
+  onBoth(FILE, `${ways}: New names the moments, with direct entry when only one fits`, async its => {
+    const { page, window } = await begin(its, [], { ways });
+    const open = async group => { if (ways === 'groups') await page.click('moves:' + group); };
+    for (const [group, names] of [['walk', ['When it walks', 'When it hops']], ['free', ['Now and then', 'With the mouse pointer']], ['attacks', ['When a bug turns up', 'When it wins', 'When it loses']]]) {
+      await open(group);
+      const focus = 'moves:new:' + group;
+      assert.equal(page.find(focus).getAttribute('aria-haspopup'), 'menu');
+      await page.key(focus);
+      const items = page.container.querySelectorAll('.pop button');
+      assert.deepEqual(items.map(item => item.textContent), names);
+      assert.ok(items.every(item => item.getAttribute('role') === 'menuitem'));
+      items.at(-1).click(); await settle();
+      assert.equal(page.editor.given.as, { walk: 'hop', free: 'pointer', attacks: 'lose' }[group]);
+      page.editor.back(); await settle();
+    }
+    await open('travel');
+    await page.key('moves:new:travel');
+    assert.equal(page.editor.given.as, 'travel');
+    page.editor.back(); await settle();
+    const flier = await movesPage(its.t, window, { ways, chosen: 'jellyfish' });
+    if (ways === 'groups') await flier.click('moves:travel');
+    assert.equal(flier.find('moves:new:travel'), null);
+    if (ways === 'groups') await flier.click('moves:walk');
+    await flier.key('moves:new:walk');
+    assert.equal(flier.editor.given.as, 'fly');
+  });
+
+  onBoth(FILE, `${ways}: the only new attack of a nonfighter is for bugs`, async its => {
+    const bit = designOf(BIT), quiet = { ...bit, moves: { ...bit.moves, no: [...bit.moves.no ?? [], 'fight.duel'] } };
+    const { page } = await begin(its, [], { ways, window: { bases: { bit: quiet } } });
+    if (ways === 'groups') await page.click('moves:attacks');
+    await page.key('moves:new:attacks');
+    assert.equal(page.editor.given.as, 'attack');
+  });
+
+  onBoth(FILE, `${ways}: picks, resets and Undo in a shared group are independent`, async its => {
+    const { page, chosen } = await begin(its, [[1, 'walk', 'Stride'], [2, 'hop', 'Jump'], [3, 'attack', 'Kick'], [4, 'win', 'Cheer'], [5, 'lose', 'Sigh']], { ways });
+    if (ways === 'groups') await page.click('moves:walk');
+    await page.click('does:' + A); await page.click('does:' + B);
+    assert.deepEqual([chosen('walk'), chosen('hop')], [A, B]);
+    await page.click('does:walk');
+    assert.deepEqual([chosen('walk'), chosen('hop')], [null, B]);
+    await page.back();
+    assert.deepEqual([chosen('walk'), chosen('hop')], [A, B]);
+    if (ways === 'groups') await page.click('moves:attacks');
+    for (const id of [C, D, idFor(5)]) await page.click('does:' + id);
+    const picks = () => ['attack', 'win', 'lose'].map(chosen);
+    assert.deepEqual(picks(), [C, D, idFor(5)]);
+    await page.click('does:' + D);
+    assert.deepEqual(picks(), [C, null, idFor(5)]);
+    await page.back();
+    assert.deepEqual(picks(), [C, D, idFor(5)]);
+  });
+
+  onBoth(FILE, `${ways}: a thirteenth trip is saved off and a click gives the same reason`, async its => {
+    const ready = designOf(BIT).moves.travel.length;
+    const files = Array.from({ length: 12 - ready }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page, window } = await begin(its, files, { ways });
+    if (ways === 'groups') await page.click('moves:travel');
+    const { id } = await its.finish(window.animations.open(BIT, { as: 'travel' }));
+    const answer = await its.finish(window.animations.use(BIT, id, { ...drawn(22, { id, as: 'travel' }), name: 'Extra' }));
+    assert.equal(answer.says, 'twelve');
+    await settle();
+    assert.equal(page.isOn('does:' + id), false);
+    await page.click('does:' + id);
+    assert.ok(page.lines().some(one => one.text.includes('Twelve is the most. Take one off first.')));
+    const readyName = 'does:' + designOf(BIT).moves.travel[0];
+    await page.click(readyName);
+    await page.click('does:' + id);
+    assert.equal(page.isOn('does:' + id), true);
+    assert.equal(page.why(readyName), 'Twelve is the most. Take one off first.');
+    await page.click('does:' + A);
+    assert.equal(page.why(readyName), null);
+    await page.click(readyName);
+    assert.equal(page.isOn(readyName), true);
+  });
+
+  for (const from of ['its place', 'the menu’s Undo', 'Recently deleted']) onBoth(FILE, `${ways}: a trip that comes back when another one has its place among the twelve is off, and that is said (${from})`, async its => {
+    const files = Array.from({ length: 12 - designOf(BIT).moves.travel.length }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page, window } = await begin(its, files, { ways }), full = 'Way 0 Twelve is the most. Take one off first.', ons = () => window.animations.list(BIT).animations.filter(one => one.on).length;
+    if (ways === 'groups') await page.click('moves:travel');
+    await page.choose(A, 'Delete');
+    const { id } = await its.finish(window.animations.open(BIT, { as: 'travel' }));
+    assert.equal((await its.finish(window.animations.use(BIT, id, { ...drawn(22, { id, as: 'travel' }), name: 'Extra' }))).on, true);
+    await settle();
+    if (from === 'its place') await page.click(`own:undo:${A}`);
+    else if (from === 'the menu’s Undo') assert.equal(await page.back(), 'Delete Way 0');
+    else {
+      const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A), back = await its.finish(window.drafts.restoreDeleted(row));
+      page.own.isBack(row, back);
+      await settle();
+    }
+    assert.deepEqual([page.isOn('does:' + A), page.isOn('does:' + id), ons(), window.animations.fullTrip(BIT)], [false, true, files.length, true]);
+    assert.deepEqual(page.lines().map(one => one.text), [full]);
+    await page.click('does:' + id);
+    await page.click('does:' + A);
+    assert.deepEqual([page.isOn('does:' + A), page.lines()], [true, []], 'with one less it can be on again');
+  });
+
+  onBoth(FILE, `${ways}: a trip that comes back while its place is still free is on as it was`, async its => {
+    const files = Array.from({ length: 12 - designOf(BIT).moves.travel.length }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page } = await begin(its, files, { ways });
+    if (ways === 'groups') await page.click('moves:travel');
+    await page.choose(A, 'Delete');
+    await page.click(`own:undo:${A}`);
+    assert.deepEqual([page.isOn('does:' + A), page.lines()], [true, []]);
+  });
+
+  onBoth(FILE, `${ways}: twelve trips of one’s own leave the ways everybody has alone`, async its => {
+    const files = Array.from({ length: 12 }, (_, n) => [n + 1, 'travel', 'Way ' + n]);
+    const { page } = await begin(its, files, { ways, chosen: 'coffee', window: { here: ['coffee'] } });
+    if (ways === 'groups') await page.click('moves:travel');
+    assert.deepEqual([page.isOn('does:jetpack'), page.why('does:jetpack')], [true, null]);
+    await page.click('does:jetpack');
+    assert.deepEqual([page.isOn('does:jetpack'), page.why('does:jetpack')], [false, null]);
+    await page.click('does:jetpack');
+    assert.equal(page.isOn('does:jetpack'), true);
+  });
+
+  onBoth(FILE, `${ways}: Use it under Free time remembers the pointer switch even while everyone has it off`, async its => {
+    const { page, window, chosen } = await begin(its, [], { ways });
+    if (ways === 'groups') await page.click('moves:free');
+    window.runtime.setCompanion(BIT, { does: { pointer: false } });
+    page.does.runtime.getOptions = () => ({ companions: [BIT], events: { pointer: false } });
+    await page.make('free', 'With the mouse pointer');
+    const { id } = page.editor.given;
+    page.editor.draws(drawn(1, { id, as: 'pointer' }), 'Hello');
+    await settle();
+    await its.finish(page.editor.use());
+    await settle();
+    const pair = () => [chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer];
+    assert.deepEqual(pair(), [id, true]);
+    assert.equal(page.heard(), 'Off for everyone');
+    assert.equal(page.isOn('does:' + id), false);
+    await page.back();
+    assert.deepEqual(pair(), [null, false]);
+    await page.again();
+    assert.deepEqual(pair(), [id, true]);
+  });
+
+  onBoth(FILE, `${ways}: the usual pointer play and the picked one each show themselves`, async its => {
+    const { page, chosen } = await begin(its, [[1, 'pointer', 'Wave']], { ways });
+    if (ways === 'groups') await page.click('moves:free');
+    await page.click(`does:${A}`);
+    await page.click('show:pointer:pointer');
+    await page.click(`own:${A}`);
+    assert.deepEqual(page.played.map(({ key, how, design }) => [key, how, design?.plays?.map(play => play.id) ?? []]),
+      [['pointer', { own: null }, []], ['pointer', { own: A }, [A]]]);
+    assert.deepEqual([chosen('pointer'), page.isOn('does:pointer')], [A, true]);
+  });
+
+  onBoth(FILE, `${ways}: a pick for a fight has no mark and says why while its companion never fights`, async its => {
+    const { page, window, chosen } = await begin(its, [[1, 'win', 'Cheer'], [2, 'lose', 'Sigh'], [3, 'attack', 'Kick']], { ways });
+    if (ways === 'groups') await page.click('moves:attacks');
+    for (const id of [A, B, C]) await page.click('does:' + id);
+    const says = id => page.find(`own:${id}`).querySelector('small:not(.when)')?.textContent ?? null, now = id => [page.isOn('does:' + id), page.why('does:' + id), says(id)];
+    const set = does => { window.runtime.setCompanion(BIT, { does }); page.render(); };
+    assert.deepEqual([A, B, C].map(now), [[true, null, null], [true, null, null], [true, null, null]]);
+    set({ 'fight.duel': false });
+    const off = [false, 'Only in fights', 'Only in fights'];
+    assert.deepEqual([A, B, C].map(now), [off, off, [true, null, null]]);
+    await page.click('does:' + A);
+    assert.deepEqual([now(A), chosen('win'), chosen('lose')], [off, A, B], 'what was picked stays picked');
+    set({ 'fight.duel': false, 'fight.evil': true });
+    assert.deepEqual(now(A), [true, null, null], 'one that turns evil fights all the same');
+    set({});
+    assert.deepEqual([A, B].map(now), [[true, null, null], [true, null, null]]);
+    forAll.events = { fights: false };
+    its.t.after(() => { forAll.events = {}; });
+    page.does.runtime.getOptions = () => ({ companions: [BIT], events: forAll.events });
+    page.render();
+    assert.deepEqual(now(B), [false, 'Off for everyone', 'Off for everyone']);
+  });
+
+  onBoth(FILE, `${ways}: an off pointer choice is unmarked and one Undo restores both settings`, async its => {
+    const { page, window, chosen } = await begin(its, [[1, 'pointer', 'Wave'], [2, 'idle', 'Rock']], { ways });
+    if (ways === 'groups') await page.click('moves:free');
+    window.runtime.setCompanion(BIT, { plays: { pointer: A }, does: { pointer: false } });
+    page.render();
+    const pair = () => [chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer, page.isOn('does:' + A), chosen(B)];
+    assert.deepEqual(pair(), [A, false, false, true]);
+    await page.key('does:' + A);
+    assert.deepEqual(pair(), [A, true, true, true]);
+    await page.back();
+    assert.deepEqual(pair(), [A, false, false, true]);
+    await page.again();
+    assert.deepEqual(pair(), [A, true, true, true]);
+    page.does.runtime.getOptions = () => ({ companions: [BIT], events: { pointer: false } });
+    page.render();
+    const button = page.find(`own:${A}`);
+    assert.equal(button.querySelector('.when').textContent, 'With the mouse pointer');
+    assert.equal(button.querySelector('small:not(.when)').textContent, 'Off for everyone');
+    assert.equal(button.getAttribute('aria-label').split('With the mouse pointer').length, 2);
+    assert.equal(page.isOn('does:' + A), false);
+  });
+}
+
 // ---------- which one it does ----------
 onBoth(FILE, 'one of them each: a click picks, the companion’s own is one of the choices, and Undo goes back', async its => {
   const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp']]);
@@ -101,6 +341,9 @@ onBoth(FILE, 'one of them each: a click picks, the companion’s own is one of t
 onBoth(FILE, 'those for now and then and the dances have a switch each', async its => {
   const { page, chosen } = await begin(its, [[1, 'idle', 'Hop'], [2, 'idle', 'Roll'], [3, 'dance', 'Spin']]);
   assert.deepEqual([page.theirs('free'), page.theirs('dances')], [['(Hop)', '(Roll)'], ['(Spin)']]);
+  await page.click(`own:${C}`);
+  const [{ key, how, design }] = page.played;
+  assert.deepEqual([key, how, design.plays.map(one => one.id)], [`bit.${C}`, { own: C }, [C]]);
   await page.click(`does:${A}`); await page.click(`does:${C}`);
   assert.deepEqual([page.theirs('free'), page.theirs('dances'), chosen(A), chosen(B), chosen(C)], [['Hop', '(Roll)'], ['Spin'], false, true, false]);
   assert.deepEqual([await page.back(), chosen(C), await page.back(), chosen(A), await page.again(), chosen(A)], ['Bit: Spin', true, 'Bit: Hop', true, 'Bit: Hop', false]);
@@ -108,9 +351,24 @@ onBoth(FILE, 'those for now and then and the dances have a switch each', async i
   assert.equal(chosen(B), false, 'twice at once is one click');
 });
 
+for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks follows just the checkboxes of ${chosen}`, async its => {
+  const { page } = await begin(its, [[1, 'attack', 'Slam'], [2, 'attack', 'Bite']], { chosen, ways: 'groups' });
+  await page.click('moves:attacks');
+  function count() {
+    const group = page.part('attacks'), boxes = group.querySelectorAll('[role="checkbox"]');
+    const on = boxes.filter(box => box.getAttribute('aria-checked') === 'true');
+    assert.equal(group.querySelector('.count')?.textContent, boxes.length ? `${on.length} of ${boxes.length}` : undefined);
+  }
+  count();
+  for (const id of [A, B, chosen === BIT ? B : 'attack']) {
+    await page.click('does:' + id);
+    count();
+  }
+});
+
 onBoth(FILE, 'attacks: theirs come after the others, one instead of all, and none again', async its => {
   const { page, chosen } = await begin(its, [[1, 'attack', 'Slam'], [2, 'attack', 'Bite']]), ready = page.tiles('attacks').filter(one => !/^\*|\+|Slam|Bite/.test(one));
-  assert.deepEqual(page.theirs('attacks'), ['* Yours: one instead of all, for bugs', 'Slam', 'Bite']);
+  assert.deepEqual(page.theirs('attacks'), ['* Yours: the attack you pick is used on every bug', 'Slam', 'Bite']);
   await page.click(`does:${A}`);
   assert.deepEqual([page.theirs('attacks').slice(1), chosen('attack')], [['(Slam)', 'Bite'], A]);
   assert.deepEqual(page.tiles('attacks').slice(0, ready.length), ready.map(one => (one === '(Fights others)' ? one : `${one}: Only in fights`)), 'the others stay as they are set, and say when they come');
@@ -123,6 +381,70 @@ onBoth(FILE, 'attacks: theirs come after the others, one instead of all, and non
   assert.deepEqual([clawd.find('does:attack')?.getAttribute('role'), clawd.isOn('does:attack'), clawd.theirs('attacks')], ['radio', true, ['Pinch']]);
   await clawd.click(`does:${C}`);
   assert.deepEqual([clawd.isOn('does:attack'), clawd.isOn(`does:${C}`)], [false, true]);
+});
+
+onBoth(FILE, 'Undo waits for the press, also when the next press is saved first', async its => {
+  const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'idle', 'Rock']]);
+  page.find('does:' + A).click();
+  assert.equal(await its.finish(page.back()), 'Bit: Strut');
+  assert.equal(chosen('walk'), null);
+  page.find('does:' + B).click();
+  page.does.set(BIT, { does: { pointer: false } }, 'Pointer');
+  await settle();
+  assert.deepEqual([await page.back(), chosen(B), await page.back(), chosen(B)], ['Bit: Pointer', false, 'Bit: Rock', true]);
+});
+
+onBoth(FILE, 'of two quick picks the first still has its Undo if only the second is refused', async its => {
+  const { page, window, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp']]);
+  const no = gate(window, 'settings.save', 'refused', ([, value]) => value.plays.walk === B);
+  page.find('does:' + A).click(); page.find('does:' + B).click();
+  await its.tick();
+  no.release();
+  assert.deepEqual([chosen('walk'), await page.back(), chosen('walk'), await page.back()], [A, 'Bit: Strut', null, null]);
+});
+
+onBoth(FILE, 'Use it still has its place in Undo when the editor was left before the answer', async its => {
+  const { page, window, chosen } = await begin(its);
+  await page.make('free', 'With the mouse pointer');
+  const { id } = page.editor.given;
+  page.editor.draws(drawn(1, { id, as: 'pointer' }), 'Hello');
+  await settle();
+  const saving = page.editor.use();
+  page.visits.leave();
+  await its.finish(saving);
+  assert.deepEqual([chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer], [id, true]);
+  assert.equal(await page.back(), 'Bit: Hello');
+  assert.deepEqual([chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer], [null, undefined]);
+});
+
+for (const way of ['back', 'again']) onBoth(FILE, `a switch for now and then leaves a later dance alone (${way})`, async its => {
+  const { page, chosen } = await begin(its, [[1, 'idle', 'Rock']]);
+  await page.click(`does:${A}`);
+  if (way === 'back') await page.click(`does:${A}`); else await page.back();
+  assert.equal(chosen(A), true);
+  await page.choose(A, 'Change');
+  page.editor.draws(drawn(2, { id: A, as: 'dance' }), 'Rock');
+  await its.finish(page.editor.use()); await its.tick();
+  assert.deepEqual([await page[way](), chosen(A), page.theirs('dances')], [null, true, ['(Rock)']]);
+});
+
+onBoth(FILE, 'another window can choose what an older step had chosen, for a pick or a switch', async its => {
+  const { page, window, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Rock']]);
+  await page.click('does:' + A); await page.click('does:' + B);
+  await page.click('does:' + C); await page.click('does:' + C);
+  window.runtime.setCompanion(BIT, { plays: { walk: A }, does: { [`bit.${C}`]: false } });
+  page.history.observe();
+  assert.deepEqual([await page.back(), chosen('walk'), chosen(C)], [null, A, false]);
+});
+
+onBoth(FILE, 'a newer pointer switch retires the pick and the older switch under it', async its => {
+  const { page, window, chosen } = await begin(its, [[1, 'pointer', 'Wave']]);
+  page.does.set(BIT, { does: { pointer: false } }, 'Pointer');
+  await page.click('does:' + A);
+  assert.equal(window.runtime.getCompanion(BIT).does.pointer, true);
+  window.runtime.setCompanion(BIT, { does: { pointer: false } });
+  page.history.observe();
+  assert.deepEqual([await page.back(), chosen('pointer'), window.runtime.getCompanion(BIT).does.pointer], [null, A, false]);
 });
 
 onBoth(FILE, 'a choice of another window is never written over by Undo or by Redo', async its => {
@@ -185,6 +507,17 @@ onBoth(FILE, 'of two clicks one after the other only the last one is spoken of',
   assert.deepEqual([chosen('walk'), page.lines(), page.words()], [A, [], ['Bit: It couldn’t be saved, so nothing has changed. Try again.']]);
 });
 
+onBoth(FILE, 'Use it says when the new animation is saved but has no room', async its => {
+  const { page, window } = await begin(its), many = sixes(8, 100), last = many.pop();
+  for (const one of many) await its.finish(window.host.save(one.play.id, writeAnimation({ for: BIT, ...one }), 0));
+  await settle();
+  await page.make('free');
+  page.editor.draws(last, 'Last');
+  await settle(); await its.finish(page.editor.use()); await settle();
+  assert.equal(page.theirs('free').at(-1), '(Last): Can’t play');
+  assert.equal(page.heard(), '“Last” is saved. It doesn’t fit beside the others. Take one off.');
+});
+
 onBoth(FILE, 'when there isn’t room for all of them, whoever has to rest is named, as long as it does', async its => {
   const { page, window } = await begin(its), [first, ...others] = sixes(8, 101), last = others.at(-1).play;
   for (const { play, ...one } of [{ ...first, play: { ...first.play, id: A, name: 'First' } }, ...others]) await its.finish(window.host.save(play.id, writeAnimation({ for: BIT, ...one, play: { ...play, name: play.id === last.id ? 'Last' : play.name } }), 0));
@@ -204,6 +537,28 @@ onBoth(FILE, 'when there isn’t room for all of them, whoever has to rest is na
 });
 
 // ---------- playing ----------
+onBoth(FILE, 'a named attack never shows the usual attack in a skin that excludes it', async its => {
+  const { page, window } = await begin(its, [[1, 'attack', 'Slam']], { chosen: 'zeus', window: { here: ['zeus'] } });
+  const skin = paintedOf(designOf('zeus'), 50, { from: 'jupiter', name: 'Storm' });
+  await its.finish(window.host.save(skin.id, writeSkin({ for: 'zeus', skin }), 0));
+  await settle();
+  for (const picked of [false, true]) {
+    if (picked) await page.click(`does:${A}`);
+    for (const [worn, name] of [['original', null], ['jupiter', 'Jupiter'], [skin.id, 'Storm']]) {
+      window.runtime.setCompanion('zeus', { skin: worn }); await settle(); page.render();
+      const label = page.find(`own:${A}`).getAttribute('aria-label'), before = page.played.length;
+      await page.click(`own:${A}`);
+      if (name) {
+        assert.ok(label.includes(`Not in ${name}`), label);
+        assert.deepEqual([page.played.length, page.said.at(-1)], [before, `Not in ${name}`]);
+      } else {
+        assert.ok(!label.includes('Not in'), label);
+        assert.deepEqual([page.played.length, page.played.at(-1).design.plays[0].id], [before + 1, A]);
+      }
+    }
+  }
+});
+
 onBoth(FILE, 'a click plays that very one in the picture, chosen or not, and the companion’s own beside it', async its => {
   const { page, window } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Hop'], [4, 'attack', 'Slam']]), plays = design => (design.plays ?? []).map(({ id }) => id), last = () => page.played.at(-1);
   await page.click('show:walk:near');
@@ -235,13 +590,13 @@ onBoth(FILE, 'a click plays that very one in the picture, chosen or not, and the
 // ---------- the small menu ----------
 onBoth(FILE, 'Change goes into the editor and back, and what is used there is that one, changed', async its => {
   const { page, chosen } = await begin(its, [[1, 'walk', 'Strut']]);
-  assert.deepEqual(await page.menu(A), ['Change', 'Rename', 'Save as a file', 'Delete']);
+  assert.deepEqual(await page.menu(A), ['Change', 'Rename', SAVE, 'Delete']);
   await page.choose(A, 'Change');
   assert.deepEqual([page.editor.given.id, numberOf(page.editor.given), page.editor.given.name], [A, 1, 'Strut']);
   page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle();
   page.editor.back(); await settle();
   assert.deepEqual([page.theirs('walk'), page.focus(), kept(its.w), begun(its.w)], [['Strut: Unfinished changes'], `own:more:${A}`, ['Strut walk 1'], ['- 7']], 'the name is as it was');
-  assert.deepEqual(await page.menu(A), ['Change', 'Discard changes', 'Rename', 'Save as a fileWithout what you haven’t finished yet.', 'Delete'], 'a file is without them, and that is said');
+  assert.deepEqual(await page.menu(A), ['Change', 'Discard changes', 'Rename', SAVE + ' ' + STRINGS['made.saveWithout'], 'Delete'], 'a file is without them, and that is said');
   await page.choose(A, 'Discard changes');
   assert.deepEqual([page.theirs('walk'), page.lines(), begun(its.w)], [['Strut'], [{ text: 'Strut The unfinished changes were discarded.', buttons: ['Undo'] }], []]);
   await page.click(`own:undo:${A}`);
@@ -399,7 +754,7 @@ onBoth(FILE, 'what was picked and is gone: that is said, until it’s back, or f
   await page.click(`does:${A}`); await page.click(`does:${C}`);
   await page.choose(A, 'Delete'); await page.choose(C, 'Delete');
   await its.tick(11000);
-  const said = name => ({ text: `${name} It’s gone. Until it’s back, Bit does this without it.`, buttons: ['Forget it'] });
+  const said = name => ({ text: `${name} It’s gone. Until it’s back, Bit does this without it.`, buttons: ['Remove it'] });
   assert.deepEqual([page.lines(), page.isOn('does:walk')], [[said('Strut'), said('Slam')], false]);
   await page.click(`own:forget:${C}`);
   assert.deepEqual([chosen('attack'), page.lines()], [null, [said('Strut')]]);
@@ -490,7 +845,7 @@ onBoth(FILE, 'one that couldn’t be deleted and lost its unfinished changes on 
 
 onBoth(FILE, 'left while “Use it” is still being saved, it’s all there', async its => {
   const { page, window, chosen } = await begin(its);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   const { id } = page.editor.given;
   let open; const waits = new Promise(done => { open = done; }), { hook } = window;
   window.hook = async (go, what, args) => { if (what === 'made.save') await waits; return hook(go, what, args); };
@@ -504,7 +859,7 @@ onBoth(FILE, 'left while “Use it” is still being saved, it’s all there', a
 
 onBoth(FILE, 'a window that closes with a stroke in hand keeps it', async its => {
   const { page, window } = await begin(its);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id, as: 'walk' }), 'Strut'); await settle();
   page.editor.hold(drawn(2, { id, as: 'walk' }), 'Strut');
@@ -528,7 +883,7 @@ onBoth(FILE, 'when the companion goes while one of its animations is open, that 
 onBoth(FILE, 'what can’t be kept is said as long as it isn’t, also after the editor was left', async its => {
   const { page } = await begin(its);
   its.w.refuse.add('drafts.save');
-  await page.click('moves:new:free');
+  await page.make('free');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id }), 'Hop'); await its.tick();
   page.editor.back(); await its.tick();
@@ -540,7 +895,7 @@ onBoth(FILE, 'what can’t be kept is said as long as it isn’t, also after the
 
 onBoth(FILE, 'what couldn’t be kept is kept later, and the editor hears of it', async its => {
   const { page } = await begin(its);
-  await page.click('moves:new:free');
+  await page.make('free');
   its.w.refuse.add('drafts.save');
   page.editor.draws(drawn(1, { id: page.editor.given.id }), 'Hop'); await its.tick(1000);
   its.w.refuse.clear(); page.did();
@@ -550,7 +905,7 @@ onBoth(FILE, 'what couldn’t be kept is kept later, and the editor hears of it'
 
 onBoth(FILE, 'used while another page is behind the editor, its companion’s page opens', async its => {
   const { page } = await begin(its);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id, as: 'walk' }), 'Strut'); await settle();
   page.isSeen = false; page.did();
@@ -618,15 +973,35 @@ for (const seed of SEEDS) onBoth(FILE, `nothing is lost, whatever somebody does 
   // (What couldn't come back together with the rest has a button that tries it again.)
   const tries = async () => { for (const id of ids) if (page.find(`own:again:${id}`)) await page.click(`own:again:${id}`); await its.tick(); };
   await tries();
-  const all = async go => { let n = 0; while (n < 100) { const did = await go(); await its.tick(); await tries(); if (did === null) return n; assert.notEqual(did, false, log.join(', ')); n++; } return n; };
+  const all = async (go, after = () => {}) => {
+    for (let n = 0; n < 100; n++) {
+      const did = await go();
+      await its.tick(); await tries();
+      if (did === null) return;
+      assert.notEqual(did, false, log.join(', '));
+      after(did);
+    }
+  };
   await all(page.again);                                       // (what was undone last can still be done again)
   const end = now(), which = ({ kept, begun }) => [kept, begun].map(lines => lines.map(line => line.split(' ').at(-1)).sort());   // (each has its number, whatever it's called)
-  await all(page.back);
+  const draftNames = () => new Map([...its.w.drafts()].map(([id, text]) => [id, JSON.parse(text).name]));
+  const unchanged = draftNames(), renamed = new Map();
+  await all(page.back, did => {
+    const drafts = draftNames();
+    for (const [id, name] of unchanged) {
+      if (drafts.has(id) && drafts.get(id) === name) continue;
+      unchanged.delete(id);
+      // The first Undo that changes this draft undoes the last step on it.
+      if (did === 'Rename' && drafts.has(id)) renamed.set(id, name);
+    }
+  });
   assert.deepEqual(now(), start, log.join(', '));
   await all(page.again);
   const last = now();
   assert.deepEqual([which(last), last.plays, last.does], [which(start), end.plays, end.does], log.join(', '));
   assert.deepEqual(end.kept.filter(one => !last.kept.includes(one)), [], log.join(', '));
+  const drafts = draftNames();
+  for (const [id, name] of renamed) assert.equal(drafts.get(id), name, `unfinished name after Redo: ${log.join(', ')}`);
   await all(page.back);
   assert.deepEqual(now(), start, log.join(', '));
 });
@@ -659,7 +1034,8 @@ onBoth(FILE, 'one from a newer version is there, is played and can be deleted, b
   assert.equal(readKept(its.w.made().get(A)).locked, true);
   const page = await movesPage(its.t, window), why = 'This one can’t be opened with this version of the app. Update the app to go on with it.';
   assert.deepEqual(page.lines().map(({ text }) => text), ['Hop Made with a newer version of this app. Update the app to use it.'], 'and none of another companion');
-  assert.deepEqual([page.theirs('walk'), await page.menu(A)], [['Strut: Needs an update'], [`Change (${why})`, 'Save as a file', 'Delete']], 'and it gets no other name');
+  assert.deepEqual([page.theirs('walk'), await page.menu(A)], [['Strut: Needs an update'], [`Change (${why})`, SAVE, 'Delete']], 'and it gets no other name');
+  assert.equal(page.find(`own:${A}`).querySelector('canvas'), null, 'no picture from a newer version');
   const inYours = page.own.theirs().flatMap(({ rows }) => rows).find(row => row.id === A);
   assert.deepEqual([inYours.locked, 'rename' in inYours.does, 'save' in inYours.does], [why, false, true], 'nor on “Yours”');
   await page.choose(A, 'Change');
@@ -676,7 +1052,7 @@ onBoth(FILE, 'more than there may be: the way to a new one says why it’s close
   for (const n of files) await its.finish(window.host.save(idFor(n), fileOf(n, { id: idFor(n), as: 'sleep', name: `Nap ${n}` }), 0));
   page.redraw(); await settle();
   assert.match(page.why('moves:new:walk') ?? '', /50 animations/);
-  await page.click('moves:new:walk');
+  await page.make('walk');
   assert.equal(page.isOpen(), false);
 });
 
@@ -697,6 +1073,6 @@ onBoth(FILE, 'as groups it’s the same: the rows, their menus, and what is to b
   assert.ok(page.tiles('free').includes('* Hopp was deleted'));
   await page.click(`own:undo:${B}`);
   assert.deepEqual([page.tiles('free').includes('(Hopp)'), kept(its.w)], [true, ['Hopp idle 2', 'Strut walk 1']]);
-  await page.click('moves:new:free');
+  await page.make('free');
   assert.equal(page.editor.given.as, 'idle');
 });

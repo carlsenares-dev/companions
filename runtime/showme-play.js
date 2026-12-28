@@ -4,10 +4,10 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
-import { attackMoves, possible, ownDance, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { attackMoves, possible, ownDance, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
-import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
+import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft } from '../engine/world.js';
 import { travelTo, fallDown, baseOf, spotUnder, generalWay, wormholeEnds } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
@@ -24,6 +24,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 // would hold the names of all that is in those.
 export function createPlayer(rt) {
   const { sessions, leaveOver, intoSight } = rt;
+  const latest = new WeakMap();           // a newer Show me counts even after it ends
   const waiting = new Set();              // promises waiting for a frame condition
   let snow = null;                        // the weather's code, once a Show me needed it
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
@@ -94,8 +95,8 @@ export function createPlayer(rt) {
   // First to where it can be seen: from home, and from behind windows.
   const out = async g => { if (g.me.atHome) await acts.comeOut(g); await intoSight(g); };
   // Off to a spot. Without one the Show me couldn't be played, and that is why.
-  async function to(g, spot, how) {
-    if (spot) await travelTo(spot, g, how);
+  async function to(g, spot, how, ownHop = false) {
+    if (spot) await travelTo(spot, g, how, ownHop);
     else couldnt(g.me, 'room');
   }
   function couldnt(me, reason) {
@@ -113,7 +114,7 @@ export function createPlayer(rt) {
       const down = few.find(place => standingAt(me, place, () => !!find(true)));
       if (down) { await to(g, down); spot = find(); }
     }
-    await to(g, spot, how);
+    await to(g, spot, how, how === undefined);
   };
   // What `look` finds for it if it stood there already (it is back where it was before anyone sees).
   function standingAt(me, spot, look) {
@@ -127,9 +128,9 @@ export function createPlayer(rt) {
   // Its own way itself, not another it turns into for that trip (an ability's `goes`).
   const itself = way => (me, spot) => ability(way)?.goes?.(me, spot, me.anchor ? baseOf(me.anchor) : null) ?? true;
   // Up its own way (or a general way up), so it can show a way down.
-  const upWay = me => ownTravel(me.design).find(w => !ability(w)?.down) || generalWay(me, 'up', w => possible(me.design, w)) || 'hop';
+  const upWay = me => readyTravel(me.design).find(w => !ability(w)?.down) || generalWay(me, 'up', w => possible(me.design, w)) || 'hop';
   // ... and up into the air: a flier flies, the others take the jetpack, or jump.
-  const airWay = me => (['fly', 'none'].includes(walkStyle(me.design)) && ownTravel(me.design).find(w => !ability(w)?.down))
+  const airWay = me => (['fly', 'none'].includes(walkStyle(me.design)) && readyTravel(me.design).find(w => !ability(w)?.down))
     || (possible(me.design, 'jetpack') ? 'jetpack' : 'hop');
   async function upThenDown(g, way) {
     const me = g.me;
@@ -165,9 +166,18 @@ export function createPlayer(rt) {
       beat: now => { const k = Math.max(0, now - t0); return { n: Math.floor(k / beatMs), f: (k % beatMs) / beatMs }; } };
     await dance(g, beat, 8, move);
   }
+  const soloMoment = (as, method) => async g => {
+    const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, as);
+    if (!picked) { couldnt(me, 'skin'); return; }
+    standHere(me);
+    await player[method](picked, g, me.face);
+  };
   const STEPS = {
     near: g => acts.goNear(g),
     far: travel(undefined, [elsewhere]),
+    hop: g => to(g, g.me.anchor && { ...g.me.anchor, rest: 'stand' }, 'hop', true),
+    win: soloMoment('win', 'winIn'),
+    lose: soloMoment('lose', 'loseIn'),
     jetpack: travel('jetpack', [higher, anyEdge]),
     parachute: g => upThenDown(g, 'parachute'),
     hook: travel('hook', [otherEdge]),
@@ -208,23 +218,6 @@ export function createPlayer(rt) {
     nap: g => nap(g, false),
     bed: g => nap(g, true),
   };
-  const attackOf = (me, key) => attackMoves(me.design).find(({ id }) => id === key)?.move;
-  // An attack that takes another companion: they stand there with some room between them, the other one gets out of the way once, and then
-  // it doesn't. (Its own `show` has the first of the two where it is there to answer with, too.)
-  async function onAnother(gA, gB, move) {
-    const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
-    // (On what it stands on where there is room for both, else on the floor.)
-    const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
-    let base = me.anchor ? baseOf(me.anchor) : FLOOR, ends = endsOf(base);
-    if (!ends || ends[1] - ends[0] < room + 40 * U) ends = endsOf(base = FLOOR);
-    const x1 = base.geom().x1, side = Math.sign(o.x - me.x) || 1, x = clamp(me.x, ...(side > 0 ? [ends[0] + 14 * U, ends[1] - room - 14 * U] : [ends[0] + room + 14 * U, ends[1] - 14 * U]));
-    const at = px => ({ ledge: base, dx: px - x1, rest: 'stand' });
-    await Promise.all([to(gA, at(x)), to(gB, at(x + side * room)), move.ready?.()]);
-    if (!me.anchor || !o.anchor) return;
-    if (move.show) await move.show(gA, gB, attackOnce); else await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-    await attackOnce(gA, gB, { move: move.id, after: 700 });
-    await acts.happyHop(gA);
-  }
   // What it does for a key that it plays alone: one of the above, its own way to travel (one that
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
@@ -232,9 +225,10 @@ export function createPlayer(rt) {
     const plays = () => !!playsFor(me.design)?.playOf(me, key), rests = g => { couldnt(g.me, 'skin'); return true; };
     if (ownDance(me.design).includes(key)) return plays() ? g => soloDance(g, key) : rests;
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
-    if (attackOf(me, key)) return pest('bug', acts.oneOf([attackOf(me, key)]));
-    if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
+    const attack = attackMoves(me.design).find(({ id }) => id === key);
+    if (attack) return pest('bug', acts.oneOf([attack.move]));
     if (isPlayName(key) && !plays()) return rests;
+    if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }
@@ -265,8 +259,6 @@ export function createPlayer(rt) {
           await rt.together.code.danceAlong(g, partyOn());
         });
       default: {
-        const attack = partner && attackOf(me, key);
-        if (attack?.partner) return rt.runPair(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
         const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
@@ -313,7 +305,7 @@ export function createPlayer(rt) {
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
-    const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
+    const newer = m => latest.get(m) > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
     if (ended() || [me, partner].some(m => m && newer(m))) return no('replaced');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
@@ -324,6 +316,7 @@ export function createPlayer(rt) {
       const older = sessions.get(m);
       if (older) Object.assign(older, { played: false, reason: 'replaced' });
       sessions.set(m, session);
+      latest.set(m, turn);
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
