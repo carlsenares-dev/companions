@@ -389,7 +389,7 @@ test('one that somebody made has its card as a kind of its own, called as it is;
   openPage();
   applySettings(its, {});
   const it = begin(MINE, { all: { ...all, [MINE]: its }, on: [], mine: { isMade: id => id === MINE, cardFacts: () => [], card } }), last = Object.entries(kinds(it.tree())).at(-1);
-  assert.deepEqual([last, by(it.tree(), 'kind:made').props['aria-label']], [['made', 'Luma'], `${STRINGS['make.companion']}: Luma`]);
+  assert.deepEqual([last, by(it.tree(), 'kind:made').props['aria-label']], [['made', 'Luma'], `${STRINGS['looks.made']}: Luma`]);
   assert.deepEqual([every(it.tree('skin'), (_, node) => node.key === 'made' && node.tag !== 'button').length, openOf(it.tree('made'))], [0, ['made']]);
   const copy = document.createElement('button'), bit = begin('bit', { copy });
   assert.deepEqual([kinds(bit.tree()).made, every(bit.tree(), isClass('at-side'))[0].children.map(one => one.props.key)], [undefined, ['list', 'copy']]);
@@ -421,8 +421,11 @@ test('its name says the whole description, and folds it out under the head', () 
   const it = begin('bit'), name = by(it.tree(), 'hero:about'), says = name.props.title;
   assert.ok(says.length > 80);
   assert.equal(every(it.tree(), isClass('notes')).length, 0);
+  const arrow = () => every(by(it.tree(), 'hero:about'), isClass('ic')).map(({ props }) => isClass('down')(props));
+  assert.deepEqual(arrow(), [false], 'an arrow says that there is something to open');
   name.props.onclick();
   assert.equal(textOf(every(it.tree(), isClass('notes'))[0]), says);
+  assert.deepEqual(arrow(), [true], 'and turns');
 });
 
 // ---------- drawn again ----------

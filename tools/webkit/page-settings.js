@@ -249,6 +249,7 @@ await part('two menus in one document', async () => {
     })));
   const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
   const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
+  await me.made.change(id, { arms: 'wide' });                 // (one that nobody changed has no file to save)
   for (const { panel, root } of menus) {
     panel.choose(id);
     await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its eyes');

@@ -27,7 +27,7 @@ function editorOf(el, given, log) {
   const end = () => { if (held) { const stroke = held; held = null; put(...stroke); } };
   return {
     given, now() { end(); log.push('now'); return now; }, using: () => using, kept: value => log.push(`bar ${value}`), focus() { log.push('grid'); el.focus(); }, destroy: () => log.push('destroy'),
-    color: put, hold(...stroke) { held = stroke; }, back: () => given.onBack(), use(about = now) { return given.onDone(about); },
+    color: put, hold(...stroke) { held = stroke; }, goBack: () => given.onBack(), use(about = now) { return given.onDone(about); },
     checking(work) { using = work.finally(() => { using = null; }); },
   };
 }

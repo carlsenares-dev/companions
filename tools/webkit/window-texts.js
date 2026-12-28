@@ -24,7 +24,7 @@ const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .e
   apart: { 'frame.newOnes': '[data-focus="kind:new"]', 'looks.newSkin': '[data-focus="skins:make"]' },
   leaveOut: '.told, .pop, .drop-here, .little', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
   lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, .tabs [role="tab"], .of-looks b, .of-looks small > span, .kinds button, .btn:not(.copy, .line > .btn), .value:not(.line > .value), .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.line > :is(.btn, .value)', areWide ? 2 : 1], ['.item:not(:has(> small)), .access-row button, .app-head h1', 2], ['.item:has(> small)', 3], ['.stage h1, .btn.copy', 3],
-    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music', wordyApp] };
+    ['.companion-maker button', 2]], names: ['Mail', 'Maps', 'Music', wordyApp] };
 const texts = createTexts(layout);
 const { language, visit, longest } = texts;
 const menu = () => one('.companions-menu'), page = () => one('.page'), side = () => one('.list'), pop = () => one('.pop'), told = () => one('.told'), dialog = () => one('dialog header'), above = () => all('.notices').at(-1);
@@ -766,9 +766,15 @@ const PARTS = {
     pop().querySelector('button').click();
     await until(() => one('.ed-begin'), 'how to begin');
     await visit('an animation, how to begin');
+    one('[data-focus="when:change"]').click();
+    await until(() => one('.ed-moments'), 'what it can be for');
+    await visit('an animation, what it can be for');
     one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');
     await visit('an animation in its editor');
+    one('.ed-when [data-focus="when:change"]').click();
+    await until(() => one('.ed-when .ed-moments'), 'what it can be for, beside its pictures');
+    await visit('an animation in its editor, what it can be for');
     await use('moves.own.plays');
     for (const { id } of animations.list('bit').animations) await animations.remove('bit', id);
   },

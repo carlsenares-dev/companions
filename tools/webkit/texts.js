@@ -327,17 +327,16 @@ export async function pressed(which, done, what = which) { key(which).click(); a
 export async function throughEditor({ visit, open, other, app }) {
   const has = which => () => key(which) !== null;
   await open();
-  await until(has('start:legs'), 'the first question');
-  for (const kind of ['legs', 'noLegs', 'floats']) {
-    await pressed(`start:${kind}`, () => all('.ed-shape[data-shape]').length && all('.ed-shape[data-shape]').every(shape => shape.dataset.kind === kind), 'its shapes');
-    await visit(`coloring, what it will be: ${kind}`);
-  }
-  await pressed('start:legs', () => key('start:legs').classList.contains('on'));
+  await until(has('start:empty'), 'the first question');
+  await visit('coloring, the first question');
+  await pressed('start:templates', () => all('.ed-shape[data-shape]').length, 'the templates');
+  await visit('coloring, the templates');
   await pressed('start:empty', () => one('.ed-paper'), 'the grid');
   for (const tool of ['pencil', 'fill', 'picker', 'select', 'size']) {
     await pressed(`tool:${tool}`, () => key(`tool:${tool}`).getAttribute('aria-pressed') === 'true');
     await visit(`coloring, an empty grid: ${tool}`);
   }
+  await pressed('back', has('start:empty'));
   await pressed('back', () => !one('.companion-maker'));
   await other();
   await until(() => one('.ed-paper') && key('known:eyes'), 'the editor');

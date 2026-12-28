@@ -12,7 +12,7 @@ function begin(change = () => {}) {
   const has = { source: { arms: 'auto', eyes: 'auto' }, notes: { eyes: 'found', patch: BOX }, locked: false }, is = { canSave: true, isFromIcon: false, changed: new Set(), plan: 'player', name: 'Pip' };
   const state = { notes: new Map(), halfBack: new Map(), eyesOpen: new Map(), eyesBy: new Map(), draft: null, asked: null, name: null };
   change({ has, is, state });
-  const nothing = () => {}, ctx = { state, made: { get: () => has, isMade: () => true, canSave: () => is.canSave, isFromIcon: () => is.isFromIcon }, goesWithout: id => is.changed.has(id),
+  const nothing = () => {}, ctx = { state, made: { get: () => has, isMade: () => true, canSave: () => is.canSave, isFromIcon: () => is.isFromIcon }, offersFile: () => is.canSave, goesWithout: id => is.changed.has(id),
     change: nothing, pickEyes: nothing, useFile: nothing, remove: nothing, saveFile: nothing, draftBack: nothing, redraw: nothing, hold: nothing, focus: nothing, chooseOther: nothing };
   const me = { design: { id: ID, name: is.name, plan: is.plan, body: { art, palette: { S: '#c68642' } } } };
   return { has, is, state, facts: () => cardFacts(ctx, me), card: () => look(madeCard(ctx, me)), eyes: { facts: () => eyesFacts(ctx, me), card: () => { const node = madeEyes(ctx, me); return node && look(node); } } };

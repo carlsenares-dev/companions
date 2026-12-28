@@ -839,9 +839,10 @@ test('a name that is typed is in it; what is unfinished is not, and the card say
   const mine = m.page.files.all().find(id => id !== A), before = on.card(A);
   const holds = words('made.saveHolds'), without = holds + ' ' + words('made.saveWithout');
   assert.equal(description(before, 'made:save'), holds);
-  assert.equal(description(on.card(mine), 'made:save'), holds + ' ' + words('made.saveSkin'));
+  await m.page.made.change(mine, { arms: 'slim' });
+  assert.equal(description(on.card(mine), 'made:save'), holds);
   changed.add(mine);
-  assert.equal(description(on.card(mine), 'made:save'), without, 'only two hints even for a player skin');
+  assert.equal(description(on.card(mine), 'made:save'), without, 'the same for a player skin');
   changed.add(A);
   const card = on.card(A), field = control(card, 'made:name');
   assert.equal(description(card, 'made:save'), without);
@@ -850,6 +851,26 @@ test('a name that is typed is in it; what is unfinished is not, and the card say
   await on.press(card, words('made.saveFile'));
   await tick();
   assert.deepEqual([JSON.parse(await made[0].text()).design.name, m.page.files.kept(A).design.name], ['Ada', 'Ada']);
+});
+
+test('a player skin that nobody changed has no file to save: with other eyes, other arms, something painted or an animation it has', async t => {
+  const m = await open(t), offers = () => { const [row] = m.menu.theirs(null).rows; return [canSave(m.card(row.id)), !!row.does.save]; };
+  await m.take(file('skin.png', PNG));
+  const [id] = m.page.files.all(), { made } = m.page;
+  assert.deepEqual([made.canSave(id), offers()], [true, [false, false]], 'on its page and in the list');
+  assert.ok(!m.card(id).textContent.includes(words('made.saveHolds')), 'and nothing is said about a file');
+  await made.change(id, { name: 'Ada' });
+  assert.deepEqual(offers(), [false, false], 'a name alone is none of it');
+  for (const [other, back] of [[{ arms: 'slim' }, { arms: 'auto' }], [{ eyes: 'none' }, { eyes: 'auto' }]]) {
+    await made.change(id, other);
+    assert.deepEqual(offers(), [true, true], JSON.stringify(other));
+    await made.change(id, back);
+    assert.deepEqual(offers(), [false, false], JSON.stringify(back));
+  }
+  const { source } = made.get(id), { openSkin } = await import('../maker/skin/index.js'), figure = await openSkin(Buffer.from(source.skin, 'base64'), { painted: { front: { head: ['a.......', ...Array(7).fill('........')] } }, colors: { a: '#e5484d' } });
+  await made.remove(id);
+  await m.take(file('kim.json', writeMade({ design: { ...figure.design, id: A, name: 'Kim', group: 'Yours' }, source: figure.source })));
+  assert.deepEqual([made.get(A).source.colors, canSave(m.card(A))], [{ a: '#e5484d' }, true], 'painted on');
 });
 
 test('one of its skins isn’t finished: its card says the same words as for its own changes, once, and only its card', async t => {

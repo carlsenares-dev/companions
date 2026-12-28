@@ -122,7 +122,6 @@ await part('what is no skin', async () => {
   await press(does('picture'), () => !!one('.companion-maker'));
   await until(() => one('.ed-view > .spr:not([hidden])') && one('.ed-busy').hidden, 'the picture');
   check('a picture that is none: says what to do, on the page for it', answer, explains && one('.ed-photo').width === 40 && !focusOn('picture:go').hasAttribute('aria-disabled'));
-  key(document.activeElement, 'Escape'); await until(() => focusOn('start:from:picture'), 'the first question');
   key(document.activeElement, 'Escape'); await until(() => !one('.companion-maker'), 'the menu');
   drop(one(its.page), new File(['hello'], '<b>notes</b>.txt', { type: 'text/plain' }));
   await until(() => one('.answer')?.textContent.includes('notes'), 'an answer');

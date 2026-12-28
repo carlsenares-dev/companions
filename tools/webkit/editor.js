@@ -52,7 +52,9 @@ function open({ size = [1040, 782], double = false, host = async () => {}, creat
       el.click(); await frame();
     },
     async key(key, more = {}) { (el => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true, ...more })))(place.contains(document.activeElement) ? document.activeElement : paper()); await frame(); },
-    async start(kind = 'legs', n = 16) { await this.click(`[data-focus="start:${kind}"]`); await this.click(`[data-focus="start:size:${n}"]`); await this.click('[data-focus="start:empty"]'); },
+    async start(kind = 'legs', n = 16) { await this.click(`[data-focus="start:size:${n}"]`); await this.click('[data-focus="start:empty"]'); if (kind !== 'legs') { await this.click(`[data-focus="kind:${kind}"]`); paper().focus(); } },
+    // The templates, once their button is pressed.
+    async templates() { if (one('[data-focus="start:templates"]').getAttribute('aria-expanded') !== 'true') await this.click('[data-focus="start:templates"]'); await until(() => one('[data-shape]'), 'the templates'); },
     color: async hex => { if (!one(`[data-color="${hex}"]`)?.classList.contains('on')) await me.click(`[data-color="${hex}"]`); },
     companion: () => one('iframe')?.contentWindow.document && place.querySelector('iframe'),
     close() { editor.destroy(); if (double) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== large); },
@@ -148,10 +150,10 @@ const PARTS = {
     me.close();
   },
 
-  // A shape to start from: its picture is what a press on it begins with, it moves at once, and one step back asks again.
+  // A template to start from: its picture is what a press on it begins with, it moves at once, and one step back asks again.
   async shapes() {
     const phone = open({ size: [360, 600], double: true });
-    await until(() => phone.one('[data-shape]'));
+    await phone.templates();
     const outside = phone.all('.ed-start button').filter(el => {
       const b = el.getBoundingClientRect();
       return b.left < 0 || b.right > 360;
@@ -160,32 +162,31 @@ const PARTS = {
     for (const way of ['picture', 'companion']) {
       await phone.click(`[data-focus="start:from:${way}"]`);
       const back = phone.all('.ed-back span:not(.ic)');
-      check('both Back names stay available on the narrow page', back.length === 2 && back.every(el => el.textContent === 'Back' && getComputedStyle(el).display !== 'none'), { way });
+      check('Back has its name on the narrow page, too', back.length === 1 && back.every(el => el.textContent === 'Back' && getComputedStyle(el).display !== 'none'), { way });
       await phone.key('Escape');
     }
     phone.close();
-    const shapes = Object.entries(await (await fetch('/maker/shapes.json')).json()), me = open(), bad = [];
-    check('the shapes that have legs are there from the start', await until(() => me.one('[data-shape]')) && me.all('[data-shape]').map(el => el.dataset.shape).join() === shapes.filter(([, of]) => of.kind === 'legs').map(([id]) => id).join(), { shapes: me.all('[data-shape]').map(el => el.dataset.shape) });
+    const shapes = Object.entries(await (await fetch('/maker/shapes.json')).json()), me = open(), bad = [], plain = new Set();
+    check('at the start there is an empty square and no template', !!me.one('[data-focus="start:empty"]') && !me.all('[data-shape]').some(el => el.checkVisibility()));
+    await me.templates();
+    check('all of them are there once their button is pressed', me.all('[data-shape]').map(el => el.dataset.shape).join() === shapes.map(([id]) => id).join(), { shapes: me.all('[data-shape]').map(el => el.dataset.shape) });
     const field = me.one('.ed-name'); field.value = 'Bobby'; field.dispatchEvent(new Event('input', { bubbles: true }));
     for (const [id, source] of shapes) {
-      await me.click(`[data-focus="start:${source.kind}"]`);
-      const there = me.all('[data-shape]').map(el => el.dataset.shape).join(), fits = shapes.filter(([, of]) => of.kind === source.kind).map(([other]) => other).join();
-      if (there !== fits) bad.push(`${id}: beside ${there}`);
-      // Its picture, square by square.
+      // Its picture, square by square, in the plain color of a template.
       const canvas = me.one(`[data-shape="${id}"] canvas`), art = source.front.art.filter(row => /[^.]/.test(row)), left = Math.min(...art.map(row => row.search(/[^.]/))), wide = Math.max(...art.map(row => row.replace(/\.+$/, '').length)) - left;
       const k = canvas.width / wide, { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
       const shown = art.map((row, r) => Array.from({ length: wide }, (_, c) => { const at = 4 * (Math.floor((r + 0.5) * k) * canvas.width + Math.floor((c + 0.5) * k)); return data[at + 3] ? `#${[0, 1, 2].map(i => data[at + i].toString(16).padStart(2, '0')).join('')}` : ''; }).join());
-      if (!same(shown, art.map(row => [...row.slice(left, left + wide)].map(ch => source.colors[ch] ?? '').join()))) bad.push(`${id}: another picture`);
       await me.click(`[data-shape="${id}"]`);
-      const { names, ...drawn } = me.now().source;           // (each of its colors has a name of its own from here on)
-      if (JSON.stringify(drawn) !== JSON.stringify(source) || Object.keys(names).sort().join() !== Object.keys(source.colors).sort().join()) bad.push(`${id}: another drawing`);
+      const { names, ...drawn } = me.now().source, { colors } = drawn;           // (each of its colors has a name of its own from here on)
+      if (!same(shown, art.map(row => [...row.slice(left, left + wide)].map(ch => colors[ch] ?? '').join()))) bad.push(`${id}: another picture`);
+      plain.add(colors.A);
+      if (JSON.stringify({ ...drawn, colors: source.colors }) !== JSON.stringify(source) || Object.keys(names).sort().join() !== Object.keys(source.colors).sort().join()) bad.push(`${id}: another drawing`);
       if (!await ready(me) || me.one('[data-focus="use"]').hasAttribute('aria-disabled')) bad.push(`${id}: it doesn’t move`);
       await me.click('[data-focus="undo"]');
-      if (!me.one('.ed-start') || me.paper() || me.now().source !== null || me.now().name !== 'Bobby' || me.on() !== me.one(`[data-focus="start:${source.kind}"]`)) bad.push(`${id}: one step back isn’t the first question`);
-      await until(() => me.one('[data-shape]'));
+      if (!me.one('.ed-start') || me.paper() || me.now().source !== null || me.now().name !== 'Bobby' || !await until(() => me.one(`[data-shape="${id}"]`) && me.on() === me.one(`[data-shape="${id}"]`))) bad.push(`${id}: one step back isn’t the first question, on that one`);
     }
-    check('one press on the picture of any of them begins with just that, it moves, and one step back is the first question again', !bad.length && !me.told.length, { bad, told: me.told.length });
-    await me.click('[data-focus="start:legs"]'); await me.click('[data-shape]');
+    check('one press on the picture of any of them begins with just that, it moves, and one step back is the first question again', !bad.length && !me.told.length && plain.size === 1, { bad, told: me.told.length, plain: [...plain] });
+    await me.click('[data-shape]');
     const { source } = me.now();
     await me.stroke([[9, 1]]);
     await me.key('z', { metaKey: true }); await me.key('z', { metaKey: true });
@@ -429,7 +430,7 @@ const PARTS = {
         el.focus(); el.click(); await frame();
       };
       await until(() => me.one('[data-focus="start:empty"]'));
-      await press(`start:${want.kind}`); await press('start:size:16'); await press('start:empty');
+      await press('start:size:16'); await press('start:empty'); await press(`kind:${want.kind}`);
       await press('size');
       for (const [edge, n] of [['right', w - 16], ['bottom', h - 16]]) for (let i = 0; i < Math.abs(n); i++) await press(`edge:${edge}:${n > 0 ? 'more' : 'less'}`);
       await me.key('b'); if (me.one('[data-focus="tool:mirror"]').getAttribute('aria-pressed') === 'true') await me.key('m');
@@ -612,7 +613,7 @@ const PARTS = {
 
   async keyboard() {
     const me = open();
-    await along(me, '.ed-kind');
+    await along(me, '.ed-sizes button');
     await me.start('noLegs', 12);
     const place = me.one('.ed-place .ed-said').textContent, called = me.paper().getAttribute('aria-label');
     check('the grid has the keyboard once it is there, and says its name, the square and its color', me.on() === me.paper() && place === 'Column 1, row 1: empty' && called === 'Your companion, 12 squares wide and 12 high', { place, called });
@@ -1353,7 +1354,7 @@ const PARTS = {
 
     // A ready shape, used just as it is: Undo leads back to the first question only before and after that.
     const shape = open({ onDone: () => new Promise(done => { ends = done; }) }), undo = () => shape.one('[data-focus="undo"]');
-    await until(() => shape.one('[data-shape]')); await shape.click('[data-shape]'); await ready(shape);
+    await shape.templates(); await shape.click('[data-shape]'); await ready(shape);
     const could = !undo().disabled;
     ends = null; await shape.click('[data-focus="use"]'); await until(() => ends, 1000);
     const locked = undo().disabled; await shape.key('z', { metaKey: true });
@@ -1504,7 +1505,7 @@ const PARTS = {
   async sizes() {
     const bad = [], least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
     const phone = open({ size: [360, 640] });
-    await until(() => phone.one('[data-shape]')); await frame();
+    await phone.templates(); await frame();
     const choices = phone.all('.ed-sizes button');
     if (choices.length !== 4 || new Set(choices.map(el => el.offsetTop)).size !== 1) bad.push('360: the sizes of the empty grid');
     phone.close();
@@ -1553,7 +1554,7 @@ const PARTS = {
           }
         };
         const seen = (what, when) => { const b = me.one(what).getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); if (!me.one(what).contains(there)) bad.push(`${size.join('x')} ${theme}: ${what} isn't in sight ${when}`); };
-        await until(() => me.one('[data-shape]')); await frame(); look('at the start');
+        await frame(); look('at the start'); await me.templates(); await frame(); look('with the templates');
         await me.click('[data-focus="start:empty"]');
         await figure(me); await frame(); look('with a figure');
         for (const part of ['eyes', 'arms', 'legs']) { await me.click(`[data-focus="known:${part}"]`); look(`its ${part}`); }
