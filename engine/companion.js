@@ -546,7 +546,8 @@ function drawingOf(me, now) {
   const look = lookNow(me), pose = drawnPose(me, look, wornNow(me, look.wear, now)), design = look.design || me.design;   // (a skin with drawings of its own: an outfit)
   const at = idleIsHeld(me) ? 0 : now, last = drawings.get(me);
   // What a move gives as a function (pose.swap) counts by what it says now. (pose.fly is asked by the time, where it's drawn: flown in rig.js.)
-  for (const key in pose) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
+  // (Object.keys, here and below: a page may have given every object something of its own, which is none of a pose.)
+  for (const key of Object.keys(pose)) if (typeof pose[key] === 'function' && key !== 'fly') pose[key] = pose[key]();
   if (last && last.design === design && !pose.outfit?.own && isSame(last.pose, pose, DEEP) && answersAsBefore(last.answers, at)) return last;
   const { rig, answers } = buildToKeep(design, pose, at), layers = [...(rig.layers || [{ px: rig.px }])], { px } = rig;
   let all = px;
@@ -563,14 +564,14 @@ function drawingOf(me, now) {
 const DEEP = 3, isList = v => typeof v === 'object' && v !== null;
 function isSame(a, b, deep) {
   if (a === b || !deep || !isList(a) || !isList(b)) return a === b;
-  for (const key in b) if (!(key in a)) return false;
-  for (const key in a) if (!isSame(a[key], b[key], deep - 1)) return false;
+  for (const key of Object.keys(b)) if (!Object.hasOwn(a, key)) return false;
+  for (const key of Object.keys(a)) if (!isSame(a[key], b[key], deep - 1)) return false;
   return true;
 }
 function copyOf(v, deep) {
   if (!deep || !isList(v)) return v;
   const copy = { ...v };
-  for (const key in copy) copy[key] = copyOf(copy[key], deep - 1);
+  for (const key of Object.keys(copy)) copy[key] = copyOf(copy[key], deep - 1);
   return copy;
 }
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
@@ -594,6 +595,8 @@ export function drawCompanion(me, now) {
     blit(ch.strings, X, Y, s, now, null);
     blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
+  // (What somebody who can't be seen shows in its place: `veil`, from its squares.)
+  const shown = me.veil?.(rig, now) ?? drawing.layers;
   // blit rounds to whole screen coordinates. A window edge can lie between them.
   const dpr = density(), dy = me.anchor && !turned && Y === me.y ? Math.round(Y * dpr) / dpr - Math.round(Y) : 0;
   const paint = layers => {
@@ -604,11 +607,11 @@ export function drawCompanion(me, now) {
   };
   // In snow nothing of it shows below the edge it is on (engine/weather/heaps.js), but what hangs down there from it.
   const edge = sunk ? null : hooks.weather?.downTo?.(me, X + b.c0 * s, X + (b.c1 + 1) * s) ?? null;
-  if (edge === null) paint(drawing.layers);
+  if (edge === null) paint(shown);
   else {
     const between = (top, high, layers) => { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, top, 2e5, high); ctx.clip(); paint(layers); ctx.restore(); };
-    between(-1e5, edge + 1e5, drawing.layers);
-    const hanging = drawing.layers.filter(({ limb, of = limb }) => HANGS.has(of?.kind));
+    between(-1e5, edge + 1e5, shown);
+    const hanging = shown.filter(({ limb, of = limb }) => HANGS.has(of?.kind));
     if (hanging.length) between(edge, 1e5, hanging);
   }
   if (me.think) blit(thinkPixels(now, rig.hatTop), X, Y, s, now, look);

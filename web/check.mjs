@@ -50,7 +50,22 @@ if (!process.argv.includes('--no-build')) {
 // ---------- the site's CSP on every response; the world's test pages can get the bundle's tag ----------
 // /web/test/world/<page>.html?embed=clawd,chrome serves that page as a site would: with the bundle's
 // script tag (data-companions) in place of its test host.
-const server = await serve({ csp: CSP,
+const FOLDER_PAGE = '/web/test/script-folder.html', FOLDER_LOADER = '/web/test/script-folder.js';
+const BUNDLE = '/web/dist/companions.min.js', RENAMED = '/web/dist/visitors.js', OTHER_SCRIPT = '/other/companions-help.js';
+const folderCases = [
+  ...['form', 'iframe', 'embed'].map(named => ({ id: named, named, src: RENAMED,
+    label: `Clawd appears beside ${named === 'form' ? 'a' : 'an'} ${named} named currentScript or scripts` })),
+  { id: 'async', async: true, label: 'Clawd appears from an async script tag' },
+  { id: 'defer', label: 'Clawd appears from a deferred script tag' },
+  { id: 'later', dynamic: true, src: RENAMED, label: 'Clawd appears when another script adds the tag after load' },
+  { id: 'other', other: true, label: 'Clawd comes from our tag between two similarly named scripts from another site' },
+  { id: 'query', src: BUNDLE + '?cache=/old/version', label: 'a query in the tag URL leaves Clawd in the same folder' },
+  { id: 'hash', src: BUNDLE + '#old/version', label: 'a fragment in the tag URL leaves Clawd in the same folder' },
+  { id: 'renamed', src: RENAMED, label: 'Clawd appears when the script is called visitors.js' },
+  { id: 'base', base: true, label: 'Clawd appears even when the page has a different base URL' },
+];
+const ELSEWHERE = '/web/test/elsewhere/nested/';
+const server = await serve({ csp: CSP, aliases: { [OTHER_SCRIPT]: FOLDER_LOADER },
   rewrite: (pathname, params, body) => {
     if (params.has('manual') && pathname === '/web/test/bundle.html')
       return String(body).replace('data-companions=', 'data-autostart="false" data-companions=');
@@ -58,7 +73,23 @@ const server = await serve({ csp: CSP,
       return withBundle(body, { companions: params.get('embed') });
     return null;
   } });
-const BASE = server.base;
+const BASE = server.base, decoy = side => BASE + OTHER_SCRIPT + '?side=' + side;
+const folderSite = await serve({
+  csp: `${CSP}; script-src 'self' ${BASE + OTHER_SCRIPT}`,
+  aliases: { [RENAMED]: BUNDLE },
+  rewrite: (pathname, params, body) => {
+    if (pathname === FOLDER_PAGE) {
+      const fixture = folderCases.find(one => one.id === params.get('case'));
+      if (!fixture) return null;
+      const { named, async, dynamic, other, base, src = BUNDLE } = fixture;
+      const names = named ? ['currentScript', 'scripts'].map(name => named === 'embed' ? `<embed name="${name}" hidden>` : `<${named} name="${name}" hidden></${named}>`) : [];
+      const tag = dynamic ? `<script src="${FOLDER_LOADER}" data-bundle="${src}"></script>`
+        : `<script id="our-embed" ${async ? 'async' : 'defer'} src="${src}" data-companions="clawd"></script>`;
+      const tags = other ? [`<script defer src="${decoy('before')}"></script>`, tag, `<script defer src="${decoy('after')}"></script>`] : [tag];
+      return String(body).replace('<!-- base -->', base ? `<base href="${ELSEWHERE}">` : '').replace('<!-- scripts -->', [...names, ...tags].join('\n'));
+    }
+    return null;
+  } });
 const { cdp, close: closeBrowser } = await launchBrowser();
 setTimeout(async () => { console.error('The check timed out.'); await closeBrowser(); process.exit(1); }, 20 * 60000).unref();
 
@@ -109,7 +140,7 @@ const INSTRUMENT = `(() => {
 const BLOCK_STORAGE = `for (const name of ['localStorage', 'sessionStorage'])
   Object.defineProperty(window, name, { configurable: true, get() { throw new DOMException('Blocked', 'SecurityError'); } });`;
 
-async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null, parsed = '' } = {}) {
+async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null, parsed = '', origin = BASE } = {}) {
   const target = await openTarget(cdp), send = target.send, logs = target.logs, requests = [];
   target.on((method, p) => { if (method === 'Network.requestWillBeSent') requests.push(p.request.url); });
   await send('Network.enable');
@@ -125,7 +156,7 @@ async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = fal
   // `parsed`: the page's own doing once it's parsed, ahead of the deferred scripts.
   const early = parsed ? `document.addEventListener('readystatechange', () => { ${parsed} }, { once: true });` : '';
   await send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT + (blockStorage ? BLOCK_STORAGE : '') + start + early });
-  await send('Page.navigate', { url: BASE + url });
+  await send('Page.navigate', { url: origin + url });
   const page = {
     send, logs, requests,
     async eval(expression) {
@@ -281,6 +312,55 @@ function reportLogs(page, name) {
   return errors;
 }
 
+// Read the filenames from the build. The expected URLs use the folder of the script's own request.
+// (A <base> that comes after the tag isn't here: web/README.md, "The files".)
+async function checkScriptFolders() {
+  const origin = folderSite.base, dist = path.join(WEB, 'dist/companions');
+  const files = fs.readdirSync(dist);
+  const part = name => files.find(file => file.startsWith(name + '-') && /^.+-[A-Z0-9]{8}\.js$/.test(file));
+  const stills = files.find(file => /^stills-[a-f0-9]+$/.test(file));
+  for (const { id, label, named, other, dynamic, base: hasBase, src = BUNDLE } of folderCases) {
+    const address = FOLDER_PAGE + '?case=' + id, script = new URL(src, origin + address);
+    script.hash = '';   // the fragment is on the tag, but isn't sent in its request
+    const base = new URL('companions/', script).href;
+    const hostFiles = new Set([origin + address, origin + '/favicon.ico', script.href]);
+    if (dynamic) hostFiles.add(origin + FOLDER_LOADER);
+    if (other) for (const side of ['before', 'after']) hostFiles.add(decoy(side));
+    const pictures = ['stills.json', 'stills.png'].map(file => base + `${stills}/clawd/${file}`);
+    const ownFiles = new Set([...files.filter(file => file.endsWith('.js')).map(file => base + file), ...pictures]);
+    const page = await openPage(address, { origin, reducedMotion: true });
+    try {
+      const up = await page.waitFor(`return document.readyState === 'complete' && Companions.regions().some(r => r.id === 'clawd');`, 6000);
+      if (named) {
+        check(await page.eval(`return ['currentScript', 'scripts'].every(name => {
+          const el = document.querySelector('[name="' + name + '"]');
+          return !!el && document[name] === ${named === 'iframe' ? 'el.contentWindow' : 'el'};
+        });`), `${label}: both names are exposed by the page`);
+      }
+      if (other) check(await page.eval("return window.otherScripts?.join() === 'before,after';"), `${label}: the other site's two tags ran`);
+      if (hasBase) check(await page.eval(`return new URL(document.baseURI).pathname === ${JSON.stringify(ELSEWHERE)};`), `${label}: the page's base points elsewhere`);
+      const first = page.requests.find(url => !hostFiles.has(url));
+      check(up && page.requests.includes(script.href) && first === base + part('clawd'), `${label}: the first companion file comes from the script's folder`,
+        `expected ${base + part('clawd')}, asked for ${first ?? 'nothing'}`);
+      if (up) {
+        await page.eval('Companions.openSettings();');
+        const menu = await page.waitFor(`return !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 6000);
+        check(menu && page.requests.includes(base + part('menu')), `${label}: Settings opens from the same folder`);
+        if (menu && MENU.moves) {
+          await page.eval(`const s = ${SHADOW}; s.querySelector('[data-focus="roster:clawd"]')?.click(); s.querySelector('[data-focus="tab:moves"]')?.click();`);
+          const drawn = await page.waitFor(`return !!${SHADOW}.querySelector('.movetile .film') &&
+            performance.getEntriesByName(${JSON.stringify(pictures[1])}).some(entry => entry.responseStatus === 200);`, 6000);
+          check(drawn && pictures.every(url => page.requests.includes(url)), `${label}: Moves gets its picture and index from the same folder`,
+            page.requests.filter(url => /stills/.test(url)).join(', '));
+        }
+      }
+      const elsewhere = page.requests.filter(url => !hostFiles.has(url) && !ownFiles.has(url));
+      const violations = await page.eval('return __test.violations;');
+      check(!elsewhere.length && !violations.length, `${label}: no companion files are requested anywhere else`, [...elsewhere, ...violations].join(', '));
+    } finally { await page.close(); }
+  }
+}
+
 // In a page with the settings button and nobody to be seen: all that is still watched is what may come to its corners.
 const CORNERS = "(all => all.length === 1 && all[0].length === 1 && all[0][0] === document)([...__test.watched.values()])";
 
@@ -314,6 +394,15 @@ try {
     reportLogs(page, 'named heading');
     await page.close();
   }
+  // The document has a name for a picture and a form, too. They don't stand in for the script: its files come from where it did.
+  {
+    const page = await openPage('/web/test/bundle.html', { parsed: `document.body.insertAdjacentHTML('beforeend', '<img name="currentScript" src="page.js"><form name="scripts"></form>');
+      window.__named = document.currentScript?.localName === 'img' && document.scripts.localName === 'form';` });
+    check(await page.waitFor("return __named && typeof Companions.start === 'function' && Companions.regions().length === 2;"), 'global: a picture named currentScript and a form named scripts say nothing about where the files are');
+    reportLogs(page, 'named picture');
+    await page.close();
+  }
+  await checkScriptFolders();
   // A stalled design must not hold up teardown or a different start. The old response can arrive last.
   {
     const page = await openPage('/web/test/spots.html');
@@ -1269,8 +1358,8 @@ try {
   {
     const page = await openPage('/web/test/bundle.html');
     await page.waitFor('return Companions.regions().length === 2;');
-    const fields = await page.eval("const r = Companions.regions()[0]; return [typeof r.asleep, typeof r.free, typeof r.onHold].join();");
-    check(fields === 'boolean,boolean,boolean', 'page API: regions() say asleep, free and onHold', fields);
+    const fields = await page.eval("const r = Companions.regions()[0]; return [typeof r.asleep, typeof r.free, typeof r.held, typeof r.onHold].join();");
+    check(fields === 'boolean,boolean,boolean,boolean', 'page API: regions() say asleep, free, held and onHold', fields);
     await page.eval("Companions.setOptions({ activity: 'lively' });");
     const present = () => mouse(page, 'mouseMoved', 20 + Math.random() * 40, 780, { button: 'none', buttons: 0 });   // the visitor is there: nobody dozes off
     const where = () => page.eval("const r = Companions.regions().find(q => q.id === 'clawd'); return r ? [Math.round(r.x), Math.round(r.y)].join() : null;");
@@ -1723,8 +1812,8 @@ try {
     const startOptions = { companions: ['clawd', 'chrome'], activity: 'background', gatherings: 'never', scroll: 'fall', storage: 'place-check' };
     const cold = await openPage('/web/test/spots.html');
     await cold.waitFor('return !!window.Companions;');
-    check(await cold.eval(`const calls = await Promise.allSettled([Companions.snowman(false),
-      Companions.showMe('clawd', 'snowman', { with: 'chrome', place: { on: '#box', x: 150 } })]);
+    check(await cold.eval(`const calls = await Promise.allSettled([Companions.ours.bringSnowman(),
+      Companions.ours.build('clawd', { with: 'chrome', place: { on: '#box', x: 150 } })]);
       return calls.every(c => c.status === 'rejected' && c.reason.message.includes('start()'));`) && !files(cold),
       'a placed build and its warm-up require start before either file is requested');
     await cold.close();
@@ -1733,11 +1822,12 @@ try {
       await route.waitFor('return window.__started;');
       await route.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/directed-*.js' }] });
       await route.eval(`window.__building = 'waiting';
-        Companions.showMe('clawd', 'snowman', { with: 'chrome', place: { on: '#box', x: 150 } }).then(is => __building = is);`);
+        Companions.ours.build('clawd', { with: 'chrome', place: { on: '#box', x: 150 } }).then(is => __building = is);`);
       for (let i = 0; i < 50 && !files(route); i++) await sleep(100);
-      await route.eval(`window.__old = Promise.all([Companions.party({ ms: 500 }), Companions.snowman(false),
-        Companions.showMe('clawd', 'jetpack', { place: { on: '#box', x: 150 } }),
+      await route.eval(`Companions.ours.endSnowman(); window.__old = Promise.all([Companions.party({ ms: 500 }), Companions.ours.bringSnowman(),
+        Companions.showMe('clawd', 'far', { place: { on: '#box', x: 150 } }).then(is => (window.__placed = is)),
         Companions.setOnScreen('bit', true, { place: { on: '#box', x: 150 } })]);`);
+      check(await route.eval('return window.__placed === undefined;'), 'a placed move waits for its file');
       check(await route.eval('return __building === false;'), 'removal answers a placed build before even the first file arrives');
       await route.eval(`await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)});`);
       check(await route.eval(`return await Promise.race([__old.then(() => true), new Promise(r => setTimeout(r, 500, false))]);`),
@@ -1851,10 +1941,10 @@ try {
     const builds = await openPage('/web/test/spots.html', { startOptions });
     await builds.waitFor('return window.__started && Companions.regions().length === 2;');
     const early = await builds.eval(`${OPEN} ${PAIR} window.__at = at; const had = ${THERE};
-      const nobody = await Companions.showMe('bit', 'snowman', { with: 'chrome-not-here', ...at }), alone = await Companions.showMe('bit', 'snowman', { with: 'bit', ...at }), narrow = await Companions.showMe('bit', 'snowman', { with: 'clawd', size: 'big', ...at }), left = ${THERE};
-      const answer = Companions.showMe('bit', 'snowman', { with: 'clawd', ...at });
+      const nobody = await Companions.ours.build('bit', { with: 'chrome-not-here', ...at }), alone = await Companions.ours.build('bit', { with: 'bit', ...at }), narrow = await Companions.ours.build('bit', { with: 'clawd', size: 'big', ...at }), left = ${THERE};
+      const answer = Companions.ours.build('bit', { with: 'clawd', ...at });
       await new Promise(r => setTimeout(r, 1500));
-      const begun = ${THERE}, gone = await Companions.snowman(false);
+      const begun = ${THERE}, gone = await Companions.ours.endSnowman();
       return { had, nobody, alone, narrow, left, begun, gone, answer: await answer, after: ${THERE} };`);
     check(!early.nobody && !early.alone && !early.narrow && early.left === early.had, 'a snowman: where there is no room for it or nobody to build it with, nothing happens', JSON.stringify(early));
     check(!builds.requests.some(u => /\/showme-[A-Z0-9]+\.js$/.test(u)), 'a snowman: the placed build never fetches the ordinary player');
@@ -1863,14 +1953,14 @@ try {
     const where = await builds.eval(`for (let i = 0; i < 100 && !Companions.hold('bit'); i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 200)); const q = Companions.regions().find(one => one.id === 'bit'); return { x: q.x + q.width / 2, y: q.y + q.height / 2 };`);
     await mouse(builds, 'mouseMoved', where.x, where.y, { button: 'none', buttons: 0 }); await mouse(builds, 'mousePressed', where.x, where.y, { buttons: 1 });
     for (let i = 1; i <= 6; i++) { await mouse(builds, 'mouseMoved', where.x + 2 * i, where.y - 10 * i, { buttons: 1 }); await sleep(30); }
-    const held = await builds.eval(`const me = ${CAST}.find(one => one.design.id === 'bit'); return { held: !!me.held, stood: await Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at }), there: ${THERE} };`);
+    const held = await builds.eval(`const me = ${CAST}.find(one => one.design.id === 'bit'); return { held: !!me.held, stood: await Companions.ours.build('bit', { with: 'clawd', ...__at }), there: ${THERE} };`);
     await mouse(builds, 'mouseReleased', where.x + 12, where.y - 60);
     const naps = await builds.eval(`const me = ${CAST}.find(one => one.design.id === 'clawd'); for (let i = 0; i < 100 && !${CAST}.every(one => one.anchor && !one.held); i++) await new Promise(r => setTimeout(r, 50));
-      me.sleeping = true; const stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at }), there = ${THERE}; me.sleeping = false; return { stood, there };`);
+      me.sleeping = true; const stood = await Companions.ours.build('bit', { with: 'clawd', ...__at }), there = ${THERE}; me.sleeping = false; return { stood, there };`);
     check(held.held && !held.stood && !held.there && !naps.stood && !naps.there, 'a snowman: not with one who is in the visitor\'s hand or naps', JSON.stringify({ held, naps }));
     // (While one that came to nothing still sinks away, the page asks again.)
-    const built = await builds.eval(`const first = Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at }); await new Promise(r => setTimeout(r, 1500)); Companions.snowman(false);
-      const no = await first, sinks = ${THERE}, stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at, after: 500 }), there = ${THERE}, gone = [${CAST}.every(me => me.anchor)];
+    const built = await builds.eval(`const first = Companions.ours.build('bit', { with: 'clawd', ...__at }); await new Promise(r => setTimeout(r, 1500)); Companions.ours.endSnowman();
+      const no = await first, sinks = ${THERE}, stood = await Companions.ours.build('bit', { with: 'clawd', ...__at, after: 500 }), there = ${THERE}, gone = [${CAST}.every(me => me.anchor)];
       for (let i = 0; i < 100 && ${THERE} === there; i++) await new Promise(r => setTimeout(r, 100));
       return { no, sinks, stood, there, gone, after: ${THERE} };`);
     check(built.no === false && built.sinks === 1 && built.stood === true, 'a snowman: the page asks again right after one came to nothing, and gets it', JSON.stringify(built));
@@ -1878,7 +1968,7 @@ try {
     // The page lays something new under both in the moment in which it asks, puts it away once he stands, and has him stand on a mark of its own from then on.
     const foot = await builds.eval(`${OPEN} const wait = ms => new Promise(r => setTimeout(r, ms)), { env } = globalThis[Symbol.for('companions.modules')]['engine/core.js'];
       const both = open('both', 120, 300), mark = document.createElement('i'), seen = []; mark.style.cssText = 'position: fixed; left: 260px; top: 300px'; document.body.append(mark); document.querySelector('#win').remove();
-      const answer = Companions.showMe('bit', 'snowman', { with: 'clawd', place: { on: both, x: 150 }, foot: { on: mark, x: 10 }, heap: { lies: true } });
+      const answer = Companions.ours.build('bit', { with: 'clawd', place: { on: both, x: 150 }, foot: { on: mark, x: 10 }, heap: { lies: true } });
       for (let i = 0; i < 100 && !${THERE}; i++) await wait(10);
       // (Where its snow is drawn, in every frame: its left side and what it stands on. Its picture is as high as the hill is just then, which gets lower as the balls grow.)
       const [one] = ${THERE.replace('.length', '')}, draw = one?.draw;
@@ -1899,14 +1989,14 @@ try {
     // With less motion it is there at once. Without its file there is none, and they go on; and nothing is left once they are stopped.
     const calmly = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
     await calmly.waitFor('return window.__started && Companions.regions().length === 2;');
-    const whole = await calmly.eval(`${OPEN} ${PAIR} const t = performance.now(), stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }), took = performance.now() - t, there = ${THERE};
+    const whole = await calmly.eval(`${OPEN} ${PAIR} const t = performance.now(), stood = await Companions.ours.build('bit', { with: 'clawd', ...at }), took = performance.now() - t, there = ${THERE};
       const who = two.map(id => Math.round(${CAST}.find(me => me.design.id === id).x));
       Companions.pause();
       const c = ${SHADOW}.querySelector('.stage'), d = c.width / c.getBoundingClientRect().width;
       const ink = () => c.getContext('2d').getImageData(250*d, 215*d, 40*d, 85*d).data.filter((v, i) => i % 4 === 3 && v).length;
-      const before = ink(), gone = await Companions.snowman(false), left = ink();
+      const before = ink(), gone = await Companions.ours.endSnowman(), left = ink();
       Companions.resume();
-      const rebuilt = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at });
+      const rebuilt = await Companions.ours.build('bit', { with: 'clawd', ...at });
       await Companions.destroy();
       return { stood, took, there, who, before, gone, left, rebuilt, after: ${THERE} };`);
     check(whole.gone && whole.before > whole.left && whole.rebuilt, 'a snowman: even paused, the last picture changes as soon as the static man goes', JSON.stringify(whole));
@@ -1914,7 +2004,7 @@ try {
     await calmly.close();
     const fileless = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-scene-*.js'] });
     await fileless.waitFor('return window.__started && Companions.regions().length === 2;');
-    const noFile = await fileless.eval(`${OPEN} ${PAIR} return { stood: await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }), ahead: await Companions.snowman(false), on: Companions.regions().length };`);
+    const noFile = await fileless.eval(`${OPEN} ${PAIR} return { stood: await Companions.ours.build('bit', { with: 'clawd', ...at }), ahead: await Companions.ours.bringSnowman(), on: Companions.regions().length };`);
     check(noFile.stood === false && noFile.ahead === false && noFile.on === 2, 'a snowman: with its file missing there is none, and the companions go on', JSON.stringify(noFile));
     await fileless.eval('localStorage.clear(); sessionStorage.clear();');
     await fileless.close();
@@ -1922,7 +2012,7 @@ try {
     const again = await openPage('/web/test/spots.html', { startOptions });
     await again.waitFor('return window.__started && Companions.regions().length === 2;');
     await again.send('Fetch.enable', { patterns: [{ urlPattern: '*/directed-scene-*.js' }] });
-    await again.eval(`${OPEN} ${PAIR} window.__stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }).then(is => { __stood = is; }, e => { __stood = String(e); });`);
+    await again.eval(`${OPEN} ${PAIR} window.__stood = 'loading'; Companions.ours.build('bit', { with: 'clawd', ...at }).then(is => { __stood = is; }, e => { __stood = String(e); });`);
     for (let i = 0; i < 50 && !scenes(again); i++) await sleep(100);
     await again.eval(`const set = window.setTimeout;
       let waits = 0;
@@ -1930,23 +2020,23 @@ try {
         if (ms === 30000 && ++waits === 2) { window.__expire = fn; window.setTimeout = set; }
         return set(fn, ms, ...args);
       };
-      Companions.snowman(false).then(ok => { window.__timed = ok; });`);
+      Companions.ours.endSnowman(); Companions.ours.bringSnowman().then(ok => { window.__timed = ok; });`);
     check(await again.eval('return __stood === false;'), 'removal answers a build while its scene file is still in flight');
     await again.waitFor('return !!window.__expire;', 1000);
     await again.eval('window.__expire?.();');
     check(await again.waitFor('return window.__timed === false;', 1000), 'a stalled scene warm-up expires without a frame or teardown');
-    await again.eval(`window.__warm = Companions.snowman(false);
-      __stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', place: { on: '#win', x: 150 } }).then(is => __stood = is);`);
+    await again.eval(`window.__warm = Companions.ours.bringSnowman();
+      __stood = 'loading'; Companions.ours.build('bit', { with: 'clawd', place: { on: '#win', x: 150 } }).then(is => __stood = is);`);
     const waited = await again.eval(`const was = __stood; await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)}); return was;`);
     check(await again.eval('return __stood === false && !await Promise.race([__warm, Promise.resolve(true)]);'), 'teardown also answers both a build and a warm-up before the file arrives');
     await again.waitFor('return Companions.regions().length === 2;');
     await again.eval(`document.querySelector('#win').remove(); ${OPEN} ${PAIR} window.__at = at;`);
     await again.send('Fetch.disable');
     await again.waitFor("return __stood !== 'loading';", 5000);
-    const next = await again.eval(`await new Promise(r => setTimeout(r, 300)); const no = __stood, left = ${THERE}, soon = its => Promise.race([its, new Promise(r => setTimeout(r, 20000, 'waits'))]), asks = () => Companions.showMe('bit', 'snowman', { with: 'clawd', ...__at });
-      const stood = await soon(asks()), gone = await soon(Companions.snowman(false)), second = asks(); await new Promise(r => setTimeout(r, 1500));
+    const next = await again.eval(`await new Promise(r => setTimeout(r, 300)); const no = __stood, left = ${THERE}, soon = its => Promise.race([its, new Promise(r => setTimeout(r, 20000, 'waits'))]), asks = () => Companions.ours.build('bit', { with: 'clawd', ...__at });
+      const stood = await soon(asks()), gone = await soon(Companions.ours.endSnowman()), second = asks(); await new Promise(r => setTimeout(r, 1500));
       const begun = ${THERE}, t = performance.now(); Companions.setOptions({ motion: 'hidden' });
-      const hidden = [await soon(second), await soon(Companions.snowman(false)), await soon(asks())], took = performance.now() - t;
+      const hidden = [await soon(second), await soon(Companions.ours.endSnowman()), await soon(asks())], took = performance.now() - t;
       Companions.setOptions({ motion: 'moving' }); await new Promise(r => setTimeout(r, 300));
       return { no, left, stood, gone, begun, hidden, took, after: ${THERE} };`);
     check(waited === 'loading' && next.no === false && next.left === 0 && next.stood === true && next.gone === true, 'a snowman: stopped and started again while its file loads, that one is over, and the next is built', JSON.stringify({ waited, ...next }));
@@ -1961,10 +2051,194 @@ try {
     const said = await without.eval(`const why = p => p.then(() => '', e => e.message);
       const place = { on: '#box', x: 60 };
       return { place: await why(Companions.setOnScreen('bit', true, { place })), party: await why(Companions.party()),
-        build: await why(Companions.showMe('clawd', 'snowman', { with: 'chrome', place })), warm: await why(Companions.snowman(false)), on: Companions.regions().length };`);
+        build: await why(Companions.ours.build('clawd', { with: 'chrome', place })), warm: await why(Companions.ours.bringSnowman()), on: Companions.regions().length };`);
     check(said.place && said.party && said.build && said.warm && said.on === 2, 'a place, a party and a snowman reject when their shared file is missing', JSON.stringify(said));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
+  }
+
+  // ---------- snow: the app's own, for as long as the page wants it ----------
+  {
+    const MODULES = "globalThis[Symbol.for('companions.modules')]", CAST = `${MODULES}['engine/companion.js'].cast`, WEATHER = `${MODULES}['engine/hooks.js'].hooks.weather`;
+    const files = (page, name = 'snow') => page.requests.filter(u => new RegExp(`/web/dist/companions/${name}-[A-Z0-9]+\\.js$`).test(u)).length;
+    const startOptions = { companions: ['chrome'], activity: 'background', gatherings: 'never', scroll: 'fall', storage: 'snow-check' };
+    // A line of the page's own (L to L + W, at T) with two on it, a link before its right end, which it would end at if the page hadn't told them to leave that link alone, and what the page can tell of the snow there. depth(x): how much lies there, in squares.
+    // drawn(): on how much of the line there is something to be seen right above it, of 1 (each snowfall has hills of its own: mostly 0.8 to 1). grabs(): the boxes of what a pointer can take besides companions. flat(units): no more than that lies anywhere.
+    // both(): once the two are there and at rest. (Now and then Bit splits up into four little ones for some seconds, all by itself: then it can't be clicked, and is asked for nothing.)
+    // (Nothing else of the page is there, and neither of the two begins anything with a snowball by itself: all that happens to one is this check's doing.)
+    const L = 150, W = 960, T = 420, S = 4, BIT = L + 560, LINK = { x: L + 900, y: T - 10 };
+    const LINE = `document.querySelector('main').remove(); window.__clicks = []; window.__pressed = 0; Companions.on('click', e => __clicks.push(e.id));
+      window.some = async (is, tries = 100) => { for (let k = 0; k < tries; k++) { if (await is()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+      window.line = document.createElement('i'); line.style.cssText = 'position: fixed; height: 4px; background: #99a; left: ${L}px; width: ${W}px; top: ${T}px'; line.setAttribute('data-companions-surface', ''); document.body.append(line);
+      const link = document.createElement('a'); link.href = '#there'; link.textContent = 'link'; link.setAttribute('data-companions-ignore', ''); link.style.cssText = 'position: fixed; width: 40px; height: 20px; left: ${LINK.x - 20}px; top: ${T - 20}px'; document.body.append(link);
+      link.addEventListener('click', e => { e.preventDefault(); __pressed++; });
+      for (const { id } of Companions.regions()) await Companions.setOnScreen(id, false);
+      await some(() => !${CAST}.length);
+      for (const [id, x] of [['bit', ${BIT - L}], ['clawd', ${BIT - L + 180}]]) if (!await some(() => Companions.setOnScreen(id, true, { place: { on: line, x } }))) throw new Error(id + ' has no place there');
+      for (const id of ['bit', 'clawd']) Companions.ours.forNow(id, { does: { weather: false } });
+      window.ledge = ${CAST}[0].anchor.ledge; window.weather = () => ${WEATHER};
+      window.depth = x => weather()?.depthAt(ledge, x) ?? 0;
+      window.drawn = (top = ${T}) => { const { data } = ${SHADOW}.querySelector('canvas').getContext('2d').getImageData(${L + 20}, top - 3, ${W - 40}, 1); let n = 0; for (let i = 3; i < data.length; i += 4) n += data[i] > 0; return n / ${W - 40}; };
+      window.flat = units => { for (const one of [ledge, ${MODULES}['engine/world.js'].FLOOR]) for (let x = 2; x < innerWidth; x += ${S}) weather().take(one, x, Math.max(0, weather().depthAt(one, x) - units)); };
+      window.grabs = () => [...${SHADOW}.querySelectorAll('.target:not([aria-label])')].map(el => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, width, height }; });
+      window.both = () => some(() => Companions.regions().filter(r => ['bit', 'clawd'].includes(r.id)).length === 2 && ${CAST}.every(me => me.anchor && me.idle), 200);
+      window.kept = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, Companions.getOptions()]);
+      window.hears = () => [...__test.listeners.values()].map(l => l.type).sort().join();`;
+    const lined = async (more = {}) => {
+      const page = await openPage('/web/test/spots.html', { startOptions, ...more });
+      await page.waitFor('return window.__started && Companions.regions().length === 1;');
+      await page.eval(LINE);
+      return page;
+    };
+    const page = await lined();
+    const first = await page.eval(`window.__kept = kept(); window.__hears = hears(); const listed = JSON.stringify(Companions.shows('bit')), none = await Companions.ours.play('bit', { with: 'clawd', what: 'fight' });
+      const empty = drawn(), t = performance.now(), lies = await Companions.snow(true), took = performance.now() - t, there = drawn(), again = await Companions.ours.snow({ helpings: 8 });
+      return { none, empty, lies, took: Math.round(took), there, again, snows: weather()?.snows(), same: kept() === __kept, listed: JSON.stringify(Companions.shows('bit')) === listed && !listed.includes('weather') };`);
+    check(first.lies === true && first.empty < 0.2 && first.there > 0.6 && first.snows && first.again === true, 'snow: it lies on the page\'s line in the first picture in which it is said to, and falls', JSON.stringify(first));
+    check(first.none === false && first.same && first.listed, 'snow: nothing of it is saved, and neither the options nor what a companion can show tell of it', JSON.stringify(first));
+    await page.shot('snow');
+
+    // A ball of the visitor's own: rubbed together with no button down, taken, thrown at one of them. (Where one can press into a hill nobody has to rub: here it lies so thinly that none comes of what falls meanwhile.)
+    const move = (x, y, buttons = 0) => mouse(page, 'mouseMoved', x, y, { button: buttons ? 'left' : 'none', buttons });
+    const slides = async (from, to, ms, buttons = 0) => { const n = Math.max(1, Math.round(ms / 20)); for (let i = 1; i <= n; i++) { await move(from.x + (to.x - from.x) * i / n, from.y + (to.y - from.y) * i / n, buttons); await sleep(16); } };
+    const ball = () => page.eval('const b = weather()?.ball(); return b && { state: b.state, x: b.x, y: b.y };');
+    const RUB = { x: L + 160, y: T - 2 * S }, END = { x: RUB.x + 16 * S, y: RUB.y };
+    await page.eval('flat(1.5);');
+    await sleep(1300);
+    await move(RUB.x, RUB.y - 60);
+    await slides({ x: RUB.x, y: RUB.y - 60 }, RUB, 60);
+    for (const [from, to] of [[RUB, END], [END, RUB], [RUB, END]]) await slides(from, to, 240);
+    const lay = await page.waitFor("return weather()?.ball()?.state === 'lying';", 3000), rubbed = await ball();
+    check(lay && Math.abs(rubbed.x - RUB.x) < 40 * S, 'snow: a pointer going to and fro through it, with no button down, has a ball beside it', JSON.stringify(rubbed));
+    await move(END.x, END.y - 150); await sleep(400);
+    const at = (await ball()) ?? RUB;
+    await slides({ x: END.x, y: END.y - 150 }, at, 100); await sleep(150);
+    const boxes = await page.eval('return grabs();');
+    await mouse(page, 'mousePressed', at.x, at.y, { buttons: 1 });
+    await slides(at, { x: at.x + 40, y: at.y - 80 }, 160, 1);
+    const taken = await ball();
+    check(boxes.length > 0 && taken?.state === 'inHand' && Math.hypot(taken.x - at.x - 40, taken.y - at.y + 80) < 12 * S, 'snow: a press takes it, and it is in the pointer\'s hand', JSON.stringify({ boxes, taken }));
+    await page.shot('snow-hand');
+    // (Whether it hits: in the frame in which the ball isn't on its way any more the one it met begins something else.)
+    const x = await page.eval(`window.__seen = []; Companions.on('frame', () => { if (__seen.length < 200) __seen.push([weather()?.ball()?.state ?? null, ${CAST}.find(me => me.design.id === 'bit').gen]); }); return ${CAST}.find(me => me.design.id === 'bit').x;`);
+    await slides({ x: at.x + 40, y: at.y - 80 }, { x: x - 270, y: T - 14 * S }, 200, 1);
+    await slides({ x: x - 270, y: T - 14 * S }, { x: x - 110, y: T - 13 * S }, 160, 1);
+    await mouse(page, 'mouseReleased', x - 110, T - 13 * S, { buttons: 0 });
+    const HIT = "__seen.some(([state, gen], i) => i && ['flying', 'rolling'].includes(__seen[i - 1][0]) && gen > __seen[i - 1][1])";
+    const hits = await page.waitFor(`return ${HIT};`, 3000);
+    check(hits, 'snow: let go of in the middle of a swing it flies, and hits a companion', JSON.stringify(await page.eval('return __seen.filter(([state, gen], i) => !i || state !== __seen[i - 1][0] || gen !== __seen[i - 1][1]);')));
+    await page.shot('snow-hit');
+    check(await page.eval('return __clicks.length === 0;'), 'snow: none of that is a click on a companion');
+
+    // A link of the page's under a hill of it gets its press; beside the link the hill can be pressed into.
+    await page.eval(`flat(2); for (let x = ${LINK.x - 110}; x < ${LINK.x + 60}; x += ${S}) weather().put(ledge, x, Math.max(0, 8 - depth(x)));`);
+    const HILL = { x: LINK.x - 28, y: LINK.y };
+    // (A hill as fresh as this one settles for a while. Its box goes when it doesn't fit any more, and one that comes where the pointer is takes nothing until that has left. So the pointer comes again until there is one.)
+    const OVER = 'const overlay = document.querySelector("companions-overlay"); return document.elementFromPoint(';
+    let beside = false;
+    for (let k = 0; k < 10 && !beside; k++) {
+      await move(HILL.x, HILL.y - 120); await sleep(1200);
+      await slides({ x: HILL.x, y: HILL.y - 120 }, HILL, 100); await sleep(100);
+      beside = await page.eval(`${OVER}${HILL.x}, ${HILL.y}) === overlay;`);
+    }
+    // (What a press would meet over the link, asked right after each move of the pointer: before the next picture.)
+    await page.eval(`window.__met = []; const link = document.querySelector('a[href="#there"]'), overlay = document.querySelector('companions-overlay');
+      window.meets = ({ clientX: x, clientY: y }) => { const r = link.getBoundingClientRect(); if (x > r.left && x < r.right && y > r.top && y < r.bottom) __met.push(document.elementFromPoint(x, y) === overlay ? 'snow' : 'link'); };
+      addEventListener('pointermove', meets);`);
+    await slides(HILL, LINK, 100); await sleep(100);
+    const over = await page.eval(`${OVER}${LINK.x}, ${LINK.y}) === overlay;`), high = await page.eval(`return depth(${LINK.x}) * ${S};`);
+    await click(page, LINK);
+    const { pressed, met } = await page.eval("removeEventListener('pointermove', meets); return { pressed: __pressed, met: [...new Set(__met)].join() };");
+    check(beside && !over && high > 12 && pressed === 1 && met === 'link', 'snow: a link under it gets its click, from the first move over it on, and beside the link the snow can be taken', JSON.stringify({ beside, over, high, pressed, met }));
+    await move(700, 100);
+
+    // Two do something in it when the page says so, but nobody comes for it. A snowman with a snow of its own has to wait until this one is gone, and the other way round.
+    const PLACE = `{ with: 'clawd', place: { on: line, x: ${BIT - L} } }`;
+    const plays = await page.eval(`for (const id of ['bit', 'clawd']) Companions.forNow(id, null); await Companions.snow(false); await Companions.snow(true); await both();
+      const fight = await Companions.ours.play('bit', { with: 'clawd', what: 'fight' }), stranger = await Companions.ours.play('bit', { with: 'frog', what: 'fight' });
+      const what = await Companions.ours.play('bit', { with: 'clawd', what: 'dinner' }).then(String, e => e.message), snowman = await Companions.ours.build('bit', ${PLACE});
+      await both(); return { fight, stranger, what, snowman, on: Companions.regions().map(r => r.id).sort().join() };`);
+    check(plays.fight === true && plays.stranger === false && /dinner/.test(plays.what) && plays.on === 'bit,clawd' && files(page, 'frog') === 0, 'snow: two have a snowball fight when the page says so, and nobody comes onto the page for one', JSON.stringify(plays));
+    check(plays.snowman === false && files(page, 'directed-scene') === 0, 'snow: while it lies there the page gets no snowman with a snow of its own');
+
+    // The line moves, goes, and another one comes: the snow goes along and goes, and nothing breaks.
+    const moved = await page.eval(`const wait = ms => new Promise(r => setTimeout(r, ms)), lay = drawn(); line.style.top = '${T + 80}px'; await wait(600);
+      const low = drawn(${T + 80}), old = drawn(); line.remove(); await wait(1000); const none = drawn(${T + 80});
+      line = line.cloneNode(true); line.style.top = '${T}px'; document.body.append(line); await wait(1500);
+      return { lay, low, old, none, snows: weather()?.snows() };`);
+    // (The two have thrown some of it at each other before, and of what lay there some falls off a line that jumps that far.)
+    check(moved.lay > 0.3 && moved.low > 0.5 * moved.lay && moved.old < 0.3 && moved.none < 0.3 && moved.snows, 'snow: it goes along with the page\'s line, and goes with it', JSON.stringify(moved));
+
+    // All of it goes at once, out of the visitor's hand, too, and nothing listens on that didn't before.
+    const gone = await page.eval(`const off = await Companions.snow(false); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { off, drawn: drawn(), weather: !!weather(), grabs: grabs().length, hears: hears() === __hears, same: kept() === __kept, on: await both() };`);
+    check(gone.off === true && gone.drawn < 0.2 && !gone.weather && gone.grabs === 0 && gone.hears && gone.same && gone.on, 'snow: the page takes it away, and nothing of it is left', JSON.stringify(gone));
+    const turns = await page.eval(`await both(); const at = ${PLACE};
+      const asks = Companions.ours.build('bit', at), no = await Companions.snow(true), stood = await asks, stands = await Companions.snow(true);
+      await Companions.ours.endSnowman(); return { no, stood, stands, yes: await Companions.snow(true) };`);
+    check(turns.no === false && turns.stood === true && turns.stands === false && turns.yes === true, 'snow: none while two build a snowman with a snow of its own, and as soon as that is gone there is some again', JSON.stringify(turns));
+    check(files(page) === 1, 'snow: its file loads once, with the first time the page asks', `${files(page)} times`);
+    // Still, chosen while it lies there: it stays, and nothing falls any more. And it goes with the companions.
+    const calmed = await page.eval(`const wait = ms => new Promise(r => setTimeout(r, ms)); Companions.setOptions({ motion: 'still' }); await wait(1500); const lies = drawn() > 0.6, asked = await Companions.snow(true);
+      Companions.setOptions({ motion: 'moving' }); await wait(500); const back = weather()?.snows(); await Companions.destroy(); return { lies, asked, back, weather: !!weather(), after: await Companions.snow(true) };`);
+    check(calmed.lies && calmed.asked === false && calmed.back && !calmed.weather && calmed.after === false, 'snow: in Still it goes on lying there, and with the companions it is gone', JSON.stringify(calmed));
+    reportLogs(page, 'snow');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // The page asks for its file early, and asks again while it loads: the latest wish counts. For a visitor who wants less motion there is none, and nothing loads.
+    const early = await lined(), before = files(early);
+    const wishes = await early.eval('const first = Companions.snow(true), second = Companions.ours.snow({ helpings: 1 }), off = Companions.snow(false); return [await first, await second, await off, !!weather(), await Companions.snow(true)];');
+    check(before === 0 && files(early) === 1 && wishes.join() === 'false,false,true,false,true', 'snow: a page that never asks loads nothing of it, and of several wishes the latest counts', JSON.stringify({ before, wishes }));
+    // What plays in it loads with the first one: when the snow goes meanwhile it doesn't begin any more, not even when there is other snow by then.
+    const shown = await early.eval(`let begun = 0; const off = Companions.on('frame', () => { begun += !!weather()?.snowmen?.().men.length; }); const show = Companions.ours.play('bit', { with: 'clawd', what: 'snowman' });
+      const gone = await Companions.snow(false), again = await Companions.snow(true), played = await show; off(); return [gone, again, played, begun];`);
+    check(shown.join() === 'true,true,false,0', 'snow: what was to be shown in it doesn\'t begin once it has gone', shown.join());
+    reportLogs(early, 'snow, asked for several times');
+    await early.eval('localStorage.clear(); sessionStorage.clear();');
+    await early.close();
+    // One that waits for the file when the companions go is no for good, whoever is there by the time it comes.
+    const later = await lined();
+    const ends = await later.eval(`const first = Companions.snow(true); await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)}); const still = [await first, !!weather()];
+      return [...still, await Companions.snow(false)];`);
+    check(ends.join() === 'false,false,true', 'snow: asked for just before the companions go, there is none for those who come after them', ends.join());
+    reportLogs(later, 'snow, asked for before the end');
+    await later.eval('localStorage.clear(); sessionStorage.clear();');
+    await later.close();
+    // The same for a snowman that two are asked to build, while the file for that loads: those who come after them build none, though they are the same two.
+    const two = { ...startOptions, companions: ['bit', 'clawd'] }, anew = await openPage('/web/test/spots.html', { startOptions: two });
+    await anew.waitFor('return window.__started && Companions.regions().length === 2;');
+    const asked = files(anew, 'directed'), built = await anew.eval(`const asks = Companions.ours.build('bit', { with: 'clawd', place: { on: '#box', x: 60 } });
+      await Companions.destroy(); await Companions.start(${JSON.stringify(two)}); return asks;`);
+    check(asked === 0 && files(anew, 'directed') === 1 && built === false, 'snow: nor is a snowman built by those who come after the two that were asked for it', JSON.stringify({ asked, built }));
+    reportLogs(anew, 'a snowman asked for before the end');
+    await anew.eval('localStorage.clear(); sessionStorage.clear();');
+    await anew.close();
+    const calm = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
+    await calm.waitFor('return window.__started && Companions.regions().length === 1;');
+    check(await calm.eval('return Companions.snow(true);') === false && files(calm) === 0, 'snow: with less motion there is none, and its file isn\'t loaded');
+    await calm.close();
+    // Its file can't be had: the page is told, and the companions go on.
+    const fileless = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/snow-*.js'] });
+    await fileless.waitFor('return window.__started && Companions.regions().length === 1;');
+    const noFile = await fileless.eval('return [await Companions.snow(true), await Companions.snow(false), Companions.regions().length];');
+    check(noFile.join() === 'false,true,1', 'snow: with its file missing there is none, and the companions go on', noFile.join());
+    await fileless.eval('localStorage.clear(); sessionStorage.clear();');
+    await fileless.close();
+
+    // On a phone the page scrolls under a finger that begins in the snow, and nothing is there to grab.
+    const phone = await openPage('/web/test/spots.html', { width: 390, height: 844, mobile: true, touch: true, startOptions });
+    await phone.waitFor('return window.__started && Companions.regions().length === 1;');
+    const spot = await phone.eval(`document.body.style.height = '3000px'; const el = document.createElement('i'); el.style.cssText = 'position: absolute; height: 4px; left: 10px; width: 370px; top: 500px'; el.setAttribute('data-companions-surface', ''); document.body.append(el);
+      await new Promise(r => setTimeout(r, 800)); return { lies: await Companions.snow(true), grabs: ${SHADOW}.querySelectorAll('.target:not([aria-label])').length };`);
+    const clear = await phone.eval('for (const x of [60, 200, 320]) if (!Companions.regions().some(r => x > r.x - 20 && x < r.x + r.width + 20 && r.y < 500 && r.y + r.height > 440)) return x;');
+    await swipe(phone, { x: clear, y: 492 }, { x: clear, y: 200 });
+    await sleep(300);
+    const scrolled = await phone.eval('return scrollY;');
+    check(spot.lies === true && spot.grabs === 0 && scrolled > 100, 'snow: a phone\'s page scrolls with a finger that begins in it', JSON.stringify({ ...spot, clear, scrolled }));
+    reportLogs(phone, 'snow on a phone');
+    await phone.eval('localStorage.clear(); sessionStorage.clear();');
+    await phone.close();
   }
 
   // ---------- the colors a person chose: a file of their own, for a visitor who has some ----------
@@ -2519,13 +2793,15 @@ try {
 
   // ---------- the unbundled source (ES modules, fetching designs), under the same CSP ----------
   {
-    const page = await openPage('/web/test/source.html');
+    const page = await openPage('/web/test/source.html', { parsed: "localStorage.setItem('companions.weather', 'snow');" });
     check(await page.waitFor('return window.Companions && Companions.regions().length === 2;', 15000), 'source: companions appear from the unbundled modules');
     await page.eval('Companions.openSettings();');
     const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 3000);
     if (there) await page.eval(`const s = ${SHADOW}; ${MENU.everybody}`);
     check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENU.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
     await page.shot('source-open');
+    await page.eval("localStorage.removeItem('companions.weather');");
+    check(!page.requests.some(url => url.endsWith('/web/snow.js')) && !page.logs.some(l => /createWeather/.test(l.text)), 'source: a saved weather choice doesn\'t bring snow to a page that never asked');
     // The page's own start(): unknown ids are ignored with one warning, and so is a size there is none of, also later, the button can go,
     // and pause() / resume() hold and release everything.
     const own = await page.eval(`await Companions.destroy();
@@ -2582,7 +2858,7 @@ try {
 } catch (e) {
   check(false, 'the check itself ran to the end', e.stack.split('\n').slice(0, 3).join(' '));
 } finally {
-  await closeBrowser(); server.close();
+  await closeBrowser(); server.close(); folderSite.close();
 }
 
 for (const note of notes) console.log('note  ' + note);

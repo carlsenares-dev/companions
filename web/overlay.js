@@ -4,6 +4,7 @@
 // settings sheet. Empty page areas keep their clicks, scrolling, text selection and hover.
 import { addStyles } from '../ui/styles.js';
 import { language, tr } from '../engine/i18n.js';
+import { documentElementOf } from './dom.js';
 
 const CSS = `
 :host { all: initial; }
@@ -18,6 +19,7 @@ const CSS = `
 }
 .target:active { cursor: grabbing; }
 .target:focus-visible { background: #d7775766; }
+div.target { touch-action: auto; }
 .opener {
   position: absolute;
   width: 36px; height: 36px; padding: 0; margin: 0; box-sizing: border-box; display: grid; place-items: center;
@@ -35,13 +37,13 @@ const OPENER = 30;                                  // the opener's portrait, in
 
 const el = (tag, className) => Object.assign(document.createElement(tag), className ? { className } : {});
 
-export function createOverlay({ nonce, mount, body, button = true, nameOf = id => id, activate, onOpen = () => {}, warn = () => {} } = {}) {
+export function createOverlay({ nonce, mount, body, button = true, nameOf = id => id, activate, onOpen = () => {}, onTouch, warn = () => {} } = {}) {
   const host = document.createElement('companions-overlay');
   // Inline CSSOM styles win over anything the page says about this element (and a CSP allows them). All but `translate`, which a
   // script or an animation of the page can change (see `placed`; what its rules say about everything in its body doesn't count):
   // so each by its name, as an `all` that is important would hold `translate`, too.
   const OWN = { position: 'fixed', inset: '0', 'z-index': '2147483000', 'pointer-events': 'none', overflow: 'clip' };
-  host.style.cssText = [...getComputedStyle(document.documentElement)].filter(name => !/^(translate|direction|unicode-bidi|--.*|inset.*|overflow-[xybi].*)$/.test(name)).map(name => `${name}: initial !important`).join('; ');
+  host.style.cssText = [...getComputedStyle(documentElementOf(document))].filter(name => !/^(translate|direction|unicode-bidi|--.*|inset.*|overflow-[xybi].*)$/.test(name)).map(name => `${name}: initial !important`).join('; ');
   for (const [name, value] of Object.entries(OWN)) host.style.setProperty(name, value, 'important');
   host.style.setProperty('translate', 'none');
   const root = host.attachShadow({ mode: 'open' });
@@ -49,6 +51,7 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
   const canvas = el('canvas', 'stage');
   canvas.setAttribute('aria-hidden', 'true');
   const targets = el('div', 'targets');
+  targets.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') onTouch?.(); }, { capture: true, passive: true });
   root.append(canvas, targets);
 
   let opener = null, portrait = null;
@@ -92,16 +95,20 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
   const byId = new Map();
   function setRegions(regions) {
     const seen = new Set();
-    for (const { id, x, y, width, height, parts } of regions) {
+    for (const { id, x, y, width, height, parts, exact } of regions) {
       seen.add(id);
       let target = byId.get(id);
       if (!target) {
-        target = el('button', 'target');
-        target.type = 'button';
-        target.addEventListener('click', e => { if (!e.detail) activate(id); });
-        // The focus is for the keyboard: after a press Space scrolls the page as before.
-        target.addEventListener('focus', () => { if (!target.matches(':focus-visible')) target.blur(); });
-        target.setAttribute('aria-label', nameOf(id));
+        // Snow has pointer targets only. A companion also takes a keyboard or assistive click.
+        const name = !exact && nameOf(id);
+        target = el(name ? 'button' : 'div', 'target');
+        if (name) {
+          target.type = 'button';
+          target.addEventListener('click', e => { if (!e.detail) activate(id); });
+          // The focus is for the keyboard: after a press Space scrolls the page as before.
+          target.addEventListener('focus', () => { if (!target.matches(':focus-visible')) target.blur(); });
+          target.setAttribute('aria-label', name);
+        }
         targets.append(target);
         byId.set(id, target);
       }
@@ -110,6 +117,11 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
       s.clipPath = `path("${parts.map(p => `M${p.x - x} ${p.y - y}h${p.width}v${p.height}h${-p.width}z`).join('')}")`;
     }
     for (const [id, target] of byId) if (!seen.has(id)) { target.remove(); byId.delete(id); }
+  }
+  // A thing that isn't among them any more takes no press from now on: the snow gives way to a link the pointer has just come to, and the press
+  // can be there before the next picture is. (A companion's target stays until that one, as its picture does.)
+  function dropThings(regions) {
+    for (const [id, target] of byId) if (!target.hasAttribute('aria-label') && !regions.some(r => r.id === id)) { target.remove(); byId.delete(id); }
   }
 
   // The page and all hit tests use client pixels. A containing block that moves or scales the
@@ -147,7 +159,7 @@ export function createOverlay({ nonce, mount, body, button = true, nameOf = id =
   }
 
   return {
-    host, root, canvas, targets, opener, portrait, attach, setRegions, layout, label,
+    host, root, canvas, targets, opener, portrait, attach, setRegions, dropThings, layout, label,
     setHidden(on) { hidden = on; show(); },
     destroy() { setRegions([]); removeStyles(); host.remove(); },
   };

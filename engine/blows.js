@@ -54,12 +54,15 @@ function turned(k, way = 1) {
 }
 // To the other, until there's only so much air left between them; or, when the other gets out of the way, so far on from where it stood,
 // but never up to one that stepped back or stands beside it, or it would look like a blow that landed.
-const SHORT = { back: 9, hop: 2 };
+const SHORT = { back: 3, hop: 2, block: 12 };
 async function closeIn(k, ms, each, { left = -1, past = 0, ease = t => t, walks = false } = {}) {
+  // (After one that goes back it comes as after one that it hits, only not all the way: right in front of it.)
+  const after = !k.way || k.way === 'back';
+  if (k.way === 'back') left = SHORT.back;
   const air = k.air(), from = (Number.isFinite(air) ? air : k.gap()) - left;
   let done = 0;
   await animate(ms, k.g, t => {
-    if (k.way) {
+    if (!after) {
       const x = (from + past) * ease(t), now = k.air(), free = SHORT[k.way] ?? 0, on = free && Number.isFinite(now) ? Math.min(x - done, now - free) : x - done;
       if (on > 0) k.go(k.dir * on, walks);
       done = x;
@@ -70,8 +73,9 @@ async function closeIn(k, ms, each, { left = -1, past = 0, ease = t => t, walks 
     each?.(t);
   });
 }
-// So far away from it again (or on: below 0), in ms.
+// So far away from it again (or on: below 0; off cushions held up against it, it bounces back), in ms.
 async function off(k, dx, ms, each) {
+  if (k.way === 'block' && dx < 0) dx = 6;
   let done = 0;
   await animate(ms, k.g, t => { const x = dx * easeOut(t); k.go(-k.dir * (x - done)); done = x; each?.(t); });
 }
@@ -143,7 +147,7 @@ const shove = {
     await closeIn(k, this.first, t => { lean(me, k.dir * lerp(-0.36, 0.44, easeIn(t))); streaks(me, k.dir, 1); }, { left: -4 });
     const hit = await lands(k);
     if (hit) await off(k, -6, 150, t => lean(me, k.dir * 0.44));
-    await off(k, hit ? 3 : -3, 190, t => lean(me, k.dir * 0.44 * (1 - t)));
+    await off(k, hit ? 3 : k.way === 'back' ? 0 : -3, 190, t => lean(me, k.dir * 0.44 * (1 - t)));   // (not on into one that got back out of its way)
   },
 };
 // The same, short, with both hands, of one that shoots and has the other right on it.
@@ -234,7 +238,7 @@ const jump = {
     else await animate(ms, k.g, t => { press(me, Math.round(deep * easeOut(Math.min(1, 1.6 * t)))); me.rot = t > 0.6 ? 0.03 * Math.sin(t * 70) : 0; });
   },
   async strike(k) {
-    const { me, foe } = k, s = me.s, x1 = foe.x, x0 = me.x, peak = high(foe) + 13 * env.S;
+    const { me, foe } = k, s = me.s, x1 = foe.x, x0 = me.x, peak = high(foe) + 13 * env.S * (me.leap ?? 1);
     me.rot = 0;
     press(me, -2);
     Object.assign(me.pose, { armL: 'up', armR: 'up', legs: 'stand' });

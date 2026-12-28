@@ -60,13 +60,15 @@ test('what is colored in the settings window is kept, however it closes', { time
   await grid(); await ready();
   await does(`hands.stroke([1, 13])`);
   await ready();
+  // (Long enough for a busy computer, where the two saves can take longer than the app's own 0.7 s: then the window rightly stays.)
+  Object.assign(app, { patience: 5000, limit: 8000 });
   app.gates.made_save = sleep(350);
   await does(`hands.click('use')`);
   await settings.until(`hands.on('use').getAttribute('aria-busy') === 'true'`, 'a busy button');
   await does(`hands.stroke([2, 14])`);
   assert.equal(await app.closeSettings(), true);
   assert.equal(app.timeWasUp, undefined);
-  delete app.gates.made_save;
+  delete app.gates.made_save; delete app.patience; delete app.limit;
   assert.ok(has(companion(id), [1, 13]) && !has(companion(id), [2, 14]), `the companion: ${companion(id)}`);
   assert.ok(has(draft(id), [2, 14]), `its draft: ${draft(id)}`);
 

@@ -1,8 +1,8 @@
 // Settings. (What a host's rows say is the host's.)
 export const settings = {
   'settings.app': 'App',                                // what is set for the app itself
-  'settings.computer': 'This computer',                 // what is set for the computer: starting with it, over full screen
-  'settings.walk': 'Where they walk',                   // where companions go: icons, the Dock, inside apps
+  'settings.computer': 'This computer',                 // what is set for the computer: starting with it, attacks over windows
+  'settings.walk': 'Where companions go',               // full screen, icons, the Dock, windows, inside apps
   'settings.about': 'About',
   'settings.theme': 'Appearance',                       // how the menu looks: light or dark (not “Look”: a companion’s page has the tab “Looks”)
   'settings.sameTheme': 'Same as computer',              // light or dark, and the language
@@ -23,5 +23,7 @@ export const settings = {
   'settings.looking': 'Checking…',
   'settings.newest': 'Up to date',
   'settings.newer': 'There is a newer version',             // (whether it installs by itself depends on who put the app there)
+  'settings.newerSystem': 'The update needs a newer system', // the update requires a newer operating system
+  'settings.newerComputer': 'The update isn’t for this computer', // the release has no update file for this kind of computer
   'settings.unknown': 'Couldn’t check right now',
 };

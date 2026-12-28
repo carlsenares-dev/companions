@@ -4,7 +4,8 @@
 //!
 //! - `desktop.places.windows`: whether companions use apps' windows at all: stand on them, hang from
 //!   them, climb them, go inside (`SpotRules::window_on`). `"false"` switches it off; anything else, or nothing, is on.
-//! - `desktop.apps.windowsOff`: the apps whose windows they don't use, a JSON list like `OFF`. Our own
+//! - `desktop.apps.windowsOff`: the apps they never go to, a JSON list like `OFF`: they use none of its windows, and in full
+//!   screen it has its monitor to itself (`Overlay::kept_out` in `overlay/mod.rs`). Our own
 //!   settings window is no app here: nothing switches it off.
 //! - `desktop.places.icons`, `desktop.places.taskbar`, `desktop.places.apps`: `"false"` switches
 //!   it off; anything else, or nothing, is on.
@@ -26,6 +27,9 @@
 //!   (`Snapshot::programs`; on macOS also without the Accessibility permission); at most
 //!   `REMEMBER` apps without individual choices stay. The oldest of these go first when the list
 //!   reaches its count or byte limit. The switches stay in their own settings even if an entry drops off.
+//!
+//! The settings page makes one choice of these lists for each app: everywhere, only its windows, or never. Of the apps in
+//! `NO_INSIDE` it offers the last two.
 //!
 //! The overlays turn the switches into `SpotRules` (`rules`), which the window watcher, the finder and
 //! `spots::choose` follow; a change from the settings window applies at once.
@@ -60,6 +64,10 @@ pub const REMEMBER: usize = 24;
 pub const MAX_SEEN: usize = 120;
 /// An app with a window again after this long without counts as seen again.
 pub const GONE: Duration = Duration::from_secs(60);
+
+/// Apps in whose windows no place is ever found (their keys, as `app_key` gives them): the settings page has no choice for their
+/// inside. Warp says of nothing in its window where it is.
+pub const NO_INSIDE: &[&str] = &["dev.warp.warp-stable", "dev.warp.warp"];
 
 /// Whether a key is one of the switches (a change to it changes the rules).
 pub fn is_rule(key: &str) -> bool {
@@ -465,6 +473,13 @@ mod tests {
         let next = remember(&[notes.clone(), mail], &[], &rules);
         assert!(serde_json::to_string(&next).unwrap().len() <= MAX_VALUE);
         assert_eq!(next, [notes, kept]);
+    }
+
+    #[test]
+    fn apps_with_nothing_inside_are_named_as_their_switches_are() {
+        for app in NO_INSIDE {
+            assert_eq!(app_key(app), *app);
+        }
     }
 
     #[test]

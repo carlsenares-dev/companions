@@ -548,8 +548,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // `taken` for its own Undo, and nothing that becomes of another drawing with the same id reaches it there.
 
   // Takes the draft away, with what this page holds of it. "discard" takes the one that is open here, or with none open the
-  // one the list shows; "remove" takes any. Resolves to what went, for `taken`, or to the code for why not.
-  async function take(id, by, asked) {
+  // one the list shows; "remove" takes any of that owner. Resolves to what went, for `taken`, or to the code for why not.
+  async function take(id, by, asked, owner) {
     let w = work.get(id);
     const isOthers = () => !!there(id) && there(id).rev !== w.base?.rev;   // this page has only heard of it, not read it
     function no(why) {
@@ -565,7 +565,10 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (by === 'discard' || work.has(id)) return 'changed';
       w = null;
     }
-    let file = there(id), gone = null, isWritten = false, isChanged = false;
+    let file = there(id), gone = null, isChanged = false, isElsewhere = false;
+    // (Another program can have put a draft of something else here. That one stays: it isn't about what is being deleted.)
+    if (file && !w) made.learn?.(id, file.source);
+    if (by === 'remove' && ownerOf(id) !== owner) return no('others');
     // What goes with its owner says so in its file: after a restart nothing else does, and one that was discarded shortly before mustn't come back
     // with it. Where that can't be written it goes all the same, and has a row of its own then. (One that is here can still say so from
     // before. That is taken out first, where it can be: what somebody discards always goes. That it went with a companion as one of several has
@@ -576,26 +579,27 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (rev) {
         file = { ...file, rev, text };
         if (w) w.base = { rev, text };
-        isWritten = true;
       } else if (code === 'changed') isChanged = true; else if (wasMarked) return no('not-deleted');
     }
     if (!file && !w?.unsent) return no('gone');
     const its = w ?? begin(blank(id), file), state = its.state;
     if (file) {
-      // (The word was written over what was seen, and only what has it goes. When somebody was faster, that's the same answer from either.)
+      // (Only what was seen goes, also when nobody was asked about it. When somebody was faster, that's the same answer from the word and from this.)
       try {
         if (isChanged) throw Object.assign(new Error('The draft has changed.'), { code: 'changed' });
-        gone = await store.ask(host.drafts.remove(id, isWritten || by === 'discard' || asked ? file.rev : undefined));
+        gone = await store.ask(host.drafts.remove(id, file.rev));
       } catch (error) {
         if (asked && error?.code === 'changed') return no('changed');
         // (Another program wrote over the file this page's drawing was in, so the host has it no more: it isn't kept.)
         if (by === 'remove' && error?.code === 'changed' && w?.base?.text && there(id) && mark(there(id).source) !== mark(w.state.source)) w.unsent = true;
         if (there(id)) return no(error?.noRoom ? 'no-room' : error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
+        // (Somebody else took it away. The last deletion there can be that of another drawing by now, so the Undo of this one writes what is here.)
+        if (error?.code) its.unsent = isElsewhere = true;
       }
     }
     // (From here to the answer nothing can fail: what this page holds is either in `work` or in that answer.)
-    const on = file ? gone?.rev ?? files.get(id)?.rev ?? file.rev : undefined;
-    if (file) its.base = { rev: on, text: file.text };
+    const rev = file ? gone?.rev ?? files.get(id)?.rev ?? file.rev : undefined, on = isElsewhere ? undefined : rev;
+    if (file) its.base = { rev, text: file.text };
     if (asked && its.state !== state) return no('changed');
     if (w) work.delete(id);
     for (const resolve of its.waiting.splice(0)) resolve({ id, became: 'discarded' });
@@ -797,7 +801,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     let why = null;
     for (let at; !why && (at = next());) {
       asked.add(at);
-      const away = () => (isLocked(at) ? 'gone' : take(at, 'remove', on));
+      const away = () => (isLocked(at) ? 'gone' : take(at, 'remove', on, owner));
       let one = await away();
       // (The host has just found another one there. That one goes too, and what this page still had goes on beside it.)
       if (one === 'changed' && !on) one = await away();
@@ -808,7 +812,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const late = (wentWith(owner, undefined) ?? []).filter(it => it.w), again = one => late.find(it => it.w === one.w);
     const mine = gone.map(one => { const it = again(one); return it && it.on === one.w.base?.rev ? it : one; });
     const went = [...mine, ...late.filter(it => !gone.some(one => one.w === it.w))];
-    const answer = why ? refuse(why === 'changed' && on ? 'changed' : 'not-deleted')
+    const answer = why ? refuse(why === 'others' || (why === 'changed' && on) ? 'changed' : 'not-deleted')
       : await made.remove(id, on && { rev: on.rev, draft: gone.length ? gone[0].on ?? files.get(id)?.rev ?? 0 : on.draft });
     if (answer.id) {
       remember(owner, answer.rev, went);

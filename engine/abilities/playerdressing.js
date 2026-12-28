@@ -7,7 +7,7 @@
 // what the set does while it's worn (playerarmorlives.js); here only its as(), ways and off() count.
 
 import { clockNow } from '../clock.js';
-import { Cancelled, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { Cancelled, wait, animate, lerp, clamp, putSince, rand, pick, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -216,15 +216,16 @@ export async function putOn(g, set, { key = set.id, life = null } = {}) {
     done = true;
   } finally {
     tidy(me);
-    if (!done) dropAll(me, set, life);
+    if (!done) dropAll(g, set, life);
   }
   me.over = { key };
 }
 
 const has = (me, id) => (me.over ? !me.over.on || me.over.on.get(id) : false);
-// All it has on falls off it at once.
-export function dropAll(me, set, life = null) {
-  if (me.over) for (const { id } of set.pieces) if (has(me, id)) comesOff(me, set, id, seen(life, me));
+// All it has on falls off it at once. (Put somewhere else by now, or off the screen, it is all gone.)
+export function dropAll(g, set, life = null) {
+  const { me } = g;
+  if (me.over && !putSince(g)) for (const { id } of set.pieces) if (has(me, id)) comesOff(me, set, id, seen(life, me));
   me.over = null;
 }
 // Off with it: it shakes itself like a wet dog, and the pieces fly.
@@ -251,7 +252,7 @@ export async function shakeOff(g, set, life = null) {
     await wait(260, g);
   } finally {
     tidy(me);
-    if (me.over) dropAll(me, set, life);
+    if (me.over) dropAll(g, set, life);
   }
 }
 

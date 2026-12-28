@@ -1,5 +1,5 @@
 // What a companion does on its own: choosing spots, little gimmicks, the deck chair, sleeping,
-// fighting pests (bugs and glitches: pests.js), baby crabs, being picked up and writing
+// fighting pests (bugs and glitches: pestkinds.js), baby crabs, being picked up and writing
 // a reply. Playing with others (file basketball, the party) is in together.js.
 // Every action takes a run token g; g.me is the companion it moves.
 
@@ -20,7 +20,8 @@ import { ability, BUILT_IN } from './abilities.js';
 import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
-import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
+import { killMite, miteTo } from './pests.js';
+import { spawnPest, pestAppears, pestsReady } from './pestkinds.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
 import { hiddenOn, unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
@@ -465,7 +466,7 @@ async function getIntoBed(g) {
 // ---------- pests ----------
 // A bug turns up now and then (a glitch, rarely). How the companion deals with one is its attack
 // style (see catalog.js): the sword, or its own attack (an ability, like Discord's ban hammer).
-// The pests themselves (how they look, turn up, move and go) are in pests.js.
+// The pests themselves (how they look, turn up, move and go) are in pestkinds.js.
 
 // The top of a companion as last drawn (hat and all), so what appears over its head clears a
 // tall one too, not just the small ones.
@@ -493,6 +494,10 @@ export async function pestFight(g, spot, type, attack = null) {
   await happyHop(g);
 }
 
+// One as a thing it might do next (nextThings).
+const pest = type => g => (g.me.anchor ? pestFight(g, g.me.anchor, type) : null);
+const aBug = pest('bug'), aGlitch = pest('glitch');
+
 // A companion's attack by its style (a duel aims it at the other companion: fights.js).
 export const attackWith = style => (style === 'sword' ? swordAttack : ability(style)?.attack || swordAttack);
 // The one it has now: one that somebody drew for it (plays.js), or its style's, with some of those off one of the others.
@@ -503,17 +508,17 @@ export function attackOf(me) {
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
 // An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
-// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+// say ("pest", or "near" and "far"), and never the same twice running where there are two that go for a pest.
 const FAR = 20;                  // far: more than so many of its pixels away
 export const oneOf = moves => async (g, mite) => {
-  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, weigh = m => m.pest ?? (far ? m.far : m.near) ?? 1;
   standHere(me);                 // (up off an edge it sat on)
-  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  const m = weighted(moves.filter(m => m.id !== me.lastMove), weigh) ?? weighted(moves, weigh) ?? pick(moves);
   me.lastMove = m.id;
   await m.move.attack(g, mite);
 };
 
-// The sword: it draws it, the pest comes at it, two swings and it's gone.
+// The sword: it draws it, the pest comes at it, two swings and it's gone. (In a duel one: nobody is there for a second one.)
 async function swordAttack(g, mite) {
   const me = g.me, s = me.s, p = me.pose, side = Math.sign(mite.x - me.x) || 1;
   // (With no arm on that side it turns to the pest: then the one it has is in front.)
@@ -524,13 +529,15 @@ async function swordAttack(g, mite) {
   await wait(280, g);
   const close = me.x + side * 14 * s;
   await miteTo(g, mite, close, 650);
-  for (let k = 0; k < 2 && mite.alive; k++) {
+  for (let k = 0; k < (mite.foe ? 1 : 2) && mite.alive; k++) {
     Object.assign(p, { hold: 'swordUp', [key]: 'reach' }); await wait(120, g);
     Object.assign(p, { hold: 'swordDiag', [key]: 'hold' }); await wait(60, g);
     Object.assign(p, { hold: 'swordForward', [key]: 'hold' });
     for (let i = 0; i < 5; i++) fx.emit({ kind: 'square', x: me.x + side * (9 + i) * s, y: me.y - (6 - i) * s, vx: side * 6 * s, life: 220, size: 0.5, color: '#FFFFFF', fade: 0.8 });
     mite.hit = 1;
-    if (k === 0) {
+    if (mite.foe) {
+      await wait(60, g);
+    } else if (k === 0) {
       const back = mite.x + side * 5 * s;
       await miteTo(g, mite, back, 160);
       mite.hit = 0;
@@ -782,6 +789,7 @@ async function somethingOfItsOwn(g) {
 export async function aliveLoop(g, state) {
   const me = g.me;
   let after = 1, left = null;                        // how much longer it rests after what it just did; what is left of a rest it broke off
+  let due = null;                                    // the pest that waits for its code: a website brings that with the first one (web/pests-later.js)
   // (Between two turns a frame passes, whatever they did: a rest can be over at once, a trip refused, a thing to do
   // not possible where it is, and turns that take no time stop the whole page.)
   for (; state.alive(); await tick(g)) {
@@ -804,7 +812,11 @@ export async function aliveLoop(g, state) {
       await moveOn(g, covered);
       after = 1; continue;
     }
-    const [, , act, big] = weighted(nextThings(me), t => t[1]);
+    // (The one that waited comes once its code is here and it can. Whoever is taken from this life of its own meanwhile, by a hand, say, meets none.)
+    const things = nextThings(me), waited = due && pestsReady() && things.find(([, weight, act]) => weight && act === due);
+    const [, , act, big] = waited || weighted(things, t => t[1]);
+    if ((act === aBug || act === aGlitch) && !pestsReady()) { due ??= act; after = 1; continue; }
+    if (waited) due = null;
     await act(g);
     after = big;
   }
@@ -874,7 +886,6 @@ async function awayUntilFree(g) {
 // where it is, by itself.
 function nextThings(me) {
   const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
-  const pest = type => g => (me.anchor ? pestFight(g, me.anchor, type) : null);
   return [
     [null, 36, shuffle, 1],
     [null, here ? 0 : 34, goNear, 1.2],
@@ -883,8 +894,8 @@ function nextThings(me) {
     ['sunglasses', 5, sunglasses, 1.3],
     ['chair', kids || here ? 0 : 4, chairBreak, 2],
     ['think', 4, think, 1.3],
-    ['pests', up || here ? 0 : 1, pest('bug'), 2],
-    ['pests', up || here ? 0 : 1 / 6, pest('glitch'), 2],
+    ['pests', up || here ? 0 : 1, aBug, 2],
+    ['pests', up || here ? 0 : 1 / 6, aGlitch, 2],
     ['babies', kids || here ? 0 : 3, spawnBabies, 2],
     ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));

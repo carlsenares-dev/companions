@@ -55,11 +55,15 @@ export function startRun(me) {
     old.cancelled = true;
     for (const wake of old.waiting) wake();
   }
-  const g = { me, n: me.gen, waiting: new Set() };
+  const g = { me, n: me.gen, began: me.gen, waiting: new Set() };
   runs.set(me, g);
   return g;
 }
 export const isCurrent = g => g.n === g.me.gen;
+// Whether a person has put its companion somewhere since this run began, or it was off the screen: from there nothing moves it any
+// more, however much it did in between. Whoever gives somebody back a place, or takes it down from one, asks this as it does.
+// (The run's own number: a part of it that has been stopped has none.)
+export const putSince = g => g.me.placedIn >= g.began;
 // Stops a run here if its companion has something else to do by now, before anything of it is changed:
 // a script for two (runtime/index.js: runGroup) may have waited for the other one until now, and its
 // next wait for this one would only notice once the companion has lost its spot or has a bubble up.

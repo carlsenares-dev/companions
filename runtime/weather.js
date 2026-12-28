@@ -29,7 +29,7 @@ function timesOf(value) {
 export function createWeatherSlot({ load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
   // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
   const saved = {};
-  for (const field in KEYS) saved[field] = store.get(KEYS[field]);
+  for (const field of Object.keys(KEYS)) saved[field] = store.get(KEYS[field]);
   let times = timesOf(saved.started);
   const endAt = wall => times.ended <= wall + 1000 ? times.ended : 0;
   const on = () => isWeather(saved.kind), balls = () => String(saved.balls) !== 'false';
@@ -72,7 +72,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
       next = { ...next, started: ended ? `${read.started}:${ended}` : read.started };
     }
     if (typeof next.more === 'number') next = { ...next, more: `${times.started}:${next.more}` };
-    for (const field in KEYS) {
+    for (const field of Object.keys(KEYS)) {
       if (next[field] == null) continue;
       saved[field] = next[field];
       store.set(KEYS[field], String(next[field]));

@@ -8,8 +8,7 @@
 //
 // On its own now and then: it's a get-together of the whole screen, so it's paced for all of them
 // (gatherings() in activity.js). It looks for room first, and with none for a proper giant it does
-// something else. As an ultra ("ultra" in a design's "fight": fights.js) it isn't an attack at all: the
-// giant waves at the other one, hops, and falls on it. Whoever watches is hit by the blocks that fly.
+// something else. (The giant that fights is another one: playergiantfight.js.)
 //
 // show() is the whole thing with every run token, for the gallery.
 
@@ -29,7 +28,7 @@ const AGAIN = 12 * 60000;              // at most one giant in this long (ms), a
 const TALLEST = 0.66;                  // of the room above the ground it stands on
 const SMALLEST = 3;                    // times as tall as its builder at least, else it isn't one
 const OVER = 156;                      // the room it needs on the side it falls to (its pixels)
-const HEAP_AT = 62, FOE_AT = 98;       // where the heap is, and in a duel the other one, from between its feet
+const HEAP_AT = 62;                    // where the heap is, from between its feet
 const TIPS = 1.2;                      // turned so far (radians) it hits the ground
 const HOP = 22;                        // how high it hops
 const DUST = ['#E9E2D8', '#D8CFC2', '#F7F2EA'];
@@ -42,36 +41,28 @@ const wide = (t, ms = 235) => 0.85 * Math.sin(t / ms * Math.PI * 2);   // an arm
 // Where the giant stands: { ledge, dx (between its feet, from the surface's left end), u (its
 // pixels' size on screen), dir (the way it falls), mine (where its builder stands, from its feet) }:
 // on its builder's surface, the floor or another window's top, the first with room, there as big as
-// fits and as near as it can; else null. In a duel (to: the other one) it's always here, whatever the
-// size, and it falls on the other one.
-export function stageFor(me, made, to = null) {
+// fits and as near as it can; else null.
+export function stageFor(me, made) {
   const own = me.anchor ? baseOf(me.anchor) : surfaceBelow(me.x, me.y - 1).ledge;
-  if (to) return stageOn(own, me, made, to);
   for (const ledge of new Set([own, FLOOR, ...discoverLedges()])) {
     const stage = ['floor', 'edge'].includes(ledge?.kind) && stageOn(ledge, me, made);
     if (stage) return stage;
   }
   return null;
 }
-function stageOn(ledge, me, { half, tall }, to = null) {
+function stageOn(ledge, me, { half, tall }) {
   const q = ledge?.geom(), s = me.s;
-  if (!q || (!to && q.at)) return null;
+  if (!q || q.at) return null;
   const lo = Math.max(0, q.x1), hi = Math.min(env.W, ledge === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2);
-  const least = to ? 1 : SMALLEST * heightOf(me) / tall, high = Math.min(q.y, q.room ?? Infinity) * TALLEST;
-  const dirs = to ? [Math.sign(to.x - me.x) || 1] : me.x - lo > hi - me.x ? [-1, 1] : [1, -1];
-  for (let u = Math.max(to ? 1 : 0, Math.min(s, Math.floor(high / tall))); u >= least; u--) for (const dir of dirs) {
+  const least = SMALLEST * heightOf(me) / tall, high = Math.min(q.y, q.room ?? Infinity) * TALLEST;
+  const dirs = me.x - lo > hi - me.x ? [-1, 1] : [1, -1];
+  for (let u = Math.max(0, Math.min(s, Math.floor(high / tall))); u >= least; u--) for (const dir of dirs) {
     const mine = (half + 9) * u + 4 * s, before = (half + 10) * u, after = OVER * u;   // (its room behind it, and on the side it falls to)
-    const from = lo + (dir > 0 ? before : after), end = hi - (dir > 0 ? after : before), at = x => ({ ledge, dx: x - q.x1, u, dir, mine });
-    if (to) {
-      const want = to.x - dir * FOE_AT * u;
-      if (from <= end) return at(clamp(want, from, end));
-      if (u <= 2) return at(clamp(want, Math.min(lo + 8 * u, hi), Math.max(hi - 8 * u, lo)));   // (what's past the ends falls off)
-      continue;
-    }
+    const from = lo + (dir > 0 ? before : after), end = hi - (dir > 0 ? after : before);
     if (from > end) continue;
     const want = clamp(me.x - dir * mine, from, end), places = [want, ...Array.from({ length: 9 }, (_, k) => lerp(from, end, k / 8))].sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
     const x = places.find(c => shows(ledge, q, c, dir, u, before, after, tall));
-    if (x !== undefined) return at(x);
+    if (x !== undefined) return { ledge, dx: x - q.x1, u, dir, mine };
   }
   return null;
 }
@@ -162,9 +153,8 @@ async function thrownUp(gg, high) {
 }
 
 // ---------- the show ----------
-// g: its builder's run token; friends: those of everyone who jumps in; stage: stageFor(). In a duel:
-// foes (the first is the other fighter) and strike(foe) as they're hit.
-export async function show(g, friends, stage, { made = takeApart(g.me), foes = null, strike = () => {} } = {}) {
+// g: its builder's run token; friends: those of everyone who jumps in; stage: stageFor().
+export async function show(g, friends, stage, { made = takeApart(g.me) } = {}) {
   const me = g.me, p = me.pose, s = me.s, { ledge, u, dir } = stage;
   let here = { x: me.x, y: me.y };
   const ground = () => { const q = ledge.geom(); if (q) here = { x: q.x1 + stage.dx, y: q.y }; return here; };
@@ -180,7 +170,6 @@ export async function show(g, friends, stage, { made = takeApart(g.me), foes = n
     setShape(me, 'normal', 'front');
     p.eyes = 'center';
     pulse(me, 'squash');
-    if (foes) await clearOfIt();
     await wait(100, g);
     setShape(me, 'stretch');
     while (!giant.built()) {
@@ -252,7 +241,6 @@ export async function show(g, friends, stage, { made = takeApart(g.me), foes = n
     me.sink = 1.3;                                            // (somewhere down there, hat and all)
     const c = ground();
     fx.burst(c.x + dir * HEAP_AT * u, c.y - 10 * u, s, DUST, 34, 30, 20, 760);
-    if (foes) await hitThem();
     me.anchor = null; me.moving = true;
     const top = () => ground().x + dir * HEAP_AT * u;
     me.dest = landing(top());
@@ -268,7 +256,7 @@ export async function show(g, friends, stage, { made = takeApart(g.me), foes = n
     setShape(me, 'normal', 'front');
     plop(me);
     // Up there it cheers them in, then waves at you; a beat later so does somebody else.
-    const cheers = foes ? 200 : 280 + friends.length * 40, waves = 540, late = 350, t2 = clockNow(), hand = { x: -dir * 0.52 * giant.heap.wide, up: 0, wave: 0 };
+    const cheers = 280 + friends.length * 40, waves = 540, late = 350, t2 = clockNow(), hand = { x: -dir * 0.52 * giant.heap.wide, up: 0, wave: 0 };
     let seen = false;
     const acting = now => {
       const k = now - t2 - cheers;
@@ -308,24 +296,6 @@ export async function show(g, friends, stage, { made = takeApart(g.me), foes = n
     setShape(o, 'normal', 'front');
     pulse(o, 'squash');
   }
-  // In a duel it's wherever the fight left it: a hop to where the giant will not stand on it.
-  async function clearOfIt() {
-    const spot = landing(ground().x + dir * stage.mine), from = me.x;
-    if (!spot || !me.anchor || baseOf(me.anchor) !== ledge || Math.abs(ledge.geom().x1 + spot.dx - from) < 2 * s) return;
-    Object.assign(me, { anchor: null, moving: true, dest: spot });
-    p.legs = 'spread';
-    await animate(300, g, t => { const q = ledge.geom(); if (q) { me.x = lerp(from, q.x1 + spot.dx, t); me.y = q.y; } me.jump = 4 * 9 * s * t * (1 - t); });
-    me.jump = 0; p.legs = 'stand';
-    arrive(me, spot);
-  }
-  // In a duel: whoever it fell on is struck at once; blocks fly at the others.
-  async function hitThem() {
-    const c = ground().x + dir * HEAP_AT * u, y = ground().y;
-    const under = foes.filter(f => Math.abs(f.x - c) < 70 * u && Math.abs(f.y - y) < 30 * u), rest = foes.filter(f => !under.includes(f));
-    under.forEach(strike);
-    rest.forEach(f => giant.fling(f, 480));
-    if (rest.length) { await wait(480, g); rest.forEach(strike); }
-  }
 }
 
 // Where in the heap friend i sits: side by side in the order they stand in, the middle left free.
@@ -351,10 +321,5 @@ export default {
     const play = list => list.length && hooks.playWith?.(me, list, ([gg, ...gs]) => show(gg, gs, stage, { made }));
     if (play(friends) || friends.length > 1 && friends.some(o => play(friends.filter(f => f !== o)))) return;   // together from here
     await show(g, [], stage, { made });
-  },
-  async ultra(g, targets, strike) {
-    const me = g.me, made = takeApart(me), foes = targets.filter(Boolean);
-    standHere(me);
-    await show(g, [], stageFor(me, made, foes[0] || { x: me.x + (me.face || 1) }), { made, foes, strike });
   },
 };

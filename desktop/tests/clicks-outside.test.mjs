@@ -117,7 +117,7 @@ async function open(t, browser, url, inject, ready) {
 }
 
 const inside = (r, p) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
-const fields = ['asleep', 'free', 'height', 'id', 'onHold', 'width', 'x', 'y'];
+const fields = ['asleep', 'free', 'height', 'held', 'id', 'onHold', 'width', 'x', 'y'];
 const desktopReady = 'window.advance && advance(1).then(() => !!window.__companions)';
 
 test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, async t => {
