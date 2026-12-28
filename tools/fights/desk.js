@@ -110,7 +110,7 @@ function follow(least) {
 }
 
 // The whole of it as a film, 60 pictures a second: the bytes of an H.264 stream. close: only the part around the two (follow).
-async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
+async function film({ bitrate = 4e6, after = 48, close = 0 } = {}) {
   const parts = [];
   let wrong = null, n = 0, over = null;
   const coder = new VideoEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); parts.push(b); }, error: e => { wrong = e; } });
