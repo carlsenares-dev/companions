@@ -54,7 +54,7 @@ function turned(k, way = 1) {
 }
 // To the other, until there's only so much air left between them; or, when the other gets out of the way, so far on from where it stood,
 // but never up to one that stepped back or stands beside it, or it would look like a blow that landed.
-const SHORT = { back: 9, hop: 2 };
+const SHORT = { back: 9, hop: 2, block: 12 };
 async function closeIn(k, ms, each, { left = -1, past = 0, ease = t => t, walks = false } = {}) {
   const air = k.air(), from = (Number.isFinite(air) ? air : k.gap()) - left;
   let done = 0;

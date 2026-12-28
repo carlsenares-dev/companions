@@ -37,11 +37,9 @@
 import { ability, BUILT_IN } from './abilities.js';
 import { forAll } from './activity.js';
 import { armsSeen } from './arms.js';
-import { isPlayName } from './plays-here.js';
 
 export const walkStyle = design => design.moves?.walk || 'walk';
 export const ownTravel = design => design.moves?.travel || [];
-export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
 export const ownIdle = design => design.moves?.idle || [];
 export const ownDance = design => design.moves?.dance || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
@@ -123,7 +121,7 @@ const NO_SWITCH = new Set([...IS_ALWAYS, 'nap', ...ACTIONS.filter(a => a.group =
 export const hasSwitch = id => !NO_SWITCH.has(id);
 
 // What can be switched for everyone at once, and which actions each of them is.
-export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], pointer: ['pointer'] };
+export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'] };
 const EVENT_OF = new Map(Object.entries(EVENTS).flatMap(([event, ids]) => ids.map(id => [id, event])));
 export const eventOf = id => EVENT_OF.get(id) ?? null;
 // Of what was saved or a host gave: the events there are, each true or false.
@@ -172,14 +170,20 @@ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(des
   ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
 
 // On unless set otherwise: a general way to travel starts off for a companion with its own ways.
-const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
+const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
 
 // Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
 // all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
 // checks that every action the code asks about is there).
 export function can(me, id) {
   if (!possible(me.design, id) || forEveryone(id) === false) return false;
-  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? canByDefault(me.design, id));
+  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? (canByDefault(me.design, id) && !staysOff(me, id)));
+}
+// An attack that came to be when many had already chosen among the others ("later" in the ability's moves): for whoever has a choice of its own
+// among those it stays off until it is switched on.
+function staysOff({ design, does = {} }, id) {
+  const all = attackMoves(design);
+  return all.some(one => one.id === id && one.move.later) && all.some(one => !one.move.later && one.id in does);
 }
 
 // What it would do without the person's settings.

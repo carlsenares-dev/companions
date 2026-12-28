@@ -24,7 +24,7 @@ import { takeDrops } from './files.js';
 import { t } from './strings.js';
 
 export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, isPaused, did, frame }) {
-  const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
+  const { cast } = runtime.inspect, hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, maker = null, icons = null;
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, isPaused, did, focus: lost, goTo, held: focus.held, sees: frame.sees,
     show: id => frame.show(id), skins: () => ownSkins, moves: () => ownMoves, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
@@ -32,7 +32,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
   if (made && drawing) {
-    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost, pointerGroup: frame.pointerGroup,
+    maker = drawing.menu({ ...drawing, made, runtime, undo, redraw, did, focus: lost,
       show: id => frame.show(id),
       settled: () => mine.finish(),
       tellScreen: mine.tellScreen,
@@ -67,7 +67,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     try { return JSON.parse(runtime.getPreference('onScreen', 'null'))?.includes(id) ?? false; } catch { return false; }
   }
   function onScreen(me) {
-    const { id } = me.design, here = runtime.getOptions().companions.includes(id), stop = stopped.get(id);
+    const { id } = me.design, here = cast.includes(me), stop = stopped.get(id);
     const waits = !!stop && (stop.elsewhere ? here : !here && savedOn(id));
     return { on: here || waits, waits, text: waits ? t('stoppedNow') : here ? t('onScreen') : t('notOnScreen') };
   }

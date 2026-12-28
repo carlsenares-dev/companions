@@ -38,9 +38,7 @@ export const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () =>
 export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 // Skins and animations somebody made for a companion (runtime/follow-own.js) come from the files a host keeps, and no website
 // keeps any: the script for websites has this instead. (Once one of them does, it goes there. Fitting them to a design takes 5 kB.)
-export const WITHOUT_OWN = `import { playsFor } from '../engine/plays-here.js';
-export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
-  chosen(id) { const me = all[id]; playsFor(me.design)?.settingsChanged(me); }, fault() {}, setIn: () => false,
+export const WITHOUT_OWN = `export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {}, chosen() {}, fault() {}, setIn: () => false,
   base: id => all[id]?.design ?? null, state: () => ({ again: {}, gone: [], rests: [] }),
   set() { throw new Error("setOwn isn't in the website's script (web/build.mjs)."); } });`;
 // A window that a person drags too quickly shakes off whoever is on it (runtime/shake.js), but only where the host tells how it goes (`look` in
@@ -76,7 +74,7 @@ export async function companionParts(ids, { snow = false } = {}) {
   const designs = {}, entries = {};
   for (const id of ids) designs[id] = await readDesign(id, { snow });
   for (const id of ids) {
-    const names = [...new Set(abilityNames(designs[id]))].sort();
+    const names = [...new Set(abilityNames(designs[id]))].sort();                      // includes attacks with a friend
     for (const name of names) await fs.access(path.join(ABILITIES, name + '.js'));
     const extra = {};
     for (const other of await drawnBy(names)) {
