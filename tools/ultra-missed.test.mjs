@@ -9,7 +9,6 @@ import { earlierApp } from './lib/earlier-app.mjs';
 import { LoggedCanvas } from './lib/logged-canvas.mjs';
 import { makeStage, crooked, props, fx, ability, loadAbilities, env, Cancelled } from './lib/pretend-stage.mjs';
 import { designs } from './lib/live.mjs';
-import { emptyPlace } from '../engine/abilities/miss.js';
 
 globalThis.document = { createElement: () => new LoggedCanvas() };
 await loadAbilities(designs);
@@ -17,9 +16,8 @@ const SIZES = { '1920 by 1080': { w: 384, h: 216, s: 5 }, '760 by 480': { w: 253
 // Where the one stands and the other (along the screen), and how high up (of the screen).
 const PLACES = { 'on the right': [0.3, 0.7], 'on the left': [0.75, 0.25], 'close by': [0.5, 0.57], 'at the edge': [0.4, 0.97], 'on a window': [0.3, 0.7, 0.45] };
 const LONGEST = 1200, PAUSE = 900;            // ms: how long after its blow it may go on, and when its last sparks have gone out as well
-const TICK = '#2FA45B';                       // (Clawd's, over the head of whoever is done)
 const FIELDS = ['x', 'y', 'rot', 'rotAround', 'jump', 'bob', 'sink', 's', 'alpha', 'tint', 'moving', 'anchor', 'view', 'face', 'form', 'dest', 'steady'];
-const asIs = me => JSON.stringify([FIELDS.map(k => (k === 'anchor' ? me.anchor?.dx : me[k])), me.target, { ...me.pose, blink: false }]);
+const asIs = me => JSON.stringify([FIELDS.map(k => (k === 'anchor' ? me.anchor?.dx : me[k])), me.target, me.pose]);
 
 // The one with the attack, and the other, who (where `cut` doesn't end it before) is somewhere else from the moment it is asked.
 async function missed(who, size, [x, at, up = 0], { cut = Infinity } = {}) {
@@ -76,45 +74,6 @@ test('cut short at any moment after somebody has got away, nothing stays', async
     const said = `${ATTACKS[who]}, after ${cut} ms`, saw = await missed(who, '760 by 480', PLACES['on the right'], { cut });
     assert.deepEqual([saw.touched, saw.left, saw.errors], [null, [[], 0], []], said);
   }
-});
-
-// One on a window and one on the floor, and strike says yes or no to both. What is drawn is the same up to there.
-async function struck(who, says) {
-  const canvas = new LoggedCanvas(), pen = canvas.getContext(), colors = new Set();
-  canvas.getContext = () => new Proxy(pen, { set(to, key, value) { if (key === 'fillStyle') colors.add(value); to[key] = value; return true; } });
-  const { w, h } = SIZES['1920 by 1080'], stage = makeStage({ ...SIZES['1920 by 1080'], canvas, seed: `${who} strikes`, windows: [{ id: 'shelf', x1: 0.6 * w, x2: 0.95 * w, rise: 0.4 * h }] });
-  const marks = {}, before = new Set(), asked = new Map(), after = new Map(), touched = [];
-  try {
-    const me = stage.add(designs[who], 'floor', 0.3 * w), others = [stage.add(designs.terminal, 'shelf', 0.78 * w), stage.add(designs.duck, 'floor', 0.52 * w)];
-    await stage.play(300);
-    let over = false;
-    stage.run(me, async g => {
-      await ability(ATTACKS[who]).ultra(g, others, target => { asked.set(target, [...asked.get(target) ?? [], stage.now()]); return says; });
-      over = true;
-    });
-    assert.ok(await stage.play(20000, () => {
-      for (const p of props) if (!before.has(p)) { before.add(p); marks[p.kind] = (marks[p.kind] ?? 0) + 1; }
-      // (A moment later, when it has let go of whoever it had hold of.)
-      for (const [o, [at]] of asked) if (stage.now() - at > 100) { if (after.has(o)) { if (after.get(o) !== asIs(o)) touched.push(o.design.id); } else after.set(o, asIs(o)); }
-      return over;
-    }), `${ATTACKS[who]} never ended`);
-    return { asked: others.map(o => asked.get(o)?.length), marks, ticked: colors.has(TICK), touched: [...new Set(touched)], errors: stage.errors.map(e => e.stack ?? String(e)) };
-  } finally { stage.done(); }
-}
-// What each leaves on whoever it strikes: cracks under it, scorched ground. (The spears stick in the ground all the same: there only the one on the
-// window has cracks of its own. And of Artemis' only the first one she aims at has any.)
-const MARKS = { zeus: { cracks: 2, scorch: 2 }, poseidon: { cracks: 2 }, clawd: { cracks: 2 }, ares: { cracks: 1 }, artemis: { cracks: 1 } };
-for (const [who, name] of Object.entries(ATTACKS)) test(`${name}: asks once for each whether it is struck, and with a no nothing of that is to be seen on it`, async () => {
-  const no = await struck(who, false), yes = await struck(who, true);
-  assert.deepEqual([no.errors, yes.errors], [[], []]);
-  assert.deepEqual([no.asked, yes.asked], [[1, 1], [1, 1]], 'once for each');
-  for (const kind of ['cracks', 'scorch']) assert.equal((yes.marks[kind] ?? 0) - (no.marks[kind] ?? 0), MARKS[who]?.[kind] ?? 0, `${kind}: ${no.marks[kind]} with a no, ${yes.marks[kind]} with a yes`);
-  assert.deepEqual([no.ticked, yes.ticked], [false, who === 'clawd'], 'a tick on its head');
-  assert.deepEqual(no.touched, [], 'and it is left alone from then on');
-});
-
-test('an attack that is given no way to ask hits as always', () => {
-  assert.equal(emptyPlace(undefined, { s: 1, face: 1, anchor: null, shape: {}, x: 5, y: 5 }, 400), null);
 });
 
 test('with nobody getting away each is the same as before, frame by frame', async t => {

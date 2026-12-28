@@ -375,10 +375,9 @@ async function skybreak(g, targets, strike, slips = () => null) {
           const { foe } = q, y = foe.y - (foe.shape.bh + foe.shape.leg) * foe.s / 2;
           q.aim(); q.broken = now;
           sky.shatter(q, Math.max(5, Math.round(28 / n)));
-          if (q.missed || strike(foe) !== false) {
-            slam(me, foe.x, foe.y, q.missed ? 0.5 : n > 2 ? 1.1 : 1.7); scorch(me, foe.x, foe.y, { wide: 6, life: q.missed ? 1000 : 2600 });
-            fx.burst(foe.x, y, s, colors.slice(0, 4), 22, 26, 10, 640);
-          }
+          slam(me, foe.x, foe.y, q.missed ? 0.5 : n > 2 ? 1.1 : 1.7); scorch(me, foe.x, foe.y, { wide: 6, life: q.missed ? 1000 : 2600 });
+          fx.burst(foe.x, y, s, colors.slice(0, 4), 22, 26, 10, 640);
+          if (!q.missed) strike(foe);
         }
         q.open = q.broken ? breaking(ms - each * i) : 0;
         if (q.open && chance(0.16)) { const r = Math.floor(rand(0.05, 0.9) * q.to); fx.star(lerp(q.l[r], q.r[r], rand(0.2, 0.8)) * u, r * u, 520, { color: colors[2], core: colors[0], unit: s }); }

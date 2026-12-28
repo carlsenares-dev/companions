@@ -61,10 +61,7 @@ async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', 
   });
   if (kind === 'B') { designs[a] = asGod(own[a]); designs[friend] = asGod(own[friend]); }
   if (twoGods) designs[b] = asGod(own[b]);
-  if (reverse) {
-    designs[a] = { ...designs[a], fight: { ...designs[a].fight, with: {} } };
-    designs[friend] = withAttack(designs[friend], a);
-  }
+  if (reverse) designs[friend] = withAttack(designs[friend], a);
   else designs[a] = withAttack(designs[a], friend);
   let world;
   try {

@@ -272,7 +272,7 @@ async function wrath(g, targets, strike, slips = () => null) {
       holdAt(me, lerp(2.9, clamp(Math.PI - at, 0.4, 2), swing), lerp(0, at, swing));
       blows.forEach((blow, i) => {
         blow.fall = clamp((ms - i * apart) / FALL, 0, 1);
-        if (blow.fall && !blow.asked && blow.passed()) { blow.asked = true; blow.struck = blow.missed || strike(foes[i]) !== false; }
+        if (blow.fall && !blow.struck && blow.passed()) blow.struck = blow.missed || strike(foes[i]);
         if (blow.fall < 1 || blow.landed !== null) return;
         blow.land();
         if (clockNow() - sky.flash > 450) sky.flash = clockNow();

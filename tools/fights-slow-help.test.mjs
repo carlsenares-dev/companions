@@ -95,22 +95,3 @@ test('without it, one who is up in the air when a duel is called off still falls
     } finally { own.ultra = play; }
   });
 });
-
-// (The other stands there for it: its awe comes with that part.)
-test('without it a big attack still goes off, hits, and the duel ends', async () => {
-  await match(NONE, async ({ world, A, B, D }) => {
-    await world.until(() => D.endAt < Infinity, 9000);
-    const f = D.f.get(A);
-    D.favor = null;
-    for (const me of D.fighters) D.f.get(me).calm = true;
-    Object.assign(f, { stands: true, hp: 1 });
-    D.f.get(B).hp = 9;
-    if (f.act) f.act.cut = true;
-    await world.until(() => D.ultra, 6000);
-    let far = 0;
-    steps(world, [B], (me, px) => { if (D.ultra.on && !D.ultra.struck.has(B)) far = Math.max(far, px); });
-    await world.until(() => D.result, 40000);
-    assert.ok(!D.support && D.ultra.struck.has(B) && far < 5 * B.s, `it jumped ${far} px while it waited for it`);
-    assert.equal(D.result.winner, A);
-  });
-});

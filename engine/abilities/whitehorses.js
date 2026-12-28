@@ -409,15 +409,14 @@ async function whitehorses(g, targets, strike, slips = () => null) {
   const hit = (o, first) => {
     if (splashed.has(o)) return;
     splashed.add(o);
-    const no = foes.includes(o) && !missed && strike(o) === false;
-    if (no && !first) return;
     const a = far(o.x), z = Math.max(0, sea.up(o.y)), high = first ? Math.max(rows - z + 3, rows * 0.55) : Math.min(rows - z, rows * 0.5), n = first ? 9 : 7;
     sea.crowns.push({ a, z, high, wide: missed ? 0.75 * room() / sea.u : first ? 44 : 16, behind: first && leader.kick > 0.5, ms: missed ? 800 : first ? 1100 : 850, t0: clockNow(),
       jets: Array.from({ length: n }, (_, i) => { const k = lerp(-1, 1, i / (n - 1)) + rand(-0.06, 0.06); return { k, up: high * (1.1 - 0.5 * Math.abs(k)) * rand(0.85, 1), r: first ? 8 : 3.4 }; }) });
     sea.spray(a, z + 4, first ? 46 : 12, 0, first ? 62 : 40, 6);
     if (first) sea.shook = clockNow();
-    if (!no) slam(me, o.x, o.y, missed ? 0.5 : first ? 1.9 : 1);
+    slam(me, o.x, o.y, missed ? 0.5 : first ? 1.9 : 1);
     ripple(me, o.x, o.y, water, first && !missed ? 44 : 18);
+    if (foes.includes(o) && !missed) strike(o);
   };
   // Gold glinting in the water over him.
   const gold = letterColor(me, 'G') || '#F4C02E', glint = o => fx.star(o.x + rand(-40, 40) * sea.u, o.y - rand(0.1, 0.8) * env.H, 480, { color: gold, core: '#FFFFFF', unit: Math.max(1, Math.round(sea.u / 3)) });

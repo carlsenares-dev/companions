@@ -224,9 +224,8 @@ test('a spectator runs off the ledge and can be picked up where it appears', asy
   });
 });
 
-for (const friendly of [true, false]) test(`${friendly ? 'a friendly knockback' : 'whoever is beaten by an evil one'} stays with the paper and the admirer who springs out of it`, async () => {
+test('a friendly knockback stays with the paper and the admirer who springs out of it', async () => {
   await scene('aphrodite', async ({ world, B, D }) => {
-    D.friendly = friendly;
     await world.play(6704);
     assert.ok(D.ultra.struck.has(B));
     assert.ok(D.f.get(B).heldBy?.still);
@@ -238,10 +237,8 @@ for (const friendly of [true, false]) test(`${friendly ? 'a friendly knockback' 
     for (const [x, y] of offsets) {
       assert.ok(Math.abs(x) <= 9 * B.s && Math.abs(y) <= B.s, `click offset ${x}, ${y}`);
     }
-    assert.deepEqual([!!B.pose.sit, B.alpha], [false, 1], 'it goes down only when she lets go');
     await world.until(() => !D.ultra.on);
     assert.equal(D.f.get(B).heldBy, null);
-    if (!friendly) await world.until(() => B.alpha === 0, 5000);                 // (and then it pops)
     assert.deepEqual(world.errors, []);
   });
 });

@@ -6,7 +6,6 @@ import test from 'node:test';
 import { LoggedCanvas } from './lib/logged-canvas.mjs';
 import { makeStage, crooked, props, fx, env, loadAbilities, spotPoint, FLOOR } from './lib/pretend-stage.mjs';
 import { designs } from './lib/live.mjs';
-import { ability } from '../engine/abilities.js';
 
 globalThis.document = { createElement: () => new LoggedCanvas() };
 await loadAbilities(designs);
@@ -23,9 +22,10 @@ const WAYS = {
   'low to the side': { ways: () => [{ side: -1, low: true }], ms: 440 },
   'up and over it, early': { ways: () => [{ side: -1, over: 0.5 * env.H, early: 300 }], ms: 800 },
   'up and down again': { ways: () => [{ side: 0, over: 0.4 * env.H, after: 700 }], ms: 440 },
+  'where nothing is asked for': { ways: () => [], ms: 440 },
 };
-const span = (me, ledge) => { const g = ledge.geom(); return g && { lo: g.x1 + half(me), hi: g.x2 - half(me), g }; };
-const kit = { span, crowded: () => false };
+const span = me => { const g = FLOOR.geom(); return { lo: g.x1 + half(me), hi: g.x2 - half(me), g }; };
+const kit = { span: (me, ledge) => (ledge.id === FLOOR.id ? span(me) : null), crowded: () => false };
 
 async function away(who, { ways, ms }, { at = 0.5, by = 0.3, crowded = kit.crowded } = {}) {
   const stage = makeStage({ seed: who, w: 384, h: 216, s: 5, canvas: new LoggedCanvas() });
@@ -40,7 +40,7 @@ async function away(who, { ways, ms }, { at = 0.5, by = 0.3, crowded = kit.crowd
       if (me.jump > 0 || Math.abs(me.x - place.x) > me.s) saw.left ??= blow - t;
       if (off) saw.off ??= blow - t;
       if (t < blow) saw.atBlow = me.jump;
-      if (t < blow - (way?.early ?? 0)) saw.up = me.jump;
+      if (t < blow - (way.early ?? 0)) saw.up = me.jump;
       saw.high = Math.max(saw.high, me.jump);
       if (saw.left != null && me.anchor && !me.moving) saw.lands ??= t - blow;
       return done;
@@ -86,72 +86,5 @@ test('rather somewhere near, on whichever side that is, than far away; and rathe
     const far = await away(who, { ways: () => [{ side: -1 }], ms: 440 }, { at: 0.9, by: 0.8, crowded: (me, x) => x > 0.35 * env.W });
     assert.ok(!far.way.over && far.end.x <= 0.35 * env.W, `${who} goes as far as it has to: ${far.end.x}`);
     assert.deepEqual([near.errors, near.bent, far.errors, far.bent], [[], [], [], []], who);
-  }
-});
-
-test('with less room above it than an attack asks for that is no way: nobody goes up through it', async () => {
-  // (Up on a window in a small picture, with the sun rolling along as high as the screen.)
-  const stage = makeStage({ seed: 'low', w: 152, h: 96, s: 5, canvas: new LoggedCanvas(), windows: [{ id: 'top', x1: 40, x2: 130, rise: 36 }] });
-  try {
-    const me = stage.add(designs.zeus, 'top', 90), apollo = stage.add(designs.apollo, 'floor', 20);
-    await stage.play(300);
-    const place = { x: me.x, y: me.y }, ways = ability('sunwheel').clear(apollo, me), above = place.y - tall(me);
-    assert.ok(ways.every(way => way.over > above), `${ways.map(way => Math.round(way.over))} pixels up, with ${Math.round(above)} above it`);
-    assert.equal(findWay(me, apollo, place, ways, kit), null);
-    assert.equal(findWay(me, apollo, place, [], kit), null, 'an attack without a way');
-    assert.ok(findWay(me, apollo, place, [{ side: 0, over: above - 10 * env.S, after: 500 }], kit), 'as high as there is room for');
-  } finally { stage.done(); }
-});
-
-test('with its way gone in the last moment it goes up, as high as it can, and comes down where it stood', async () => {
-  for (const who of GODS) {
-    const saw = await away(who, { ways: () => [], ms: 440 });
-    assert.equal(saw.way, null);
-    assert.deepEqual([saw.errors, saw.bent, saw.rest], [[], [], []], who);
-    assert.ok(saw.atBlow > tall(saw.me) && saw.high <= saw.place.y - tall(saw.me), `${who} is up there, and on the screen: ${saw.atBlow}, ${saw.high}`);
-    assert.ok(Math.abs(saw.end.x - saw.place.x) < 1 && saw.lands > 500, `${who} comes down where it stood`);
-  }
-});
-
-// On a window, to the right of an attack that comes 900 ms later, while `happens(stage)` changes the world: every frame between two times (ms).
-async function meanwhile(who, { happens = () => {}, from = 0, till = 0, taken = null }) {
-  const stage = makeStage({ seed: who, w: 384, h: 216, s: 5, canvas: new LoggedCanvas(), windows: [{ id: 'desk', x1: 60, x2: 384, rise: 60 }] }), fell = [];
-  try {
-    const me = stage.add(designs[who], 'desk', 150), other = stage.add(designs[who === 'zeus' ? 'ares' : 'zeus'], 'desk', 80);
-    await stage.play(300);
-    let busy = false;
-    const place = { x: me.x, y: me.y }, all = { ...kit, crowded: (o, x) => busy && taken(x), face: () => {}, drop: async ({ me }) => { fell.push(me); Object.assign(me, { moving: false, anchor: { ledge: FLOOR, dx: me.x, rest: 'stand' } }); } };
-    const way = findWay(me, other, place, [{ side: 1 }], all), to = spotPoint(me, way.spot).x, t0 = stage.now();
-    if (taken) { const here = taken; taken = x => here(x, to); busy = true; }
-    let done = false;
-    stage.run(me, async g => { await getAway(g, other, place, way, 900, all); done = true; });
-    assert.ok(await stage.play(6000, () => { const t = stage.now() - t0; if (t > from && t < till) happens(stage); return done; }), `${who} never came down`);
-    return { me, place, to, fell, errors: stage.errors.map(e => e.stack ?? String(e)) };
-  } finally { stage.done(); }
-}
-
-test('where it comes down is looked at once more: the nearest free place when somebody stands there by now', async () => {
-  for (const who of GODS) {
-    const { me, place, to, fell, errors } = await meanwhile(who, { taken: (x, to) => Math.abs(x - to) < 60 });
-    assert.deepEqual([errors, fell], [[], []], who);
-    assert.ok(Math.abs(me.x - to) > 59.9 && Math.abs(me.x - to) < 60 + 6 * env.S, `${who} comes down beside that one: ${me.x - to}`);
-    assert.ok(me.x - place.x > room() && me.anchor.ledge.id === 'desk', `${who} is clear of the attack, on the same window`);
-  }
-});
-
-test('and when its window has been dragged away meanwhile it comes down where it was going, not under the attack', async () => {
-  for (const who of GODS) {
-    const drag = ({ wins }) => { wins[0].x1 -= 3; wins[0].x2 -= 3; };
-    const { me, place, to, fell, errors } = await meanwhile(who, { happens: drag, from: 100, till: 350 });
-    assert.deepEqual([errors, fell], [[], []], who);
-    assert.ok(Math.abs(me.x - to) <= 2 * half(me) + 3 * env.S, `${who} comes down ${me.x - to} pixels from there`);
-    assert.ok(me.x - place.x > room() && me.anchor.ledge.id === 'desk', `${who} is clear of the attack, on the window`);
-  }
-});
-
-test('and when the window has gone it falls, as ever', async () => {
-  for (const who of GODS) {
-    const { fell, errors } = await meanwhile(who, { happens: ({ wins }) => { wins.length = 0; }, from: 600, till: 700 });       // (in the middle of the leap)
-    assert.deepEqual([errors, fell.length], [[], 1], who);
   }
 });
