@@ -278,7 +278,7 @@ else {
     jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
   }
   if (option('skins', 0)) {
-    const { TEST_SKINS } = await import('../skin/test-skins.mjs'), { testDesign } = await import('../skin/test-design.mjs'), skins = Object.keys(TEST_SKINS).map(testDesign), all = [];
+    const { TEST_SKINS } = await import('../skin/test-skins.mjs'), { testDesign } = await import('../skin/test-design.mjs'), { PLANS } = await import('../../engine/plans.js'), skins = (arg('hits') && (PLANS.player.adds.fight.hits = arg('hits').split(',').map(Number)), arg('stands') && (PLANS.player.adds.fight.stands = Number(arg('stands'))), Object.keys(TEST_SKINS).map(testDesign)), all = [];
     for (const design of skins) designs[design.id] = design;
     const by = randomFrom(seedOf('others')), others = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).map(([, id]) => id).slice(0, 40);
     for (let k = 0; k < option('skins', 0); k++) for (const id of others) for (const { id: skin } of skins) all.push([...(k % 2 ? [id, skin] : [skin, id]), 5000 + from + k, { brief: true }, { skin }]);

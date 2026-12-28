@@ -62,17 +62,21 @@ async function tryOne(move, k) {
   const me = put(pick(skins), { skin: pick([undefined, undefined, 'gold', 'rainbow']), block: pick([undefined, 'linen', 'sleepy', 'parcel', 'gone']) });
   const company = trip ? [] : Array.from({ length: pick(BIG.includes(move) ? [0, 1, 1, 2, 4, 9] : [0, 1, 1]) || (BIG.includes(move) && move !== 'playergiant' ? 1 : 0) }, () => put(pick([...skins, ...others])));
   const cut = Math.random() < 0.55 ? between(100, trip ? 7000 : 12500) : Infinity, how = pick(['pick', 'pick', 'pickother', 'window', 'narrower', 'move', 'leave', 'leaveother', 'again']);
+  if (options.only !== undefined) globalThis.TRACE = (...all) => console.log('TRACE', Math.round(st.now()), ...all);
+  if (options.only !== undefined) for (const o of [me, ...company]) { let v = o.pose.stride; Object.defineProperty(o.pose, 'stride', { get: () => v, set: x => { if (!x !== !v) console.log(Math.round(st.now()), o.design.id, x, new Error().stack.split('\n').slice(2, 6).join(' | ')); v = x; }, enumerable: true, configurable: true }); }
   let did = false, letGo = Infinity, over = 0, together = false;
   const bad = text => findings.push(`${move} ${k} (${me.design.id} at ${s}, ${w} by ${h}, with ${company.map(o => o.design.id).join(', ') || 'nobody'}${did ? `, ${how} at ${Math.round(cut)} ms` : ''}): ${text}`);
   try {
-    const struck = new Set(), foes = company.slice(0, pick([1, 1, 4])), asked = k % 4 !== 0, t0 = st.now();
+    const struck = new Set(), falling = new Set(), foes = company.slice(0, pick([1, 1, 4])), asked = k % 4 !== 0, t0 = st.now();
     if (trip) {
       const plan = tripFor(st, me, ways[move], w, h);
       if (!plan) return;
       st.run(me, g => travelTo(plan.to, g, move));
-    } else if (move === 'ultra') st.run(me, g => ability('playergiantfight').ultra(g, foes, o => { struck.add(o); st.run(o, async () => {}); return true; }));   // (struck, it does what a duel tells it: here, stand)
+    } else if (move === 'ultra') st.run(me, g => ability('playergiantfight').ultra(g, foes, o => { struck.add(o); if (k % 7 === 3) return false; falling.add(o); return true; }));   // (now and then nobody takes the blow)
     else st.run(me, async g => { me.idle = !asked; await ability(move).idle(g); });
     const ended = await st.play(60000, () => {
+      // (Struck, it does what a duel tells it once it's on something: here, stand.)
+      for (const o of falling) if (!cast.includes(o) || o.held || o.anchor) { falling.delete(o); if (o.anchor && !o.held) st.run(o, async () => {}); }
       const el = st.now() - t0, other = pick(company.filter(o => cast.includes(o))) || me, win = pick(st.wins);
       if (!did && company.some(o => !o.idle)) together = true;
       if (!did && el > cut && me.busy) {

@@ -220,11 +220,11 @@ export function blockWork(me, at) {
   return work;
 }
 
-// It bursts: fluff everywhere, floating down (n bits of it).
-export function burst(me, { x, y }, n = 9) {
+// It bursts: fluff everywhere, floating down (n bits of it). lives: how long one is seen, at least and at most (ms).
+export function burst(me, { x, y }, n = 9, { lives = [420, 900], ...more } = {}) {
   const s = me.s;
   for (let k = 9 - n; k < 9; k++) {
-    fx.emit({ kind: 'square', x: x + rand(-4, 4) * s, y: y - rand(1, 5) * s, vx: rand(-11, 11) * s, vy: -rand(5, 15) * s, g: 20 * s, life: rand(420, 900),
-      size: rand(0.7, 1.4), color: k < 7 ? FLUFF[k % 3] : ownColor(me, k < 8 ? 'main' : 'second'), wobble: true, fade: 1 });
+    fx.emit({ kind: 'square', x: x + rand(-4, 4) * s, y: y - rand(1, 5) * s, vx: rand(-11, 11) * s, vy: -rand(5, 15) * s, g: 20 * s, life: rand(...lives),
+      size: rand(0.7, 1.4), color: k < 7 ? FLUFF[k % 3] : ownColor(me, k < 8 ? 'main' : 'second'), wobble: true, fade: 1, ...more });
   }
 }

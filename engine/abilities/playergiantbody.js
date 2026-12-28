@@ -17,7 +17,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, density, clamp, lerp, rand, easeOut } from '../core.js';
-import { makeCompanion } from '../companion.js';
+import { cast, makeCompanion } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { colorOf } from '../pixels.js';
 import { evilLook } from '../skins.js';
@@ -34,6 +34,7 @@ const HEAP = { wide: 88, high: 44 };   // the heap: half its width, and its heig
 const outline = c => (1 - Math.min(1, Math.abs(c)) ** 1.8) ** 0.85, outTo = y => (1 - y ** (1 / 0.85)) ** (1 / 1.8);
 const IN_FRONT = 0.55;                 // how much of its height is in front of whoever sits in it
 const FALL = 230;                      // coming apart: gravity, in its builder's pixels per second squared
+const LEFT = 230;                      // ms in which all of it bursts once nobody is on the screen any more
 const REPAINT = 45;                    // ms between two paintings of the heap while it goes up in fluff
 
 // ---------- what it's made of ----------
@@ -82,14 +83,15 @@ function sheet(left, top, w, h) {
 // ---------- the giant ----------
 // at(): the screen point between its feet, live. dir: the way it will fall (1 right, -1 left). fly, takes: how long a block
 // flies into place, and all of them after the first (ms). weight: how many times as hard as usual whatever comes off it falls.
-export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fly = FLY, takes = BUILD, weight = 1 } = {}) {
+// aboveFloor: nothing of it is seen below the floor's line (stage.js). lives: how long a bit of its fluff is (ms: burst).
+export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fly = FLY, takes = BUILD, weight = 1, aboveFloor = false, lives } = {}) {
   const s = me.s, size = u / s, kind = kindOf(me), { half, tall } = made, parts = made.parts.map(p => ({ ...p })), foot = dir * 2 * ACROSS;   // (the foot it stands on, its middle)
   // Arms and legs: radians outward; crouch, lift and a foot raised (stepL, stepR): its pixels; rot: tipped over; on: over
   // which foot (-1 its left one, 1 its right one; 0: the one it falls over).
   const pose = { armL: 0, armR: 0, legL: 0, legR: 0, stepL: 0, stepR: 0, crouch: 0, lift: 0, rot: 0, on: 0, squash: 0, eyes: 'closed' };
   // up: how high it is built. grip: the arm ('armL', 'armR') whose fist is in front of whoever it holds.
-  const giant = { kind: 'giant', owner, pose, u, half, tall, up: 0, phase: 'builds', heap: null, hand: null, grip: null };
-  const sheets = [];
+  const giant = { kind: 'giant', owner, aboveFloor, pose, u, half, tall, up: 0, phase: 'builds', heap: null, hand: null, grip: null };
+  const sheets = [], bursts = (q, n, ms = lives) => burst(me, q, n, { aboveFloor, lives: ms });
   const make = (...box) => { const q = sheet(...box); sheets.push(q); return q; };
 
   // One block of each color, to draw those that fly: (x, y) is its middle on screen.
@@ -161,6 +163,8 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
   const crown = -Math.min(0, ...parts.at(-1).cells.filter(q => Math.abs(q.x) < 2 * ACROSS).map(q => q.y - HIGH));
   // On screen now: the middle of the fist of an arm (null: it has lost it), and the top of its head (as high as it is by now).
   giant.fist = name => { const p = named(name); return p ? pointOn(p, p.fist.x, p.fist.y) : null; };
+  // (Coming apart from the top down, `top` is how far it is.)
+  giant.top = () => melted;
   giant.crown = () => { const { x, y, rot } = pointOn(parts.at(-1), 0, -(giant.phase === 'builds' ? giant.up : crown)); return { x, y, rot }; };
 
   // ---------- standing ----------
@@ -244,7 +248,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
       h.left = clamp(1 - (now - h.goes.t0) / h.goes.ms, 0, 1);
       if (now - h.painted > REPAINT) {
         const gone = h.list.filter(b => now >= b.until);
-        for (const b of gone) burst(me, { x: o.x + (h.x + b.x) * u, y: o.y - b.y * u }, 3);
+        for (const b of gone) bursts({ x: o.x + (h.x + b.x) * u, y: o.y - b.y * u }, 3);
         h.list = h.list.filter(b => now < b.until); h.painted = now;
         if (gone.length) paintHeap();
       }
@@ -259,9 +263,14 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
       if (b.there || b.front !== front) continue;
       const t = (now - b.born) / b.ms;
       if (t >= 1) { b.there = true; block(b.color, b.x * u, -(b.y + HIGH / 2) * u, b.rot, 1, (front ? h.front : h.back).ctx); }
-      const k = clamp(t, 0, 1), fall = k * k;
-      block(b.color, o.x + (h.x + lerp(b.from.x, b.x, k)) * u, o.y + (lerp(b.from.y, -b.y - HIGH / 2, fall) - 4 * b.over * k * (1 - k)) * u, lerp(b.from.rot, b.rot, k) + b.turns * k * (1 - k) * 4);
+      const q = inHeap(b, now, o, h);
+      block(b.color, q.x, q.y, q.rot);
     }
+  }
+  // Where a block of it is on screen now, on its way there or in its place.
+  function inHeap(b, now, o, h) {
+    const k = clamp((now - b.born) / b.ms, 0, 1), fall = k * k;
+    return { x: o.x + (h.x + lerp(b.from.x, b.x, k)) * u, y: o.y + (lerp(b.from.y, -b.y - HIGH / 2, fall) - 4 * b.over * k * (1 - k)) * u, rot: lerp(b.from.rot, b.rot, k) + b.turns * k * (1 - k) * 4 };
   }
   // Its arm coming up out of the heap: hand is { x (from the heap's middle), up (0 to 1), wave (radians) }.
   function armUp(o, h) {
@@ -284,11 +293,12 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     giant.last = now;
     for (let i = loose.length - 1; i >= 0; i--) {
       const b = loose[i];
+      if (now >= b.until) { bursts(b, 2, [180, 320]); loose.splice(i, 1); continue; }
       if (b.vy >= 0 && b.ground === null) b.ground = surfaceBelow(b.x, b.y).g.y;
       b.vy += FALL * weight * s * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.spin * dt;
       if (b.ground !== null && b.y > b.ground - HIGH / 2 * u) {
         b.y = b.ground - HIGH / 2 * u;
-        if (b.hits++) { burst(me, { x: b.x, y: b.ground }, 3); loose.splice(i, 1); continue; }
+        if (b.hits++) { bursts({ x: b.x, y: b.ground }, 3); loose.splice(i, 1); continue; }
         b.vy *= -0.42; b.vx *= 0.6;
       }
       block(b.color, b.x, b.y, b.rot);
@@ -306,21 +316,21 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     flying.push({ p, my, x: q.x, y: q.y, rot: q.rot, vx: vx * s, vy: vy * s, spin, behind });
     return true;
   };
+  function breaks(f) {
+    const cos = Math.cos(f.rot), sin = Math.sin(f.rot);
+    flying.splice(flying.indexOf(f), 1);
+    for (const q of f.p.cells) {
+      const dx = (q.x - f.p.fist.x) * u, dy = (q.y - HIGH / 2 - f.my) * u;
+      loosen({ q, x: f.x + dx * cos - dy * sin, y: f.y + dx * sin + dy * cos, rot: f.rot }, rand(-22, 22) + 0.4 * f.vx / s, -rand(20, 80));
+    }
+  }
   function drawFlying(now, behind) {
     const ctx = env.ctx;
     for (const f of flying.filter(f => f.behind === behind)) {
       const dt = clamp((now - (f.last ?? now)) / 1000, 0, 0.05);
       f.last = now;
       f.vy += FALL * weight * s * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.spin * dt;
-      const cos = Math.cos(f.rot), sin = Math.sin(f.rot);
-      if (f.vy >= 0 && f.y > surfaceBelow(f.x, Math.min(f.y, at().y) - 4 * HIGH * u).g.y - 1.6 * HIGH * u) {
-        flying.splice(flying.indexOf(f), 1);
-        for (const q of f.p.cells) {
-          const dx = (q.x - f.p.fist.x) * u, dy = (q.y - HIGH / 2 - f.my) * u;
-          loosen({ q, x: f.x + dx * cos - dy * sin, y: f.y + dx * sin + dy * cos, rot: f.rot }, rand(-22, 22) + 0.4 * f.vx / s, -rand(20, 80));
-        }
-        continue;
-      }
+      if (f.vy >= 0 && f.y > surfaceBelow(f.x, Math.min(f.y, at().y) - 4 * HIGH * u).g.y - 1.6 * HIGH * u) { breaks(f); continue; }
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.translate(-f.p.fist.x * u, -f.my * u);
@@ -347,18 +357,24 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     }
   };
 
-  // Blocks thrown at someone (o), one after the other, there in `ms` (from: a point on screen; else from its middle).
-  giant.fling = (o, ms, n = 6, from = null) => {
-    const a = at(), h = giant.heap, all = everyBlock();
-    for (let k = 0; k < n; k++) thrown.push({ o, color: all[Math.floor(Math.random() * all.length)].q.color, x: from ? from.x : a.x + ((h?.x ?? 0) + rand(-12, 12)) * u, y: from ? from.y : a.y - 12 * u, t0: clockNow() + k * 45, ms, over: rand(24, 44), spin: rand(-9, 9) });
+  // n blocks thrown at someone (o) from a point on screen, one after the other, there in `ms`. still(): whether they're still for that one:
+  // if not, they fall from where they are.
+  giant.fling = (o, ms, n, from, still) => {
+    const all = everyBlock();
+    for (let k = 0; k < n; k++) thrown.push({ o, still, color: all[Math.floor(Math.random() * all.length)].q.color, x: from.x, y: from.y, to: from, t0: clockNow() + k * 45, ms, over: rand(24, 44), spin: rand(-9, 9) });
   };
   const thrown = [];
+  // Where one is on screen now.
+  const inFlight = (b, now) => { const t = clamp((now - b.t0) / b.ms, 0, 1); return { x: lerp(b.x, b.to.x, t), y: lerp(b.y, b.to.y, t) - 4 * b.over * u * t * (1 - t), rot: b.spin * t }; };
   function drawThrown(now) {
     for (let i = thrown.length - 1; i >= 0; i--) {
-      const b = thrown[i], t = (now - b.t0) / b.ms, to = { x: b.o.x, y: b.o.y - 9 * b.o.s };
+      const b = thrown[i], t = (now - b.t0) / b.ms;
+      if (!b.still()) { thrown.splice(i, 1); if (t > 0) loosen({ q: b, ...inFlight(b, now) }, rand(-16, 16), 0); continue; }
       if (t < 0) continue;
-      if (t >= 1) { burst(me, { x: to.x, y: to.y + 4 * s }, 5); thrown.splice(i, 1); continue; }
-      block(b.color, lerp(b.x, to.x, t), lerp(b.y, to.y, t) - 4 * b.over * u * t * (1 - t), b.spin * t);
+      b.to = { x: b.o.x, y: b.o.y - 9 * b.o.s };
+      if (t >= 1) { bursts({ x: b.to.x, y: b.to.y + 4 * s }, 5); thrown.splice(i, 1); continue; }
+      const q = inFlight(b, now);
+      block(b.color, q.x, q.y, q.rot);
     }
   }
 
@@ -389,9 +405,26 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     }
     giant.phase = 'loose';
   };
+  // Nobody is on the screen any more: a host stops drawing a second later (desktop/app/overlay.js), and whatever is still in the air
+  // then would hang there. So all of it bursts where it is.
+  let seen = false, deserted = false;
+  function leftAlone(now) {
+    if (cast.length) seen = true;
+    if (cast.length || !seen || deserted) return;
+    deserted = true;
+    const { heap: h, phase } = giant, o = at();
+    if (phase === 'heap') for (const b of h.list) loosen({ q: b, ...inHeap(b, now, o, h) }, 0, 0);
+    else if (phase === 'melts') for (const q of melting.list) loosen({ ...q, q: q.b.q }, 0, 0);
+    else giant.letGo();
+    for (const f of [...flying]) breaks(f);
+    for (const b of thrown.splice(0)) if (now > b.t0) loosen({ q: b, ...inFlight(b, now) }, 0, 0);
+    Object.assign(giant, { phase: 'loose', owner: null, heap: null, hand: null });
+    for (const b of loose) b.until = now + rand(0, LEFT);
+  }
   giant.end = () => { props.delete(giant); Object.assign(giant, { phase: 'gone', heap: null, hand: null }); for (const q of sheets) q.canvas.width = 0; };
 
   giant.draw = now => {
+    leftAlone(now);
     if (giant.phase === 'builds') build(now);
     if (giant.phase === 'melts') melt(now);
     drawFlying(now, true);
