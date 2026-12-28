@@ -228,7 +228,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   taken for a bug, nor in a duel (the plain blows everybody has stay). With all of them off all count. One that was switched off is also kept while the moves aren't here yet. An
   animation somebody made for bugs is played instead of any of them.
   An own `false` for what can be switched for everyone (`events`, above) is kept even where it is off anyway. `turn(design, does, id, on)`
-  (`ui/turn.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
+  (`engine/catalog.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
   what the companion does without one.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
