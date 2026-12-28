@@ -49,7 +49,6 @@ pub struct Tray {
     /// "Install update" and the separator under it, while an update waits.
     update: Mutex<Option<(MenuItem<Wry>, PredefinedMenuItem<Wry>)>>,
     shown: Mutex<Shown>,
-    retry: Mutex<Option<MenuItem<Wry>>>,
 }
 
 /// An item with a text of its own.
@@ -65,7 +64,6 @@ enum Item {
 /// What the items' texts depend on.
 struct Now {
     language: Language,
-    start: autostart::Status,
     hidden: bool,
     update: Shown,
 }
@@ -73,8 +71,7 @@ struct Now {
 impl Now {
     fn of(app: &AppHandle) -> Now {
         let update = app.try_state::<Tray>().map_or(Shown::Nothing, |tray| tray.shown.lock().unwrap_or_else(|e| e.into_inner()).clone());
-        let start = app.state::<Autostart>().status();
-        Now { language: Language::now(&app.state::<Settings>()), start, hidden: app.state::<Overlays>().is_paused(), update }
+        Now { language: Language::now(&app.state::<Settings>()), hidden: app.state::<Overlays>().is_paused(), update }
     }
 
     /// The item's text; none for an update there isn't.
@@ -83,7 +80,6 @@ impl Now {
             (Item::Settings, _) => (texts::SETTINGS, None),
             (Item::Hide, _) if self.hidden => (texts::SHOW, None),
             (Item::Hide, _) => (texts::HIDE, None),
-            (Item::Autostart, _) if self.start.blocked => (texts::START_UNAVAILABLE, None),
             (Item::Autostart, _) => (autostart::LABEL, None),
             (Item::Quit, _) => (texts::QUIT, None),
             (Item::Update, Shown::Nothing) => return None,
@@ -126,44 +122,9 @@ pub fn write_again(app: &AppHandle) {
         let Some(tray) = writing.try_state::<Tray>() else { return };
         let now = Now::of(&writing);
         now.write(|item, text| tray.write(item, text));
-        #[cfg(windows)]
-        {
-            let _ = tray.autostart.set_checked(now.start.on);
-            let _ = tray.autostart.set_enabled(!now.start.blocked);
-        }
-        let retry = tray.retry.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Some(item) = retry {
-            let _ = item.set_text(now.language.say(texts::RETRY, &[]));
-        }
         #[cfg(target_os = "macos")]
         crate::macos::menu::write(&writing, now.language);
     });
-}
-
-pub(crate) fn offers_retry(app: &AppHandle) -> bool {
-    app.try_state::<Tray>().is_some_and(|tray| tray.retry.lock().unwrap_or_else(|e| e.into_inner()).is_some())
-}
-
-/// On the main thread. A stopped renderer can be tried again without restarting the other windows.
-pub(crate) fn offer_retry(app: &AppHandle, offer: bool) {
-    let Some(tray) = app.try_state::<Tray>() else { return };
-    let current = tray.retry.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    match (current, offer) {
-        (None, true) => {
-            let text = Now::of(app).language.say(texts::RETRY, &[]);
-            if let Ok(item) = MenuItem::with_id(app, "retry", text, true, None::<&str>) {
-                if tray.menu.insert(&item, 0).is_ok() {
-                    *tray.retry.lock().unwrap_or_else(|e| e.into_inner()) = Some(item);
-                }
-            }
-        }
-        (Some(item), false) => {
-            if tray.menu.remove(&item).is_ok() {
-                *tray.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
-            }
-        }
-        _ => {}
-    }
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -171,11 +132,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let text = |item| now.text(item).unwrap_or_default();
     let settings = MenuItem::with_id(app, "settings", text(Item::Settings), true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", text(Item::Hide), true, None::<&str>)?;
-    let on = now.start.on;
-    let autostart = CheckMenuItem::with_id(app, "autostart", text(Item::Autostart), !now.start.blocked, on, None::<&str>)?;
+    let on = app.state::<Autostart>().is_on();
+    let autostart = CheckMenuItem::with_id(app, "autostart", text(Item::Autostart), true, on, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, text(Item::Quit), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&settings, &hide, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
-    app.manage(Tray { menu: menu.clone(), settings, hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing), retry: Mutex::new(None) });
+    app.manage(Tray { menu: menu.clone(), settings, hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing) });
     // "Companions", or for a copy that isn't installed, that it is a development copy.
     let tooltip = app.state::<Identity>().name().to_string();
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "tray", "tooltip": tooltip }));
@@ -193,7 +154,6 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "settings" => panel::open(app),
-            "retry" => app.state::<Overlays>().retry_pages(),
             "hide" => {
                 // What the item says at the click is the wish. Off the UI thread: it talks to every overlay
                 // and waits for their windows.
@@ -260,9 +220,6 @@ pub fn quit_now(app: &AppHandle) {
     let quitting = app.clone();
     let waiting = std::thread::Builder::new().name("companions-quitting".into()).spawn(move || {
         crate::save_all(&quitting);
-        if panel::warn_before_quit(&quitting) {
-            return;
-        }
         updater::ask_for_quit(&quitting);
         end(&quitting);
     });
@@ -304,12 +261,9 @@ fn tray_sized_icon() -> Option<tauri::image::Image<'static>> {
 pub fn set_autostart(app: &AppHandle, on: bool) -> Result<bool, String> {
     let autostart = app.state::<Autostart>();
     let result = autostart.set(on);
-    let status = autostart.status();
-    let now = status.on;
+    let now = autostart.is_on();
     let checked = show_autostart(app, now);
-    app.state::<panel::Panel>().autostart(status);
-    #[cfg(windows)]
-    write_again(app);
+    app.state::<panel::Panel>().autostart(now);
     let entry = serde_json::json!({ "kind": "autostart", "wanted": on, "on": now, "tray_checked": checked, "error": result.as_ref().err() });
     app.state::<Overlays>().logger()(entry);
     result
@@ -381,26 +335,19 @@ mod tests {
     const LOGIN: [&str; 2] = if cfg!(target_os = "macos") { ["Open at login", "Beim Anmelden öffnen"] } else { ["Start with Windows", "Mit Windows starten"] };
 
     #[test]
-    fn a_conflicting_startup_command_is_reported_in_the_tray() {
-        let start = autostart::Status { on: false, blocked: true };
-        let now = Now { language: language("en"), start, hidden: false, update: Shown::Nothing };
-        assert_eq!(now.text(Item::Autostart).as_deref(), Some("Can’t start with Windows"));
-    }
-
-    #[test]
     fn the_menu_says_what_is_going_on_in_its_language() {
         let mut said = Said::default();
-        said.write(&Now { start: Default::default(), language: language("en"), hidden: false, update: Shown::Nothing });
+        said.write(&Now { language: language("en"), hidden: false, update: Shown::Nothing });
         assert_eq!(said.all(), ["Settings…", "Hide everyone", LOGIN[0], "Quit Companions"]);
-        said.write(&Now { start: Default::default(), language: language("en"), hidden: true, update: Shown::Waits("1.2.3".into()) });
+        said.write(&Now { language: language("en"), hidden: true, update: Shown::Waits("1.2.3".into()) });
         assert_eq!(said.all(), ["Settings…", "Show everyone", LOGIN[0], "Install update 1.2.3", "Quit Companions"]);
-        said.write(&Now { start: Default::default(), language: language("de"), hidden: true, update: Shown::Works("1.2.3".into()) });
+        said.write(&Now { language: language("de"), hidden: true, update: Shown::Works("1.2.3".into()) });
         assert_eq!(said.all(), ["Einstellungen …", "Alle einblenden", LOGIN[1], "Update 1.2.3 wird installiert …", "Companions beenden"]);
         for language in languages() {
             let mut said = Said::default();
-            said.write(&Now { start: Default::default(), language, hidden: true, update: Shown::Nothing });
+            said.write(&Now { language, hidden: true, update: Shown::Nothing });
             let show = said.0.remove(&Item::Hide);
-            said.write(&Now { start: Default::default(), language, hidden: false, update: Shown::Waits("1.2.3".into()) });
+            said.write(&Now { language, hidden: false, update: Shown::Waits("1.2.3".into()) });
             assert_ne!(said.0.get(&Item::Hide), show.as_ref(), "{language:?}: hide and show");
             assert_eq!(said.0.len(), 5);
             assert!(said.all().iter().all(|text| !text.trim().is_empty() && !text.contains('{')), "{language:?}: {said:?}", said = said.all());
@@ -419,7 +366,7 @@ mod tests {
             let mut written = false;
             follow(key, || {}, || {
                 written = true;
-                said.write(&Now { start: Default::default(), language: Language::now(&settings), hidden: false, update: Shown::Waits("1.2.3".into()) });
+                said.write(&Now { language: Language::now(&settings), hidden: false, update: Shown::Waits("1.2.3".into()) });
             });
             (written, said.0.get(&Item::Quit).cloned())
         };

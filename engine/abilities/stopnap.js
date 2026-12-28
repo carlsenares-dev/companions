@@ -2,7 +2,6 @@
 // just stops, in the middle of the air, shuts its eyes and dims. Nothing about it moves until it
 // wakes; then it goes on the way it was going, as if nothing had been, and comes down.
 
-import { napTint, endDrawing } from './temporary.js';
 import { wait, animate, clamp } from '../core.js';
 import { setShape, heightOf } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -14,11 +13,9 @@ import { nextColor, lightUp } from './edgecolors.js';
 const HIGH = 5;                  // how far up it gets (its pixels), and as far along
 const naps = new WeakMap();
 
-
 export default {
   label: 'Mid-air nap',
   sleep: {
-    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me, s = me.s, p = me.pose;
       standHere(me);
@@ -37,7 +34,7 @@ export default {
       p.eyes = 'center';
       await wait(500, g);
       p.eyes = 'closed';
-      napTint(me, c => (props.has(nap) ? dim(c, nap.level) : c));
+      me.tint = c => (props.has(nap) ? dim(c, nap.level) : c);
       await animate(700, g, t => { nap.level = 0.8 * t; });
     },
     zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + me.s }),
@@ -45,7 +42,7 @@ export default {
       const me = g.me, nap = naps.get(me);
       naps.delete(me);
       if (nap) await animate(300, g, t => { nap.level = 0.8 * (1 - t); });
-      endDrawing(me);
+      me.tint = null;
       if (!nap) return;
       props.delete(nap);
       me.pose.eyes = nap.way < 0 ? 'left' : 'right';

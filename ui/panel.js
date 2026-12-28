@@ -3,7 +3,6 @@
 // top bar, App settings as the list's first entry. Below 700 pixels it is the phone's: the list
 // first and a companion's page over it (css.js). runtime/README.md documents the host's options.
 import { env } from '../engine/core.js';
-import { actionsFor, attackMoves, hasSwitch } from '../engine/catalog.js';
 import { language } from '../engine/i18n.js';
 import { addStyles } from './styles.js';
 import { css } from './css.js';
@@ -70,7 +69,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const page = h('div', { class: 'page' });
   const main = h('main', { class: 'main' }, back, page);
   const roster = createRoster({
-    runtime, companions, state, look, say: text => undo.say(text),
+    runtime, companions, state, look,
     appTitle: () => (appSections.length ? t('appSettings') : t('lookAndLanguage')),
     appSub: () => appLine(appSections),
     everyone: () => everyoneControls('card'),
@@ -197,10 +196,10 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     setCompanion: partial => runtime.setCompanion(state.chosen.design.id, partial),
     // Changes its switches (edit gets the overrides to change), or with null puts them back to its defaults.
     setDoes: edit => {
-      const { design } = state.chosen, { id } = design;
-      const does = edit ? runtime.getCompanion(id).does : {};
-      if (edit) edit(does);
-      else for (const action of [...actionsFor(design), ...attackMoves(design)]) if (hasSwitch(action.id)) does[action.id] = null;
+      const id = state.chosen.design.id;
+      if (!edit) { runtime.setCompanion(id, { does: {} }); return; }
+      const does = { ...runtime.getCompanion(id).does };
+      edit(does);
       runtime.setCompanion(id, { does });
     },
     // Many switches at once, with an Undo beside the button that did it (undo.js). The Undo writes
@@ -469,7 +468,6 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     around.destroy();
     alive = false;
     off(); offDestroy(); offDrops?.(); unheard();
-    roster.destroy();
     undo.destroy();
     resized.disconnect();
     removeStyles();

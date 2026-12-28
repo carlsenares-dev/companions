@@ -90,7 +90,7 @@ export function buildToKeep(design, p, now) {
 }
 
 export function buildCompanion(design, p, now) {
-  if (!import.meta.companionsEmbed && p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
+  if (p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
   const side = p.view === 'side';
   // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
   // ("faces": "right", a 3/4 view). A pose says where its eyes look on the screen, so before
@@ -263,13 +263,12 @@ export function buildCompanion(design, p, now) {
 }
 
 // ---------- bodies ----------
-// Body poses squash to at least 4 by 2. A play's picture keeps its own dimensions.
+// Its body now, a block's or a drawing's, with its size in whole pixels (never less than 4 by 2).
 function bodyNow(design, p, now) {
-  const frame = pictureFor(p.variant);
-  const bw = Math.max(frame ? 1 : 4, Math.round(p.bw)), bh = Math.max(frame ? 1 : 2, Math.round(p.bh));
+  const bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
   if (design.body.kind !== 'art') {
     // (A picture of an animation is a drawing, whatever its body is.)
-    const picture = frame || (!p.variant && pictureFor(flown(p, now)));
+    const picture = pictureFor(p.variant || flown(p, now));
     if (!picture) return blockBody(p, bw, bh, design.body.ink?.drawings[p.view === 'side' ? 'side' : 'front']);
     design = picture.asDrawing(design);
   }

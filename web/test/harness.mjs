@@ -172,8 +172,5 @@ export async function openTarget(cdp) {
     if (method === 'Log.entryAdded') logs.push({ level: p.entry.level, text: `${p.entry.source}: ${p.entry.text}` });
   });
   for (const domain of ['Runtime', 'Log', 'Page']) await target.send(`${domain}.enable`);
-  // The same on every computer: some ask for less motion (GitHub's Macs, Windows on a server), and there everybody would stand
-  // still. A test that is about that asks for it itself, the same way.
-  await target.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   return target;
 }

@@ -6,7 +6,7 @@ import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, setBottom, setOverFull, clear, tell, bring, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
+import { createField, advance, grow, melt, sync, land, setBottom, clear, tell, bring, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
 import { lay } from './lib/snow-lays.mjs';
 import { edgesOf, INSET } from './lib/cut-edges.mjs';
 
@@ -16,13 +16,13 @@ const ASKED = 'only when asked for';                         // (no word for how
 // The world of one monitor as the desktop hands it in (to_world_in in desktop/src-tauri/src/system/mod.rs): the windows from the back to the front
 // as { id: [left, top, right, bottom] }, clipped to the page; a taskbar at the bottom or none, or a Dock, which only lifts the
 // floor; a camera notch [left, bottom, right]. Or that of preview/world.js, which has a castle and says nothing of a floor.
-function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead, off = [] } = {}) {
+function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead } = {}) {
   const surfaces = [], occluders = [], front = Object.keys(windows).length + 1;
   Object.entries(windows).forEach(([name, [l, t, r, b]], i) => {
     const id = `win:${name}`;
     if (r <= 0 || l >= W || b <= 0 || t >= H) return;
-    if (t >= 0 && !off.includes(name)) surfaces.push(...edgesOf({ id, l, t, r }, { W, notch }));
-    occluders.push({ id, ...(off.includes(name) && { walkable: false }), z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
+    if (t >= 0) surfaces.push(...edgesOf({ id, l, t, r }, { W, notch }));
+    occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
   });
   const y = H - Math.max(bar, dock + 6);
   if (bar) occluders.push({ id: 'taskbar:1', z: front, l: 0, t: y + 2, r: W, b: H });
@@ -696,23 +696,6 @@ test('of a covered part nothing is seen to fall: it is simply gone', () => {
   }
 });
 
-test('switching off one, several or all windows treats their snow as if those windows closed', () => {
-  for (const off of [['a'], ['a', 'b'], ['a', 'b', 'c']]) {
-    const p = page(APART);
-    fill(p.field);
-    const before = p.heap('a').h.slice();
-    assert.deepEqual(p.to(APART, { off }), []);
-    assert.equal(p.field.landOwner[40], 'floor');
-    const fell = p.wait(250);
-    assert.equal(fell.length > 0, off.length === 1);
-    for (const name of off) assert.equal(p.heap(name), undefined);
-    p.to(APART, { off: [] });
-    assert.equal(p.field.landOwner[40], 'win:a');
-    if (off.length === 1) assert.equal(sum(p.heap('a').h), 0);
-    else same(p.heap('a').h, before);
-  }
-});
-
 test('one of several gone: its snow hangs for a quarter second, then it falls, though nothing else changes', () => {
   const p = page(APART), heap = p.heap('a');
   fill(p.field);
@@ -752,69 +735,6 @@ test('several gone, one while another’s snow still hangs, or the last there wa
     for (const name of gone) same(p.heap(name).h, before[name], `${what}: ${name}`);
     for (const name of gone) assert.equal(p.away(name), undefined);
   }
-});
-
-// (A film, a talk, a window that is zoomed.)
-const FULL = [0, 0, 1600, H];
-test('one gone as another comes that covers the whole page: nothing falls, and it comes back with its snow; also when it went a moment before', () => {
-  const { b, c } = APART;
-  for (const [what, options, ...steps] of [
-    ['in the same moment', {}, { b, c, full: FULL }], ['a moment before', {}, { b, c }, { b, c, full: FULL }],
-    ['zoomed, below a menu bar', { ceiling: 30 }, { b, c, full: [0, 30, 1600, H - 6] }], ['give or take a unit', {}, { b, c, full: [S, S, 1600 - S, H - 6 - S] }],
-  ]) {
-    const p = page(APART, options);
-    fill(p.field);
-    const before = p.heap('a').h.slice();
-    assert.ok(shown(p.heap('a')) > 50);
-    for (const step of steps) assert.equal(p.to(step, { ms: 100 }).length, 0, what);
-    for (let i = 0; i < 10; i++) assert.equal(p.wait(100).length, 0, what);
-    assert.ok(p.away('a') && !p.heap('a'), `${what}: it is away`);
-    p.to(APART);
-    same(p.heap('a').h, before, what);
-  }
-});
-
-test('one that begins to move as another comes that covers the whole page keeps its snow, for as long as it moves', () => {
-  const { a, b, c } = APART, p = page(APART);
-  fill(p.field);
-  const before = sum(p.heap('b').h);
-  for (const x of [40, 60, 80]) assert.equal(p.to({ a, b: shift(b, x), c, full: FULL }).length, 0, `${x} pixels further`);
-  assert.equal(p.wait(600).length, 0);
-  near(sum(p.heap('b').h), before, 0.1 * before);
-});
-
-test('a window that comes to cover the whole page itself: nothing falls off it', () => {
-  const { b, c } = APART, p = page(APART);
-  fill(p.field);
-  assert.equal(p.to({ b, c, a: FULL }).length, 0);
-  assert.equal(p.wait(1000).length, 0);
-  assert.equal(sum(p.heap('a').h), 0, 'there is no room above it');
-});
-
-test('a window covers the whole page: nothing of the snow is seen, but with setOverFull it falls in front of the frontmost such window, from the next look on, though no window moved', () => {
-  const p = page({ a: A, full: FULL }), is = () => [p.field.open, p.field.fronts.map(({ id }) => id.slice(4)).join()], dialog = [600, 300, 1000, 500];
-  assert.deepEqual(is(), [false, 'a,full']);
-  setOverFull(p.field, true); p.wait(16);
-  assert.deepEqual(is(), [true, '']);
-  const { fronts } = p.field;
-  setOverFull(p.field, true); p.wait(16);
-  assert.equal(p.field.fronts, fronts, 'nothing is worked out again while nothing changes');
-  for (const [windows, open, names] of [[{ a: A, full: FULL, dialog }, true, 'dialog'], [{ full: FULL, a: A, other: FULL, b: B }, true, 'b'], [{ a: A, b: B }, true, 'a,b'], [{ left: [0, 0, 800, H], right: [800, 0, 1600, H] }, false, 'left,right'], [{ a: A, full: FULL }, true, '']]) {
-    p.to(windows);
-    assert.deepEqual(is(), [open, names]);
-  }
-  setOverFull(p.field, false); p.wait(16);
-  assert.deepEqual(is(), [false, 'a,full']);
-});
-
-test('one gone in front of a window that covered the whole page before: its snow falls as ever', () => {
-  const { a, b } = APART, p = page({ full: FULL, a, b });
-  fill(p.field);
-  const before = shown(p.heap('a'));
-  assert.ok(before > 50);
-  assert.equal(p.to({ full: FULL, b }).length, 0);
-  near(units(p.wait(250)), before, 1e-6);
-  assert.equal(p.away('a'), undefined);
 });
 
 test('one whose time to fall is over counts as gone, however late it is looked at', () => {

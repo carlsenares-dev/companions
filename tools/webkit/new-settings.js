@@ -1,4 +1,4 @@
-// new-settings: 44 checks, on the preview
+// new-settings: 39 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
 // What is in it and what a press does are tools/menu-settings.test.mjs; here is what only a browser knows. What stands around it is
 // new-frame.js. Returns a JSON list of { what, saw, ok }.
@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'icons', 'dock', 'inside', 'apps', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -34,20 +34,6 @@ await part('switches', async () => {
   const many = me.one('.list').classList.contains('many');
   undo(me); await pause(60);
   check('“Compact list” makes the rows of the side bar lower at once, and Undo higher again', [many, me.one('.list').classList.contains('many')], many && !me.one('.list').classList.contains('many'));
-});
-
-await part('windows and their contents', async () => {
-  await me.click('apps');
-  const outside = 'window:Browser', inside = 'app:Browser', node = me.on(outside);
-  check('one check for the window and another, indented, for the inside', keys(me),
-    node.getAttribute('role') === 'checkbox' && me.on(inside).getAttribute('aria-label') === 'Inside Browser' &&
-    box(row(me, inside).querySelector('.name'))[0] > box(row(me, outside).querySelector('.name'))[0]);
-  await me.click('pages'); await pause(60);
-  await me.click(outside); await pause(60);
-  check('the window keeps the focus and its contents go away', [me.focus(), keys(me)], me.focus() === outside && me.on(outside) === node && !me.on(inside) && !me.on('pages'));
-  undo(me); await pause(60);
-  check('keyboard Undo brings them back with the page choice intact', keys(me), me.on('pages')?.getAttribute('aria-checked') === 'false');
-  await me.click('apps');
 });
 
 await part('light and dark', async () => {
@@ -80,21 +66,12 @@ await part('the color', async () => {
   const patches = me.all('.pop .patch').map(node => me.w.getComputedStyle(node).backgroundColor), items = me.all('.pop button'), [x, y, w, high] = box(me.one('.pop')), [, , width, height] = box(menu(me));
   check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.stage)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
   me.key('Escape'); await pause(40);
-  const light = [], dark = [], missing = [];
-  async function ring(name, mode) {
-    await me.click('look:color');
-    me.key('ArrowDown');
-    const item = me.d.activeElement, style = me.w.getComputedStyle(item);
-    if (!item.matches('.pop button[aria-checked="false"]') || style.outlineStyle !== 'solid' || parseFloat(style.outlineWidth) < 2 ||
-        parseFloat(style.outlineOffset) > -parseFloat(style.outlineWidth) || style.outlineColor !== rgb(COLORS[name][mode].focus)) missing.push([name, mode, style.outline]);
-    me.key('Escape'); await pause(40);
-  }
-  for (const i of names.keys()) { await pick(i); light.push(...wrongIn(names[i], 'light')); await ring(names[i], 'light'); }
+  const light = [], dark = [];
+  for (const i of names.keys()) { await pick(i); light.push(...wrongIn(names[i], 'light')); }
   check('a color is on the whole menu at once, on what is lit and in the big picture, and the focus stays', [light, me.focus()], !light.length && me.focus() === 'look:color');
   await theme(2);
   dark.push(...wrongIn(names.at(-1), 'dark'));
-  for (const i of names.keys()) { await pick(i); dark.push(...wrongIn(names[i], 'dark')); await ring(names[i], 'dark'); }
-  check('the keyboard ring follows the arrow away from the check in all ten colors', missing, !missing.length);
+  for (const i of names.keys()) { await pick(i); dark.push(...wrongIn(names[i], 'dark')); }
   check('in the dark, too, also when it gets dark while the menu is open', dark, !dark.length);
   await me.click('everyone'); await until(() => me.seen(me.one('.little-live')) && !me.one('.little').hasAttribute('data-still'), 'the picture lives');
   const of = node => { const { backgroundImage, backgroundPosition, backgroundColor } = me.w.getComputedStyle(node); return [backgroundImage, backgroundPosition, backgroundColor]; }, [image, at, color] = of(me.one('.stage')), its = of(frame().body);
@@ -154,12 +131,12 @@ async function dress(me, { apps = 30, long = false } = {}) {
   const { PAGES } = await me.w.eval("import('/ui/menu/menu.js')"), was = PAGES.settings, off = new Set(['app 3']), say = text => (long ? `${text}: ${LONG}` : text), made = { login: false };
   const sign = () => Object.assign(me.d.createElement('canvas'), { width: 18, height: 18 }), signs = new Map(), element = me.d.createElement('div'), button = Object.assign(me.d.createElement('button'), { type: 'button', textContent: 'Allow…' });
   element.append(Object.assign(me.d.createElement('p'), { textContent: say('What the host drew itself') }), button);
-  const app = i => ({ key: `app ${i}`, label: say(`App ${i}`), icon: signs.get(i) ?? signs.set(i, sign()).get(i), hint: i % 7 ? null : say('Takes some more power'), on: !off.has(`app ${i}`), set: to => { if (to) off.delete(`app ${i}`); else off.add(`app ${i}`); }, ...(i === 0 && { rows: () => [{ key: 'contents', label: say('Inside App 0'), on: true, set() {}, rows: () => [{ key: 'pages', label: say('Its pages'), on: true, set() {} }] }] }) });
+  const app = i => ({ key: `app ${i}`, label: say(`App ${i}`), icon: signs.get(i) ?? signs.set(i, sign()).get(i), hint: i % 7 ? null : say('Takes some more power'), on: !off.has(`app ${i}`), set: to => { if (to) off.delete(`app ${i}`); else off.add(`app ${i}`); }, ...(i === 0 && { rows: () => [{ key: 'pages', label: say('Its pages'), on: true, set() {} }] }) });
   const settings = {
     computer: () => [{ key: 'login', label: say('Open at login'), icon: 'file', on: made.login, set: to => { made.login = to; } }, { key: 'never', label: say('Not here'), on: false, off: 'Not on this computer', set() {} }],
     walk: () => [{ key: 'access', element }, { key: 'inside', label: say('Inside other apps'), hint: say('A few words'), on: true, set() {}, rows: () => [{ key: 'by', label: say('More of it'), on: false, set() {} }] },
       { key: 'apps', label: say('Choose apps'), says: long ? LONG : `Not in ${[...off].join()}`, rows: () => Array.from({ length: apps }, (_, i) => app(i)) }, { key: 'shut', label: say('Shut'), says: 'None', off: 'Not allowed yet', rows: () => [app(99)] }],
-    about: () => [{ key: 'ask', label: say('Ask'), text: long ? 'Look for a newer one now' : 'Ask', go: async () => `${LONG}. ${LONG}.` }, { key: 'licenses', label: say('Licenses'), text: 'Open', off: 'Not here', go() {} }],
+    about: () => [{ key: 'ask', label: say('Ask'), text: 'Ask', go: async () => `${LONG}. ${LONG}.` }, { key: 'licenses', label: say('Licenses'), text: 'Open', off: 'Not here', go() {} }],
   };
   PAGES.settings = (place, does) => { does.host.settings = settings; return was(place, does); };
   me.panel.refresh(); await pause(60);
@@ -209,30 +186,6 @@ await part('the host leads to a row', async () => {
   me.close();
 });
 
-await part('two menus in one document', async () => {
-  const me = await openFresh(), { d, runtime } = me;
-  const { mountSettings } = await me.w.eval("import('/ui/menu/menu.js')");
-  me.panel.destroy();
-  const menus = ['One', 'Two'].map(label => {
-    const root = d.createElement('div'), hint = `Here in ${label}`, off = `Locked in ${label}`;
-    d.body.append(root);
-    const panel = mountSettings({ root, runtime, settings: { walk: () => [{ key: 'same', label, hint, off, set() {} }] } });
-    panel.openApp();
-    const ids = () => root.querySelector('[data-focus="same"]').getAttribute('aria-describedby').split(' ');
-    return { root, panel, ids, before: ids(), words: [hint, off] };
-  });
-  for (const { panel } of menus) panel.refresh();
-  await pause(40);
-  const all = menus.flatMap(one => one.ids());
-  check('each switch keeps its own hint and lock reason', all, new Set(all).size === 4 && menus.every(({ root, ids, before, words }) =>
-    ids().join() === before.join() && ids().every((id, i) => {
-      const node = d.getElementById(id);
-      return root.contains(node) && node.textContent === words[i];
-    })));
-  for (const { panel } of menus) panel.destroy();
-  me.close();
-});
-
 // With every kind of row open, in words that are much too long, and from right to left.
 await part('every size', async () => {
   for (const [width, height] of [[1040, 752], [760, 532], [360, 640]]) {
@@ -250,17 +203,10 @@ await part('every size', async () => {
         }
         for (const line of me.all('.body .line, .body .grouprow')) {
           const parts = [...line.children].map(node => box(node)).filter(([, , wide]) => wide);
-          const [from, , wide] = box(line);
-          if (parts.some(([left, , w]) => left < from - 1 || left + w > from + wide + 1)) wrong.push(`${how}: ${line.dataset.section ?? line.dataset.line} goes over the end of its row`);
           for (let i = 1; i < parts.length; i++) { const [a, b] = [parts[i - 1], parts[i]]; if (a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.section ?? line.dataset.line}, two parts lie over each other`); }
         }
       };
-      // (The page's own words, too: each a good third longer, as in the languages with the longest ones.)
-      const words = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
-      while (long && words.nextNode()) words.currentNode.data = words.currentNode.data.replace(/\p{L}{4,}/gu, word => word + word.slice(-Math.round(word.length / 2.4)));
       look(long ? 'long' : 'short');
-      // (In English there is room for each button's words in one line.)
-      for (const node of long ? [] : me.all('.body .line > :is(.btn, .value)')) if (node.offsetHeight > 33) wrong.push(`${node.textContent} breaks`);
       menu(me).dir = 'rtl'; await pause(40);
       look(long ? 'long, from right to left' : 'from right to left');
       me.close();
