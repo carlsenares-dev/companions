@@ -108,7 +108,7 @@ store.bind(runtime);
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
 // answers whether it played, and if not why ({ played, reason }), which the menu says.
-const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key) })
+const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key), what: options.what ?? null })
   .catch(e => { report(e); return false; });
 
 // ---------- a person's own companions, and who is on screen ----------

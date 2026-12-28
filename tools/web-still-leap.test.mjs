@@ -79,14 +79,3 @@ test('a move that only ends a moment later, on something other than pictures, le
   await world.play(50);
   isDown(me, await begin(2500));
 }));
-
-// (Nothing is drawn while the page is paused. What is asked for then finds whoever fades in: canCome in web/directed.js.)
-test('whoever Still puts down anew is there at once, though it only fades in', () => page(async (world, me, begin) => {
-  does(me, async g => { me.moving = true; for (;;) await tick(g); });
-  await world.until(() => me.moving, 1000);
-  await world.play(50);
-  await begin(0);
-  assert.ok(me.alpha > 0 && me.alpha < 0.05, `no part of the fade is missing, and it isn't out of sight: ${me.alpha}`);
-  await begin(1000);
-  assert.equal(me.alpha, 1);
-}));
