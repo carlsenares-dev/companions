@@ -164,10 +164,5 @@
     "gold": { "colors": { "H": "#FFF2B5", "L": "#F7D76D", "V": "#FFE6A0", "T": "#A87919", "t": "#8C6415", "d": "#694710" } },
     "rainbow": { "colors": { "T": "#294DA9", "t": "#213D8A", "d": "#162A64" } },
     "sparkle": { "colors": { "H": "#F5ECFF", "L": "#DBCCFF", "V": "#E9DBFF", "T": "#8070B8", "t": "#665299", "d": "#4D3B7A" } }
-  },
-  "wardrobe": {
-    "cape": {
-      "front": { "behind": [-3, -2, ["..o............o..", ".oo............oo.", ".oo............oo.", "oooiiiiiiiiiiiiooo", "oooiiiiiiiiiiiiooo", "oooiiiiiiiiiiiiooo"]], "on": ["............", "............", "............"], "over": [0, -2, ["o.........go"]] },
-      "side": { "behind": [-4, -2, ["...oii", "..ooii", "..ooii", ".oooii", ".oooii", "ooooii"]], "on": [".........", ".........", "........."], "over": [0, -2, ["og"]] } }
   }
 }

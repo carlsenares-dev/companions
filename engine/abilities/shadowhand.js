@@ -17,7 +17,7 @@ import { hexToRgb, blendHex } from '../color.js';
 
 // Of the hand, in parts of its size (120 of them from the end of its arm to the tip of its longest finger): each finger from the little one on:
 // how far beside the middle and up from the wrist it begins, how long and how thick it is, and which way it leans when they are spread.
-export const FINGERS = [
+const FINGERS = [
   { at: [-15, 31], long: 31, r: 4.3, lean: -0.24 },
   { at: [-5.4, 34], long: 41, r: 4.8, lean: -0.08 },
   { at: [4.6, 34.5], long: 44, r: 4.9, lean: 0.05 },
@@ -31,23 +31,17 @@ const PALM = 6, NAIL = 7;                                      // (what a square
 
 const dot = (hex, alpha = 255) => { const [r, g, b] = hexToRgb(hex); return ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0; };
 
-// Where the tip of finger i is, from its wrist, for the same numbers as `hand` below (`unit`: how many screen pixels one part of its size is).
-export function tipOf(i, { way = 0, side = 1, closed, wider = 1 }, unit) {
-  const { at: [across, along], long, lean } = FINGERS[i], a = way + side * lean * wider * (1 - 0.8 * closed[i]), far = long * LINKS.reduce((sum, part, n) => sum + part * Math.cos(FIST[n] * closed[i]), 0);
-  return { x: (Math.cos(way) * side * across + Math.sin(way) * along + Math.sin(a) * far) * unit, y: (Math.sin(way) * side * across - Math.cos(way) * along - Math.cos(a) * far) * unit };
-}
-
 export function handPictures(fire, u) {
   const cols = Math.ceil(env.W / u) + 1, rows = Math.ceil(env.H / u) + 1, size = cols * rows;
   const picture = () => {
     const canvas = document.createElement('canvas');
     canvas.width = cols; canvas.height = rows;
     const ctx = canvas.getContext('2d'), image = ctx.getImageData(0, 0, cols, rows);
-    return { canvas, ctx, image, dots: new Uint32Array(image.data.buffer), used: false, had: false };
+    return { canvas, ctx, image, dots: new Uint32Array(image.data.buffer), used: false };
   };
   // Where something is on them, in boxes that don't lie over each other ([left, top, right, bottom], the last ones included), and where something was the last
   // time: only that much of them is wiped, made anew and put on the screen, for a picture as large as the screen costs a lot, however little is on it.
-  let boxes = [], were = [];
+  let boxes = [];
   // What is left of a box beside another one.
   const beside = ([l, t, r, b], [L, T, R, B]) => (l > R || L > r || t > B || T > b ? [[l, t, r, b]]
     : [[l, t, r, T - 1], [l, B + 1, r, b], [l, Math.max(t, T), L - 1, Math.min(b, B)], [R + 1, Math.max(t, T), r, Math.min(b, B)]].filter(([x, y, X, Y]) => X >= x && Y >= y));
@@ -71,7 +65,6 @@ export function handPictures(fire, u) {
       link(id, from, to, thick(i, from[2]), thick(i + 1, to[2]));
       from = to;
     });
-    return from;
   }
   // Which square belongs to what: the nearest link to whoever looks.
   function spread(low) {
@@ -87,9 +80,10 @@ export function handPictures(fire, u) {
       for (let y = Math.max(box.t, Math.floor(Math.min(a[1], e[1]) - m)); y <= Math.min(box.b, Math.max(a[1], e[1]) + m); y++) {
         for (let x = Math.max(box.l, Math.floor(Math.min(a[0], e[0]) - m)); x <= Math.min(box.r, Math.max(a[0], e[0]) + m); x++) {
           const px = x + 0.5 - a[0], py = y + 0.5 - a[1], k = long < 0.01 ? 1 : Math.max(0, Math.min(1, (px * dx + py * dy) / long)), r = ra + (rb - ra) * k;
-          const far = Math.hypot(px - dx * k, py - dy * k) / r;
-          if (far > 1) continue;
-          const z = a[2] + (e[2] - a[2]) * k + r * Math.sqrt(1 - far * far) + (id === PALM ? -4 : 0), i = y * cols + x;
+          const across = px - dx * k, along = py - dy * k, d2 = across * across + along * along;
+          if (d2 > r * r) continue;
+          const far = Math.sqrt(d2) / r;
+          const z = a[2] + (e[2] - a[2]) * k + Math.sqrt(r * r - d2) + (id === PALM ? -4 : 0), i = y * cols + x;
           // (Where two links of one finger meet, it's one rounding, no rim between them.)
           if (part[i] === id) { rim[i] = Math.min(rim[i], far); near[i] = Math.max(near[i], z); } else if (!part[i] || z > near[i]) { part[i] = id; near[i] = z; rim[i] = far; }
         }
@@ -111,7 +105,8 @@ export function handPictures(fire, u) {
         on.used = true;
         let glow = 9;
         if (lit > 0 && id < PALM) {
-          for (let n = 1; n <= wide && glow === 9; n++) for (const j of [i - n, i + n, i - n * cols, i + n * cols]) {
+          for (let n = 1; n <= wide && glow === 9; n++) for (let side = 0; side < 4; side++) {
+            const j = i + (side < 2 ? n : n * cols) * (side % 2 ? 1 : -1);
             const other = part[j];
             if (other && other !== id && other !== NAIL && near[j] < near[i] + 2 && (other !== PALM || near[i] - near[j] > 5 * k)) { glow = n + (other === PALM ? 1 : 0); break; }
           }
@@ -144,16 +139,16 @@ export function handPictures(fire, u) {
     begin() {
       for (const p of [back, front]) {
         if (p.used) for (const [l, t, r, b] of boxes) for (let y = t; y <= b; y++) p.dots.fill(0, y * cols + l, y * cols + r + 1);
-        p.had = p.used; p.used = false;
+        p.used = false;
       }
-      were = boxes; boxes = [];
+      boxes = [];
     },
     // A hand: `k`, how many squares one part of its size is; `way`, where it points (0 is up); `side`, -1 with its thumb on the left; `closed`, of each finger and the
     // thumb (0 to 1), `drops`, how far each still is behind its place (parts), `wider`, how far they are spread; `arm`, how long its arm is, and `bend`, where
     // that comes from (0: straight up from below, otherwise it goes on the way the hand points), `thick`, its other end; `ground`, below which there's nothing of it to be
-    // seen (screen pixels). Gives where the tips of its fingers are.
+    // seen (screen pixels).
     hand({ x, y, k, way = 0, side = 1, closed, drops = [0, 0, 0, 0, 0], wider = 1, arm = 60, bend = way, thick = 13, ground = Infinity, ahead = false, lit = 1 }, now) {
-      const W = [x / u, y / u], d = [Math.sin(way), -Math.cos(way)], n = [Math.cos(way) * side, Math.sin(way) * side], tips = [];
+      const W = [x / u, y / u], d = [Math.sin(way), -Math.cos(way)], n = [Math.cos(way) * side, Math.sin(way) * side];
       const at = (across, along, z = 0) => [W[0] + (n[0] * across + d[0] * along) * k, W[1] + (n[1] * across + d[1] * along) * k, z * k];
       links = []; wide = Math.max(1, Math.round(1.3 * k));
       const wrist = at(0, -6), elbow = [wrist[0] - Math.sin(bend) * (arm - 6) * k, wrist[1] + Math.cos(bend) * (arm - 6) * k, 0];
@@ -163,17 +158,14 @@ export function handPictures(fire, u) {
       link(PALM, at(0, 10), at(0, 30), 11 * k, 9 * k);
       link(PALM, at(9, 12), at(10, 30), 9.5 * k, 8.5 * k);
       FINGERS.forEach(({ at: [across, along], long, r, lean }, i) => {
-        const tip = digit(i + 1, at(across, along - drops[i]), way + side * lean * wider * (1 - 0.8 * closed[i]), long * k, r * k, closed[i], FIST);
-        tips.push({ x: tip[0] * u, y: tip[1] * u });
+        digit(i + 1, at(across, along - drops[i]), way + side * lean * wider * (1 - 0.8 * closed[i]), long * k, r * k, closed[i], FIST);
       });
       // The thumb: out to its side, and closed across the others.
       const c = closed[4], a = way + side * lerp(0.62 + 0.25 * wider, 0.35, c), b = way + side * lerp(0.2 + 0.25 * wider, -1.45, c), from = at(12, 7 - drops[4], 26 * c);
       const mid = [from[0] + Math.sin(a) * 17 * k, from[1] - Math.cos(a) * 17 * k * lerp(1, 0.4, c), 34 * c * k], tip = [mid[0] + Math.sin(b) * lerp(16, 21, c) * k, mid[1] - Math.cos(b) * lerp(16, 21, c) * k, 36 * c * k];
       link(5, from, mid, 6.4 * k, 5.4 * k); link(5, mid, tip, 5.4 * k, 4.2 * k);
-      tips.push({ x: tip[0] * u, y: tip[1] * u });
       const low = Math.min(rows - 1, Math.floor(ground / u) - 1);
       paint(spread(low), { ahead, lit, low, k }, now);
-      return tips;
     },
     // One finger alone, `long` parts of it over the ground. It closes to its `side` (1: to the right), over whoever stands there.
     finger({ x, y, k, side = 1, long, r = 6.4, closed, ground = Infinity, ahead = false, lit = 1 }, now) {
@@ -188,10 +180,11 @@ export function handPictures(fire, u) {
       });
       const low = Math.min(rows - 1, Math.floor(ground / u) - 1);
       paint(spread(low), { ahead, lit, low, k }, now);
-      return { x: from[0] * u, y: from[1] * u };
     },
     done() {
-      for (const p of [back, front]) for (const [l, t, r, b] of [...(p.had ? were : []), ...(p.used ? boxes : [])]) p.ctx.putImageData(p.image, 0, 0, l, t, r - l + 1, b - t + 1);
+      // show() reads only these rectangles. Everything inside them, including empty
+      // squares from the previous frame, is already up to date in the pixel buffer.
+      for (const p of [back, front]) if (p.used) for (const [l, t, r, b] of boxes) p.ctx.putImageData(p.image, 0, 0, l, t, r - l + 1, b - t + 1);
     },
     behind() { show(back); },
     ahead() { show(front); },

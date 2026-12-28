@@ -34,12 +34,12 @@ const sources = [
   [join(desktop, 'app'), 'app'],
 ];
 
-// Only what the pages load: no notes, caches or editor files, the standalone picker or the translators' i18n/source/
+// Only what the pages load: no notes, caches or editor files, nor the translators' i18n/source/
 // (tools/strings.mjs).
-const omitted = new Set(['i18n/source', 'ui/menu/picker.js', 'ui/menu/css/picker.js'].map(file => join(repo, file)));
+const translators = join(repo, 'i18n', 'source');
 const served = path => {
   const name = basename(path);
-  return !name.startsWith('.') && name !== '__pycache__' && !/\.(md|pyc)$/i.test(name) && !omitted.has(resolve(path));
+  return !name.startsWith('.') && name !== '__pycache__' && !/\.(md|pyc)$/i.test(name) && resolve(path) !== translators;
 };
 
 rmSync(dist, { recursive: true, force: true });

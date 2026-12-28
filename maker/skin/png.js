@@ -11,13 +11,12 @@
 // canvas's ImageData.
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
-export const isPng = bytes => SIGNATURE.every((b, i) => bytes[i] === b);
 const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };   // by color type
 // An interlaced picture comes in seven smaller ones: where each starts and how far apart its pixels are.
 const WHOLE = [[0, 0, 1, 1]], PASSES = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
 
 const TABLE = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-export const crc32 = bytes => { let c = 0xFFFFFFFF; for (const b of bytes) c = TABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+const crc32 = bytes => { let c = 0xFFFFFFFF; for (const b of bytes) c = TABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
 
 const viewOf = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 function joined(parts) {

@@ -1,7 +1,7 @@
 // What of a companion can be filmed (film.js), and the design it's filmed on. Without the engine, so the page can ask for it too.
 //
 // A move is { as, id }: its place in "moves" and its name there, as in engine/made-moves.js. id null: its plain hop, or the
-// play with the pointer everyone has. GENERAL: the general ways to travel, as a jetpack. STAND: it only stands there.
+// play with the pointer everyone has. GENERAL: the ways to travel everyone has. STAND: it only stands there.
 import { MADE_DEFAULTS } from '../engine/made-moves.js';
 import { NEEDS } from '../engine/design-check.js';
 

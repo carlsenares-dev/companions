@@ -68,7 +68,6 @@ export default {
     await wait(300, g);
   },
   sleep: {
-    cutShort(me) { delete me.nextLullaby; },
     // On an edge it sits down to sleep; on the floor it stays on its feet (like the nightcap nap).
     async fallAsleep(g) {
       const me = g.me;

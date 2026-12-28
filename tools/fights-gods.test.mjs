@@ -11,7 +11,7 @@ const { props } = await import('../engine/stage.js');
 const { knockFlying } = await import('../engine/abilities/knockback.js');
 const { default: shieldbash } = await import('../engine/abilities/shieldbash.js');
 
-const GOD = 'test-god', OTHER = 'test-challenger', DARING = 'test-daring', FAN = 'bit', SHOT = 'test-shot', ULTRA = 'test-ultra';
+const GOD = 'test-god', OTHER = 'test-challenger', DARING = 'test-daring', STRONG = 'test-strong', FAN = 'bit', SHOT = 'test-shot', ULTRA = 'test-ultra';
 const aimed = new WeakSet(), release = new WeakMap();
 const omitImpact = new WeakSet();
 registerAbilities({
@@ -38,21 +38,24 @@ registerAbilities({
 
 designs[GOD] = { ...designs.zeus, id: GOD, moves: { ...designs.zeus.moves, attack: SHOT }, fight: { ...designs.ares.fight, ultra: ULTRA } };
 designs[OTHER] = { ...designs.artemis, id: OTHER, moves: { ...designs.artemis.moves, attack: SHOT }, fight: {} };
+// (Strong, with a big attack, and no god: it fights ordinary duels.)
+designs[STRONG] = { ...designs.ares, id: STRONG, fight: { ...designs.ares.fight, god: false } };
 designs[DARING] = { ...designs[OTHER], id: DARING, fight: { daring: 0.25 } };
 
-async function inFight({ roll, hits = [3, 3], fan = false, evil = false, opponent = OTHER, shown = false }, run) {
-  const world = await live(fan ? [GOD, opponent, FAN] : [GOD, opponent], { seed: 'last exchange', options: { gatherings: 'never' } });
+async function inFight({ roll, hits = [3, 3], fan = false, evil = false, opponent = OTHER, shown = false, wins = 0, first = GOD, extra = FAN }, run) {
+  const world = await live(fan ? [first, opponent, extra] : [first, opponent], { seed: 'last exchange', options: { gatherings: 'never' } });
   try {
-    world.place(GOD, 'floor', 600);
+    world.place(first, 'floor', 600);
     world.place(opponent, 'floor', 890);
-    if (fan) world.place(FAN, 'floor', 245);
+    if (fan) world.place(extra, 'floor', 245);
     await world.play(200);
-    const god = world.me(GOD), other = world.me(opponent), watcher = world.me(FAN);
+    const god = world.me(first), other = world.me(opponent), watcher = world.me(extra);
     if (evil) god.evil = { until: Infinity, chased: new Set() };
     world.runtime.commands.runPair(god, other, (a, b) => {
       const random = Math.random;
       Math.random = () => roll;
-      try { return duel(a, b, { hits, shown }); }
+      try { return duel(a, b, { hits, shown, wins, runHelper: world.runtime.commands.run,
+        onGodResult: won => { world.recorded = won; } }); }
       finally { Math.random = random; }
     });
     await world.until(() => duelOn()?.endAt < Infinity);
@@ -85,6 +88,46 @@ async function inFight({ roll, hits = [3, 3], fan = false, evil = false, opponen
 }
 
 const hit = S => { S.hit = 1; };
+
+for (const how of ['hold', 'same frame', 'past time']) {
+  test('help is settled once through a finishing shot: ' + how, async () => {
+    await inFight({ roll: .5, fan: true, wins: 4, hits: [1, 1] }, async ({ world, god, other, D, watcher, shot, end }) => {
+      const first = await shot(other), second = how === 'same frame' && await shot(god);
+      if (how === 'past time') { D.endAt = world.now; await world.play(180); }
+      release.set(first, S => {
+        if (how === 'hold') S.x = S.x;
+        hit(S);
+        if (second) { hit(second); release.set(second, () => {}); }
+      });
+      await world.until(() => first.done);
+      assert.ok(D.favor.helper === watcher && D.favor.lastHit);
+      assert.ok([...D.f.values()].every(f => f.hp > 0));
+      const saved = D.help;
+      assert.equal((await end()).winner, other);
+      assert.ok(D.help === saved && saved.hit);
+      assert.equal(world.recorded, false);
+    });
+  });
+}
+
+for (const first of [OTHER, 'zeus']) for (const asleep of [false, true]) {
+  test('Aphrodite against ' + first + ' with Ares ' + (asleep ? 'asleep' : 'watching'), async () => {
+    const original = designs[first];
+    designs[first] = { ...original, moves: { ...original.moves, attack: SHOT }, fight: { ...original.fight, ultra: undefined } };
+    try {
+      // The ordinary challenger already has the win by the gods' roll. Ares
+      // can still save her from its final shot.
+      await inFight({ first, roll: first === OTHER ? .05 : .8, hits: [3, 1], opponent: 'aphrodite', fan: true, extra: 'ares' }, async ({ world, god, other, watcher, D, shot, end }) => {
+        const S = await shot(god);
+        watcher.sleeping = asleep;
+        release.set(S, hit);
+        assert.equal((await end()).winner, asleep ? god : other);
+        assert.equal(D.favor?.helper === watcher, !asleep);
+        assert.equal(world.recorded, first === OTHER && asleep ? false : undefined);
+      });
+    } finally { designs[first] = original; }
+  });
+}
 
 for (const godWins of [true, false]) {
   test(`a two-hit blow on the last frame of a hold leaves the ${godWins ? 'god' : 'challenger'} able to win`, async () => {
@@ -156,20 +199,26 @@ test('daring changes the one roll at the start', async () => {
   }
 });
 
-test('gods, godmode and Show me keep their ordinary duel rules', async () => {
+test('two gods, or a god and one in godmode, end it with a big attack when their time is up; a duel that is only shown is a draw then', async () => {
   for (const opts of [{ opponent: 'artemis' }, { opponent: 'clawd' }, { shown: true }]) {
-    await inFight({ roll: 0.8, ...opts }, async ({ world, D, end }) => {
+    await inFight({ roll: 0.8, ...opts }, async ({ world, D, god, other, end }) => {
+      if (D.gods) D.gods.tries = false;
       D.endAt = world.now;
-      assert.deepEqual(await end(), { draw: true });
+      const result = await end();
+      if (opts.shown) return assert.deepEqual(result, { draw: true });
+      assert.equal(result.winner, god, 'as many hits left: the one that began');
+      assert.equal(result.loser, other);
+      assert.deepEqual([...D.ultra.struck], [other]);
     });
   }
 });
 
 test('a shot that makes peace ends a favored duel without a finishing blow', async () => {
-  await inFight({ roll: 0.05, hits: [3, 1] }, async ({ D, god, shot, end }) => {
+  await inFight({ roll: 0.05, hits: [3, 1] }, async ({ world, D, god, shot, end }) => {
     const S = await shot(god);
     release.set(S, target => { target.peace = true; hit(target); });
     assert.deepEqual(await end(), { peace: true, by: god });
+    assert.equal(world.recorded, undefined);
     assert.equal(D.ultra, null);
   });
 });
@@ -217,9 +266,9 @@ test('only the thirteen built-in gods and Clawd have their respective fight flag
   assert.deepEqual(builtIn.filter(id => designs[id].fight?.godmode), ['clawd']);
 });
 
-test("every god with an ultra of its own, Hades, too, has the gods' rule against anybody else, and not against each other", async () => {
-  const gods = ['ares', 'zeus', 'poseidon', 'hades'];
-  for (const [id, other] of [...gods.map(id => [id, 'duck']), ['hades', 'ares'], ['hades', 'clawd']]) {
+test("every god with an ultra of its own, Artemis, too, has the gods' rule against anybody else, and not against each other", async () => {
+  const gods = ['ares', 'zeus', 'poseidon', 'artemis', 'hades'];
+  for (const [id, other] of [...gods.map(id => [id, 'duck']), ['artemis', 'ares'], ['artemis', 'clawd']]) {
     const world = await live([id, other], { seed: `rule:${id}:${other}`, options: { gatherings: 'never' } });
     try {
       world.place(id, 'floor', 600); world.place(other, 'floor', 890);
@@ -305,20 +354,20 @@ test('a hovering fighter descends before the last exchange', async () => {
   });
 });
 
-test('a god finishing an ordinary duel completes the real ultra after its first impact', async () => {
+test('one with a big attack finishing an ordinary duel completes the real ultra after its first impact', async () => {
   const secondFan = 'duck';
-  const world = await live(['ares', GOD, FAN, secondFan], { seed: 'winning ultra', options: { gatherings: 'never' } });
+  const world = await live([STRONG, OTHER, FAN, secondFan], { seed: 'winning ultra', options: { gatherings: 'never' } });
   try {
-    for (const [id, x] of [['ares', 600], [GOD, 750], [FAN, 250], [secondFan, 1090]]) world.place(id, 'floor', x);
+    for (const [id, x] of [[STRONG, 600], [OTHER, 750], [FAN, 250], [secondFan, 1090]]) world.place(id, 'floor', x);
     await world.play(200);
-    const [ares, other, ...fans] = ['ares', GOD, FAN, secondFan].map(world.me);
+    const [ares, other, ...fans] = [STRONG, OTHER, FAN, secondFan].map(world.me);
     const random = Math.random;
     Math.random = () => 0.8;
     world.runtime.commands.startDuel(ares, other);
     await world.until(() => duelOn());
     Math.random = random;
     const D = duelOn(), f = D.f.get(ares), o = D.f.get(other);
-    assert.ok(!D.favor && f.ultra && o.ultra);
+    assert.ok(!D.favor && !D.gods && f.ultra);
     for (const fan of fans) world.runtime.commands.run(fan, g => watch(g, D));
     await world.until(() => D.watchers.size === fans.length && D.endAt < Infinity);
     Math.random = () => 0.3;

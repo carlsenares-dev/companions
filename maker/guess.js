@@ -11,7 +11,7 @@
 //   legs                of 104: 95 right or near, 9 wrong. Always sure. (Of 47 without legs 12 have something that looks like
 //                       some: tentacles, a skirt. It's only asked for a drawing that should have legs.)
 //   arms                of 52: 21 right, 3 near, 1 wrong, 27 not found. Of 99 without arms at their sides 2 get some
-//   where a hat sits    of 143: 77 right, 49 near, 17 wrong (its middle and its row). Sure 89 times, 82 right or near
+//   where a hat sits    of 141: 74 right, 50 near, 17 wrong (its middle and its row). Sure 89 times, 82 right or near
 // Hanging parts have nothing there to compare with.
 
 import { MOST } from '../engine/made-source.js';
