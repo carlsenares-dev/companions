@@ -11,8 +11,6 @@ const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await 
 const [gardener, keeper] = ['gardener', 'keeper'].map(testDesign);
 for (const design of [gardener, keeper]) designs[design.id] = design;
 await loadAbilities(designs);
-// (With nothing else along: a charm would keep the one that is struck on its feet, tools/skins-extras.test.mjs.)
-(await import('../engine/abilities/playerextras.js')).DRAWN.id = null;
 
 // One duel to its end: whose big attack there was, how many giants were up at once, who won, how everybody stands afterwards.
 async function duel(a, b, seed, screen) {
