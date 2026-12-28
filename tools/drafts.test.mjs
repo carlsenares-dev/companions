@@ -25,8 +25,8 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const settle = async (turns = 12) => { while (turns--) await turn(); };
 const pass = async ms => { mock.timers.tick(ms); await settle(); };
 
-// Drawings that differ in one color, all with the same design: which one it is, is all that matters here.
-const bit = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), { design } = build(bit), LETTER = Object.keys(bit.colors)[0];
+// An unused color tells the drawings apart without changing the design.
+const bit = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), { design } = build(bit), LETTER = 'Z';
 const colored = n => ({ ...bit, colors: { ...bit.colors, [LETTER]: `#${n.toString(16).padStart(6, '0')}` } });
 const which = source => (source ? parseInt(source.colors[LETTER].slice(1), 16) : null);
 const inDraft = text => (text === null || text === undefined ? null : which(readDraft(text).source));
@@ -194,10 +194,10 @@ test('open gives the drawing of a companion, or its draft, or says why not', asy
 
 test('a companion kept before anything was known of mouths opens as it was, and has its mouth once it is changed', async () => {
   const saved = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), { start, disk, files } = world();
-  const { mouth, ...front } = bit.front, { body: { mouths, side: { mouths: aside, ...side }, ...body } } = design;
-  assert.ok(mouth && mouths && aside && saved.source.front.mouth && !saved.design.body.mouths);
+  const { mouth, ...front } = bit.front, unmarked = { ...bit, front };
   // In one somebody has said where its mouth is, in the other nobody has. The design of neither says anything.
-  const without = { design: { ...design, body: { ...body, side }, id: newMadeId(), name: 'Pebble', group: 'Yours' }, source: { ...bit, front } }, both = [saved, without];
+  const without = { design: { ...build(unmarked).design, id: newMadeId(), name: 'Pebble', group: 'Yours' }, source: unmarked }, both = [saved, without];
+  assert.ok(mouth && saved.source.front.mouth && both.every(({ design: { body } }) => !body.mouths && !body.side.mouths));
   for (const file of both) await disk.save(file.design.id, writeMade(file), 0);
   const { made, drafts, runtime } = await start();
   for (const { design: { id, name }, source } of both) {
@@ -210,8 +210,8 @@ test('a companion kept before anything was known of mouths opens as it was, and 
     work.tool('eraser'); work.down([source.front.art[first].search(/[^.]/), first]); work.up();
     const next = work.now().source;
     assert.deepEqual([steps.length, next.front.mouth], [1, name === 'Pebble' ? { how: 'auto', boxes: [mouth] } : source.front.mouth]);
-    assert.equal((await drafts.use(id, { design: build(next).design, source: next, name })).became, 'kept');
-    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false }, []]);
+    assert.equal((await drafts.use(id, { design: build(next).design, source: next, name })).became, 'kept', name);
+    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false, kept: { into: id, rev: made.get(id).rev } }, []]);
   }
 });
 

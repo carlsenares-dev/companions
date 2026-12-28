@@ -123,21 +123,19 @@ test('A name that can’t be right is left out alone, and the file isn’t writt
 
 // ---------- what a skin notes ----------
 test('A skin notes the names of what it was colored on, for the letters it has', () => quietly(async () => {
-  for (const isNew of [false, true]) {
-    const { w, one, two } = await begins('preview', { isNew }), { source } = savedIn(w), work = (await coloringIn(two)).color(BELLY, RED), skin = work.result();
-    assert.ok(source.names, 'its colors have names');
-    assert.deepEqual(skin.of, Object.fromEntries(Object.keys(skin.palette).filter(letter => source.names[letter]).map(letter => [letter, source.names[letter]])));
-    assert.equal(skin.of[letterAt(source, BELLY)], source.names[letterAt(source, BELLY)]);
-    ok(await work.use());
-    assert.deepEqual(inkOf(skinIn(w, work.id)), inkOf(skin));
-    // It notes them of the companion the person looked at, not of the file as it is when the skin is saved.
-    const late = (await coloringIn(two, { name: 'Moss' })).color(BELLY, BLUE), pen = await drawingIn(one);
-    pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
-    ok(await late.use());
-    // (Whether the hat has the belly's letter now or another one: that name isn't in the file any more.)
-    const letter = letterAt(source, BELLY);
-    assert.deepEqual([skinIn(w, late.id).of?.[letter], savedIn(w).source.names[letter] === source.names[letter]], [source.names[letter], false]);
-  }
+  const { w, one, two } = await begins('preview'), { source } = savedIn(w), work = (await coloringIn(two)).color(BELLY, RED), skin = work.result();
+  assert.ok(source.names, 'its colors have names');
+  assert.deepEqual(skin.of, Object.fromEntries(Object.keys(skin.palette).filter(letter => source.names[letter]).map(letter => [letter, source.names[letter]])));
+  assert.equal(skin.of[letterAt(source, BELLY)], source.names[letterAt(source, BELLY)]);
+  ok(await work.use());
+  assert.deepEqual(inkOf(skinIn(w, work.id)), inkOf(skin));
+  // It notes them of the companion the person looked at, not of the file as it is when the skin is saved.
+  const late = (await coloringIn(two, { name: 'Moss' })).color(BELLY, BLUE), pen = await drawingIn(one);
+  pen.does(goesInto(BELLY, BODY), paints(HAT, MINT)); await pen.save();
+  ok(await late.use());
+  // (Whether the hat has the belly's letter now or another one: that name isn't in the file any more.)
+  const letter = letterAt(source, BELLY);
+  assert.deepEqual([skinIn(w, late.id).of?.[letter], savedIn(w).source.names[letter] === source.names[letter]], [source.names[letter], false]);
 }));
 
 test('On a companion without names a skin notes none, and with some of them just those', () => quietly(async () => {

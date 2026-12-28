@@ -9,7 +9,7 @@ use std::ptr::NonNull;
 use objc2_application_services::{AXError, AXObserver, AXUIElement};
 use objc2_core_foundation::{kCFRunLoopDefaultMode, CFRetained, CFRunLoop, CFRunLoopSource, CFString};
 
-use super::ax::Application;
+use super::ax::{self, Application, Element};
 
 /// What an app said, as far as the finder cares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,15 +21,18 @@ pub(super) enum Heard {
     Items,
     /// The Dock started to show or to hide.
     Shown,
+    /// The window in front has another title (`Observer::of_window`): it may show another tab.
+    Title,
 }
 
 /// The notifications an observer can ask for, and what they mean.
-const NAMES: [(&str, Heard); 5] = [
+const NAMES: [(&str, Heard); 6] = [
     ("AXValueChanged", Heard::Changed),
     ("AXSelectedTextChanged", Heard::Changed),
     ("AXCreated", Heard::Items),
     ("AXUIElementDestroyed", Heard::Items),
     ("AXSelectedChildrenChanged", Heard::Shown),
+    ("AXTitleChanged", Heard::Title),
 ];
 
 thread_local! {
@@ -42,11 +45,18 @@ pub(super) fn take_heard() -> Vec<(u32, Heard)> {
     HEARD.with(|h| std::mem::take(&mut *h.borrow_mut()))
 }
 
-/// An app's observer, registered on its application element for some notifications. Dropping
-/// it (on the same thread) unregisters them and takes its source off the run loop.
+/// Who is heard: an app with all that is in it, or one window alone.
+enum Of {
+    App(Application),
+    Window(Element),
+}
+
+/// An app's observer, registered on its application element, or on one of its windows, for some
+/// notifications. Dropping it (on the same thread) unregisters them and takes its source off the
+/// run loop.
 pub(super) struct Observer {
     observer: CFRetained<AXObserver>,
-    app: Application,
+    of: Of,
     names: Vec<CFRetained<CFString>>,
     source: CFRetained<CFRunLoopSource>,
     run_loop: CFRetained<CFRunLoop>,
@@ -56,6 +66,16 @@ impl Observer {
     /// Observes `app` (the application element of `pid`) for what `wanted` lists; None when
     /// the app takes none of them (or isn't there).
     pub fn new(pid: u32, app: &Application, wanted: &[Heard]) -> Option<Observer> {
+        Observer::start(pid, Of::App(app.clone()), wanted)
+    }
+
+    /// Hears that this window of `pid` has another title, not which one. (The window alone: Chromium says the same of
+    /// everything in a page whose name changes, which would wake the finder all the time.)
+    pub fn of_window(pid: u32, window: &Element) -> Option<Observer> {
+        Observer::start(pid, Of::Window(window.clone()), &[Heard::Title])
+    }
+
+    fn start(pid: u32, of: Of, wanted: &[Heard]) -> Option<Observer> {
         let run_loop = CFRunLoop::current()?;
         let mut raw: *mut AXObserver = std::ptr::null_mut();
         // SAFETY: `raw` is a live local; the observer follows the Create rule.
@@ -71,7 +91,10 @@ impl Observer {
                 continue;
             }
             let cf = CFString::from_static_str(name);
-            let e = app.notify(&observer, &cf, pid as usize);
+            let e = match &of {
+                Of::App(app) => app.notify(&observer, &cf, pid as usize),
+                Of::Window(window) => ax::notify(window, &observer, &cf, pid as usize),
+            };
             if e == AXError::Success || e == AXError::NotificationAlreadyRegistered {
                 names.push(cf);
             }
@@ -83,14 +106,17 @@ impl Observer {
         // mode (the mode the thread runs).
         let source = unsafe { observer.run_loop_source() };
         run_loop.add_source(Some(&source), unsafe { kCFRunLoopDefaultMode });
-        Some(Observer { observer, app: app.clone(), names, source, run_loop })
+        Some(Observer { observer, of, names, source, run_loop })
     }
 }
 
 impl Drop for Observer {
     fn drop(&mut self) {
         for name in &self.names {
-            self.app.stop_notifying(&self.observer, name);
+            match &self.of {
+                Of::App(app) => app.stop_notifying(&self.observer, name),
+                Of::Window(window) => ax::stop_notifying(window, &self.observer, name),
+            }
         }
         // SAFETY: reading CoreFoundation's mode constant.
         self.run_loop.remove_source(Some(&self.source), unsafe { kCFRunLoopDefaultMode });

@@ -92,13 +92,6 @@
     "sleep": "snore",
     "idle": ["burp", "empty", "forgood", "bringsback", "goodasnew"]
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "outfits": ["head", "body"],
   "skins": {
     "enamel": {
@@ -109,5 +102,6 @@
       "label": "Wire",
       "colors": { "R": "#8D96A8", "r": "#5C6577", "I": "#1E222C", "B": "#4A5263", "H": "#626B7E", "b": "#363D4B", "G": "#8D96A8", "arms": "#363D4B", "legs": "#363D4B" }
     }
-  }
+  },
+  "wardrobe": { "suit": true, "hoodie": true, "cape": true, "armor": true, "scarf": true }
 }

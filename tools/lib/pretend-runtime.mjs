@@ -14,6 +14,7 @@ export function pretendRuntime() {
   return {
     own, moves, setOwn(id, { skins, animations }) { keep(own, id, skins); keep(moves, id, animations); },
     getCompanion: settingsOf, setCompanion: (id, next) => { settings.set(id, { ...settingsOf(id), ...next }); },
+    isSaved: async () => true,
     later, getCompanions: () => [...Object.keys(all), ...later.keys()],
     async ready(ids) { for (const id of ids) if (later.has(id)) { all[id] = { design: later.get(id) }; later.delete(id); } },
     // (What rests is what the real one would let rest: they are laid into the design.)

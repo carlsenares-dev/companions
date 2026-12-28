@@ -13,7 +13,7 @@
 import { clockNow } from '../clock.js';
 import { env, rand, chance, tick, wait } from '../core.js';
 import { cast, setShape, pulse, spotPoint, fits } from '../companion.js';
-import { travelTo, hopTo, arrive, fallDown, baseOf } from '../travel.js';
+import { travelTo, hopStop, hopTo, arrive, fallDown, baseOf } from '../travel.js';
 import { planRoute, FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, chooseSpot, lookAround } from '../acts.js';
 import { walkStyle } from '../catalog.js';
@@ -65,7 +65,7 @@ function destination(me, host) {
   for (let k = 0; k < 8; k++) {
     const spot = chooseSpot(me, { reachable: true, filter: l => fits(host, l.base || l) });
     if (!spot) return null;
-    const to = baseOf(spot), pt = spotPoint(me, spot), route = pt && planRoute(from, to, env.S);
+    const to = baseOf(spot), pt = spotPoint(me, spot), route = pt && planRoute(from, to, env.S, 5, hopStop(host));
     if (route && Math.hypot(pt.x - me.x, pt.y - me.y) > FAR * me.s) return { spot: { ...spot, rest: 'stand' }, route };
   }
   return null;
@@ -87,7 +87,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   standHere(S); standHere(H);
   const base = S.anchor && baseOf(S.anchor);
   if (!base?.geom()) return;
-  route ??= planRoute(base, baseOf(spot), env.S);
+  route ??= planRoute(base, baseOf(spot), env.S, 5, hopStop(H));
   if (!route) return;
   // "A lift?"
   const side = Math.sign(H.x - S.x) || 1;

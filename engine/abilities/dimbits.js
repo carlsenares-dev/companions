@@ -3,6 +3,7 @@
 // sleeping computer's light, while it rises and sinks a row as it breathes. Waking, its cells light
 // up again one by one, quickly, as if it were booting, and it wobbles into shape.
 
+import { napSwap, endDrawing } from './temporary.js';
 import { wait } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -14,9 +15,11 @@ import { ALL, bitLetters, showBits } from './bitcells.js';
 const FLAT = 2;                  // how far it settles down (its squash, in steps)
 const naps = new WeakMap();
 
+
 export default {
   label: 'Lights out',
   sleep: {
+    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me;
       standHere(me);
@@ -29,7 +32,7 @@ export default {
       const nap = { kind: 'dimBits', redraw: 'still', owner: me, value: ALL };
       naps.set(me, nap);
       props.add(nap);
-      me.pose.swap = () => (props.has(nap) ? bitLetters(nap.value) : null);
+      napSwap(me, () => (props.has(nap) ? bitLetters(nap.value) : null));
       // Dark, one by one.
       for (let bit = 7; bit >= 1; bit--) { nap.value = (1 << bit) - 1; await wait(240, g); }
     },
