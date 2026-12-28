@@ -3,7 +3,7 @@
 // (readKept) and what may be in a companion's. Pure: nothing from Node or the browser. Beside it: own-file.js, what may
 // be in a skin and an animation; made-name.js, their ids and names.
 //
-//   { "format": "companion", "version": 1, "design": { ... }, "source": { ... } }
+//   { "format": "companion", "version": 1, "design": { ... }, "built": "…", "source": { ... } }
 //
 // There are two kinds. One made from a player skin has "plan": "player" in its design; one that was drawn
 // has no plan.
@@ -12,13 +12,17 @@
 // never before. `source` is what it was made from, to change it later: a skin (maker/skin/index.js) or a
 // drawing (made-source.js), its "plan" says which. A design runs without one.
 //
+// `built` is a short mark of the design as the build step gave it (markBuilt). As long as the design still has it, nobody
+// changed that by hand, and it may be built anew from its source, whatever version built it. It's optional: files from
+// before don't have it.
+//
 // The file lies where anything on the computer can change it, so nothing in it is believed: what comes
 // out is new, built field by field, for a skin from what its import can write (maker/plans/player.js) and
 // the paint somebody put over it (ink.js), for a drawing from what the engine can draw (design-check.js).
 
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
 import { cleanName, inOrder, isMadeId } from './made-name.js';
-import { cleanSource, same } from './made-source.js';
+import { cleanSource, MOST, same } from './made-source.js';
 import { cleanAnimation, cleanOwnSkin, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 import { PICKED, SWITCHED } from './play-moments.js';
@@ -56,8 +60,16 @@ const hasOnly = (value, needed, optional = []) => isObject(value) && needed.ever
 
 // The file's text. The design's part of it depends on the design alone. Without a source there is none
 // in the file. Nothing is checked here: read the text back (readMade) before it's kept.
-export function writeMade({ design, source = null }) {
-  return JSON.stringify({ format: FORMAT, version: VERSION, design: inOrder({ ...design, group: GROUP }), ...(source && { source: inOrder(source) }) });
+// built: true when the design is what the build step gave of this source. For one that was kept, what readMade said of it.
+export function writeMade({ design, source = null, built }) {
+  const mark = built === true ? markBuilt(design, source) : built;
+  return JSON.stringify({ format: FORMAT, version: VERSION, design: inOrder({ ...design, group: GROUP }), ...(mark && { built: mark }), ...(source && { source: inOrder(source) }) });
+}
+// The mark of a design as it's in the file, always as long (maker/room.js counts bytes). Its id, its name and the names of its skins
+// say nothing about who made the rest, and a skin that its source doesn't have was never built.
+function markBuilt({ id, name, group, skins, ...design }, source) {
+  const had = new Set((source?.skins ?? []).map(one => one.id)), its = Object.entries(skins ?? {}).filter(([key]) => had.has(key));
+  return markOf({ ...design, skins: Object.fromEntries(its.map(([key, skin]) => [key, isObject(skin) ? { ...skin, label: null } : skin])) }).padStart(11, '0');
 }
 
 // ---------- reading ----------
@@ -117,7 +129,7 @@ export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 //   "refused"  it's whole, but what it's about is missing or can't be used, or isn't the one it should be
 // Options:
 //   id      the id the file is kept under: what it's about has to have it. Without one, the id in the text counts
-//   source  true: also give a companion's source, else it's null (readMade)
+//   source  true: also give a companion's source, else it's null, and what the file says of its build (readMade)
 // locked: true when it has something that would be lost by writing it again: from a newer version, unknown, or not
 // usable. It can be used, but nothing may write over its file.
 export function readKept(text, options) {
@@ -153,15 +165,19 @@ export function withId(text, id) {
 // colors: {}. Older versions wrote the companion's there, and read no such file without it. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
 export const writeTaken = ({ for: whose, skin, after, colors }) => JSON.stringify({ format: 'companion-skin', version: 1, for: whose, skin: inOrder(skin), after, colors: inOrder(colors) });
 // Whether a text says that it's one, whatever else is in it.
-export function isTaken(text) {
+function takenIn(text) {
   const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null;
-  return file?.format === 'companion-skin' && isMadeId(file.for) && Array.isArray(file.after);
+  return file?.format === 'companion-skin' && isMadeId(file.for) && Array.isArray(file.after) ? file : null;
 }
+export const isTaken = text => !!takenIn(text);
 // { for, skin, after, colors }, or null when it isn't one that can come back whole.
 export function readTaken(text) {
-  if (!isTaken(text)) return null;
-  const { version, for: whose, skin, after, colors } = fileIn(text), read = cleanOwnSkin(skin, { inFile: false });
-  return version === 1 && read && !read.left && after.every(isMadeId) && isObject(colors) ? { for: whose, skin: read.skin, after, colors: solidsOf(colors, isPaint, PAINT_LETTERS.length) } : null;
+  const file = takenIn(text);
+  if (!hasOnly(file, ['format', 'version', 'for', 'skin', 'after', 'colors']) || file.version !== 1) return null;
+  const { for: whose, skin, after, colors } = file, read = cleanOwnSkin(skin, { inFile: false });
+  if (!read || read.left || after.length >= MOST.skins || !after.every(isMadeId) || new Set(after).size !== after.length || after.includes(skin.id)) return null;
+  if (!isObject(colors) || !Object.entries(colors).every(([ch, color]) => isPaint(ch) && isSolid(color))) return null;
+  return { for: whose, skin: read.skin, after, colors };
 }
 
 // Only a companion's file, for whoever has nothing to do with the other kinds, or knows that it is one.
@@ -171,7 +187,8 @@ export function readTaken(text) {
 //   "refused"  its design isn't one that can be made, or not the one it should be
 // Options:
 //   id      the id the file is kept under: the design has to have it
-//   source  true: also give the source. It's null when there is none, or none this version can use
+//   source  true: also give the source. It's null when there is none, or none this version can use. And `built`, if the file has
+//           it: true when the design is as it was built, else the mark that it doesn't have any more (somebody changed it)
 // `locked: true` beside a design: the file has something that would be lost by writing it again, from a
 // newer version or not readable. The companion runs, but nothing may write over its file. (A skin's design
 // with something unknown is refused, a drawn one runs without it.)
@@ -195,8 +212,11 @@ function read(text, { id, source: wanted = false } = {}) {
 function companionIn(file, wanted) {
   if (!isObject(file.design)) return null;
   const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
-  return got && { design: got.design, source: wanted ? got.source : null, left: !got.whole || !hasOnly(file, ['format', 'version', 'design'], ['source']) };
+  return got && { design: got.design, source: wanted ? got.source : null, ...(wanted && builtIn(file, got.source)), left: !got.whole || !hasOnly(file, ['format', 'version', 'design'], ['built', 'source']) };
 }
+// (Compared with the design as it's in the file: another version's check can add something to it. A mark that can't be one
+// counts as none.)
+const builtIn = ({ design, built }, source) => isMark(built) && { built: built === markBuilt(design, source) || built };
 
 // Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
 function readSkin(file) {
@@ -234,8 +254,8 @@ function checkEyes(eyes) {
 //   colors    { letter: "#rrggbb" }, for the paint and the pictures of the animations
 //   follows   { letter of colors: { part, color } }, a color of the figure on that part that it goes along with
 //   painted   { view: { part: rows } }, letters of colors over the pixels of that part (partsOf), "." for none
-//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle", "dance": [ids] }, which of
-//             them it uses. A pick can be of one that isn't there (yet).
+//   plays     own animations (own-file.js), and picks: { picked moment: id, switched moment: [ids] } (play-moments.js).
+//             A pick can be of one that isn't there (yet).
 // What can't be right in them is left out alone. (Whether an animation fits the figure isn't looked at: nothing plays it
 // from here.) The import asks this too (maker/skin/index.js), so what it makes and keeps is what is read here.
 const MOST_ADDED = { colors: 32, plays: 16, on: 12 }, MOST_INKS = 16, ON_FIGURE = ['head', 'body', 'arm', 'leg'];
@@ -484,6 +504,7 @@ function checkBody(body, plan) {
 //     which the skin has that id too. The draft has an id of its own, which no companion and no skin has
 //   an animation for one of ours, { "plan": "animation", "by": 1, "for", "id", "colors", "follows", "on", "play" }, the last four as in
 //     its file (own-file.js), with that id in "play". The draft has an id of its own here too
+// In a drawing's source there can be, besides, "enablePointer": true: with "Use it" the companion's switch for playing with the pointer goes on.
 // name null: it's called what the kept one is called. was: the mark of the kept one when the work on it began (markOf: of
 // the companion's source, or of the skin or the animation without its id and name), null for one that is still to come.
 const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
@@ -494,12 +515,14 @@ export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 
 // The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
-export function writeDraft({ name = null, was = null, source }) {
+export function writeDraft({ name = null, was = null, source, withCompanion = false, enablePointer = false }) {
+  if (withCompanion) source = { ...source, withCompanion: true };
+  if (enablePointer) source = { ...source, enablePointer: true };
   return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
 }
 
 // text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
-// { name, was, source }, for a skin with kind: 'skin', for an animation with kind: 'animation'. With locked: true it says more than this version knows (a newer
+// { name, was, source }, for a skin with kind: 'skin', for an animation with kind: 'animation', and with enablePointer: true if it says so. With locked: true it says more than this version knows (a newer
 // version wrote it, or something in it would be lost by writing it again): source is then what can still be shown of it,
 // or null, and nothing may write over the file or take it away.
 export function readDraft(text) {
@@ -511,11 +534,16 @@ export function readDraft(text) {
   if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
   if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
   if (!isObject(file.source)) return { problem: 'damaged' };
+  // Only for the trip to Recently deleted. It isn't part of what somebody colored.
+  const withCompanion = file.source.withCompanion === true;
+  if (withCompanion) delete file.source.withCompanion;
   const { plan } = file.source, kind = typeof plan === 'string' && Object.hasOwn(READ, plan) && { kind: plan };
+  const enablePointer = !kind && file.source.enablePointer === true;
+  if (enablePointer) delete file.source.enablePointer;
   const { name = null, was = null } = file, source = (kind ? READ[plan] : cleanSource)(file.source);
   const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
     && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
-  return whole ? { ...kind, name, was, source } : { ...closed, ...kind, name: cleanName(name) || null, source };
+  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(enablePointer && { enablePointer }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
 // The source of a skin's draft with everything known here that is right, or null when it can't be used.
 const SKIN_WORK_BY = 1;

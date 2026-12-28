@@ -15,12 +15,11 @@ test.after(() => browser.close());
 
 async function start(t, { store = {}, pixels = [2, 1], alive = false } = {}) {
   const server = await servePages();
-  const app = await startApp({ browser, server, pixels, kept: { files: new Map(), store: { language: 'en', 'desktop.alive': String(alive), ...store }, cast: ['bit', 'clippy'] } });
+  const app = await startApp({ browser, server, pixels, frozen: !alive, kept: { files: new Map(), store: { language: 'en', ...store }, cast: ['bit', 'clippy'] } });
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
   const settings = await app.openSettings();
-  await settings.evaluate('__companions.panel.openApp() && 0');
   return { app, overlays, settings };
 }
 const canvasOf = win => win.evaluate(`(c => [c.width, c.clientWidth])(document.getElementById('stage'))`);
@@ -121,11 +120,11 @@ test('it is kept: on from the first picture where it was switched on, and off fo
 
 test('the switch is there while a screen has two pixels to a point, also one that is plugged in later', { timeout: 120000 }, async t => {
   const { app, settings } = await start(t, { pixels: [1, 1] });
-  const row = `document.querySelector('[data-focus="extraSharp"]')?.closest('.card').textContent ?? null`;
+  const row = `document.querySelector('[data-focus="extraSharp"]')?.closest('[data-section]').textContent ?? null`;
   assert.equal(await settings.evaluate(row), null);
   settings.send({ type: 'fineScreen', on: true });
   await settings.until(`(${row}) !== null`, 'the switch');
-  assert.equal(await settings.evaluate(row), STRINGS.sharpTitle + STRINGS.extraSharp + STRINGS.extraSharpCosts);
+  assert.equal(await settings.evaluate(row), STRINGS.extraSharp + STRINGS.extraSharpCosts);
   await click(settings);
   await settings.until(`document.querySelector('[data-focus="extraSharp"]').getAttribute('aria-checked') === 'true'`, 'it is on');
   settings.send({ type: 'stored', key: KEYS.extraSharp, value: 'false' });
