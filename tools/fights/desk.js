@@ -1,11 +1,11 @@
 // Two companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
-// film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3
+// film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3 (&ultra=wrath: only that ultra of the first one)
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
 import { duelOn } from '/engine/duel.js';
-import { attackOnce } from '/engine/fights.js';
+import { attackOnce, ultraOnce } from '/engine/fights.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
 
@@ -31,7 +31,7 @@ async function frame() {
 }
 const { all } = runtime.inspect, pair = ids.map(id => all[id]);
 const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
-const begin = () => { began = at; runtime.commands.startDuel(...pair); };
+const ultra = q.get('ultra'), begin = () => { began = at; if (ultra) runtime.commands.runPair(...pair, (gA, gB) => ultraOnce(gA, gB, { ultra })); else runtime.commands.startDuel(...pair); };
 const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
 
 // (One frame, so that they are drawn.)

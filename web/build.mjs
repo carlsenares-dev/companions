@@ -211,6 +211,12 @@ const partsPlugin = {
   setup(build) {
     build.onResolve({ filter: /^entry:/ }, a => ({ path: a.path.slice(6), namespace: 'entry' }));
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
+    // Load recovery and third-companion moves only for duels that can use them.
+    // If it cannot be loaded the ordinary duel can still go ahead.
+    build.onLoad({ filter: /[\\/]engine[\\/]fight-help-source\.js$/ }, a => ({
+      contents: "export default moves => import('./fight-help.js').then(m => m.default(moves), () => null);",
+      loader: 'js', resolveDir: path.dirname(a.path),
+    }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));
