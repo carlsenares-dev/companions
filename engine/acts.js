@@ -167,14 +167,14 @@ export const spots = {
 export async function goNear(g) {
   const me = g.me, onFloor = me.anchor && baseOf(me.anchor) === FLOOR;
   const spot = onFloor ? spots.far(me) : spots.near(me);
-  if (spot) await travelTo(spot, g); else await shuffle(g);
+  if (spot) await travelTo(spot, g, undefined, true); else await shuffle(g);
 }
 
 // A short walk along what it's on. Where there is nothing to walk along (a seat at a line's end, a
 // box too short for a walk) it stays a while instead and looks around: it came to be there, and
 // leaves with its next trip (goNear, a far trip), not at its first little move. (Nor does it leave while windows cover it.)
 export async function shuffle(g) {
-  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g));
+  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g, undefined, true));
   if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return leave();
   const geo = a.ledge.geom();
   if (!geo) return;
@@ -815,7 +815,7 @@ export async function moveOn(g, covered = false) {
   if (!covered && !restless(me)) return;
   if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
   const spot = spots.near(me) || elsewhere(me);
-  if (spot) await travelTo(spot, g);
+  if (spot) await travelTo(spot, g, undefined, true);
   else if (restless(me) || aloft(me)) await awayUntilFree(g);   // nowhere it may stay: out of sight until there is
 }
 
@@ -860,7 +860,7 @@ function nextThings(me) {
   return [
     [null, 36, shuffle, 1],
     [null, here ? 0 : 34, goNear, 1.2],
-    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g), 2],
+    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g, undefined, true), 2],
     ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
     ['chair', kids || here ? 0 : 4, chairBreak, 2],
