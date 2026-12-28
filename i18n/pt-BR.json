@@ -297,8 +297,8 @@
   "menu.placeWindows": "Janelas",
   "menu.placeApps": "Dentro dos apps",
   "menu.windowAppsNone": "Abra um app para vê-lo aqui.",
-  "menu.placeByHand": "Onde você os colocar",
-  "menu.placeByHandIs": "Também onde cobrem alguma coisa",
+  "menu.keepFree": "Não cobrir o texto",
+  "menu.keepFreeIs": "Ninguém fica em cima de textos, botões ou imagens",
   "menu.chooseApps": "Escolher apps",
   "menu.chooseAppsChanged": {
     "one": "{n} alterado",

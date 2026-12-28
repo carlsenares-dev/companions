@@ -303,8 +303,8 @@
   "menu.placeWindows": "Окна",
   "menu.placeApps": "Внутри приложений",
   "menu.windowAppsNone": "Открой приложение, и оно появится здесь.",
-  "menu.placeByHand": "Куда ты их поставишь",
-  "menu.placeByHandIs": "И там, где они что-то закрывают",
+  "menu.keepFree": "Не закрывать текст",
+  "menu.keepFreeIs": "Никто не остаётся поверх текста, кнопок и картинок",
   "menu.chooseApps": "Выбрать приложения",
   "menu.chooseAppsChanged": {
     "one": "Изменено: {n}",

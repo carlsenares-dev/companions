@@ -92,7 +92,7 @@ once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy 
 On macOS, Pictures on the desktop), whose click opens the settings: `desktop.clickOpens.<id>` for one of them, else
 `desktop.clickOpens` for all (`all` or `none`), else the companions of the first start (switches are `true` or `false`, set
 once the switch is used; an empty one is no choice), and where companions go: `desktop.places.icons`,
-`desktop.places.taskbar`, `desktop.places.windows`, `desktop.places.apps`, `desktop.places.byHand` (`false` when switched off),
+`desktop.places.taskbar`, `desktop.places.windows`, `desktop.places.apps` (`false` when switched off), `desktop.places.keepFree` (`true` when switched on),
 `desktop.apps.off` (the apps whose inside is switched off, a JSON list of program names in lower case), `desktop.apps.windowsOff`
 (those whose windows are, a list like it), `desktop.apps.pages` and `desktop.apps.pagesOff` (the apps whose
 web page somebody switched on, and off, lists like it; the page of one in neither is on, `Engine::pages_on`) and `desktop.apps.seen` (the apps
@@ -896,7 +896,7 @@ Besides window tops and the taskbar, companions find places inside apps:
   companion covers what is behind it. Nobody goes there on their own; whoever is put there, or falls onto it after
   being let go, stays until it moves on by itself. At most 40 in a window, none closer than 6 points to another
   place. When what covers a part of a line grows or shrinks (another song's title in a player's bar), whoever stands
-  on that line, free or by hand, stays where they are. The switch **Wherever you put them** takes them away. Known limit: one put on a place that is
+  on that line, free or by hand, stays where they are. **Keep text free** (below) takes them away. Known limit: one put on a place that is
   free at that moment leaves once something comes to be right above it.
 - **Web pages, app by app** (switched on or off, below): in an app made of
   web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
@@ -1032,7 +1032,7 @@ answer for something in the way isn't safe as it stands: on a Mac the frame of a
 scrolls, and Safari names a label's control, which is elsewhere.) In Safari a panel's own SVG picture can
 pass for one behind it: when the page doesn't tell of it, or when the panel comes before the page's pictures and the picture in it is large (280 points
 in a try, not 160). Then companions choose a line there that nobody sees; a photo that never answered yet can be taken for it too. Words that show through a clear
-box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Wherever you put them** off,
+box lying over them count as hidden: a companion may choose a line right below them and cover them. With **Keep text free** on,
 whoever sits on a line that an open panel leaves free falls when what is in the panel scrolls: what the panel hides is out of the way only while
 the panel itself answers at some point, and a row of it may be there next. A chat's message box often tells only of its line of words (one up to 31 points high counts as
 that; that it is 31 and not 27 rests on the boxes for code of one site) and not of the box around it. A page with more than 900 elements on screen (Windows: 300) has none in the middle of it. A panel
@@ -1087,6 +1087,30 @@ screen for more than a second and a half before isn't taken for another one; kno
 whoever is on a window may go up and come down again.) One with room for its body but not for a nightcap on top
 sleeps there without the cap.
 
+**Keep text free** (Settings, Where companions go; off until switched on) keeps them off text, buttons and pictures: nobody stays over
+what a window shows, on their own or put there. They stay on window tops with the desktop behind them, on the desktop and its floor, on icons
+and widgets where they cover no other one, and inside apps where the app looked and found room (`room` of a place). They still pass over
+anything, and what they are in the middle of (a nap, a fight, a Show me) goes on first. The engine does all of it
+(`keepFree` in `runtime/README.md`, World provider); the app tells its worlds so (`fit` in `app/overlay.js`) and gives what it needs:
+- All of a window counts as occupied but the room above the places in it, also a window that is switched off as a place, one nothing was read of,
+  and the settings window. So does what lies in front of the windows (`Snapshot::over`).
+- Where the desktop's icons and widgets are (`Snapshot::icons`, `World::icons`), also with their switch off: then the finder still asks for the
+  icons' frames, but nothing is a place on them and nothing is asked about the pictures of their files (`SpotRules::looks_at_icons`). On
+  a Mac an icon's frame is its picture without the name below it, and needs the Accessibility permission; without it only windows and widgets are known.
+- There are no places by hand (`SpotRules::by_hand`), and one that is only held for whoever is on it (`Hold`) is left after three seconds.
+
+Whoever has no place left on its screen fades out and comes back when there is one; the menu still shows it as on screen. While it is out
+of sight it may go to another display, as companions do on their own (`runtime/README.md`, `leave` and `enter`). With the switch off nothing of this is asked, told or worked out.
+Known limits:
+- The names under a Mac's icons can be covered.
+- A window that is maximized leaves nobody a place but in it, and most apps have few.
+- Where a page is read again, or its window goes behind another one, its places go and whoever is there moves on.
+- A fall or a trip can end over content; whoever came down there goes on after half a second.
+- A Show me brings out one that is out of sight in any case, also where there is no free place for it.
+- Another display that is free isn't gone to at once, only when one would go there anyway.
+- A place inside an app is as good as its last reading: what the app shows there since then can be covered until the next one.
+- A gap that a body fits into only by the pixel that two things may overlap isn't found.
+
 **While it falls** a window can catch it: one dragged in under it, one that comes up from below, or the next one down
 when the one it was falling to is closed or moved (`fallOn` in `engine/travel.js`), as long as it would be seen there (Dropped by hand, above).
 
@@ -1123,8 +1147,8 @@ and out over the side of the screen, until its place isn't on the screen any mor
 `runtime/README.md`, World provider).
 
 **Where companions go** in Settings has, on a Mac, **Also in full screen** (On macOS, above), and everywhere **Desktop icons** (on a Mac **Desktop icons and widgets**),
-**The taskbar's search box** (on a Mac **The Dock's icons**), **Windows**, **Inside apps** and **Wherever
-you put them** (the lines by hand, above). All start on. Windows off hides Inside apps
+**The taskbar's search box** (on a Mac **The Dock's icons**), **Windows** and **Inside apps**, which all start on, and
+**Keep text free** (above), which starts off. Windows off hides Inside apps
 and keeps its choice. Inside apps off leaves the windows available.
 
 **Choose apps** lists each app with a window, or that fills a monitor without an ordinary one, by name and icon, most recent first, each with one choice:
@@ -1154,12 +1178,12 @@ whatever is seen since. An app is told by its program (`notepad.exe`, without ca
 on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
 go together; the ends of lines of text have no switch of their own (the apps that have them, Notepad
 and Word, are mostly text). What is switched off is not read at all: an app's windows are passed
-over before any accessibility call, the desktop's icons and the taskbar likewise, and with
+over before any accessibility call, the desktop's icons (but for Keep text free, above) and the taskbar likewise, and with
 everything off nothing inside any app is read. A switch applies at once on every monitor: spots that were
 switched off are gone from the next look (about 10 to 80 ms; companions standing there fall or hop
 off), and what was switched on is looked at again within a fraction of a second (`places.rs`,
-`system/spots.rs` `SpotRules`). On a Mac the window choices and the switch for icons and widgets are available
-before the Accessibility permission is given. The choices for the Dock, contents and places by hand
+`system/spots.rs` `SpotRules`). On a Mac the window choices, the switch for icons and widgets and Keep text free are available
+before the Accessibility permission is given. The choices for the Dock and contents
 appear when it is given (On macOS, Icons and text, above).
 
 **Whole windows** have rules of their own beside those for their inside: `desktop.places.windows` for all of them (on unless it is
@@ -1200,7 +1224,9 @@ of text. It never reads what is written in them: no text, no names, no values, a
 password fields (in a page the same: what kind of element, where, whether it is on
 screen or a password field, never its text). It looks only while a companion is on screen (not while
 paused, locked, asleep or with the display off), less often on battery, and leaves an app alone for
-a while when it answers slowly.
+a while when it answers slowly. Nor does it read what is switched off under Where companions go, with one exception, the same on a Mac:
+while **Keep text free** is on, it still looks where the icons on the desktop are when **Desktop icons** is off, since nobody may
+cover them. That is their frames and nothing else: no names, and on a Mac nothing about the pictures of their files.
 
 **Out of reach.** Web content whose page is switched off (Pages, app by app, above): web pages,
 apps made with Electron, and web content inside other apps (new Outlook, Teams, the Widgets
@@ -1295,7 +1321,7 @@ the fields are looked for. A window whose frame Accessibility tells differently 
 a thumbnail of Stage Manager's) has no places until both agree.
 
 - **The pictures on the desktop** (`pictures.rs`, `address.rs`, `head.rs`, `desktop_folder.rs`), once the person allowed the app the files there, and
-  only while Finder shows previews. With each look at the desktop (every 10 s at most) Finder is asked for the address of the file that
+  only while Finder shows previews and the switch for icons and widgets is on. With each look at the desktop (every 10 s at most) Finder is asked for the address of the file that
   an icon stands for, of up to 200 icons on a screen. It has the numbers of the disk and of the file in it and no name (seen on macOS
   26); a stack has none. Folders and disks are told by the address alone and passed over, and so is every file on another disk than the
   desktop folder's: no other disk is asked for anything. Of the rest that one disk says the path, and only a PNG or JPEG right in the

@@ -76,10 +76,10 @@ fn desktop_shows(snapshot: &Snapshot) -> bool {
     snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)))
 }
 
-/// Whether an icon shows, by the window list of this very moment: the finder follows a little later.
-pub(super) fn shows(icon: &Spot, snapshot: &Snapshot) -> bool {
-    let mid = icon.x1 + (icon.x2 - icon.x1) / 2;
-    let there = snapshot.monitors.iter().find(|m| m.bounds.contains_point(mid, icon.y));
+/// Whether an icon from `x1` to `x2` with its top at `y` shows, by the window list of this very moment: the finder follows a little later.
+pub(super) fn shows(x1: i32, x2: i32, y: i32, snapshot: &Snapshot) -> bool {
+    let mid = x1 + (x2 - x1) / 2;
+    let there = snapshot.monitors.iter().find(|m| m.bounds.contains_point(mid, y));
     there.is_some_and(|m| snapshot.desktops.iter().any(|d| d.monitor == m.id && !d.icons_hidden))
 }
 
@@ -122,6 +122,11 @@ pub(super) fn icons(finder: &Application) -> Result<Vec<Icon>, AXError> {
     Ok(out)
 }
 
+/// What the spot on an icon is called.
+pub(super) fn spot_id(icon: u64) -> String {
+    format!("icon{icon:x}")
+}
+
 /// Where Finder draws a file's picture in the icon's square: in its middle, as large as fits with `FREE` around it, and never
 /// thinner than `THINNEST`.
 pub(super) fn drawn(square: &Rect, aspect: f64) -> Rect {
@@ -148,7 +153,7 @@ pub(super) fn icon_spots(icons: &[(u64, Rect)], aspect: impl Fn(u64) -> Option<f
             let width = (picture.unwrap_or(*r).width() as f64).max(MIN_SPAN * s);
             let mid = (r.left + r.right) as f64 / 2.0;
             Spot {
-                id: format!("icon{id:x}"),
+                id: spot_id(*id),
                 on: On::Desktop,
                 kind: SpotKind::Edge,
                 x1: (mid - width / 2.0).round() as i32,
