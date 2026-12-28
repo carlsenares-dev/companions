@@ -17,8 +17,8 @@
 //                             free spot on screen for it), 'paused' (the runtime isn't running),
 //                             'partner' (nobody to take part, or not that one), 'elsewhere' (it's on
 //                             another screen), 'unknown' (no such key), 'nothing' (nothing came of it),
-//                             'replaced' (a newer Show me took it over, or somebody picked one of them up or
-//                             took it off while something loaded for it) or 'failed' (an error in it, or
+//                             'replaced' (a newer Show me took it over, or somebody has one of them in their
+//                             hand, or took it off while something loaded for it) or 'failed' (an error in it, or
 //                             its partner, ended it, or it had too many and stays off).
 //                             `elsewhere`: ids on screen in another runtime (the desktop's other
 //                             monitors), never brought here as visitors; `puff`: visitors leave in a

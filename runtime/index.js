@@ -1588,7 +1588,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     if (!Array.isArray(saved)) saved = Object.keys(all).slice(0, 1);
     asked = saved;
     for (const id of savedList) if (!known.has(id) || (saved.includes(id) && (!withMoves.has(id) || waitingForFiles.has(id)))) kept.add(id);
-    if (waitingForFiles.size) saved = saved.filter(id => !waitingForFiles.has(id));
+    if (waitingForFiles.size) {
+      // (Also where nothing was saved yet, or not of them: a save while they wait has them.)
+      for (const id of saved) if (waitingForFiles.has(id)) { if (!savedList.includes(id)) placeIn(savedList, id); kept.add(id); }
+      saved = saved.filter(id => !waitingForFiles.has(id));
+    }
     for (const id of saved) if (withMoves.has(id)) updateOnScreen(all[id], true);
     initializing = false;
     // Saved ones the host didn't bring yet come once they have loaded.

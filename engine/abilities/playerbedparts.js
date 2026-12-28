@@ -6,7 +6,7 @@
 // front as ever. It's drawn in two layers, the headboard and the pillow behind them, the blanket and the rail in front, and
 // empty it's a whole bed, too. It goes into a pocket: it can be any size up to its own.
 //
-// Both stand on a surface and go along with it, and come down by themselves when it's gone. They belong to
+// Both stand on a surface and go along with it, and come down by themselves when it's gone or no longer reaches under all of them. They belong to
 // nobody's run (owner null), so whoever puts one down also ends it: packs() is the tidy end, breaks()
 // the other one. Both work at any moment, also halfway through putting it down.
 //
@@ -93,6 +93,16 @@ export function sole(me, i, x, y, turn, size = 1) {
   box('rgba(255, 255, 255, 0.3)', -1.5, 4.1, 3, 1); box('rgba(255, 255, 255, 0.16)', -2, 0, 0.7, 4.6);
   box('rgba(0, 0, 0, 0.3)', -1.2, 0.8, 2.4, 1); box('rgba(0, 0, 0, 0.3)', -1.2, 2.6, 2.4, 0.9);
   ctx.restore();
+}
+
+// Whether the ground is gone from under something that stands on `ledge` at x: no surface under its x any more, or a window that ends before all of it does,
+// from l to r of its pixels (without: only its x). Where only the screen ends, or a notch is, the window goes on: from, to and alongEdge in edges.js.
+function groundGone({ ledge, x, s }, reach) {
+  const q = ledge.geom();
+  if (!q || x < q.x1 || x > q.x2) return true;
+  if (!reach) return false;
+  const edge = alongEdge(ledge).geom();
+  return x + (reach.l + 1) * s < (edge.from ?? edge.x1) || x + (reach.r - 1) * s > (edge.to ?? edge.x2);       // (a pixel over the end is none)
 }
 
 // ---------- the bed's sizes ----------
@@ -265,16 +275,8 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne()) {
   }
   const inHand = () => !!bed.held || bed.size < 0.5;       // (small, it's in front of who holds it)
   const place = () => { const q = bed.held?.() ?? middle(); bed.base = { x: q.x, y: q.y, m: (bed.l + bed.r) / 2 }; };
-  // Whether its ground is gone from under it: no surface under its middle any more, or a window that ends before all of the bed does. (Where only the screen
-  // ends, or a notch is, the window goes on: from, to and alongEdge in edges.js.) A pillow and a blanket alone lie as well as whoever has them.
-  function lost() {
-    const q = bed.ledge.geom(), { x, s } = at();
-    if (!q || x < q.x1 || x > q.x2) return true;
-    const edge = alongEdge(bed.ledge).geom();
-    return !bed.bare && (x + (bed.l + 1) * s < (edge.from ?? edge.x1) || x + (bed.r - 1) * s > (edge.to ?? edge.x2));       // (a pixel over the end is none)
-  }
   bed.draw = now => {
-    if (lost()) { bed.breaks(); return; }
+    if (groundGone(at(), bed.bare ? null : bed)) { bed.breaks(); return; }        // (a pillow and a blanket alone lie as well as whoever has them)
     bed.each?.(now);
     if (bed.going) leaves(now);
     if (!props.has(bed) || !bed.size || inHand()) return;
@@ -321,8 +323,8 @@ keeps(() => { era++; });
 //                          `tall`: for one so high (from a side what is above it isn't in the way); `x`: on top, for one over that place on screen
 //   packs({ to }), breaks()   as the bed's
 export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
-  const q0 = ledge.geom(), MS = 260;
-  const wall = { kind: 'playerwall', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, going: null };
+  const q0 = ledge.geom(), MS = 260, AFTER = 40;           // ms one takes into the pocket, and the next one starts after it
+  const wall = { kind: 'playerwall', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, going: null, get s() { return me.s; } };
   const at = () => { const q = wall.ledge.geom(); if (q) { wall.x = q.x1 + wall.dx; wall.y = q.y; } return wall; };
   wall.at = at;
   wall.blocks = places.map((p, n) => ({ ...cushion(me, n, p.x, p.up), ...p, left: hits, since: -Infinity, get there() { return this.t !== null && this.left > 0; } }));
@@ -352,7 +354,8 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
   wall.breaks = () => {
     if (!props.has(wall)) return;
     props.delete(wall);
-    tumble(me, at, all());
+    const { t0, list } = wall.going ?? {};
+    tumble(me, at, list ? list.filter((b, i) => clockNow() - t0 - i * AFTER < MS) : all());       // (those in the pocket already stay there)
   };
 
   // How one lies there: hit, it gives and shakes for a moment, and it's the flatter the less it takes.
@@ -378,7 +381,9 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
     }
     env.ctx.drawImage(sheet, Math.round(wall.x) - -Math.round(l * s), Math.round(wall.y) - Math.round(top * s), sheet.width / dpr, sheet.height / dpr);
   }
-  wall.draw = () => { if (!wall.ledge.geom()) wall.breaks(); };
+  // How far those reach that are there: what is gone needs no ground.
+  const reach = () => { const xs = all().map(b => b.x); return xs.length ? { l: Math.min(...xs) - LONG / 2, r: Math.max(...xs) + LONG / 2 } : null; };
+  wall.draw = () => { if (groundGone(at(), reach())) wall.breaks(); };
   wall.drawFront = now => {
     if (!props.has(wall)) return;
     at();
@@ -386,7 +391,7 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
       const { t0, to, list } = wall.going;
       let left = false;
       for (const [i, b] of list.entries()) {
-        const k = clamp((now - t0 - i * 40) / MS, 0, 1), e = easeInOut(k), h = to?.();
+        const k = clamp((now - t0 - i * AFTER) / MS, 0, 1), e = easeInOut(k), h = to?.();
         if (k >= 1) continue;
         left = true;
         const x = h ? lerp(wall.x + b.x * me.s, h.x, e) : wall.x + b.x * me.s, y = h ? lerp(wall.y - (b.up - HIGH / 2) * me.s, h.y, e) : wall.y - (b.up - HIGH / 2) * me.s;

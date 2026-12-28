@@ -317,9 +317,9 @@ export function createPlayer(rt) {
     }
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
-    // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
+    // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off. And nobody is taken out of a person's hand for it.
     const members = new Set([me, partner].filter(Boolean));
-    if (ended() || !rt.request([...members], turn)) return no('replaced');
+    if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
     if ((key === 'fight.duel' || key === 'fight.ultra') && !rt.canDuel(me, partner)) return no('partner');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 

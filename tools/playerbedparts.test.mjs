@@ -141,7 +141,7 @@ test('it goes with its window, and breaks when that is gone, or no longer reache
     for (const p of [bed, wall]) assert.deepEqual([p.x / S, p.y / S], [110, 50]);
     world(ends);
     await pass(32);
-    assert.ok(!kinds().includes('playerbed') && (ends.length || !kinds().includes('playerwall')));
+    assert.ok(!kinds().includes('playerbed') && !kinds().includes('playerwall'));
   }
 });
 
@@ -159,6 +159,42 @@ test('all of it has to be on its window: narrower than that and it breaks, but n
     await pass(32);
     assert.deepEqual([kinds().includes('playerbed'), bed.x / S], [at !== null, at ?? bed.x / S], when);
   }
+});
+
+// The top of a window from x1 to x2 and what it is later on, with a wall round a bed at 100 on it: `keep` of its places, `gone` of its cushions beaten out before that.
+async function walled(later, { keep = () => true, gone = () => false } = {}) {
+  const [me] = scene({ x1: 10, x2: 180 });
+  let now = { x1: 10, x2: 180 };
+  initWorld({ snapshot: () => ({ surfaces: [{ id: 'w', ownerId: 'win', kind: 'edge', y: 60 * S, ...Object.fromEntries(Object.entries(now).map(([end, x]) => [end, x * S])) }], occluders: [], floor: { y: 94 * S, x1: 0, x2: 200 * S }, viewport: { width: 200 * S, height: 100 * S } }) });
+  const wall = makeWall(me, { ledge: me.anchor.ledge, x: me.x }, wallPlaces(bedOfOne()).filter(keep));
+  wall.stands();
+  for (const b of wall.blocks) if (gone(b)) wall.hit(b);
+  now = later; refreshWorld();
+  await pass(32);
+  return { me, wall, stands: props.has(wall) };
+}
+
+test('a wall comes down when its window no longer reaches under all of it, but needs no ground where it has no cushions', async () => {
+  const toTheRight = { keep: p => p.side === 1 }, cases = [
+    [{ x1: 10, x2: 180 }, {}, true], [{ x1: 10, x2: 119 }, {}, true], [{ x1: 10, x2: 117 }, {}, false], [{ x1: 10, x2: 111 }, {}, false],
+    // (Its window's left end is where it's counted from: it goes along with that one.)
+    [{ x1: 10, x2: 200, to: 230 }, {}, true],
+    [{ x1: 10, x2: 117 }, toTheRight, false], [{ x1: 10, x2: 111 }, { keep: p => p.side === -1 }, true],
+    [{ x1: 10, x2: 111 }, { gone: b => b.x > 10 }, true], [{ x1: 10, x2: 111 }, { gone: b => b.x > 10 && b.row }, false],
+    [{ x1: 10, x2: 90 }, { keep: p => p.side === -1 }, false],
+  ];
+  for (const [later, how, stands] of cases) assert.equal((await walled(later, how)).stands, stands, `${JSON.stringify(later)} ${how.keep ?? ''} ${how.gone ?? ''}`);
+  for (const [later, how, stands] of cases) if (!stands) { await walled(later, how); await pass(4000); assert.deepEqual(kinds(), [], 'nothing of it stays behind'); }
+});
+
+test('while a wall goes into the pocket and its window ends, only those that are still out come loose', async () => {
+  const { me, wall } = await walled({ x1: 10, x2: 180 }), n = wall.blocks.length;
+  wall.packs({ to: () => ({ x: me.x, y: me.y - 4 * S }) });
+  await pass(260 + 40 * 4);
+  assert.ok(wall.blocks.every(b => b.t !== null));
+  wall.breaks();
+  const loose = wall.blocks.filter(b => b.t === null).length;             // (those that tumble have left the wall)
+  assert.ok(loose > 0 && loose <= n - 4, `${loose} of ${n} come loose`);
 });
 
 test('one that stays as it is keeps its scale and all its sizes, whatever size its maker has then', () => {
