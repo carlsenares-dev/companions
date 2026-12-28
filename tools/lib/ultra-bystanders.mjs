@@ -4,12 +4,13 @@ import { duelOn } from '../../engine/duel.js';
 import { testDesign } from '../skin/test-design.mjs';
 
 const { duel, watch } = await import('../../engine/fights.js');
-const { ability } = await import('../../engine/abilities.js');
+const { ability, ultrasOf } = await import('../../engine/abilities.js');
 
-// (With one made from a player skin.)
+// Whoever has an ultra (one made from a player skin too), and every ultra there is: { id: whose, name: which of its }.
 const skin = testDesign('gardener');
 designs[skin.id] = skin;
 export const attacks = [...ids.filter(id => designs[id].fight?.ultra), skin.id];
+export const ultras = attacks.flatMap(id => ultrasOf(designs[id]).map(name => ({ id, name })));
 export const FRAME = 16;
 const WINDOW = { id: 'shelf', kind: 'edge', x1: 80, x2: 1520, y: 460 };
 
@@ -31,23 +32,24 @@ export function steps(world, cast, far) {
   return world.runtime.on('drawn', look);
 }
 
-// Keep the cast and the random stream identical when replaying a cut.
-// all: false when the attack is aimed at the opponent only. aims: how many it is aimed at in the end.
-export async function scene(id, play, { defect, ultra, prepare, during, shelfId, all = true, aims = all ? 3 : 1 } = {}) {
+// Keep the cast and the random stream identical when replaying a cut. (name: which of its ultras, its first one if not said.)
+// all: false when the attack is aimed at the opponent only. aims: how many it is aimed at in the end. screen: another size ([width, height]).
+export async function scene(id, play, { defect, ultra, prepare, during, shelfId, all = true, aims = all ? 3 : 1, name = ultrasOf(designs[id])[0], screen: [width, height] = [1600, 900] } = {}) {
   const [foe, shelf, floor] = ['bit', shelfId ?? 'duck', shelfId === 'byte' ? 'duck' : 'byte', 'chrome'].filter(other => other !== id);
+  const at = x => x * width / 1600;
   const world = await live([id, foe, shelf, floor], {
-    surfaces: [WINDOW], seed: `bystanders:${id}`, options: { gatherings: 'never' },
+    surfaces: [{ ...WINDOW, x1: at(WINDOW.x1), x2: at(WINDOW.x2), y: WINDOW.y * height / 900 }], width, height, seed: `bystanders:${id}`, options: { gatherings: 'never' },
   });
   const { runtime } = world, [A, B, C, E] = [id, foe, shelf, floor].map(world.me);
   let regions = [], D, allTargets = false;
-  const random = Math.random, move = ability(designs[id].fight.ultra), original = move?.ultra;
+  const random = Math.random, move = ability(name), original = move?.ultra;
   runtime.on('hitRegions', list => { regions = list; });
   try {
     assert.ok([A, B, C, E].every(me => runtime.inspect.cast.includes(me)), 'all four companions are on screen');
-    world.place(id, 'floor', 450);
-    world.place(foe, 'floor', 810);
-    world.place(shelf, WINDOW.id, 1120);
-    world.place(floor, 'floor', 1400);
+    world.place(id, 'floor', at(450));
+    world.place(foe, 'floor', at(810));
+    world.place(shelf, WINDOW.id, at(1120));
+    world.place(floor, 'floor', at(1400));
     await world.until(() => [A, B, C, E].every(me => me.idle));
     prepare?.({ world, runtime, A, B, C, E });
     const own = new Map([A, B, C, E].map(me => [me, {
@@ -81,7 +83,7 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
     runtime.commands.runPair(A, B, (gA, gB) => {
       const done = duel(gA, gB, { shown: true, hits: [1, 9] });
       D = duelOn();
-      D.f.get(A).stands = !during;
+      Object.assign(D.f.get(A), { stands: !during, ultra: name });
       if (during) for (const f of D.f.values()) f.calm = true;
       for (const me of [C, E]) runtime.commands.run(me, g => watch(g, D));
       return done;
@@ -96,10 +98,10 @@ export async function scene(id, play, { defect, ultra, prepare, during, shelfId,
     await world.until(() => D?.ultra, 5000);
     await world.until(() => D.ultra.targets.length === aims, 550);
     Math.random = random;
-    const at = world.now;
+    const began = world.now;
     assert.ok(D.ultra.on && D.ultra.by === A && allTargets, 'last stand began');
     if (aims === 3) assert.deepEqual(D.ultra.targets.map(me => me.design.id).sort(), [foe, shelf, floor].sort(), 'all three targets');
-    return await play({ world, runtime, A, B, C, E, D, own, at, floorY, regions: () => regions });
+    return await play({ world, runtime, A, B, C, E, D, own, at: began, floorY, regions: () => regions });
   } finally {
     if ((defect || ultra) && original) move.ultra = original;
     await world.close();
@@ -111,7 +113,7 @@ function appearance(me) {
   return [me.alpha, me.sink, me.tint, anchor?.ledge.id, anchor?.rest, anchor?.dx, me.s, shape.bw, shape.bh, shape.leg];
 }
 
-export async function trace(id) {
+export async function trace(id, name) {
   return scene(id, async ({ world, D, at, B, C, E }) => {
     const cast = [D.ultra.by, B, C, E];
     let before = cast.map(appearance);
@@ -149,5 +151,5 @@ export async function trace(id) {
       moments.add(middle);
     }
     return { span: frames * FRAME, moments: [...moments].sort((a, b) => a - b).map(frame => frame * FRAME) };
-  });
+  }, { name });
 }

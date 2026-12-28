@@ -53,17 +53,30 @@
     "travel": ["zipparcel"],
     "attack": "filedunder"
   },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "skins": {
     "manila": {
       "label": "Paper folder",
       "colors": { "T": "#B8935A", "F": "#E6CB94", "H": "#F3DFB4", "K": "#A67F49", "I": "#5E4524", "arms": "#B8935A", "legs": "#A67F49" }
     }
+  },
+  "wardrobe": {
+    "suit": { "arms": "j", "legs": "p",
+      "front": { "on": ["jjjlwkkwljjj", "jjjjlttljjjj", "jjjjjttjjjjj"] },
+      "side": { "on": ["jjjjjlwkw", "jjjjjjltl", "jjjjjjjtj"] } },
+    "hoodie": { "arms": "m",
+      "front": { "behind": [-1, -1, ["h............h"]], "on": ["hhhhhhhhhhhh", "mmmmsmmsmmmm", "mmmpsppppmmm"] },
+      "side": { "behind": [-2, -1, ["hh", "hh"]], "on": ["hhhhhhhhh", "mmmmmsmms", "mmmmppppm"] } },
+    "cape": {
+      "front": { "behind": [-3, -1, ["..oo..........oo..", "..oiiiiiiiiiiiio..", ".ooiiiiiiiiiiiioo.", ".ooiiiiiiiiiiiioo.", "oooiiiiiiiiiiiiooo"]], "on": ["ooo.......oo", "oo........go", "............"] },
+      "side": { "behind": [-4, -1, ["...oo....", "..oooiii.", ".ooooiii.", ".ooooiii.", "oooooiii."]], "on": ["oo.......", "oog......", "........."] } },
+    "armor": { "arms": "m", "legs": "p",
+      "front": { "behind": [-1, -1, ["l............l"]], "on": ["lmdllllmmdlm", "mmdlmmmmmdmm", "dddddddddddd"] },
+      "side": { "on": ["lmdllllmd", "mmdlmmmmd", "ddddddddd"] } },
+    "scarf": {
+      "front": { "on": ["rrrrrrrrrrrr", "dddddddddddd", "............"], "over": [-1, 0, ["r............r", ".........rd...", ".........ws...", ".........rd..."]] },
+      "side": { "on": ["rrrrrrrrr", "ddddddddd", "........."], "over": [6, 1, ["rd", "ws", "rd"]] } },
+    "chain": { "give": 0,
+      "front": { "on": ["gg........gg", "..dg....gd..", "....gddg...."], "over": [5, 2, ["ll", "ll"]] },
+      "side": { "on": ["gg......g", "..dg...gd", "....gdgd."], "over": [5, 2, ["ll", "ll"]] } }
   }
 }

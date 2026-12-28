@@ -17,7 +17,7 @@ import { TEST_SKINS } from '../skin/test-skins.mjs';
 const { discoverLedges } = await import('../../engine/world.js');
 const { travelTo } = await import('../../engine/travel.js');
 const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubble: 'bubbleSpot' };   // (what looks for room there)
-const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace'];                                // ("ultra": the giant, in a duel)
+const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake'];                  // ("ultra": the giant, in a duel)
 const RESTS = ['playerarmor', 'playerbows', 'playerlikeness', 'playerpockets', 'playerswap'];
 
 const { values: options } = parseArgs({ options: { for: { type: 'string', default: '540' }, seed: { type: 'string', default: '1' }, moves: { type: 'string' }, only: { type: 'string' } } });
@@ -62,8 +62,6 @@ async function tryOne(move, k) {
   const me = put(pick(skins), { skin: pick([undefined, undefined, 'gold', 'rainbow']), block: pick([undefined, 'linen', 'sleepy', 'parcel', 'gone']) });
   const company = trip ? [] : Array.from({ length: pick(BIG.includes(move) ? [0, 1, 1, 2, 4, 9] : [0, 1, 1]) || (BIG.includes(move) && move !== 'playergiant' ? 1 : 0) }, () => put(pick([...skins, ...others])));
   const cut = Math.random() < 0.55 ? between(100, trip ? 7000 : 12500) : Infinity, how = pick(['pick', 'pick', 'pickother', 'window', 'narrower', 'move', 'leave', 'leaveother', 'again']);
-  if (options.only !== undefined) globalThis.TRACE = (...all) => console.log('TRACE', Math.round(st.now()), ...all);
-  if (options.only !== undefined) for (const o of [me, ...company]) { let v = o.pose.stride; Object.defineProperty(o.pose, 'stride', { get: () => v, set: x => { if (!x !== !v) console.log(Math.round(st.now()), o.design.id, x, new Error().stack.split('\n').slice(2, 6).join(' | ')); v = x; }, enumerable: true, configurable: true }); }
   let did = false, letGo = Infinity, over = 0, together = false;
   const bad = text => findings.push(`${move} ${k} (${me.design.id} at ${s}, ${w} by ${h}, with ${company.map(o => o.design.id).join(', ') || 'nobody'}${did ? `, ${how} at ${Math.round(cut)} ms` : ''}): ${text}`);
   try {

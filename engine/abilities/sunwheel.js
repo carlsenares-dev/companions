@@ -1,5 +1,6 @@
 // Apollo whistles the sun down. The rim turns around a face that stays perfectly still.
-import { env, animate, clamp, easeOut, easeInOut, lerp, hash, clockNow } from '../core.js';
+// Whoever it is for may get away while it is almost there (miss.js): then it rolls over the bare ground and out, and evening falls at once.
+import { env, animate, clamp, easeOut, easeInOut, lerp, hash } from '../core.js';
 import { cast, setShape, spotPoint, handPoint, drawCompanion } from '../companion.js';
 import { floorY } from '../world.js';
 import { props } from '../stage.js';
@@ -7,9 +8,11 @@ import { NOTES } from '../props.js';
 import { keeps } from '../lost.js';
 import { blendHex } from '../color.js';
 import { sunOf } from './sunlight.js';
-import { before, flies, clash } from './godsclash.js';
+import { emptyPlace, animateUntil } from './miss.js';
 
-const PI = Math.PI, HIT = 6350, END = 9730;
+const PI = Math.PI, HIT = 6350, SET = 8400, END = 9730;
+const ROLLS = 5080, MISSED = 1160, OUT = 0.62;    // ms: from when on it rolls at them; how long the rest takes once its foe has got away, and the sun's part of that
+const UP = 360;                                   // ms: so long it takes to get up there
 const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 const arc = k => Math.sin(PI * k);
 const smooth = (t, a, b) => easeInOut(part(t, a, b));
@@ -140,7 +143,7 @@ function sun(c, art, p, { x, y, r, angle }, heat = 0, rider = false, bottom = fa
   c.restore();
 }
 
-function horse(c, art, p, { x, y, s, dir, lean, beat, lookBack }) {
+function horse(c, art, p, { x, y, s, dir, lean, beat }) {
   if (!s || x < -30 * s || x > env.W + 30 * s) return;
   c.save();
   c.translate(Math.round(x), Math.round(y));
@@ -150,11 +153,7 @@ function horse(c, art, p, { x, y, s, dir, lean, beat, lookBack }) {
   for (const near of [false, true]) {
     if (near) {
       c.save(); c.translate(-9, -1); c.rotate(0.25 * Math.sin(beat)); c.drawImage(art.tail(), -13, -4); c.restore();
-      if (lookBack) {
-        c.drawImage(art.body(), 0, 10, 35, 8, -16, -3, 35, 8);
-        c.save(); c.translate(9, 0); c.scale(-1, 1);
-        c.drawImage(art.body(), 0, 0, 35, 10, -16, -13, 35, 10); c.restore();
-      } else c.drawImage(art.body(), -16, -13);
+      c.drawImage(art.body(), -16, -13);
     }
     for (const front of [false, true]) {
       const phase = beat + (near ? 1.35 : 0) + (front ? 0 : PI + 0.7);
@@ -248,11 +247,11 @@ function burst(c, p, x, y, k, h, rays = 32) {
   c.restore();
 }
 
-function music(c, me, p, t, dir) {
+function music(c, me, p, t, dir, nobody) {
   const s = me.s;
   for (const [i, start] of [380, 8540, 8850].entries()) {
     const k = part(t, start, start + 830);
-    if (!k || k === 1) continue;
+    if (!k || k === 1 || i && nobody) continue;
     const x = me.x + dir * (6 + k * 9 + Math.sin(k * 6 + i)) * s, y = me.y - (12 + k * 17) * s;
     c.globalAlpha = 1 - k ** 3;
     for (const [u, v] of NOTES[i % NOTES.length]) box(c, i === 1 ? p.r : p.bronze, x + u * s, y + v * s, s, s);
@@ -266,7 +265,7 @@ function route(t, dir, list) {
   const h = unit(), turn = part(t, 4120, 5080);
   const x = across(t < 4120 ? lerp(1.26, 0.28, part(t, 2290, 4120)) : 0.28 - 0.12 * arc(turn), dir);
   const y = h * (0.34 + 0.24 * smooth(turn, 0, 1));
-  let prev = { x, y, r: h * (0.164 + 0.054 * turn), at: 5080 };
+  let prev = { x, y, r: h * (0.164 + 0.054 * turn), at: ROLLS };
   if (t <= prev.at) return prev;
   for (const o of list) {
     const k = part(t, prev.at, o.at), r = h * 0.305;
@@ -274,7 +273,7 @@ function route(t, dir, list) {
     if (k < 1) return { x: lerp(prev.x, end.x, k), y: lerp(prev.y, end.y, easeOut(k)) - 0.025 * h * arc(k), r: lerp(prev.r, r, k) };
     prev = end;
   }
-  const away = part(t, prev.at, 8400), set = smooth(away, 0.44, 1);
+  const away = part(t, prev.at, SET), set = smooth(away, 0.44, 1);
   const r = h * lerp(0.305, 0.155, easeOut(away));
   return { x: lerp(prev.x, across(1.015, dir), easeOut(away)),
     y: lerp(prev.y, floorY() - r, easeOut(away)) + set * r * 2.8, r };
@@ -352,7 +351,6 @@ function parade(me, dir, list) {
       c.save(); c.beginPath(); c.rect(0, 0, W, floorY()); c.clip();
       sky(c, p, t, dir);
       const pack = team(t, dir);
-      if (scene.pair?.length) pack.splice(2, 2, ...scene.pair);
       const hand = handPoint(me, 'R'), catchUp = smooth(t, 2220, 2900);
       const q = { x: lerp(wheel.x, hand.x, catchUp), y: lerp(wheel.y, hand.y, catchUp) };
       const s = Math.max(1, Math.round(unit() / 175));
@@ -362,7 +360,7 @@ function parade(me, dir, list) {
         star(c, q.x, q.y, Math.ceil(glint / 2), p.w);
       }
       for (const [i, h] of pack.entries()) {
-        if (t > 2150 && (t < 4450 + i * 165 || scene.pair && i >= 2)) reins(c, p, i < 3 ? pack[i + 1] : q, h, s);
+        if (t > 2150 && t < 4450 + i * 165) reins(c, p, i < 3 ? pack[i + 1] : q, h, s);
         for (let j = 0; j < 11; j++) {
           const k = (j / 11 + t / 580) % 1;
           box(c, j % 3 ? p.g : p.r, h.x - h.dir * (8 + 30 * k) * h.s, h.y + (7 + 4 * Math.sin(j * 9 + k * 5)) * h.s, s, s);
@@ -399,7 +397,7 @@ function parade(me, dir, list) {
       }
       const k = part(t, 8170, 8750);
       if (k > 0 && k < 1) star(c, me.x + dir * (4 + 8 * k) * me.s, me.y - (8 + 6 * arc(k)) * me.s, Math.ceil(me.s * (1 - k)), p.o);
-      music(c, me, p, t, dir);
+      music(c, me, p, t, dir, list[0]?.empty);
       c.restore();
     } };
   return scene;
@@ -420,9 +418,14 @@ function saved(me) {
   };
 }
 
-async function ultra(g, targets, strike) {
+// Which way it rolls at the end, 1 to the right: toward the nearer edge.
+const rolls = foe => (foe?.x ?? env.W) >= env.W / 2 ? 1 : -1;
+// How long before it is right over whoever is alone there (ms) it's so near that one has to leap off, to be up there before its rim is under one's feet.
+const nears = foe => clamp((1.35 * 0.305 * unit() + 10 * env.S) / Math.abs(foe.x - across(0.28, rolls(foe))) * (HIT - ROLLS), UP, HIT - ROLLS);
+
+async function ultra(g, targets, strike, slips = () => null) {
   const me = g.me, home = { x: me.x, y: me.y }, restore = saved(me);
-  const dir = (targets[0]?.x ?? env.W) >= env.W / 2 ? 1 : -1;
+  const dir = rolls(targets[0]);
   const list = targets.map(foe => {
     const { gen, x, y } = foe;
     return { foe, x, y, here: () => cast.includes(foe) && foe.gen === gen && !foe.held };
@@ -433,9 +436,12 @@ async function ultra(g, targets, strike) {
   scene.leap = list.some(o => Math.abs(o.y - list[0].y) > me.s * 6);
   props.add(scene);
   try {
-    await animate(END, g, k => {
-      const t = scene.t = k * END;
-      for (const o of list) if (!o.done && o.here()) {
+    const [only] = list;
+    let asked = list.length > 1;                    // (it asks where it is for one alone)
+    const last = nears(only) + 130;
+    const step = t => {
+      scene.t = t;
+      for (const o of list) if (!o.done && !o.empty && o.here()) {
         o.x = o.foe.x; o.y = o.foe.y - o.foe.jump;
       }
       // Even at a slow frame rate show the contact before rolling on to the next ledge.
@@ -448,9 +454,24 @@ async function ultra(g, targets, strike) {
       for (const o of list) if (!o.done && t >= o.at) {
         const { foe } = o;
         o.done = true;
+        if (o.empty) continue;
         const picture = { ...foe, pose: { ...foe.pose, eyes: 'closed' }, hit: null, shape: { ...foe.shape }, rot: 0, jump: 0, tint: () => '#994230' };
         if (strike(foe) && o.here()) o.picture = picture;
       }
+    };
+    await animateUntil(END, g, k => {
+      const t = k * END;
+      if (!asked && t >= HIT - last) {
+        asked = true;
+        const place = emptyPlace(slips, only.foe, last);
+        if (place) Object.assign(only, { x: place.x, y: place.y, empty: true });
+      }
+      step(t);
+      return only.empty && t >= HIT;
+    });
+    if (only.empty) await animate(MISSED, g, k => {
+      step(k < OUT ? lerp(HIT, SET, k / OUT) : lerp(SET, END, (k - OUT) / (1 - OUT)));
+      if (scene.t > 8070) Object.assign(me.pose, { armR: 'side', eyes: 'wide' });
     });
   } finally {
     props.delete(scene);
@@ -459,118 +480,12 @@ async function ultra(g, targets, strike) {
   }
 }
 
-// A spoke points at the other god. Aim down from above on the floor, up from below
-// on a high window, so there's room for the whole disc on either approach.
-function poised(at, dir) {
-  const h = unit(), r = h * 0.21, up = at.y > h / 2 ? 1 : -1;
-  const tilt = Math.atan2(up, dir * 0.85);
-  return { x: at.x - 1.5 * r * Math.cos(tilt), y: at.y - 1.5 * r * Math.sin(tilt), r, angle: tilt + PI / 2 };
+// It fills the whole height there, he rides on top of it, and it rolls on to the side it has been rolling to. So the way out is over both of them.
+// (Straight up one stays there until it has rolled away from under one.)
+function clear(me, foe) {
+  const r = 0.305 * unit(), over = Math.min(foe.y, 1.92 * r) + (me.shape.bh + me.shape.leg + 8) * me.s;
+  const early = nears(foe) - UP;
+  return [{ side: -rolls(foe), over, early }, { side: 0, over, early, after: 300 }];
 }
 
-function unhitched(me, scene) {
-  const { dir, art, p, wheel } = scene, since = clockNow();
-  const horses = scene.pair;
-  const loose = { kind: 'looseWheel', owner: me, draw(now) {
-    const { ctx: c, W } = env, t = now - since, h = unit(), k = part(t, 0, 1490);
-    if (k === 1) { props.delete(loose); return; }
-    c.save(); c.beginPath(); c.rect(0, 0, W, floorY()); c.clip();
-    const r = wheel.r * (1 - 0.62 * easeOut(k));
-    sun(c, art, p, { x: lerp(wheel.x, across(0.94, dir), easeOut(k)), y: lerp(wheel.y, floorY() + r * 2, k * k),
-      r, angle: wheel.angle + 6 * dir * easeOut(k) });
-    const flee = part(t, 100, 860);
-    for (const horseAt of horses) {
-      const turn = t > 105 && t < 565;
-      horse(c, art, p, { ...horseAt, beat: horseAt.beat + t / 72, x: horseAt.x + dir * W * flee ** 2,
-        y: horseAt.y - h * 0.095 * arc(flee), lean: -0.5 * (1 - flee), lookBack: turn });
-    }
-    const roll = part(t, 0, 1060), radius = h * 0.074, ground = floorY() - radius;
-    const bounce = part(roll, 0.58, 1);
-    c.translate(wheel.x - dir * h * 0.46 * roll, lerp(wheel.y, ground, Math.min(1, roll / 0.58) ** 2) - radius * 2 * arc(bounce));
-    c.rotate(-dir * roll * 9);
-    c.scale(radius / 12, radius / 12);
-    for (let j = 0; j < 12; j++) {
-      c.rotate(PI / 6);
-      box(c, p.r, -4, -12, 8, 3);
-      box(c, p.g, -3, -12, 6, 2);
-      if (j % 2) box(c, p.bronze, -1, -9, 2, 10);
-    }
-    star(c, 0, 0, 2, p.g);
-    c.restore();
-  } };
-  return loose;
-}
-
-const HOLD = 5670;
-async function comes(g, foe, hold) {
-  const me = g.me, restore = saved(me), at = before(foe, me), dir = Math.sign(foe.x - me.x) || 1;
-  const scene = parade(me, dir, []);
-  scene.pair = [];
-  props.add(scene);
-  try {
-    await animate(HOLD, g, k => {
-      const t = scene.t = k * HOLD, a = smooth(t, 4620, HOLD), stop = poised(at, dir);
-      const q = route(Math.min(5080, t), dir, []), last = scene.wheel;
-      const x = lerp(q.x, stop.x, a), y = lerp(q.y, stop.y, a);
-      const r = lerp(q.r, stop.r, a), turn = last ? last.angle + (x - last.x) / r : 0;
-      const gap = stop.angle - turn;
-      scene.wheel = { x, y, r, angle: turn + (gap - Math.round(gap * 4 / PI) * PI / 4) * a };
-      // The rear team stops short above the other god, straining against the reins.
-      const brake = smooth(t, 4290, 5080);
-      if (brake) {
-        const h = unit(), side = dir > 0 ? 1 : 0;
-        scene.pair = team(Math.min(t, 4580), dir).slice(2).map((horse, i) => ({
-          ...horse, dir, x: lerp(horse.x, env.W * side - dir * (0.18 + i * 0.34) * h, brake),
-          y: lerp(horse.y, (0.19 + i * 0.09) * h, brake), s: lerp(horse.s, h / 153, brake),
-          lean: lerp(horse.lean, -0.47, brake), beat: horse.beat + brake * (t - 4580) / 75,
-        }));
-      }
-      setShape(me, 'side', 'side', dir);
-      Object.assign(me.pose, { eyes: t < 900 ? 'closed' : 'up', grip: 'none', armR: t < 900 ? 2.7 : t < 2500 ? 'side' : 2.45 - a, armL: t < 2500 ? 'side' : 'up' });
-      me.rot = dir * (0.25 * a - 0.14 * smooth(t, 2600, 3460));
-    });
-    await hold.until(g, () => ({ x: at.x, y: at.y }), () => {
-      props.delete(scene);
-      hold.leaves(unhitched(me, scene));
-    });
-    Object.assign(me.pose, { eyes: 'wide', armR: 'side' });
-    await hold.struck(g);
-  } finally {
-    props.delete(scene);
-    scene.art.release();
-    restore();
-  }
-}
-
-async function through(g, from, foe, hit) {
-  const me = g.me, restore = saved(me), dir = Math.sign(foe.x - me.x) || 1;
-  const p = palette(me), art = pictures(p), hand = () => handPoint(me, 'R');
-  const disc = { kind: 'flyingSun', owner: me, charge: 0, fade: 0, draw() {
-    const { ctx: c, W } = env, here = disc.head || hand(), h = unit();
-    const r = lerp(4 * me.s * disc.charge, h * 0.30, smooth(here.t ?? 0, 0.45, 1.86)) * (1 - disc.fade);
-    c.save(); c.beginPath(); c.rect(0, 0, W, floorY()); c.clip();
-    const rise = part(here.y, h * 0.22, h * 0.6) * 2 - 1;
-    sun(c, art, p, { x: here.x - dir * r * 0.48, y: here.y - rise * r * 0.86, r, angle: dir * (here.far ?? 0) / (h * 0.18) });
-    if (disc.fade) burst(c, p, here.x, here.y, disc.fade, h * 0.7);
-    c.restore();
-  } };
-  props.add(disc);
-  try {
-    setShape(me, 'side', 'side', dir);
-    Object.assign(me.pose, { grip: 'none', eyes: 'up' });
-    await animate(420, g, k => {
-      disc.charge = easeOut(k);
-      me.pose.armR = 2.65 * disc.charge;
-      me.rot = -dir * 0.23 * k;
-    });
-    await from.comes(g);
-    await animate(100, g, k => { me.pose.armR = 2.65 - k; me.rot = dir * (-0.23 + 0.48 * k); });
-    await flies(g, hand(), from, foe, at => { disc.head = at; }, hit);
-    await animate(530, g, k => { disc.fade = k; me.rot = dir * 0.25 * (1 - k); });
-  } finally {
-    props.delete(disc);
-    art.release();
-    restore();
-  }
-}
-
-export default { label: 'Sun wheel', ultra, comes, through, meets: { lands: HOLD, clash } };
+export default { label: 'Sun wheel', ultra, clear };

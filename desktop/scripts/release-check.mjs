@@ -5,6 +5,8 @@
 //
 // It asks GitHub through the gh command and changes nothing. What it checks:
 // - the run is for the tag v<version> of the app's version, or by hand on main, and the commit is on main;
+// - the whole of "Test" (.github/workflows/test.yml) passed for this commit, started by hand on main: a push tests only
+//   what it changed. (The builds test only what they need: the rest takes a slow machine half an hour, and fails there by chance.)
 // - a tag v<version> that exists already points at this commit;
 // - no release of this version exists. GitHub shows drafts only to a token that may write, which that
 //   job's may not: with `drafts` this asks nothing but this, in a job of its own whose token may;
@@ -87,6 +89,17 @@ function checkOnMain({ repo, sha }, ask) {
   if (status !== 'identical' && status !== 'behind') throw new Error(`the commit ${sha} is not on main (${status})`);
 }
 
+/** Throws unless the newest whole test run of the commit has passed: one by hand on main, which leaves nothing out. */
+export function checkTested({ repo, sha }, ask = github) {
+  const { workflow_runs: runs } = ask({ path: `repos/${repo}/actions/workflows/test.yml/runs?head_sha=${sha}&event=workflow_dispatch&branch=main&per_page=100` });
+  // (Asked for these and looked at again: a wrong yes would be hidden. The newest is the first.)
+  const [run] = runs.filter((r) => r.head_sha === sha && r.event === 'workflow_dispatch' && r.head_branch === 'main' && r.conclusion !== 'cancelled');
+  const how = 'Actions > Test > Run workflow, on main, and start this one again when it has passed';
+  if (!run) throw new Error(`nobody has run all tests for the commit ${sha}: ${how}`);
+  if (run.status !== 'completed') throw new Error(`the tests of this commit are still running (${run.html_url}): start this one again when they have passed`);
+  if (run.conclusion !== 'success') throw new Error(`the tests of this commit did not pass (${run.conclusion}, ${run.html_url}): ${how}`);
+}
+
 /** What is wrong with the environments' protection, as sentences (none: all is well). */
 export function environmentProblems({ repo }, ask = github) {
   const problems = [];
@@ -101,9 +114,12 @@ export function environmentProblems({ repo }, ask = github) {
       continue;
     }
     if (environment.deployment_branch_policy?.custom_branch_policies) {
-      const { branch_policies: policies } = ask({ path: `${path}/deployment-branch-policies?per_page=100` });
+      const { branch_policies: policies, total_count: count = policies.length } = ask({ path: `${path}/deployment-branch-policies?per_page=100` });
       const others = policies.filter((p) => !(p.type === 'branch' && p.name === 'main') && !(p.type === 'tag' && p.name === 'v*'));
       if (others.length) problems.push(`the environment ${name} is open to ${others.map((p) => `the ${p.type} ${p.name}`).join(', ')}: only main and the tags v* may use it`);
+      else if (count !== 2 || policies.length !== 2 || policies[0].type === policies[1].type) {
+        problems.push(`the environment ${name} needs exactly the branch main and the tag pattern v*`);
+      }
     } else {
       problems.push(`the environment ${name} is open to more than main and the tags v*`);
     }
@@ -142,7 +158,7 @@ export function checkRun({ repo, sha, refType, refName, version, endpoints, tria
   if (refType !== 'tag' && refName !== 'main') problems.push(`a release is made from main or from a version's tag, not from ${refName}. A trial can run anywhere`);
   const own = `https://github.com/${repo}/releases/latest/download/latest.json`;
   if (endpoints.length !== 1 || endpoints[0].toLowerCase() !== own.toLowerCase()) problems.push(`installed copies look for updates at ${endpoints.join(', ')}, not in this repository`);
-  for (const check of [checkOnMain, checkTag, noRelease]) {
+  for (const check of [checkOnMain, checkTested, checkTag, noRelease]) {
     try {
       check({ repo, sha, tag }, ask);
     } catch (e) {

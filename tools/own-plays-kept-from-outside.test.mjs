@@ -96,7 +96,7 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     const { runtime } = live;
     runtime.setOwn('bit', { animations: all(files) });
     assert.deepEqual([can(me, name), runtime.getCompanion('bit').does], [true, {}], 'on from the start, and that is no entry');
-    runtime.setCompanion('bit', { does: { [name]: false, jetpack: true } });
+    runtime.setCompanion('bit', { does: { [name]: false, 'party.host': true } });
     const text = textOf(live, 'bit').does;
     assert.deepEqual([can(me, name), text[name]], [false, false]);
     assert.deepEqual(await play(live, 'bit', as, { name: files[as].play.id }), [`${as} 1`], 'Show me has it all the same');
@@ -114,9 +114,9 @@ for (const as of ['idle', 'dance']) test(`${as}: one that is switched off stays 
     const { runtime } = live;
     runtime.setCompanion('bit', { size: 0 });
     runtime.setOwn('bit', { animations: all(files) });
-    assert.deepEqual([can(me, name), textOf(live, 'bit').does[name], runtime.getCompanion('bit').does.jetpack], [false, false, true]);
+    assert.deepEqual([can(me, name), textOf(live, 'bit').does[name], runtime.getCompanion('bit').does['party.host']], [false, false, true]);
     runtime.setCompanion('bit', { does: { ...runtime.getCompanion('bit').does, [name]: true } });
-    assert.deepEqual([can(me, name), name in textOf(live, 'bit').does, textOf(live, 'bit').does.jetpack], [true, false, true]);
+    assert.deepEqual([can(me, name), name in textOf(live, 'bit').does, textOf(live, 'bit').does['party.host']], [true, false, true]);
     runtime.setOwn('bit', { animations: [] });
     runtime.setOwn('bit', { animations: all(files) });
     assert.equal(can(me, name), true, 'on again it stays on, too');
@@ -167,7 +167,7 @@ const STRANGE = {
   'nothing': undefined, 'null': null, 'a number': 7, 'a text': A, 'an empty text': '', 'yes': true, 'a list': [A, B], 'a list of lists': [['walk', A]], 'an empty list': [],
   'ids that are none': { walk: 'my-', fly: 'my-00000000000', sleep: 'my-0000000000001', attack: 'MY-000000000001' }, 'ids with a line behind': { walk: `${A}\n`, sleep: ` ${A}`, attack: `${A} ` },
   'big letters': { walk: 'my-00000000000A', sleep: 'my-ÄÖÜ000000001' }, 'other types': { walk: 1, fly: null, sleep: [A], attack: { id: A } }, 'one good among them': { walk: A, fly: 3, sleep: 'gold', attack: B },
-  'moments that are none': { idle: A, hop: A, Walk: A, 'walk ': A, '': A, 0: A }, 'another companion\'s name': { walk: `bit.${A}`, sleep: 'bit' },
+  'moments that are none': { idle: A, travel: A, jump: A, Walk: A, 'walk ': A, '': A, 0: A }, 'another companion\'s name': { walk: `bit.${A}`, sleep: 'bit' },
   'a hundred thousand': many(i => [`walk${i}`, A]), 'a hundred thousand and a good one': { ...many(i => [`m${i}`, madeId(i)]), sleep: B }, 'very long': { walk: 'my-'.padEnd(3e6, '0'), attack: B },
   'what every object has': { constructor: A, toString: A, hasOwnProperty: A, valueOf: A, sleep: A }, 'deep': JSON.parse(`${'{"walk":'.repeat(3000)}"${A}"${'}'.repeat(3000)}`),
 };
@@ -177,7 +177,7 @@ const RAW = { '__proto__ in it': `{"__proto__":{"walk":"${A}"},"sleep":"${B}"}`,
 const goodOf = plays => Object.fromEntries(MOMENTS.filter(as => plays && typeof plays === 'object' && !Array.isArray(plays) && Object.hasOwn(plays, as) && typeof plays[as] === 'string' && GOOD.test(plays[as])).map(as => [as, plays[as]]));
 const REST = { skin: 'gold', outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm', parachute: { color: 'match', pattern: 'stripes' }, does: { chair: false } };
 
-for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has for the picks, only good ones are kept, nothing throws and nothing else of the settings is lost`, async () => {
+for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has for the picks, only good ones play, nothing throws and nothing else of the settings is lost`, async () => {
   const rows = [...Object.entries(STRANGE).map(([what, plays]) => [what, JSON.stringify({ ...REST, plays })]), ...Object.entries(RAW).map(([what, plays]) => [what, `${JSON.stringify(REST).slice(0, -1)},"plays":${plays}}`])];
   const files = markedMoments(read('duck'));
   for (const [what, text] of rows) {
@@ -194,7 +194,8 @@ for (const from of ['the storage', 'setCompanion']) test(`whatever ${from} has f
       assert.deepEqual((me.design.plays ?? []).map(({ id }) => id).sort(), [files.idle.play.id, files.dance.play.id, ...MOMENTS.filter(as => files[as] && good[as] === files[as].play.id).map(as => good[as])].sort(), what);
       // Saved again, and read by the next one.
       runtime.setCompanion('duck', { size: 0 });
-      assert.deepEqual([textOf(live, 'duck').plays, textOf(live, 'duck').skin, live.saved.get('companion.duck').length < 2000], [good, 'gold', true], what);
+      const kept = from === 'the storage' && text.length < 16384 && settings.plays !== undefined ? settings.plays : good;
+      assert.deepEqual([textOf(live, 'duck').plays, textOf(live, 'duck').skin, live.saved.get('companion.duck').length < 2000], [kept, 'gold', true], what);
     }, from === 'setCompanion' ? {} : { saved: { 'companion.duck': text } });
   }
 });

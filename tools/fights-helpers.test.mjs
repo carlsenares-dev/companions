@@ -174,7 +174,7 @@ for (const roll of [small, god]) for (const opts of [{}, { side: -1 }, { on: 'wi
 
 test('both carried targets land before they sit and the helper reaches its friend', async () => {
   await match({ roll: god }, async ({ world, D, A, B, H, time, end }) => {
-    const move = ability(A.design.fight.ultra), old = move.ultra, sat = new Set(), falling = new Set();
+    const move = ability(D.f.get(A).ultra), old = move.ultra, sat = new Set(), falling = new Set();
     let reached = false, airborne = false;
     move.ultra = async (g, targets, strike) => {
       for (const me of targets) {

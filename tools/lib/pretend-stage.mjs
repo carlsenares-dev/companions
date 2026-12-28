@@ -26,13 +26,14 @@ let began = 0;                  // (each stage begins an hour after the last: wh
 // windows: [{ id, x1, x2, rise, foot, sit }] in companion pixels at scale s (rise: how high its top is above the floor;
 // sit false: only for standing, like a website's line of text).
 // rest: the stretches of the floor nothing passes under, [[x1, x2], ...] in companion pixels (a page's; else all of it).
+// canvas: what it is drawn on, where that isn't only measured (LoggedCanvas in logged-canvas.mjs).
 // start: the clock's time it begins at, for two stages with the same time (or later than all before).
-export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], rest = null, fps = 60, start: at }) {
+export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], rest = null, fps = 60, start: at, canvas = new BoundsCanvas() }) {
   let t = at ?? (began += 3600000), frames = [], timers = [], id = 0;
   const realRandom = Math.random;
   Math.random = randomFrom(seedOf(String(seed)));
   useClock({ now: () => t, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: t + ms, id: ++id }); return id; } });
-  Object.assign(env, { ctx: new BoundsCanvas().getContext('2d'), S: s, W: w * s, H: h * s, MIN_S: 1, MAX_S: 8, unit: 1 });
+  Object.assign(env, { ctx: canvas.getContext('2d'), S: s, W: w * s, H: h * s, MIN_S: 1, MAX_S: 8, unit: 1 });
   props.clear(); fx.clear(); cast.length = 0;
   const wins = windows.map(q => ({ foot: 0, ...q })), floor = () => env.H - 6 * s, errors = [];
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, floor: { y: floor(), x1: 0, x2: env.W, ...(rest && { rest: rest.map(q => q.map(x => x * s)) }) },

@@ -2,9 +2,9 @@
 // and from then on only the attack moves it. Whoever it isn't aimed at goes on as ever.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attacks, feet, scene, steps } from './lib/ultra-bystanders.mjs';
+import { feet, scene, steps, ultras } from './lib/ultra-bystanders.mjs';
 
-const { ability } = await import('../engine/abilities.js');
+const { ability, ultrasOf } = await import('../engine/abilities.js');
 const { travelTo } = await import('../engine/travel.js');
 const { animate, tick, wait } = await import('../engine/core.js');
 const { clockNow } = await import('../engine/clock.js');
@@ -14,12 +14,13 @@ const { watch } = await import('../engine/fights.js');
 const FALL = 5, CARRIED = 16;              // the most a frame of a fall is, and one of an attack that carries somebody or strikes it down (its own pixels)
 
 // Another hop of its own for one of them, once, and the big attack's beginning heard of.
-function staged({ hop = null, begins = () => {} }) {
+// (name: of which of its big attacks, its first one if not said.)
+function staged({ name = null, hop = null, begins = () => {} }) {
   const undo = [];
   return {
     undo: () => { for (const back of undo.reverse()) back(); },
     prepare(cast) {
-      const attack = ability(cast.A.design.fight.ultra), play = attack.ultra;
+      const attack = ability(name ?? ultrasOf(cast.A.design)[0]), play = attack.ultra;
       attack.ultra = (g, targets, strike) => { begins(targets); return play(g, targets, strike); };
       undo.push(() => { attack.ultra = play; });
       if (!hop) return;
@@ -36,10 +37,11 @@ function staged({ hop = null, begins = () => {} }) {
 }
 const TRIPS = ['hook', 'wormhole'];
 
-for (const id of attacks) for (const move of ['walk', 'hook', 'wormhole', 'duck', 'byte']) {
-  test(`${id} takes over a watcher during ${move}`, async () => {
+for (const { id, name } of ultras) for (const move of ['walk', 'hook', 'wormhole', 'duck', 'byte']) {
+  test(`${id}'s ${name} takes over a watcher during ${move}`, async () => {
     let began, at, run, size, me, unready;
     const stage = staged({
+      name,
       hop: ['duck', 'byte'].includes(move) ? null : (g, { C, E }) => travelTo({ ...(move === 'hook' ? E.anchor : C.anchor), dx: 360 }, g, move),
       begins() {
         began = clockNow();
@@ -64,6 +66,7 @@ for (const id of attacks) for (const move of ['walk', 'hook', 'wormhole', 'duck'
         assert.ok(C.anchor && C.alpha === 1 && !C.moving && !C.rot);
         assert.deepEqual(world.errors.map(String), []);
       }, {
+        name,
         shelfId: move === 'byte' ? 'byte' : 'duck',
         prepare(cast) { me = cast.C; size = me.s; stage.prepare(cast); },
         async during({ world, D, C, E }) {
@@ -85,14 +88,15 @@ for (const id of attacks) for (const move of ['walk', 'hook', 'wormhole', 'duck'
   });
 }
 
-for (const id of attacks) test(`${id}'s attack begins in the frame it lets loose in when nobody has anything to end`, async () => {
+for (const { id, name } of ultras) test(`${id}'s ${name} begins in the frame it lets loose in when nobody has anything to end`, async () => {
   let loose, began;
-  const stage = staged({ begins() { began = clockNow(); } });
+  const stage = staged({ name, begins() { began = clockNow(); } });
   try {
     await scene(id, async ({ D }) => {
       assert.equal(D.ultra.targets.length, 3);
       assert.equal(began, loose);
     }, {
+      name,
       prepare: stage.prepare,
       async during({ world, D, C, E }) {
         await world.until(() => [C, E].every(me => !me.jump && !me.moving && me.pose.armL !== 'up'));
@@ -136,6 +140,21 @@ test('one that is too high up to be down in time is left out, comes down by itse
 // An attack that takes its time, and does nothing to anybody until the blow.
 const slow = async (g, targets, strike) => { await wait(7000, g); targets.forEach(strike); };
 const beside = (world, me, o, off) => world.place(me.design.id, 'floor', o.x + off);
+
+test('whoever has been struck and does something else by now is not pushed aside for the one that goes down there', async () => {
+  await scene('ares', async ({ world, D, B, E }) => {
+    await world.until(() => D.ultra.struck.has(E), 3000);
+    world.runtime.commands.run(E, g => wait(4000, g));
+    await world.play(50);
+    beside(world, E, B, 12);
+    const x = E.x;
+    let moved = 0, together = 0;
+    world.runtime.on('drawn', () => { if (B.alpha === 1 && D.ultra.on) { together++; moved = Math.max(moved, Math.abs(E.x - x)); } });
+    await world.play(400);
+    assert.ok(together > 10 && moved < 0.01, `${moved} pixels, in ${together} frames`);
+    assert.deepEqual(world.errors.map(String), []);
+  }, { ultra: async (g, targets, strike) => { await wait(300, g); targets.forEach(strike); await wait(2500, g); } });
+});
 
 test('whoever it is aimed at starts nothing of its own until it is struck', async () => {
   await scene('ares', async ({ world, D, B, C, E }) => {

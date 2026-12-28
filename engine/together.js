@@ -5,7 +5,8 @@
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent } from './core.js';
 import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
-import { FILE, PARTY_COLORS, STAND, SPEAKER_ROWS, NOTES } from './props.js';
+import { FILE, PARTY_COLORS, NOTES } from './props.js';
+import { STAND, SPEAKER_ROWS, drawSpeaker, drawStand, drawPartyLight } from './party-props.js';
 import { travelTo, walkOn, arrive, baseOf } from './travel.js';
 import { surfaceBelow, FLOOR, floorY, castleLeft, floorRest, floorStretches, restsOnFloor } from './world.js';
 import { props } from './stage.js';
@@ -270,13 +271,15 @@ export async function party(g, invite) {
   const toward = d => (d > 0 ? 'right' : 'left');
   // The speaker comes out on one side, with a heavy thud...
   p.eyes = toward(at.dir);
-  const speaker = { kind: 'speaker', owner: me, ledge: at.ledge, dx: at.speakerDx, x: geo.x1 + at.speakerDx, y: geo.y, s, reveal: 0 };
+  const speaker = { kind: 'speaker', owner: me, ledge: at.ledge, dx: at.speakerDx, x: geo.x1 + at.speakerDx, y: geo.y, s, reveal: 0,
+    draw: now => drawSpeaker(speaker, now) };
   await unfold(g, 'speaker', speaker, SPEAKER_ROWS);
   fx.puff(speaker.x, speaker.y, s); pulse(me, 'squash');
   await wait(300, g);
   // ...the lights on the other, one lamp after the other.
   p.eyes = toward(-at.dir);
-  const stand = { kind: 'stand', owner: me, ledge: at.ledge, dx: at.standDx, x: geo.x1 + at.standDx, y: geo.y, s, reveal: 0, lit: 0 };
+  const stand = { kind: 'stand', owner: me, ledge: at.ledge, dx: at.standDx, x: geo.x1 + at.standDx, y: geo.y, s, reveal: 0, lit: 0,
+    draw: now => drawStand(stand, now) };
   await unfold(g, 'stand', stand, STAND.rows);
   for (let i = 1; i <= STAND.lamps.length; i++) {
     stand.lit = i;
@@ -452,7 +455,8 @@ export async function dance(g, P, endBeat = Infinity, only = null) {
   const a = me.anchor, geo = a?.ledge.geom();
   const roomy = !!(geo && a.dx !== undefined && a.dx > 6 * me.s && geo.x2 - geo.x1 - a.dx > 6 * me.s);
   const st = { on: null, off: 0 };
-  const light = { kind: 'partyLight', owner: me, of: me, party: P, hue: Math.floor(rand(0, PARTY_COLORS.length)) };
+  const light = { kind: 'partyLight', owner: me, of: me, party: P, hue: Math.floor(rand(0, PARTY_COLORS.length)),
+    draw: now => drawPartyLight(light, now, 'back'), drawFront: now => drawPartyLight(light, now, 'front') };
   if (!P.plain) props.add(light);                            // (no lights where there is no party: beside a snowman)
   // A slowpoke dances in slow motion: its moves go on a beat of its own, that much slower
   // ("danceTempo" in its moves: the sloth's), the host's lights and notes still on the music's.

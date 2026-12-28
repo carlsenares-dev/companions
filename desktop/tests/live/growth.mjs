@@ -99,8 +99,10 @@ function linesThatShow(entries, from, to) {
 // round never is compared: everything is loaded for the first time in it. Memory is that of `steady`, the processes that
 // are there in every stretch that is compared; `all` that of all processes. So the page process of a settings window that
 // was closed, which macOS may keep for a while, is in one but not in the other. `kinds`: what the processes of each kind
-// have and use, so that growth has an address.
-export function quietNumbers({ samples, stretches, entries, regulars }) {
+// have and use, so that growth has an address. `parts`: what the memory of the overlays' own pages is used for (overlayPages(); a
+// settings window's page isn't one of them, however long it is there), where the system says so (processes.mjs), and `kept`: what
+// those pages themselves say they keep (app/kept.js), with the last line of the stretch.
+export function quietNumbers({ samples, stretches, entries, regulars, system }) {
   const same = ids => ids.length === regulars.length && regulars.every(id => ids.includes(id));
   const silent = silences(entries);
   const found = stretches.map(({ round, from, to }) => {
@@ -112,16 +114,27 @@ export function quietNumbers({ samples, stretches, entries, regulars }) {
     return { round, from, to, why, shown, own };
   });
   const compared = found.filter(s => !s.why).flatMap(s => s.own), keys = compared.map(s => new Set(s.processes.map(p => p.key)));
-  const steady = p => keys.every(k => k.has(p.key));
+  const steady = p => keys.every(k => k.has(p.key)), overlays = new Set(overlayPages(samples, entries, system).map(p => p.key));
   return found.map(({ own, ...s }) => {
     if (own.length < 2) return s;
     const middle = of => median(own.map(of)), first = own[0], last = own.at(-1), ms = sum(own.slice(1), x => x.frames.ms);
+    const pages = own.map(x => x.processes.filter(p => p.parts && overlays.has(p.key))).filter(list => list.length), names = new Set(pages.flat().flatMap(p => Object.keys(p.parts)));
+    const parts = Object.fromEntries([...names].map(name => [name, median(pages.map(list => sum(list, p => p.parts[name] ?? 0)))])), kept = keptIn(entries, s.from, s.to);
     const kinds = [...new Set(own.flatMap(x => x.processes.map(p => p.kind)))].map(kind => ({ kind, memory: middle(x => memoryOf(x.processes, p => p.kind === kind)), cpu: loadBetween(first, last, p => p.kind === kind) }));
     return { ...s, memory: middle(x => memoryOf(x.processes, steady)), all: middle(x => memoryOf(x.processes)), processes: middle(x => x.processes.length),
-      cpu: loadBetween(first, last), kinds, frames: ms ? sum(own.slice(1), x => x.frames.drawn) / (ms / 1000) : 0,
+      cpu: loadBetween(first, last), kinds, parts, kept, frames: ms ? sum(own.slice(1), x => x.frames.drawn) / (ms / 1000) : 0,
       handles: own.every(x => x.processes.every(p => p.handles != null)) ? middle(x => sum(x.processes, p => p.handles)) : null,
       computer: middle(x => x.computer ?? 0), places: whereabouts(own) };
   });
+}
+
+// What the overlays' pages said last in that time that they keep, all of them together, or null: `counts`, { "canvases": 12, ... },
+// `canvases`, those of each file that made some, { "companion.js": { canvases, bytes }, ... }, and `marker`, how long ago
+// the oldest marker was thrown away that a page's browser hasn't cleaned up yet, in ms.
+function keptIn(entries, from, to) {
+  const last = [...new Map(entries.filter(e => e.kind === 'kept' && e.t >= from && e.t <= to).map(e => [e.overlay, e])).values()];
+  const together = (of, add) => Object.fromEntries([...new Set(last.flatMap(e => Object.keys(of(e))))].map(name => [name, add(last.map(e => of(e)[name]).filter(v => v !== undefined))]));
+  return last.length ? { counts: together(e => e.counts, list => sum(list, n => n)), canvases: together(e => e.canvases, list => ({ canvases: sum(list, x => x.canvases), bytes: sum(list, x => x.bytes) })), marker: Math.max(...last.map(e => e.marker ?? 0)) } : null;
 }
 
 // ---------- everything that is wrong ----------
@@ -129,12 +142,27 @@ export const at = t => `after ${Math.round(t / MINUTE)} min`;
 export const lasts = s => { const ms = s.to - s.from; return ms < 2 * MINUTE ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / MINUTE)} min`; };
 export const mb = bytes => `${Math.round(bytes / MB)} MB`, one = v => `${v.toFixed(1)}`;
 
-// The overlays' own page processes: those that had worked most at the first sample, before the settings window was open
-// for the first time (a system may keep an empty one ready). On macOS each web view has one of its own; WebView2 has
-// one for all pages of the app.
-function overlayPages([first], entries, system) {
-  const overlays = new Set(entries.filter(e => e.kind === 'overlay' && e.t <= first.t).map(e => e.overlay)).size;
-  return first.processes.filter(p => p.kind === 'page').sort((a, b) => b.seconds - a.seconds).slice(0, system === 'macOS' ? Math.max(1, overlays) : 1);
+// On macOS each overlay has a page process of its own. Match each new window to a new process, so a settings
+// page that stayed around can't count for a later overlay. The system doesn't name the window. At startup (before
+// settings) take the busiest pages, since there may be an empty one ready too. If several appear together later,
+// prefer the ones that keep working after that sample. Opening settings can itself take more time than an overlay.
+// WebView2 has one process for all pages of the app.
+function overlayPages(samples, entries, system) {
+  const starts = entries.filter(e => e.kind === 'overlay').sort((a, b) => a.t - b.t);
+  const windows = new Set(), seen = new Set(), pages = [], last = new Map();
+  for (const s of samples) for (const p of s.processes) if (p.kind === 'page') last.set(p.key, p.seconds);
+  let next = 0;
+  for (const { t, processes } of samples) {
+    while (starts[next]?.t <= t) windows.add(starts[next++].overlay);
+    const fresh = processes.filter(p => p.kind === 'page' && !seen.has(p.key));
+    for (const p of fresh) seen.add(p.key);
+    const count = system === 'macOS' ? Math.max(1, windows.size) : 1;
+    const later = p => t === samples[0].t ? 0 : last.get(p.key) - p.seconds;
+    fresh.sort((a, b) => later(b) - later(a) || b.seconds - a.seconds);
+    pages.push(...fresh.slice(0, count - pages.length));
+    if (system !== 'macOS' || (next === starts.length && pages.length === count)) break;
+  }
+  return pages;
 }
 
 // What is wrong with the app itself in any run of it, with samples that begin before a settings window was open:
@@ -142,7 +170,7 @@ function overlayPages([first], entries, system) {
 export function wrongWithTheApp({ samples, entries, system }) {
   const findings = [], notes = [], find = (t, what) => findings.push({ t, what });
   if (samples.length) {
-    const pages = overlayPages(samples, entries, system), watched = [...samples[0].processes.filter(p => p.kind === 'browser'), ...pages];
+    const pages = overlayPages([samples[0]], entries, system), watched = [...samples[0].processes.filter(p => p.kind === 'browser'), ...pages];
     for (const p of samples[0].processes) if (['gpu', 'network'].includes(p.kind)) {
       const gone = samples.find(s => !s.processes.some(x => x.key === p.key));
       if (gone) notes.push(`The ${p.kind} process that was there at the start is gone ${at(gone.t)}${gone.processes.some(x => x.kind === p.kind) ? ', another one is there' : ''}.`);
@@ -155,7 +183,11 @@ export function wrongWithTheApp({ samples, entries, system }) {
   for (const r of restarts(entries)) find(r.t, `the page of ${r.overlay} started again`);
   for (const s of silences(entries)) find(s.from, `the page of ${s.overlay} said nothing for ${lasts(s)}`);
   if (samples.some(s => s.processes.some(p => p.cycles === null))) notes.push('Windows did not say how many cycles some of the processes had used, so in part their share of a core is not known.');
-  const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => (e.kind === 'failed' ? `${e.id} stopped with an error: ` : 'an error: ') + String(e.message ?? e.text).split('\n')[0]);
+  const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => {
+    const what = e.kind === 'failed' ? `${e.id} stopped with an error` : 'an error';
+    const detail = e.message ?? e.text ?? e.source;
+    return detail ? `${what}: ${String(detail).split('\n')[0]}` : what;
+  });
   for (const [what, all] of errors) find(all[0].t, all.length > 1 ? `${what} (${all.length} times)` : what);
   return { findings, notes };
 }
@@ -179,7 +211,7 @@ function textOf({ entries, text }) {
 //   notes     what is worth knowing but isn't wrong
 export function judge({ samples, stretches, expected, problems, entries, text, rates, regulars, system }) {
   const findings = [...problems], notes = [], find = (t, what) => findings.push({ t, what });
-  const rounds = quietNumbers({ samples, stretches, entries, regulars }), good = rounds.filter(r => !r.why);
+  const rounds = quietNumbers({ samples, stretches, entries, regulars, system }), good = rounds.filter(r => !r.why);
   for (const r of rounds) if (r.why && r.round > 1) notes.push(`The quiet stretch ${at(r.from)} is not compared: ${r.why}.`);
 
   // ---------- growth ----------
@@ -225,6 +257,10 @@ const share = v => (v === null ? 'not known' : one(v));
 export function report({ title, about, rounds, compared, paused, text, rate, findings, notes, broke }) {
   const windows = rounds.some(r => r.handles != null), measured = rounds.filter(r => r.kinds), minutes = r => `${Math.round(r.from / MINUTE)}–${Math.round(r.to / MINUTE)}`;
   const kinds = [...new Set(measured.flatMap(r => r.kinds.map(k => k.kind)))];
+  // (What was never as much as a MB is left out.)
+  const most = name => Math.max(...measured.map(r => r.parts[name] ?? 0)), parts = [...new Set(measured.flatMap(r => Object.keys(r.parts)))].filter(name => most(name) >= MB).sort((a, b) => most(b) - most(a));
+  const told = measured.filter(r => r.kept), kept = Object.keys(told[0]?.kept.counts ?? {}), last = told.at(-1), makers = Object.entries(last?.kept.canvases ?? {}).sort(([, a], [, b]) => b.bytes - a.bytes).slice(0, 8);
+  const number = (name, v) => (v === undefined ? '–' : name.endsWith('bytes') ? `${one(v / MB)} MB` : v.toLocaleString('en'));
   const of = (r, kind) => { const k = r.kinds.find(x => x.kind === kind); return k ? `${mb(k.memory)}, ${k.cpu === null ? 'not known' : `${one(k.cpu)} %`}` : '–'; };
   return [`### ${title}: ${broke ? 'not run to the end' : findings.length === 1 ? 'one finding' : findings.length ? `${findings.length} findings` : 'nothing found'}${text.why && !broke ? ', one thing not tested' : ''}`, '',
     ...(broke ? [`**Not run to the end:** ${broke}`, ''] : []),
@@ -240,7 +276,10 @@ export function report({ title, about, rounds, compared, paused, text, rate, fin
     ...rounds.map(r => row([minutes(r),
       ...(r.memory === undefined ? Array(windows ? 8 : 7).fill('–') : [mb(r.memory), mb(r.all), r.processes, share(r.cpu), one(r.frames), ...(windows ? [r.handles] : []), `${Math.round(r.computer)} %`, r.places.map(([name, share]) => `${name} ${Math.round(share)} %`).join(', ')]),
       r.why ? `not compared: ${r.why}` : ''])), '',
-    ...(measured.length ? [row(['Memory and % of a core, min', ...kinds]), `|---|${kinds.map(() => '--:|').join('')}`, ...measured.map(r => row([minutes(r), ...kinds.map(kind => of(r, kind))])), ''] : [])].join('\n');
+    ...(measured.length ? [row(['Memory and % of a core, min', ...kinds]), `|---|${kinds.map(() => '--:|').join('')}`, ...measured.map(r => row([minutes(r), ...kinds.map(kind => of(r, kind))])), ''] : []),
+    ...(parts.length ? [row(["What the page's memory is used for, min", ...parts]), `|---|${parts.map(() => '--:|').join('')}`, ...measured.map(r => row([minutes(r), ...parts.map(name => (name in r.parts ? `${one(r.parts[name] / MB)} MB` : '–'))])), ''] : []),
+    ...(kept.length ? [row(['What the page keeps, min', ...kept, 'oldest marker not cleaned up']), `|---|${kept.map(() => '--:|').join('')}--:|`, ...measured.map(r => row([minutes(r), ...kept.map(name => number(name, r.kept?.counts[name])), r.kept ? `${one(r.kept.marker / MINUTE)} min` : '–'])), ''] : []),
+    ...(makers.length ? [`Most of the page's canvases, min ${minutes(last)}, by the file that made them: ${makers.map(([file, x]) => `${file} ${x.canvases} (${one(x.bytes / MB)} MB)`).join(', ')}.`, ''] : [])].join('\n');
 }
 
 // What is kept of a log of hours: all lines but the many that come all the time, of the lines about where everyone is

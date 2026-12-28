@@ -4,7 +4,7 @@
 //
 // Every picture has one pixel for a square and is put on the screen enlarged, so it is small however large the screen is.
 
-import { env, clamp, hash } from '../core.js';
+import { env, clamp, hash, easeInOut } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { evilLook } from '../skins.js';
 import { blit, colorOf } from '../pixels.js';
@@ -128,9 +128,10 @@ export function sparkOf(far, gold = false) {
 // ---------- the giant ----------
 // Clawd, as high as there is room, and each bit of it is a little one that stands on the head of the next. Measured in its own large squares, G
 // screen pixels each: 8 wide, 5 high, on legs 1.6 long, its arms 3.3 long. It is one picture for its body and one for an arm. The little
-// ones come onto them a row at a time (grow), and come off again in pieces (crumble).
+// ones come onto them a row at a time (grow), and come off again in pieces (crumble). What light there is comes from above: from its brow down
+// to its chest it gets darker (SHADE of the way to DUSK), and whoever is before it there stands out (`chest`: its color there, from afar).
 export const GIANT = { w: 8, h: 5, leg: 1.6, arm: 3.3, shoulder: 2.4 };
-const TILE = { w: 10, h: 4 }, EYES = [1.75, 6.25], LOOKS = [1.05, 2.65], LEGS = [1, 2.6, 5.4, 7], PIECE = { c: 4, r: 4 };
+const TILE = { w: 10, h: 4 }, EYES = [1.75, 6.25], LOOKS = [1.05, 2.65], LEGS = [1, 2.6, 5.4, 7], PIECE = { c: 4, r: 4 }, SHADE = 0.2, DUSK = '#17122B';
 export function giantOf(me, sheet, G, now) {
   const u = Math.max(1, Math.round(G / 28)), look = looks(me), tall = GIANT.h + GIANT.leg, eye = look.color('E', 0, 0, now);
   const cols = 2 * Math.round(GIANT.w * G / (TILE.w * u) / 2), rows = Math.round(tall * G / (TILE.h * u)), w = cols * TILE.w, h = rows * TILE.h;
@@ -144,17 +145,17 @@ export function giantOf(me, sheet, G, now) {
     if (Math.abs(side - EYES[0]) > 0.52 || y < LOOKS[0] || y > LOOKS[1]) return 'B';
     return Math.abs(y - (LOOKS[0] + LOOKS[1]) / 2) < tall / rows * 0.75 ? '-' : 'E';
   };
+  const shadeAt = r => SHADE * easeInOut(clamp(((r + 0.5) / rows * tall - 0.6) / 2, 0, 1));
   const stamp = ({ ctx }, c, r, isDark, base = under) => {
     ctx.fillStyle = isDark ? dark : base;
     ctx.fillRect(c * TILE.w + 2, r * TILE.h, TILE.w, TILE.h);
     // (Now and then one of them has its scarf on, the rest is Clawd's own color: so it is one Clawd, from afar.)
     sheet.into(ctx, ['stand', 'cheer', 'stand', 'salute'][Math.floor(hash(c, r, 6) * 4)], isDark ? DARK : hash(c, r, 5) < 0.1 ? 2 * Math.floor(hash(c, r, 8) * DRESSED / 2) : PLAIN, (c + 0.5) * TILE.w + 2, (r + 1) * TILE.h);
     // (Each a shade of its own, so that one sees where one ends and the next begins.)
-    const tone = hash(c, r, 12);
-    if (isDark || (tone > 0.3 && tone < 0.7)) return;
-    ctx.globalAlpha = 0.11; ctx.fillStyle = tone < 0.5 ? '#000000' : '#FFFFFF';
-    ctx.fillRect(c * TILE.w + 2, r * TILE.h, TILE.w, TILE.h);
-    ctx.globalAlpha = 1;
+    const tone = hash(c, r, 12), over = (color, k) => { ctx.globalAlpha = k; ctx.fillStyle = color; ctx.fillRect(c * TILE.w + 2, r * TILE.h, TILE.w, TILE.h); ctx.globalAlpha = 1; };
+    if (isDark) return;
+    if (tone <= 0.3 || tone >= 0.7) over(tone < 0.5 ? '#000000' : '#FFFFFF', 0.11);
+    if (ctx === body.ctx && shadeAt(r) > 0) over(DUSK, shadeAt(r));
   };
   // In the order they come: from the feet up, each row from the outside in, some a little ahead.
   const todo = [], eyes = [];
@@ -171,7 +172,7 @@ export function giantOf(me, sheet, G, now) {
   shadow.ctx.fillStyle = eye; shadow.ctx.fillRect(0, 0, 1, 1);
   arm.ctx.globalAlpha = 0.2; arm.ctx.fillStyle = '#FFE9C8'; arm.ctx.fillRect(2, 0, armCols * TILE.w, armRows * TILE.h); arm.ctx.globalAlpha = 1;
   const giant = {
-    u, G, count: todo.length + 2 * armCols * armRows, w: w * u, h: h * u, long: armCols * TILE.w * u, thick: armRows * TILE.h * u, top: 0,
+    u, G, chest: blendHex(shade(0.2), DUSK, SHADE), count: todo.length + 2 * armCols * armRows, w: w * u, h: h * u, long: armCols * TILE.w * u, thick: armRows * TILE.h * u, top: 0,
     // As much of it as there is by now (0 to 1), and how far its eyes are open.
     grow(k) {
       while (todo.length && todo[0].due <= k) { const { c, r, dark: line } = todo.shift(); stamp(body, c, r, line); giant.top = Math.max(giant.top, (rows - r) * TILE.h * u); }

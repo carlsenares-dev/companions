@@ -433,7 +433,7 @@ function prey(foe, S, made, by, duel) {
     Object.assign(p, ducks ? { armL: 'up', armR: 'up', eyes: 'closed' } : { armL: flees || foe.jump ? 'up' : waves ? 'up' : 'side', armR: flees || foe.jump ? 'up' : waves ? 'side' : 'up', eyes: flees ? (dir > 0 ? 'left' : 'right') : 'wide' });
   };
   // In its fist: from where it is into it, in a moment.
-  F.caught = t => { globalThis.TRACE?.('caught', F.mine, foe.gen, gen, foe.alpha, foe.held); if (!F.mine) return; setShape(foe, 'normal', 'front'); Object.assign(foe, { anchor: null, dest: null, moving: true, jump: 0 }); F.up = true; F.from = { x: foe.x, y: foe.y, t }; F.held = holding(foe, by); };
+  F.caught = t => { if (!F.mine) return; setShape(foe, 'normal', 'front'); Object.assign(foe, { anchor: null, dest: null, moving: true, jump: 0 }); F.up = true; F.from = { x: foe.x, y: foe.y, t }; F.held = holding(foe, by); };
   F.hangs = (t, fist, blow) => {
     if (!F.up || !F.mine || !F.held?.() || !fist) return;
     const k = easeOut(part(t, F.from.t, F.from.t + 110)), q = ledge.geom(), swing = part(t, blow - 210, blow);
@@ -443,7 +443,6 @@ function prey(foe, S, made, by, duel) {
   };
   // The blow took it: flat on the ground, and from here on it isn't ours any more.
   F.hit = x => {
-    globalThis.TRACE?.('hit', F.mine, F.up, foe.gen, gen, foe.alpha);
     if (F.mine && F.up) {
       const q = ledge.geom(), [lo, hi] = endsOf(ledge), to = clamp(x, lo + halfOf(foe), hi - halfOf(foe));
       setShape(foe, 'normal', 'front');
@@ -466,7 +465,6 @@ function prey(foe, S, made, by, duel) {
     F.struck = true;                                          // (nothing more to do with it)
   };
   F.letsGo = () => {
-    globalThis.TRACE?.('letsGo', F.mine, F.up, F.struck, foe.gen, gen, foe.held, foe.alpha, cast.includes(foe), foe.anchor?.rest, foe.pose.stride, foe.pose.legs);
     if (p.stride === F.stride) p.stride = 0;                   // (also when it falls by now, a fall doesn't put that back; but not once it walks by itself)
     if (!F.mine) return;
     if (foe.jump) Object.assign(foe, { y: foe.y - foe.jump, jump: 0, anchor: null });      // (in the middle of a hop)

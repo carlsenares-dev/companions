@@ -48,13 +48,12 @@ test('without a plan, or with one that isn\'t here, a design comes back as a cop
   }
 });
 
-test('every general way to travel stays on, also once the plan has ways of its own', () => {
-  const full = applyPlan(player('gardener')), general = ACTIONS.filter(a => a.general).map(a => a.id);
+test('it goes by the plan\'s ways to travel; the general ones are there to be switched on, as for every companion a person made', () => {
+  const full = applyPlan({ ...player('gardener'), id: 'my-robin0000001' }), general = ACTIONS.filter(a => a.general).map(a => a.id);
   assert.ok(general.length >= 4);
-  const later = { ...full, moves: { ...full.moves, travel: ['burrow'] } };
-  for (const design of [full, later]) for (const id of general) assert.equal(canByDefault(design, id), true, id);
-  assert.equal(canByDefault({ ...later, does: {} }, 'jetpack'), false);   // (without "does" they would go off)
-  assert.ok(canByDefault(full, 'playerbridge') && possible(full, 'playerbows'));
+  for (const id of general) assert.deepEqual([possible(full, id), canByDefault(full, id)], [true, false], id);
+  for (const id of plan.adds.moves.travel) assert.equal(canByDefault(full, id), true, id);
+  assert.ok(possible(full, 'playerbows'));
 });
 
 test('every move the plan names is there', async () => {

@@ -3,7 +3,7 @@
 // everybody has, by their ids below. Every switch has one place and every Show me can be played from here, which
 // tools/menu-moves.test.mjs holds for all companions: an action that is new in engine/catalog.js needs a place in here.
 import { actionsFor, attackMoves, attacksOn, can, canByDefault, eventOf, hasSwitch, turn } from '../../../engine/catalog.js';
-import { ability } from '../../../engine/abilities.js';
+import { ability, ultrasOf } from '../../../engine/abilities.js';
 import { isPlayName } from '../../../engine/plays-here.js';
 import { asChosen } from '../../../engine/settings.js';
 import { actionName, attackMoveName, attackName, sleepName, walkName } from '../../content.js';
@@ -15,7 +15,7 @@ const BASKETBALL = 'recycle-bin';
 const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
 // Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
-const MOMENTS = { walk: ['walk', 'fly'], sleep: ['sleep'], free: ['idle'], dances: ['dance'], attacks: ['attack'] };
+const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['attack', 'win', 'lose'] };
 export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key].includes(moment)) ?? null;
 
 // The groups, in their order, also those with nothing in them: { key, title, moments, rows }.
@@ -39,13 +39,13 @@ export function movesOf(runtime, me, theirs = []) {
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
   const these = (...ids) => ids.map(one => actions.find(action => action.id === one)).filter(Boolean).map(habit);
-  // The ways to travel that everybody has: one with ways of its own starts without them.
+  // The general ways to travel, where it can go by them: one that somebody made, with ways of its own, starts without them.
   const general = startsWithIt => actions.filter(action => action.general && canByDefault(design, action.id) === startsWithIt).map(habit);
 
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
   const attacks = several.length ? several.map(one => ({ id: one.id, key: one.id, label: attackMoveName(one), on: left.includes(one.id), isSwitch: true, locked: left.length === 1 && left[0] === one.id ? t('moves.keepOne') : null }))
     : [always('attack', 'pests:bug', attackName(design))];
-  const ultra = design.fight?.ultra, last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [];
+  const [ultra] = ultrasOf(design), last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [];
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
   return [

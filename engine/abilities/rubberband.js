@@ -94,7 +94,7 @@ export default {
             if (wrong.shift().kind === 'stuck') {
               show(late);
               p.stride = Math.PI / 2;                        // one leg in the air
-              ring = stick(me);
+              ring = stick(g);
               until = now + lerp(...STUCK, Math.random());
             } else {
               ahead = true;
@@ -162,7 +162,7 @@ export default {
     await wait(120, g);
     // Off the copy goes, and there it stays, stuck.
     const t0 = clockNow(), trail = leftBehind(me);
-    let ring = stick(me), here = false, alpha = FAINT;
+    let ring = stick(g), here = false, alpha = FAINT;
     const copy = onTime(me, now => {
       const t = Math.min(1, (now - t0) / ms), q = at(t), waits = t >= 1;
       return here ? null : { x: q.x, y: q.y, s: t < 0.5 ? s : toScale, alpha, face: waits && Math.floor((now - t0 - ms) / 260) > 0 ? -dir : dir, pose: { legs: waits ? 'stand' : 'walkB' } };
@@ -184,7 +184,7 @@ export default {
       await wait(260, g);
       if (chance(0.5)) {                                     // no: back in the middle of it, and down once more
         p.eyes = 'wide';
-        place(0.62); ring = stick(me);
+        place(0.62); ring = stick(g);
         await wait(420, g);
         await unstick(g, ring); ring = null;
         place(1);

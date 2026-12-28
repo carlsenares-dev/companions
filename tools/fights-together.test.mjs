@@ -172,6 +172,51 @@ test('a completed pair delivers its pending blow, then refuses a late call', asy
   });
 });
 
+for (const thrown of [false, true]) test(`beaten by two it sits there until the winner helps it up${thrown ? ', and an attack that has thrown it down itself does it no second time' : ''}`, async () => {
+  for (const [kind, stand] of [['A', 'beside'], ['A', 'across'], ['B', 'beside'], ['B', 'across']]) await match({ kind, stand, options: { thrown } }, async ({ A, B, D, world, accepted, end }) => {
+    let high = 0, sat = 0, stood = 0, near = null, claps = 0;
+    world.runtime.on('drawn', () => {
+      if (!accepted.length) return;
+      high = Math.max(high, D.met === undefined ? B.jump / B.s : 0);
+      if (B.pose.sit) sat++;
+      else if (sat && D.met === undefined) stood++;
+      if (D.met !== undefined) near ??= Math.abs(A.x - B.x);
+      claps += D.met === true && A.jump > 0 && B.jump > 0 && !B.pose.sit;
+    });
+    assert.equal((await end()).winner, A);
+    const said = `${kind}, ${stand}: ${high.toFixed(1)} pixels up, sat ${sat} frames, stood up ${stood}, ${near} apart, ${claps} frames of clapping`;
+    assert.ok(thrown ? high < 0.5 : high > 8, said);
+    assert.ok(sat > 30 && !stood && D.met === true && near < 40 * B.s && claps > 5, said);
+  });
+});
+
+for (const friendly of [true, false]) test(`thrown down by the attack of the two it keeps its eyes shut, ${friendly ? 'sits from the moment that is over' : 'until it reels and pops'}, and isn't lit up again`, async () => {
+  let foe;
+  // (It goes head over heels from the blow to the end of the attack.)
+  const frame = (g, gF, part, t) => {
+    if (part === 'after') Object.assign(Object.assign(foe, { jump: 14 * foe.s * Math.sin(Math.PI * t), rot: 2 * Math.PI * t, rotAround: 'center' }).pose, { eyes: 'closed' });
+  };
+  for (const [kind, stand] of [['A', 'beside'], ['A', 'across'], ['B', 'beside'], ['B', 'across']]) await match({ kind, stand, options: { thrown: true, after: 480, frame } }, async ({ A, B, D, world, accepted, end }) => {
+    foe = B;
+    D.friendly = friendly;
+    let frames = 0, awake = 0, stood = 0, lit = 0, reeled = 0, gone = false;
+    world.runtime.on('drawn', () => {
+      if (!accepted.length || D.ultra?.on !== false || D.met !== undefined || gone) return;
+      gone = B.alpha < 0.5;
+      if (gone) return;
+      frames++;
+      if (!B.pose.sit && ['wide', 'center'].includes(B.pose.eyes)) awake++;
+      if (!B.pose.sit) stood++;
+      if (['left', 'up', 'right', 'down'].includes(B.pose.eyes)) reeled++;
+      if (B.tint) lit++;
+    });
+    assert.equal((await end()).winner, A);
+    const said = `${kind}, ${stand}: of ${frames} frames after the attack ${awake} with its eyes open, ${stood} on its feet, ${reeled} reeling, ${lit} lit up`;
+    assert.ok(frames > 30 && !awake && !lit, said);
+    assert.ok(friendly ? !stood && !gone : reeled > 10 && gone, said);
+  });
+});
+
 test('a god can pair with a friend who arrives after the duel starts', async () => {
   await match({ kind: 'B', lateFriend: true }, async ({ A, plays, end }) => {
     assert.equal((await end()).winner, A);
@@ -238,10 +283,9 @@ for (const [how, cut] of Object.entries(ends)) for (const who of how === 'withou
         const me = who === 'friend' ? F : A;
         if (A.jump > 24) high++;
         const far = (o, px) => { if (px > (how === 'without its window' ? 32 : 20)) faults.push(`${moment} ms: ${o.design.id} went ${px.toFixed()} px in a frame`); };
-        // (Whoever is in the hand goes where that goes.)
-        steps(world, [A, B, F].filter(o => how !== 'picked up' || o !== me), far);
+        steps(world, [A, B, F], far);                    // (whoever is in the hand goes where that goes: it doesn't count)
         const letGo = cut(world, me);
-        if (how === 'picked up') { await world.play(300); letGo(); await world.frame(); steps(world, [me], far); }
+        if (how === 'picked up') { await world.play(300); letGo(); }
         await end();
         for (const o of world.runtime.inspect.cast) {
           const is = { anchor: !!o.anchor, alpha: o.alpha, s: o.s, rot: o.rot, jump: o.jump, tinted: o.tint === tint };

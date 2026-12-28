@@ -7,7 +7,7 @@
 // as a prop, wearing the skin of the one on screen if it's there. callUp() brings one up for other
 // moves too (Hades's idle: Cerberus at his feet).
 
-import { wait, animate, lerp, clamp, rand, pick, isCurrent, paced, easeOut, easeInOut } from '../core.js';
+import { wait, animate, lerp, clamp, rand, pick, puppetRun, paced, easeOut, easeInOut } from '../core.js';
 import { cast, makeCompanion, drawCompanion, morph, setShape, pulse, scaleOf } from '../companion.js';
 import { arrive, baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -31,7 +31,7 @@ const cerberusDesign = () => cast.find(o => o.design.id === 'cerberus')?.design 
 export function puppet(g, design, s, look = null) {
   const c = makeCompanion(design, s);
   if (look) c.look = look;
-  const gC = { me: c, duel: g.duel, get tempo() { return g.tempo; }, get n() { return isCurrent(g) ? c.gen : -1; } };
+  const gC = puppetRun(g, c, true);
   const prop = { kind: 'puppet', owner: g.me, alpha: 1, draw(now) { morph(c, now); drawCompanion(c, now); } };
   props.add(prop);
   return { c, gC, remove: () => props.delete(prop) };

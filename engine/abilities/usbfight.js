@@ -11,7 +11,7 @@ import { killMite, miteTo } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { drawPill, popIn, unitOf } from './badge.js';
-import { coat } from './paintover.js';
+import { coat, spread } from './paintover.js';
 import { blinkBusy, lightOn } from './usbparts.js';
 
 const FAR = 24;                  // a pest further off than this (its pixels) is far
@@ -43,10 +43,9 @@ const format = {
       blinkBusy(me);
       await animate(200, g, t => { fmt.k = popIn(t); });
       const paint = foe ? coat(foe, 'white', 900) : null;
-      await animate(1300, g, t => {
+      await spread(1300, g, foe, paint, t => {
         fmt.pct = 100 * t;
         fmt.blank = t;
-        if (paint) paint.progress = t;
         if (!foe) mite.alpha = Math.floor(t * 14) % 2 && t > 0.3 ? 0.55 : 1;   // it flickers
       });
       // Blank: it pops.
