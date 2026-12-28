@@ -10,9 +10,9 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { duelOn, bigAttack } = await import('../engine/duel.js');
 const { props } = await import('../engine/stage.js');
-const { ability, ultrasOf } = await import('../engine/abilities.js');
+const { ability } = await import('../engine/abilities.js');
 
-const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis', 'anubis', 'cupid', 'hermes', 'persephone', 'athena'];
+const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis', 'bastet'];
 const SMALL = { width: 760, height: 480, size: 3 }, TOP = { id: 'top', kind: 'edge', x1: 760, x2: 1240, y: 430 };
 const said = me => me?.design.id;
 
@@ -33,8 +33,7 @@ async function fight(a, b, { tries = null, at = [['floor', 520], ['floor', 970]]
     await world.until(() => duelOn()?.endAt < Infinity);
     const D = duelOn();
     assert.ok(D.gods, 'they fight as equals');
-    // (The first of the attacks of one that has several.)
-    for (const f of D.f.values()) Object.assign(f, { calm: true, ultra: ultrasOf(f.me.design)[0] });
+    for (const f of D.f.values()) f.calm = true;
     await world.until(() => [...D.f.values()].every(f => !f.attack && !f.hurt && !f.heldBy && f.me.anchor && !f.me.moving), 9000);
     if (at[2]) { world.place(a, ...at[0]); world.place(b, ...at[1]); }
     D.f.get(A).hp = 3;
@@ -173,9 +172,9 @@ test('a big attack that can\'t miss is never tried first', async () => {
   try { right(await ending('ares', 'zeus', { tries: true }), false, 'without a way out'); } finally { attack.clear = clear; }
 });
 
-test('Ares still comes between Aphrodite and the last blow, and then she tries nothing of her own: the two end it together', async () => {
+test('Ares still comes between Aphrodite and the last blow, and then she tries nothing first', async () => {
   const saw = await ending('zeus', 'aphrodite', { tries: true, more: ['ares'], at: [['floor', 900], ['floor', 620]] });
-  assert.deepEqual(saw.ultras.map(U => [said(U.by), said(U.friend)]), [['zeus', undefined], ['aphrodite', 'ares']]);
+  assert.deepEqual(saw.ultras.map(U => said(U.by)), ['zeus']);
   assert.deepEqual([!!saw.D.help?.rescue, said(saw.D.result.winner)], [true, 'aphrodite']);
 });
 

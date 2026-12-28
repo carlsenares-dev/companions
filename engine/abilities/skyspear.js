@@ -97,13 +97,13 @@ function tongues(x, y, u, n, high, fire, now, wide = 1) {
   }
 }
 
-// The great spear for one foe (`seen`, foe(): where that one is, lastSeen in miss.js): `k` (0..1) how far the clouds have torn open over it, `peek` how far its point is out of them, `fall`
+// The great spear for one foe (foe(): where that one is, lastSeen in miss.js): `k` (0..1) how far the clouds have torn open over it, `peek` how far its point is out of them, `fall`
 // how far it has fallen, `sink` how far the rocks are back in the ground. It goes through where the foe stands and on down to the
 // bottom of the screen. `made`: the drawings all of them share. `reach`: how far the fire races along the ground.
 // misses(place): its foe is gone, and it goes down on the empty place (emptyPlace in miss.js).
-function greatBlow(me, seen, fire, size, made, reach) {
+function greatBlow(me, target, fire, size, made, reach) {
   const { u, rows, blade, half, sunk, many } = size, s = me.s;
-  const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, missed: false, landed: null, foe: seen, x: seen().x, angle: 0, floor: floorY() };
+  const blow = { kind: 'greatSpear', owner: me, alpha: 1, k: 0, peek: 0, fall: 0, sink: 0, struck: false, missed: false, landed: null, foe: lastSeen(target), x: target.x, angle: 0, floor: floorY() };
   const age = now => (blow.landed === null ? -1 : (now - blow.landed) * (blow.missed ? FASTER : 1)), whole = () => blow.floor / Math.cos(blow.angle);   // (from the ground to the top of the screen, along it)
   // Where it will be: leaning toward where Ares hovers, unless its end or its point would be off the screen then.
   const aim = () => {
@@ -184,13 +184,13 @@ function greatBlow(me, seen, fire, size, made, reach) {
   return blow;
 }
 
-// A spear for each of the foes (all: where each of them is, lastSeen in miss.js), their squares u screen pixels big. gate(x, now, k): draws the clouds one comes out of, k of the way
+// A spear for each of the foes, their squares u screen pixels big. gate(x, now, k): draws the clouds one comes out of, k of the way
 // torn open. Returns { blows: one for each foe, as greatBlow says, half: how wide a blade is to either side, in squares, burn(part):
 // burns them away, from the end down, so far (0..1) }.
-export function skySpears(me, all, { fire, u, many, gate }) {
+export function skySpears(me, foes, { fire, u, many, gate }) {
   const size = measure(u, many), { rows, half, sunk } = size;
   const spear = kept(greatSpear(me, fire, size), u), slabs = [0.23, 0.15, 0.085].map(k => kept(slab(Math.max(4, Math.round(rows * k * (many ? 0.65 : 1))), fire), u));
-  const blows = all.map(seen => greatBlow(me, seen, fire, size, { spear, slabs, gate }, env.W / u / (many ? 4 : 1.6)));
+  const blows = foes.map(foe => greatBlow(me, foe, fire, size, { spear, slabs, gate }, env.W / u / (many ? 4 : 1.6)));
   const n = spear.px.length, goes = spear.px.map(([c, r], i) => [c, r, 0.8 * (1 - i / n) + 0.2 * hash(c, r, 2)]).sort((a, b) => a[2] - b[2]);
   let gone = 0;
   return { blows, half, burn(part) {

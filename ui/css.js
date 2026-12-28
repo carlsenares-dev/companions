@@ -42,14 +42,6 @@ const rules = String.raw`
 & .sw.small { width: 28px; height: 16px; }
 & .sw.small span { width: 12px; height: 12px; }
 & .sw.small.on span { left: 14px; }
-@media (forced-colors: active) {
-  & .sw { forced-color-adjust: none; border: 1px solid ButtonText; background: ButtonFace; }
-  & .sw span { top: 1px; left: 1px; border: 1px solid ButtonText; background: ButtonText; box-shadow: none; }
-  & .sw.on { background: Highlight; }
-  & .sw.on span, & .sw.small.on span { left: auto; right: 1px; border-color: HighlightText; background: HighlightText; }
-  & .sw:disabled { border-color: GrayText; }
-  & .sw:focus-visible { outline-color: Highlight; }
-}
 & .labeled { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); cursor: pointer; }
 & .labeled.on { color: var(--ink); }
 & .seg { display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: 11px; background: var(--well); min-width: 0; }

@@ -7,7 +7,7 @@ import { clockNow } from './clock.js';
 import { arrive, cast, setShape, pulse, spotPoint, spotScale, snapShape, resetPose, landsOn, standHere, scaleOf, ledgesFor } from './companion.js';
 import { FLOOR, surfaceBelow, visibleOn, windowList } from './world.js';
 import { fallDown, spotUnder } from './travel.js';
-import { ability, readyUltras } from './abilities.js';
+import { ability } from './abilities.js';
 import { can } from './catalog.js';
 import { happyHop } from './acts.js';
 import { BANG } from './props.js';
@@ -347,7 +347,7 @@ export default function helpers({
     face(me, god);
     snapShape(me);
     if (!sideHit) return;
-    await ability(readyUltras(me.design)[0])?.shield?.(g);
+    await ability(me.design.fight?.ultra)?.shield?.(g);
     await sideBlow(D, g);
     if (!helping(D)) return;
     if (D.favor.winner === god) {
@@ -459,7 +459,7 @@ export default function helpers({
       await lastCounter(D, g);
       if (D.friendly && f.hp <= 0) {
         const by = clockNow() + 2600;
-        while (!loser.pose.sit && !f.ownLoss && clockNow() < by) await guard(D, g, 80);
+        while (!loser.pose.sit && clockNow() < by) await guard(D, g, 80);
         await guard(D, g, 160);
       }
     };
@@ -759,10 +759,7 @@ export default function helpers({
     if (!move || !D.live() || !isCurrent(gF)) return false;
     D.favor = { winner: g.me };
     D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity };
-    const tint = gFoe.me.tint;
     const ended = await finishTogether(D, g.me, gFoe.me, true);
-    // A strip ends before helpedUp would clear the knockout tint.
-    if (ended && isCurrent(gFoe)) gFoe.me.tint = tint;
     D.result = ended && D.settled;
     return ended;
   }
@@ -795,5 +792,5 @@ export default function helpers({
   }
 
   return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
-    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf };
+    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }

@@ -89,7 +89,7 @@ export function stopFlakes(flakes, now, after, fades) {
 // All gone at once.
 export function endFlakes(flakes) { flakes.on = false; flakes.alpha = flakes.falling = flakes.seen = 0; flakes.state.fill(OUT); flakes.lain.fill(null); }
 
-// `dt` ms further. `windows` are those that the flakes meet (`fronts` in field.js), `sky` where its screen begins (ceiling()): what is above that isn't seen. `blows`: what a gust adds to the wind just now.
+// `dt` ms further. `windows` is the world's windowList(), `sky` where its screen begins (ceiling()): what is above that isn't seen. `blows`: what a gust adds to the wind just now.
 export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) {
   if (!flakes.on && !flakes.falling) return;
   const { kind: { flakes: { sizes, swing: rhythm, veil, still } }, S, H, near, x, at, y, speed, swing, beat, state, lain, on, comes } = flakes, wind = flakes.wind + blows, seconds = dt / 1000, dots = density(), lag = 0.75 / dots;

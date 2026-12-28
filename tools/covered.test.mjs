@@ -21,7 +21,6 @@ import { chairBreak, findSpots, hooks, sleep } from '../engine/acts.js';
 import { calls } from '../engine/pointer.js';
 import { comesOut } from '../runtime/sight.js';
 import * as fx from '../engine/particles.js';
-import { createAhead } from '../desktop/app/ahead.js';
 
 // A window it is on, one that covers its middle, and a floor in front of both, as on a desktop.
 const OWN = { id: 'own', z: 1, l: 100, t: 400, r: 1000, b: 700 }, COVER = { id: 'cover', z: 2, l: 300, t: 200, r: 700, b: 600 };
@@ -69,21 +68,6 @@ for (const id of ['bit', 'clawd']) {
     assert.deepEqual(live.errors, []);
   }, { id }));
 }
-
-test('a prediction at the screen edge cannot take away a real support', () => scene(async ({ me, screen, step }) => {
-  const ahead = createAhead(), anchor = me.anchor;
-  for (const [at, l] of [[0, 900], [16, 1000], [57, 1000], [73, 1150]]) {
-    const w = { ...OWN, l, r: l + 180 }, top = edge(w);
-    if (top.x2 > 1200) Object.assign(top, { to: top.x2, x2: 1200 });
-    const occluders = [{ ...w, r: Math.min(w.r, 1200) }];
-    Object.assign(screen, ahead({ ...screen, surfaces: [top], occluders }, at, [me]).world);
-    await step();
-    if (l + 90 < 1200) {
-      assert.equal(me.anchor, anchor);
-      assert.equal(me.x, l + 90);
-    } else assert.equal(me.anchor, null);
-  }
-}, { windows: [{ ...OWN, l: 900, r: 1080 }], x: 990 }));
 
 test('without `layered` it is drawn whole, whatever window is over its own', () => scene(async ({ me, canvas }) => {
   assert.deepEqual([me.behind, unseen(me)], [[], false]);
@@ -372,14 +356,6 @@ test('covered for two minutes in one go it comes in again over the nearer side o
   assert.equal(comesOut(me), true);
   me.nextVis = 0;
   await comesInOver('left', { me, step, canvas }, COVER, 60);
-}));
-
-test('a covered sleeper comes back before taking another nap without any input', () => scene(async ({ me, step, runtime, canvas }) => {
-  runtime.setOptions({ alive: true });
-  await step(MINUTE * 2 - 60);
-  assert.ok(me.napping && me.sleeping && unseen(me));
-  await step(360);
-  assert.ok(!unseen(me) && canvas.ctx.marks.length > 5);
 }));
 
 test('nowhere to be seen it stays, and half covered it stays anyway', () => scene(async ({ me, step, put, ...live }) => {
