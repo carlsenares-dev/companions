@@ -538,7 +538,7 @@ const finiteStop = n => finite([n]);
 async function loadEngine() {
   globalThis.document = { createElement: () => new CheckedCanvas() };
   globalThis.window = { devicePixelRatio: 2 };
-  const names = ['core', 'companion', 'rig', 'skins', 'props', 'outfits', 'catalog', 'abilities', 'travel', 'acts', 'pestkinds'];
+  const names = ['core', 'companion', 'rig', 'skins', 'props', 'outfits', 'catalog', 'abilities', 'travel', 'acts', 'pests'];
   const modules = await Promise.all(names.map(name => import('../engine/' + name + '.js')));
   return Object.assign({}, ...modules, await import('../runtime/index.js'));
 }

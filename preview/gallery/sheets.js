@@ -59,6 +59,7 @@ import ultrathink from '../../engine/abilities/ultrathink.js';
 import playergiantfight from '../../engine/abilities/playergiantfight.js';
 import playerfight from '../../engine/abilities/playerfight.js';
 import { RISE } from '../../engine/abilities/playermace.js';
+import { DRAWN } from '../../engine/abilities/playerextras.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
 import handfrombelow from '../../engine/abilities/handfrombelow.js';
@@ -211,7 +212,7 @@ import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
 import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
-import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
+import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
 import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
@@ -1906,6 +1907,29 @@ const WEAPON = { S: 3, frames: 24, wrap: 8, longest: 20000,
     RISE.odds = odds ?? usual;
     try { await fights.attackOnce(g, foe, { ...options, area: pictureOf(w), ledges: () => [FLOOR] }); } finally { RISE.odds = usual; }
   } };
+// What a player skin has with it beside its weapons (abilities/playerextras.js), in a duel of its own. begins and shown: from when the
+// pictures are, and when all of it has been seen (after: ms more); hits: how many each of them takes.
+const extraRow = (extra, skin, what, foe, at, options) => ({ ...weaponRow(null, skin, what, foe, at), setup: me => { registerAbilities({ playerfight }); me.shows = { extra, after: 500, ...options }; } });
+const EXTRA = { S: 3, longest: 60000,
+  async run(g, w, [foe]) {
+    const { extra, hits = [3, 3], begins = () => false, shown, after } = g.me.shows, usual = { ...DRAWN };
+    Object.assign(DRAWN, { id: { [g.me.design.id]: extra }, late: false });
+    try {
+      const fight = fights.duel(g, foe, { hits, area: pictureOf(w), ledges: () => [FLOOR] }), D = fights.duelOn(), me = g.me, tell = D.f.get(me).kit.extra;
+      fight.catch(() => {});
+      let was = false, at = Infinity;
+      while (D.live() && clock.now() < at + after) {
+        const now = begins(D, me, foe.me);
+        if (now && !was && at === Infinity) w.begins();       // (what comes after it is still part of it)
+        was = now;
+        if (at === Infinity && shown(D, me, foe.me, tell)) at = clock.now();
+        await tick(g);
+      }
+      if (at === Infinity) throw new Error(`Never used: ${extra}`);
+      D.over = true;                                 // (nobody waits for how it ends)
+      if (extra === 'armor') await wait(700, g);
+    } finally { Object.assign(DRAWN, usual); }
+  } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
@@ -2261,6 +2285,20 @@ const STRIPS = [
     rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
       { ...weaponRow('charge', 'knight', 'stopped', testDesign('knight'), 62, { fate: 'out', way: 'block' }), design: ds.clawd, label: 'Clawd\nstopped' },
       weaponRow('mace', 'knight', 'stopped from\nabove', testDesign('keeper'), 58, { fate: 'out', way: 'block' })] },
+  // What they have with them beside those (abilities/playersuit.js, playerdrink.js, playerunseen.js, playercharm.js), each in a duel.
+  { ...EXTRA, id: 'player-suit', title: 'Player skins: armor for a duel', w: 92, h: 50, frames: 16, wrap: 8, start: ['floor', 24], cast: ['clawd', 'duck', 'terminal'],
+    about: 'A nod in the place of a bow, and its own armor comes clattering down on it, piece after piece, in little more than a second. The other one steps back and has a look at it. What is left of it after the duel falls off it again.',
+    rows: ds => [['gardener', ds.clawd], ['keeper', ds.duck], ['knight', ds.terminal]].map(([skin, foe]) => extraRow('armor', skin, 'its own set', foe, 70, { shown: (D, me, foe, tell) => tell.used })) },
+  { ...EXTRA, id: 'player-drinks', title: 'Player skins: something to drink', w: 116, h: 78, frames: 30, wrap: 6, start: ['floor', 26], cast: ['clawd', 'duck'],
+    about: 'A cup sewn of cloth with a cushion for a lid, one long sip through the straw, and over its shoulder it goes. The orange one makes it quick, with a trail behind its feet. The green one lets it jump twice as high, right over the other one. Somebody who gets there in time knocks the cup out of its hand.',
+    rows: ds => [extraRow('quick', 'keeper', 'quick', ds.clawd, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.used, after: 5200 }),
+      extraRow('high', 'gardener', 'over it', ds.duck, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.used, after: 5200 })] },
+  { ...EXTRA, id: 'player-unseen', title: 'Player skins: gone from sight', w: 116, h: 52, frames: 36, wrap: 6, start: ['floor', 26], cast: ['clawd', 'dino'],
+    about: 'The violet one, and the other one can\'t see it any more. You still can: a thin line of light shows where it is. The other one looks for it, walks up to where it was and strikes at nothing. Meanwhile it has tiptoed over its head, stands right behind it with its hands to its mouth, and gives it one from there. With that it is back.',
+    rows: ds => [['gardener', ds.clawd], ['knight', ds.dino]].map(([skin, foe]) => extraRow('unseen', skin, 'unseen', foe, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.seen, after: 700 })) },
+  { ...EXTRA, id: 'player-charm', title: 'Player skins: the charm', w: 124, h: 70, frames: 28, wrap: 7, start: ['floor', 44], cast: ['terminal', 'dino'],
+    about: 'A tiny figure of itself, all of gold, hangs on a cord at its neck. The blow that would beat it breaks that instead: the figure stands behind it, larger than life, in turning rays, and bursts into its squares. It is up again, with a single hit left. The other one leaps back and can\'t believe it. Then it goes on.',
+    rows: ds => [['keeper', ds.terminal], ['gardener', ds.dino]].map(([skin, foe]) => extraRow('charm', skin, 'its last hit', foe, 84, { hits: [0.75, 4], begins: (D, me, foe) => !!D.f.get(foe).attack, shown: (D, me, foe, tell) => tell.used, after: 2100 })) },
   // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
   { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
     about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',

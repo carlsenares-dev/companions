@@ -12,7 +12,7 @@ await loadAbilities([soldier, bit]);
 const { sleep, wave } = await import('../engine/acts.js');
 const { rigOf } = await import('../engine/companion.js');
 const { turnTo } = await import('../engine/abilities/jump.js');
-const { spawnPest, pestAppears } = await import('../engine/pestkinds.js');
+const { spawnPest, pestAppears } = await import('../engine/pests.js');
 const { travelTo } = await import('../engine/travel.js');
 const has = kind => [...props].some(o => o.kind === kind);
 

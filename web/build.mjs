@@ -143,9 +143,6 @@ const notYours = ({ importer, resolveDir, path: file }) => {
 // The sky windows (engine/skywindows.js), for whoever goes that way: the script has SKY_LATER in their place.
 const SKY = 'engine/skywindows.js', SKY_LATER = path.join(WEB, 'sky-later.js');
 addPart('sky', `export * from './${SKY}';`);
-// The bugs and glitches (engine/pestkinds.js), for whoever meets one: the script has PESTS_LATER in their place.
-const PESTS = 'engine/pestkinds.js', PESTS_LATER = path.join(WEB, 'pests-later.js');
-addPart('pests', `export * from './${PESTS}';`);
 // What only a page's own script asks for (web/on-demand.js). The companions it brings itself are built apart from all the
 // others: their moves are files of their own, and built together with the companions' files they would split those into
 // more and smaller ones, which every page would pay for. So a move can be there twice, on a page that has both.
@@ -166,7 +163,7 @@ addPart('snow', "export * from './web/snow.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, skywindows.js, pestkinds.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
+// engine/paint.js, skywindows.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
 // Both passes see the same runtime. The website has no editor or monitor
 // transfers, and only needs the jetpack the companions actually use.
 const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
@@ -176,7 +173,6 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
-    b.onResolve({ filter: /[\\/]pestkinds\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PESTS) ? { path: PESTS_LATER } : null));
     b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
@@ -396,16 +392,7 @@ const registry = [
   `const CATALOG = ${JSON.stringify(catalog)}.split(';').map(row => { const [id, name, group, letters] = row.split(','); file(id, letters); return { id, name, group: GROUPS[group] }; });`,
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
-  `const SRC = runningScript(document)?.src ?? (() => {
-    let found;
-    for (const { src } of scriptsOf(document)) {
-      try { if (!/^companions.*\\.js$/.test(new URL(src).pathname.split('/').pop())) continue; }
-      catch { continue; }
-      if (found && found !== src) return;
-      found = src;
-    }
-    return found;
-  })();`,
+  `const SRC = runningScript(document)?.src || scriptsOf(document).map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
   // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
   // `reach`, lines for the table of reaches.)
   `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
@@ -521,7 +508,6 @@ console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they sha
 console.log(`parties, dancing and file basketball ${kB(partSize('together')).trim()} gzip, loaded when one is due`);
 console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with what it shares, loaded with the first one or the menu`);
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
-console.log(`the bugs and glitches ${kB(partSize('pests')).trim()} gzip, loaded when the first one is due`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
 console.log(`the snow ${kB(partSize('snow')).trim()} gzip, loaded when a page wants it`);

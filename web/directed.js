@@ -15,7 +15,6 @@ import * as fx from '../engine/particles.js';
 import { WAYS, travelTo } from '../engine/travel.js';
 import { busyIn, discoverLedges, visibleOn } from '../engine/world.js';
 import { waitForFile } from '../runtime/later.js';
-import { isElement } from './dom.js';
 
 // ---------- a point of the page ----------
 // place: { on, x, rest }: `on` an element or a selector, `x` how far from its left edge, in CSS pixels. A place that can't
@@ -26,7 +25,7 @@ function wanted({ on, x, rest } = {}, name = 'place') {
     try { el = document.querySelector(on); } catch { throw new Error(`${name}.on "${on}" is not a valid selector.`); }
     if (!el) throw new Error(`${name}.on "${on}" matches nothing.`);
   }
-  if (!isElement(el)) throw new Error(`${name}.on is an element or a selector.`);
+  if (!(el instanceof Element)) throw new Error(`${name}.on is an element or a selector.`);
   if (!Number.isFinite(x)) throw new Error(`${name}.x is a number of pixels from the left edge of the element.`);
   return { el, x, rest: rest === 'sit' ? 'sit' : 'stand' };
 }
@@ -34,7 +33,7 @@ function wanted({ on, x, rest } = {}, name = 'place') {
 // The spot of a companion at that very point, by what is there now: null where there is no surface, no room for it, where it
 // wouldn't show, or somebody else is that close.
 function spotAt(page, me, { el, x, rest }) {
-  const ids = page.world.startIds(el), ledges = discoverLedges(), at = page.dom.getBoundingClientRect(el).left + x;
+  const ids = page.world.startIds(el), ledges = discoverLedges(), at = Element.prototype.getBoundingClientRect.call(el).left + x;
   for (const id of ids) {
     const ledge = ledges.find(l => l.id === id), g = ledge?.geom();
     if (!g || !fits(me, ledge) || g.y > env.H) continue;
@@ -49,13 +48,13 @@ function spotAt(page, me, { el, x, rest }) {
 // Onto the page at that point from its first frame on, without a puff, a hop or a trip; or not at all. True once it is drawn
 // there. `newest()`: whether nothing newer was asked of it while this loaded.
 export async function putAt(page, id, place, newest, order = {}) {
-  const { runtime, signal } = page, there = wanted(place);
-  if (signal?.aborted || !newest()) return false;            // (also when they were stopped while this part loaded)
-  if (!await waitForFile(runtime.ready([id]).then(() => true), signal) || signal?.aborted) return false;
+  const { runtime } = page, there = wanted(place);
+  if (!newest()) return false;                               // (also when they were stopped while this part loaded)
+  await runtime.ready([id]);
   const me = runtime.inspect.all[id];
   if (!me || !newest() || cast.includes(me)) return false;
   const entered = spotAt(page, me, there);
-  if (!entered || !runtime.commands.enter(id, { spot: entered }) || !newest()) return false;
+  if (!entered || !runtime.commands.enter(id, { spot: entered })) return false;
   // A paused page may change completely before the next frame. Withdraw the entry before it
   // can be drawn elsewhere, and confirm only a successful frame at the requested spot.
   return new Promise((resolve, reject) => {
@@ -76,14 +75,16 @@ export async function putAt(page, id, place, newest, order = {}) {
       } catch (e) { done(false, e); }
     }
     order.cancel = () => done(false);
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
+    // (Sent off before that, in Hidden or a pause: whoever has it come back since wants it wherever it is then.)
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel),
+      runtime.on('change', c => { if ((c.type === 'onScreen' || c.type === 'visit') && c.id === id && !c.on) done(false); })];
   });
 }
 
 // Whether it is at that very point now. (While it was on its way its place can have become shorter, by something that lies over
 // it: then it comes down elsewhere on it.)
 const NEAR = 2;                                          // so many CSS pixels off still count
-const isAt = (page, me, { el, x }) => page.world.startIds(el).includes(me.anchor?.ledge.id) && Math.abs((spotPoint(me, me.anchor)?.x ?? Infinity) - page.dom.getBoundingClientRect(el).left - x) <= NEAR;
+const isAt = (page, me, { el, x }) => page.world.startIds(el).includes(me.anchor?.ledge.id) && Math.abs((spotPoint(me, me.anchor)?.x ?? Infinity) - boxOf(el).left - x) <= NEAR;
 
 // There by one of its ways to travel, or by whichever it would take itself (`way` is 'far'), as a Show me. True once it has
 // arrived; false as soon as it won't: its place is gone, it was picked up or sent off, or something newer was asked of it.
@@ -205,7 +206,6 @@ export async function build(page, job, { place, with: friend, size = null, heap,
 function begins(page, part, ids, { el, x }, mark, options) {
   const who = ids.map(one => cast.find(me => me.design.id === one));
   if (who[0] === who[1] || !who.every(canCome)) return null;
-  const boxOf = page.dom.getBoundingClientRect;
   const on = page.world.startIds(el), ledge = discoverLedges().find(one => on.includes(one.id)), q = ledge?.geom(), box = boxOf(el);
   if (!q) return null;
   // (Where its foot is, also out of view: as far from the element's upper left corner as now. Null once that isn't there any more, or doesn't reach so far. Once it is built, that is for `foot` alone to say, if there is one.)
@@ -217,6 +217,7 @@ function begins(page, part, ids, { el, x }, mark, options) {
   if (mark) scene?.built.then(is => { if (is) where = onMark; });
   return scene;
 }
+const boxOf = el => Element.prototype.getBoundingClientRect.call(el);
 const isShown = el => el.isConnected && (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
 const canCome = me => me?.alpha > 0 && !me.held && !me.sleeping && !me.atHome && !me.riding && !me.evil && !duelOn()?.fighters.includes(me);
 // Remove only the scene captured at the time of the request.

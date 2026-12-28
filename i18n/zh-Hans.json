@@ -64,7 +64,7 @@
   "menu.made.sinceOn": "它在你的屏幕上。之后你又做了修改。",
   "menu.made.sinceOff": "它已保存，但不在你的屏幕上。之后你又做了修改。",
   "menu.made.opening": "正在打开…",
-  "menu.made.worksWith": "支持 Minecraft 皮肤文件（PNG）。并非 Minecraft 官方产品。",
+  "menu.made.worksWith": "支持 Minecraft 皮肤文件（64×64 的 PNG）。并非 Minecraft 官方产品。",
   "menu.made.stays": "文件只会留在这台电脑上。",
   "menu.made.where": "我的皮肤文件在哪儿？",
   "menu.made.whereSaved": "就是你放进游戏里、让角色变成现在这个样子的那张小小的 PNG 图片，角色的每一面都平铺在上面。",

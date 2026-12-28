@@ -92,7 +92,7 @@ async function comesDown(k, held, ms, n) {
   // (From here on it is over the ground the other one stands on, however high up it begins.)
   const x0 = me.x, r0 = me.rot, h0 = me.jump + ground() - me.y, room = ground() - tall(me) - 2 * s;
   // (With too little sky over them to come down from it goes right out of the top of the screen, and out of there it comes down.)
-  const wanted = Math.max(h0 + 8 * U, high(foe) + UNDER * s + (PEAK + 6 * n) * U), low = tall(foe) + UNDER * s + 14 * U;
+  const wanted = Math.max(h0 + 8 * U, high(foe) + UNDER * s + (PEAK * held.leap + 6 * n) * U), low = tall(foe) + UNDER * s + 14 * U;
   const peak = wanted <= room ? wanted : room >= low ? Math.max(h0, room) : Math.max(wanted, ground() + (UNDER + 6) * s);
   const turn = n ? r0 + me.face * TAU : me.face * Math.PI, up = n ? 0.4 : 0.44, hangs = 0.62;
   let left = null;                                         // (since when nobody has been under it)
@@ -192,7 +192,8 @@ const mace = {
   // It heaves it up over its head, and it is so heavy that it pulls it two steps back; down it sinks under it, looks up, and a wind
   // gets up round its feet.
   async ready(k, ms) {
-    const { me, g, dir, S } = k, held = k.held = maceOf(g), s = me.s;
+    // (How high it will go is settled now, whatever ends meanwhile: me.leap.)
+    const { me, g, dir, S } = k, held = k.held = Object.assign(maceOf(g), { leap: me.leap ?? 1 }), s = me.s;
     turned(k);
     if (S.foe.y - me.y > DEEP * env.S) S.power = 2;
     comesOut(g, held, 140).catch(() => {});

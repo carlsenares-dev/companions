@@ -124,7 +124,6 @@ export function createSheet({ root, runtime, nonce, motion, setMotion, showMe, o
   }
   function hide() { if (dialog.open) dialog.close(); }
   function closed() {
-    if (dialog.open) return;
     toggleLanguages(false);
     onToggle(false);
     const to = returnTo;

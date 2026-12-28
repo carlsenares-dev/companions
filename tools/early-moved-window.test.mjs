@@ -12,7 +12,7 @@ import { props } from '../engine/stage.js';
 import { spotPoint } from '../engine/companion.js';
 import { travelTo, baseOf } from '../engine/travel.js';
 import { goAlong } from '../engine/abilities/goalong.js';
-import { spawnPest } from '../engine/pestkinds.js';
+import { spawnPest } from '../engine/pests.js';
 import { discoverLedges } from '../engine/world.js';
 
 const MOVES = {

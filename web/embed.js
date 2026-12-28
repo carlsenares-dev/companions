@@ -40,10 +40,9 @@ import { forget as forgetStands, stands } from './snow-later.js';
 import { request } from './snow-wish.js';
 import paint from '../runtime/paint-source.js';
 import { createPageWorld } from './page-world.js';
-import { isElement, reading, runningScript } from './dom.js';
+import { reading, runningScript } from './dom.js';
 import { createStill } from './still.js';
 import { createBuilds } from './builds.js';
-import { createOrders } from './orders.js';
 
 export const VERSION = '0.1.0';
 const MOTIONS = ['moving', 'still', 'hidden'];
@@ -97,7 +96,7 @@ function startingSpots(spots, world, ids) {
       catch { warn(`spots.${id}.on "${spot.on}" is not a valid selector; ignored.`); continue; }
       if (!el) { warn(`spots.${id}.on "${spot.on}" matches nothing; ignored.`); continue; }
     }
-    if (!isElement(el)) continue;
+    if (!(el instanceof Element)) continue;
     result[id] = { surfaceId: world.startIds(el), at: Number.isFinite(spot.at) ? Math.max(0, Math.min(1, spot.at)) : 0.5,
       rest: spot.rest === 'sit' ? 'sit' : 'stand' };
   }
@@ -145,7 +144,7 @@ const holdStill = on => { holdSkins(on); holdIdle(on); };
 
 // A field the visitor types in (not a button, a box to tick or our own settings sheet).
 const NOT_TYPING = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
-const typesIn = (node, dom) => isElement(node) && !dom.matches(node, 'companions-overlay')
+const typesIn = (node, dom) => node instanceof Element && !dom.matches(node, 'companions-overlay')
   && (dom.editable(node) || dom.matches(node, 'textarea') || (dom.matches(node, 'input') && !NOT_TYPING.has(node.type)));
 
 function install() {
@@ -182,7 +181,6 @@ function install() {
     const { signal } = controller, undo = [];
     signal.throwIfAborted();
     const stopped = new Promise((_, reject) => { signal.onabort = () => reject(signal.reason); });
-    stopped.catch(() => {});
     const timer = setTimeout(() => controller.abort(new Error('Startup timed out')), 30000);
     try {
       const instance = await build(options, undo, signal, p => Promise.race([p, stopped]), reset);
@@ -218,6 +216,7 @@ function install() {
     // until the visitor picks Moving in the sheet; that choice, like Still and Hidden, lasts the visit.
     let motion = MOTIONS.includes(visit.get('motion')) ? visit.get('motion') : reduced ? 'still' : 'moving';
     let regions = [], sheet = null, menu = null, sheetWanted = false, gone = false, focus;
+    const orders = Object.create(null);              // companion -> the latest setOnScreen() for it
     const holds = new Set(), builds = createBuilds();
     // The overlay takes the runtime's own (with the parts of each that take clicks), but of nobody who is in the way of a
     // control; the page hears of the boxes of all.
@@ -234,8 +233,7 @@ function install() {
 
     const dom = reading(document);                      // (a form's fields can hide the document's own properties)
     const overlay = createOverlay({ nonce: options.nonce, mount: options.mount, body: () => dom.body(document), button: options.settingsButton !== false,
-      nameOf: id => all[id]?.design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener),
-      onTouch: () => stands.things?.real?.pointerAt(null), warn });
+      nameOf: id => all[id]?.design.name, activate: id => runtime.commands.activate(id), onOpen: opener => openSettings(opener), warn });
     undo.push(() => overlay.destroy());
     overlay.canvas.addEventListener('contextlost', () => showRegions([]), { signal });
     // Whoever isn't on its way somewhere is asked about, whatever it does there (a nap; in a duel nobody is on its way).
@@ -270,7 +268,7 @@ function install() {
     // The language: 'auto' (unless the visitor chose one in the sheet) takes the page's own first
     // (the option or data-language, else <html lang>), then the browser's. Each language's texts
     // are a file of their own, loaded only when it's the one in use.
-    const languages = { load: loadLanguage, page: () => [options.language, dom.documentElement(document).lang] };
+    const languages = { load: loadLanguage, page: () => [options.language, document.documentElement.lang] };
     // Newcomers start on the page's own spots (the floor only when there are none); in Still
     // without the puff and the hop.
     const runtime = await createRuntime({
@@ -281,8 +279,8 @@ function install() {
       options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
         alive: motion === 'moving', startOn: 'surfaces', place: still.place },
     });
-    const orders = createOrders(runtime);
-    undo.push(() => runtime.destroy(), orders.stop, () => { gone = true; sheet?.destroy(); });
+    undo.push(() => runtime.destroy(), () => { for (const order of Object.values(orders)) order.cancel?.(); },
+      () => { gone = true; sheet?.destroy(); });
     const { all, cast, free } = runtime.inspect;
     // The snow is the page's (Companions.snow): no menu offers any, nor what they do in it.
     const { list: showsOf } = runtime.showMe;
@@ -441,7 +439,7 @@ function install() {
     window.addEventListener('resize', moved, { passive: true, signal });
     document.addEventListener('visibilitychange', () => pauseFor('tab', document.visibilityState === 'hidden'), { signal });
     // Any element with data-companions-settings opens the sheet, including ones added later.
-    const openerAt = e => e.composedPath().find(node => isElement(node) && dom.hasAttribute(node, 'data-companions-settings'));
+    const openerAt = e => e.composedPath().find(node => node instanceof Element && dom.hasAttribute(node, 'data-companions-settings'));
     document.addEventListener('click', e => {
       const opener = openerAt(e);
       if (!opener || holds.has('page')) return;
@@ -488,7 +486,7 @@ function install() {
     const blurred = () => queueMicrotask(focusChanged);
     function typingNow() {
       let node = document.activeElement;
-      while (isElement(node) && node !== overlay.host && dom.shadowRoot(node)?.activeElement) node = dom.shadowRoot(node).activeElement;
+      while (node instanceof Element && node !== overlay.host && dom.shadowRoot(node)?.activeElement) node = dom.shadowRoot(node).activeElement;
       if (!typesIn(node, dom)) return false;
       node.addEventListener('blur', blurred, { once: true, signal });
       return true;
@@ -513,7 +511,7 @@ function install() {
     syncHolds(true);
 
     return {
-      runtime, orders, signal, builds, phone, dom, world: pageWorld, canvas: overlay.canvas, emit, on: api.on,
+      runtime, orders, signal, builds, phone, world: pageWorld, canvas: overlay.canvas, emit, on: api.on,
       stands,
       scroll,
       get motion() { return motion; },
@@ -550,7 +548,7 @@ function install() {
   }
 
   function openSettings(opener) {
-    if (current) current.openSheet(isElement(opener) ? opener : null);
+    if (current) current.openSheet(opener instanceof Element ? opener : null);
     else starting?.then(() => openSettings(opener), () => {});
   }
 
@@ -583,8 +581,10 @@ function install() {
     // Settings, as the runtime keeps them (runtime/README.md), plus the Pause choice as `motion`.
     // With { place: { on, x, rest } } it is put at that very point, or not at all: a promise of whether it is (directed.js).
     setOnScreen(id, on, { place } = {}) {
-      const page = need(), order = page.orders.next(id);
-      return on && place ? directed('putAt', id, place, () => page === current && order.newest(), order)
+      const page = need(), { orders } = page;
+      orders[id]?.cancel?.();
+      const order = orders[id] = {};                          // (the latest call for a companion wins)
+      return on && place ? directed('putAt', id, place, () => page === current && orders[id] === order, order)
         : page.runtime.setOnScreen(id, on);
     },
     // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.
