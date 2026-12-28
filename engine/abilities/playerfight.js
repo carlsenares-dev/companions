@@ -84,4 +84,3 @@ export default {
   showcase: MOVES.filter(m => m.pest).map(m => [m.move.label, m.move.attack]),
   attack,
 };
-for (const one of ((globalThis.process?.argv ?? []).find(a => a.startsWith('tune=')) ?? 'tune=').slice(5).split(',').filter(Boolean)) { const [id, key, v] = one.split(':'); MOVES.find(m => m.id === id)[key] = Number(v); console.log('tuned', id, key, v); }

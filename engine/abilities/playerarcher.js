@@ -13,6 +13,7 @@ import { surfaceBelow } from '../world.js';
 import * as fx from '../particles.js';
 import { ownColor } from './playerblocks.js';
 import { STEEL, WOOD, AIR, LIT, SHADE, inHand, hold, comesOut, putAway, paint, thread, hanging, threadOf, turned, press, pound, high, smooth, part, roomOf } from './playersewing.js';
+import { lastSeen } from './miss.js';
 
 const AHEAD = 3;                 // how far ahead of its hand the bow is, its pixels: it holds it by a grip
 const TALL = 9;                  // from its hand to either end of the bow, its pixels
@@ -106,7 +107,7 @@ function bowOf(k) {
 }
 
 async function flies(k, held, ms) {
-  const { me, S, g, dir } = k, U = env.S, s = me.s, from = held.tip ?? { x: me.x, y: me.y - high(me) / 2, angle: dir * Math.PI / 2 }, q = needleOf(me);
+  const { me, S, g, dir } = k, U = env.S, s = me.s, from = held.tip ?? { x: me.x, y: me.y - high(me) / 2, angle: dir * Math.PI / 2 }, q = k.needle = needleOf(me), seen = lastSeen(k.foe);
   Object.assign(held, { arrow: false, shot: clockNow() });
   // (Cushions held up against it are that much nearer.)
   const wall = k.way === 'block' ? dir * 9 * s : 0, x0 = from.x, y0 = from.y, far = Math.abs(S.x - x0), arch = clamp(far * 0.045, 0, 7 * U), at = t => ({ x: lerp(x0, S.x - wall, t), y: lerp(y0, S.y, t) - 4 * arch * t * (1 - t) });
@@ -124,9 +125,10 @@ async function flies(k, held, ms) {
   const foe = k.foe, dx = q.x - foe.x + dir * 3 * s, dy = q.y - foe.y;
   S.at = { x: q.x, y: q.y };
   S.hit = 1;
-  const floor = () => foe.y;
-  if (S.connected) return sticks(q, () => (foe.alpha > 0.5 ? { x: foe.x + dx, y: foe.y - foe.jump + dy } : null), floor);
-  if (wall) { const { x, y } = q, t0 = clockNow(); return sticks(q, () => ({ x: x - dir * 8 * s * part(clockNow() - t0, 90, 400), y: Math.min(foe.y - s, y + 90 * s * Math.max(0, (clockNow() - t0 - 90) / 1000) ** 2) }), floor); }
+  // (In the other one it stays only as long as that one is there: not in somebody's hand.)
+  const floor = () => seen().y;
+  if (S.connected) return sticks(q, () => { const { x, y, jump, alpha, here } = seen(); return here && alpha > 0.5 ? { x: x + dx, y: y - jump + dy } : null; }, floor);
+  if (wall) { const { x, y } = q, t0 = clockNow(); return sticks(q, () => ({ x: x - dir * 8 * s * part(clockNow() - t0, 90, 400), y: Math.min(floor() - s, y + 90 * s * Math.max(0, (clockNow() - t0 - 90) / 1000) ** 2) }), floor); }
   // Past it, on and down, until it sticks in the ground (or is gone at the end of it).
   const v = (Math.abs(S.x - x0) / ms) * 1000, y1 = q.y, x1 = q.x, ground = foe.y, drop = Math.max(0, ground - y1), fall = 0.12 + Math.sqrt(2 * drop / (900 * U)), end = x1 + dir * Math.min(v, 520 * U) * fall * 0.5;
   const on = surfaceBelow(end, ground - 2).g, there = Math.abs(on.y - ground) < 2 * s;
@@ -203,6 +205,9 @@ export default {
       const out = me.pose.armR, tilt = held.tilt;
       await animate(170, g, t => { hold(me, held, lerp(out, 0.5, t), lerp(tilt, 2.2, t)); me.rot *= 1 - t; press(me, t < 0.4 && k.leaps ? 2 : 0); });
       await putAway(g, held);
-    } finally { props.delete(held); }
+    } finally {
+      props.delete(held);
+      if (k.needle && !k.needle.on) props.delete(k.needle);   // (cut short while it was still on its way)
+    }
   },
 };
