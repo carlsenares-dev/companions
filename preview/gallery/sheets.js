@@ -2158,6 +2158,18 @@ const STRIPS = [
       if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
+  ...[false, true].map(wide => {
+    const strip = togetherStrip({
+      id: wide ? 'roselance-wide' : 'roselance', title: wide ? 'The winged spear against Zeus' : 'The winged spear',
+      pair: ['aphrodite', 'ares'], foe: wide ? 'zeus' : 'bit', frames: 28, wrap: 4,
+      about: 'Ares leaps in front of Aphrodite. She blows a kiss onto his spear, and when he throws it a pair of white wings opens out. The spear dives. The next kiss is for him.',
+    });
+    if (!wide) return strip;
+    return { ...strip, S: 2, w: 240, h: 135, start: ['floor', 172],
+      rows: ds => [{ design: ds.aphrodite, label: 'Aphrodite and Ares', with: [
+        { design: ds.ares, start: ['floor', 212] }, { design: ds.zeus, start: ['floor', 48] },
+      ] }] };
+  }),
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),

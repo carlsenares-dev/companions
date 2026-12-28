@@ -748,7 +748,10 @@ export default function helpers({
     if (!move || !D.live() || !isCurrent(gF)) return false;
     D.favor = { winner: g.me };
     D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity };
+    const tint = gFoe.me.tint;
     const ended = await finishTogether(D, g.me, gFoe.me, true);
+    // A strip ends before helpedUp would clear the knockout tint.
+    if (ended && isCurrent(gFoe)) gFoe.me.tint = tint;
     D.result = ended && D.settled;
     return ended;
   }
