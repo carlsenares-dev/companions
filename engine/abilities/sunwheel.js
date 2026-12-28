@@ -1,7 +1,7 @@
 // Apollo whistles the sun down. The rim turns around a face that stays perfectly still.
 // Whoever it is for may get away while it is almost there (miss.js): then it rolls over the bare ground and out, and evening falls at once.
 import { env, animate, clamp, easeOut, easeInOut, lerp, hash } from '../core.js';
-import { cast, setShape, spotPoint, handPoint, drawCompanion } from '../companion.js';
+import { cast, setShape, spotPoint, handPoint, drawCompanion, putAt, rigOf, hoverBob, sunkBy } from '../companion.js';
 import { floorY } from '../world.js';
 import { props } from '../stage.js';
 import { NOTES } from '../props.js';
@@ -308,13 +308,20 @@ function ride(me, scene, home) {
 function shades(c, o, now, t) {
   const { foe, picture, at } = o, k = part(t, at + 350, at + 2150);
   if (!picture || !o.here() || !k || k === 1) return;
-  const who = foe.alpha < 0.5 ? picture : foe;
+  const who = foe.alpha < 0.5 ? picture : foe, fade = 1 - smooth(k, 0.79, 1);
   c.save();
   if (who === picture) {
-    picture.alpha = 1 - smooth(k, 0.79, 1);
+    picture.alpha = fade;
     drawCompanion(picture, now);
   }
-  const s = who.s, x = who.x, y = who.y - who.jump - s * (who.shape.leg + who.shape.bh * 0.6 + 8 * (1 - easeOut(part(k, 0, 0.25))));
+  // Turn about the same point as the head, even in the middle of a somersault.
+  const feet = who.y - who.jump + who.bob + hoverBob(who, now) + sunkBy(who);
+  const { x, y: base, pivot } = putAt(who, who.rig ?? rigOf(who, now), who.x, feet);
+  if (Math.abs(who.rot) >= 0.001) {
+    c.translate(x, pivot); c.rotate(who.rot); c.translate(-x, -pivot);
+  }
+  c.globalAlpha = fade;
+  const s = who.s, y = base - s * (who.shape.leg + who.shape.bh * 0.6 + 8 * (1 - easeOut(part(k, 0, 0.25))));
   box(c, '#F6A42F', x - 6 * s, y - 2 * s, s * 12, s);
   box(c, '#171334', x - 6 * s, y - s, s * 12, s);
   for (const i of [-1, 1]) {
@@ -404,13 +411,13 @@ function parade(me, dir, list) {
 }
 
 function saved(me) {
-  const { x, y, jump, moving, rot, view, face, target, nextMorph, anchor } = me;
+  const { jump, moving, rot, view, face, target, nextMorph, anchor } = me;
   const shape = { ...me.shape }, pose = { ...me.pose };
   return (inFlight = false) => {
     const home = anchor && anchor === me.anchor && spotPoint(me, anchor);
     Object.assign(me, { rot, view, face, target, nextMorph, shape });
     Object.assign(me.pose, pose);
-    if (!inFlight) Object.assign(me, { jump, moving }, home || { x, y });
+    if (!inFlight) Object.assign(me, { jump, moving }, home);
     // On removal the group can already have released him. Leave the fall to the duel or the new run.
     else if (!me.fall && !me.held && me.anchor) {
       Object.assign(me, { y: me.y - me.jump, jump: 0, anchor: null });
