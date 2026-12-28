@@ -7,7 +7,7 @@
 // Delivering takes the friend's time too, so it needs the host's hooks.playWith (see runtime/index.js);
 // without it, it gets mail itself.
 
-import { later } from "../clock.js";
+import { laterIn, standingBy } from './recipient.js';
 import { tick, wait, animate, lerp, clamp, chance } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
@@ -70,7 +70,7 @@ function keepAt(g, place) {
 }
 
 // Free to get a letter: on screen, standing somewhere, not busy, asleep or away.
-const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && o.idle !== false && baseOf(o.anchor).geom();
+const free = (me, o) => standingBy(me, o) && o.idle !== false && baseOf(o.anchor).geom();
 
 // The friend reads it: hearts and a happy hop, or big news.
 async function read(gB, letter) {
@@ -80,7 +80,7 @@ async function read(gB, letter) {
   p.eyes = 'down';
   await wait(1000, gB);
   if (chance(0.75)) {
-    for (let k = 0; k < 3; k++) later(() => fx.heart(B.x + (k - 1) * 4 * s, topOf(B) - 2 * s, s), k * 180);
+    for (let k = 0; k < 3; k++) laterIn(gB, () => fx.heart(B.x + (k - 1) * 4 * s, topOf(B) - 2 * s, s), k * 180);
     p.eyes = 'closed';
     await happyHop(gB, 2);
   } else {
@@ -167,7 +167,7 @@ async function getMail(g) {
     letter.look = 'open';
     const stop = keepAt(g, () => { const h = handOf(me, 'R'); letter.x = h.x + 2 * s; letter.y = h.y - 3 * s; });
     await wait(1100, g);
-    for (let k = 0; k < 3; k++) later(() => fx.heart(me.x + (k - 1) * 4 * s, topOf(me) - 2 * s, s), k * 180);
+    for (let k = 0; k < 3; k++) laterIn(g, () => fx.heart(me.x + (k - 1) * 4 * s, topOf(me) - 2 * s, s), k * 180);
     p.eyes = 'closed';
     await happyHop(g, 1);
     // A reply: folded into a tiny paper plane and thrown, off it flies.

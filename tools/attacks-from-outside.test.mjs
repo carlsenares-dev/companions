@@ -239,7 +239,7 @@ test('one that is off is kept while its moves aren’t here, also when something
       await design;
       for (const id of all) {
         const key = several[id].keys.at(-1);
-        assert.deepEqual([page.runtime.isReady(id), attackMoves(page.me(id).design), page.runtime.getCompanion(id).does[key]], [false, [], false], `${its.name}: ${id}, start ${start + 1}`);
+        assert.deepEqual([page.runtime.isReady(id), attackMoves(page.me(id).design), page.runtime.getCompanion(id).does[key]], [false, [], undefined], `${its.name}: ${id}, start ${start + 1}`);
         page.runtime.setCompanion(id, { skin: start % 2 ? 'original' : 'gold' });
         page.runtime.setCompanion(id, { does: { ...page.runtime.getCompanion(id).does, 'fight.duel': start % 2 === 1 } });
       }

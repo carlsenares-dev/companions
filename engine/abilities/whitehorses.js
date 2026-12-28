@@ -397,14 +397,14 @@ function puddle(me, x, y, water, wide) {
 // comes from behind him then.
 async function whitehorses(g, targets, strike, hold = null) {
   const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon));
-  const foes = targets.filter(Boolean), foe = foes[0] ?? { x: env.W - me.x, y: me.y }, splashed = new Set();
+  const foes = targets.filter(Boolean), foe = foes[0] ?? { x: env.W - me.x, y: me.y }, struck = new Set();
   const way = Math.sign(foe.x - me.x) || me.face || 1, holds = (out, angle) => holdAt(me, out, angle);
   const sea = theSea(me, hold ? way : foe.x > env.W / 2 ? 1 : -1), { cols, rows, water, along: far } = sea;   // (from the side further away from the foe)
   // It hits one: the sea goes up there, over the first of them as high as the screen.
   let leader = null;
   const hit = (o, first) => {
-    if (splashed.has(o)) return;
-    splashed.add(o);
+    if (struck.has(o)) return;
+    struck.add(o);
     const a = far(o.x), z = Math.max(0, sea.up(o.y)), high = first ? Math.max(rows - z + 3, rows * 0.55) : Math.min(rows - z, rows * 0.5), n = first ? 9 : 7;
     sea.crowns.push({ a, z, high, wide: first ? 44 : 16, behind: first && leader.kick > 0.5, ms: first ? 1100 : 850, t0: clockNow(),
       jets: Array.from({ length: n }, (_, i) => { const k = lerp(-1, 1, i / (n - 1)) + rand(-0.06, 0.06); return { k, up: high * (1.1 - 0.5 * Math.abs(k)) * rand(0.85, 1), r: first ? 8 : 3.4 }; }) });

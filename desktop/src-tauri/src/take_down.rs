@@ -13,27 +13,76 @@
 
 use tauri::WebviewWindow;
 
-/// How long a hidden, empty window stays before it is taken down.
-#[cfg(target_os = "macos")]
-const DRAWN_OUT: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(any(target_os = "macos", test))]
+use std::time::Duration;
+
+#[cfg(any(target_os = "macos", test))]
+fn retire(
+    hide: impl FnOnce(),
+    navigate: impl FnOnce(tauri::Url),
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> bool,
+    sleep: impl FnOnce(Duration) + Send + 'static,
+    destroy: impl FnOnce() + Send + 'static,
+) -> bool {
+    hide();
+    navigate("about:blank".parse().unwrap());
+    spawn(Box::new(move || {
+        sleep(Duration::from_secs(2));
+        destroy();
+    }))
+}
 
 /// The window goes: from the screen now, and altogether a little later (`WindowEvent::Destroyed`). What its page
 /// still had to say is over. From any thread.
 pub fn take_down(window: WebviewWindow) {
     #[cfg(target_os = "macos")]
     {
-        let _ = window.hide();
-        if let Ok(empty) = "about:blank".parse() {
-            let _ = window.navigate(empty);
-        }
         let later = window.clone();
-        let waits = std::thread::Builder::new().name("companions-take-down".into()).spawn(move || {
-            std::thread::sleep(DRAWN_OUT);
-            let _ = later.destroy();
-        });
-        if waits.is_ok() {
+        if retire(
+            || drop(window.hide()),
+            |url| drop(window.navigate(url)),
+            |task| std::thread::Builder::new().name("companions-take-down".into()).spawn(task).is_ok(),
+            std::thread::sleep,
+            move || drop(later.destroy()),
+        ) {
             return;
         }
     }
     let _ = window.destroy();
+}
+
+#[test]
+fn a_hidden_blank_window_waits_two_seconds_before_destruction() {
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct Window {
+        now: Duration,
+        events: Vec<(Duration, String)>,
+    }
+    impl Window {
+        fn record(&mut self, event: &str) {
+            self.events.push((self.now, event.into()));
+        }
+    }
+
+    let window = Arc::new(Mutex::new(Window::default()));
+    let clock = window.clone();
+    let later = window.clone();
+    let mut pending = None;
+    assert!(retire(
+        || window.lock().unwrap().record("hide"),
+        |url| window.lock().unwrap().record(url.as_str()),
+        |task| {
+            pending = Some(task);
+            true
+        },
+        move |duration| clock.lock().unwrap().now += duration,
+        move || later.lock().unwrap().record("destroy"),
+    ));
+    let mut expected = vec![(Duration::ZERO, "hide".to_string()), (Duration::ZERO, "about:blank".to_string())];
+    assert_eq!(window.lock().unwrap().events, expected);
+    pending.unwrap()();
+    expected.push((Duration::from_secs(2), "destroy".to_string()));
+    assert_eq!(window.lock().unwrap().events, expected);
 }

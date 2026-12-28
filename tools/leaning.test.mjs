@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { ids, live } from './lib/live.mjs';
 import { findSpots, shuffle, standHere } from '../engine/acts.js';
 import { ownIdle } from '../engine/catalog.js';
-import { discoverLedges } from '../engine/world.js';
-import { wallUp } from '../engine/abilities/climb.js';
+import { discoverLedges, discoverWalls } from '../engine/world.js';
+import { boxOf, wallUp } from '../engine/abilities/climb.js';
 import { arrive } from '../engine/travel.js';
 import { createStill } from '../web/still.js';
 
@@ -29,6 +29,18 @@ for (const some of groups) test(`a place at every wall: ${some.join(', ')}`, asy
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }
+});
+
+test('a window that stops offering its sides loses even an existing wall and climbing hold', async () => {
+  const world = await live(['clawd'], screen([HIGH]));
+  try {
+    const wall = () => discoverWalls().find(w => w.id === 'low|high:R'), held = wall(), top = { ownerId: HIGH.id };
+    assert.ok(held.geom() && boxOf(top));
+    world.screen.occluders = screen([{ ...HIGH, walkable: false }]).occluders;
+    assert.deepEqual([wall()?.id, held.geom(), boxOf(top)], [undefined, null, null]);
+    world.screen.occluders = screen([HIGH]).occluders;
+    assert.ok(wall() && held.geom() && boxOf(top));
+  } finally { await world.close(); }
 });
 
 test('and stays there, also stood up from it, until a window comes over it', async () => {
