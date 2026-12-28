@@ -142,6 +142,11 @@
     "idle": ["fish", "preen", "startsup", "dinnerserved", "eggonfeet"],
     "weather": ["snowslide"]
   },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true
+  },
   "skins": {
     "black": { "off": true },
     "white": { "colors": { "W": "#D9E6F0", "w": "#BCCEDD", "E": "#FFFFFF" } },

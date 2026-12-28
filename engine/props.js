@@ -83,8 +83,57 @@ export function blanketPixels(breathIn) {
 export const FILE = [[0, -2, '#FFFFFF'], [1, -2, '#FFFFFF'], [2, -2, '#C9D3E0'], [0, -1, '#FFFFFF'], [1, -1, '#9AA7B8'], [2, -1, '#FFFFFF'],
   [0, 0, '#FFFFFF'], [1, 0, '#9AA7B8'], [2, 0, '#FFFFFF'], [0, 1, '#FFFFFF'], [1, 1, '#FFFFFF'], [2, 1, '#FFFFFF']];
 
-// The colors the party lights cycle through (party-props.js), also for a few moves.
+// ---------- the party: a big speaker and a light stand ----------
+// The colors the party lights cycle through.
 export const PARTY_COLORS = ['#FF3EA5', '#3EC9FF', '#7CFF4F', '#FFD23F', '#B45CFF', '#FF7A3E'];
+
+// Distance of cell (c, r) from the middle of an n x n square, for drawing round speaker cones.
+const fromMiddle = (n, c, r) => Math.hypot(c - (n - 1) / 2, r - (n - 1) / 2);
+
+// (0, 0) is the surface under the speaker's middle: a cabinet 12 wide and 16 tall on two feet.
+// pump (0..1) pushes the woofer out on the beat; playing turns the light green.
+export const SPEAKER_ROWS = 17;
+export function speakerPixels(pump, playing) {
+  const px = [], CAB = '#1E1E24', EDGE = '#3A3A46', DARK = '#121216';
+  const at = (c, r, t) => px.push([c - 6, r - SPEAKER_ROWS, t]);
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 12; c++) at(c, r, r === 0 || c === 0 ? EDGE : r === 15 || c === 11 ? DARK : CAB);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {                   // the tweeter
+    const d = fromMiddle(4, c, r);
+    if (d < 2) at(4 + c, 2 + r, d < 1 ? '#9A9AAA' : '#4A4A58');
+  }
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {                   // the woofer
+    const d = fromMiddle(8, c, r);
+    if (d > 4.1) continue;
+    at(2 + c, 7 + r, d > 3.3 ? '#4E4E5C' : d < 1 + pump ? '#6E6E80' : pump > 0.5 && d > 2.2 ? '#5A5A6A' : '#2A2A33');
+  }
+  at(9, 5, playing ? '#5CFF7A' : '#7A2E2E');
+  for (const c of [1, 10]) at(c, 16, DARK);
+  return px;
+}
+
+// A light stand: a tripod and pole, a bar with a lamp under each end, a mirror ball on top.
+// (0, 0) is the surface under the pole. `lit` lamps are on; beat turns the ball and the colors.
+export const STAND = { rows: 22, lamps: [[-6, -15], [5, -15]], ball: { c: 0.5, r: -19.5 } };
+const BALL = ['.XXX.', 'XXXXX', 'XXXXX', 'XXXXX', '.XXX.'];
+export function standPixels(beat, lit) {
+  const px = [], POLE = '#3A3A46', HI = '#5A5A68', CAN = '#24242C';
+  px.push([-3, -1, POLE], [3, -1, POLE], [-2, -2, POLE], [2, -2, POLE], [-1, -3, POLE], [1, -3, POLE]);
+  for (let r = -15; r <= -2; r++) px.push([0, r, r % 5 === 0 ? HI : POLE]);
+  for (let c = -6; c <= 6; c++) px.push([c, -16, POLE]);
+  STAND.lamps.forEach(([c, r], i) => {
+    const color = i < lit ? PARTY_COLORS[(beat + i * 3) % PARTY_COLORS.length] : '#5A5A66';
+    px.push([c, r, CAN], [c + 1, r, CAN], [c, r + 1, color], [c + 1, r + 1, color]);
+  });
+  px.push([0, -17, POLE]);
+  const cells = [];
+  BALL.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'X') cells.push([c - 2, r - 22]); }));
+  const glint = cells[(beat * 7) % cells.length];
+  for (const [c, r] of cells) {
+    const tile = Math.abs(c + r + beat) % 2 ? '#D7DEE8' : '#8E99A8';
+    px.push([c, r, lit && c === glint[0] && r === glint[1] ? '#FFFFFF' : tile]);
+  }
+  return px;
+}
 
 // Music notes that float up from the speaker, in two shapes. The color is filled in per note.
 export const NOTES = [sprite(`

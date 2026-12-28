@@ -199,12 +199,10 @@ test('too close for two windows it hops', async () => {
 });
 
 test('while someone is at it, another picks another way, unless it has none', async () => {
-  // (One that a person made: those have the general ways beside their own.)
-  const id = 'my-robin0000001', only = { todosteps: false, skywindows: true }, both = { ...only, jetpack: true };
-  designs[id] = { ...designs.clawd, id };
+  const only = { todosteps: false, hook: false, wormhole: false, parachute: false, jetpack: false }, both = { ...only, jetpack: true };
   const picks = async (does, seed) => {
     let used = false;
-    await play([{ id: 'clawd', from: 150, to: 1200, how: 'skywindows' }, { id, does, from: 700, to: 950, at: 900, stopAt: 1700 }], SCREENS.usual,
+    await play([{ id: 'clawd', from: 150, to: 1200, how: 'skywindows' }, { id: 'clawd', does, from: 700, to: 950, at: 900, stopAt: 1700 }], SCREENS.usual,
       { seed, onFrame: (t, [, other], open) => { used ||= open(other).length > 0; } });
     return used;
   };

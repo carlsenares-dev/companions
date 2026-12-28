@@ -13,12 +13,11 @@
 //
 // takes a trial's finished files and spoils a copy of them, one way at a time: an update signed with
 // another key, one changed after it was signed, one signed for another version, and a system left out.
-// Exit code 1 unless each is refused for that reason. It also hands over the release's hashes
-// and the wrong-key and older-version signatures for the native trial. The trial key comes from
-// the environment, as for release-sign.mjs.
+// Exit code 1 unless each is refused for that reason. The key comes from the environment, as for
+// release-sign.mjs.
 
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,21 +26,11 @@ import { appConfig, command, handOver, options, outputs, parcel, releaseFiles } 
 import { signFile, tauri } from './release-sign.mjs';
 import { currentVersion } from './version.mjs';
 
-export const TRIAL_ORIGIN = 'http://127.0.0.1:8765';
-export const BASELINE = '0.0.0';
-export const OLDER = `${BASELINE}-older`;
-// (Longer than it has to be: scripts/release-build.mjs, IN_PIECES.)
-export const trialFeed = version => `/a-trial-release-that-nobody-gets/${version}/latest.json`;
-
 /** The trial's changes to tauri.conf.json. */
 export const trialConfig = (pubkey) => ({
   productName: 'CompanionsTrial',
   identifier: 'io.github.ares-empire.companions.trial',
-  plugins: { updater: {
-    pubkey,
-    endpoints: [TRIAL_ORIGIN + trialFeed('{{current_version}}')],
-    dangerousInsecureTransportProtocol: true,
-  } },
+  plugins: { updater: { pubkey, endpoints: ['https://127.0.0.1:8765/latest.json'] } },
 });
 
 /** Makes a key pair with the Tauri CLI: { pubkey, env }, `env` being what release-sign.mjs reads. */
@@ -92,8 +81,8 @@ export function spoilt({ version, product, env, otherKey }, sign = signFile) {
 }
 
 /** Throws unless every spoilt copy of the release in `folder` is refused, for its reason. */
-export function checkRefusals(folder, { version, product, pubkey, env, otherKey, checked }, sign) {
-  const write = (files) => writeLatestJson(files, { version, pubkey, checked, url: TRIAL_ORIGIN });
+export function checkRefusals(folder, { version, product, pubkey, env, otherKey }, sign) {
+  const write = (files) => writeLatestJson(files, { version, pubkey, url: 'https://127.0.0.1:8765' });
   for (const { what, why, spoil } of [{ what: 'as it is' }, ...spoilt({ version, product, env, otherKey }, sign)]) {
     const copy = mkdtempSync(join(tmpdir(), 'companions-spoilt-'));
     try {
@@ -111,29 +100,6 @@ export function checkRefusals(folder, { version, product, pubkey, env, otherKey,
     } finally {
       rmSync(copy, { recursive: true, force: true });
     }
-  }
-}
-
-// The native app gets the unchanged release bytes with either of these signatures.
-// The HTTP server also serves a copy with one byte changed and the original signature.
-function nativeSignatures(folder, { version, product, env, otherKey }) {
-  const { installer, macUpdate } = releaseFiles(version, product);
-  const scratch = mkdtempSync(join(tmpdir(), 'companions-native-signatures-'));
-  try {
-    const resign = (name, forVersion, key) => {
-      const file = join(scratch, name);
-      copyFileSync(join(folder, name), file);
-      signFile(file, forVersion, { ...process.env, ...key });
-      const signature = readFileSync(`${file}.sig`, 'utf8').trim();
-      rmSync(`${file}.sig`);
-      return signature;
-    };
-    return Object.fromEntries([installer, macUpdate].map(name => [name, {
-      wrongKey: resign(name, version, otherKey),
-      older: resign(name, OLDER, env),
-    }]));
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
@@ -155,10 +121,6 @@ await command(import.meta.url, (argv) => {
   } else {
     const { product, pubkey } = appConfig(config);
     const env = Object.fromEntries(['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD'].map((name) => [name, process.env[name]]));
-    const version = currentVersion();
-    const trial = { version, product, pubkey, env, otherKey: makeKey().env };
-    checkRefusals(folder, trial);
-    const { sha256, attempt } = handOver(folder, parcel('trial-release', version, product));
-    outputs({ sha256, attempt, native_signatures: JSON.stringify(nativeSignatures(folder, trial)) });
+    checkRefusals(folder, { version: currentVersion(), product, pubkey, env, otherKey: makeKey().env });
   }
 });

@@ -10,7 +10,7 @@ import { laidFlat, standsAtRest } from '../engine/at-rest.js';
 import { laidOver, layPlays, withoutPlays } from '../engine/lay-plays.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
 import { DesignError, LIMITS, cleanDesign } from '../engine/design-check.js';
-import { wardrobe } from '../engine/outfits.js';
+import { OUTFITS } from '../engine/outfits.js';
 import { cleanPlay } from '../engine/own-file.js';
 import { LIMB_LETTERS, PICTURE_LETTERS, isPicture, shapeIn } from '../engine/play-pictures.js';
 import { colorOf } from '../engine/pixels.js';
@@ -358,7 +358,7 @@ test('a large body is found where it went when much of it has other colors, and 
 });
 
 // How a picture of a companion looks in clothes or a hat, and at rest in the same: the tags by their squares. (Some glitter by their place.)
-const NOON = new Date(2026, 0, 1, 12).getTime(), TAGS = { color: tag => tag }, clothesOf = design => Object.keys(wardrobe(design, 'body')).filter(body => body !== 'none'), clothed = ours.filter(({ outfits }) => outfits?.includes('body'));
+const NOON = new Date(2026, 0, 1, 12).getTime(), TAGS = { color: tag => tag }, CLOTHES = Object.keys(OUTFITS.body).filter(body => body !== 'none'), clothed = ours.filter(({ outfits }) => outfits?.includes('body'));
 const worn = (laid, i, outfit) => shown({ ...laid, body: { ...laid.body, flicker: undefined } }, i, { look: { ...lookFor(laid), ...TAGS }, pose: { time: NOON, outfit: { head: 'none', body: 'none', ...outfit } } });
 const atRestIn = (design, view, outfit) => { const { design: still, pose } = standsAtRest(design, view), { lowest } = figureOf(design, view); return new Map(buildCompanion(still, { ...pose, outfit: { head: 'none', body: 'none', ...outfit } }, 0).layers.flatMap(({ px, limb }) => px || limb.px).map(([c, r, tag]) => [`${c},${r - lowest}`, tag])); };
 const squaresOf = map => [...map.keys()].map(at => at.split(',').map(Number)), rowsOf = map => squaresOf(map).map(([, r]) => r), colsOf = map => squaresOf(map).map(([c]) => c);
@@ -373,13 +373,13 @@ test('all clothes go along in a hop or a lean, a cape as long as when it stands,
     if (!art || Math.max(art.length, art[0].length) + 2 * ROOM > 48) continue;
     const { design: laid } = layPlays(design, [play(PLACES.map(by => moving(art, by)), colors, { view })], { colors, follows });
     // (The glints of the armor and the stripes of a scarf or a chain go by the place: of these which squares they are.)
-    for (const body of clothesOf(design)) {
+    for (const body of CLOTHES) {
       const on = i => { const all = puts(laid, i, { body }); return ['armor', 'scarf', 'chain'].includes(body) ? new Map([...all.keys()].map(at => [at, body])) : all; }, first = on(0);
       PLACES.forEach((by, i) => assert.equal(differ(on(i), shift(first, by)), 0, `${design.id} ${view} ${body} ${by}`));
     }
     // The cape is the one it has at rest: as wide, and down to the same row.
     const cape = map => { const red = new Map([...map].filter(([, tag]) => ['#d23a3a', '#8f2020'].includes(tag.toLowerCase()))); return [Math.min(...colsOf(red)), Math.max(...colsOf(red)), Math.max(...rowsOf(red))]; };
-    if (clothesOf(design).includes('cape')) assert.deepEqual(cape(worn(laid, 0, { body: 'cape' })), cape(atRestIn(design, view, { body: 'cape' })), `${design.id} ${view}`);
+    assert.deepEqual(cape(worn(laid, 0, { body: 'cape' })), cape(atRestIn(design, view, { body: 'cape' })), `${design.id} ${view}`);
     seen++;
   }
   assert.ok(seen > 30, String(seen));
@@ -405,7 +405,7 @@ test('where only its head moves, clothes stay on the body, and the hat and the e
     const hat = puts(laid, 0, { head: 'tophat' });
     ways.forEach((by, i) => {
       const at = `${id} ${view} ${by}`;
-      for (const body of clothesOf(design)) {
+      for (const body of CLOTHES) {
         // Under what the head covers it is dressed as ever.
         const as = map => new Map([...map].filter(([square]) => Number(square.split(',')[1]) >= below + by[1])), still = as(worn(laid, 0, { body }));
         assert.equal(differ(as(worn(laid, i, { body })), still), 0, `${at} ${body}`);

@@ -23,7 +23,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
-import { coat, spread } from './paintover.js';
+import { coat } from './paintover.js';
 import { roomBeside } from './roombeside.js';
 import { pocket } from './goldtouch.js';
 import { gilded, glints, ting, SPARKS } from './gilded.js';
@@ -61,11 +61,13 @@ export async function goldenTouch(gM, gF) {
     pulse(F, 'stretch');
     // Gold runs down over it from the top, glinting at the edge.
     const state = coat(F, 'gold', rand(...GOLDEN));
-    await spread(900, gM, F, state, t => {
+    await animate(900, gM, t => {
+      state.progress = t;
       M.rot = toward * 0.09 * (1 - Math.min(1, t * 3));
       const q = F.bbox;
       if (q && Math.random() < 0.5) fx.emit({ kind: 'square', x: rand(q.l, q.r), y: lerp(q.t, q.b, t), vx: rand(-3, 3) * s, vy: -rand(2, 6) * s, life: 360, size: rand(0.4, 0.7), color: pick(SPARKS), shrink: true, fade: 0.95 });
     });
+    state.progress = 1;
     M.rot = 0;
     p.armR = 'side';
     // The friend looks itself over, and hops for joy; he laughs.
