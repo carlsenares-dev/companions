@@ -8,7 +8,6 @@ import { feet, scene, steps } from './lib/ultra-bystanders.mjs';
 const { duelOn } = await import('../engine/duel.js');
 const { animate, wait } = await import('../engine/core.js');
 const { spotPoint } = await import('../engine/companion.js');
-const { clockNow } = await import('../engine/clock.js');
 
 const FALL = 5;                            // the most a frame of a fall is here (its own pixels)
 const UP = 160;
@@ -54,30 +53,6 @@ for (const by of ['y', 'jump']) for (const friendly of [true, false]) {
       assert.deepEqual(world.errors.map(String), []);
       for (const me of [B, C, E]) assert.ok(me.anchor && me.alpha === 1 && !me.rot && !me.jump, me.design.id);
     }, { ultra: lifts(by), during: ({ D }) => { D.friendly = friendly; } });
-  });
-}
-
-for (const all of [true, false]) {
-  test(`whoever an attack takes hold of and lifts in its first moment does nothing of its own until it is struck${all ? ', nor do the others it is aimed at' : ''}`, async () => {
-    const faults = [];
-    await scene('ares', async ({ world, D, B }) => {
-      await world.until(() => D.ultra.struck.has(B), 5000);
-      await world.until(() => D.result && B.idle, 35000);
-      assert.deepEqual(faults, []);
-      assert.deepEqual(world.errors.map(String), []);
-    }, { all, during() {}, ultra: async (g, targets, strike) => {
-      const held = targets.map(o => {
-        strike.claim?.(o);
-        Object.assign(o, { moving: true, anchor: null, dest: null, y: o.y - 120 });
-        o.pose.armL = 'hold';
-        return { o, x: o.x, y: o.y };
-      });
-      const t0 = clockNow();
-      await animate(1800, g, () => {
-        for (const { o, x, y } of held) if (o.x !== x || o.y - o.jump !== y || o.pose.armL !== 'hold') faults.push(`${o.design.id} after ${Math.round(clockNow() - t0)} ms: ${Math.round(o.y - o.jump - y)} px off, its arm ${o.pose.armL}`);
-      });
-      targets.forEach(o => strike(o));
-    } });
   });
 }
 

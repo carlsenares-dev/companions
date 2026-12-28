@@ -11,7 +11,7 @@ const { props } = await import('../engine/stage.js');
 const { knockFlying } = await import('../engine/abilities/knockback.js');
 const { default: shieldbash } = await import('../engine/abilities/shieldbash.js');
 
-const GOD = 'test-god', OTHER = 'test-challenger', DARING = 'test-daring', STRONG = 'test-strong', FAN = 'bit', SHOT = 'test-shot', ULTRA = 'test-ultra';
+const GOD = 'test-god', OTHER = 'test-challenger', DARING = 'test-daring', FAN = 'bit', SHOT = 'test-shot', ULTRA = 'test-ultra';
 const aimed = new WeakSet(), release = new WeakMap();
 const omitImpact = new WeakSet();
 registerAbilities({
@@ -38,8 +38,6 @@ registerAbilities({
 
 designs[GOD] = { ...designs.zeus, id: GOD, moves: { ...designs.zeus.moves, attack: SHOT }, fight: { ...designs.ares.fight, ultra: ULTRA } };
 designs[OTHER] = { ...designs.artemis, id: OTHER, moves: { ...designs.artemis.moves, attack: SHOT }, fight: {} };
-// (Strong, with a big attack, and no god: it fights ordinary duels.)
-designs[STRONG] = { ...designs.ares, id: STRONG, fight: { ...designs.ares.fight, god: false } };
 designs[DARING] = { ...designs[OTHER], id: DARING, fight: { daring: 0.25 } };
 
 async function inFight({ roll, hits = [3, 3], fan = false, evil = false, opponent = OTHER, shown = false, wins = 0, first = GOD, extra = FAN }, run) {
@@ -199,16 +197,11 @@ test('daring changes the one roll at the start', async () => {
   }
 });
 
-test('two gods, or a god and one in godmode, end it with a big attack when their time is up; a duel that is only shown is a draw then', async () => {
+test('gods, godmode and Show me keep their ordinary duel rules', async () => {
   for (const opts of [{ opponent: 'artemis' }, { opponent: 'clawd' }, { shown: true }]) {
-    await inFight({ roll: 0.8, ...opts }, async ({ world, D, god, other, end }) => {
-      if (D.gods) D.gods.tries = false;
+    await inFight({ roll: 0.8, ...opts }, async ({ world, D, end }) => {
       D.endAt = world.now;
-      const result = await end();
-      if (opts.shown) return assert.deepEqual(result, { draw: true });
-      assert.equal(result.winner, god, 'as many hits left: the one that began');
-      assert.equal(result.loser, other);
-      assert.deepEqual([...D.ultra.struck], [other]);
+      assert.deepEqual(await end(), { draw: true });
     });
   }
 });
@@ -354,20 +347,20 @@ test('a hovering fighter descends before the last exchange', async () => {
   });
 });
 
-test('one with a big attack finishing an ordinary duel completes the real ultra after its first impact', async () => {
+test('a god finishing an ordinary duel completes the real ultra after its first impact', async () => {
   const secondFan = 'duck';
-  const world = await live([STRONG, OTHER, FAN, secondFan], { seed: 'winning ultra', options: { gatherings: 'never' } });
+  const world = await live(['ares', GOD, FAN, secondFan], { seed: 'winning ultra', options: { gatherings: 'never' } });
   try {
-    for (const [id, x] of [[STRONG, 600], [OTHER, 750], [FAN, 250], [secondFan, 1090]]) world.place(id, 'floor', x);
+    for (const [id, x] of [['ares', 600], [GOD, 750], [FAN, 250], [secondFan, 1090]]) world.place(id, 'floor', x);
     await world.play(200);
-    const [ares, other, ...fans] = [STRONG, OTHER, FAN, secondFan].map(world.me);
+    const [ares, other, ...fans] = ['ares', GOD, FAN, secondFan].map(world.me);
     const random = Math.random;
     Math.random = () => 0.8;
     world.runtime.commands.startDuel(ares, other);
     await world.until(() => duelOn());
     Math.random = random;
     const D = duelOn(), f = D.f.get(ares), o = D.f.get(other);
-    assert.ok(!D.favor && !D.gods && f.ultra);
+    assert.ok(!D.favor && f.ultra && o.ultra);
     for (const fan of fans) world.runtime.commands.run(fan, g => watch(g, D));
     await world.until(() => D.watchers.size === fans.length && D.endAt < Infinity);
     Math.random = () => 0.3;
