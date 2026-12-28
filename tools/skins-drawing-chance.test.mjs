@@ -269,6 +269,6 @@ painted on: ${[...parent].map(([n, on]) => `${n}<${on}`).join(' ')}`, { cause: e
 for (const host of ['preview', 'app']) test(`${RUNS} sequences by chance, from number ${START}: nothing somebody colored is lost or written over, in the drawing and in its skins (${host})`, { timeout: 540000 }, async () => {
   const all = {};
   for (let seed = START; seed < START + RUNS; seed++) for (const [what, n] of Object.entries(await byChance(seed, host))) all[what] = (all[what] ?? 0) + n;
-  if (RUNS >= 60) assert.ok(all.kept > RUNS * 3 && ['used', 'skins', 'deleted'].every(what => all[what] > RUNS / 3) && all.back > RUNS / 30 && all.first > RUNS / 20, JSON.stringify(all));   // (it does what it says)
+  if (RUNS >= 60) assert.ok(all.kept > RUNS * 3 && ['used', 'skins'].every(what => all[what] > RUNS / 3) && all.deleted > RUNS / 4 && all.back > RUNS / 30 && all.first > RUNS / 20, JSON.stringify(all));   // (it does what it says. A Delete is refused, too, when what waits can't be kept)
   if (process.env.SKIN_SAY) console.log(host, JSON.stringify(all));
 });

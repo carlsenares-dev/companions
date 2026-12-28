@@ -33,6 +33,7 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
+import { later } from '../../engine/clock.js';
 import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
@@ -44,7 +45,7 @@ import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
-import { ability, registerAbilities } from '../../engine/abilities.js';
+import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
 import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
 import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
@@ -56,6 +57,7 @@ import owlfall from '../../engine/abilities/owlfall.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import ultrathink from '../../engine/abilities/ultrathink.js';
 import playergiantfight from '../../engine/abilities/playergiantfight.js';
+import { RULES as bedRules } from '../../engine/abilities/playerbedfight.js';
 import playerfight from '../../engine/abilities/playerfight.js';
 import { RISE } from '../../engine/abilities/playermace.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
@@ -109,6 +111,7 @@ import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
+import { guestFor as bedGuest, share as shareBed } from '../../engine/abilities/playerbedshare.js';
 import * as playercake from '../../engine/abilities/playercake.js';
 import balconyIdle from '../../engine/abilities/playerbalcony.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
@@ -1819,6 +1822,7 @@ async function recordRow(sheet, r, strip, row, n, per = n) {
 // wraps its frames onto several rows (`wrap`: frames to a row).
 async function stripSheet(strip, designs, file = `animations/${strip.id}.png`) {
   const rows = strip.rows ? strip.rows(designs) : Object.values(designs).map(design => ({ design, label: design.name }));
+  await importMoves(rows.map(row => row.design).filter(Boolean));           // (a test skin is in no folder: its moves come here)
   const per = strip.wrap || strip.frames, lines = Math.ceil(strip.frames / per);
   const sheet = makeSheet({
     file, group: 'Animations', title: strip.title, about: strip.about,
@@ -1905,6 +1909,29 @@ const WEAPON = { S: 3, frames: 24, wrap: 8, longest: 20000,
   } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
+// Two player skins with their beds (abilities/playerbedfight.js): all of it, or from one thing that happens in it to another (what is told there, by
+// name), and a bit: { from, until, after ms }. Before that, prepare(D, sides) puts it as it is to be; rules: other ones for this one.
+const BEDFIGHT = { S: 3, w: 140, h: 56, frames: 24, wrap: 4, longest: 60000, start: ['floor', 52],
+  async run(g, w, [foe]) {
+    const { from, until, after = 300, prepare = () => {}, rules = {}, hits = [2, 2] } = g.me.shows, usual = { ...bedRules };
+    Object.assign(bedRules, { raids: [60000, 60000, 0] }, rules);
+    try {
+      let failed = null;
+      const fight = fights.duel(g, foe, { beds: true, hits, area: pictureOf(w) }), D = fights.duelOn();
+      const over = fight.then(() => true, e => { failed = e; return true; }), told = what => D.beds.told?.find(q => q.what === what);
+      let ready = false, done = false;
+      over.then(() => { done = true; });
+      while (!done && !(until && told(until) && seenFor(told(until), after))) {
+        if (!ready && Number.isFinite(D.endAt)) { ready = true; prepare(D, D.beds.sides); }
+        await tick(g);
+        if (from && told(from) && !told(from).shown) { told(from).shown = true; w.begins(); }
+      }
+      if (failed) throw failed;
+      if (!told('built')) throw new Error('No beds');
+    } finally { Object.assign(bedRules, usual); }
+  } };
+const seenFor = (it, ms) => clock.now() - (it.seen ??= clock.now()) >= ms;
+const bedRow = (a, b, what, shows = {}, at = 90, on = 'floor') => ({ design: testDesign(a), label: `${what}`, setup: me => { me.shows = shows; }, with: [{ design: testDesign(b), start: [on, at] }] });
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
 const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
@@ -1914,6 +1941,12 @@ const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
+// A night of a player skin in its own bed, woken so many ms after it fell asleep.
+const WOKEN = { wakeUp: me => !!me.wakeRequest };
+const bedNight = (g, ms, then = () => {}) => {
+  let slept = 0;
+  return acts.nap(g, { wakeUp: () => { if (!slept) { slept = clock.now(); then(); } return clock.now() - slept > ms; } }, { minMs: 0 });
+};
 const STRIPS = [
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
@@ -2067,6 +2100,31 @@ const STRIPS = [
       await buildAcross(spot, g, from, { slip: true });
       arrive(g.me, spot);
     } },
+  // Their nights (abilities/playerbed.js): alone, for two, and with a bed for somebody else.
+  { id: 'player-bed', title: 'Player skins: to bed', S: 4, w: 48, h: 34, frames: 24, wrap: 8, start: ['floor', 24], cast: ['bit'],
+    about: 'A companion made from a player skin has a bed in its pocket. Put down it grows, plop, and it slips under the blanket: only its face looks out. Woken, it hops down, and the bed is small again and goes back into the pocket. Now and then it builds its fort instead.',
+    rows: () => ['gardener', 'keeper'].map(key => ({ design: testDesign(key), label: 'A test skin' })), run: g => bedNight(g, 5000) },
+  { id: 'player-bed-shared', title: 'Player skins: sharing the bed', S: 4, w: 66, h: 34, frames: 30, wrap: 6, start: ['floor', 26], cast: ['clawd'], longest: 60000,
+    about: 'Somebody comes and looks, so it makes its bed wider, and the other one hops in and has the blanket. It has it back. They both have it, and pull, until it is big enough for two. They sleep side by side, and each wakes by itself; the one left in it has the whole blanket.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 54] }] }],
+    run: async (g, w, [other]) => {
+      const naps = [], { napApart, joins } = hooks, up = who => { who.wakeRequest = true; };
+      hooks.joins = () => true;
+      hooks.napApart = (gs, how) => { for (const { me } of gs) naps.push(acts.nap(startRun(me), WOKEN, { ...how(me), minMs: 0 })); return true; };
+      try {
+        await shareBed([g, other], bedGuest(g.me));
+        later(() => up(g.me), 4500); later(() => up(other.me), 8000);
+        await Promise.all(naps);
+      } finally { Object.assign(hooks, { napApart, joins }); }
+    } },
+  { id: 'player-bed-given', title: 'Player skins: a bed for somebody', S: 4, w: 78, h: 38, frames: 30, wrap: 5, start: ['floor', 20], cast: ['chrome'], longest: 60000,
+    about: 'With its own bed made it sees somebody asleep on the bare ground. It has another one, brings it on tiptoe and throws it under the sleeper, where it grows very softly. It stands very still when that one stirs. Then the blanket, and back into its own bed. The bed it gave is there until its sleeper wakes.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.chrome, start: ['floor', 56] }] }],
+    run: async (g, w, [other]) => {
+      const nap = acts.nap(other, WOKEN, { minMs: 0, bed: false });
+      await bedNight(g, 3000, () => { other.me.wakeRequest = true; });
+      await nap;
+    } },
   // ... and their cake (abilities/playercake.js), for one friend and for everybody.
   { id: 'player-cake', title: 'Player skins: a cake for two', S: 3, w: 92, h: 38, frames: 24, wrap: 6, longest: 20000, start: ['floor', 14], cast: ['clawd'],
     about: 'It brings a friend a big round cake on its hands, iced in its own main color. It cuts one slice and holds it out, and eats that itself. Then it pushes all the rest over: that is for you. The friend eats up to the last slice and pushes that back, and they share it.',
@@ -2210,6 +2268,23 @@ const STRIPS = [
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  // Two player skins and their beds (abilities/playerbedfight.js).
+  { ...BEDFIGHT, id: 'player-beds', title: 'Player skins: my bed, your bed', S: 2, w: 150, h: 96, frames: 40, wrap: 5, start: ['dragged:top', 58], drags: { window: [2, 148, 40, 6], way: () => 0 },
+    about: 'Now and then two of them bring their beds along to a duel. As long as its bed stands, whoever is beaten comes back: a light flies there, the blanket bulges, and out it leaps with one hit left. So the other one goes for the bed.',
+    rows: () => [bedRow('gardener', 'keeper', 'All of it,\non a window', { rules: { raids: bedRules.raids } }, 92, 'dragged:top')] },
+  { ...BEDFIGHT, id: 'player-beds-built', title: 'Player skins: beds and walls',
+    about: 'A bow, and each runs to its end, puts its bed down and its cushions in front of it. A look at each other, and off they go.',
+    rows: () => [bedRow('gardener', 'knight', 'Gardener,\nKnight', { until: 'built', after: 900 }), bedRow('courier', 'reefling', 'Courier,\nReefling', { until: 'built', after: 900 })] },
+  { ...BEDFIGHT, id: 'player-beds-back', title: 'Player skins: back out of bed',
+    about: 'The blow that would have beaten it, but its bed stands. A light flies there, the blanket bulges, a face looks out, and over its own wall it jumps. The other one has gone to work on the wall meanwhile: a beat of its carpet beater for each cushion, or a parcel with a burning cord, which throws both of them back.',
+    rows: () => [bedRow('gardener', 'keeper', 'With the\nbeater', { hits: [2, 1], from: 'out', until: 'back', after: 500, rules: { parcel: 0 } }), bedRow('knight', 'soot', 'With the\nparcel', { hits: [1, 2], from: 'out', until: 'burst', after: 1700, rules: { parcel: 1 } })] },
+  { ...BEDFIGHT, id: 'player-beds-broken', title: 'Player skins: no bed any more',
+    about: 'The wall is open. One beat, and the bed stands askew; one more, and there are feathers everywhere. Whoever sleeps there is not amused, and from now on it doesn\'t come back.',
+    rows: () => [bedRow('courier', 'gardener', 'Two beats', { hits: [2, 1], from: 'out', until: 'broken', after: 2600, rules: { parcel: 0 }, prepare: (D, sides) => { for (const q of sides) q.wall.breaks(); } })] },
+  { ...BEDFIGHT, id: 'player-beds-end', title: 'Player skins: who sleeps well',
+    about: 'Whoever has won jumps about on its bed, if it still has one, puts it into its pocket and helps the other one up. When the time is up and nobody has more than the other, they sit down on what is left and shake hands.',
+    rows: () => [bedRow('keeper', 'knight', 'With its bed', { hits: [2, 1], from: 'beaten', prepare: (D, [, q]) => { q.bed.breaks(); } }), bedRow('gardener', 'soot', 'Without', { hits: [2, 1], from: 'beaten', prepare: (D, sides) => { for (const q of sides) { q.bed.breaks(); q.wall.breaks(); } } }),
+      bedRow('reefling', 'courier', 'Nobody has\nwon', { from: 'time up', prepare: D => { D.endAt = clock.now() + 200; } })] },
   // The weapons of the player skins (abilities/playermace.js, playerarcher.js, playerrod.js, playertower.js), each hitting and missing.
   { ...WEAPON, id: 'player-mace', title: 'Player skins: the mace', w: 92, h: 100, start: ['floor', 24], cast: ['clawd', 'duck'],
     about: 'A pincushion as big as a head on a short stick, so heavy that it takes a wind to get it off the ground. High over the other one it turns over and comes down head first. The air it presses out throws it up again, and it comes down once more, and once more, less and less likely each time. Beside the other one it sticks fast in the ground, stands on its hands up there, topples over and sits in its own dust.',

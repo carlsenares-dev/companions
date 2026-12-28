@@ -152,7 +152,7 @@ test('drafts are asked for and told of in the same way, with numbers of their ow
 
 test('a companion waits for no draft and no draft for a companion, and the closing window for both', async () => {
   const { host, asked } = setUp();
-  const all = [host.drafts.save(A, 'one', 0), host.drafts.remove(A), host.save(A, 'two', 2), host.remove(A)];
+  const all = [host.drafts.save(A, 'one', 0), host.drafts.remove(A), host.save(A, 'two', 2), host.remove(A, 4)];
   await turn();
   assert.deepEqual(asked.map(a => a.command), ['draft_save', 'made_save'], 'one of each at a time');
   let done = false;
