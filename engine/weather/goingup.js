@@ -19,15 +19,15 @@ import { sameSurface } from '../abilities/company.js';
 import { fightBegins } from '../abilities/snowballfight.js';
 import { fightsWithin, snowFight } from './fight.js';
 import { isHidden, whileAllSeen } from './hidden.js';
-import { alone, bothHaveSnow, enough, friendFor, had, inIt, onItsOwn, showsAt, snowFor, standsInIt } from './moves.js';
+import { alone, bothHaveSnow, canCome, canLie, enough, friendFor, had, inIt, onItsOwn, showsAt, snowFor, standsInIt } from './moves.js';
 
 const FAR = 1e6;                                          // (farther than any page is wide: more than all else that makes a place worse)
 
 // lies(): whether there is snow deep enough to play in anywhere. due(): what two could do now, { fight, man, first: whether it's the first fight in this snowfall }.
 // places(ledge, builders, stays, how): where on an edge they could build a snowman (building.js, placesFor); builds(tokens, big): they build one where they are, beside that one of the person's own or (null) beside none of those; whether it came
-// to that. isParent(big): whether that one still gets one beside it. buildsAsked(tokens, begins): the same for
-// those who were asked to, begins() as it begins. sites(ledge, x1, x2): whether a snowman is being built there, inFront(ledge, x1, x2): whether who stands there would hide one, across(me, friend): where those two stand, between them, or close behind one of them. thrower(): who throws a snowball at somebody just now, or null: they wait for that. deepSoon(): whether enough for one could lie there in a moment, if it doesn't yet; moreSoon(): whether a good deal more is about to.
-export function createGoingUp({ kind, lies, due, places, isParent, builds, buildsAsked, sites, inFront, across, thrower, deepSoon, moreSoon }) {
+// to that. isParent(big): whether that one still gets one beside it. buildsAsked(tokens, begins, waits): the same for
+// those who were asked to, begins() as it begins; `waits`: more snow is still to come there, so nothing where a larger one only needs that. sites(ledge, x1, x2): whether a snowman is being built there, inFront(ledge, x1, x2): whether who stands there would hide one, across(me, friend): where those two stand, between them, or close behind one of them. thrower(): who throws a snowball at somebody just now, or null: they wait for that.
+export function createGoingUp({ kind, lies, due, places, isParent, builds, buildsAsked, sites, inFront, across, thrower }) {
   const { up: own, playing } = kind;
   let out = null, over = -Infinity;                      // the run of whoever is on such a way now; since when nobody is
   let none = -Infinity;                                  // when there was no place for a snowman anywhere
@@ -40,8 +40,8 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
   }
 
   // ---------- where ----------
-  // Whether there is enough to play in on a place, to be seen there, too; or could be.
-  const isSnowy = (ledge, x) => hooks.weather.depthAt(ledge, x) >= playing.deep && showsAt(ledge, x), canBeSnowy = (ledge, x) => hooks.weather.mayLie(ledge, x) >= playing.room;
+  // Whether there is enough to play in on a place, to be seen there, too; or could be, for those who were asked to.
+  const isSnowy = (ledge, x) => hooks.weather.depthAt(ledge, x) >= playing.deep && showsAt(ledge, x);
   // Every few units of an edge where that is so.
   function snowyOn(ledge, is = isSnowy) {
     const q = ledge.geom(), step = own.every * env.S, all = [];
@@ -84,7 +84,7 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
     return null;
   }
 
-  // Two on the same edge, far enough from each other and better not in front of a snowman: [its spot, the friend's], or null. `asked`: where, for two who were asked to (isSnowy or canBeSnowy).
+  // Two on the same edge, far enough from each other and better not in front of a snowman: [its spot, the friend's], or null. `asked`: where, for two who were asked to (isSnowy, canLie or canCome).
   function placesFor([me, friend], asked = null) {
     const { S } = env, edgesOf = one => (asked ? edgesAsked(one, [me, friend], asked) : edgesFor(one)), theirs = edgesOf(friend), [least, likes, most] = own.apart.map(far => far * me.s), room = wide(me) + wide(friend), all = [];
     for (const { ledge, y, xs } of edgesOf(me)) {
@@ -94,29 +94,31 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
       const meFirst = me.x <= friend.x, [left, right] = meFirst ? [me, friend] : [friend, me], [as, bs] = meFirst ? [xs, its.xs] : [its.xs, xs];
       const others = othersOn(ledge, [me, friend]).filter(o => !asked || !canGo(o)).map(o => o.x);      // (nobody stands between them)
       // (Each has snow for a ball there, on the other one's side: bothHaveSnow asks for that. Or some could come.)
-      const has = (one, side) => x => asked === canBeSnowy || snowFor(one, side, { ledge, x });
+      const has = (one, side) => x => (asked && asked !== isSnowy) || snowFor(one, side, { ledge, x });
       const lefts = [...as, ...stays(left)].filter(has(left, 1)), rights = [...bs, ...stays(right)].filter(has(right, -1));
       for (const a of lefts) for (const b of rights) {
         const far = b - a;
         if (far < Math.max(least, room + least / 2) || far > most || (!asked && pointerFrom(a - wide(left), b + wide(right), y) < own.keeps * S) || others.some(x => x > a && x < b) || sites(ledge, a - fightsWithin(left), b + fightsWithin(right))) continue;
-        all.push({ ledge, xs: meFirst ? [a, b] : [b, a], costs: Math.hypot(a - left.x, y - left.y) + Math.hypot(b - right.x, y - right.y) + Math.abs(far - likes)
+        // (Whoever asked for it waits for the one that has farther to go: they meet halfway.)
+        const ways = [Math.hypot(a - left.x, y - left.y), Math.hypot(b - right.x, y - right.y)];
+        all.push({ ledge, xs: meFirst ? [a, b] : [b, a], costs: ways[0] + ways[1] + (asked ? Math.max(...ways) : 0) + Math.abs(far - likes)
           + own.hides * S * (inFront(ledge, a - wide(left), a + wide(left)) + inFront(ledge, b - wide(right), b + wide(right))) });
       }
     }
     return bestOf(all, [me, friend], asked ? (one, ledge, x) => spotAt(one, ledge, x, 0) : spotAt, asked ? all.length : own.tries);
   }
   // For a snowman: where there is room for one and for both beside it, and enough snow, better not close to the end of an edge. Whoever stands there and is free steps aside. (`asked`: see placesFor; one alone
-  // can be, too, and it is where there is room for the largest one.) `big` of what this gives: the one of the person's own that it is to be beside, or null.
+  // can be, too, and it is where there is room for the largest one.) `big` of what this gives: the one of the person's own that it is to be beside, or null; `site`: from where to where it goes on, with some room (page pixels).
   function placesForMan(builders, asked = null) {
     const { S } = env, [me] = builders, edgesOf = one => (asked ? edgesAsked(one, builders, asked) : edgesFor(one)), others = builders.slice(1).map(edgesOf), all = [], stays = o => !canGo(o, asked ? null : me);
-    const how = asked ? { asked: true, enough: asked === canBeSnowy ? 0 : undefined } : {}, smaller = asked ? FAR : own.other * S;
+    const how = asked ? { asked: true, enough: 0 } : {}, smaller = asked ? FAR : own.other * S, round = kind.above.least / 2;
     for (const { ledge, y } of edgesOf(me)) {
       if (!others.every(edges => edges.some(edge => edge.ledge.id === ledge.id))) continue;
       const q = ledge.geom(), here = othersOn(ledge, builders), ups = builders.reduce((sum, one) => sum + Math.abs(y - one.y), 0);
       for (const { x, at, big, after, costs } of places(ledge, builders, stays, how)) {
         const from = Math.min(...at), to = Math.max(...at), wider = Math.max(...builders.map(wide));
         if ((!asked && pointerFrom(from - wider, to + wider, y) < own.keeps * S) || !at.every(x => (asked ?? isSnowy)(ledge, x))) continue;
-        all.push({ ledge, xs: at, big, costs: costs + ups + after * smaller + own.aside * S * here.filter(o => o.x > from - own.clears * S && o.x < to + own.clears * S).length
+        all.push({ ledge, xs: at, big, site: [Math.min(from, x) - round * S, Math.max(to, x) + round * S], costs: costs + ups + after * smaller + own.aside * S * here.filter(o => o.x > from - own.clears * S && o.x < to + own.clears * S).length
           + 4 * (Math.max(0, own.ends * S - (x - q.x1)) + Math.max(0, own.ends * S - (q.x2 - x))) });
       }
     }
@@ -128,8 +130,8 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
   // The first of them, by what they cost, where all of these can stand: each one's spot, or null.
   function bestOf(all, these, spotOf, tries) {
     all.sort((a, b) => a.costs - b.costs);
-    for (const { ledge, xs, big = null } of all.slice(0, tries)) {
-      const spots = Object.assign([], { big });
+    for (const { ledge, xs, big = null, site = null } of all.slice(0, tries)) {
+      const spots = Object.assign([], { big, site });
       for (const [i, one] of these.entries()) { const spot = spotOf(one, ledge, xs[i]); if (!spot) break; spots.push(spot); }
       if (spots.length === these.length) return spots;
     }
@@ -226,9 +228,8 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
     const { me } = g, man = what === 'snowman', other = friend ?? (man ? null : friendFor(me) ?? friendsOf(me, true)[0]), all = other ? [me, other] : [me];
     if (!man && !other) { tells('partner'); return false; }
     if (!whereTo(all, man)) { tells('room'); return false; }
-    if (man && !deepSoon()) { tells('nothing'); return false; }
     const script = async gs => {
-      const its = choice = { g: gs[0], what };
+      const its = choice = { g: gs[0], what, who: all };
       try { await onTheWay(gs[0], () => playsThat(gs, man, { falls, tells })); } finally { if (choice === its) choice = null; }
     };
     if (!other) { await script([g]); return true; }
@@ -236,36 +237,37 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
     tells('partner');
     return false;
   }
-  // Where the snow is deep enough for it now, or else could be soon. (For a snowman first where it could be, while more is about to come: there may be room for a larger one than what lies there is enough for.)
-  const whereTo = (all, man, wheres = man && moreSoon() ? [canBeSnowy] : [isSnowy, canBeSnowy]) => { for (const is of wheres) { const spots = (man ? placesForMan : placesFor)(all, is); if (spots) return spots; } return null; };
-  // They go there, whoever stands in the way steps aside, and as soon as it can be they do it. Until then they look for a better place, and wait for the snow, more of which comes down on each that has too little.
+  // Where the snow is deep enough for it now, or else where some may lie, or only where that is nowhere at the bottom of the screen with snow switched off there. (For a snowman the first of these doesn't count: there may be room for a larger
+  // one than what lies there is enough for.)
+  const whereTo = (all, man) => { for (const is of man ? [canLie, canCome] : [isSnowy, canLie, canCome]) { const spots = (man ? placesForMan : placesFor)(all, is); if (spots) return spots; } return null; };
+  const isAt = (me, spot) => { const p = spotPoint(me, spot); return !!p && !!me.anchor && baseOf(me.anchor).id === baseOf(spot).id && Math.abs(me.x - p.x) < 2 * env.S; };
+  // They go there, whoever stands in the way steps aside, and as soon as it can be they do it. Where too little lies for that a lot comes down now, on each of the two or all over the site of a snowman (above.js), and they watch it until all of it is there.
   async function playsThat(gs, man, { falls, tells }) {
     const all = gs.map(g => g.me), [me, friend] = all, begins = () => { for (const one of all) enough(one); tells(null); };
-    let until = null, cleared = -Infinity;
+    const makesRoom = () => { cleared = clockNow(); clears(gs, baseOf(spots[0]), roomFor(spots.map((spot, i) => spotPoint(all[i], spot))), true); };
+    let spots = null, until = 0, cleared = 0, brought = false, places = 0;
     while (hooks.weather?.on?.()) {
-      // A window was put in front of one of them: that one comes out, and they look for a place anew.
+      // A window was put in front of one of them: that one comes out. Then, or where their place is gone, they look for one anew.
       const hidden = gs.filter(g => isHidden(g.me));
-      if (hidden.length) {
-        await Promise.all(hidden.map(g => hooks.intoSight?.(g)));
-        until = null; cleared = -Infinity;
-      }
-      const spots = whereTo(all, man, until === null || (man && moreSoon()) ? undefined : [isSnowy]);
-      if (!spots && until === null) { tells('room'); return; }
-      if (spots) {
-        if (clockNow() - cleared > own.waits / 3) { cleared = clockNow(); clears(gs, baseOf(spots[0]), roomFor(spots.map((spot, i) => spotPoint(all[i], spot))), true); }
+      if (hidden.length) { await Promise.all(hidden.map(g => hooks.intoSight?.(g))); spots = null; }
+      if (!spots?.every((spot, i) => isAt(all[i], spot))) {
+        spots = places++ < own.tries ? whereTo(all, man) : null;
+        if (!spots) { tells(places > own.tries ? 'nothing' : 'room'); return; }
+        makesRoom();
         await gather(gs, spots); areThere(gs);
-      }
+        until = clockNow() + playing.settles; brought = false;
+      } else if (clockNow() - cleared > own.waits / 3) makesRoom();
       falls(me);
-      until ??= clockNow() + playing.settles[1];
       // (One throw at a time on a page: they watch until that one is over, nobody begins another one meanwhile.)
-      const ready = !man && standsInIt(me) && inIt(me, friend) && bothHaveSnow(me, friend) && !across(me, friend), first = ready ? thrower() : null;
-      if (man) { if (await buildsAsked(gs, begins)) return; } else if (ready && !first) { begins(); fightBegins(); await snowFight(...gs); return; }
+      const comes = gs.some(g => hooks.weather.comes(g)), ready = !comes && !man && standsInIt(me) && inIt(me, friend) && bothHaveSnow(me, friend) && !across(me, friend), first = ready ? thrower() : null;
+      if (man && !comes && await buildsAsked(gs, begins, !brought)) return;
+      if (ready && !first) { begins(); fightBegins(); await snowFight(...gs); return; }
       if (first) until = Math.max(until, clockNow() + 2 * own.looks);
       if (clockNow() >= until) break;
-      const bare = one => !standsInIt(one) || (!man && !snowFor(one, Math.sign((one === me ? friend : me).x - one.x)));
-      for (const g of gs) if (bare(g.me)) hooks.weather?.snowsOn?.(g);
+      const bare = one => !standsInIt(one) || !snowFor(one, Math.sign((one === me ? friend : me).x - one.x));
+      if (!brought) { brought = true; if (man) hooks.weather.snowsOn(gs[0], spots.site); else for (const g of gs) if (bare(g.me)) hooks.weather.snowsOn(g); }
       for (const { me: one } of gs) if (first) eyesOn(one, first); else one.pose.eyes = 'up';
-      await Promise.all(gs.map(g => wait(own.looks, g)));
+      await Promise.all(gs.map(g => wait(own.looks / 3, g)));
     }
     tells('nothing');
   }
@@ -276,6 +278,7 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
     things, plays,
     // The play that somebody chose and that is on, or waits for its snow: 'fight', 'snowman' or null.
     chosen: () => (choice !== null && isCurrent(choice.g) ? choice.what : null),
+    chosenBy: me => choice !== null && isCurrent(choice.g) && choice.who.includes(me),
     // For the first snowball (offers.js): a place in the snow from which this one can bring the pointer one, or null; and its way there: whether it stands in the snow then.
     placeBeside: (me, p, clear) => (nobody() && !me.evil && !standsInIt(me) ? placeFor(me, p, clear) : null),
     goesUp: (g, spot) => onTheWay(g, async () => { await goesTo(g, spot); return standsInIt(g.me); }),

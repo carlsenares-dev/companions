@@ -398,9 +398,10 @@ Clawd, whose body is a block, gets them on the drawing there is of him (`engine/
 `side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
-keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
-has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
+`runtime/follow-own.js` does all this. The website's script goes without it, because no website keeps such files: `setOwn` throws
+there, and `setSkins` answers `false`, so a companion somebody made is replaced when its skins change and begins anew. A choice of
+a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody has. Until then `setSkins`
+answers `false` there as well.)
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -1211,8 +1212,8 @@ they still decide themselves.
   but whatever needs a friend is done with that one. This can be anybody who plays in the snow, though `partners` offers nobody:
   they start from wherever they are and go to the same snow, whoever stands in the way there steps aside. One at Still, visiting or
   evil is refused (`partner`). Without `with` a fight is with the nearest one that is free, and a snowman is built alone.
-  `room`: no edge has enough for it (or, for a snowman, one stands on each already); `nothing`: too little snow lies there, and enough
-  won't come within a quarter of a minute, or it was ended before it had begun.
+  Where too little snow lies for it, enough comes down there within about two seconds.
+  `room`: no edge has enough for it (or, for a snowman, one stands on each already); `nothing`: it was ended before it had begun, or its snow was taken away again.
 - `run(id, key, { with, what })` → the same, and only whether it played: true or false.
 - `bring()` → a promise: true once the code that plays them is here, false when it can't be had. For a host that brings it
   later (Show me's a host brings later, above) and knows that somebody may soon ask for one.
@@ -1358,10 +1359,13 @@ from the engine, as an ability does. What it returns is called in this order:
 
 It also exports `playInSnow(g, falls, asked)`, what the Show me `'weather'` plays with a companion's run token: what only this one does in
 the snow (`"weather"` in its moves), or a snowman, or a snowball fight when it stands in snow with somebody free for it, else
-a snowball thrown up, which comes down on its own head. First the companion goes where snow can lie, up onto a window if it isn't in such a place, and says so with `falls(me)`.
+a snowball thrown up, which comes down on its own head. First the companion goes where snow can lie, up onto a window if it isn't in such a place (the bottom of the screen is one, also with `bottom` off, wherever no window is over it), and says so with `falls(me)`.
 For a Show me it snows as long as that lasts, also with weather off (with weather on
-only from then on, and only when none lies there and it doesn't snow anyway). More flakes come down on that one companion than elsewhere (`engine/weather/above.js`), so
-that it soon stands in some, and it waits for that, up to 14 seconds, until there is some for a ball that can be seen (without hands: beside its feet). Two that are to have a fight wait for that together. That is not saved, and `getOptions().weather` stays what
+only from then on, and only when none lies there and it doesn't snow anyway). Where there isn't enough yet for a ball that can be seen (without hands: beside its feet) a lot more comes down on that one place, very fast (`engine/weather/above.js`): all
+of it is there in about a second and a half, as the companion watches, and then it plays. A stretch of its edge about three times as wide as it is gets that, for a snowman the whole site, for two that fight one around each, and as far as it goes for one with
+a way of its own that needs more (`wide` in the ability). Where enough lies already none comes, and it begins at once. That snow is only lent to the place (`engine/weather/lent.js`): it lies on top of what was there and sinks away again within a few seconds
+when the play is over or broken off, whatever it was; what lay there before is as it was, and what falls meanwhile lies there afterwards. At the bottom of the screen with `bottom` off only that stretch has any, for so long, and a snowman that was built there
+melts soon after. With less motion it is there at once. That is not saved, and `getOptions().weather` stays what
 the person chose; with weather off `set` hears `'snow'` for it and then `'off'` again. Where none can come to lie on the whole page its own and the snowball play without.
 `asked` is `{ friend, what, tells }` of a Show me's `with` and `what`: with `what` it is just that (`plays` in `engine/weather/goingup.js`), and `tells(reason)` hears why it can't be,
 `tells(null)` that it begins.
@@ -1377,7 +1381,7 @@ edge below, and leaves its snow there. A hit is the same as by a ball of the per
 balls to and fro at most. The way of a ball stays 20 units away from the pointer and never crosses a window that is in front of both; when the pointer comes near it in the air, it falls apart. While one is in the air `level()` is `'fast'`.
 Two that stand near each other in the same snow have a fight instead.
 One throw at a time on a page, whoever throws: `thrower()` is who has a ball for somebody just now (at somebody else, at the pointer, or in a fight), or null, and while there is one nobody else begins, nor while a play that somebody
-chose is on or waits for its snow, a fight or a snowman: a fight begins when the ball that is on its way is down. Such a play has its own end (the snow for it doesn't come within 14 seconds, one of the two goes away), and with that the others may throw again. Whoever the person hit holds its ball out then, and doesn't throw it back; and where no snow can be seen beside it, it has none, and only looks at who that was. `apart(me)`: whether nobody throws at that one, as it makes a ball for the person, builds a snowman or stands
+chose is on or waits for its snow, a fight or a snowman: a fight begins when the ball that is on its way is down. Such a play has its own end (its snow or its place is gone, one of the two goes away), and with that the others may throw again. Whoever the person hit holds its ball out then, and doesn't throw it back; and where no snow can be seen beside it, it has none, and only looks at who that was. `apart(me)`: whether nobody throws at that one, as it makes a ball for the person, builds a snowman or stands
 before one that is being built. `across(me, friend)`: whether one is being built between those two, or so close behind one of them that a ball that goes too high comes down in it, on the edge of either: then they have no fight there. `midst(me)`: whether it is in the middle of something by itself there (it makes or holds out a ball, throws, builds): then it isn't sent aside for others (`hooks.makeRoom`), nor is one that reacts to a hit.
 What the person's ball meets hears of the person (`from: null`), what a companion's meets who threw it (`hits.js`).
 `builds(me, friend, asked)` gives the script for a snowman that they can build where they stand, or null: `asked` is `true` where somebody chose it, `'any'` for a Show me by chance, else false.
@@ -1509,8 +1513,7 @@ and what the module keeps do.
 An error in `start` or `restore` is the module's: the weather is over, the companion goes on. A reaction goes on when the weather ends.
 `node --test tools/strike.test.mjs` checks this.
 
-On a website it comes only when the page asks for it, with `Companions.snow()` (`web/README.md`, Snow): the script has a stand-in for `runtime/weather.js` (`web/snow-later.js`)
-and loads the real one, and what only the weather needs, the first time.
+The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
 
 `node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-child.test.mjs` the tiny one beside one of those, `tools/weather-company.test.mjs` who keeps one company, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `tools/snow-from-outside*.test.mjs` and `tools/snow-more-from-outside.test.mjs` hold what a person would see against what is said here, whatever the code is like (they share `tools/lib/snow-outside.mjs`); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
