@@ -623,7 +623,7 @@ test('a window that is moved takes whoever is under it, or on the way out of it,
       if (hole.open > 0) assert.ok(Math.abs(hole.x - o.x) < o.s && Math.abs(hole.y - top.y) < 1, `${said}: the gap at ${hole.x}, ${hole.y}`);
     } });
     assert.deepEqual([got.errors, got.foes[0].sink, got.foes[0].rot], [[], 0, 0], said);
-    assert.ok(seen > 20, said);
+    assert.ok(seen > (how === 'moved' ? 20 : 10), said);                   // (with nobody left to land it is soon over)
     if (how === 'moved') assert.ok(got.foes[0].anchor && !got.foes[0].moving && Math.abs(got.foes[0].y - got.top.y) < 0.01, said);
   }
 });
