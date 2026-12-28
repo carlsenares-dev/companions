@@ -19,18 +19,18 @@
 
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, chance, animate, wait, tick, paced, putSince, easeOut, isCurrent } from '../core.js';
-import { cast, bodyAt, handPoint, pulse, resetPose, setShape, snapShape, spotPoint, spotScale, takesPlace } from '../companion.js';
-import { FLOOR, attacksInFront, castleLeft, ceiling, floorStretches, showsAt, windowList } from '../world.js';
+import { handPoint, pulse, resetPose, setShape, snapShape, spotScale } from '../companion.js';
+import { ceiling } from '../world.js';
 import { baseOf, travelTo } from '../travel.js';
-import { chooseSpot, happyHop } from '../acts.js';
-import { hooks } from '../hooks.js';
+import { happyHop } from '../acts.js';
 import { props } from '../stage.js';
 import { BANG } from '../props.js';
 import { sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { HIGH, drawBlock, ownColor } from './playerblocks.js';
-import { MATTRESS, OWN, bedOfOne, clothsFor, makeBed, makeWall, takenIn, wallPlaces } from './playerbedparts.js';
+import { MATTRESS, OWN, bedOfOne, clothsFor, makeBed, makeWall, wallPlaces } from './playerbedparts.js';
 import { givesBed, hops, inBed, leavesBed, putsDown, standsUp, takesOut } from './playerbedtime.js';
+import { asksAway, boxOf, inTheWay, placeFor } from './playerbedroom.js';
 import { sitDown } from './playerfort.js';
 import { dust, handsOf, look, meanwhile } from './playerbox.js';
 import { DARK, LIT, SHADE, TAU, WOOD, cloud, comesOut, gust, hold, inHand, paint, part, putAway, smooth } from './playersewing.js';
@@ -38,8 +38,7 @@ import { DARK, LIT, SHADE, TAU, WOOD, cloud, comesOut, gust, hold, inHand, paint
 // ---------- how big it all is ----------
 // From the middle of a bed, its maker's pixels: to its open side, to the far side of its wall, and where somebody stands outside that.
 const OUT = 10, IN = 20, OUTSIDE = 31;
-const LANE = [40, 66];           // between the two walls (pixels at screen size): at least, and at the most
-const TALL = 43, STANDS = 24;    // the room it needs over the ground, for a leap over the other one; and as high it is most of the time
+const SIZE = { out: OUT, in: IN, lane: [40, 66], tall: () => 43, stands: 24 };   // the room it needs: playerbedroom.js
 const VAULT = 26;                // so high its feet are in that leap: over the other one's hat, turning
 const NEAR = 14;                 // so far apart are two of them, from middle to middle, that aren't in each other
 // How it goes (a count can try others): hits    what each can take, and left: what it has left once it is back (the next blow is one too many)
@@ -64,93 +63,35 @@ W..
 `, { W: '#FFFFFF', G: '#D9D3C6' }, -1, -1), DOWN = ['#FFFFFF', '#FBF6EC', '#E6DDCD'];
 const PLANK = ['#D2A878', '#B98A5C', '#8F6641'], WRECKED = '#5A3B24', PAPER = '#D9A469', CORD = '#5B4636', FIRE = ['#FFFFFF', '#FFF3A0', '#FFB23D', '#FF7A3D'];
 
-// ---------- room for it ----------
-// Whoever is in that part of a surface, or on the way there: { l, r } on screen, each with a bit of air.
-function others(D, lo, hi, y, tall, counts = () => true) {
-  const found = [];
-  for (const o of cast) {
-    if (D.fighters.includes(o) || !takesPlace(o) || !counts(o)) continue;
-    const to = o.dest && spotPoint(o, o.dest);
-    for (const box of [!o.moving && bodyAt(o, o.x, o.y, o.s, o.anchor?.rest), to && bodyAt(o, to.x, to.y, o.s, o.dest.rest)]) {
-      if (box && box.b > y - tall && box.t < y + 1 && box.r > lo && box.l < hi) found.push({ l: box.l - 3 * env.S, r: box.r + 3 * env.S });
-    }
-  }
-  return found;
-}
-// Where all of it fits on that surface, as near as possible to where they are: { base, from, to (from where the surface begins), sides }. alone: with
-// nobody else in the way; else only whoever can't be asked to go counts.
-function placeOn(D, base, [L, R], alone) {
-  const q = base.geom(), U = env.S;
-  if (!q || (base !== FLOOR && base.kind !== 'edge') || q.sit === false) return null;
-  const [l, r] = [L, R].map(me => spotScale(me, { ledge: base })), tall = TALL * Math.max(l, r), ends = (OUT + IN) * (l + r), least = ends + LANE[0] * U;
-  if ((q.room != null && q.room < tall) || q.y - (ceiling() ?? 0) < tall) return null;
-  // (In front of the windows, as the big attacks are, or behind them as everybody: then all that stands there has to be seen, and only a leap may go behind one.)
-  const ups = attacksInFront() ? [1] : [1, STANDS / 2 * l, STANDS * l];
-  const lo = Math.max(q.x1, 0, D.area?.x1 ?? 0), hi = Math.min(q.x2, env.W, base === FLOOR ? castleLeft() : Infinity, D.area?.x2 ?? Infinity), wins = windowList();
-  let free = (base === FLOOR ? floorStretches(lo, hi) : [[lo, hi]]).filter(([a, b]) => b - a >= least);
-  const without = (from, to) => { free = free.flatMap(([a, b]) => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]].filter(([u, v]) => v - u >= least))); };
-  for (const o of takenIn({ l: lo, r: hi, t: q.y - tall, b: q.y })) without(o.l - U, o.r + U);
-  for (const o of others(D, lo, hi, q.y, tall, o => alone || o.sleeping || o.held)) without(o.l, o.r);
-  for (let x = lo + 1; free.length && x < hi; x += 4 * U) if (!ups.every(up => showsAt(base, x, q.y - up, wins))) without(x - 4 * U, x + 4 * U);
-  const middle = (L.x + R.x) / 2;
-  let best = null;
-  for (const [a, b] of free) {
-    const wide = Math.min(b - a, ends + LANE[1] * U), from = clamp(middle - wide / 2, a, b - wide), off = Math.abs(from + wide / 2 - middle);
-    if (!best || off < best.off) best = { off, base, from: from - q.x1, to: from + wide - q.x1, sides: [{ me: L, dir: 1, at: from + OUT * l - q.x1, s: l }, { me: R, dir: -1, at: from + wide - OUT * r - q.x1, s: r }] };
-  }
-  return best;
-}
-// asked: somebody wants to see it now. Then the floor will do as well, when there is no room where they are.
-function placeFor(D, asked) {
-  const pair = [...D.fighters].sort((a, b) => a.x - b.x), bases = [...pair.map(me => baseOf(me.anchor)), ...(asked ? [FLOOR] : [])].filter((b, i, all) => all.findIndex(o => o.id === b.id) === i);
-  for (const alone of [true, false]) for (const base of bases) { const place = placeOn(D, base, pair, alone); if (place) return place; }
-  return null;
-}
-// Where it is on the screen now: { l, r, y }.
-const boxOf = ({ base, from, to }) => { const q = base.geom(); return q && { l: q.x1 + from, r: q.x1 + to, y: q.y, q }; };
-const inTheWay = (D, place) => { const o = boxOf(place); return !!o && others(D, o.l, o.r, o.y, TALL * env.S).length > 0; };
-// Whoever stands there is asked to go: out at its nearer end, or somewhere else altogether.
-function asksAway(D, place) {
-  const o = boxOf(place), U = env.S;
-  if (!o) return;
-  const n = Math.ceil((o.r - o.l) / (12 * U)), points = Array.from({ length: n }, (_, i) => ({ x: o.l + (i + 0.5) * (o.r - o.l) / n, y: o.y }));
-  hooks.makeRoom?.([...D.fighters, ...points], 12 * U, async g => {
-    for (let k = 0; k < 12; k++) {
-      const spot = chooseSpot(g.me, k ? {} : { near: { x: g.me.x < (o.l + o.r) / 2 ? o.l - 14 * U : o.r + 14 * U, y: o.y } }), pt = spot && spotPoint(g.me, spot);
-      if (pt && (Math.abs(pt.y - o.y) > TALL * U || pt.x < o.l - 10 * U || pt.x > o.r + 10 * U)) { g.me.hurry = true; try { await travelTo(spot, g); } finally { g.me.hurry = false; } return; }
-    }
-  });
-}
-
 // ---------- the duel ----------
-// Gives what each of the two does in the place of its bow. It is settled then, for both of them, whether there is room: else it is a duel like any
-// other, and without(g, foe, bow) is what they do.
+// Gives what each of the two does in the place of its bow (next: the bow, and what else comes with it, engine/abilities/playerplaces.js). It is
+// settled then, for both of them, whether there is room: else it is a duel like any other, and without(g, foe, next) is what they do.
 export function bedfight(D, without, asked) {
   const here = new Set();
   let place, ok = null, by = 0, all = null;
-  return async (g, foe, bow) => {
+  return async (g, foe, next) => {
     here.add(g.me);
     while (here.size < 2) await tick(g);
     if (place === undefined) {
-      place = (D.support?.step && placeFor(D, asked)) || null;
+      place = (D.support?.step && placeFor(D, [SIZE], asked)) || null;
       if (place) asksAway(D, place);
       by = clockNow() + 2600;
     }
-    if (!place) { await without(g, foe, bow); return; }
-    await bow(g, foe);
+    if (!place) { await without(g, foe, next); return; }
+    await next(g, foe);
     while (ok === null) {
       if (!inTheWay(D, place)) ok = true; else if (clockNow() > by) ok = false; else await tick(g);
     }
-    if (!ok) { await without(g, foe, async () => {}); return; }       // (they have bowed)
+    if (!ok) { await without(g, foe, null); return; }                  // (they have bowed)
     all ??= begin(D, place);
     await all.builds(g);
   };
 }
 // Whether these two would have room for it, somewhere, if they were asked now.
-bedfight.fits = (a, b) => !!a.anchor && !!b.anchor && !!placeFor({ fighters: [a, b] }, true);
+bedfight.fits = (a, b) => !!a.anchor && !!b.anchor && !!placeFor({ fighters: [a, b] }, [SIZE], true);
 
 function begin(D, place) {
-  const { base } = place, { step, face, mark, bang, litUp, roomToward } = D.support, t0 = clockNow(), given = { area: D.area, ledges: D.ledges };
+  const { base } = place, its = D.parts.beds, { step, face, mark, bang, litUp, roomToward } = D.support, t0 = clockNow(), given = { area: D.area, ledges: D.ledges };
   let started = false, over = false, timeUp = false, final = null, both = false, asked = t0, seenBy = 0, parcels = [];
   const wrecks = [], falling = [];
 
@@ -295,6 +236,7 @@ function begin(D, place) {
     Object.assign(q, { state: 'out', since: clockNow(), leaps: false, coup: hurries() || chance(RULES.coup) });
     S.freeze(); S.die();
     queueMicrotask(() => { f.hurt = null; });
+    D.parts.extras?.drops(me);
     tell('out', q);
     return true;
   }
@@ -669,18 +611,22 @@ function begin(D, place) {
   }
 
   // ----- whose go it is -----
-  function turn(me) {
-    const q = sides.get(me), o = q.foe, { f } = q, now = clockNow();
+  function must(me) {
+    const q = sides.get(me);
     if (over) return null;
     if (!started) {
       started = true;
       D.endAt = t0 + RULES.most;
       D.area = { get x1() { return until(left); }, get x2() { return until(right); } };
-      for (const p of pair) p.raidAt = now + rand(RULES.raids[0], RULES.raids[1]);
+      for (const p of pair) p.raidAt = clockNow() + rand(RULES.raids[0], RULES.raids[1]);
     }
     if (q.state === 'out') return ['goes to its bed', g => comesBack(g, q), true];
     if (q.blown) { const it = q.blown; q.blown = null; return ['is thrown back', g => thrown(g, q, it), true]; }
-    if (f.answer || timeUp || final) return null;
+    return null;
+  }
+  function turn(me) {
+    const q = sides.get(me), o = q.foe, { f } = q, now = clockNow();
+    if (over || f.answer || timeUp || final) return null;
     if (hurries()) q.raidAt = Math.min(q.raidAt, now + q.eager);
     if (q.grief) { q.grief = false; return ['sees that its bed is gone', g => grieves(g, q), true]; }
     const P = parcels[0];
@@ -701,7 +647,7 @@ function begin(D, place) {
   // ----- every frame -----
   function fits() {
     const o = boxOf(place);
-    return o && o.l >= -2 && o.r <= Math.min(o.q.x2, env.W) + 2 && o.y - (ceiling() ?? 0) >= TALL * left.s - 2 && pair.every(q => spotScale(q.me, { ledge: base }) === q.s);
+    return o && o.l >= -2 && o.r <= Math.min(o.q.x2, env.W) + 2 && o.y - (ceiling() ?? 0) >= place.tall - 2 && pair.every(q => spotScale(q.me, { ledge: base }) === q.s);
   }
   // Called off: there is no winner, and nothing of it is left.
   function callsOff() { D.settled = { off: true }; D.over = true; tell('called off'); }
@@ -732,7 +678,7 @@ function begin(D, place) {
     if (now - asked > ASKS) { asked = now; if (inTheWay(D, place)) asksAway(D, place); }
   }
   // (Nobody else chooses a place in there meanwhile: apart.js.)
-  const eye = { kind: 'bedfight', owner: null, keeps(me) { const o = D.fighters.includes(me) ? null : boxOf(place); return o && { l: o.l, r: o.r, t: o.y - TALL * env.S, b: o.y + 1 }; }, me: left.me, ledge: base, dx: 0, x: 0, y: 0, drawFront(now) {
+  const eye = { kind: 'bedfight', owner: null, keeps(me) { const o = D.fighters.includes(me) ? null : boxOf(place); return o && { l: o.l, r: o.r, t: o.y - place.tall, b: o.y + 1 }; }, me: left.me, ledge: base, dx: 0, x: 0, y: 0, drawFront(now) {
     frame(now);
     for (const P of parcels) drawParcel(P, now);
   } };
@@ -756,7 +702,7 @@ function begin(D, place) {
     over = true;
     const live = D.live();
     props.delete(eye);
-    Object.assign(D, { area: given.area, ledges: given.ledges, turn: null, saves: null, eyed: null });
+    Object.assign(D, { area: given.area, ledges: given.ledges, eyed: null });
     if (live && pair.every(q => q.f.hp > 0)) settles();
     goOut();
     for (const w of wrecks) w.goes = clockNow() + (live ? 3200 : 0);
@@ -821,7 +767,9 @@ function begin(D, place) {
     me.jump = 0; look(me, 0);
   }
 
-  Object.assign(D, { turn, saves, undo, joy });
+  // (Beaten already and on its way: nothing else has a say in that. And it comes back with nothing on it.)
+  Object.assign(its, { must, turn, away: me => !over && sides.get(me).state === 'out', saves, undo });
+  D.joy = joy;
   return { builds };
 }
 

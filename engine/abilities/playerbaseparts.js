@@ -1,6 +1,6 @@
 // What two player skins have with them when it's about their beds, as it looks: the bed, what they build round it, the dynamite, the
-// tools, the fire ball, the bottles, the golden pear, cracks, and what is left of a bed. It only draws: nothing here moves by itself,
-// decides anything or belongs to anybody.
+// tools, the fire ball, the bottles, the golden pear, cracks, flames, and what is left of a block and of a bed. It only draws: nothing here
+// moves by itself, decides anything or belongs to anybody. (What a cover is and does: playercover.js.)
 //
 // All of it is on one grid, its maker's pixels: a block is a square of BLOCK of them, and somebody of 16 pixels stands beside it a
 // little less than two blocks high. A bed is two blocks long and a good half of one high. Cloth is in its owner's own colors
@@ -9,13 +9,12 @@
 // (x, y) is always a point on screen: the middle of the lower edge of what stands on the ground, the hand of what is held. `s` is so many
 // screen pixels to one of its own.
 
-import { env, clamp, hash, lerp } from '../core.js';
+import { env, clamp, hash } from '../core.js';
 import { clockNow } from '../clock.js';
 import { blendHex, toLab, fromLab } from '../color.js';
 import { ownColor } from './playerblocks.js';
+import { BED, BLOCK } from './playercover.js';
 import { paint, WOOD, TAU } from './playersewing.js';
-
-export const BLOCK = 9;
 
 // ---------- drawing ----------
 // Rows of letters, each a color of `colors` ('.' and ' ': nothing), from (left, top) on. Squares of one color beside each other are one box.
@@ -51,9 +50,8 @@ export function tones(cloth) {
 //   stone      pale hewn limestone, and now and then somebody from the sea is in it
 //   glass      a thick pane, its edges green as a bottle's
 //   obsidian   black volcanic glass, broken to a shell's shape, violet where the light goes along it
-// blast, fire: what it does beside dynamite that goes off, and where a fire ball hits: it 'goes', it stands but 'cracks', or it 'stands' as it was.
 const KINDS = {
-  wool: { blast: 'goes', fire: 'goes', soft: true, art: [[
+  wool: { soft: true, art: [[
     'lllllllll',
     'lbllbllbd',
     'blbblbbld',
@@ -64,7 +62,7 @@ const KINDS = {
     'bbbbbbbbd',
     'DDDDDDDDD',
   ]] },
-  planks: { blast: 'goes', fire: 'cracks', colors: { l: '#DDB077', b: '#C48F55', d: '#A9743F', D: '#744A25', n: '#4B3524' }, art: [[
+  planks: { colors: { l: '#DDB077', b: '#C48F55', d: '#A9743F', D: '#744A25', n: '#4B3524' }, art: [[
     'llDllDlll',
     'lnDlbDbnd',
     'lbDldDbbd',
@@ -75,7 +73,7 @@ const KINDS = {
     'lnDldDbnd',
     'ddDddDddd',
   ]] },
-  stone: { blast: 'cracks', fire: 'stands', colors: { l: '#FBF4D8', b: '#EADFB6', d: '#D2C393', D: '#A6956A' }, art: [[
+  stone: { colors: { l: '#FBF4D8', b: '#EADFB6', d: '#D2C393', D: '#A6956A' }, art: [[
     'lllllllll', 'llbbbbbld', 'lbbDbbbbd', 'lbbbbblbd', 'lbbbbDbbd', 'lbDlbbbbd', 'lbbbbbbbd', 'lbbbDbddd', 'dDDDDDDDD',
   ], [
     'lllllllll', 'lbbbbDbbd', 'lbdbbbbbd', 'lbbbbbdbd', 'lDbblbbbd', 'lbbbbbbbd', 'lbbbbDbld', 'lbdbbbbdd', 'dDDDDDDDD',
@@ -84,7 +82,7 @@ const KINDS = {
   ], [
     'lllllllll', 'lbbdDDbbd', 'lbDbbbDbd', 'lDbdDbDbd', 'lDbDbdDbd', 'lDbdDDbbd', 'lbDbbbdbd', 'lbbDDDbdd', 'dDDDDDDDD',
   ]] },
-  glass: { blast: 'stands', fire: 'stands', clear: true, colors: { f: 'rgba(150,215,230,0.22)', m: 'rgba(150,215,230,0.55)', e: 'rgba(214,244,250,0.95)', d: 'rgba(92,158,178,0.95)', w: 'rgba(255,255,255,0.8)' }, art: [[
+  glass: { clear: true, colors: { f: 'rgba(150,215,230,0.22)', m: 'rgba(150,215,230,0.55)', e: 'rgba(214,244,250,0.95)', d: 'rgba(92,158,178,0.95)', w: 'rgba(255,255,255,0.8)' }, art: [[
     'eeeeeeeee',
     'ewwwfffmd',
     'ewwfffffd',
@@ -95,13 +93,12 @@ const KINDS = {
     'emffwwfmd',
     'ddddddddd',
   ]] },
-  obsidian: { blast: 'stands', fire: 'stands', colors: { k: '#120D1A', b: '#1E162C', d: '#33244F', l: '#5A3F92', w: '#B79BF2' }, art: [[
+  obsidian: { colors: { k: '#120D1A', b: '#1E162C', d: '#33244F', l: '#5A3F92', w: '#B79BF2' }, art: [[
     'wllddbbkk', 'llddbbkkb', 'lddbkkkbd', 'dbbkkkbdl', 'bkkkkbdlw', 'kkkwbdllk', 'kkwlddkkk', 'kwllbkkkb', 'llbkkkkbb',
   ], [
     'bbkkkbdll', 'bkkkbdllw', 'kkwbbdlkk', 'kwldbkkkk', 'wlldbkkbb', 'lldbkkbdd', 'ddbkkbdlk', 'bbkkwdlkk', 'kkkwllbkk',
   ]] },
 };
-export const BLOCK_KINDS = Object.keys(KINDS);
 const SHELL = 0;                 // of so many stones (19) this one has the shell in it
 
 // How a block goes that is worked on, in four steps: each digit is there from that step on. Stone and obsidian crack, planks are cut
@@ -144,7 +141,6 @@ export function drawBaseBlock(who, x, y, s, { of = 'wool', n = 0, dim = 0, worn 
 // ---------- the bed ----------
 // From its long side: a low frame on short feet, a pillow at one end, and a blanket in its owner's color that hangs down over the frame,
 // turned down where the pillow is. Two blocks long; the pillow is the highest there is of it.
-export const BED = { long: 2 * BLOCK, high: 6 };
 const BED_ART = [
   '.ppppp............',
   'pppppqhLllllllllL.',
@@ -164,65 +160,27 @@ export function drawLongBed(who, x, y, s, { dir = 1, dim = 0, cloth = null } = {
 }
 
 // ---------- the cover round it ----------
-// A cover is a list of blocks with their places round the bed, in blocks: across `at` (the bed lies on 0 and 1), up `up`, and `near` toward you
-// (0 the bed's own row, below 0 behind it). So there is always something behind what is taken away: the inner layer, the bed, the back.
-// Whoever keeps such a list takes a block out of it or sets how far it is worked on (`worn`, 0 to 1), and draws it again.
-//
-// It has two layers, `layer` 1 round the bed and 2 round that, and nothing of the inner one shows until something of the outer one is missing (or it is
-// of glass). The list is in the order it is built in, the inner layer first, each from the ground up: the first n of it are what stands after n blocks.
-//
-// Seen from here a cover is a flight of steps, six wide and three high. With little room it is four wide and two high: then only the front and the back
-// have an inner layer.
-const LAYERS = { wool: ['wool', 'wool'], hotdog: ['planks', 'wool'], stone: ['stone', 'wool'], glass: ['stone', 'glass'], obsidian: ['obsidian', 'wool'] };
-export const COVERS = Object.keys(LAYERS);
-export function coverOf(kind, room = 1) {
-  const list = [], [inner, outer] = LAYERS[kind];
-  for (let near = -2; near <= 2; near++) for (let up = 0; up <= room; up++) for (let at = -room; at <= 1 + room; at++) {
-    const end = at < 0 || at > 1, far = Math.max(0, -at, at - 1) + up + Math.abs(near);
-    if (!far || far > 2 || room === 1 && end && up) continue;
-    const layer = far === 1 && (room > 1 || near) ? 1 : 2;
-    // (The hot dog's ends are of boards all through. Of the stones one has the shell in it.)
-    const of = kind === 'hotdog' && end ? 'planks' : layer === 1 ? inner : outer;
-    list.push({ at, up, near, layer, of, worn: 0, n: at === 1 && !up && near === 1 ? SHELL : 1 + Math.floor(hash(at + 7, up, near + 5) * 18) });
-  }
-  return list.sort((a, b) => a.layer - b.layer || a.up - b.up || a.at - b.at || a.near - b.near);
-}
-
-// What is left of a cover when something goes off at `from` (a place as its blocks have them). by: 'blast' or 'fire'; room: as in coverOf. What lies
-// behind a block that stands is safe. REACH: how many blocks far it goes, with little room and with room (never so far that all of a cover is gone).
-const REACH = { blast: [3.1, 4.05], fire: [2.6, 2.6] };
-export function afterBlast(list, from, by = 'blast', room = 1) {
-  const reach = REACH[by][room - 1], AXES = ['at', 'up', 'near'], place = b => AXES.map(k => b[k]).join(), standing = new Set(list.filter(b => KINDS[b.of][by] !== 'goes').map(place));
-  // (Not all as far as each other, or the hole would be cut with a knife.)
-  const far = b => Math.hypot(...AXES.map(k => b[k] - from[k])), torn = b => far(b) + 0.9 * hash(b.at + 11, b.up + 3, b.near + 7) - 0.45;
-  const safe = b => {
-    const steps = Math.ceil(far(b) * 4);
-    for (let i = 1; i < steps; i++) {
-      const at = AXES.map(k => Math.round(from[k] + (b[k] - from[k]) * i / steps)).join();
-      if (at !== place(b) && standing.has(at)) return true;
-    }
-    return false;
-  };
-  return list.flatMap(b => {
-    const does = KINDS[b.of][by];
-    if (does === 'stands' || torn(b) > reach || safe(b)) return [b];
-    return does === 'goes' ? [] : [{ ...b, worn: Math.max(b.worn, 1 - 0.75 * far(b) / reach) }];
-  });
-}
-
-// The cover and the bed in it, the middle of the bed at x. bed: what is drawn in its place, null for nothing. One sees a little of the top of
+// A cover (makeCover in playercover.js) and the bed in it, the middle of the bed at x: what is there now, how far it's worked on, and what burns. bed: what is
+// drawn in the bed's place, null for nothing. A block that has just come pops up, a little too large for a moment. One sees a little of the top of
 // everything: a block's front is a square, and so much of its upper side (TOP) shows over it.
-const DIMS = { 2: 0, 1: 0.04, 0: 0.09, '-1': 0.46, '-2': 0.56 }, TOP = 2, NONE = -9;
+const DIMS = { 2: 0, 1: 0.04, 0: 0.09, '-1': 0.46, '-2': 0.56 }, TOP = 2, NONE = -9, POPS = 170;
 const TOPS = { planks: '#EBC894', stone: '#FFFCEC', obsidian: '#6A4CA8', glass: 'rgba(226,248,252,0.75)' };
-export function drawCover(who, x, y, s, list, { dir = 1, cloth = null, bed = drawLongBed } = {}) {
+export function drawCover(who, x, y, s, cover, { dir = 1, cloth = null, bed = drawLongBed, now = clockNow() } = {}) {
   const X = Math.round(x), left = at => X + (at - 1) * BLOCK * s, low = up => Math.round(y) - up * BLOCK * s, key = (at, up) => `${at}:${up}`;
-  // The nearest one at each place: of all, and of those one can't see through.
+  const pops = b => clamp((now - b.since) / POPS, 0, 1), here = cover.blocks.filter(b => b.there), list = here.filter(b => pops(b) === 1);
+  // The nearest one at each place: of all, and of those one can't see through. (What still pops up covers nothing yet.)
   const any = new Map(), solid = new Map(), further = (map, b) => map.set(key(b.at, b.up), Math.max(map.get(key(b.at, b.up)) ?? NONE, b.near));
   for (const b of list) { further(any, b); if (b.of !== 'glass') further(solid, b); }
   const near = (map, at, up) => map.get(key(at, up)) ?? NONE, veil = k => `rgba(8,6,16,${k})`;
   const draw = b => {
     const u = near(any, b.at, b.up + 1) > NONE, d = b.up === 0 || near(any, b.at, b.up - 1) > NONE, l = near(any, b.at - 1, b.up) > NONE, r = near(any, b.at + 1, b.up) > NONE;
-    drawBaseBlock(who, left(b.at), low(b.up), s, { of: b.of, n: b.n, worn: b.worn, cloth, dim: DIMS[b.near] ?? 0, round: [!u && !l, !u && !r, !d && !r, !d && !l] });
+    drawBaseBlock(who, left(b.at), low(b.up), s, { of: b.of, n: b.n, worn: cover.worn(b), cloth, dim: DIMS[b.near] ?? 0, round: [!u && !l, !u && !r, !d && !r, !d && !l] });
+  };
+  // (From half its size, past it, and back.)
+  const popping = b => {
+    const t = pops(b), size = 0.5 + 0.5 * t + 0.32 * Math.sin(Math.PI * t) * t, { ctx } = env;
+    ctx.save(); ctx.translate(left(b.at) + BLOCK * s / 2, low(b.up)); ctx.scale(size, size);
+    try { drawBaseBlock(who, -BLOCK * s / 2, 0, s, { of: b.of, n: b.n, cloth, dim: DIMS[b.near] ?? 0 }); } finally { ctx.restore(); }
   };
   // What lies beside something that is nearer has its shadow.
   const shadow = (at, up, from) => paint(left(at), low(up), 0, s, box => {
@@ -240,12 +198,57 @@ export function drawCover(who, x, y, s, list, { dir = 1, cloth = null, bed = dra
       if (!open) box(0, -BLOCK - TOP - 1, BLOCK, 1, veil(0.28));
     });
   };
-  const order = [...list].sort((a, b) => a.near - b.near || a.up - b.up), hidden = b => near(solid, b.at, b.up) > b.near;
-  for (const b of order) if (b.near < 0 && !hidden(b)) draw(b);
+  const order = here.sort((a, b) => a.near - b.near || a.up - b.up), hidden = b => near(solid, b.at, b.up) > b.near;
+  const all = b => { if (pops(b) < 1) { popping(b); return; } draw(b); if (b.near >= 0 && b.of !== 'glass') shadow(b.at, b.up, b.near); };
+  for (const b of order) if (b.near < 0 && !hidden(b)) all(b);
   bed?.(who, x, y, s, { dir, cloth, dim: [0, 1].some(at => near(any, at, 1) >= 0) ? 0.12 : 0 });
   for (const at of [0, 1]) if (near(solid, at, 0) < 1) shadow(at, 0, near(solid, at, 0) < 0 ? -1 : 0);
-  for (const b of order) if (b.near >= 0 && !hidden(b)) { draw(b); if (b.of !== 'glass') shadow(b.at, b.up, b.near); }
-  for (const b of order) if (b.near >= 0 && !hidden(b)) top(b);
+  for (const b of order) if (b.near >= 0 && !hidden(b)) all(b);
+  for (const b of order) if (b.near >= 0 && !hidden(b) && pops(b) === 1) top(b);
+  for (const b of order) if (b.burns > now && !hidden(b)) drawFlames(left(b.at), low(b.up), s, { now, lit: now - b.lit, left: b.burns - now, n: b.at * 5 + b.up * 3 + b.near });
+}
+// A block that burns, its lower left corner at (x, y): the glow on it, and a few low tongues that stand on its upper edge and lick down its front.
+// lit: ms since it caught fire, left: ms until it is out, n: which one it is, so that no two burn alike.
+const TONGUES = [[1.6, 0.9, 0.6], [4.4, 1.25, 0.1], [7.3, 0.8, 1], [3, 0.6, 3.4], [6.1, 0.65, 4.4]];     // [across, how large, so far below the edge]
+export function drawFlames(x, y, s, { now = 0, lit = 1000, left = 1000, n = 0 } = {}) {
+  const k = clamp(lit / 220, 0, 1) * clamp(left / 380, 0, 1), beat = Math.floor(now / 85);
+  if (k <= 0) return;
+  paint(Math.round(x), Math.round(y), 0, s, box => {
+    box(0, -BLOCK, BLOCK, BLOCK, `rgba(255,120,30,${(0.2 + 0.08 * hash(beat, n, 1)) * k})`);
+    box(0, -BLOCK, BLOCK, 3, `rgba(255,190,70,${0.3 * k})`);
+    TONGUES.forEach(([at, size, down], i) => {
+      const high = (4.4 + 3 * hash(beat, n, i + 2)) * size * k, side = 0.9 * (hash(beat, n, i + 9) - 0.5), foot = down - BLOCK, wide = 2.6 * (0.6 + 0.4 * size);
+      // From the outside in, each one narrower and shorter, and toward its tip narrower still.
+      for (const [color, w, h] of [[FIRE[3], 1, 1], [FIRE[2], 0.72, 0.78], [FIRE[1], 0.42, 0.5]]) {
+        box(at - wide * w / 2, foot - high * h * 0.55, wide * w, high * h * 0.55, color);
+        box(at - wide * w * 0.32 + side * 0.5, foot - high * h * 0.82, wide * w * 0.64, high * h * 0.32, color);
+        box(at - wide * w * 0.15 + side, foot - high * h, wide * w * 0.3, high * h * 0.24, color);
+      }
+    });
+    // (And a spark that rises.)
+    const run = now / 700 + n * 0.37 + 100, up = run % 1, small = 0.9 * k * (1 - up);
+    box(1 + 7 * hash(Math.floor(run), n, 5), -BLOCK - 3 - 8 * up, small, small, FIRE[1]);
+  });
+}
+// A block that has gone comes apart into nine pieces: they fly off, turning, hop once where the ground is, and are gone. (x, y) as for the cover it was
+// part of, b: the block as it was, ms: since then. how: 'mined' they drop down before it, 'blown' away from where the dynamite was (from, a place as
+// blocks have one), 'burnt' black and small. Nothing is left to draw from PIECES on.
+export const PIECES = 1050;
+const CHARRED = '#2B1D1A';
+export function drawPieces(who, x, y, s, b, ms, { how = 'mined', from = null, cloth = null } = {}) {
+  if (ms >= PIECES) return;
+  const { art, colors: own } = KINDS[b.of], rows = art[b.of === 'stone' ? b.n % 3 : b.n % art.length], t = ms / 1000, g = b.of === 'wool' || how === 'burnt' ? 170 : 240;
+  const colors = Object.fromEntries(Object.entries(own ?? tones(cloth ?? ownColor(who, 'main', b.n))).map(([k, color]) => [k, how === 'burnt' && color[0] === '#' ? blendHex(color, CHARRED, 0.72) : color]));
+  const far = from ? Math.hypot(b.at - from.at, b.up - from.up) || 1 : 1, away = from ? [(b.at - from.at) / far, (b.up - from.up) / far] : [0, 0];
+  for (let i = 0; i < 9; i++) {
+    const c = i % 3, r = Math.floor(i / 3), h = k => hash(i + 9 * k, b.at * 7 + b.up, b.near + 3), out = [c - 1, 1 - r];
+    const [vx, vy] = how === 'blown' ? [away[0] * 46 + out[0] * 24 + 26 * (h(1) - 0.5), 40 + Math.max(0, away[1]) * 40 + out[1] * 16 + 30 * h(2)]
+      : how === 'burnt' ? [out[0] * 14 + 12 * (h(1) - 0.5), 26 + 22 * h(2)] : [out[0] * 17 + 14 * (h(1) - 0.5), 16 + out[1] * 14 + 16 * h(2)];
+    // Up and down to the ground, and there one low hop.
+    const from0 = b.up * BLOCK + BLOCK - 3 * r - 3, down = Math.sqrt(vy * vy + 2 * g * from0), lands = (vy + down) / g, hop = 0.32 * down, late = Math.min(t - lands, 2 * hop / g), run = late > 0 ? lands + 0.35 * late : t;
+    const high = late > 0 ? hop * late - g * late * late / 2 : from0 + vy * t - g * t * t / 2, px = (b.at - 1) * BLOCK + 3 * c + 1.5 + vx * run, turn = (h(3) - 0.5) * 16 * run, size = (how === 'burnt' ? 0.7 : 1) * clamp((PIECES - ms) / 260, 0, 1);
+    paint(x + px * s, y - (high + 1.5 * size) * s, turn, s * size, box => put(box, rows.slice(3 * r, 3 * r + 3).map(row => row.slice(3 * c, 3 * c + 3)), colors, -1.5, -1.5, 0.05));
+  }
 }
 
 // ---------- the dynamite ----------
@@ -285,9 +288,8 @@ export function drawSpark(x, y, s, now = 0) {
 }
 
 // ---------- the tools ----------
-// For what each kind of block is made of. They stand up from the hand, and turn with it: draw(hand, angle, u) as inHand asks for it (playersewing.js).
-// fine: the better one, a gem set in gold: only that gets through obsidian. now: the time its sparkle goes by (left out: the clock's).
-export const TOOL_FOR = { wool: 'shears', planks: 'axe', stone: 'pickaxe', glass: 'pickaxe', obsidian: 'pickaxe' };
+// For what each kind of block is made of (MATERIALS in playercover.js). They stand up from the hand, and turn with it: draw(hand, angle, u) as inHand
+// asks for it (playersewing.js). fine: the better one, a gem set in gold: only that gets through obsidian. now: the time its sparkle goes by (left out: the clock's).
 const IRON = { h: '#E4EAF1', m: '#B3BDCA', l: '#6E7A8A' }, GOLD = { h: '#FFEFB0', m: '#EDB93F', l: '#9A6416' };
 // A gem has its owner's color, as the stone of that color has it: deep, and light along its edges (a light blue one's, too). By the color's hue (degrees in
 // OKLab), from each to the next: e its edge, h m l its facets from light to dark (w: where it always shines).
