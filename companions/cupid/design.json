@@ -240,7 +240,7 @@
       }
     }
   },
-  "fight": { "god": true, "ultra": "heartloop" },
+  "fight": { "god": true },
   "outfits": ["head"],
   "moves": {
     "walk": "none",

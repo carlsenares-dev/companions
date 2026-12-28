@@ -1,3 +1,0 @@
-[{ "title": "the arrow comes across the window", "files": { "start.txt": "engine/abilities/heartloop.js" }, "test": "tools/ultra-cupid.test.mjs", "only": "leaps aside on a window" },
- { "title": "the wings go with the one picked up", "files": { "first.txt": "engine/abilities/heartloop.js" }, "test": "tools/ultra-cupid.test.mjs", "only": "a hand takes the opponent" },
- { "title": "the arrow is gone at once", "files": { "second.txt": "engine/abilities/heartloop.js" }, "test": "tools/ultra-cupid.test.mjs", "only": "a refused blow" }]
