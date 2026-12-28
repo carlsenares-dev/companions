@@ -414,22 +414,17 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 - `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, dances, ways to go far and attacks for a duel are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
-  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle`,
-  `moves.dance`, `moves.travel` and `moves.fight`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
+  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
 - `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
   `events: { pointer: false }` switches off spontaneous pointer play for everyone.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- One for a fight (`fight`) is an attack of a duel. Its number `hit` says which picture hits. The companion goes over until that picture touches
-  the other one, and the blow lands only where it does, which costs what a big blow costs, and half as much again when the hit comes more than
-  1.2 seconds after the first picture (those are easier to get away from, too). It takes turns with the other attacks, comes early in a duel, and is
-  at most half of what the companion begins (`fightMove` in `engine/plays.js`). One that shoots uses it on whoever has come close. A companion that
-  never fights a duel has none. Show me has each on its own, by its name in `does`, on another companion: it hits once, and nobody wins.
 - When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
-  the order idle, dance, travel and fight, followed by those that are off.
+  the order idle, dance and travel, followed by those that are off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -456,7 +451,7 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
 the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
-hop, travel, pointer, win, lose and fight use version 1 while no released app reads animations without those moments. If one does,
+hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
 files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
@@ -1182,7 +1177,8 @@ they still decide themselves.
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
   where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, Zeus,
   Poseidon, Clawd, whoever is made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
-  other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. A player skin's duel for their beds is
+  `'fight.beds'`, after that one and without an action too, there only as long as the host has another player skin to do it with. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
   duel's foe, the one a last resort strikes, one that catches what it throws, one that throws to it, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
