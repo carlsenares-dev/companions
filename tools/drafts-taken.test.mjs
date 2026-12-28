@@ -495,6 +495,32 @@ both('one that came back while nothing could be written, and is discarded once t
   assert.deepEqual([(await itsRow(page)).draft, !!await rowOf(page, 7)], [null, true]);
 });
 
+// Delete asks about nothing. What another window keeps while it goes, when it can't be written that it goes along, is no longer what was seen.
+for (const isFull of [false, true]) both(`Delete, while another window keeps the same drawing and the word that it goes along ${isFull ? 'or anything else can’t be written, says so and leaves both' : 'can’t be written, takes that one along and leaves this one'}`, async (w, page) => {
+  const other = await w.open();
+  await color(w, page, 7);
+  await w.settled();
+  const { drafts } = page.host, { save } = drafts;
+  drafts.save = async (id, text, on) => {
+    drafts.save = save;
+    await other.host.drafts.save(A, writeDraft({ source: colored(9), name: 'Nine' }), on);
+    await w.settled();
+    if (isFull) w.refuse.add('drafts.save');
+    throw { code: 'write-failed', message: 'told to refuse the word' };
+  };
+  const gone = await page.made.remove(A);
+  assert.equal(drafts.save, save, 'it was kept meanwhile');
+  if (isFull) {
+    assert.deepEqual([gone.refused?.code, w.kept(), hasCompanion(w), page.drafts.unsent().map(({ id }) => id)], ['not-deleted', [[A, 9]], true, [A]]);
+    w.refuse.clear();
+    assert.equal(await there(w, page), '9 +7');
+    return;
+  }
+  assert.deepEqual([gone.id, hasCompanion(w), await there(w, page)], [A, false, '+7']);
+  assert.equal((await page.made.restore(A, gone.rev)).id, A);
+  assert.equal(await there(w, page), '9 +7');
+});
+
 // Somebody is asked whether a file may take the companion's place, and says yes to what they saw then.
 for (const [isWaiting, isBefore, when] of [[false, true, 'just before it goes'], [false, false, 'while it goes'], [true, false, 'right after what was waited for here']]) both(`Replace leaves a drawing alone that another window has kept ${when}`, async (w, page) => {
   const other = await w.open();

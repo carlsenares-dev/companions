@@ -114,16 +114,10 @@ export class BoundsContext {
   // (Single pixels, wherever this canvas is turned or cut: all of the box counts.)
   putImageData({ width, height }, x, y, l = 0, t = 0, w = width, h = height) { this.include([x + l, y + t, x + l + w, y + t + h]); }
   drawImage(canvas, x, y, w = canvas.width, h = canvas.height) {
-    if (arguments.length === 9) return this.drawPart(...arguments);
     if (arguments.length !== 3 && arguments.length !== 5) throw new Error('Unsupported drawImage overload');
     const b = canvas.getContext('2d').bounds;
     if (!valid(b)) return;
     this.paint(this.box(x+b[0]*w/canvas.width, y+b[1]*h/canvas.height,
       (b[2]-b[0])*w/canvas.width, (b[3]-b[1])*h/canvas.height), null);
-  }
-  // (A part of it: as much of that as is painted.)
-  drawPart(canvas, left, top, wide, high, x, y, w, h) {
-    const b = intersect(canvas.getContext('2d').bounds, [left, top, left + wide, top + high]);
-    if (valid(b)) this.paint(this.box(x + (b[0]-left)*w/wide, y + (b[1]-top)*h/high, (b[2]-b[0])*w/wide, (b[3]-b[1])*h/high), null);
   }
 }
