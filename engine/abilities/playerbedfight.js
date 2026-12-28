@@ -29,7 +29,7 @@ import { BANG } from '../props.js';
 import { sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { HIGH, drawBlock, ownColor } from './playerblocks.js';
-import { MATTRESS, OWN, bedOfOne, makeBed, makeWall, takenIn, wallPlaces } from './playerbedparts.js';
+import { MATTRESS, OWN, bedOfOne, clothsFor, makeBed, makeWall, takenIn, wallPlaces } from './playerbedparts.js';
 import { givesBed, hops, inBed, leavesBed, putsDown, standsUp, takesOut } from './playerbedtime.js';
 import { sitDown } from './playerfort.js';
 import { dust, handsOf, look, meanwhile } from './playerbox.js';
@@ -149,8 +149,10 @@ function begin(D, place) {
   const sides = new Map(place.sides.map(({ me, dir, at, s }) => [me, { me, dir, at, s, f: D.f.get(me), foe: null, bed: null, wall: null, state: 'up', since: 0, leaps: false, cracked: false,
     parcel: true, blown: null, grief: false, light: null, raids: 0, raidAt: Infinity, sat: false }])), pair = [...sides.values()], [left, right] = pair;
   left.foe = right; right.foe = left;
+  // (Blankets that tell from afar whose bed is whose.)
+  [left.cloth, right.cloth] = clothsFor(left.me, right.me);
   for (const { me, f } of pair) {
-    const { kit } = f, hp = Math.min(f.hp, RULES.hits), beside = foe => Math.min(roomToward(foe, 1, D), roomToward(foe, -1, D)) > 6 * env.S;
+    const { kit } = f, hp = Math.min(f.hp, RULES.hits), beside = foe => Math.min(roomToward(foe, 1, D), roomToward(foe, -1, D)) > 8 * env.S;
     Object.assign(f, { ultra: null, stands: false, hp, max: hp, kit: { ...kit, moves: kit.moves.filter(m => !m.later), may: () => false, guards: () => false,
       fits: (m, foe, far) => kit.fits(m, foe, far) && (m.id !== 'box' || beside(foe)) } });       // (its box takes room on both sides)
   }
@@ -158,7 +160,7 @@ function begin(D, place) {
   const cushions = q => (q.wall && props.has(q.wall) ? q.wall.blocks.filter(b => b.there) : []);
   const stands = q => !!q.bed && props.has(q.bed) && !q.bed.going;
   // So far they can go: to the wall, to the bed when that is open, and to the end when there is no bed any more.
-  const until = q => bedAt(q) + q.dir * (cushions(q).length ? IN + 2 : stands(q) ? OUT + 1 : -OUT) * q.s;
+  const until = q => bedAt(q) + q.dir * (cushions(q).length ? IN + 4 : stands(q) ? OUT + 1 : -OUT) * q.s;
   const lookAt = (x, y, ms = 1100) => { D.eyed = { x, y }; seenBy = clockNow() + ms; };
   const cut = q => { q.f.answer = null; if (q.f.act) q.f.act.cut = true; };
 
@@ -232,7 +234,7 @@ function begin(D, place) {
     if (baseOf(me.anchor).id !== base.id) await travelTo({ ledge: base, dx: home() - base.geom().x1, rest: 'stand' }, g);
     await runs(g, home, 1.25);
     setShape(me, 'normal', 'front');
-    const bed = q.bed = givesBed(me, makeBed(me, { ledge: base, x: bedAt(q) }, bedOfOne(q.dir)));
+    const bed = q.bed = givesBed(me, makeBed(me, { ledge: base, x: bedAt(q) }, bedOfOne(q.dir), { cloth: q.cloth }));
     bed.me = me;
     bed.draw = askew(q, bed.draw, split); bed.drawFront = askew(q, bed.drawFront, torn);
     await takesOut(quick, bed, out);
@@ -389,7 +391,7 @@ function begin(D, place) {
   function takes(o, list) {
     for (const b of list) { const { l, r, t, b: low } = o.wall.boxOf(b); o.wall.hit(b); bang((l + r) / 2, (t + low) / 2, o.s * 0.7); }
     const rest = cushions(o).sort((a, b) => a.row - b.row);
-    rest.forEach((b, i) => { const to = HIGH * (i + 0.5), it = falling.find(it => it.b === b); if (it) it.to = to; else if (b.up > to) falling.push({ o, b, to, v: 0 }); });
+    rest.forEach((b, i) => { const to = HIGH * (i + 0.5), it = falling.find(it => it.b === b); if (it) it.to = to; else if (b.up > to) { b.since = clockNow(); falling.push({ o, b, to, v: 0 }); } });
     if (!rest.length) { o.wall.breaks(); tell('open', o); }
   }
   // After the first beat it stands askew, its headboard is split, and its stuffing looks out of a tear in the blanket.
@@ -446,8 +448,8 @@ function begin(D, place) {
       const { ctx } = env, plank = (x, up, wide, turn) => paint(thing.x + dir * x * s, thing.y - up * s, dir * turn, s, box => { box(-wide / 2, -2, wide, 2, PLANK[1]); box(-wide / 2, -2, wide, 0.7, PLANK[0]); box(-wide / 2, -0.6, wide, 0.6, PLANK[2]); });
       ctx.globalAlpha = 1 - Math.max(0, t);
       plank(-5.5, 0, 9, -0.12); plank(5, 0.2, 8, 0.1); plank(-1, 1.4, 11, 0.3);
-      const main = ownColor(me, 'main'), bright = ownColor(me, 'bright');
-      paint(thing.x, thing.y, 0, s, box => { for (const [x, w, h] of [[-6, 4, 2], [-3, 6, 3.4], [2, 5, 2.2]]) { box(x, -h, w, h, main); box(x, -h, w, h, bright); box(x, -h, w, 0.8, '#FBF6EC'); box(x, -0.7, w, 0.7, SHADE); } });
+      const main = ownColor(me, 'main'), cloth = ownColor(me, o.cloth.of) ?? main;
+      paint(thing.x, thing.y, 0, s, box => { for (const [x, w, h] of [[-6, 4, 2], [-3, 6, 3.4], [2, 5, 2.2]]) { box(x, -h, w, h, main); box(x, -h, w, h, cloth); box(x, -h, w, 0.8, '#FBF6EC'); box(x, -0.7, w, 0.7, SHADE); } });
       ctx.globalAlpha = 1;
     } };
     props.add(thing);
@@ -472,6 +474,18 @@ function begin(D, place) {
     await animate(300, g, t => { hold(me, held, lerp(1.35, 1.5, t), 1.75 - 0.5 * Math.sin(Math.PI * Math.min(1, 1.7 * t)) - 0.85 * smooth(t)); me.rot = dir * 0.17 * (1 - smooth(t)); });
     me.rot = 0;
   }
+  // There it comes, out of its bed: its eyes go along, over its own head as well.
+  async function seesIt(g, { me: up, s }) {
+    const { me } = g;
+    setShape(me, 'normal', 'front');
+    for (const t = clockNow(); sides.get(up).leaps && clockNow() - t < 800;) {
+      const dx = up.x - me.x;
+      if (up.jump > 14 * s && Math.abs(dx) < 16 * s) me.pose.eyes = 'up'; else look(me, Math.sign(dx));
+      await tick(g);
+    }
+    me.pose.eyes = 'center';
+    face(me, up);
+  }
   // `most` beats, or as long as the other one is away; or the parcel.
   async function siege(g, q, most = Infinity) {
     const o = q.foe, { me } = q, goesOn = () => stands(o) && !q.blown && (most < Infinity || (o.state === 'out' && !o.leaps));
@@ -486,6 +500,7 @@ function begin(D, place) {
       if (goesOn()) await wait(RULES.rest, g);
     }
     if (held) await putAway(g, held, 110);
+    if (o.leaps) await seesIt(g, o);
     if (!stands(o) && o.state !== 'up') await happyHop(g, 1);
   }
 

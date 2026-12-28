@@ -7,7 +7,7 @@ import { live, designs } from './lib/live.mjs';
 import { testDesign } from './skin/test-design.mjs';
 import { bedFight, tellBeds } from './fights/beds.mjs';
 
-const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js');
+const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js'), { overlap } = await import('./fights/squares.mjs');
 const { DRAWN } = await import('../engine/abilities/playerfight.js');
 const skins = ['gardener', 'keeper', 'courier', 'soot', 'reefling', 'knight'].map(testDesign), [gardener, keeper] = skins;
 for (const design of skins) designs[design.id] = design;
@@ -143,14 +143,14 @@ test('a parcel takes two or three cushions, throws both back and hits nobody', a
   assert.ok(seen, 'none of them took it');
 });
 
-test('whole duels: they end, in time, nobody is left hanging and nothing is left lying about', async t => {
+test('whole duels: they end, in time, all on the same ground, nobody hangs in the air and nothing is left lying about', async t => {
   const all = [], say = console.log, told = [];
-  for (let k = 0; k < 16; k++) all.push(await bedFight({ live, duelOn, props }, skins[k % 6].id, skins[(k + 1 + (k >> 2) % 4) % 6].id, k, { on: k % 3 ? 'floor' : 'window', size: 3 + k % 4 }));
+  for (let k = 0; k < 16; k++) all.push(await bedFight({ live, duelOn, props, overlap }, skins[k % 6].id, skins[(k + 1 + (k >> 2) % 4) % 6].id, k, { on: k % 3 ? 'floor' : 'window', size: 3 + k % 4 }));
   console.log = line => told.push(line);
   try { tellBeds(all); } finally { console.log = say; }
   told.forEach(line => t.diagnostic(line));
   for (const r of all) {
-    assert.deepEqual([r.errors, r.stands, r.left <= 0, r.begun], [0, true, true, true], `${r.seed}: ${r.error ?? JSON.stringify(r)}`);
+    assert.deepEqual([r.errors, r.stands, r.left <= 0, r.begun, r.off, r.hangs], [0, true, true, true, 0, []], `${r.seed}: ${r.error ?? JSON.stringify(r)}`);
     assert.ok(r.ms < 48000, `${r.seed}: ${r.ms} ms`);
     assert.ok(['ko', 'winner', 'draw'].includes(r.end), r.end);
   }

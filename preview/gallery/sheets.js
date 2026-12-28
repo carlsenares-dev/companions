@@ -1917,7 +1917,7 @@ const BEDFIGHT = { S: 3, w: 140, h: 56, frames: 24, wrap: 4, longest: 60000, sta
     Object.assign(bedRules, { raids: [60000, 60000, 0] }, rules);
     try {
       let failed = null;
-      const fight = fights.duel(g, foe, { beds: true, hits, area: pictureOf(w), ledges: () => [FLOOR, ...w.blocks.map(b => b.ledge)] }), D = fights.duelOn();
+      const fight = fights.duel(g, foe, { beds: true, hits, area: pictureOf(w) }), D = fights.duelOn();
       const over = fight.then(() => true, e => { failed = e; return true; }), told = what => D.beds.told?.find(q => q.what === what);
       let ready = false, done = false;
       over.then(() => { done = true; });
@@ -2269,9 +2269,9 @@ const STRIPS = [
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
   // Two player skins and their beds (abilities/playerbedfight.js).
-  { ...BEDFIGHT, id: 'player-beds', title: 'Player skins: my bed, your bed', S: 2, w: 150, h: 96, frames: 40, wrap: 5, start: [0, 58], blocks: [[2, 148, 40]],
+  { ...BEDFIGHT, id: 'player-beds', title: 'Player skins: my bed, your bed', S: 2, w: 150, h: 96, frames: 40, wrap: 5, start: ['dragged:top', 58], drags: { window: [2, 148, 40, 6], way: () => 0 },
     about: 'Now and then two of them have their beds with them in a duel. As long as somebody\'s bed stands it comes back: the light goes back to it, the blanket bulges, and out it leaps with one hit left. So the other one goes for the bed.',
-    rows: () => [bedRow('gardener', 'keeper', 'All of it,\non a window', { rules: { raids: bedRules.raids } }, 92, 0)] },
+    rows: () => [bedRow('gardener', 'keeper', 'All of it,\non a window', { rules: { raids: bedRules.raids } }, 92, 'dragged:top')] },
   { ...BEDFIGHT, id: 'player-beds-built', title: 'Player skins: beds and walls',
     about: 'A bow, and each runs to its end, puts its bed down and its cushions in front of it. A look at each other, and off they go.',
     rows: () => [bedRow('gardener', 'knight', 'Gardener,\nKnight', { until: 'built', after: 900 }), bedRow('courier', 'reefling', 'Courier,\nReefling', { until: 'built', after: 900 })] },

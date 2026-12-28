@@ -48,17 +48,17 @@ const WAYS = {
   'its window right under the top': { window: true, does: ({ world }) => { world.screen.surfaces[0].y = 90; } },
   'its window somewhere else': { window: true, does: ({ world }) => { const w = world.screen.surfaces[0]; w.x1 += 90; w.x2 += 90; w.y += 70; }, goes: true },
   'a smaller screen': { does: ({ world }) => { Object.assign(world.screen, { width: 700, height: 600 }); world.screen.surfaces = world.screen.surfaces.map(w => ({ ...w, x1: w.x1 / 2.3, x2: w.x2 / 2.3, y: w.y / 1.6 })); } },
-  'somebody comes': { does: async ({ world, D }) => { world.runtime.commands.enter('bit'); await world.play(300); const { base } = D.beds.place, q = base.geom(); if (q) world.place('bit', base.id, q.x1 + D.beds.place.from + 200); }, goes: true },
+  'somebody comes': { with: ['bit'], does: ({ world, D }) => { const { base } = D.beds.place, q = base.geom(); if (q) world.place('bit', base.id, q.x1 + D.beds.place.from + 200); }, goes: true },
   'nothing drawn for a minute': { does: ({ world }) => { world.pass(60000); }, goes: true },
 };
 
 for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage nothing is left of it, and both are in one piece`, async () => {
   for (const [k, [stage, at]] of Object.entries(STAGES).entries()) {
-    const where = `${way}, ${stage}`, on = how.window || k % 2 ? 'window' : 'floor', world = await live([gardener.id, knight.id], { ...SCREEN, seed: where, options: { gatherings: 'never' } }), usual = { ...RULES };
+    const where = `${way}, ${stage}`, on = how.window || k % 2 ? 'window' : 'floor', world = await live([gardener.id, knight.id, ...(how.with ?? [])], { ...SCREEN, seed: where, options: { gatherings: 'never' } }), usual = { ...RULES };
     try {
       Object.assign(RULES, { parcel: at.parcel ?? RULES.parcel, raids: [60000, 60000, 0] });
       const pair = [gardener.id, knight.id].map(world.me);
-      world.place(gardener.id, on, 550); world.place(knight.id, on, 1050);
+      world.place(gardener.id, on, 550); world.place(knight.id, on, 1050); how.with?.forEach(id => world.place(id, 'other', 180));
       await world.play(200);
       world.runtime.commands.startDuel(...pair);
       let D = null;
