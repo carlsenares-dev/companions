@@ -1,9 +1,8 @@
 // How long every attack takes in a duel (fights.js), so that whoever it's aimed at can answer in time: [ms to its first blow, ms
 // altogether, how]. how: "g", it goes over to the other by itself; "l", it comes along the ground (or out of it) or down over the
 // other, so ducking is no way out; "s", several shots one after the other, or something that stays there: leaping forward goes right into
-// it; "n", it strikes only right in front of it, with what it has in its hand, its claw or its head: whoever goes back stays just out of
-// that. A move of an attack made of several is "attack.move". Measured: node tools/fights/times.mjs --write (all but "l", "s" and
-// "n", which it keeps: put them there by hand).
+// it. A move of an attack made of several is "attack.move". Measured: node tools/fights/times.mjs --write (all but "l" and "s",
+// which it keeps: put them there by hand).
 export const TIMES = {
   'alarm': [780, 2020],
   'armerang': [1060, 2320],
@@ -157,7 +156,7 @@ export const TIMES = {
   'playerfight.box': [400, 4700, 'g'],
   'playerfight.mace': [1010, 4820, 'g'],
   'playerfight.rod': [850, 1340, 'g'],
-  'playerfight.sword': [740, 1180, 'n'],
+  'playerfight.sword': [740, 2260],
   'politewave': [300, 960],
   'pounce': [1200, 2160, 'g'],
   'protectress.ankh': [1630, 3310, 'g'],
@@ -221,7 +220,7 @@ export const TIMES = {
   'swallow': [480, 1840, 'g'],
   'switches.basketgrab': [450, 1860],
   'switches.switchswat': [830, 2290],
-  'sword': [480, 740, 'n'],
+  'sword': [480, 1460],
   'tailflick': [380, 820],
   'tailslam': [530, 1780],
   'tailspring': [1550, 2430, 'g'],

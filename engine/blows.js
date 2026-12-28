@@ -54,15 +54,12 @@ function turned(k, way = 1) {
 }
 // To the other, until there's only so much air left between them; or, when the other gets out of the way, so far on from where it stood,
 // but never up to one that stepped back or stands beside it, or it would look like a blow that landed.
-const SHORT = { back: 3, hop: 2, block: 12 };
+const SHORT = { back: 9, hop: 2, block: 12 };
 async function closeIn(k, ms, each, { left = -1, past = 0, ease = t => t, walks = false } = {}) {
-  // (After one that goes back it comes as after one that it hits, only not all the way: right in front of it.)
-  const after = !k.way || k.way === 'back';
-  if (k.way === 'back') left = SHORT.back;
   const air = k.air(), from = (Number.isFinite(air) ? air : k.gap()) - left;
   let done = 0;
   await animate(ms, k.g, t => {
-    if (!after) {
+    if (k.way) {
       const x = (from + past) * ease(t), now = k.air(), free = SHORT[k.way] ?? 0, on = free && Number.isFinite(now) ? Math.min(x - done, now - free) : x - done;
       if (on > 0) k.go(k.dir * on, walks);
       done = x;
