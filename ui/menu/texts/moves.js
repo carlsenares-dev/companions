@@ -6,7 +6,6 @@ export const moves = {
   'moves.basics': 'Basics',
   'moves.count': '{n} of {m}',                          // of a group: how many of its moves are on
   'moves.losing': 'When losing',                        // under the last resort: when it comes, in a fight
-  'moves.beds': 'Duel for their beds',                  // of two player skins: whoever's bed stands comes back
   'moves.keepOne': 'Keep at least one',                 // why the only attack that is left can't be switched off
   'moves.offForAll': 'Off for everyone',                // why a switch can't be used: it's off for all companions
   'moves.noPreview': 'No preview',                      // on a move that the picture above can't show

@@ -1,0 +1,210 @@
+// Sees to it that what was chosen (choices.js) does come in a fight, and soon. The fight is a real one, as it is anywhere
+// (engine/fights.js), and goes on by itself but for what is set here from outside: what the two have with them, how many hits they have left, whose
+// turn it is, and one attack that is asked for (`asks` on the duel).
+//   place(...)     where they stand before it
+//   equip(...)     what they have with them, before it
+//   directing(...) asked after every frame, from the start to the end of it
+import { env, pick } from '../../engine/core.js';
+import { snapShape, spanOf } from '../../engine/companion.js';
+import { arrive } from '../../engine/travel.js';
+import { discoverLedges } from '../../engine/world.js';
+import { duelOn } from '../../engine/duel.js';
+import { plains, rangeOf, watch } from '../../engine/fights.js';
+import { DRAWN } from '../../engine/abilities/playerextras.js';
+import { coupleOf } from './choices.js';
+
+const SOON = 7000;               // ms: what needs a blow first, and hasn't got it by then, comes without
+const APART = 24, BEHIND = 74;   // so far to each side of the middle they stand, and somebody who comes to help behind one of them (pixels at screen size)
+// The weapons that can be switched off. (The box and the sword are always there.)
+const OTHERS = ['mace', 'bow', 'rod', 'blocks'];
+
+const across = side => (side === 'left' ? 'right' : 'left');
+// Behind whom the third one waits: behind the one it will strike.
+function behind(c, designs) {
+  const couple = c.do === 'together' && coupleOf(c);
+  if (couple) return 'right';
+  return designs[c.left].fight?.god ? 'left' : 'right';
+}
+
+// The two on the floor, on one window or on one each, not far apart; `windows`: their ids.
+export function place(c, all, windows = ['browser:top', 'writer:top']) {
+  const S = env.S, me = side => all[c[side]], ledges = discoverLedges();
+  const put = (who, id, at) => {
+    const ledge = ledges.find(l => l.id === id), q = ledge.geom(), wide = 12 * who.s;
+    arrive(who, { ledge, dx: Math.min(q.x2 - wide, Math.max(q.x1 + wide, at(q))) - q.x1, rest: 'stand' });
+    snapShape(who);
+  };
+  if (c.on === 'windows') {
+    put(me('left'), windows[0], q => q.x2 - 40 * S);
+    put(me('right'), windows[1], q => q.x1 + 30 * S);
+    return;
+  }
+  const on = c.on === 'window' ? windows[0] : 'floor', side = c.third && behind(c, Object.fromEntries(Object.values(all).map(who => [who.design.id, who.design])));
+  // (With a third one the two stand so much to the other side.)
+  const middle = q => (q.x1 + q.x2) / 2 - (side ? (side === 'left' ? -1 : 1) * 30 * S : 0);
+  put(me('left'), on, q => middle(q) - APART * S);
+  put(me('right'), on, q => middle(q) + APART * S);
+  if (side) put(all[c.third], on, q => middle(q) + (side === 'left' ? -1 : 1) * (APART + BEHIND) * S);
+}
+
+// What a player skin has with it: only what was chosen, or what it draws itself.
+export function equip(c, all) {
+  Object.assign(DRAWN, { id: c.do === 'fight' ? undefined : {}, late: undefined });
+  const me = all[c[c.by]];
+  if (c.do === 'weapon') for (const id of OTHERS) me.does[`attack.playerfight.${id}`] = id === c.which;
+  const extra = c.do === 'armor' || c.do === 'charm' ? c.do : c.do === 'drink' ? c.which : null;
+  if (extra) Object.assign(DRAWN, { id: { [me.design.id]: extra }, late: false });
+}
+// How many fights in a row the gods have won by then. (A friend who is sure to come needs some; one who isn't really one comes only then.)
+export const winsFor = c => (c.do === 'friend' || c.do === 'together' ? '4' : c.third ? c.wins : '0');
+
+// A number that makes the duel's own dice (helpRoll in engine/fight-help.js) fall like this.
+function rollFor({ help, small = null, together = null }) {
+  const fits = [0, 1, 2, 3, 4, 5].filter(n => (small === null || (n % 2 === 1) === small) && (together === null || (n % 3 === 0) === together));
+  return (6 * Math.floor(Math.random() * 1600) + pick(fits) + (help ? 0.01 : 0.99)) / 9999;
+}
+
+// run(me, action): the runtime's command, for the third one: it watches, as everybody does who is around.
+export function directing(c, all, run) {
+  const me = all[c[c.by]], sides = { left: all[c.left], right: all[c.right] }, third = c.third && all[c.third];
+  let D = null, began = null, plan = null;
+  return now => {
+    const live = duelOn();
+    if (live && live !== D) {
+      D = live; began = null;
+      const make = PLANS[c.do]?.(c, D, { me, sides });
+      plan = make ?? null;
+      if (plan) D.asks = who => (plan ? plan.asks(who) : null);
+    }
+    if (live && third?.idle && !live.result) run(third, g => watch(g, live));
+    if (!live || !plan) return;
+    if (D.endAt !== Infinity) began ??= now;
+    if (began !== null) plan.each(now, now - began);
+    if (plan.came()) { plan = null; D.asks = null; for (const f of D.f.values()) if (f.next === Infinity) Object.assign(f, { next: now + 400, runAt: 0, high: 0 }); }
+  };
+}
+
+// ---------- the plans ----------
+// Begins nothing by itself. (Nor is one that flies up there, out of reach.)
+const still = f => Object.assign(f, { next: Infinity, runAt: Infinity, high: Infinity, counter: null });
+const plainOf = me => pick(plains(me, rangeOf(me) === 'far')).id;
+
+// One strikes the other, until what comes of it has come (came). before(): right before each of its blows; late(): it takes too long.
+function oneBlow(D, by, { came, before = () => {}, each = () => {}, late = () => {} }) {
+  const f = D.f.get(by), o = D.f.get(D.fighters.find(who => who !== by));
+  let gone = false;
+  return {
+    came,
+    asks: who => { if (who !== by) return null; before(); return { move: plainOf(by), fate: 'hit' }; },
+    each(now, ms) {
+      still(o); f.runAt = Infinity;
+      f.next = Math.min(f.next, now); D.calm = Math.min(D.calm, now + 100);
+      each(now);
+      if (ms > SOON && !gone) { gone = true; late(now); }
+    },
+  };
+}
+
+function bigAttack(c, D, { me }) {
+  const foe = D.fighters.find(who => who !== me), f = D.f.get(me), o = D.f.get(foe);
+  if (c.which) f.ultra = c.which;
+  if (D.gods) {
+    // (The one that is losing tries it first, and it goes past. Or it doesn't.)
+    const past = c.end === 'past', winner = past ? foe : me, loser = past ? me : foe;
+    D.gods.tries = past;
+    f.stands = o.stands = false;
+    D.f.get(loser).hp = 0.5;
+    return oneBlow(D, winner, { came: () => D.gods?.due || !!D.ultra, late: now => { D.endAt = now; } });
+  }
+  if (D.favor) {
+    Object.assign(D.favor, { winner: me, roll: rollFor({ help: false, together: false }) });
+    f.hp = 0.5;
+    return oneBlow(D, foe, { came: () => D.favor.lastHit || !!D.ultra, late: now => { D.endAt = now; } });
+  }
+  // (Its last stand: one hit left, and this is what it does about that.)
+  D.alone = true;
+  f.stands = true; o.stands = false; o.ultra = null;
+  f.hp = 1.5;
+  return oneBlow(D, foe, { came: () => !!D.ultra, late: now => { f.hp = 1; D.endAt = now + 7000; } });
+}
+
+function weapon(c, D, { me }) {
+  const f = D.f.get(me), foe = D.fighters.find(who => who !== me), o = D.f.get(foe), { kit } = f;
+  const fits = () => { const m = kit.moves.find(q => q.id === c.which); return !!m && !!foe.anchor && !!me.anchor && kit.fits(m, foe, gapOf(me, foe)); };
+  // (As soon as there is room for it, and not only some of the time.)
+  const may = kit.may;
+  kit.may = (who, far) => (plan.done ? may(who, far) : fits());
+  const plan = {
+    done: false,
+    came: () => plan.done,
+    asks: who => (who === me && fits() ? { move: c.which, fate: 'hit' } : null),
+    each(now, ms) {
+      if (f.attack?.id === c.which && f.attack.connected) plan.done = true;
+      still(o);
+      const free = fits() || ms > SOON;
+      f.next = free ? Math.min(f.next, now) : now + 50;
+      D.calm = Math.min(D.calm, now + 100);
+    },
+  };
+  return plan;
+}
+const half = me => Math.max(...spanOf(me).map(Math.abs)) * me.s, gapOf = (a, b) => (Math.abs(a.x - b.x) - half(a) - half(b)) / env.S;
+
+// It has its sip before anybody strikes.
+function drinks(c, D, { me }) {
+  const f = D.f.get(me), o = D.f.get(D.fighters.find(who => who !== me));
+  return { came: () => !!f.kit.extra?.used, asks: () => null, each(now, ms) { if (ms < SOON) { still(o); f.next = now + 200; } } };
+}
+
+// Its last hit is struck off, and the charm keeps it up.
+function charm(c, D, { me }) {
+  const foe = D.fighters.find(who => who !== me), f = D.f.get(me), o = D.f.get(foe);
+  Object.assign(f, { hp: 0.5, stands: false, ultra: null });
+  Object.assign(o, { stands: false, ultra: null });
+  return oneBlow(D, foe, { came: () => !!f.kit.extra?.used });
+}
+
+// Somebody comes to help, at the blow that would beat the one it is for. (With no way in for it just then that blow doesn't decide it, and the
+// next one is tried.)
+function comes(D, small, by, came) {
+  const f = D.f.get(small);
+  let own = null;
+  for (const q of D.f.values()) q.stands = false;
+  return oneBlow(D, by, { came, before() { f.hp = 0.5; },
+    each() {
+      if (!D.support || D.support.askForHelp === own) return;
+      const asked = D.support.askForHelp;
+      D.support.askForHelp = own = (duel, target) => {
+        const comes = asked(duel, target);
+        if (!comes && target === small && !D.help) { f.hp = 3; if (D.favor) D.favor.checked = false; }
+        return comes;
+      };
+    } });
+}
+function friend(c, D, { me, sides }) {
+  const god = D.favor.god;
+  Object.assign(D.favor, { wins: 4, roll: rollFor({ help: true, small: sides[c.winner] === me }) });
+  return comes(D, me, god, () => !!D.help);
+}
+
+function together(c, D, { sides }) {
+  const { left, right } = sides, couple = coupleOf(c).id;
+  if (couple === 'aphrodite+ares') return comes(D, left, right, () => !!D.help);
+  if (couple === 'bit+byte') {
+    Object.assign(D.favor, { wins: 4, roll: rollFor({ help: true, small: true }) });
+    return comes(D, left, right, () => !!D.help);
+  }
+  Object.assign(D.favor, { winner: left, roll: rollFor({ help: false, together: true }) });
+  D.f.get(left).hp = 0.5;
+  return oneBlow(D, right, { came: () => D.favor.lastHit || !!D.ultra, late: now => { D.endAt = now; } });
+}
+
+// By chance, as it is anywhere; or with one that wins. (Then a friend who comes, as likely as ever, helps to that.)
+function fight(c, D, { sides }) {
+  if (!D.favor || c.winner === 'chance') return null;
+  const winner = sides[c.winner], scaled = D.favor.roll * 9999, n = Math.floor(scaled), small = winner !== D.favor.god;
+  Object.assign(D.favor, { winner, roll: ((n % 2 === 1) === small ? scaled : scaled + (n % 2 ? -1 : 1)) / 9999 });
+  return null;
+}
+
+const PLANS = { fight, big: bigAttack, weapon, drink: drinks, charm, friend, together };
