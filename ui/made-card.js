@@ -1,17 +1,15 @@
-// The part of a companion's page that changes it, for one a person made: its name, where its eyes are, how wide
-// its arms, another file, Save as a file, and Delete. One that was drawn has no skin: only its name and the last two. In the
-// place of Save as a file one that was made from an app's icon says that it can't be.
-// Everything is kept at once.
+// The part of a companion's page that changes it, for one a person made: its name, how wide its arms, another file, Save
+// as a file, and Delete. One that was drawn has no skin: only its name and the last two. In the place of Save as a file one that was
+// made from an app's icon says that it can't be. Everything is kept at once. (Its eyes are chosen beside its colors: made-eyes.js.)
 import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
-import { eyesPicker, faceOf } from './eyes.js';
 
-// ctx: { state (made.js), made, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what), pickEyes(id, eyes, { typed }),
+// ctx: { state (made.js), made, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what),
 //   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
 //   focus(key) }.
 export function madeCard(ctx, me, idPrefix = '') {
   const file = idPrefix + 'made-file';
-  const { state } = ctx, { id } = me.design, { source, notes, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
+  const { state } = ctx, { id } = me.design, { source, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
   const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
   const extra = canSave && (ctx.goesWithout(id) ? t('made.saveWithout') : isSkin && source ? t('made.saveSkin') : null);
   return card({ icon: 'change', title: t('made.change') },
@@ -21,7 +19,6 @@ export function madeCard(ctx, me, idPrefix = '') {
       row(t('made.name'), nameField(ctx, me)),
       isSkin && source && !unreadable ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
-      isSkin && source && !unreadable ? eyes(ctx, me, source, notes, idPrefix + 'made-eyes-keys') : null,
       asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
         ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
@@ -36,8 +33,8 @@ export function madeCard(ctx, me, idPrefix = '') {
 // Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same
 // in them are the same card. The field with the name is brought up to date here, and is the same element in the next card.
 export function cardFacts(ctx, me) {
-  const { state, made } = ctx, { id } = me.design, { source, notes, locked, unreadable } = made.get(id, { picture: true });
-  return [!!locked, unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
+  const { state, made } = ctx, { id } = me.design, { source, locked, unreadable } = made.get(id, { picture: true });
+  return [!!locked, unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), !!source, source?.arms,
     state.asked?.id === id ? state.asked : null, !!made.canSave?.(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
 }
 
@@ -86,24 +83,4 @@ function nameField(ctx, me) {
   mine.name = name;
   if (!mine.typed && !mine.sent && mine.field.value !== name) mine.field.value = name;
   return mine.field;
-}
-
-// Its eyes: closed unless they weren't found for sure, or the person opened it.
-function areEyesOpen(state, id, notes) {
-  if (!state.eyesOpen.has(id) && notes) state.eyesOpen.set(id, notes.eyes === 'unsure');
-  return !!state.eyesOpen.get(id);
-}
-function eyes(ctx, me, source, notes, keys) {
-  const { state } = ctx, { id } = me.design, open = areEyesOpen(state, id, notes), draft = state.draft?.id === id ? state.draft.box : null, chosen = draft ?? source.eyes;
-  const box = typeof chosen === 'object' ? chosen : chosen === 'none' ? null : notes?.patch ?? null;
-  const choice = (value, text) => h('button', { type: 'button', class: 'btn', 'aria-pressed': String(chosen === value), 'data-focus': `made:eyes:${value}`, onclick: () => ctx.pickEyes(id, value) }, text);
-  return h('div', { class: 'eyes' },
-    h('button', { type: 'button', class: 'link eyes-open', 'aria-expanded': String(open), 'data-focus': 'made:eyes', onclick: () => { state.eyesOpen.set(id, !open); ctx.redraw(); } },
-      icon('down'), h('span', {}, t('made.eyes'))),
-    open ? h('div', { class: 'eyes-in' },
-      eyesPicker({ face: faceOf(me.design), box, keys, hold: ctx.hold, pick: (at, how) => ctx.pickEyes(id, at, how) }),
-      h('div', { class: 'eyes-side' },
-        h('p', {}, notes?.eyes === 'unsure' ? t('made.eyesUnsure') : t('made.eyesHint')),
-        h('p', { class: 'hint', id: keys }, t('made.eyesKeys')),
-        h('div', { class: 'eyes-does' }, choice('auto', t('made.findEyes')), choice('none', t('made.noEyes'))))) : null);
 }

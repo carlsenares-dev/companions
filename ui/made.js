@@ -7,7 +7,9 @@ import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
 import { bytesOf } from './files.js';
 import { answerRow, problemRows, question } from './file-answers.js';
+import { bothEyes } from './eyes.js';
 import { cardFacts, madeCard } from './made-card.js';
+import { eyesFacts, madeEyes } from './made-eyes.js';
 import { createDeleted } from './made-deleted.js';
 import { askForGood } from './for-good.js';
 
@@ -36,7 +38,8 @@ export function createMadeMenu(ctx) {
     notes: new Map(),                        // id -> what didn't work, said in its card
     offScreen: new Map(),                    // id -> { text, on }: the same about putting it on screen, under its switch until it goes on (or off)
     eyesOpen: new Map(),                     // id -> whether its eyes' part is open
-    draft: null,                             // { id, box }: its eyes, changed but not kept yet
+    eyesBy: new Map(),                       // id -> the half of its face in which its eyes were chosen last (eyes.js: withEye)
+    draft: null,                             // { id, eyes, by }: its eyes, changed but not kept yet
     asked: null,                             // { id, bytes, on }: another file for it, which may not be a skin
     name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
     deleted: new Map(),                      // id -> { id, rev, name, wasOn, isHere, file, failed, over }: for its row, while it has an Undo, or says that there is none (over).
@@ -324,24 +327,26 @@ export function createMadeMenu(ctx) {
     ctx.focus('made:yes');
   });
   let typed = 0;                             // the timer of a choice that waits for more keys
-  function pickEyes(id, eyes, { typed: more = false } = {}) {
+  function pickEyes(id, eyes, { typed: more = false, by = 0 } = {}) {
     if (typed && state.draft.id !== id) sendEyes();
     clearTimeout(typed);
     if (!typed) {
       const draft = state.draft = { id };
       if (ctx.did) edit(id, { eyes }, () => new Promise(done => { draft.sent = done; }));
     }
-    state.draft.box = eyes;
+    Object.assign(state.draft, { eyes, by });
+    state.eyesBy.set(id, by);
     if (more) typed = setTimeout(sendEyes, TYPING); else sendEyes();
   }
   const sendEyes = during(async () => {
     clearTimeout(typed);
     typed = 0;
-    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box }, { history: true });
+    const { draft } = state, { id, eyes, by } = draft, saving = made.change(id, { eyes }, { history: true });
     draft.sent?.(saving);
     const answer = await saving;
     if (state.draft === draft) state.draft = null;
-    changed(id, answer, typeof box === 'string' ? undefined : t('made.eyesAt', { ...box, c: box.c + 1, r: box.r + 1 }));
+    const { c, r, w, h } = typeof eyes === 'string' ? {} : bothEyes(eyes)[by];
+    changed(id, answer, typeof eyes === 'string' ? undefined : t(by ? 'made.eyeRight' : 'made.eyeLeft', { c: c + 1, r: r + 1, w, h }));
     return !answer.refused;
   });
 
@@ -476,8 +481,8 @@ export function createMadeMenu(ctx) {
     if (words) undo.say(words);
     return words;
   }
-  // What of its page is to be seen first, if there is something to look at in its card: it isn't back as it was, or its eyes weren't found for sure.
-  const wants = id => (state.halfBack.has(id) || made.get(id, { picture: true })?.notes?.eyes === 'unsure' ? 'made' : undefined);
+  // What of its page is to be seen first, if there is something to look at: it isn't back as it was, or its eyes weren't found for sure.
+  const wants = id => (state.halfBack.has(id) ? 'made' : made.get(id, { picture: true })?.notes?.eyes === 'unsure' ? 'skin' : undefined);
   // (Its switch is in the list where its page has none.)
   const placeOf = id => [...state.halfBack.has(id) ? ['made:draftBack'] : [], 'hero:onScreen', `onscreen:${id}`];
   const draftBack = during(async id => {
@@ -568,7 +573,8 @@ export function createMadeMenu(ctx) {
     return null;
   }
 
-  const cardOf = coloring => ({ state, made, goesWithout: id => goesWithout(id, coloring), change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
+  const cardOf = coloring => ({ state, made, goesWithout: id => goesWithout(id, coloring), change, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
+  const eyesCtx = { state, made, pickEyes, redraw, hold: ctx.hold };
   const offNotes = made.on(redraw);          // what its picture says is known now
   const offFiles = made.onFiles?.(() => { state.answers = state.answers.filter(isHere); redraw(); });
   const offChanges = runtime.on('change', ({ type, id, on }) => {
@@ -584,6 +590,8 @@ export function createMadeMenu(ctx) {
     theirs, deleted: (coloring, size) => bin.about(coloring, size),          // (made-deleted.js: about)
     card: (me, coloring, idPrefix) => madeCard(cardOf(coloring), me, idPrefix),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
+    eyes: (me, idPrefix) => madeEyes(eyesCtx, me, idPrefix),                 // where its eyes are, or null
+    eyesFacts: me => eyesFacts(eyesCtx, me),
     download,                                // (text, file): a file that this page gives away itself, for a host that saves none
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {

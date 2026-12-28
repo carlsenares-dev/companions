@@ -299,9 +299,26 @@ function withCanvas(run) {
 const PLACE = { c: 2, r: 4, w: 1, h: 1 }, EDITS = {
   'another skin file': [m => m.choose(COURIER), (made, id) => made.useFile(id, GARDENER)],
   'its arms': [m => m.arms('slim'), (made, id) => made.change(id, { arms: 'wide' })],
-  'its eyes': [async m => { const none = () => control(withCanvas(() => m.card(m.id)), 'made:eyes:none'); if (!none()) control(m.card(m.id), 'made:eyes').click(); none().click(); await m.menu.finish(); }, (made, id) => made.change(id, { eyes: PLACE })],
+  'its eyes': [async m => { const none = () => control(withCanvas(() => m.eyes(m.id)), 'made:eyes:none'); if (!none()) control(m.eyes(m.id), 'made:eyes').click(); none().click(); await m.menu.finish(); }, (made, id) => made.change(id, { eyes: PLACE })],
   'its name': [async m => { m.menu.theirs(null).rows.find(({ id }) => id === m.id).does.rename('Ada'); await m.menu.finish(); }, (made, id) => made.change(id, { name: 'Kim' })],
 };
+test('an eye that is chosen is kept at once, each for itself once both are, and Undo takes one step back', async t => {
+  const m = await skinned(t), eyes = () => m.page.made.get(m.id).source.eyes, face = () => control(withCanvas(() => m.eyes(m.id)), 'made:face');
+  const press = async (...keys) => { const node = face(); for (const key of keys) node.dispatchEvent(Object.assign(new Event('keydown'), { key })); await m.menu.finish(); };
+  if (!face()) control(m.eyes(m.id), 'made:eyes').click();
+  assert.equal(eyes(), 'auto');
+  await press('ArrowUp');
+  const both = eyes();
+  assert.deepEqual(Object.keys(both).sort(), ['c', 'h', 'r', 'w'], 'the other one goes along');
+  await press(' ', 'ArrowDown');
+  assert.deepEqual(eyes(), { ...both, other: { ...both, c: 8 - both.c - both.w, r: both.r + 1 } });
+  assert.equal(m.said(), words('made.eyeRight', { c: 8 - both.c - both.w + 1, r: both.r + 2, w: both.w, h: both.h }));
+  assert.deepEqual((await m.world.open()).made.get(m.id).source.eyes, eyes(), 'also in another window');
+  await m.history.undo();
+  assert.deepEqual(eyes(), both);
+  await m.history.undo();
+  assert.equal(eyes(), 'auto');
+});
 // Browser tabs in which something happens once, at the next save of the first one. when: "asked", before that is done, or "done", before it
 // is answered. That tab has heard of it by then.
 function meanwhile(when) {

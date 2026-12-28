@@ -205,48 +205,39 @@ const PARTS = {
   async eyes() {
     const bare = { ...lettersSource(FIGURE), kind: 'legs' }, me = open({ source: bare }), line = () => me.one('.ed-preview > .ed-words').textContent, top = () => me.one('.ed-top .ed-words, .ed-top .ed-hint')?.textContent, eyes = () => me.now().source.front.eyes;
     await ready(me);
-    check('without eyes one line says so, and what to do', line().startsWith('It can’t blink yet.') && me.one('[data-focus="blink:click"]').textContent === 'Click its eyes' && me.one('[data-focus="blink:none"]').textContent === 'It has none', { said: line() });
-    const heard = [];
+    check('without eyes one line says so', line() === 'It can’t blink yet.', { said: line() });
+    const heard = [], asks = () => me.one('[data-focus="known:eyes:click"]')?.getAttribute('aria-pressed') === 'true';
     me.one('iframe').contentWindow.addEventListener('message', ({ data }) => heard.push(data.type));
     const before = me.now().source;
-    await me.click('[data-focus="blink:click"]');
+    await me.click('[data-focus="known:eyes"]');
+    check('their row asks for them by itself, and nothing else does', asks() && top() === 'Click its eyes.' && !me.one('.ed-preview > .ed-words .btn'), { said: top() });
     await me.stroke([[7, 8]]);
     check('a click beside them says so and changes nothing', top() === 'That isn’t an eye.' && me.now().source === before, { said: top() });
     await me.stroke([[5, 5], [8, 8]]);
-    check('neither does dragging, and it still asks for them', top() === 'That isn’t an eye.' && me.now().source === before && me.one('[data-focus="blink:click"]').getAttribute('aria-pressed') === 'true', { said: top() });
+    check('neither does dragging, and it still asks for them', top() === 'That isn’t an eye.' && me.now().source === before && asks(), { said: top() });
     for (const pointer of ['mouse', 'touch']) for (const last of [[4, 5], [5, 7], [6, 6]]) await me.stroke([[5, 5], last], { pointer });
     me.send('pointerdown', [5, 5]); me.send('pointerup', [6, 5]); await frame();
-    check('nor does a press that begins on an eye and ends beside it, with a finger neither', top() === 'That isn’t an eye.' && me.now().source === before && me.one('[data-focus="blink:click"]').getAttribute('aria-pressed') === 'true', { said: top(), eyes: eyes() });
+    check('nor does a press that begins on an eye and ends beside it, with a finger neither', top() === 'That isn’t an eye.' && me.now().source === before && asks(), { said: top(), eyes: eyes() });
     await me.stroke([[5, 5]]);
     check('a click on one takes both, with frames around them, as one step', String(eyes().boxes) === '5,5,5,6,10,5,10,6' && me.all('.ed-mark').length === 2 && me.told.length === 1, { eyes: eyes(), marks: me.all('.ed-mark').length });
     check('then it blinks, once', await until(() => heard.includes('blink'), 6000) && heard.filter(type => type === 'blink').length === 1 && line() === '', { heard, said: line() });
     await me.stroke([[2, 2]]);
     check('and clicks color again, without frames', painted(me) === before.front.art.join('').replace(/\./g, '').length + 2 && !me.all('.ed-mark').length, { painted: painted(me), marks: me.all('.ed-mark').length });
     await me.key('z', { metaKey: true }); await me.key('z', { metaKey: true });
-    check('two steps back there are none again', me.now().source === before && line().startsWith('It can’t blink yet.'));
-    await me.click('[data-focus="blink:click"]'); await me.key('Escape'); await me.stroke([[5, 5]]);
+    check('two steps back there are none again', me.now().source === before && line() === 'It can’t blink yet.');
+    await me.click('[data-focus="known:eyes"]'); await me.key('Escape'); await me.stroke([[5, 5]]);
     check('Escape ends asking for them', !eyes().boxes.length && me.told.length === 5, { eyes: eyes(), told: me.told.length });
-    await me.click('[data-focus="blink:none"]');
-    check('“It has none”, and the line is gone', eyes().how === 'none' && line() === '' && me.one('[data-focus="known:eyes"]').textContent === 'EyesNone', { row: me.one('[data-focus="known:eyes"]').textContent });
+    if (!me.one('[data-focus="known:eyes:none"]')) await me.click('[data-focus="known:eyes"]');
+    await me.click('[data-focus="known:eyes:none"]');
+    check('it has none, and the line is gone', eyes().how === 'none' && line() === '' && me.one('[data-focus="known:eyes"]').textContent === 'EyesNone', { row: me.one('[data-focus="known:eyes"]').textContent });
     me.close();
-    // One the finder isn't sure about.
-    const one = open({ source: lettersSource(FIGURE.map(row => row.replace(/B(?=K.*K)/, 'B').replace(/K(?=[^K]*$)/, 'B'))) });
-    await ready(one); await one.click('[data-focus="blink:click"]'); await one.stroke([[5, 5]]);
-    const asks = one.one('.ed-top .ed-words')?.textContent, sq = parseFloat(one.paper().style.getPropertyValue('--sq')), [frameAt, paperAt] = ['.ed-part', '.ed-paper'].map(what => one.one(what)?.getBoundingClientRect()), shown = one.all('.ed-part').length === 1 && Math.abs(frameAt.left - paperAt.left - 5 * sq) < 1 && Math.abs(frameAt.top - paperAt.top - 5 * sq) < 1;
-    await one.click('[data-focus="answer:no"]');
-    const after = one.now().source.front.eyes;
-    // With the keyboard: from Yes, No and Escape back to the grid, where the arrows go on.
-    const keyboard = [];
-    for (const does of ['no', 'escape', 'yes']) {
-      if (one.one('[data-focus="blink:click"]')?.getAttribute('aria-pressed') !== 'true') await one.click('[data-focus="blink:click"]');
-      await one.stroke([[5, 5]]);
-      const button = one.one(`[data-focus="answer:${does === 'no' ? 'no' : 'yes'}"]`);
-      button.focus(); if (does === 'escape') await one.key('Escape'); else button.click();
-      await frame(); if (does !== 'yes') { await one.key('ArrowRight'); await one.key('ArrowRight'); }
-      keyboard.push(one.on() === one.paper() && !button.isConnected && (does === 'yes' || !one.one('.ed-cursor').hidden));
-    }
-    check('after Yes, No or Escape the keyboard is on the grid', keyboard.every(Boolean), { keyboard, on: one.on()?.className });
-    check('one alone is shown, and asked about', asks === 'Is this its eye?' && shown && !after.boxes.length && String(one.now().source.front.eyes.boxes) === '5,5,5,6' && one.now().source.front.eyes.how === 'painted', { asks, shown, eyes: one.now().source.front.eyes });
+    // One whose other eye looks different: each is kept with its click.
+    const one = open({ source: lettersSource(FIGURE.map(row => row.replace(/K(?=[^K]*$)/, 'B'))) }), its = () => one.now().source.front.eyes;
+    await ready(one); await one.click('[data-focus="known:eyes"]'); await one.stroke([[5, 5]]);
+    const more = one.one('[data-focus="known:eyes:click"]').getAttribute('aria-pressed'), first = String(its().boxes), was = one.now().source;
+    check('one alone is kept with its click, framed, and it asks for the other one', first === '5,5,5,6' && one.all('.ed-mark').length === 1 && more === 'true', { first, more, eyes: its() });
+    await one.stroke([[7, 8]]);
+    check('a click on something else ends that, for one with a single eye', one.now().source === was && one.one('[data-focus="known:eyes:click"]').getAttribute('aria-pressed') === 'false' && !one.one('.ed-top .ed-words'), { eyes: its() });
     one.close();
   },
 
@@ -694,7 +685,7 @@ const PARTS = {
     const said = me.one('.ed-top .ed-words')?.textContent;
     check('before colored ones go, it says how many', said === 'This cuts off 2 colored rows.' && me.art().length === 7 && !me.one('.ed-goes').hidden, { said });
     await me.click('[data-focus="answer:yes"]');
-    check('then they go', me.art().length === 5 && painted(me) === 3, { rows: me.art().length, painted: painted(me) });
+    check('then they go, and the keyboard is on the grid', me.art().length === 5 && painted(me) === 3 && me.on() === me.paper(), { rows: me.art().length, painted: painted(me) });
     await me.key('z', { metaKey: true });
     check('and one undo brings them back', painted(me) === 9 && me.art().length === 7);
     await me.click('[data-focus="do:right"]');
@@ -1658,13 +1649,11 @@ const PARTS = {
     for (const el of box.querySelectorAll('.ed-paper')) el.style.position = 'absolute';
     grid.show({ key: 'hat', art: ['AA..', 'AB..', '....', '....'], colors: { A: '#ff0000', B: '#00ff00' }, fixed: true, tools: true });
     await frame();
-    grid.outline([{ box: [0, 0, 1, 1], name: 'arm' }]);
     grid.tapping(true);
     const paper = box.querySelector('.ed-paper'), b = paper.getBoundingClientRect(), fire = (type, x, y) => paper.dispatchEvent(new PointerEvent(type, { clientX: b.left + x, clientY: b.top + y, pointerId: 1, pointerType: 'mouse', buttons: 1, bubbles: true, cancelable: true }));
-    const sq = parseFloat(paper.style.getPropertyValue('--sq')), part = box.querySelector('[data-part="arm"]');
+    const sq = parseFloat(paper.style.getPropertyValue('--sq'));
     fire('pointerdown', sq * 2.5, sq * 1.5); fire('pointerup', sq * 2.5, sq * 1.5);
     check('while it is tapped on it tells the square and draws nothing', told.join() === 'tap 2,1', { told: told.join() });
-    check('a frame on a part is as large as its squares', part && Math.abs(parseFloat(part.style.width) - 2 * sq) < 0.01, { width: part?.style.width, sq });
     grid.tapping(false);
     fire('pointerdown', sq * 2.5, sq * 1.5); fire('pointerup', sq * 2.5, sq * 1.5);
     check('after that it draws again', told.some(s => s.startsWith('down')) && told.some(s => s.startsWith('up')), { told: told.join() });

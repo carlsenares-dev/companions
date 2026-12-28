@@ -467,7 +467,7 @@ await part('Bit and Clawd', async () => {
   await me.stroke([7, 5], [2, 5], [2, 6], [7, 6], [7, 7], [0, 7], [2, 7], [2, 8], [7, 8]);
   await me.stroke([3, 9]); await me.stroke([5, 9]);
   await color('#211A16'); await me.stroke([4, 6]);
-  await me.click('blink:click'); await me.stroke([4, 6]);
+  await me.click('known:eyes'); await me.stroke([4, 6]);
   await name('Clay'); await use();
 
   const ids = [idOf('Pixel'), idOf('Clay')], [pixel, clay] = ids.map(one => me.runtime.inspect.all[one]?.design.body), files = ids.map(fileOf);

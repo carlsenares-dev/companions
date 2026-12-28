@@ -340,9 +340,8 @@ export async function throughEditor({ visit, open, other, app }) {
   }
   await pressed('back', () => !one('.companion-maker'));
   await other();
-  await until(() => one('.ed-paper') && key('known:eyes') && key('blink:click'), 'the editor');
+  await until(() => one('.ed-paper') && key('known:eyes'), 'the editor');
   await visit('coloring one without eyes');
-  await pressed('blink:none', () => !key('blink:none'));
   for (const [part, kind] of [['eyes', 'round'], ['arms', 'block'], ['legs', 'block2']]) {
     await pressed(`known:${part}`, () => key(`ready:${part}:${kind}`), `the row ${part}`);
     await visit(`coloring, its ${part}`);

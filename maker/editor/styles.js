@@ -70,9 +70,7 @@ ${CONTROLS}
 & .ed-hover.ed-empties { background: color-mix(in srgb, var(--sheet) 55%, transparent); }
 & .ed-frame { border: 2px dashed var(--ink); background: transparent; box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); }
 & .ed-cursor { border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); }
-& .ed-parts { inset: 0; }
-& .ed-part { position: absolute; }
-& .ed-part, & .ed-mark:is(.auto, .painted, .added) { border: 2px solid var(--set); box-shadow: 0 0 0 2px var(--set-ink); }
+& .ed-mark:is(.auto, .painted, .added) { border: 2px solid var(--set); box-shadow: 0 0 0 2px var(--set-ink); }
 /* What can be taken hold of on it. The pointer finds them itself (canvas.js). */
 & .ed-marks { position: absolute; inset: 0; direction: ltr; }
 & .ed-mark { position: absolute; pointer-events: none; outline: 0; }

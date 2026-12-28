@@ -14,7 +14,7 @@ import { btn, icon } from '../parts.js';
 import { h } from '../tree.js';
 import { figures, group, looksOf } from './looks-figures.js';
 import { STEPS, size } from './looks-size.js';
-import { copyThis, isTheirs, madeByYou, recolor, yourLines, yours } from './looks-yours.js';
+import { copyThis, isTheirs, madeByYou, recolor, theirEyes, yourLines, yours } from './looks-yours.js';
 
 // The kinds there are for this one, in the order of the list: { key, title, now, all, open }.
 //   now    what it wears of that, in a few words: as it is set, not what is tried on
@@ -50,7 +50,7 @@ export function kindsOf(place, does) {
 // when another one is pressed, or all that comes after it would move under the pointer.
 const chosenHere = (place, what, key) => place.still(`chosen ${what}`, () => new Set()).add(key);
 // The kind that something changed belongs to: what is changed is named as in ../history.js ('clawd outfit head'). Gives { id, kind }, or null.
-const CHANGES = { skin: 'skin', paint: 'skin', 'outfit head': 'hat', 'outfit body': 'clothes', block: 'blocks', size: 'size', parachute: 'parachute', name: 'made', arms: 'made', eyes: 'made' };
+const CHANGES = { skin: 'skin', paint: 'skin', 'outfit head': 'hat', 'outfit body': 'clothes', block: 'blocks', size: 'size', parachute: 'parachute', name: 'made', arms: 'made', eyes: 'skin' };
 export function kindOf(change) {
   const [id, what, more] = (change ?? '').split(' '), kind = CHANGES[what] ?? CHANGES[`${what} ${more}`];
   return kind ? { id, kind } : null;
@@ -82,7 +82,7 @@ function skinsOf(its) {
   return [figures(its, t('skin'), large.map(key => choice(key))),
     h('div', { class: 'colors', key: 'colors' }, group(its, t('colors'), isDots ? plain.map(key => choice(key, { dot: SKINS[key].color })) : [], { tried: nameOf(design, plain, place.trying?.skin) }),
       theirs && group(its, t('looks.yours'), theirs.skins, { more: theirs.more })),
-    yourLines(does, me), recolor(place, does, me)];
+    yourLines(does, me), recolor(place, does, me), theirEyes(does, me)];
 }
 
 // ---------- a hat, clothes ----------

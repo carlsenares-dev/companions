@@ -82,7 +82,7 @@ const cls = (...names) => names.filter(Boolean).join(' ');
 function asTiles(at, groups) {
   const { place, does } = at, stills = stillsOf(place.id, does.redraw);
   const headed = row => h('p', { key: row.id, class: 'yours' }, row.heading);
-  const goneTile = row => h('div', { key: row.id, class: 'movetile was' }, h('p', { key: 'text', title: row.gone.text }, row.gone.text), undoOf(row, !stills));
+  const goneTile = row => h('div', { key: row.id, class: 'movetile was' }, h('p', { key: 'text', title: row.gone.text }, row.gone.text), undoOf(row));
   function film(row) {
     if (row.own) {
       const canvas = row.still();

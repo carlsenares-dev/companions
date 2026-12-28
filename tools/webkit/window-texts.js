@@ -367,18 +367,21 @@ const PARTS = {
     await openPage(nova);
     await eachKind('a companion of a player skin, Looks');
     await kind('skin');
-    await go('recolor', () => one('.recolor .hint'));
+    await go('recolor', () => one('.recolor-pick'));
     await visit('a companion of a player skin, Looks', page);
     runtime.setCompanion(nova, { skin: 'gold' });
     await until(() => one('.recolor-pick'), 'its pictures');
     await every(nova, 'what takes the color');
     const { design } = companions[nova], { names, keep } = choicesOf(design);
     runtime.setCompanion(nova, { paint: Object.fromEntries(colorGroups(design).groups.flatMap(g => g.letters.map((letter, i) => [names.get(letter), i % 2 ? !keep.has(g.letters[0]) : keep.has(g.letters[0])]))) });
-    await until2('recolor:back', 'its choice');
+    await until2('recolor:reset', 'its choice');
     await every(nova, 'some of it changed');
     await visit('some of it changed', row);
-    await pressed('recolor:back', () => focusOn('undo'));
-    await visit('as it was, with an Undo', row);
+    await pressed('recolor:by:pixels', () => one('.recolor-pick.pixels'));
+    await visit('square by square', row);
+    await pressed('recolor:by:areas', () => !one('.recolor-pick.pixels'));
+    await pressed('recolor:reset', () => !focusOn('recolor:reset'));
+    await visit('reset, with an Undo', row);
     runtime.setCompanion(nova, { skin: 'original', paint: {} });
     // One of ours has no names for its parts, and one that its design colors in part.
     const inPart = Object.keys(companions).find(id => { const { design } = companions[id], { keep } = choicesOf(design); return !design.plan && colorGroups(design).groups.some(g => new Set(g.letters.map(letter => keep.has(letter))).size === 2); });
@@ -602,8 +605,10 @@ const PARTS = {
   async made([nova, zuzu]) {
     await onScreen(['bit', nova]);
     await openPage(zuzu);
-    await kind('made');
+    await kind('skin');
     await until(() => one('.eyes-face'), 'the eyes, which are not clear');
+    await visit('eyes not clear', page);
+    await kind('made');
     await instead(made, { change: async () => refused('made.no.no-picture'), useFile: async () => ({ unsure: true }) }, async () => {
       await pressed('made:arms:wide', says1('made.no.no-picture'));
       focusOn('made:other').click();
@@ -613,17 +618,20 @@ const PARTS = {
       other.dispatchEvent(new Event('change', { bubbles: true }));
       await until2('made:yes', 'the question');
     });
-    await visit('eyes not clear, a change refused, another file asked about', page);
+    await visit('a change refused, another file asked about', page);
     await openPage(nova);
-    await kind('made');
+    await kind('skin');
     if (!one('.eyes-face')) await pressed('made:eyes', () => one('.eyes-face') !== null);
     await until(() => all('.eye-frame').some(frame => !frame.hidden), 'its eyes');
     await visit('one of somebody’s own, its eyes clear', page);
     for (const key of ['ArrowRight', 'ArrowLeft']) one('.eyes-face').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-    await saysSo('made.eyesAt');
+    await saysSo('made.eyeLeft');
+    for (const key of [' ', 'ArrowRight', 'ArrowLeft']) one('.eyes-face').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await saysSo('made.eyeRight');
     await pressed('made:eyes:none', () => one('.eyes-face').getAttribute('aria-label') === t('made.eyesNone'), 'a face without eyes');
     await visit('one of somebody’s own, without eyes', page);
     await pressed('made:eyes:auto', () => one('.eyes-face').getAttribute('aria-label') === t('made.eyesFace'), 'its eyes again');
+    await kind('made');
     const { get } = made;
     await instead(made, { get: id => ({ ...get(id), locked: true }) }, async () => { await drawn(); await until(() => !focusOn('made:name'), 'a page that can’t be changed'); await visit('one from a newer version', page); });
     await instead(made, { canSave: () => false, isFromIcon: () => true }, async () => { await drawn(); await until(says1('made.saveIcon'), 'one that was made from an app’s icon'); await visit('one that was made from an app’s icon', page); });
@@ -962,7 +970,7 @@ const NOT_HERE = {
   'there for a tenth of a second, until the copy stands in its place': ['made.copying'],
 };
 // Heard only, by whoever listens to a screen reader: what the last change did, or what a picture shows.
-const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyesAt', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.nth', 'undoReady', 'undone'];
+const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyeLeft', 'made.eyeRight', 'made.eyesKeys', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.keys', 'recolor.nth', 'undoReady', 'undone'];
 
 // ---------- all of it ----------
 const codes = (new URLSearchParams(location.search).get('languages')?.split(',') ?? Object.keys(LANGUAGES)), early = new Map(codes.map(code => [code, []]));     // code -> what was found before the Mac was asked

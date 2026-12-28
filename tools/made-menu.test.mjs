@@ -39,7 +39,7 @@ function start(t, made = {}, more = {}) {
     menu, shown, drawn: () => drawn, on, gone, rename, companions, tell, of: id => all[id],
     said: () => container.children[0].textContent,
     offer: (from, what) => undo.offer(from, what, () => true), beside: undo.beside, nextChange: undo.clear,
-    control: (id, key) => find(menu.card(all[id]), key),
+    control: (id, key) => [menu.card(all[id]), menu.eyes(all[id])].map(root => root && find(root, key)).find(Boolean),
     remove(id) { find(menu.card(all[id]), 'made:delete').dispatchEvent(new Event('click')); return tick(); },
     rows: () => menu.deletedRows().map(({ id, failed }) => (failed ? [id, failed] : id)),
     undo(id) { menu.deletedRows().find(row => row.id === id).button.dispatchEvent(new Event('click')); return tick(); },

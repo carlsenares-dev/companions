@@ -191,10 +191,10 @@ await part('where the eyes are, in the abstract', async () => {
   const rows = ['........', '.aa..aa.', '.aa..aa.', '...bb...', 'cccccccc', 'cccccccc', '.d......', '........'], face = rows.map(row => [...row]);
   const saw = [eyeAt(face, 1, 2), eyeAt(face, 6, 1), eyeAt(face, 4, 3), eyeAt(face, 0, 4), eyeAcross([0, 1], [7, 7]), eyeAcross([6, 2], [3, 1]), eyeMoved({ c: 2, r: 0, w: 2, h: 1 }, 'ArrowRight', false),
     eyeMoved({ c: 2, r: 0, w: 2, h: 1 }, 'ArrowUp', true), eyeMoved({ c: 0, r: 7, w: 2, h: 1 }, 'ArrowDown', true)].map(box).join(' | ');
-  check('a whole eye in either half, a cell of the skin, drags cut to their half, keys kept inside', saw, saw === '1,1,2,2 | 1,1,2,2 | 3,3,1,1 | 0,4,1,1 | 0,1,3,4 | 1,1,3,2 | 2,0,2,1 | 2,0,2,1 | 0,7,2,1');
+  check('a whole eye in either half, a cell of the skin, drags cut to their half, keys kept inside', saw, saw === '1,1,2,2 | 5,1,2,2 | 4,3,1,1 | 0,4,1,1 | 0,1,3,4 | 4,1,3,2 | 2,0,2,1 | 2,0,2,1 | 0,7,2,1');
 });
 await part('its eyes', async () => {
-  await kind('made');
+  await kind('skin');
   check('a clear face: that part is closed', focusOn('made:eyes').getAttribute('aria-expanded'), !one('.eyes-face'));
   await press(focusOn('made:eyes'), () => !!one('.eyes-face'));
   one('.eyes').scrollIntoView({ block: 'center' });
@@ -202,8 +202,8 @@ await part('its eyes', async () => {
   check('both eyes are framed', `${frameAt(0)} and ${frameAt(1)}`, frameAt(0) === box(found) && frameAt(1) === mirror(found));
   point('pointerdown', 5, 6); point('pointerup', 5, 6);          // its cheek or mouth, in the right half
   await until(() => typeof source().eyes === 'object' && companions[nova] !== before, 'another place for its eyes');
-  const tapped = source().eyes, art = companions[nova].design.body;
-  check('a tap takes what is there, mirrored to the left, and the companion changes', box(tapped), tapped.r <= 6 && tapped.r + tapped.h > 6 && 8 - tapped.c - tapped.w <= 5 && 8 - tapped.c > 5 && art && frameAt(0) === box(tapped) && frameAt(1) === mirror(tapped) && isOn(nova));
+  const tapped = source().eyes, art = companions[nova].design.body, right = [8 - tapped.c - tapped.w, 8 - tapped.c];
+  check('a tap on one of them takes what is there, the other one goes along, and the companion changes', box(tapped), !tapped.other && tapped.r <= 6 && tapped.r + tapped.h > 6 && right[0] <= 5 && right[1] > 5 && art && frameAt(0) === box(tapped) && frameAt(1) === mirror(tapped) && isOn(nova));
   point('pointerdown', 1, 3); point('pointermove', 2, 3);
   const during = frameAt(0), node = one('.eyes-face');
   runtime.setCompanion('bit', { size: 1 });                      // something else changes the menu meanwhile
@@ -212,17 +212,18 @@ await part('its eyes', async () => {
   point('pointermove', 7, 4); point('pointerup', 7, 4);
   runtime.setCompanion('bit', { size: 0 });
   await until(() => box(source().eyes) === '1,3,3,2', 'the cells dragged across');
-  check('dragging takes the cells it went across, in its half, and nothing takes it away meanwhile', `${during}, then ${box(source().eyes)}`, during === '1,3,2,1' && kept && frameAt(1) === '4,3,3,2');
+  check('dragging takes the cells it went across, in its half, and nothing takes it away meanwhile', `${during}, then ${box(source().eyes)}`, during === '1,3,2,1' && kept);
+  check('the one that was chosen before stays where it is', `${frameAt(1)}, ${JSON.stringify(source().eyes.other)}`, frameAt(1) === mirror(tapped) && box(source().eyes.other) === mirror(tapped));
   const face = one('.eyes-face');
   face.focus();
   key(face, 'ArrowLeft'); key(face, 'ArrowDown'); key(face, 'ArrowUp', { shiftKey: true });
-  check('keys move the frame at once', frameAt(0), frameAt(0) === '0,4,3,1');
+  check('keys move the frame at once', frameAt(0), frameAt(0) === '0,4,3,1' && frameAt(1) === mirror(tapped));
   await until(() => box(source().eyes) === '0,4,3,1', 'the frame that was moved');
   check('and it is kept, with the focus still there', `${box(source().eyes)}, ${document.activeElement.dataset.focus}`, document.activeElement === one('.eyes-face') && said().includes('column 1'));
-  key(one('.eyes-face'), 'ArrowRight');
-  const waits = box(source().eyes);
+  key(one('.eyes-face'), ' '); key(one('.eyes-face'), 'ArrowUp');
+  const waits = JSON.stringify(source().eyes.other), other = frameAt(1);
   await panel.finish();
-  check('finish keeps a frame that still waits for more keys', `${waits}, then ${box(source().eyes)}`, waits === '0,4,3,1' && box(source().eyes) === '1,4,3,1');
+  check('the space bar goes to the other one, and finish keeps a frame that still waits for more keys', `${waits}, then ${JSON.stringify(source().eyes.other)}`, waits !== JSON.stringify(source().eyes.other) && box(source().eyes.other) === other && frameAt(0) === '0,4,3,1');
   focusOn('made:eyes:none').click();
   await until(() => source().eyes === 'none', 'no eyes');
   check('it can have none', frameAt(0), frameAt(0) === 'none' && focusOn('made:eyes:none').getAttribute('aria-pressed') === 'true');

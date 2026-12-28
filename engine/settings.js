@@ -5,8 +5,8 @@
 //     parachute: { color: 'match', pattern: 'stripes' }, block: 'linen',
 //     plays: { walk: 'my-…', sleep: 'my-…' },
 //     does: { jetpack: false, 'party.host': true, 'attack.hoplite.thrust': false } }       (only what differs from the defaults)
-// paint is which of its colors take the skin's and which stay (paint.js), or {}: as its design says. It's always
-// there, also when the choice is empty.
+// paint is which of its colors take the skin's and which stay (paint.js), and which single squares do ("squares": paint-squares.js),
+// or {}: as its design says. It's always there, also when the choice is empty.
 // size is a step bigger or smaller than the others (see SIZES in companion.js). activity is its own
 // behavior level (OWN_LEVELS in activity.js: the screen's levels, then Still), or null: like
 // everyone (the screen's level). Settings saved before it existed have none, so they stay like
@@ -54,7 +54,14 @@ const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1
 
 // A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
 // belong to may come after it.
-const knownPaint = (name, on) => NAME.test(name) && (on === null || typeof on === 'boolean');
+const knownPaint = (name, on) => (name === 'squares' ? isSquares(on) : NAME.test(name) && (on === null || typeof on === 'boolean'));
+// Single squares (paint-squares.js): a grid for each of some drawings, by its key. Larger ones, and more of them, than any drawing has are no choice.
+const isGrid = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= 64 && rows.every(row => typeof row === 'string' && /^[.+-]{1,64}$/.test(row));
+function isSquares(its) {
+  if (typeof its !== 'object' || its === null || Array.isArray(its)) return false;
+  const all = Object.entries(its);
+  return all.length > 0 && all.length <= 40 && all.every(([key, rows]) => /^[a-z][\w.-]{0,59}$/i.test(key) && isGrid(rows));
+}
 export function checkPaint(paint) {
   if (typeof paint !== 'object' || paint === null || Array.isArray(paint)) return {};
   const its = Object.entries(paint).filter(([name, on]) => knownPaint(name, on));

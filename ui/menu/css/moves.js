@@ -77,9 +77,8 @@ export default `
   & .plain .movetile.own .play-tile .name { padding-inline-end: calc(var(--box) + var(--row-high) + var(--space-3)); }
   & .plain .movetile .naming { min-height: var(--row-high); width: calc(100% - var(--box) - var(--row-high) - var(--space-3)); }
 }
-& .plain .movetile.was { flex-direction: row; align-items: center; padding-inline-start: var(--space-2); --fill: transparent; }
+& .plain .movetile.was { padding-inline-start: var(--space-2); --fill: transparent; }
 & .plain .movetile.was p { -webkit-line-clamp: 2; }
-& .plain .movetile.was .btn { flex: none; padding-inline: var(--space-2); }
 
 /* as groups: a row that says what is on, and one of them open */
 & .groups section { scroll-margin: 12px 0 36px; }

@@ -135,11 +135,10 @@ export function createEditor(root, { source = null, begins = false, used = null,
     if (screen.shown() === about) plays(about);
     if (isEmpty(about)) said = null; else if (screen.shown() === about) said = screen.fault() === about ? 'fault' : covered ? null : problem(resultOf(about)) ?? (unplayed && unplayed.plays === work.plays() && unplayed.plays.about === about ? unplayed.why : null) ?? (unseen(about) ? 'cantBlink' : resultOf(about).notes.includes('eyes-open') ? 'note.eyes-open' : null);
     // (What there is to say about its animations doesn't wait for the preview.)
-    const { view, aim } = work.state(), its = !said || COULD.includes(said) ? carrying.says() : null, next = its ? `carry ${Object.values(its)} ${its.isDone && isAway(its.first)}` : `${said} ${view} ${aim}`;
+    const its = !said || COULD.includes(said) ? carrying.says() : null, next = its ? `carry ${Object.values(its)} ${its.isDone && isAway(its.first)}` : String(said);
     if (next !== line) {
-      // (Buttons only while it's the front that is colored: that is where its eyes are.)
-      const does = (name, text, press, on) => button({ label: text, text, focus: `blink:${name}`, on, press });
-      if (its) parts.preview.say(null, ...carryLine(its)); else parts.preview.say(said && t(said), said === 'cantBlink' && view === 'front' && h('span', { class: 'ed-does' }, does('click', t('clickEyes'), () => work.aim('eye', 'eyes'), aim === 'eye'), does('none', t('noEyes'), () => work.none('eyes'))));
+      // (Its eyes are chosen in their row of the panel, and nowhere else.)
+      if (its) parts.preview.say(null, ...carryLine(its)); else parts.preview.say(said && t(said));
       line = next;
     }
     parts.preview.place(!!about.source.plays?.length);
@@ -178,7 +177,6 @@ export function createEditor(root, { source = null, begins = false, used = null,
     el.classList.toggle('ed-made', !open);
     parts.grid.pen({ color: tool === 'eraser' || !paints ? null : color, tip: aim || tool === 'size' || tool === 'select' ? 0 : ['pencil', 'eraser'].includes(tool) ? tip : 1, mirror: (paints || (about !== 'mouth' && (aim === 'frame' || (open && about)))) && mirror });
     parts.grid.tapping(aim === 'eye');
-    parts.grid.outline(question?.about === 'eye' ? question.boxes.map(box => ({ box, name: 'eyes' })) : []);
     const all = work.marks(), boxes = all.filter(one => one.how !== 'turn' && one.how !== 'head'), n = boxes.length, nth = one => (boxes.includes(one) ? boxes.indexOf(one) : one.i);
     parts.grid.marks(all.map(one => ({ ...one, label: t(`mark.${one.how === 'turn' ? 'turn' : one.part}`, { i: nth(one) + 1, n }), name: nth(one) || one.how === 'turn' ? null : t(`row.${one.part}`), away: t(one.how === 'turn' || one.how === 'head' ? 'putBack' : 'takeAway'), title: one.how === 'turn' ? t('dot') : null,
       grabs: !aim || one.id === mark || one.how === 'turn' || one.how === 'head' })), mark);   // (while new ones are shown, a press begins one)
@@ -240,7 +238,6 @@ export function createEditor(root, { source = null, begins = false, used = null,
     const asks = question?.about === 'edge', across = question?.edge === 'left' || question?.edge === 'right';
     let more;
     if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
-    else if (question?.about === 'eye') more = [h('p', { class: 'ed-words', role: 'status' }, t(question.boxes.length > 1 ? 'areEyes' : 'isEye')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('yes')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('no'))];
     else if (message?.at === 'top' || message?.at === 'marks') more = [h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars))];
     else if (!work.drawn()) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t(work.madeSide() || resultOf(now()).notes?.includes('side-gone') ? 'sideLocked' : 'sideEmpty'))];
     else if (aim) more = [h('p', { class: 'ed-hint' }, t(aim === 'eye' ? 'how.eye' : `how.${about}`))];
@@ -248,7 +245,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     else if (tool === 'select') more = work.selected() ? h('div', { class: 'ed-chosen' }, [plain('across', t('flipAcross'), () => work.flip('across')), plain('over', t('flipOver'), () => work.flip('down')), plain('copy', t('copy'), () => work.copy(), t('copyHow')), plain('cut', t('cutOut'), () => work.copy(true)), work.canPaste() && plain('paste', t('paste'), paste), plain('trash', t('empty'), work.empty)])
       : [h('p', { class: 'ed-hint' }, t('selectHow')), work.canPaste() && plain('paste', t('paste'), paste)];
     else more = screen.choices();
-    parts.top.classList.toggle('ed-asks', asks || question?.about === 'eye');
+    parts.top.classList.toggle('ed-asks', asks);
     const on = el.getRootNode().activeElement, answered = parts.top.contains(on) && on.dataset.focus?.startsWith('answer:') && !question;
     redraw(parts.top, tabs, more, h('span', { class: 'ed-grow' }),
       work.drawn() ? button({ label: t('sizeTitle', { w, h: tall }), title: t('size'), text: t('sizeOf', { w, h: tall }), cls: 'ed-count', focus: 'size', on: tool === 'size', press: () => work.tool(tool === 'size' ? 'pencil' : 'size') }) : null);

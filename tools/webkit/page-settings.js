@@ -251,16 +251,17 @@ await part('two menus in one document', async () => {
   const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
   for (const { panel, root } of menus) {
     panel.choose(id);
-    await until(() => root.querySelector('[data-focus="kind:made"]'), 'the kinds of its looks');
-    root.querySelector('[data-focus="kind:made"]').click();
-    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its card');
+    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its eyes');
     root.querySelector('[data-focus="made:eyes"][aria-expanded="false"]')?.click();
   }
   await until(() => menus.every(({ root }) => root.querySelector('.eyes-face')), 'both faces');
-  const hints = menus.flatMap(({ root }) => ['made:save', 'made:face'].map(key => {
+  const hintOf = key => menus.map(({ root }) => {
     const id = root.querySelector(`[data-focus="${key}"]`).getAttribute('aria-describedby');
     return root.contains(d.getElementById(id)) ? id : null;
-  }));
+  }), hints = hintOf('made:face');
+  for (const { root } of menus) root.querySelector('[data-focus="kind:made"]').click();
+  await until(() => menus.every(({ root }) => root.querySelector('[data-focus="made:save"]')), 'both cards');
+  hints.push(...hintOf('made:save'));
   check('Save and the eyes have their hints in their own menu', hints, hints.every(Boolean) && new Set(hints).size === 4);
   for (const { panel } of menus) panel.destroy();
   me.close();

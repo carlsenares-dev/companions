@@ -258,9 +258,14 @@ different origins. The preview listens on its scene, so empty areas still reach 
   one color are `arms`, `hands`, `legs` and `feet`; where the right arm is described by itself
   (`"right"` in its arms), it has `armsR` and `handsR` of its own, and a choice without those means both
   arms with `arms`, and both hands with `hands`.
+  `squares` in it is what was said of single squares, over that: `{ front: ['...', '.+-'] }`, a grid as large
+  as the drawing with that key (`engine/ink.js`), `+` takes the color, `-` stays, `.` goes by its letter
+  (`engine/paint-squares.js`, which also puts them on the drawing's other looks, sizes and idle steps). A version
+  without it leaves it in the storage.
   `choicesOf(design)` (`engine/skins.js`) lists them, `colorGroups(design)` (`ui/colorgroups.js`) says
-  which belong together to a person's eye and where they are, `seenOn(design)` (`ui/recolor.js`) which of
-  them each square of its pictures shows, and `engine/paint.js` has the rules.
+  which belong together to a person's eye and where they are, `placesOn(design)` there which square of which
+  drawing that is, `seenOn(design)` (`ui/recolor.js`) which of them each square of its pictures shows, and
+  `engine/paint.js` has the rules.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in

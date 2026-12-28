@@ -195,7 +195,7 @@ test('the lines on the drawing carry both a light and a dark color', () => {
   // Ink and sheet, and set and set-ink, are checked against each other in READ above.
   for (const [css, selector, one, other] of [
     ...['ed-middle', 'ed-hover', 'ed-frame', 'ed-cursor'].map(name => [editor, name, 'ink', 'sheet']),
-    [editor, 'ed-part', 'set', 'set-ink'], [WAYS_CSS, 'ed-frame-part', 'set', 'set-ink'],
+    [editor, 'ed-mark:is(.auto', 'set', 'set-ink'], [WAYS_CSS, 'ed-frame-part', 'set', 'set-ink'],
   ]) {
     const rule = css.split('\n').find(line => line.startsWith(`.companion-editor .${selector}`) && line.includes(`var(--${one})`));
     assert.ok(rule?.includes(`var(--${other})`), selector);
