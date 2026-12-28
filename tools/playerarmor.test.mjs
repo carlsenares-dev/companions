@@ -16,6 +16,8 @@ const { findSpots } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js');
 const { wardrobe, wornNow } = await import('../engine/outfits.js');
 const { duel } = await import('../engine/fights.js');
+// (In a duel with nothing else along: one that has armor as its extra keeps what it wears when it loses, tools/skins-extras.test.mjs.)
+(await import('../engine/abilities/playerextras.js')).DRAWN.id = null;
 
 const skins = Object.keys(TEST_SKINS).map(testDesign);
 await loadAbilities(Object.fromEntries(skins.map(d => [d.id, d])));

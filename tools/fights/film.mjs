@@ -4,6 +4,7 @@
 //   node tools/fights/film.mjs tell bit,clawd 1,2,3                      only says what each of them did in it
 //   node tools/fights/film.mjs moves bit,clawd 1 --list shove,kick --fate hit --out <folder>    single moves of the first one, a row of pictures each
 // --ultra ultrathink: no whole fight, only that ultra of the first one, as in its Show me.
+// --extra charm: what the first one has with it beside its weapons, for a player skin (armor, quick, high, unseen, charm); without it that is drawn.
 // A film shows the whole desk, or with --close 1100 the part around the two, at least so wide.
 // Without --out they are printed, as text, between "@@ name" and "@@": for a computer whose only way back is its log.
 // Which two, and from where they begin: PAIRS, or --on browser:0.2,writer:0.5 (a window, and how far along its top).
@@ -37,7 +38,7 @@ try {
       return r.result.value;
     };
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}&big=${options.big ?? ''}&ultra=${options.ultra ?? ''}` });
+    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}&big=${options.big ?? ''}&ultra=${options.ultra ?? ''}&extra=${options.extra ?? ''}` });
     for (let i = 0; !(await call('return window.ready === true;')); i++) {
       if (i > 300) throw new Error(`The desk never got ready: ${page.logs.map(l => l.text).join(' ')}`);
       await sleep(100);
