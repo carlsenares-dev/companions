@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, designs } from './lib/live.mjs';
 import { hopWithFriend, name, withAttack } from './lib/together-attack.mjs';
+import { feet, steps } from './lib/ultra-bystanders.mjs';
 import { ability, abilityNames, loadAbilities, registerAbilities } from '../engine/abilities.js';
 import { duelOn, duelApart } from '../engine/duel.js';
 import { duel, togetherOnce } from '../engine/fights.js';
@@ -48,7 +49,7 @@ test('a third of the original rolls select a pair, even at zero wins', () => {
 });
 
 async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', shown = false,
-  solo = false, twoGods = false, alone = false, busy = false, lateFriend = false, tight = false, reverse = false, options = {} } = {}, check) {
+  solo = false, twoGods = false, alone = false, busy = false, lateFriend = false, tight = false, reverse = false, edge = {}, options = {} } = {}, check) {
   const [a, b, friend] = kind === 'A' ? ['bit', 'ares', 'byte'] : ['bit', 'cat', 'byte'];
   const roll = kind === 'A' ? lowRoll : godRoll, storage = new Map([[wins, kind === 'A' ? '4' : '0']]);
   const plays = [], accepted = [], saved = [];
@@ -64,7 +65,7 @@ async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', 
   else designs[a] = withAttack(designs[a], friend);
   let world;
   try {
-    const surface = tight ? { ...narrow, x1: 646, x2: 1004 } : narrow;
+    const surface = tight ? { ...narrow, x1: 646, x2: 1004 } : { ...narrow, ...edge };
     world = await live(solo ? [a, b] : [a, b, friend], { storage, surfaces: [surface], options: { gatherings: 'never' } });
     const [A, B, F] = [a, b, friend].map(world.me), commands = world.runtime.commands;
     world.place(a, ledge, 800 - side * (tight ? 48 : 100));
@@ -122,7 +123,7 @@ for (const kind of ['A', 'B']) for (const stand of ['beside', 'across']) {
         assert.equal(storage.get(wins), kind === 'A' ? '0' : '1');
         if (kind === 'A') assert.equal(D.help.hit, true, 'the side blow opened the god up');
         assert.equal(D.f.get(B).hp, 0);
-        assert.ok(D.bowed || kind === 'B');
+        assert.ok(D.ultra.struck.has(B));
         assert.equal(B.alpha, 1);
         assert.equal(hidden, false);
       });
@@ -171,6 +172,24 @@ test('a completed pair delivers its pending blow, then refuses a late call', asy
   });
 });
 
+for (const thrown of [false, true]) test(`beaten by two it sits there until the winner helps it up${thrown ? ', and an attack that has thrown it down itself does it no second time' : ''}`, async () => {
+  for (const [kind, stand] of [['A', 'beside'], ['A', 'across'], ['B', 'beside'], ['B', 'across']]) await match({ kind, stand, options: { thrown } }, async ({ A, B, D, world, accepted, end }) => {
+    let high = 0, sat = 0, stood = 0, near = null, claps = 0;
+    world.runtime.on('drawn', () => {
+      if (!accepted.length) return;
+      high = Math.max(high, D.met === undefined ? B.jump / B.s : 0);
+      if (B.pose.sit) sat++;
+      else if (sat && D.met === undefined) stood++;
+      if (D.met !== undefined) near ??= Math.abs(A.x - B.x);
+      claps += D.met === true && A.jump > 0 && B.jump > 0 && !B.pose.sit;
+    });
+    assert.equal((await end()).winner, A);
+    const said = `${kind}, ${stand}: ${high.toFixed(1)} pixels up, sat ${sat} frames, stood up ${stood}, ${near} apart, ${claps} frames of clapping`;
+    assert.ok(thrown ? high < 0.5 : high > 8, said);
+    assert.ok(sat > 30 && !stood && D.met === true && near < 40 * B.s && claps > 5, said);
+  });
+});
+
 test('a god can pair with a friend who arrives after the duel starts', async () => {
   await match({ kind: 'B', lateFriend: true }, async ({ A, plays, end }) => {
     assert.equal((await end()).winner, A);
@@ -187,6 +206,70 @@ for (const options of [{ kind: 'B', solo: true }, { kind: 'B', shown: true }, { 
       if (!options.shown && !options.twoGods) assert.equal(result.winner, A);
       assert.equal(D.help, undefined, 'no helper was booked');
     });
+  });
+}
+
+test('a friend with no room for the attack of the two helps as any friend does', async () => {
+  // (Its place beside the fighter would be past the end of the window.)
+  await match({ kind: 'A', stand: 'beside', ledge: 'window', edge: { x1: 652 } }, async ({ A, F, D, plays, end }) => {
+    const result = await end();
+    assert.deepEqual(plays, []);
+    assert.equal(D.help?.me, F);
+    assert.ok(D.help.hit && !D.ultra);
+    assert.equal(result.winner, A);
+  });
+});
+
+// What can end the run of one of the two at any moment, as an ordinary attack has it. The attack has both of them high up, off to the
+// side, larger and turned, and puts them down at once as it ends: that isn't where they were seen.
+const ends = {
+  'picked up': (world, me) => world.pickUp(me.design.id),
+  clicked: (world, me) => {
+    const { l, r, t, b } = me.bbox, at = { x: (l + r) / 2, y: (t + b) / 2, pointerId: 1 };
+    assert.equal(world.send({ type: 'down', ...at }), me.design.id);
+    world.send({ type: 'up', ...at });
+  },
+  'called to something else': (world, me) => { world.runtime.commands.run(me, async () => {}); },
+  'sent off': (world, me) => { world.runtime.setOnScreen(me.design.id, false); },
+  'without its window': world => { world.screen.surfaces.length = 0; },
+};
+for (const [how, cut] of Object.entries(ends)) for (const who of how === 'without its window' ? ['everybody'] : ['fighter', 'friend']) {
+  test(`the two come down from where they were seen, at any moment: ${who} ${how}`, async () => {
+    let high = 0;
+    const faults = [];
+    for (let i = 0; i < 30; i++) {
+      const start = new Map(), moment = 16 + 32 * i;
+      const options = { frame(g, gF, part, t) {
+        const k = Math.sin(Math.PI * (part === 'before' ? t : 1 + t) / 2);
+        for (const { me } of [g, gF]) {
+          if (!start.has(me)) start.set(me, { x: me.x, s: me.s });
+          const { x, s } = start.get(me);
+          Object.assign(me, { moving: true, jump: 120 * k, x: x + 60 * k, s: s * (1 + .25 * k), rot: .15 * k, tint });
+        }
+        // (And the one it is aimed at.)
+        for (const me of duelOn()?.fighters ?? []) if (me !== g.me && me !== gF.me) me.jump = 80 * k;
+      } };
+      await match({ kind: 'B', ledge: 'window', options }, async ({ A, B, F, world, plays, end }) => {
+        const size = new Map([A, B, F].map(me => [me, me.s]));
+        await world.until(() => plays.length, 8000);
+        await world.play(moment);
+        const me = who === 'friend' ? F : A;
+        if (A.jump > 24) high++;
+        const far = (o, px) => { if (px > (how === 'without its window' ? 32 : 20)) faults.push(`${moment} ms: ${o.design.id} went ${px.toFixed()} px in a frame`); };
+        // (Whoever is in the hand goes where that goes.)
+        steps(world, [A, B, F].filter(o => how !== 'picked up' || o !== me), far);
+        const letGo = cut(world, me);
+        if (how === 'picked up') { await world.play(300); letGo(); await world.frame(); steps(world, [me], far); }
+        await end();
+        for (const o of world.runtime.inspect.cast) {
+          const is = { anchor: !!o.anchor, alpha: o.alpha, s: o.s, rot: o.rot, jump: o.jump, tinted: o.tint === tint };
+          const other = Object.entries({ anchor: true, alpha: 1, s: size.get(o), rot: 0, jump: 0, tinted: false }).filter(([k, v]) => is[k] !== v).map(([k]) => `${k} ${is[k]}`);
+          if (other.length) faults.push(`${moment} ms: ${o.design.id} isn't itself again: ${other.join(', ')}`);
+        }
+      });
+    }
+    assert.deepEqual(faults, []);
+    assert.ok(high >= 22, `${high} of 30 cut up in the air`);
   });
 }
 

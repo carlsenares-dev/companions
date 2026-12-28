@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { HIGH, WIDE } from './moment.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }) };   // (engine/companion.js wants a canvas while it loads, and draws nothing here)
-const { movesOf } = await import('../../ui/menu/pages/moves-list.js'), { loadAbilities, ultrasOf } = await import('../../engine/abilities.js');
+const { movesOf } = await import('../../ui/menu/pages/moves-list.js'), { loadAbilities } = await import('../../engine/abilities.js');
 const { attackStyle, sleepStyle, walkStyle } = await import('../../engine/catalog.js'), { createShowMe } = await import('../../runtime/showme.js');
 const { showsHere } = await import('../../maker/scene-keys.js');
 
@@ -50,7 +50,7 @@ function codeOf(name) {
 export function filesOf({ moves = {}, fight = {}, ...design }, key) {
   const style = attackStyle({ ...design, moves });
   if (key.startsWith('attack.')) return [style, key.split('.').slice(2).join('.')];
-  return { near: [walkStyle({ moves })], nap: [sleepStyle({ ...design, moves })], 'pests:bug': [style], pointer: [moves.pointer], weather: moves.weather ?? [], 'fight.ultra': ultrasOf({ fight }) }[key] ?? [key];
+  return { near: [walkStyle({ moves })], nap: [sleepStyle({ ...design, moves })], 'pests:bug': [style], pointer: [moves.pointer], weather: moves.weather ?? [], 'fight.ultra': [fight.ultra] }[key] ?? [key];
 }
 const drawings = new Map();
 export function stampOf(id, key) {

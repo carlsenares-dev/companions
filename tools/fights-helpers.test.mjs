@@ -5,10 +5,13 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { overlap } from './fights/squares.mjs';
 import { forget } from '../web/storage.js';
 
+const { ability } = await import('../engine/abilities.js');
 const fights = await import('../engine/fights.js');
 const { helpRoll } = await import('../engine/fight-help.js');
 const { duelOn, watch } = fights;
-const { bigAttack } = await import('../engine/duel.js');
+const { bigAttack, dueling } = await import('../engine/duel.js');
+const { hooks } = await import('../engine/hooks.js');
+const { createStrikes } = await import('../runtime/strike.js');
 const { props } = await import('../engine/stage.js');
 const { tick, isCurrent } = await import('../engine/core.js');
 const wins = 'gods.wins';
@@ -48,8 +51,8 @@ test('one roll gives help, the winner and a joint counter independently', () => 
 
 const small = .5, god = .5001;
 async function match({ roll = small, storage = new Map([[wins, '4']]), pair = ['ares', 'bit'], extras = ['byte'], side = 1,
-  on = 'floor', from = on, surfaces, shown = false } = {}, check) {
-  const world = await live([...pair, ...extras], { storage, surfaces, options: { gatherings: 'never' } });
+  on = 'floor', from = on, surfaces, shown = false, seed } = {}, check) {
+  const world = await live([...pair, ...extras], { storage, surfaces, seed, options: { gatherings: 'never' } });
   try {
     const [A, B, H] = [...pair, ...extras].map(world.me), commands = world.runtime.commands;
     world.place(pair[0], on, 740);
@@ -58,9 +61,10 @@ async function match({ roll = small, storage = new Map([[wins, '4']]), pair = ['
     await world.play(250);
     const random = Math.random;
     Math.random = () => roll;
-    if (shown) commands.runPair(A, B, (a, b) => fights.duel(a, b, { shown }));
+    // (Asked for by a person: they go to their places for it first.)
+    if (shown) world.runtime.showMe.play(pair[0], 'fight.duel', { with: pair[1] });
     else commands.startDuel(A, B);
-    await world.until(() => duelOn(), 2000);
+    await world.until(() => duelOn(), shown ? 12000 : 2000);
     Math.random = random;
     const D = duelOn();
     await world.until(() => Number.isFinite(D.endAt), 6000);
@@ -126,12 +130,14 @@ test('forgetting the website prefix clears the count only there', async () => {
   } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
 });
 
-for (const opts of [{ shown: true }, { pair: ['ares', 'zeus'] }, { pair: ['ares', 'clawd'] }, { pair: ['cat', 'bit'] }]) {
-  test('the count skips ' + (opts.pair?.join(' and ') ?? 'Show me'), async () => {
+for (const opts of [{ shown: true }, { shown: true, pair: ['bit', 'aphrodite'], extras: ['ares'] }, { pair: ['ares', 'zeus'] }, { pair: ['ares', 'clawd'] }, { pair: ['cat', 'bit'] }]) {
+  test('the count skips ' + (opts.shown ? 'Show me, ' : '') + (opts.pair ?? ['ares', 'bit']).join(' and '), async () => {
     await match(opts, async ({ D, time, end, storage }) => {
+      assert.equal(D.favor, undefined);
       time();
       await end();
-      assert.equal(D.favor, undefined);
+      if (!D.gods) assert.equal(D.favor, undefined);              // (of two gods the stronger one ends it)
+      if (opts.shown) assert.ok(!D.runHelper && !D.help, 'and nobody comes to help');
       assert.equal(storage.get(wins), '4');
     });
   });
@@ -160,11 +166,43 @@ for (const roll of [small, god]) for (const opts of [{}, { side: -1 }, { on: 'wi
         assert.equal(D.ultra.targets.filter(o => o === H).length, 1);
         assert.ok(D.ultra.struck.has(H) && D.help.up);
         assert.ok(Math.abs(B.x - H.x) < Math.abs(A.x - H.x), 'the helper reached its friend');
-      } else assert.ok(D.knelt && D.help.cheered);
+      } else assert.ok(D.f.get(A).hp === 0 && D.help.cheered);
       assert.ok(!H.tint && !H.moving && H.anchor);
     });
   });
 }
+
+test('both carried targets land before they sit and the helper reaches its friend', async () => {
+  await match({ roll: god }, async ({ world, D, A, B, H, time, end }) => {
+    const move = ability(A.design.fight.ultra), old = move.ultra, sat = new Set(), falling = new Set();
+    let reached = false, airborne = false;
+    move.ultra = async (g, targets, strike) => {
+      for (const me of targets) {
+        strike.claim?.(me);
+        Object.assign(me, { moving: true, anchor: null, jump: 120 });
+      }
+      await tick(g);
+      for (const me of targets) assert.ok(strike(me));
+      for (let i = 0; i < 80; i++) await tick(g);
+    };
+    try {
+      world.runtime.on('drawn', () => {
+        for (const me of [B, H]) {
+          if (D.ultra?.struck.has(me) && !me.anchor && me.y < A.y) falling.add(me);
+          if (!me.pose.sit) continue;
+          sat.add(me);
+          airborne ||= !me.anchor || !!me.jump;
+        }
+        reached ||= D.help?.up && !!B.anchor && !!H.anchor && Math.abs(B.x - H.x) < 120;
+      });
+      time();
+      assert.equal((await end()).winner, A);
+      assert.equal(falling.size, 2);
+      assert.equal(sat.size, 2);
+      assert.ok(!airborne && reached);
+    } finally { move.ultra = old; }
+  });
+});
 
 const overhead = [['zeus', 370], ['zeus', 106], ['zeus', 130], ['poseidon', 212], ['zeus', 346]];
 for (const [id, seed] of overhead) test('a rescue has room after the fighters separate, ' + seed, async () => {
@@ -186,6 +224,93 @@ for (const [id, seed] of overhead) test('a rescue has room after the fighters se
     } else assert.ok(D.favor.checked && (!D.help || D.help.hit));
     assert.deepEqual(world.errors.map(String), []);
   } finally { await world.close(); }
+});
+
+// At the top of a leap over the other one both are at the same place: nobody can say then which side is free in a moment.
+// So a friend is promised only where there is a way in from both, and then it does come.
+test('a friend asked while one is right over the other comes once they are apart', async () => {
+  let came = 0;
+  for (const side of [1, -1]) for (let i = 0; i < 8; i++) await match({ side, seed: 'over:' + i }, async ({ world, D, A, B, H, time, end }) => {
+    world.place('byte', 'floor', i % 2 ? B.x + side * 200 : 740 - side * 260);
+    const free = D.canHelp;
+    D.canHelp = me => { A.x = B.x; return free(me); };
+    time();
+    const { winner } = await end();
+    if (!D.help) return;
+    came++;
+    assert.deepEqual({ who: D.help.me.design.id, hits: !!D.help.hit, winner: winner?.design.id }, { who: 'byte', hits: true, winner: 'bit' }, `side ${side}, ${i}`);
+  });
+  assert.ok(came >= 4, `${came} of 16 came`);
+});
+
+test('Ares comes in the middle of the last exchange, and it goes on with him', async () => {
+  await match({ pair: ['bit', 'aphrodite'], extras: ['ares'], roll: .05, storage: new Map([[wins, '0']]) }, async ({ world, D, A, B, H, storage, time, end }) => {
+    assert.equal(D.favor.winner, A);
+    let last = false, behind = false, shared = 0;
+    world.runtime.on('drawn', now => {
+      last ||= !!D.f.get(A).attack?.final && !D.help;
+      behind ||= !!D.help?.hit && (H.x - A.x) * (B.x - A.x) < 0 && H.anchor?.ledge.id === A.anchor?.ledge.id;
+      if (D.help && !D.result) for (const me of D.fighters) shared = Math.max(shared, overlap(H, me, now).n);
+    });
+    time();
+    const result = await end();
+    assert.ok(last, 'the blow that would have decided it was on its way');
+    assert.ok(D.help?.rescue && D.help.hit && behind);
+    assert.equal(result.winner, B);
+    assert.equal(shared, 0);
+    assert.equal(storage.get(wins), '0');
+  });
+});
+
+test('Ares comes also when a friend is there to help the other one, who goes back to its own life', async () => {
+  await match({ pair: ['bit', 'aphrodite'], extras: ['byte', 'ares'] }, async ({ world, D, B, H, time, end }) => {
+    const ares = world.me('ares'), came = [];
+    world.runtime.on('drawn', () => { if (D.help && came.at(-1) !== D.help) came.push(D.help); });
+    time();
+    const result = await end();
+    assert.deepEqual(came.map(h => h.me), [H, ares]);
+    assert.ok(came[0].hit && came[0].closed && !isCurrent(came[0].g));
+    assert.ok(came[1].rescue && came[1].hit);
+    assert.equal(result.winner, B);
+    for (const me of [H, ares]) assert.ok(me.idle && me.anchor && !me.moving && !me.jump && !me.tint, me.design.id);
+  });
+});
+
+test('the friend that was asked is as busy as the two of the duel, until it is over', async () => {
+  await match({ extras: ['byte', 'duck'] }, async ({ world, D, A, H, time, end }) => {
+    const duck = world.me('duck'), { hittable } = createStrikes({ here: () => true, engaged: () => false, run() {}, settle() {}, mounted: () => false });
+    assert.ok(hittable(H) === 'yes' && !dueling(H) && hittable(A) === 'busy');
+    time();
+    await world.until(() => D.help?.g, 6000);
+    const { gen } = H;
+    assert.ok(dueling(H) && hittable(H) === 'busy');
+    assert.equal(hooks.takeAlong(duck, [H], async () => {}), false);
+    hooks.makeRoom([duck], 4000);
+    assert.equal(H.gen, gen);
+    await end();
+    assert.ok(D.help.hit && !dueling(H) && hittable(H) === 'yes');
+  });
+});
+
+test('a friend that waits to be called keeps clear of the two', async t => {
+  let booked = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) await match({ pair: ['zeus', 'aphrodite'], extras: ['ares'], seed }, async ({ world, D, B, H, time, end }) => {
+    let from = 0, over = 0;
+    world.place('ares', 'floor', 860);
+    world.runtime.on('drawn', now => {
+      if (!D.help || D.help.called) return;
+      from ||= now;
+      if (now - from > 400 && D.fighters.some(me => overlap(H, me, now).n)) over++;
+    });
+    D.f.get(B).hp = 1;
+    await world.until(() => D.help || D.result, 30000);
+    booked += !!D.help;
+    time();
+    await end();
+    assert.ok(over <= 3, `seed ${seed}: ${over} frames over one of them`);
+  });
+  t.diagnostic(`asked for in ${booked} of 6`);
+  assert.ok(booked >= 2);
 });
 
 test('a narrow ledge cannot take a third body', async () => {
@@ -215,7 +340,7 @@ test('Ares raises his shield when the real thunderbolt would beat Aphrodite', as
   });
 });
 
-test('Aphrodite and Zeus finish their clash while Ares is asleep', async () => {
+test('Aphrodite and Zeus finish their duel while Ares is asleep', async () => {
   await match({ pair: ['zeus', 'aphrodite'], extras: ['ares'] }, async ({ world, D, A, B, H, storage, time, end }) => {
     assert.ok(D.gods);
     D.gods.last = A;
@@ -223,7 +348,7 @@ test('Aphrodite and Zeus finish their clash while Ares is asleep', async () => {
     world.runtime.on('drawn', () => { H.sleeping = true; });
     time();
     const result = await end();
-    assert.equal(result.clash, true);
+    assert.ok(D.ultra.struck.has(B));
     assert.equal(result.winner, A);
     assert.equal(D.help, undefined);
     assert.equal(storage.get(wins), '4');
