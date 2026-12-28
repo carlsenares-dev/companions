@@ -160,6 +160,12 @@ const some = (rule, most, { once = false } = {}) => (value, c) => {
   if (value.length && !out.length) { c.notes.length = mark; return WRONG; }
   return out;
 };
+// One of a kind, or a list of up to `most` different ones.
+const oneOrMore = (rule, most) => (value, c) => {
+  if (!Array.isArray(value)) return rule(value, c);
+  const got = list(rule, most, 1)(value, c);
+  return got === WRONG || new Set(got).size < got.length ? WRONG : got;
+};
 const names = (rule, most) => some(rule, most, { once: true });
 // Up to `most` things by a name (or a letter) of the design's own, each by itself like in `some`.
 const map = (isName, rule, most) => (value, c) => {
@@ -479,7 +485,7 @@ function shapes(value, c) {
 const TOP = object({
   id: ours(value => (isKey(value) ? value : WRONG)), group: ours(name), kind: ours(name), name: need(name), about: text(1200),
   outfits: names(oneOf(['head', 'body']), 2), does: map((key, c) => NAMES.actions.includes(key) || c.can.has(key), flag, 64), bed: flag,
-  fight: object({ hits: (value, c) => { const got = row(whole(1, 9), whole(1, 9))(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }, tempo: number(0.5, 1.5), ultra: ours(move()), fall: ours(move()),
+  fight: object({ hits: (value, c) => { const got = row(whole(1, 9), whole(1, 9))(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }, tempo: number(0.5, 1.5), ultra: ours(oneOrMore(move(), 4)), fall: ours(move()),
     god: ours(flag), godmode: ours(flag), daring: ours(number(0, 0.5)), with: ours(map(isKey, move(), 24)) }),
   clothes: ours(map(isKey, name, 8)), blocks: ours(map(isKey, name, 8)), babies: ours(flag), evil: ours(object({ colors: SKIN_COLORS, eyes: object({ white: eyeTint, iris: eyeTint }) })), winter: ours(SEASON),
   colors: ours(object({ body: need(color), eye: need(solid) })),
