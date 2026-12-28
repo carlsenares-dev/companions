@@ -8,7 +8,6 @@
 use std::collections::HashSet;
 use std::ffi::c_void;
 use std::fs;
-use std::io::Read;
 use std::mem::size_of;
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
@@ -40,7 +39,6 @@ use super::exe_icon::{bits, to_rgba};
 const DRIVES_HERE: [u32; 4] = [2, 3, 5, 6];
 /// Folders in the Start menu's folder are looked into this deep.
 const DEEPEST: usize = 6;
-const MAX_URL_BYTES: u64 = 64 * 1024;
 
 /// The installed apps but our own (`own`: this copy's identifier), in no order, and some maybe twice.
 pub fn installed_apps(own: &str) -> Vec<InstalledApp> {
@@ -87,19 +85,15 @@ unsafe fn entries() -> ::windows::core::Result<Vec<Entry>> {
             break;
         }
         let [Some(item)] = next else { break };
-        entries.extend(entry_of(&item, &far));
+        entries.extend(entry_of(&item).filter(|entry| !far.contains(&entry.name.to_lowercase())));
     }
     Ok(entries)
 }
 
-unsafe fn entry_of(item: &IShellItem, excluded: &HashSet<String>) -> Option<Entry> {
-    let name = taken(item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?);
-    if excluded.contains(&name.to_lowercase()) {
-        return None;
-    }
+unsafe fn entry_of(item: &IShellItem) -> Option<Entry> {
     let says = |key: &PROPERTYKEY| item.cast::<IShellItem2>().and_then(|item| item.GetString(key)).map(|text| taken(text)).unwrap_or_default();
     Some(Entry {
-        name,
+        name: taken(item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?),
         id: taken(item.GetDisplayName(SIGDN_PARENTRELATIVEPARSING).ok()?),
         target: says(&PKEY_Link_TargetParsingPath),
         arguments: says(&PKEY_Link_Arguments),
@@ -122,12 +116,8 @@ unsafe fn taken(text: PWSTR) -> String {
 /// share. What is no place (a file's name alone, which Windows looks for in its own folders) may be.
 fn may_be_looked_at(place: &str) -> bool {
     let place = expanded(place.trim_matches([' ', '"']));
-    !is_place(&place) || local_path(Path::new(&place))
-}
-
-pub(super) fn local_path(path: &Path) -> bool {
     let here = |at: &Path| is_on_this_computer(&at.to_string_lossy(), is_share);
-    here(path) && without_links(path, here, |at| fs::read_link(at).ok()).is_some()
+    !is_place(&place) || (here(Path::new(&place)) && without_links(Path::new(&place), here, |at| fs::read_link(at).ok()).is_some())
 }
 
 /// Whether this drive's letter stands for a network share, as far as Windows can say. It knows that without asking the server.
@@ -170,33 +160,17 @@ unsafe fn linked_elsewhere() -> HashSet<String> {
                 continue;
             }
             let ending = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-            let local = match ending.as_str() {
-                "lnk" => in_link(&reader, &path).iter().all(|place| may_be_looked_at(place)),
-                "url" => local_shortcut(&path),
+            let leads_to = match ending.as_str() {
+                "lnk" => in_link(&reader, &path),
+                "url" => fs::read(&path).ok().and_then(|text| icon_in(&String::from_utf8_lossy(&text)).map(str::to_string)).into_iter().collect(),
                 _ => continue,
             };
-            if !local {
+            if !leads_to.iter().all(|place| may_be_looked_at(place)) {
                 far.insert(path.file_stem().unwrap_or_default().to_string_lossy().to_lowercase());
             }
         }
     }
     far
-}
-
-/// An unreadable or oversized shortcut can't vouch for a local icon. Exclude its
-/// shell entry too, even if the part that fits contains no IconFile line.
-fn local_shortcut(path: &Path) -> bool {
-    if !fs::symlink_metadata(path).is_ok_and(|m| m.is_file()) {
-        return false;
-    }
-    let Ok(file) = fs::File::open(path) else { return false };
-    if !file.metadata().is_ok_and(|m| m.is_file() && m.len() <= MAX_URL_BYTES) {
-        return false;
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_URL_BYTES + 1).read_to_end(&mut bytes).is_ok()
-        && bytes.len() as u64 <= MAX_URL_BYTES
-        && icon_in(&String::from_utf8_lossy(&bytes)).is_none_or(may_be_looked_at)
 }
 
 unsafe fn folder(id: &GUID) -> Option<PathBuf> {
@@ -233,7 +207,7 @@ fn until_zero(text: &[u16]) -> String {
 unsafe fn icon(place: &str, size: u32) -> Option<Vec<u8>> {
     let item: IShellItem = SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DONT_VERIFY, &HSTRING::from(place)).ok()?;
     // (The link can have changed since the list was made.)
-    if !may_be_looked_at(&entry_of(&item, &HashSet::new())?.target) {
+    if !may_be_looked_at(&entry_of(&item)?.target) {
         return None;
     }
     let side = size as i32;
@@ -263,22 +237,6 @@ unsafe fn pixels_of(bitmap: HBITMAP, size: usize) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_oversized_shortcut_is_skipped_and_its_neighbor_is_still_available() {
-        let dir = std::env::temp_dir().join(format!("companions-urls-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let large = dir.join("Large.url");
-        let pen = dir.join("Pen.url");
-        fs::write(&large, vec![b' '; MAX_URL_BYTES as usize + 1]).unwrap();
-        fs::write(&pen, "[InternetShortcut]\r\nIconFile=pen.ico\r\n").unwrap();
-        assert_eq!([&large, &pen].into_iter().filter(|path| local_shortcut(path)).collect::<Vec<_>>(), [&pen]);
-        fs::write(&large, vec![b' '; MAX_URL_BYTES as usize]).unwrap();
-        assert!(local_shortcut(&large));
-        assert!(!local_shortcut(&dir));
-        assert!(!local_shortcut(&dir.join("Missing.url")));
-        fs::remove_dir_all(dir).unwrap();
-    }
 
     #[test]
     fn a_letter_without_a_drive_is_not_of_this_computer() {

@@ -17,7 +17,7 @@ import { SIZES, WIDER, look } from './look.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
 
-export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows }) {
+export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
@@ -180,15 +180,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const mine = arts(me);
       await me.click('[data-focus="play:anew"]');
       const says = text(me, '.ed-begin-foot'), stay = me.one('[data-focus="begin:stay"]');
-      const preview = me.one('iframe').contentWindow, again = preview.requestAnimationFrame.bind(preview);
-      let frames = 0;
-      preview.requestAnimationFrame = draw => { frames++; return again(draw); };
-      await pause(700);
-      const hidden = frames;
       await me.click(stay);
-      const back = await until(() => frames > hidden + 5);
-      preview.requestAnimationFrame = again;
-      check('the walk rests behind the choices and goes on afterwards', hidden <= 2 && back, { hidden, frames });
       check('beginning again says that the pictures go, and there is a way back', says.includes(`Your ${play.pictures.length} pictures go then.`) && !me.begins() && arts(me).join() === mine.join() && me.told.length === 2, { says });
       await me.click('[data-focus="play:anew"]'); await me.click('.ed-play-start [data-focus="when:idle"]');
       if (me.one('[data-focus="view:front"]')) await me.click('[data-focus="view:front"]');
@@ -200,9 +192,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
 
     async playKeys() {
       const me = await open('bit');
-      await until(() => me.on()?.dataset?.focus === 'begin:hop');
-      await arrows(me, '.ed-begins');
-      await me.key('ArrowRight');
+      await until(() => me.on()?.dataset?.focus === 'begin:hop'); await me.key('ArrowRight');
       const next = me.on().dataset.focus; await me.key('ArrowLeft'); me.on().click(); await frame(); await until(() => me.told.length);
       check('the arrows go along the beginnings', next !== 'begin:hop' && me.cards().length === 6 && me.on() === me.paper(), { next });
       await me.key('.'); await me.key('.'); const third = me.opened(); await me.key(','); 
@@ -210,8 +200,6 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       await me.key('a'); await me.key('ArrowDown'); await me.key('ArrowRight');
       const steps = me.told.length; await me.key('Enter');
       check('Enter colors the square under the cursor', await until(() => me.told.length === steps + 1) && /^Column \d+, row \d+: /.test(text(me, '.ed-place .ed-said')), { said: text(me, '.ed-place .ed-said') });
-      await arrows(me, '.ed-colors');
-      await arrows(me, '.ed-pictures');
       me.cards()[1].focus(); await me.key('ArrowRight');
       const on = me.cards().indexOf(me.on()); me.on().click(); await frame();
       check('in the row the arrows go along, and the one that is opened keeps the keyboard', on === 2 && me.opened() === 3 && me.cards().indexOf(me.on()) === 2, { on });
@@ -250,7 +238,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const me = await open('clawd');
       await until(() => me.one('.ed-begin'));
       const names = me.all('.ed-begin b').map(el => el.textContent), moments = me.all('.ed-play-start [data-focus^="when:"]').map(el => el.dataset.focus.slice(5));
-      check('Clawd can hop, breathe, wave and stand there, at any moment but flying', names.length === 4 && names[0] === 'Hop' && names.at(-1) === 'As it stands' && moments.length === 10 && !moments.includes('fly'), { names, moments });
+      check('Clawd can hop, breathe, wave and stand there, at any moment but flying', names.length === 4 && names[0] === 'Hop' && names.at(-1) === 'As it stands' && moments.length === 5 && !moments.includes('fly'), { names, moments });
       await me.begin('hop');
       const ready = await me.ready(), body = () => me.companion().design.body;
       check('he hops beside the grid, and is still a block', ready && me.cards().length === 6 && await me.moves(1800) >= 3 && body().kind === 'block' && !('side' in body()) && passes(me.told[0].out, me.design), { ready, pictures: me.cards().length });

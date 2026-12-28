@@ -7,8 +7,7 @@ import { wait, animate, lerp } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
-import { endDrawing } from './temporary.js';
-import { filled } from './percent.js';
+import { filled, asDrawn } from './percent.js';
 
 const IN = 2700, HELD = 1000, OUT = 900, REST = 500;      // a breath: ms filling, stuck, emptying, and empty
 const LOW = 22;                                           // how empty it gets, in percent
@@ -33,7 +32,7 @@ export default {
       p.eyes = 'closed'; p.legs = 'none';
       me.shape = { ...me.shapes.normal, leg: 0 };
       me.target = { ...me.shape, view: 'front', face: me.face };
-      me.napGear = filled(g, () => q);
+      filled(g, () => q);
       await wait(350, g);
       await animate(900, g, t => { q.pct = lerp(99, LOW, t * t); });
       naps.set(me, { t0: clockNow(), breaths: 0, q });
@@ -55,11 +54,11 @@ export default {
       naps.delete(me);
       p.variant = null; p.eyes = 'center';
       if (nap) { const from = nap.q.pct; await animate(500, g, t => { nap.q.pct = lerp(from, 99, 1 - (1 - t) ** 2); }); }
-      endDrawing(me);
+      asDrawn(me);
       p.legs = 'stand';
       setShape(me, 'normal', 'front');
       await wait(200, g);
     },
-    cutShort(me) { endDrawing(me); naps.delete(me); },
+    cutShort(me) { naps.delete(me); },
   },
 };

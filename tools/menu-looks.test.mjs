@@ -7,7 +7,6 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { one } = await import('../ui/menu/pages/one.js'), { besides, isAtSize } = await import('../ui/menu/pages/looks-size.js'), { draw } = await import('../ui/menu/tree.js');
 const { COLORS, LOOK_CSS } = await import('../ui/menu/css/look.js');
-const { STRINGS } = await import('../ui/strings.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { SKINS, skinsFor } = await import('../engine/skins.js'), { OUTFITS, wardrobe } = await import('../engine/outfits.js');
 
 mock.timers.enable({ apis: ['setTimeout'] });
@@ -54,12 +53,6 @@ test('dots are for the plain colors only, and what is on is marked in both ways'
   try { for (const how of ['dots', 'pictures']) assert.deepEqual(every(begin('bit', { dots: how }).tree(), props => props['aria-pressed'] === 'true' && String(props['data-focus']).startsWith('skin:')).map(node => node.props['data-focus']), ['skin:gold']); } finally { applySettings(all.bit, {}); }
 });
 
-test('the skins stand under the same headings in the same order, however plain colors are shown', () => {
-  const heads = dots => every(begin('bit', { dots }).tree(), (_, node) => node.tag === 'h3').map(textOf);
-  assert.deepEqual(heads('pictures'), heads('dots'));
-  assert.ok(heads('dots').includes(STRINGS['looks.special']) && heads('dots').includes(STRINGS.colors));
-});
-
 test('None is a word and no picture; every other hat is a picture of it with that hat', () => {
   const tree = begin('clawd').tree(), none = by(tree, 'hat:none'), crown = by(tree, 'hat:crown');
   assert.deepEqual([textOf(none), every(none, (_, node) => node.tag === 'canvas').length, every(crown, (_, node) => node.tag === 'canvas').length], ['None', 0, 1]);
@@ -89,20 +82,6 @@ test('a parachute is there only for one that uses it; a color that is tried on i
   assert.deepEqual([it.picture(), it.did.splice(0)], [{ scene: 'chute', cast: [id] }, [['try', { id, parachute: { color: 'gold' } }]]]);
   by(it.tree(), 'chute:match').props.onclick();
   assert.deepEqual(it.did.at(-1).slice(0, 3), ['set', id, { parachute: { color: 'match' } }]);
-});
-
-test('of a hat, clothes and a pattern that are chosen and not here nothing is marked, and no picture has any of them', () => {
-  const tree = () => begin('clawd').tree(), pressed = () => every(tree(), props => props['aria-pressed'] === 'true' && /^(hat|clothes|pattern):/.test(props['data-focus'] ?? '')).map(node => node.props['data-focus']);
-  const pictures = kind => keys(tree(), kind).map(key => every(by(tree(), `${kind}:${key}`), (_, node) => node.tag === 'canvas').map(node => node.props.mark));
-  assert.deepEqual(pressed(), ['hat:none', 'clothes:none', 'pattern:plain']);
-  const bare = ['skin', 'hat', 'clothes', 'chute', 'pattern'].map(pictures);
-  applySettings(all.clawd, { outfit: { head: 'halo', body: 'spacesuit' }, parachute: { pattern: 'stars' } });
-  try {
-    assert.deepEqual(pressed(), []);
-    assert.deepEqual(['skin', 'hat', 'clothes', 'chute', 'pattern'].map(pictures), bare, 'as with nothing on');
-    for (const kind of ['hat', 'clothes', 'pattern']) assert.equal(by(tree(), `${kind}:${kind === 'pattern' ? 'plain' : 'none'}`).props.tabindex, '0', `the Tab key stops at the first ${kind}`);
-    assert.ok(!/halo|spacesuit|stars/.test(textOf(tree())), 'and nobody reads the name of a key');
-  } finally { applySettings(all.clawd, {}); }
 });
 
 // The edge of a dot against what it lies on, as eyes see it (WCAG): a white one in the light and a black one in the dark are nothing without.
@@ -174,11 +153,8 @@ test('their own skins have a place of their own, with the way to a new one; when
   make.props.onclick();
   assert.deepEqual([worn, made], [1, 1]);
   own.full = 'You have 100.';
-  const tree = it.tree(), full = by(tree, 'skins:make').props;
+  const full = by(it.tree(), 'skins:make').props;
   assert.deepEqual([full['aria-disabled'], full.title, full.onclick ?? null], ['true', 'You have 100.', null]);
-  assert.ok(full['aria-describedby']);
-  assert.deepEqual(every(tree, props => props.id === full['aria-describedby']).map(textOf), [own.full]);
-  assert.equal(by(tree, `own:${MINE}`).props['aria-describedby'], undefined);
   assert.equal(by(begin('bit').tree(), 'skins:make'), null, 'a host in which none can be made has no such button');
 });
 
@@ -211,8 +187,6 @@ test('Change is there when it can be changed, and the lines about it stand under
   by(tree, 'made:change').props.onclick();
   const [notes] = every(tree, isClass('notes'));
   assert.deepEqual([changed, notes.children.map(textOf)], [1, ['It stopped.', 'Unfinished changes']]);
-  by(tree, 'hero:about').props.onclick();
-  assert.deepEqual(every(it.tree(), isClass('notes'))[0].children.map(textOf), ['It stopped.', 'Unfinished changes', by(tree, 'hero:about').props.title], 'however long the description is, they stay in sight');
 });
 
 test('one that isn’t on the screen offers to go there, and the same place says that it’s there once that was pressed', () => {
@@ -245,7 +219,6 @@ test('it’s drawn in a page: a press changes what is on, and nothing else is an
   draw(root, it.tree());
   // (What changes color is made anew with every skin: it says something about that one.)
   const those = () => [...root.querySelectorAll('[data-focus]')].filter(node => node.getAttribute('data-focus') !== 'recolor'), before = those(), gold = root.querySelector('[data-focus="skin:gold"]');
-  assert.ok(gold.querySelectorAll('canvas').length, 'with its picture in it');
   document.activeElement = gold;
   applySettings(all.bit, { skin: 'gold' });
   try { draw(root, it.tree()); } finally { applySettings(all.bit, {}); }

@@ -954,7 +954,7 @@ test('where there is no room for the nightcap, they sleep without it', async t =
     d.input({ type: 'idle', ms: 0 });
     await d.run(3000);
     assert.equal(me.outfit.head, 'none');
-    assert.equal(me.wornForNow, null);
+    assert.ok(!('restoreHead' in me));
   }
 });
 

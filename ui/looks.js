@@ -26,7 +26,7 @@ export function paintSwatch(node, look, extra = '') {
 // "Skin" ends with, for one a person can make skins for: theirs, and the way to a new one (skins-menu.js), or null }.
 // (Without that part theirs are among the companion's own ones, to be put on.)
 export function looksCard(ctx, me) {
-  const design = me.design, settings = settingsOf(me), { skin: worn, outfit: here } = wornOf(me), theirs = ctx.ownSkins?.(me) ?? null;
+  const design = me.design, settings = settingsOf(me), { skin: worn } = wornOf(me), theirs = ctx.ownSkins?.(me) ?? null;
   const keys = skinsFor(design), shared = keys.filter(k => SKINS[k]), own = keys.filter(k => !SKINS[k] && !(theirs && isOwnSkin(k)));
   const wears = design.outfits || [];
   const hats = wears.includes('head') ? Object.keys(OUTFITS.head).filter(k => k !== 'none') : [];
@@ -53,13 +53,12 @@ export function looksCard(ctx, me) {
   const skinRow = row(t('skin'), skinName(design, worn),
     strip(t('skin'), shared.map(key => swatch(lookFor(design, key), skinName(design, key), worn === key, () => ctx.setCompanion({ skin: key })))),
     own.length ? strip(t('skin'), own.map((key, i) => chip(skinName(design, key), pics.own[i], worn === key, () => ctx.setCompanion({ skin: key }), `own:${key}`))) : null, theirs);
-  // (Of a hat or clothes that aren't here nothing is marked, and there is no name.)
-  const { head: hat, body } = settings.outfit;
-  const hatRow = hats.length ? row(t('hat'), hat === here.head ? hatName(hat) : null,
-    strip(t('hat'), chip(hatName('none'), null, hat === 'none', () => ctx.setCompanion({ outfit: { head: 'none' } }), 'hat:none'),
+  const hat = settings.outfit.head || 'none', body = settings.outfit.body || 'none';
+  const hatRow = hats.length ? row(t('hat'), hat === 'none' ? t('nothing') : hatName(hat),
+    strip(t('hat'), chip(t('nothing'), null, hat === 'none', () => ctx.setCompanion({ outfit: { head: 'none' } }), 'hat:none'),
       hats.map((key, i) => chip(hatName(key), pics.hats[i], hat === key, () => ctx.setCompanion({ outfit: { head: key } }), `hat:${key}`)))) : null;
-  const clothesRow = clothes.length ? row(t('clothes'), body === here.body ? clothesName(body, design) : null,
-    strip(t('clothes'), chip(clothesName('none', design), null, body === 'none', () => ctx.setCompanion({ outfit: { body: 'none' } }), 'clothes:none'),
+  const clothesRow = clothes.length ? row(t('clothes'), body === 'none' ? t('nothing') : clothesName(body, design),
+    strip(t('clothes'), chip(t('nothing'), null, body === 'none', () => ctx.setCompanion({ outfit: { body: 'none' } }), 'clothes:none'),
       clothes.map((key, i) => chip(clothesName(key, design), pics.clothes[i], body === key, () => ctx.setCompanion({ outfit: { body: key } }), `clothes:${key}`)))) : null;
 
   // What it builds with. The choices are the design's own list, so a new one is here by itself.

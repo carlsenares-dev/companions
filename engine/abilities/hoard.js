@@ -182,7 +182,6 @@ export default {
     }
   },
   sleep: {
-    cutShort(me) { delete me.nextWisp; },
     zeds: me => {
       const top = cellPoint(me, [10, 0]);
       return { x: top.x, y: top.y - 2 * me.s };

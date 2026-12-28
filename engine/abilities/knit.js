@@ -11,7 +11,6 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { whileHere } from './recipient.js';
 import { crownOf, friendToDress, wearAWhile } from './wearawhile.js';
 import { drawBall, drawStrand, sockColor } from './wool.js';
 
@@ -34,7 +33,7 @@ export default {
     standHere(me);
     setShape(me, 'normal', 'front');
     await wait(220, g);
-    const friend = friendToDress(me, NEAR), here = friend && whileHere(friend);
+    const friend = friendToDress(me, NEAR);
     const q = me.anchor && baseOf(me.anchor).geom(), side = q && me.x + 14 * s > q.x2 ? -1 : 1;
     // Its work, under its chin: the needles crossing, the rows hanging down and, once they reach the
     // floor, running along it away from the ball, the wool coming from the ball.
@@ -70,7 +69,7 @@ export default {
         await wait(125, g);
       }
       p.eyes = 'center';
-      if (here?.() && free(me, friend)) { props.delete(work); await gift(g, friend); return; }
+      if (friend && free(me, friend)) { props.delete(work); await gift(g, friend); return; }
       // Up it goes to look at: a scarf!
       work.ball = 0;
       await animate(280, g, t => { work.up = 5 * easeOut(t); });
@@ -87,7 +86,6 @@ export default {
 // The hat sails over onto the friend's head, a heart, and it keeps it on for a while.
 export async function gift(g, friend) {
   const me = g.me, p = me.pose, s = me.s, px = hatPx(me), x0 = me.x, y0 = me.y - 6 * s;
-  const here = whileHere(friend);
   const hat = { kind: 'woolhat', owner: me, x: x0, y: y0, drawFront: now => blit(px, hat.x, hat.y, s, now, null) };
   p.eyes = friend.x > me.x ? 'right' : 'left';
   props.add(hat);
@@ -97,7 +95,7 @@ export async function gift(g, friend) {
     const y1 = hat.y;
     await animate(620, g, t => { const top = crownOf(friend); hat.x = x0 + (top.x - x0) * t; hat.y = y1 + (top.y - y1) * t - 36 * s * t * (1 - t); });
   } finally { props.delete(hat); }
-  if (!wearAWhile(me, friend, px, WORN, null, here)) { p.eyes = 'center'; return; }
+  wearAWhile(me, friend, px, WORN);
   if (chance(0.9)) fx.heart((me.x + friend.x) / 2, Math.min(me.y, friend.y) - 16 * s, s);
   p.eyes = 'closed';
   await wait(800, g);

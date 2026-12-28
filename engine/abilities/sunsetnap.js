@@ -7,7 +7,6 @@
 // The sun is his outfit's (apollosun.js). If the nap is cut short, the runtime clears his props, and
 // the dusk goes with the sun.
 
-import { napTint, endDrawing } from './temporary.js';
 import { env, wait, animate, rand, easeInOut, easeOut } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { props } from '../stage.js';
@@ -41,20 +40,18 @@ function afterglowProp(me, color) {
 // Dusk on him, as long as the evening sun is there: `nap.k` (0..1) of the way.
 function duskWhile(me, nap) {
   const tint = c => {
-    if (!props.has(nap.sun)) { if (me.tint === tint) endDrawing(me); return c; }
+    if (!props.has(nap.sun)) { if (me.tint === tint) me.tint = null; return c; }
     const f = dusk(nap.k * DIM);
     return f ? f(c) : c;
   };
-  napTint(me, tint);
+  me.tint = tint;
 }
 
 const warm = col => (/^#[0-9A-Fa-f]{6}$/.test(col) ? col : '#F08A3A');
 
-
 export default {
   label: 'Sunset nap',
   sleep: {
-    cutShort: endDrawing,
     zeds: me => ({ x: me.x + 4 * me.s, y: me.y - 11 * me.s }),
     async fallAsleep(g) {
       const me = g.me, p = me.pose, s = me.s;
@@ -91,7 +88,7 @@ export default {
         changesBy(nap.glow, now => now > (nap.star || 0));
       } catch (e) {
         for (const prop of [nap.sun, nap.glow, nap.lyre]) if (prop) props.delete(prop);
-        endDrawing(me); p.grip = null;
+        me.tint = null; p.grip = null;
         throw e;
       }
     },
@@ -124,7 +121,7 @@ export default {
             if (t > 0.45) nap.sun.sun = nap.day;                       // morning: his own bright sun again
             if (t > 0.4) p.eyes = 'wide';
           });
-          endDrawing(me);
+          me.tint = null;
         }
         Object.assign(p, { legs: 'stand', armL: 'up', armR: 'up', eyes: 'closed' });
         setShape(me, 'normal', 'front');
@@ -134,7 +131,7 @@ export default {
       } finally {
         if (nap) for (const prop of [nap.sun, nap.glow, nap.lyre]) props.delete(prop);
         naps.delete(me);
-        endDrawing(me);
+        me.tint = null;
         Object.assign(p, { grip: null, armL: 'side', armR: 'side' });
       }
     },

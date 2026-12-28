@@ -22,23 +22,16 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
   const isSeen = node => node.getClientRects().length > 0;
   const control = key => (key ? [...container.querySelectorAll(`[data-focus="${CSS.escape(key)}"]`)].find(node => !leaveOut(node) && isSeen(node)) ?? null : null);
   // Nothing on the page has it.
-  const isFree = () => !document.activeElement || document.activeElement === document.body ||
-    (document.activeElement === container.getRootNode().host && !focused());
-  const inside = (node, selector) => {
-    const found = node?.closest?.(selector);
-    return container.contains(found) ? found : null;
-  };
-  const keyOf = node => inside(node, '[data-focus]')?.dataset.focus;
+  const isFree = () => [null, document.body, container.getRootNode().host].includes(document.activeElement);
+  const keyOf = node => node?.closest?.('[data-focus]')?.dataset.focus;
 
   function before() {
-    const now = focused(), at = leaveOut(now) ? null : now, key = keyOf(at), opener = inside(at, '.pop')?.dataset.opener ?? inside(at, '[data-else]')?.dataset.else;
-    const group = control(opener)?.closest('section');
+    const now = focused(), at = leaveOut(now) ? null : now, key = keyOf(at), opener = at?.closest?.('.pop')?.dataset.opener ?? at?.closest?.('[data-else]')?.dataset.else;
     const caret = at?.matches?.('input[type="text"]') ? [at.selectionStart, at.selectionEnd] : null;
     const had = container.contains(at) || (gone && isFree());
     return () => {
       const asked = had || isFree() ? control(wanted) : null, kept = asked ?? (at?.isConnected && container.contains(at) && isSeen(at) ? at : control(key));
-      const inGroup = () => group?.isConnected && [...group.querySelectorAll('[data-focus]')].find(isSeen);
-      const next = kept ?? control(opener) ?? (had ? instead.map(control).find(Boolean) ?? (inGroup() || otherwise(instead)) : null);
+      const next = kept ?? control(opener) ?? (had ? instead.map(control).find(Boolean) ?? otherwise(instead) : null);
       if (next && next !== focused()) { next.focus({ preventScroll: true }); if (keyOf(next) !== key) put = { node: next }; }
       if (asked) reveal(asked.closest('.answer') ?? asked); else if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
       if (caret && next === at) at.setSelectionRange(...caret);
@@ -67,8 +60,8 @@ export function createFocus({ root, container, redraw, leaveOut = () => false, o
     // For what takes its time: whoever has gone on to something else meanwhile stays there. (Where it was can have gone, and then the menu itself
     // has moved it, or nothing has it.)
     held() {
-      const node = focused(), key = keyOf(node), was = put;
-      return () => isFree() || (key ? keyOf(focused()) === key : focused() === node) || (put !== was && focused() === put.node);
+      const key = keyOf(focused()), was = put;
+      return () => isFree() || keyOf(focused()) === key || (put !== was && focused() === put.node);
     },
     wasIn() { gone = true; },                 // it was in something that has just been taken away
   };

@@ -1,10 +1,11 @@
 // Two companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
 // film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3
+// big=hits or big=misses: only the end of two gods' fight, on the whole desk: the first one wins, and the other's big attack goes past first, or doesn't.
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
-import { duelOn } from '/engine/duel.js';
+import { bigAttack, duelOn } from '/engine/duel.js';
 import { attackOnce } from '/engine/fights.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
@@ -14,7 +15,7 @@ Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
 const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
-const failed = [];
+const failed = [], big = q.get('big');
 const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world: createPreviewWorld(document.getElementById('scene')),
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
@@ -28,6 +29,11 @@ async function frame() {
   const due = frames; frames = new Map();
   for (const fn of due.values()) fn(at);
   await settle();
+  const D = big && duelOn();
+  if (!D?.gods || D.endAt === Infinity || D.gods.tries !== undefined) return;
+  Object.assign(D.gods, { tries: big === 'misses' });
+  pair.forEach((me, i) => { D.f.get(me).hp = 3 - i; });
+  D.endAt = at;
 }
 const { all } = runtime.inspect, pair = ids.map(id => all[id]);
 const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
@@ -47,13 +53,13 @@ const shoot = (x, y, w, h, X, Y, W1, H1) => { to.imageSmoothingEnabled = true; t
 let left = 2;
 async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
   if (began === null) { for (let k = 0; k < BEFORE; k++) await frame(); begin(); }
-  while (now() < from) await frame();
+  while (now() < from || big && !bigAttack() && !done()) await frame();
   if (left <= 0 || now() > until) return null;
   sheet.width = cols * (w + 4); sheet.height = rows * (h + 4);
   to.fillStyle = '#000'; to.fillRect(0, 0, sheet.width, sheet.height);
   for (let k = 0; k < cols * rows && left > 0 && now() <= until; k++) {
     const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), [A, B] = pair;
-    const cw = Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
+    const cw = big ? W : Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
     const x = Math.min(W - cw, Math.max(0, (A.x + B.x) / 2 - cw / 2)), y = Math.min(H - ch, Math.max(0, (A.y + B.y) / 2 - ch * 0.62));
     shoot(x, y, cw, ch, X, Y, w, h);
     const D = duelOn(), says = D ? pair.map(me => { const f = D.f.get(me); return `${f.hp}${f.doing ? ' ' + f.doing : ''}`; }).join(' | ') : '';

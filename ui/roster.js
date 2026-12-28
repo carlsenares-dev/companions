@@ -2,12 +2,11 @@
 // is too full for a language), a search, On screen or All, rows or pictures, App settings as the
 // first entry (and, where a person can, Make your own), then every companion by group, each with a switch that puts it on screen or takes
 // it off. The pictures are drawn as they come into view.
-import { outfitHere } from '../engine/outfits.js';
-import { asChosen } from '../engine/settings.js';
+import { asChosen, settingsOf } from '../engine/settings.js';
 import { keepsStill } from '../engine/activity.js';
 import { t } from './strings.js';
 import { companionName, groupName, groupOf } from './content.js';
-import { afterTyping, foundWords, isIn, search } from './search.js';
+import { isIn, search } from './search.js';
 import { h, icon, nextIn, seg, switchButton } from './dom.js';
 import { smallPicture, LIST_BOX } from './portrait.js';
 
@@ -20,9 +19,8 @@ import { smallPicture, LIST_BOX } from './portrait.js';
 //   failed, before(me) }] in their order, unfinished() → { fresh: the new ones that aren't companions yet, [{ id, name,
 //   locked, … }], changed: the ids of companions with something unfinished }, openDraft(id), draftPicture(one, size) (the same
 //   element as long as it shows the same, or null),
-//   makeSub(), setFilter(v), setList(v), say(text) }.
+//   makeSub(), setFilter(v), setList(v) }.
 export function createRoster(ctx) {
-  const typing = afterTyping(ctx.say);
   const find = h('input', { type: 'search', placeholder: t('find'), 'aria-label': t('find'), autocomplete: 'off', spellcheck: 'false' });
   const count = h('span', { class: 'count', 'aria-hidden': 'true' });
   const searchBox = h('label', { class: 'search' }, icon('search'), find, count);
@@ -44,7 +42,7 @@ export function createRoster(ctx) {
   // person changed has another design then, and so does one that got other skins somebody made: setOwn in runtime/index.js.)
   const thumbs = new WeakMap(), KEEP = 12;
   function thumb(me, size) {
-    const { head, body } = outfitHere(me), key = `${me.look.id}|${head}|${body}|${size.w}x${size.h}`;
+    const s = settingsOf(me), key = `${me.look.id}|${s.outfit.head}|${s.outfit.body}|${size.w}x${size.h}`;
     if (!thumbs.has(me.design)) thumbs.set(me.design, new Map());
     const its = thumbs.get(me.design);
     if (!its.has(key)) its.set(key, smallPicture(me, size));
@@ -136,9 +134,7 @@ export function createRoster(ctx) {
     });
     sections.push({ key: 'found', title: t('foundInAbout'), live: 0, count: null, countTitle: null, members: described.map(me => entryOf(me, changed)) });
     list.className = 'list' + (ctx.look.list === 'grid' ? ' grid' : '');
-    const n = named.length + described.length + fresh.length, empty = n ? null : nobody(onlyOn, query);
-    draw(sections.filter(({ members }) => members.length), empty);
-    typing.show(ctx.state.query, () => foundWords(n, empty?.firstChild.textContent));
+    draw(sections.filter(({ members }) => members.length), named.length + described.length + fresh.length ? null : nobody(onlyOn, query));
     mark();
   }
 
@@ -183,7 +179,7 @@ export function createRoster(ctx) {
     return { app: app.firstElementChild, make: app.lastElementChild, apps: app.lastElementChild }[ctx.state.view] ?? inList ?? app.firstElementChild;
   }
   return {
-    el, list, render, landing, destroy: typing.end,
+    el, list, render, landing,
     scrollTo(me) { pickOf(me)?.scrollIntoView({ block: 'nearest' }); },
     // Puts the keyboard's focus there.
     focusChosen() {

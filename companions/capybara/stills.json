@@ -3,7 +3,7 @@
   "nap": {"at":1,"of":"a056c81a"},
   "lazyriver": {"at":2,"of":"d2e145ab"},
   "onsen": {"at":3,"of":"4a1d5739"},
-  "company": {"at":4,"of":"9362323a"},
+  "company": {"at":4,"of":"89a771a6"},
   "graze": {"at":5,"of":"852c6152"},
   "nodoff": {"at":6,"of":"7329f81b"},
   "pointer": {"at":7,"of":"ee8739a3"},
@@ -22,5 +22,5 @@
   "party.host": {"at":20,"of":"462d0607"},
   "party.join": {"at":21,"of":"462d0607"},
   "fight.evil": {"at":22,"of":"382ae026"},
-  "weather": {"at":23,"of":"8aef32df"}
+  "weather": {"at":23,"of":"4a1d5739"}
 }
