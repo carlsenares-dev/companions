@@ -381,7 +381,7 @@ test('emptied and then colored again it’s kept as it is then', async t => {
 
 // A companion whose files have room for about so many bytes more, full of animations that aren't played.
 function nearlyFull(left, source = walker()) {
-  const sizeOf = one => bytesIn(writeMade({ design: { id: playId(0), ...build(one, { name: 'Pebble' }).design }, source: one, built: true }));
+  const sizeOf = one => bytesIn(writeMade({ design: { id: playId(0), ...build(one, { name: 'Pebble' }).design }, source: one }));
   let next = source, n = 100;
   const add = arts => { next = { ...given(next, { play: flat('sleep', arts, { n: ++n }), colors: source.colors, follows: {} }), picks: source.picks }; };
   while (LIMITS.file - sizeOf(next) - left > 60000) add(Array(24).fill(Array(48).fill('B'.repeat(48))));

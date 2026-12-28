@@ -62,7 +62,7 @@ function observed(live, id) {
 }
 
 function choices(live, id, skinId = original, chuteId = match, wornSkin = skinId, wornChute = chuteId) {
-  const reported = wornSkin === skinId && wornChute === chuteId ? undefined : { skin: wornSkin, chute: wornChute, outfit: { body: 'none', head: 'none' }, pattern: 'plain' };
+  const reported = wornSkin === skinId && wornChute === chuteId ? undefined : { skin: wornSkin, chute: wornChute };
   assert.deepEqual(observed(live, id), {
     chosen: [skinId, chuteId], worn: [wornSkin, wornChute], reported,
     reportsWorn: reported !== undefined, remembered: [skinId, chuteId],
@@ -589,7 +589,7 @@ if (isMainThread) {
 
   test('evil eyes remain over a replacement skin while its body changes color', async t => {
     const bit = design('bit'), id = bit.id, live = await stage(t, [bit]), me = live.all[id];
-    live.runtime.setCompanion(id, { skin: first, activity: 'background' });
+    live.runtime.setCompanion(id, { skin: first, activity: 'still' });
     give(live, id, [skin(bit)]);
     live.runtime.setOptions({ alive: true });
     let transformed = false;

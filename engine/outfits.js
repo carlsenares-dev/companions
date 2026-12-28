@@ -22,13 +22,7 @@ export const broughtClothes = key => brought.get(key);
 // What a design can wear in a slot: { key: label }.
 export const wardrobe = (design, slot) => (slot === 'body' && design.clothes ? { ...OUTFITS.body, ...design.clothes } : OUTFITS[slot]);
 
-// The hat and the clothes that were chosen for it (me.chosen), as far as they are here: whatever it has on for a while (me.outfit).
-export function outfitHere({ design, chosen: { outfit } }) {
-  const here = slot => (Object.hasOwn(wardrobe(design, slot), outfit[slot]) ? outfit[slot] : 'none');
-  return { body: here('body'), head: here('head') };
-}
-
-// All a companion has on now: its outfit (dress in settings.js), over it what it put on itself for a while
+// All a companion has on now: what was chosen for it, over it what it put on itself for a while
 // (me.over: { key, ... }, the ability's own), and its skin's hat (`wear`) when no other is on.
 export const clothesOf = me => brought.get(me.over?.key ?? me.outfit.body);
 // The hat it has on. Asking changes nothing: whether its clothes leave its head bare is as wornNow last found it.

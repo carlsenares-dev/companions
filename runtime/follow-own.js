@@ -40,7 +40,7 @@ import { withLayer } from '../engine/look-over.js';
 import { isSwitched } from '../engine/play-moments.js';
 import { playsFor } from '../engine/plays-here.js';
 import { playName } from '../engine/play-pictures.js';
-import { dress, wornOf } from '../engine/settings.js';
+import { wornOf } from '../engine/settings.js';
 import { lookFor } from '../engine/skins.js';
 import { guardNamedPlays, guardPlays } from './own-guard.js';
 import { effective } from './own.js';
@@ -48,7 +48,7 @@ import { effective } from './own.js';
 const KINDS = { skins: one => one?.id, animations: one => one?.play?.id };         // what a set has, and where each has its id
 const NOTHING = { text: JSON.stringify({ skins: [], animations: [] }), skins: [], animations: [] };
 
-export function followOwn({ all, change, report, registerGuard = install => install() }) {
+export function followOwn({ all, change, report }) {
   const now = new Map();                                       // id -> laid, { base, design, again, gone, rests, wants }: base as it was loaded or replaced last
   const sets = new Map();                                      // id -> the newest set, { text, skins, animations }: a copy, so nobody else can change it
   const wrong = new Map();                                     // id -> the animations that threw, as text
@@ -90,7 +90,7 @@ export function followOwn({ all, change, report, registerGuard = install => inst
     if (me.design.plays?.includes(play)) me.design = now.get(id).design;
     return true;
   }
-  registerGuard(() => guardPlays(rest));
+  guardPlays(rest);
 
   return {
     lay: layInto,
@@ -148,10 +148,10 @@ function changeDesign(me, design) {
     setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.target.face);
     snapShape(me);
   }
-  const { skin } = wornOf(me), over = look => onAnother(look, lookFor(design, skin, me.paint), design);
+  const worn = wornOf(me), over = look => onAnother(look, lookFor(design, worn.skin, me.paint), design);
   me.look = over(before);
   playsFor(design)?.settingsChanged(me);
-  dress(me);
+  me.parachute = { ...me.parachute, color: worn.chute };
   for (const { c } of me.babies) {
     c.design = design;
     c.look = c.look === before ? me.look : over(c.look);

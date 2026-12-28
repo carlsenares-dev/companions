@@ -2,7 +2,6 @@
 // parts of the menu (the desktop's App settings) with these too, so they look and behave the same.
 // No inline style attributes in markup (a website's Content-Security-Policy may forbid them); an
 // element's style set from code is fine.
-import { svgFrom } from './svg.js';
 
 // An element: h('button', { class: 'show', onclick, 'aria-label': … }, child, …). `text` sets its
 // text, `style` an object of style properties; other keys are attributes (true/false add or omit).
@@ -65,7 +64,7 @@ export function drawIcons(set) { own = set; }
 export const icon = (name, cls = '') => drawn(own && Object.hasOwn(own, name) ? svg(own[name]) : ICONS[name], cls);
 function drawn(body, cls) {
   const span = h('span', { class: ('ic ' + cls).trim(), 'aria-hidden': 'true' });
-  if (body) span.append(svgFrom(body));
+  span.innerHTML = body || '';
   return span;
 }
 

@@ -51,8 +51,6 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // (has.js); the companions are those whose designs are here.
 // nonce: for a <style> element under a Content-Security-Policy (a ShadowRoot doesn't need one).
 // themeRoot: the host's element around the menu, which gets the same look (css/look.js).
-// keysFrom: where a key is heard that somebody presses for the menu while nothing in it has the focus. By default the document. (A dialog
-// has the focus itself after a click beside everything in it.)
 // notices(): what the host has to say about the whole menu, [{ text, close() }] (without close: for as long as it's listed).
 // showMe(id, key, { with, ended }), putOnScreen(id, on): for a host whose companions live in other pages; by default the runtime's own.
 // playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
@@ -65,7 +63,7 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
 // storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
 // made, drawing, apps, appIcons, dropOn, openSource: as in ui/panel.js. What only that one uses (brand, pause, switches, appSections) counts for nothing.
-export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
+export function mountSettings({ root, runtime, nonce, themeRoot = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null, confirm }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
   const idPrefix = `companions-${++menus}-`;
@@ -462,17 +460,16 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   // A key that is meant for the page: while the menu is what somebody works in, but not in a text field or in an editor.
   function isForPage(event) {
     const at = event.composedPath()[0];
-    return !event.defaultPrevented && !editor && !container.inert && container.getClientRects().length > 0 && (container.contains(at) || (isHere && (focus.isFree() || at === keysFrom))) && !at.matches?.(WRITTEN);
+    return !event.defaultPrevented && !editor && !container.inert && container.getClientRects().length > 0 && (container.contains(at) || (isHere && focus.isFree())) && !at.matches?.(WRITTEN);
   }
   // On a page with a search whatever is typed goes into it: its field has the focus before the letter comes. (The space bar presses.)
-  const keys = keysFrom ?? page;
-  on(keys, 'keydown', event => {
+  on(page, 'keydown', event => {
     if (event.key === ' ' || [...event.key].length !== 1 || event.metaKey || event.ctrlKey || event.altKey || place.pop || !isForPage(event)) return;
     const field = tree.querySelector('.page .search input');
     if (field?.getClientRects().length) field.focus({ preventScroll: true });
   });
   // Undo and Redo. (A text field has an Undo of its own.)
-  on(keys, 'keydown', event => {
+  on(page, 'keydown', event => {
     const key = event.key.toLowerCase(), isRedo = key === 'y' || event.shiftKey;
     if (event.altKey || !(key === 'z' ? event.metaKey || event.ctrlKey : key === 'y' && event.ctrlKey) || !isForPage(event)) return;
     event.preventDefault();

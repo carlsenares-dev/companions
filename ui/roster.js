@@ -2,8 +2,7 @@
 // is too full for a language), a search, On screen or All, rows or pictures, App settings as the
 // first entry (and, where a person can, Make your own), then every companion by group, each with a switch that puts it on screen or takes
 // it off. The pictures are drawn as they come into view.
-import { outfitHere } from '../engine/outfits.js';
-import { asChosen } from '../engine/settings.js';
+import { asChosen, settingsOf } from '../engine/settings.js';
 import { keepsStill } from '../engine/activity.js';
 import { t } from './strings.js';
 import { companionName, groupName, groupOf } from './content.js';
@@ -44,7 +43,7 @@ export function createRoster(ctx) {
   // person changed has another design then, and so does one that got other skins somebody made: setOwn in runtime/index.js.)
   const thumbs = new WeakMap(), KEEP = 12;
   function thumb(me, size) {
-    const { head, body } = outfitHere(me), key = `${me.look.id}|${head}|${body}|${size.w}x${size.h}`;
+    const s = settingsOf(me), key = `${me.look.id}|${s.outfit.head}|${s.outfit.body}|${size.w}x${size.h}`;
     if (!thumbs.has(me.design)) thumbs.set(me.design, new Map());
     const its = thumbs.get(me.design);
     if (!its.has(key)) its.set(key, smallPicture(me, size));

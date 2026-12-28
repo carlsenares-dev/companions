@@ -245,14 +245,9 @@ await part('answers that come late', async () => {
   ends();
 });
 
-// The other window can know Nova long before it hears about the draft that goes with her.
-const bothThere = other => other.made.isMade(id) && other.drafts.all().some(one =>
-  one.id === id && one.source && hasSquare(one.source.front.art.join('/'), [10, 13]));
 await part('what can’t be kept', async () => {
   me.panel.choose(id); await pause(60);
   await me.click('made:edit'); await until(() => me.one('.ed-paper'), 'the grid');
-  await until(() => window.__companion.made.isMade(id), 'the companion in the other window');
-  if (bothThere(window.__companion)) throw new Error('the companion alone counted as having the new draft');
   const real = me.w.Storage.prototype.setItem;
   me.w.Storage.prototype.setItem = function (key, value) { if (key.includes('draft.')) throw new Error('full'); return real.call(this, key, value); };
   await me.stroke([10, 13]);
@@ -265,10 +260,10 @@ await part('what can’t be kept', async () => {
 
 await part('in two windows', async () => {
   const place = me.editor(), other = window.__companion;
-  await until(() => bothThere(other), 'the companion and its latest stroke in the other window');
-  const removed = await other.made.remove(id);
-  if (removed.id !== id) throw new Error(`deleting the companion: ${JSON.stringify(removed)}`);
-  await until(() => !me.made.isMade(id) && !me.drafts.isKept(id), 'both the companion and its draft to go here');
+  await until(() => other.made.isMade(id), 'the companion in the other window');
+  await other.made.remove(id);
+  await until(() => !me.made.isMade(id), 'that it’s gone here');
+  await pause(100);
   check('deleted in another window: the editor stays open', me.title(), place === me.editor() && me.one('.ed-paper'));
   await me.stroke([11, 13]);
   await until(() => me.notices().length, 'what became of it');
@@ -281,9 +276,6 @@ await part('in two windows', async () => {
   await me.click(me.one('.notices button'));
   check('its words go with OK', me.notices(), !me.notices().length);
   id = left.id;
-}, () => {
-  const state = win => ({ made: win.made.isMade(id), drafts: win.drafts.all().map(one => one.id), unsent: win.drafts.unsent() });
-  return { id, here: state(me), other: state(window.__companion), editor: !!me.editor(), bar: me.bar(), focus: me.focus(), notices: me.notices() };
 });
 
 await part('keys, and a narrow window', async () => {
@@ -555,8 +547,7 @@ await part('its animations, in the smallest window', async () => {
   me.key('Escape'); await me.gone();
   await me.click(`continue:${mine}`); await until(() => me.one('.ed-paper'), 'the grid');
   await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
-  check('left and gone on with, it still has both, and the row for the pointer names nothing while its switch is off', `${now('sleep')}; ${now('pointer')}; ${sourceOf(mine)?.picks.pointer}`,
-    now('sleep') === said && now('pointer') === STRINGS['editor.noMoves'] && sourceOf(mine)?.picks.pointer === 'nekochase');
+  check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases pointer');
   await me.click('back'); await me.drafts.discard(mine);
   me.close();
 });

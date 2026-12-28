@@ -257,23 +257,6 @@ test('an Undo brings back what its own delete took away, also when it is tried a
   assert.deepEqual(asked.at(-1), ['a', 12]);
 });
 
-test('no room for Undo: Cancel keeps the companion and a confirmed deletion offers no way back', async t => {
-  const id = 'my-000000000001', questions = [], history = createHistory();
-  globalThis.confirm = question => questions.push(question) === 2;
-  t.after(() => { delete globalThis.confirm; });
-  const m = start(t, { remove: async () => ({ refused: { code: 'not-deleted', text: 'No.' },
-    forGood: async () => { m.gone(id); return { id, permanent: true }; } }) }, { did: history.add, sees: () => true });
-  m.on(id, 'Nova');
-  await m.remove(id);
-  assert.deepEqual(questions, [words('made.skin.forGood.ask', { name: 'Nova' })]);
-  assert.ok(m.of(id));
-  await m.menu.theirs().rows[0].does.remove();
-  assert.equal(questions.length, 2);
-  assert.equal(m.of(id), undefined);
-  assert.equal(m.menu.theirs().rows[0].gone.undo, null);
-  assert.equal(await history.undo(), null);
-});
-
 test('a menu whose Undo has a list hears of a deletion, and takes it back there, each time its own; Redo never deletes it again', async t => {
   const history = createHistory(), asked = [];
   let rev = 0;

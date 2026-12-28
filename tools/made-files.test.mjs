@@ -18,7 +18,6 @@ import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
 import { createSkins } from '../maker/own-skins.js';
 import { encodePng } from '../maker/skin/index.js';
-import { createHistory } from '../ui/menu/history.js';
 
 const saved = path => readFileSync(new URL(path, import.meta.url), 'utf8').trim();
 const DRAWN = JSON.parse(saved('./maker/saved-free-1.json')), PNG = await encodePng(TEST_SKINS.keeper.draw());
@@ -34,12 +33,12 @@ const quietly = async run => { const { error } = console; console.error = () => 
 const gone = () => { throw new DOMException('no', 'NotFoundError'); }, folder = name => ({ name, slice: () => ({ arrayBuffer: async () => gone() }) });
 
 // The menu on a page of this world, with the drawings somebody still works on. other: what differs in the menu's `made`.
-// named, did: as in lib/menu-on.mjs.
-async function open(t, world = tabs(), other = {}, named = null, did = null) {
+// named: with it the menu knows the apps (lib/menu-on.mjs).
+async function open(t, world = tabs(), other = {}, named = null) {
   const page = await world.open(), drafts = createDrafts({ host: page.host, made: page.made }), { remove, restore, deleted, restoreDeleted } = drafts;
   await drafts.ready;
   t.after(drafts.stop);
-  return Object.assign(menuOn(t, { made: { ...page.made, remove, restore, deleted, restoreDeleted, ...other }, runtime: page.runtime, named, did }), { world, page, drafts, text: world.text, isOn: page.isOn });
+  return Object.assign(menuOn(t, { made: { ...page.made, remove, restore, deleted, restoreDeleted, ...other }, runtime: page.runtime, named }), { world, page, drafts, text: world.text, isOn: page.isOn });
 }
 
 // ---------- what a file is ----------
@@ -169,95 +168,6 @@ test('a host that can not say whose file it is, or never does: refused as always
   t.mock.timers.tick(5000);
   await done;
   assert.deepEqual([n.rows().map(({ file: name }) => name), n.world.ids()], [['Barrow.app', 'nova.json'], [A]]);
-});
-
-test('a file that never finishes loading is refused after a while, and the next ones get their turn, also those that came later', async t => {
-  const m = await open(t), late = Promise.withResolvers(), stuck = { name: 'cloud.json', slice: () => ({ arrayBuffer: () => late.promise }) }, encode = text => new TextEncoder().encode(text).buffer;
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const first = m.take(stuck, file('nova.json', companion(A))), second = m.take(file('ada.json', companion(B, 'Ada')));
-  await tick();
-  t.mock.timers.tick(19999);
-  await tick();
-  assert.deepEqual([m.world.ids(), m.menu.unsaved()], [[], true], 'it has its time');
-  t.mock.timers.tick(1);
-  await first; await second; await tick();
-  assert.deepEqual([m.world.ids(), m.menu.unsaved()], [[A, B], false]);
-  late.resolve(encode(companion(C, 'Kim')));
-  await tick();
-  await m.menu.finish();
-  assert.deepEqual(m.world.ids(), [A, B], 'too late');
-  // The same for the second look at a picture, and a file that comes alone says why.
-  let reads = 0;
-  const half = { name: 'skin.png', slice: () => ({ arrayBuffer: () => (reads++ ? new Promise(() => {}) : Promise.resolve(PNG.slice().buffer)) }) }, done = m.take(half);
-  await tick();
-  t.mock.timers.tick(20000);
-  await done;
-  assert.deepEqual([reads, m.rows().map(({ file: name, says }) => [name, says])], [2, [['skin.png', words('made.no.unreadable')]]]);
-});
-
-// ---------- another file for a player skin ----------
-const COURIER = await encodePng(TEST_SKINS.courier.draw()), GARDENER = await encodePng(TEST_SKINS.gardener.draw());
-// A menu whose Undo has a list, with one from the keeper's skin. choose: the button "Use another skin file", and that file.
-async function skinned(t) {
-  const history = createHistory(), m = await open(t, tabs(), {}, null, history.add);
-  await m.take(file('nova.png', PNG));
-  const [id] = m.page.files.all();
-  async function choose(bytes) {
-    control(m.card(id), 'made:other').click();
-    const input = m.container.children.find(node => node.attributes['data-files'] === 'other');
-    input.files = [file('other.png', bytes)];
-    input.dispatchEvent(new Event('change'));
-    await m.menu.finish();
-  }
-  const kept = () => { const { design: { name, ...design }, source } = JSON.parse(m.text(id)); return { design, source }; };
-  return Object.assign(m, { id, history, choose, kept, arms: async how => { control(m.card(id), `made:arms:${how}`).click(); await m.menu.finish(); }, name: () => m.page.runtime.inspect.all[id].design.name });
-}
-test('another skin file is one step of Undo: the picture before it is back with its eyes and arms, and Redo has the new one', async t => {
-  const m = await skinned(t), OTHER = words('made.otherFile'), ARMS = words('made.arms');
-  assert.ok(m.page.made.get(m.id).source.skin);
-  await m.page.made.change(m.id, { eyes: 'none' });
-  await m.arms('slim');
-  const before = m.kept();
-  await m.choose(COURIER);
-  const after = m.kept();
-  assert.deepEqual([before.source.eyes, before.source.arms, after.source.eyes, after.source.arms, before.source.skin === after.source.skin], ['none', 'slim', 'auto', 'auto', false]);
-  await m.page.made.change(m.id, { name: 'Ada' });
-  assert.equal(await m.history.undo(), OTHER);
-  assert.deepEqual([m.kept(), m.name()], [before, 'Ada'], 'another name isn\'t another picture');
-  assert.equal(await m.history.redo(), OTHER);
-  assert.deepEqual(m.kept(), after);
-  // Its arms after that are a step of their own, and so are those before it.
-  await m.arms('wide');
-  assert.deepEqual([await m.history.undo(), m.kept()], [ARMS, after]);
-  assert.deepEqual([await m.history.undo(), m.kept()], [OTHER, before]);
-  assert.deepEqual([await m.history.undo(), m.kept().source.arms, await m.history.undo()], [ARMS, 'auto', null]);
-  for (const what of [ARMS, OTHER, ARMS]) assert.equal(await m.history.redo(), what);
-  assert.deepEqual([m.kept().source.skin, m.kept().source.arms], [after.source.skin, 'wide']);
-});
-
-test('the way back from another skin file is gone once something else has changed that companion, and in a menu that opens later', async t => {
-  const m = await skinned(t), other = await m.world.open();
-  await m.choose(COURIER);
-  const later = createHistory();
-  await open(t, m.world, {}, null, later.add);
-  assert.equal(await later.undo(), null);
-  assert.deepEqual(await other.made.useFile(m.id, GARDENER), { id: m.id });
-  await m.world.heard();
-  const theirs = m.text(m.id);
-  assert.deepEqual([await m.history.undo(), m.text(m.id) === theirs], [null, true], 'their picture stays');
-  await m.choose(COURIER);
-  assert.equal(await m.history.undo(), words('made.otherFile'));
-  await other.made.change(m.id, { arms: 'slim' });
-  await m.world.heard();
-  assert.deepEqual([await m.history.redo(), m.kept().source.arms], [null, 'slim'], 'and so do their arms');
-});
-
-test('the same picture again, one that is refused and one that is asked about leave no step', async t => {
-  const m = await skinned(t), text = m.text(m.id);
-  for (const bytes of [PNG, PNG.slice(0, 200)]) {
-    await m.choose(bytes);
-    assert.deepEqual([await m.history.undo(), m.text(m.id) === text], [null, true]);
-  }
 });
 
 // ---------- the question ----------

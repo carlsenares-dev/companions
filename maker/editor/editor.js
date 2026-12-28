@@ -1,7 +1,7 @@
 // The editor in which somebody makes a companion: a grid with its tools and colors, and beside it the companion
 // already moving. It stands in an element or a ShadowRoot, is made once and keeps itself up to date.
 //
-//   const editor = createEditor(root, { source, begins, used, name, enablePointer, check, isOn, onChange, onDone, onBack, tr, nonce })
+//   const editor = createEditor(root, { source, begins, used, name, check, isOn, onChange, onDone, onBack, tr, nonce })
 //   editor.now()                    { source, name }, with everything that is on the grid (source null: nothing begun yet)
 //   editor.loss()                   what the draft can't hold, in words, or null
 //   editor.using()                  the "Use it" that is under way, from the press on: a promise that is over with it, or null
@@ -14,14 +14,13 @@
 //     as a copy of one of ours. Its colors get their names here then, as those of what is chosen at the first question do.
 // used: the source it was last used with as a companion, if it was: what was colored since and isn't in its own animations yet is offered then, also
 //     when it's opened again before it's used (carrying.js).
-// enablePointer: that drawing's draft has the wish that "Use it" turns on the companion's switch for playing with the pointer.
 // check(design): the check the preview and "Use it" go through (maker/stage-check.js).
 // isOn(action): whether the companion's own switch for an action (engine/catalog.js) is on. Without it nothing is said about them.
 // pointerGroup: the menu's text key for the group with the pointer switch.
-// onChange(source, name, wish): after every step. wish: { enablePointer: true } when "Use it" would turn on that switch by now. A promise it gives says when the draft is kept ("Draft kept"). With false it
+// onChange(source, name): after every step. A promise it gives says when the draft is kept ("Draft kept"). With false it
 //     isn't, with null there is nothing to say, and when it fails it isn't either, with the error's words. Without a
 //     promise nothing is said.
-// onDone({ design, source, name, enablePointer }): "Use it", with the drawing and the name as they were when it was pressed, and a design
+// onDone({ design, source, name }): "Use it", with the drawing and the name as they were when it was pressed, and a design
 //     that was made from just that and passed the check. Until the promise it gives is over the button can't be pressed
 //     again; coloring goes on meanwhile.
 // onBack(): the way out. The draft is the host's.
@@ -54,23 +53,21 @@ import { known, noteAt, problem } from './words.js';
 import { createWork } from './work.js';
 
 const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', size: null }, TABS = { body: 'eyes-bead', moves: 'walk' };
-const WISH = { enablePointer: true };
 const BREAK = 8;                                               // ms the page has for itself between two pieces of what carrying.js works out
 
-export function createEditor(root, { source = null, begins = false, used = null, name = '', enablePointer = false, check, others = () => [], isOn = () => null, pointerGroup, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
+export function createEditor(root, { source = null, begins = false, used = null, name = '', check, others = () => [], isOn = () => null, pointerGroup, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const t = textsWith(tr);
   let work = null, parts = null, carrying = null, start = null, gone = false;   // work, parts and carrying: once there is a drawing
   let begun = { source: null, name: cleanName(name) }, asked = false;   // until then, and again after an Undo back to there; whether it was asked what it will be
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
-    onStep: about => onChange(about.source, about.name, ...(work.pointer(about) ? [WISH] : [])), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && WISH) }),
+    onStep: about => onChange(about.source, about.name), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && { enablePointer: true }) }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
     draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
     escape, keys }), { element: el, body } = screen;
-  const visits = createVisits({ t, tr, nonce, check, others, clipboard, element: el, built: about => resultOf(about),
-    tell: about => onChange(about.source, about.name, ...(work.pointer() && about.source.picks?.pointer === now().source.picks?.pointer ? [WISH] : [])),
+  const visits = createVisits({ t, tr, nonce, check, others, clipboard, element: el, built: about => resultOf(about), tell: about => onChange(about.source, about.name),
     leave() { work.end(); return gone || closed(now()) ? null : now(); }, hide(on) { parts.preview.rest(on); panel(); }, back });
 
   // The first question. While nothing has been done with what was chosen there, Undo leads back to it (undone steps would
@@ -89,8 +86,8 @@ export function createEditor(root, { source = null, begins = false, used = null,
     ask(kind); start.focus(); screen.showBar();
   }
 
-  function begin(first, name, wishes = {}) {
-    work = createWork({ source: first, name, ...wishes }, { kept(about) { carrying.kept(about); screen.tell(about); }, changed: screen.changed, release: screen.release, clipboard, built: resultOf, carry: keep => carrying.press(keep) });
+  function begin(first, name) {
+    work = createWork({ source: first, name }, { kept(about) { carrying.kept(about); screen.tell(about); }, changed: screen.changed, release: screen.release, clipboard, built: resultOf, carry: keep => carrying.press(keep) });
     parts = screen.begin(work);
     // (Never while somebody colors or draws an animation, and the preview comes first.)
     carrying = createCarrying({ first: now(), used, build, changed: words, isFree: () => !work.isOpen() && !visits.isOpen() && !parts.grid.busy() && screen.shown() === now(),
@@ -271,7 +268,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   }
 
   screen.showBar();
-  if (source) begin(begins ? withNames(source) : source, begun.name, { enablePointer }); else ask();
+  if (source) begin(begins ? withNames(source) : source, begun.name); else ask();
   return {
     now() { if (visits.isOpen()) return visits.now(); work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
     loss: visits.loss, using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),

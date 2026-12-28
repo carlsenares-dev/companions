@@ -13,7 +13,6 @@ import { afterPaint, buttonOf, h, icon, noteOf } from './dom.js';
 import { lazyPicture } from './portrait.js';
 import { companionName } from './content.js';
 import { createVisits } from './visits.js';
-import { askForGood } from './for-good.js';
 
 const NEW = { design: { body: {} } };        // one that is no companion yet, so its switches are as they are at first
 
@@ -44,17 +43,17 @@ export function createDrawingMenu(ctx) {
 
   // ---------- the visit ----------
   // Its own: canChoose, nothing is there yet, so somebody may take a ready shape in it (leaving). way: which page of the first question
-  // it began from then, if any. opensWith: { source, name, begins, enablePointer (as in createEditor) }. whenKept: see openNew. (used: what it is as a
+  // it began from then, if any. opensWith: { source, name, begins (as in createEditor) }. whenKept: see openNew. (used: what it is as a
   // companion now, whether it's opened from there or with what isn't finished.)
   const mine = visits.add({
     what: 'source',
     open: (v, on) => {
-      const { source, begins, name, enablePointer } = v.opensWith, editor = ctx.open(v.el, { source, begins, enablePointer, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard,
+      const { source, begins, name } = v.opensWith, editor = ctx.open(v.el, { source, begins, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard,
         pointerGroup: ctx.pointerGroup, isOn: action => can(asChosen(runtime.inspect.all[v.id] ?? NEW), action), ...on });
       v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
       return editor;
     },
-    keep: (v, source, name, wish) => drafts.keep(v.id, source, name, wish ?? undefined),
+    keep: (v, source, name) => drafts.keep(v.id, source, name),
     use: (v, about) => drafts.use(v.id, about),
     unsent: () => drafts.unsent().filter(({ kind }) => !kind),
     isAbout: (v, { id }) => v.id === id,
@@ -79,7 +78,7 @@ export function createDrawingMenu(ctx) {
     },
   });
   const isOn = id => runtime.getOptions().companions.includes(id);
-  const begin = (id, { source, begins = false, name, enablePointer = false }, from, canChoose, whenKept = null) => mine.begin({ id, from, canChoose, way: null, whenKept, opensWith: { source, begins, name, enablePointer }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
+  const begin = (id, { source, begins = false, name }, from, canChoose, whenKept = null) => mine.begin({ id, from, canChoose, way: null, whenKept, opensWith: { source, begins, name }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
 
   // from: the key (data-focus) of what opened it.
   async function open(id, from) {
@@ -145,11 +144,10 @@ export function createDrawingMenu(ctx) {
     const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const discards = during(askForGood(drafts.discard(id), its.name, !its.new)).finally(() => discarding.delete(id));
+    const discards = during(drafts.discard(id)).finally(() => discarding.delete(id));
     // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
-    ctx.did?.(discards.then(answer => !answer.refused && !answer.cancelled && !answer.permanent && { name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) }));
-    const { refused, cancelled, permanent } = await discards;
-    if (cancelled) return;
+    ctx.did?.(discards.then(answer => !answer.refused && { name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) }));
+    const { refused } = await discards;
     if (refused) {
       failed.set(id, refused.text);
       undo.say(refused.text);
@@ -158,9 +156,7 @@ export function createDrawingMenu(ctx) {
     }
     failed.delete(id);
     ctx.deletedChanged?.();
-    const text = its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded');
-    if (permanent) { gone.delete(id); undo.drop(`discard:${id}`); undo.say(text); redraw(); ctx.focus('made:color', 'made:edit'); return; }
-    offerBack({ ...its, text });
+    offerBack({ ...its, text: its.new ? t('made.discarded', { name: its.name }) : t('made.changesDiscarded') });
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
   function offerBack(one) {

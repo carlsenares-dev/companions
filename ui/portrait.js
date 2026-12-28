@@ -5,7 +5,8 @@
 import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
 import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/companion.js';
-import { broughtClothes, outfitHere } from '../engine/outfits.js';
+import { settingsOf } from '../engine/settings.js';
+import { broughtClothes } from '../engine/outfits.js';
 import { hangStill } from './draw-portrait.js';
 import { keeps, shows } from '../engine/lost.js';
 import { glance, missed } from './lost.js';
@@ -181,7 +182,7 @@ function known(what) {
 // A companion's small picture in its looks. The list of companions shows them in LIST_BOX (by its spacing), and so
 // does a Show me's partner picker, so the two show everyone alike.
 export const LIST_BOX = { comfortable: { w: 36, h: 32 }, compact: { w: 30, h: 26 } };
-export const smallPicture = (me, size) => lazyPicture([me.design, me.look, outfitHere(me)], size);
+export const smallPicture = (me, size) => lazyPicture([me.design, me.look, settingsOf(me).outfit], size);
 
 // A sprite into a canvas made for it, as big as fits at a whole scale, standing on its bottom edge.
 function paintInto(canvas, sp) {

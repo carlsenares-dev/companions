@@ -46,9 +46,8 @@ export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.gro
   function loadNames() {
     naming ??= importMoves(Object.entries(MADE_MOVES).flatMap(([id, { as }]) => as.map(one => ({ moves: { [one]: ['travel', 'idle'].includes(one) ? [id] : id } })))).catch(console.error).then(() => { named = true; if (!gone && last?.rows) show(last); });
   }
-  // (Theirs first. Those have their names already. off: its switch for playing with the pointer, as in show().)
-  function doesNow({ as, on: ids }, { rows: all }, off) {
-    if (as === 'pointer' && off) return t('noMoves');
+  // (Theirs first. Those have their names already.)
+  function doesNow({ as, on: ids }, { rows: all }) {
     const played = (all[as] ?? []).filter(one => one.plays), n = played.length + ids.length;
     if (!n) return t(['dance', 'win', 'lose'].includes(as) ? 'fliesItself' : 'noMoves');    // (it dances the ready ones: those are switches of its settings, and no tiles)
     const move = played[0]?.play.name ?? (named || ids[0] === GENERAL || as === 'fly' ? name(as, ids[0]) : '');
@@ -153,12 +152,11 @@ export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.gro
     el.classList.toggle('ed-names', blind || !next.design);
     const held = el.getRootNode().activeElement, all = next.rows.map(({ as }) => { if (!rows.has(as)) rows.set(as, create(as)); return rows.get(as); }), there = [owns.top, ...all.map(mine => mine.el), owns.gone];
     if (there.some((one, i) => el.children[i] !== one) || el.children.length !== there.length) el.replaceChildren(...there);
-    const off = next.off || forAll.events.pointer === false;
-    owns.show({ ...next, off });
+    owns.show(forAll.events.pointer === false ? { ...next, off: true } : next);
     let tiles = [], opened = null;
     for (const [i, row] of next.rows.entries()) {
       const mine = all[i], open = next.open === row.as, text = words(row, next);
-      put(mine.now, doesNow(row, next.own, off)); put(mine.says, text);
+      put(mine.now, doesNow(row, next.own)); put(mine.says, text);
       mine.says.hidden = !text;
       mine.head.setAttribute('aria-expanded', String(open));
       mine.el.classList.toggle('open', open);

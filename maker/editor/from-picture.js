@@ -3,7 +3,7 @@
 // on the right the drawing that comes of it, as it changes. The picture is opened by ../picture-file.js, and worked out by
 // ../picture-reader.js beside the page. It never leaves the computer.
 import { labeledSwitch } from '../../ui/dom.js';
-import { bytesOf, takeDrops } from '../../ui/files.js';
+import { takeDrops } from '../../ui/files.js';
 import { whenLost } from '../../ui/lost.js';
 import { nameFromFile } from '../companions.js';
 import { openPicture } from '../picture-file.js';
@@ -25,8 +25,8 @@ const isField = node => !!node?.closest?.('input:not([type="range"]):not([type="
 export async function isSkin(file) {
   if (file.size > MAX_BYTES) return false;
   try {
-    const bytes = await bytesOf(file, MAX_BYTES), opened = bytes && await openSkin(bytes);
-    return !!(opened?.design || opened?.unsure);
+    const opened = await openSkin(new Uint8Array(await file.arrayBuffer()));
+    return !!(opened.design || opened.unsure);
   } catch { return false; }
 }
 

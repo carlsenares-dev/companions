@@ -14,7 +14,7 @@ export function madeCard(ctx, me) {
   const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
   const extra = canSave && (ctx.goesWithout(id) ? t('made.saveWithout') : isSkin && source ? t('made.saveSkin') : null);
   return card({ icon: 'change', title: t('made.change') },
-    [locked ? t('made.no.newer') : unreadable, state.notes.get(id)].filter(Boolean).map(words => note(words)),
+    [locked ? t('made.no.newer') : unreadable ? t('made.no.no-picture') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
     state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
@@ -36,7 +36,7 @@ export function madeCard(ctx, me) {
 // in them are the same card. The field with the name is brought up to date here, and is the same element in the next card.
 export function cardFacts(ctx, me) {
   const { state, made } = ctx, { id } = me.design, { source, notes, locked, unreadable } = made.get(id, { picture: true });
-  return [!!locked, unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
+  return [!!locked, !!unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
     state.asked?.id === id ? state.asked : null, !!made.canSave?.(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
 }
 

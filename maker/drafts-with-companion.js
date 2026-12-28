@@ -47,7 +47,7 @@ export function withCompanion({ host, made, ask, live }) {
         await ask(drafts.remove(file.id, marked.rev, false, true));
       }
       answer = await finish();
-    } catch (error) { answer = error?.noRoom ? { ...refuse('not-deleted'), noRoom: true } : refuse(error?.code, 'not-deleted'); }
+    } catch (error) { answer = refuse(error?.code, 'not-deleted'); }
     if (answer.refused) {
       const draft = await recover(id);
       if (draft) return { ...answer, draft };

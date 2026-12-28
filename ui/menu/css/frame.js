@@ -76,9 +76,6 @@ export default `
 & .back { flex: none; display: flex; align-items: center; gap: var(--space-1); height: var(--control-high); margin-inline-start: calc(-1 * var(--space-2)); padding-block: 0; padding-inline: var(--space-2) var(--space-3); color: var(--ink); }
 & .body { flex: 1; min-height: 0; padding: var(--space-4) var(--side) var(--space-5); }
 & .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
-/* (WebKit alone knows this font. When a bar comes that takes room, it keeps a grid's rows as high as they were before it, and a name that
-   needs one more line then runs out of its tile. So its place is there from the start: empty as long as there is nothing to scroll.) */
-@supports (font: -apple-system-body) { & .scroll { overflow-y: scroll; } }
 /* (what goes on beyond the edge fades out there) */
 & :is(.scroll, .them)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
 & .them[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
@@ -94,19 +91,13 @@ export default `
   & .list h2 { padding-top: var(--space-2); }
   & .body { padding-top: var(--space-3); }
 }
-/* (so low that the ways around alone fill it: then the whole side bar scrolls, not only those on the screen) */
-@container menu (height < 400px) {
-  & .list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; }
-  & .them { flex: none; overflow: visible; }
-}
 
 /* ---------- what the menu stands in ---------- */
-/* (clip: nothing in it can push it aside, as what is brought into sight does with a hidden overflow; an older browser takes that) */
-.companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; overflow: clip; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }
+.companions-menu { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: var(--text)/1.4 var(--font); text-align: start; }
 .companions-menu[hidden], .companions-menu .editing[hidden] { display: none; }
 .companions-menu > .menu { position: relative; height: 100%; container: menu / size; -webkit-user-select: none; user-select: none; }
 .companions-menu input { -webkit-user-select: text; user-select: text; }   /* (without it nobody can type in WebKit) */
-.companions-menu > .said { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.companions-menu > .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* From right to left what moves or points along a line does it the other way. (Two rules: an older browser that doesn't know the second leaves it out alone.) */
 [dir="rtl"] & { --dir: -1; --to: to left; }
 &:dir(rtl) { --dir: -1; --to: to left; }

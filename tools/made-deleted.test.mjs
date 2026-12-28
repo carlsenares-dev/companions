@@ -556,16 +556,14 @@ test('“Use it” takes no place among them: what was discarded before is still
   await page.drafts.open(A);
   await begin(page.drafts, A, colored(5), 'Discarded');
   await page.drafts.discard(A);
-  // More than there may be deleted ones of an id. Only the last one that was used is kept, beside them.
-  for (let n = 6; n <= 27; n++) {
+  for (const n of [6, 7]) {
     await page.drafts.open(A);
     await begin(page.drafts, A, colored(n));
     assert.equal((await page.drafts.use(A, { design: build(colored(n)).design, source: colored(n) })).became, 'kept');
   }
   assert.deepEqual([(await listed(page)).map(([, , name]) => name), app.drafts.older.length], [['Discarded'], 0]);
-  assert.deepEqual([...app.drafts.used.values()].map(({ text }) => readDraft(text).source.colors[LETTER]), [colored(27).colors[LETTER]]);
   // Nor does one that a start finds with nothing new in it: a window closed before it could go.
-  app.drafts.files.set(A, writeDraft({ source: colored(27) }));
+  app.drafts.files.set(A, writeDraft({ source: colored(7) }));
   page.drafts.stop(); app.restart();
   const again = await app.open();
   t.after(again.drafts.stop);

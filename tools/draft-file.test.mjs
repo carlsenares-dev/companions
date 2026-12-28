@@ -94,17 +94,6 @@ test('a draft of an animation says so, and is read again as it was written', () 
   }
 });
 
-test('a drawing\'s draft can say that pointer play goes on with it, and one without that is written as ever', () => {
-  const wish = writeDraft({ name: 'Pebble', was: MARK, source: bit, enablePointer: true }), without = writeDraft({ name: 'Pebble', was: MARK, source: bit });
-  assert.deepEqual(readDraft(wish), { name: 'Pebble', was: MARK, source: bit, enablePointer: true });
-  assert.equal(writeDraft(readDraft(wish)), wish);
-  assert.deepEqual([readDraft(without), without.includes('enablePointer'), writeDraft({ ...readDraft(wish), enablePointer: false })], [{ name: 'Pebble', was: MARK, source: bit }, false, without]);
-  const odd = JSON.parse(wish);
-  odd.source.enablePointer = 'yes';
-  assert.deepEqual(readDraft(JSON.stringify(odd)), { name: 'Pebble', was: null, source: bit, locked: true });
-  assert.equal(readDraft(playDraft({ source: { ...play, enablePointer: true } })).locked, true, 'only a drawing\'s');
-});
-
 test('a draft of an animation with something this version doesn\'t know is locked, and still says what it is', () => {
   const locked = (more, source, name = 'Dance') => assert.deepEqual(readDraft(playDraft(more)), { kind: 'animation', name, was: null, source, locked: true }, JSON.stringify(more).slice(0, 200));
   locked({ mood: 'happy' }, play);

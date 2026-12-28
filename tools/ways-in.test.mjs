@@ -17,8 +17,10 @@ import { canCopy, createFromCompanion, lostWords, NOT_COPIED } from '../maker/ed
 import { createFromPicture, sourceOf } from '../maker/editor/from-picture.js';
 import { textsWith } from '../maker/editor/kit.js';
 import { createStart, OPEN_PICTURE } from '../maker/editor/start.js';
+import { openPicture } from '../maker/picture-file.js';
 import { MAX_BYTES } from '../maker/skin/file.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
+import { chunk } from '../maker/skin/png.js';
 import { cleanSource } from '../maker/source.js';
 import { groundFor, pictureOf } from './lib/test-pictures.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
@@ -237,9 +239,9 @@ const file = (name, type = 'image/png') => ({ name, type, size: 100, slice: () =
 
 // A PNG that says it has this size. What is in it is for the test to say.
 function png(name, width, height) {
-  const bytes = new Uint8Array(40), view = new DataView(bytes.buffer);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); view.setUint32(8, 13); bytes.set([0x49, 0x48, 0x44, 0x52], 12); view.setUint32(16, width); view.setUint32(20, height);
-  return Object.assign(new Blob([bytes], { type: 'image/png' }), { name });
+  const head = new Uint8Array(13), view = new DataView(head.buffer);
+  view.setUint32(0, width); view.setUint32(4, height); head.set([8, 6], 8);
+  return new File([Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', head), chunk('IDAT', Uint8Array.of(1)), chunk('IEND')], name, { type: 'image/png' });
 }
 const icon = made(64, 64, (x, y) => (Math.hypot(x - 32, y - 32) < 28 ? [200, 60 + y, 90, 255] : [0, 0, 0, 0]));
 const skinFile = async (picture = TEST_SKINS.gardener.draw()) => new File([await encodePng(picture)], 'skin.png', { type: 'image/png' });
@@ -361,8 +363,8 @@ test('every refusal says what to do, and leaves the picture that was there', () 
 }));
 
 test('nothing to draw: one line, no empty page, and no way on', () => quietly(async () => {
-  const plain = made(60, 60, () => [70, 130, 170, 255]), nothing = made(60, 60, () => [0, 0, 0, 0]), thin = made(1200, 12, x => [x % 40 < 20 ? 200 : 40, 60, 60, 255]);
-  for (const [picture, code] of [[plain, 'one-color'], [nothing, 'empty'], [thin, 'narrow'], [{ ...plain, data: plain.data.subarray(8) }, 'damaged']]) {
+  const plain = made(60, 60, () => [70, 130, 170, 255]), nothing = made(60, 60, () => [0, 0, 0, 0]), thin = made(480, 8, x => [x % 40 < 20 ? 200 : 40, 60, 60, 255]);
+  for (const [picture, code] of [[plain, 'one-color'], [nothing, 'empty'], [thin, 'narrow'], [made(513, 400, () => [1, 2, 3, 255]), 'damaged'], [{ ...plain, data: plain.data.subarray(8) }, 'damaged']]) {
     const page = pictures({ files: { 'a.png': { picture } } }), { error } = console;
     console.error = () => {};
     page.choose('a.png');
@@ -396,18 +398,6 @@ test('a player skin is asked about, and an icon of the same size isn’t', () =>
   assert.equal(alone.find('.ed-is-skin'), null);
 }));
 
-test('a picture that opened goes on when the second look at its file never ends', t => quietly(async () => {
-  const page = pictures({ files: { 'cloud.png': { picture: sprite } } }), never = () => new Promise(() => {}), turns = async () => { for (let n = 0; n < 20; n++) await new Promise(done => setImmediate(done)); };
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  page.choose({ name: 'cloud.png', type: 'image/png', size: 100, arrayBuffer: never, slice: () => ({ arrayBuffer: never }) });
-  await turns();
-  assert.equal(page.find('.ed-picture-work'), null);
-  t.mock.timers.tick(20000);
-  t.mock.timers.reset();
-  await page.drawn();
-  assert.equal(page.find('.ed-is-skin'), null);
-}));
-
 test('choosing and dropping a picture agree with adding the PNG as a player skin', () => quietly(async () => {
   const skin = TEST_SKINS.gardener.draw(), old = TEST_SKINS.keeper.draw();
   const larger = (picture, k) => made(64 * k, picture.height * k, (x, y) => {
@@ -421,21 +411,22 @@ test('choosing and dropping a picture agree with adding the PNG as a player skin
   for (const [picture, file] of [[skin], [old], [larger(skin, 2)], [larger(old, 4)], [larger(skin, 8)], [skin, large], [skin, damaged]]) {
     const input = file ?? await skinFile(picture), direct = await openSkin(new Uint8Array(await input.arrayBuffer()));
     assert.equal(!!direct.refused, !!file);
-    const chosen = pictures({ files: { [input.name]: { picture } }, onSkin() {} });
-    chosen.choose(input);
-    await until(() => chosen.find('.ed-is-skin, .ed-picture-work'), input.name);
-    assert.equal(!!chosen.find(key('picture:asSkin')), !direct.refused);
-    if (direct.refused) await chosen.drawn();
-    chosen.way.destroy();
-    const start = ask();
-    let sent = false;
+    const chosen = pictures({ open: openPicture, onSkin() {} });
+    const ready = page => input === damaged ? page.find('.ed-why')?.textContent === words('picture.no.damaged') : page.find('.ed-is-skin, .ed-picture-work');
+    let start, sent = false;
     globalThis.createImageBitmap = async () => ({ ...picture, pixels: picture, close() {} });
     try {
+      chosen.choose(input);
+      await until(() => ready(chosen), input.name);
+      assert.equal(!!chosen.find(key('picture:asSkin')), !direct.refused);
+      if (input === large) await chosen.drawn();
+      chosen.way.destroy();
+      start = ask();
       assert.ok(asks(start, 'dropped', { files: [input], otherwise: () => { sent = true; } }));
-      await until(() => sent || start.find('.ed-is-skin, .ed-picture-work'), input.name);
+      await until(() => sent || ready(start), input.name);
       assert.equal(sent, !direct.refused);
-      if (direct.refused) await until(() => start.find('.ed-view canvas.spr')?.width, 'the drawing');
-    } finally { delete globalThis.createImageBitmap; start.start.destroy(); }
+      if (input === large) await until(() => start.find('.ed-view canvas.spr')?.width, 'the drawing');
+    } finally { delete globalThis.createImageBitmap; start?.start.destroy(); }
   }
 }));
 

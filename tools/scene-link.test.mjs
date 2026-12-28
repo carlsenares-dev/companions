@@ -287,36 +287,6 @@ test('nobody sees it: it rests, and of all that was wanted meanwhile the newest 
   assert.equal(last('rest').on, true, 'scrolled out of sight');
 });
 
-test('a retry after a refusal gives the same scene one fresh frame', async t => {
-  const { scene, begin, frames, say, shown, got, states } = open(t);
-  await begin(line(BIT, FOX));
-  scene.retry();
-  assert.equal(frames.length, 1);
-  await say('refused', { id: 'fox', n: 1, text: 'its moves did not come' });
-  scene.retry();
-  await say('ready');
-  assert.deepEqual(got('design').map(({ id }) => id), ['bit', 'fox']);
-  await say('refused', { id: 'fox', n: 2, text: 'still missing' });
-  await shown({ missing: ['fox'] });
-  assert.deepEqual([frames.length, states.at(-1)], [2, 'shown without fox']);
-  scene.retry();
-  await say('ready'); await shown();
-  scene.retry();
-  assert.deepEqual([frames.length, states.at(-1)], [3, 'shown']);
-});
-
-test('opening again leaves a move playing when the refusal was for somebody on another page', async t => {
-  const { scene, begin, frames, say, shown, last, pass } = open(t);
-  await begin(line(BIT, FOX));
-  await say('refused', { id: 'fox', n: 1, text: 'its moves did not come' });
-  scene.show(close(BIT)); await shown();
-  const answer = scene.play('bit', 'nap'); await pass(40);
-  scene.retry();
-  assert.equal(frames.length, 1);
-  await say('played', { call: last('play').call, played: true, reason: null, moved: false });
-  assert.equal((await answer).played, true);
-});
-
 test('one that the frame refused is asked for once more with another scene, and not before', async t => {
   const { scene, begin, got, last, say, shown, pass, states } = open(t), them = () => got('design').map(({ id }) => id), refuse = () => say('refused', { id: 'fox', n: last('design').n, text: 'its moves did not come' });
   await begin(line(BIT)); scene.show(line(BIT, FOX)); await pass(120);

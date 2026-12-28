@@ -35,8 +35,7 @@
 //   what                    the word its editor has for what is colored, in now() and onDone: "source", "skin"
 //   open(v, on)             makes the editor in v.el, with `on` among its options: { others, onChange, onDone, onBack } (editor.js and
 //                           skin-editor.js in maker/editor/ say what they are). Gives it: { now, using, kept, focus, destroy }
-//   keep(v, colored, name, why)     has a step kept: a promise of the answer. colored null: there's nothing to keep, and why says which.
-//                           (Else why is whatever else the editor told with that step, or null.)
+//   keep(v, colored, name, why)     has a step kept: a promise of the answer. colored null: there's nothing to keep, and why says which
 //   use(v, about)           "Use it", about: what onDone was given. A promise of the answer
 //   unsent()                all of this kind that isn't kept yet, open or not: [{ id, text, … }]. text: why, null while it only waits.
 //                           That is said above the menu for as long as it's in there

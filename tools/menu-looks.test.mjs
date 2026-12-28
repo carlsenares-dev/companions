@@ -91,20 +91,6 @@ test('a parachute is there only for one that uses it; a color that is tried on i
   assert.deepEqual(it.did.at(-1).slice(0, 3), ['set', id, { parachute: { color: 'match' } }]);
 });
 
-test('of a hat, clothes and a pattern that are chosen and not here nothing is marked, and no picture has any of them', () => {
-  const tree = () => begin('clawd').tree(), pressed = () => every(tree(), props => props['aria-pressed'] === 'true' && /^(hat|clothes|pattern):/.test(props['data-focus'] ?? '')).map(node => node.props['data-focus']);
-  const pictures = kind => keys(tree(), kind).map(key => every(by(tree(), `${kind}:${key}`), (_, node) => node.tag === 'canvas').map(node => node.props.mark));
-  assert.deepEqual(pressed(), ['hat:none', 'clothes:none', 'pattern:plain']);
-  const bare = ['skin', 'hat', 'clothes', 'chute', 'pattern'].map(pictures);
-  applySettings(all.clawd, { outfit: { head: 'halo', body: 'spacesuit' }, parachute: { pattern: 'stars' } });
-  try {
-    assert.deepEqual(pressed(), []);
-    assert.deepEqual(['skin', 'hat', 'clothes', 'chute', 'pattern'].map(pictures), bare, 'as with nothing on');
-    for (const kind of ['hat', 'clothes', 'pattern']) assert.equal(by(tree(), `${kind}:${kind === 'pattern' ? 'plain' : 'none'}`).props.tabindex, '0', `the Tab key stops at the first ${kind}`);
-    assert.ok(!/halo|spacesuit|stars/.test(textOf(tree())), 'and nobody reads the name of a key');
-  } finally { applySettings(all.clawd, {}); }
-});
-
 // The edge of a dot against what it lies on, as eyes see it (WCAG): a white one in the light and a black one in the dark are nothing without.
 test('every plain color can be told from the page behind it, in all five colors, in the light and in the dark', () => {
   const edges = [...LOOK_CSS.matchAll(/--dot-edge: rgba\(([^)]+)\)/g)].map(([, its]) => its.split(',').map(Number)), EDGE = { light: edges[0], dark: edges.at(-1) };
@@ -245,7 +231,6 @@ test('it’s drawn in a page: a press changes what is on, and nothing else is an
   draw(root, it.tree());
   // (What changes color is made anew with every skin: it says something about that one.)
   const those = () => [...root.querySelectorAll('[data-focus]')].filter(node => node.getAttribute('data-focus') !== 'recolor'), before = those(), gold = root.querySelector('[data-focus="skin:gold"]');
-  assert.ok(gold.querySelectorAll('canvas').length, 'with its picture in it');
   document.activeElement = gold;
   applySettings(all.bit, { skin: 'gold' });
   try { draw(root, it.tree()); } finally { applySettings(all.bit, {}); }

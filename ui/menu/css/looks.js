@@ -49,8 +49,7 @@ export default `
 & .hint { color: var(--ink-3); font-size: var(--text-mid); overflow-wrap: anywhere; }
 & .recolor .hint { margin-top: var(--space-1); }
 & .eyes-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-4); margin: var(--space-2) 0 var(--space-1); }
-/* (a column, not a grid: WebKit keeps a grid's row as high as it was when words that come later need two lines) */
-& .eyes-side { flex: 1 1 200px; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; max-width: 400px; }
+& .eyes-side { flex: 1 1 200px; display: grid; gap: var(--space-2); min-width: 0; max-width: 400px; }
 & .eyes-side p { color: var(--ink-2); }
 & .eyes-does { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 & .recolor-pick, & .eyes-face { flex: none; --fill: var(--plate); }

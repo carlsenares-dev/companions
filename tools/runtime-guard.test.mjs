@@ -114,8 +114,8 @@ test('a move that throws in the middle', async () => {
   await onlyGone('duck', [bit], /a broken move/);
 });
 
-// The setup of a run (settle) reads this, and nothing that draws it does.
-const breakSetup = me => Object.defineProperty(me, 'wornForNow', { configurable: true, get: sayBroken });
+// The setup of a run (settle) reads this only when it's there.
+const breakSetup = me => Object.defineProperty(me, 'restoreHead', { configurable: true, get: sayBroken });
 
 test('a move whose setup throws', async () => {
   const { bit, duck } = await stage(['bit', 'duck']);
@@ -143,17 +143,6 @@ for (const order of [['bit', 'duck', 'clippy'], ['duck', 'bit', 'clippy']]) {
     })));
     await live.step(12);
     await onlyGone('duck', [all.bit, all.clippy], /a broken part/);
-  });
-}
-
-for (const order of [['bit', 'duck'], ['duck', 'bit']]) {
-  test(`several together, ${order[0]} asking: the one that can't go back to its life after it goes, the other does`, async () => {
-    const all = await stage(order);
-    live.runtime.commands.runGroup(order.map(id => all[id]), async () => { Object.defineProperty(all.duck, 'x', { get: sayBroken, set() {} }); });
-    await live.step(5);
-    assert.deepEqual(live.failed().map(c => c.id), ['duck']);
-    assert.deepEqual(ids(), ['bit']);
-    await goesOn(all.bit);
   });
 }
 
@@ -215,14 +204,6 @@ test('a duel ends when one side fails, and the other goes on', async () => {
     assert.ok(await live.until(() => live.failed().length || (bit.idle && duck.idle), 3000));
   }
   await onlyGone('duck', [bit]);
-});
-
-test('a duel asked for after the end is none', async () => {
-  const { bit, duck } = await stage(['bit', 'duck']);
-  await live.stop();
-  const { gen } = bit;
-  live.runtime.commands.startDuel(bit, duck);
-  assert.equal(bit.gen, gen);
 });
 
 test('a run that is only cut short is no failure', async () => {

@@ -45,7 +45,7 @@ function picture(w, h, patches, empty = '.') {
   return rows.map(row => row.join(''));
 }
 
-async function stage(t, designs, { size = 5, show = Object.keys(designs) } = {}) {
+async function stage(t, designs, { size = 5, drawSize, show = Object.keys(designs) } = {}) {
   const canvas = new ClickCanvas(), callbacks = new Map(), errors = [];
   let now = 100000, serial = 0, send, regions;
   const clock = {
@@ -84,10 +84,11 @@ async function stage(t, designs, { size = 5, show = Object.keys(designs) } = {})
     },
     input: { subscribe(listener) { send = listener; return () => { send = null; }; } },
     options: {
-      companions: show, size: Math.max(2, size), pixelScale: size === 1 ? 0.5 : 1, alive: false, gatherings: 'never',
+      companions: show, size, alive: false, gatherings: 'never',
       place(me, why) {
         if (why !== 'new') return false;
-        standOnFloor(me);
+        Object.assign(me, feet, { alpha: 1, anchor: null });
+        if (drawSize !== undefined) me.s = drawSize;
         return true;
       },
     },
@@ -299,7 +300,7 @@ test('a point four pixels from an aligned painted edge still takes a click', asy
 
 test('a size-one companion closes a small screen gap', async t => {
   const plate = drawing('plate', picture(20, 6, [[0, 0, art(4, 6)], [15, 0, art(4, 6, 'W')]]));
-  const s = await stage(t, { plate }, { size: 1, show: [] });
+  const s = await stage(t, { plate }, { size: 3, drawSize: 1, show: [] });
   await s.rt.setOnScreen('plate', true);
   await s.step(2);
   assert.equal(s.all.plate.s, 1);
@@ -655,7 +656,7 @@ test('every shipped companion takes clicks on its painted squares in sampled pos
         delete design.body.aura; // Separate particles are outside the body click contract.
         return [id, design];
       }));
-      const s = await stage(t, designs, { size, show: [] });
+      const s = await stage(t, designs, { size: Math.max(3, size), drawSize: size, show: [] });
       const misses = [];
       for (const [id, i] of sample) {
         particles.clear();

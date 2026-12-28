@@ -3,7 +3,7 @@
 // still picture, or a row for each group that opens. And its Activity, which stands beside the tabs while this one is open.
 import { keepsStill } from '../../../engine/activity.js';
 import { asChosen } from '../../../engine/settings.js';
-import { LEVELS, levelForAll, levelName } from '../../content.js';
+import { LEVELS, levelName } from '../../content.js';
 import { radioKeys } from '../../dom.js';
 import { t } from '../../strings.js';
 import { btn, check, fold, hinted, icon, note, value } from '../parts.js';
@@ -67,7 +67,7 @@ const hasMark = row => !row.own?.isNew && (row.isSwitch || row.toggle);
 function checkOf({ place, does, me }, row, tabindex) {
   if (row.own?.isNew) return goesOn(row);
   if (!hasMark(row)) return null;
-  return check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one, tabindex, label: row.label, locked: row.own ? row.shut : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
+  return check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one, tabindex, label: row.label, locked: row.own ? null : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
 }
 // One stop among the round marks, on the first if the chosen move is missing.
 function choices(group, kind, draw, does) {
@@ -137,6 +137,6 @@ export function activity(place, does) {
   if (place.tab !== 'moves') return null;
   const { id } = place, { runtime } = does, says = level => [level, levelName(level), t(`moves.level.${level}`)];
   return h('div', { class: 'aside', key: 'activity' }, t('moves.activity'), value(does, { focus: 'level', label: t('moves.activity'), now: runtime.getCompanion(id).activity ?? null,
-    options: [[null, t('moves.sameAsEveryone', { level: levelName(levelForAll(runtime.getOptions())) })], null, ...LEVELS.map(says)],
+    options: [[null, t('moves.sameAsEveryone', { level: levelName(runtime.getOptions().activity) })], null, ...LEVELS.map(says)],
     pick: level => does.set(id, { activity: level }, t('moves.activity')) }));
 }

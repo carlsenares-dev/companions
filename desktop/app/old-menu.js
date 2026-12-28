@@ -71,7 +71,6 @@ export function oldParts({ runtime, redraw, store, dock, places: hasPlaces, over
 
   // ---------- the computer, licenses ----------
   function startRow() {
-    if (start.blocked()) return h('div', { class: 'place' }, t('startUnavailable'));
     const on = start.on();
     return h('div', { class: 'place' }, labeledSwitch({ on, text: t(dock ? 'startMac' : 'startWindows'), title: t(on ? 'startOn' : 'startOff'), focus: 'start',
       onToggle: wanted => { if (!start.isBusy()) start.set(wanted); } }));

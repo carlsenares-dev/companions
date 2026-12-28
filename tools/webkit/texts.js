@@ -23,15 +23,6 @@ export async function until(done, what, most = 8000) {
   for (const start = performance.now(); performance.now() - start < most; await wait(10)) if (done()) { await frames(); return; }
   throw new Error(`${what} didn't happen`);
 }
-// What the app refuses because the check asked for it stands in the page's log exactly once, by its code (settings.js: app.fail). Called
-// before; what it gives is called once that is there, and takes it out: every other error counts at the end.
-export function expectRefusal(code) {
-  const { errors } = window.app, at = errors.length;
-  return () => {
-    if (errors[at] !== code) throw new Error(`expected ${code}, got ${errors[at]}`);
-    errors.splice(at, 1);
-  };
-}
 
 // ---------- the languages' texts ----------
 export const plain = text => text.replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim();   // (names have soft hyphens)
@@ -65,9 +56,7 @@ const isHeard = '.said, .ed-said';
 // apart: keys with the same English words, each beside the selector of its own button.
 export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = null, mayBeCut = null, inCorner, onto = null, names = [], apart = {} }) {
   const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Luma', 'Notes', 'Firefox', 'Discord', ...APPS.map(({ name }) => name), ...names]);
-  // (An address is one, too. With a path: a word with a point in it is no address.)
-  const isAddress = text => /^(https?:\/\/)?([a-z\d-]+\.)+[a-z]{2,}\/\S+$/.test(text);
-  const isName = text => NAMES.has(text) || /^[^.]+\.(png|json|app)$/.test(text) || isAddress(text);
+  const isName = text => NAMES.has(text) || /^[^.]+\.(png|json|app)$/.test(text);
 
   // ---------- looking at what is there ----------
   // (One whose place is left to what is in it has no box of its own.)

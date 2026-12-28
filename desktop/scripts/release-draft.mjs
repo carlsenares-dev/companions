@@ -41,12 +41,12 @@ export function notes(notarized) {
  * Throws unless `folder` holds a whole release: the six files, both updates signed for `version`
  * with the key in the app, and the latest.json that belongs to exactly them.
  */
-export function checkRelease(folder, { repo, version, product, pubkey, checked }) {
+export function checkRelease(folder, { repo, version, product, pubkey }) {
   const names = releaseFiles(version, product);
   holdsExactly(folder, Object.values(names));
   const text = readFileSync(join(folder, names.manifest), 'utf8');
   const { pub_date: date } = JSON.parse(text);
-  const expected = latestJson({ version, url: downloadUrl(repo, version), files: signedFiles(folder), pubkey, checked, date: new Date(date) });
+  const expected = latestJson({ version, url: downloadUrl(repo, version), files: signedFiles(folder), pubkey, date: new Date(date) });
   if (asText(expected) !== text) throw new Error("latest.json doesn't belong to these files");
 }
 
@@ -82,9 +82,9 @@ function checkFiles({ repo, id, folder, release }, ask) {
  * Makes the draft release of the files in `folder` and returns its page's address. `ask` is `github`
  * (release-check.mjs), or a test's.
  */
-export function makeDraft({ repo, sha, folder, version, product, pubkey, checked, notarized }, ask = github) {
+export function makeDraft({ repo, sha, folder, version, product, pubkey, notarized }, ask = github) {
   const tag = `v${version}`;
-  const release = { version, product, pubkey, checked };
+  const release = { version, product, pubkey };
   checkRelease(folder, { repo, ...release });
   const tagged = checkTag({ repo, tag, sha }, ask);
   noRelease({ repo, tag }, ask);
