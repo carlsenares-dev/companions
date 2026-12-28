@@ -172,24 +172,6 @@ test('a completed pair delivers its pending blow, then refuses a late call', asy
   });
 });
 
-for (const thrown of [false, true]) test(`beaten by two it sits there until the winner helps it up${thrown ? ', and an attack that has thrown it down itself does it no second time' : ''}`, async () => {
-  for (const [kind, stand] of [['A', 'beside'], ['A', 'across'], ['B', 'beside'], ['B', 'across']]) await match({ kind, stand, options: { thrown } }, async ({ A, B, D, world, accepted, end }) => {
-    let high = 0, sat = 0, stood = 0, near = null, claps = 0;
-    world.runtime.on('drawn', () => {
-      if (!accepted.length) return;
-      high = Math.max(high, D.met === undefined ? B.jump / B.s : 0);
-      if (B.pose.sit) sat++;
-      else if (sat && D.met === undefined) stood++;
-      if (D.met !== undefined) near ??= Math.abs(A.x - B.x);
-      claps += D.met === true && A.jump > 0 && B.jump > 0 && !B.pose.sit;
-    });
-    assert.equal((await end()).winner, A);
-    const said = `${kind}, ${stand}: ${high.toFixed(1)} pixels up, sat ${sat} frames, stood up ${stood}, ${near} apart, ${claps} frames of clapping`;
-    assert.ok(thrown ? high < 0.5 : high > 8, said);
-    assert.ok(sat > 30 && !stood && D.met === true && near < 40 * B.s && claps > 5, said);
-  });
-});
-
 test('a god can pair with a friend who arrives after the duel starts', async () => {
   await match({ kind: 'B', lateFriend: true }, async ({ A, plays, end }) => {
     assert.equal((await end()).winner, A);

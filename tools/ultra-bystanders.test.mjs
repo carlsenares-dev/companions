@@ -13,7 +13,7 @@ const attack = argument('attack'), onlyCut = argument('cut'), mutation = argumen
 const chosen = attacks.filter(id => !attack || attack === id);
 assert.ok(chosen.length, `no ultra for ${attack}`);
 const idOf = me => me.design.id;
-// As in gods-finish.test.mjs. Only short-lived marks get time to fade.
+// As in gods-clash.test.mjs. Only short-lived marks get time to fade.
 const marks = new Set(['cracks', 'shockwave', 'ripple', 'flash', 'splash', 'scorch']);
 function pointsOf(s, me) {
   const { width, height } = s.world.screen;
