@@ -51,9 +51,10 @@ const lost = new WeakMap();
 const lostBy = me => { if (!lost.has(me)) lost.set(me, { gone: [], hits: 0, next: 0, won: undefined }); return lost.get(me); };
 function duelling(me, set, now) {
   const q = lostBy(me), duel = duelOn(), f = duel?.f.get(me), as = LIVES[set.id].as(me, now);
-  if (q.set !== set) Object.assign(q, { set, gone: [], hits: 0, duel: null, won: undefined });   // (other armor chosen meanwhile: it has pieces of its own to lose)
+  // (Other armor meanwhile, or the same chosen anew: that is whole, and has pieces of its own to lose from the next hit on.)
+  if (q.set !== set || q.dressed !== me.dressed) Object.assign(q, { set, dressed: me.dressed, gone: [], hits: f ? f.max - f.hp : 0, duel: null, won: undefined });
   if (f) {
-    q.duel = duel;
+    if (q.duel?.deref() !== duel) q.duel = new WeakRef(duel);          // (in other clothes by its end nobody would ever let go of all that)
     const n = set.pieces.length, hits = f.max - f.hp;
     if (hits !== q.hits) {
       // From the top down, so many a hit that the last one takes the last of them.
@@ -64,7 +65,7 @@ function duelling(me, set, now) {
     q.next = now + 1100;
   } else if (q.duel || q.won !== undefined) {
     if (q.duel) {
-      q.won = q.duel.result?.winner === me;
+      q.won = q.duel.deref()?.result?.winner === me;
       q.duel = null;
     }
     q.hits = 0;
@@ -75,6 +76,15 @@ function duelling(me, set, now) {
     if (id && isOn(me, set, id)) fx.star(me.x + at.x * me.s, me.y - me.jump + at.y * me.s, 420);
     if (!id) { if (q.won) LIVES[set.id].won?.(me); q.won = undefined; }
   }
+}
+// Off with what it put on for one duel (its: playersuit.js), and nothing stays behind of what it lost in that: the pieces it still had fall off it
+// (seen: false: it is gone already). In other clothes by now it keeps those.
+export function dropSuit(me, its, seen = true) {
+  if (me.over !== its) return;
+  const set = setOf(its.key);
+  if (seen) for (const { id } of set.pieces) if (isOn(me, set, id)) comesOff(me, set, id, LIVES[set.id].as(me, clockNow()));
+  me.over = null;
+  lost.delete(me);
 }
 function isOn(me, set, id) {
   if (lostBy(me).gone.includes(id) || (me.outfit.head !== 'none' && set.hatOn === undefined && pieceOf(set, id).head)) return false;
@@ -99,7 +109,7 @@ for (const set of SETS) bringClothes(set.id, {
 });
 
 // Room above for all of it, where it stands. Never on a line of text.
-function roomFor(me, set) {
+export function roomFor(me, set) {
   const base = me.anchor && baseOf(me.anchor), q = base?.geom(), tall = (TALL + 2 + set.high) * me.s;
   return !!q && base.kind !== 'text' && !q.at && (q.room == null || q.room >= tall) && me.y >= tall;
 }

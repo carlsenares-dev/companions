@@ -336,9 +336,8 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 // body, between its head and its feet, if that is nearer than the next one below. Then it gets up onto it.
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
 // `pace`: how fast it goes down as this begins (screen pixels a second). `thrown`: it is thrown off what it was on
-// ({ away, up, turns }: tumble), turned as it is just then around its middle. `straight`: out of a jump, back onto its feet, with no way
-// down of its own and no parachute.
-export async function fallDown(g, { dropped = false, byHand = false, pace = 0, thrown = null, straight = false } = {}) {
+// ({ away, up, turns }: tumble), turned as it is just then around its middle.
+export async function fallDown(g, { dropped = false, byHand = false, pace = 0, thrown = null } = {}) {
   const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
   // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
@@ -349,7 +348,7 @@ export async function fallDown(g, { dropped = false, byHand = false, pace = 0, t
   const across = dropped && surfaceAcross(me.x, me.y - (me.shape.bh + me.shape.leg) * s, me.y, ledges, undefined, lands);
   if (across && me.y - across.g.y < Math.abs(to.g.y - me.y)) to = across;
   if (byHand && (to.ledge.byHand || !landsOn(me, to.ledge))) me.put = to.ledge;
-  let spot = spotUnder(me, to, straight ? 'stand' : restOn(me, to.ledge));
+  let spot = spotUnder(me, to, restOn(me, to.ledge));
   const gg = to.g, x = gg.x1 + spot.dx;
   me.moving = true; me.dest = spot; me.anchor = null;
   const h = gg.y - me.y;
@@ -359,7 +358,7 @@ export async function fallDown(g, { dropped = false, byHand = false, pace = 0, t
   const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  const way = thrown ? 'thrown' : straight ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
+  const way = thrown ? 'thrown' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it

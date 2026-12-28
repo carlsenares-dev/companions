@@ -355,31 +355,19 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       finally { clearTimeout(timer); }
     }
 
-    // Something new begins for one: its token says how high its feet are (`from`) if a jump of its own (me.jump) has it well up in the
-    // air just then. Noted before what it did stops, as many a move puts it down while it cleans up. A small hop just ends.
-    const HOP = 6.5;                                           // its pixels: a little more than somebody's ordinary hop (the dino's is 6)
-    const leaptTo = me => (me.jump > HOP * me.s && !me.atHome && !me.riding && !me.held && me.alpha > 0 && me.bbox && me.anchor?.rest !== 'hang' ? me.y - me.jump : null);
-    function begins(me) {
-      // (What it did with others ends for them as well, in the same moment: goOn.)
-      for (const g of groups.get(me) ?? []) if (g.me !== me && g.n === g.me.gen) Object.assign(g, { from: leaptTo(g.me), at: clockNow() });
-      const from = leaptTo(me);
-      return Object.assign(startRun(me), { from });
-    }
-
     // Settles it for what it does next. One that is up in the air comes down first, the way it falls: nobody is somewhere else
-    // from one moment to the next. Out of a jump it falls `straight`, so that what comes next begins soon. Gives how it has to
-    // fall (fallDown), or null.
-    function comesDown(me, snap = true, from = null) {
-      const straight = from !== null && !mounted(me), down = snap && (straight || mounted(me) || inTheAir(me));   // (not when it's picked up: it's in the hand at once)
-      if (down) { me.anchor = null; me.y = Math.min(me.y - me.jump, from ?? Infinity); }
+    // from one moment to the next. Says whether it has to (fallDown).
+    function comesDown(me, snap = true) {
+      const down = snap && (mounted(me) || inTheAir(me));      // (not when it's picked up: it's in the hand at once)
+      if (down) { me.anchor = null; me.y -= me.jump; }
       settle(me, snap && !down);
-      return down ? { straight } : null;
+      return down;
     }
 
     // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
     function run(me, action = async () => {}, { snap = true, settling = null } = {}) {
       if (destroyed) return;
-      const g = begins(me), before = stopped(me);
+      const g = startRun(me), before = stopped(me);
       me.idle = false;
       me.running = (async () => {
         await before;
@@ -388,8 +376,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         runs.get(me).acting = g;
         try {
           strikes.putBack(me, g.n);
-          const falls = !settling || settling() === false ? comesDown(me, snap, g.from) : null;
-          if (falls) await fallDown(g, falls);
+          if ((!settling || settling() === false) && comesDown(me, snap)) await fallDown(g);
           if (g.n === me.gen) await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
@@ -401,16 +388,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // away) while it was on its way somewhere, moved by hand off its spot, or up in the air (on its friend's
     // head), it stops where it is or comes down: no jump to the far end, to the ground, or back to where it
     // began. Asked twice (the group's end, then the Show me's), it's stopping already.
-    function goOn(me, from = null) {
+    function goOn(me) {
       if (!me.idle && runs.get(me).stopping === me.gen) return;
       releaseDuelFeet(me);
       const pt = me.anchor && spotPoint(me, me.anchor);
-      const feet = Math.min(me.y - me.jump, from ?? Infinity), below = under(me, { feet });   // (`from`: as in comesDown)
-      const up = (!me.anchor || from !== null) && !me.atHome && !me.riding && below.g.y - feet > 2;
+      const feet = me.y - me.jump, below = under(me, { feet });
+      const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
       const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
       if (!away) { run(me); return; }
       const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
-      me.y = feet; me.jump = 0; me.anchor = null;
+      me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
       runs.get(me).stopping = me.gen;
     }
@@ -423,7 +410,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const inGroup = me => !!groups.get(me)?.some(g => g.me === me && g.n === me.gen);
     function runGroup(members, script) {
       if (destroyed) return;
-      const gs = members.map(me => Object.assign(begins(me), { together: true })), before = Promise.all(members.map(stopped));
+      const gs = members.map(me => Object.assign(startRun(me), { together: true })), before = Promise.all(members.map(stopped));
       for (const me of members) { me.idle = false; groups.set(me, gs); }
       const group = (async () => {
         const left = () => gs.some(g => g.n !== g.me.gen);     // one was given something else meanwhile
@@ -433,8 +420,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           // (Whoever is up in the air comes down before it begins, and the others wait for it.)
           for (const g of gs) runs.get(g.me).acting = g;
           await asOne(tokens => {
-            const falls = tokens.map(({ me, from }) => { strikes.putBack(me, me.gen); return theirs(comesDown)(me, true, from); });
-            return Promise.all(tokens.map((g, k) => falls[k] && theirs(() => fallDown(g, falls[k]))(g.me)));
+            const falling = tokens.filter(({ me }) => { strikes.putBack(me, me.gen); return theirs(comesDown)(me); });
+            return Promise.all(falling.map(g => theirs(() => fallDown(g))(g.me)));
           })(gs);
           for (const me of members) me.ranAt = null;
           if (!left()) await script(gs);
@@ -443,7 +430,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         finally {
           if (duelPair === gs) duelPair = null;
           for (const { me } of gs) if (groups.get(me) === gs) groups.delete(me);
-          for (const g of gs) if (g.me.gen === g.n) try { goOn(g.me, clockNow() - g.at < 100 ? g.from : null); } catch (e) { fail(g.me, e); }
+          for (const g of gs) if (g.me.gen === g.n) try { goOn(g.me); } catch (e) { fail(g.me, e); }
         }
       })().catch(report);                                      // (as in run)
       for (const me of members) me.running = group;

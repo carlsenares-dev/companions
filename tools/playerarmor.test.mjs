@@ -16,6 +16,8 @@ const { findSpots } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js');
 const { wardrobe, wornNow } = await import('../engine/outfits.js');
 const { duel } = await import('../engine/fights.js');
+// (In its duels it has nothing else along: tools/skins-extras.test.mjs.)
+(await import('../engine/abilities/playerextras.js')).DRAWN.id = null;
 const { aliveLoop } = await import('../engine/acts.js');
 
 const skins = Object.keys(TEST_SKINS).map(testDesign);
