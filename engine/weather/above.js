@@ -1,57 +1,37 @@
-// A small snowfall above a companion that was asked to play in the snow (Show me), where too little of it lies yet: flakes of its own on top of what falls everywhere, many and very fast, so that there is enough within two seconds. Whoever
-// asked sees it come down, and then sees what that one does in it. What it brings is only lent to that place (lent.js): it is there as long as that run goes on (`g`), or what it began with others (`plays(me)`), and sinks away again when that is over, whatever ended it. Two that
-// play together have one each. With less motion, and where nothing is to move, the snow is there at once. The numbers are `above` in snow.js.
+// A small snowfall above a companion that was asked to play in the snow (Show me), where too little of it lies yet: flakes of its own, about two bodies wide, on top of
+// what falls everywhere. Each brings some of the snow that soon lies there. It goes on as long as that run does (`g`), or until it is asked for again where that one is then. Two that wait for the same thing have one each. The numbers are `above` in snow.js.
 import { clamp, isCurrent } from '../core.js';
-import { baseOf } from '../travel.js';
-import { heapOn } from './field.js';
-import { brings, ends, fills, isThere, lend, sinksBack } from './lent.js';
 import { createFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawLying, drawNear } from './flakes.js';
 
-const NONE = Object.freeze([]);
-
-export function createAbove(kind, plays) {
-  const { above: { bodies, least, brings: each, deep, many, most, aside, fades, ...more } } = kind, flaky = { ...kind, flakes: { ...kind.flakes, ...more } };
-  const { sizes, pace: [slow, fast] } = flaky.flakes, speed = sizes.reduce((sum, one) => sum + one.share * one.speed, 0) * (slow + fast) / 2;
-  let all = [];                                            // { run: for whom (null: that one has gone somewhere else), its: what is lent there, set: its flakes, x: where the middle of that is, as a number of the heap's pattern }
-  const falls = ({ set }) => set.falling > 0, comes = ({ its, set }) => !its.over && set.on;
-  const has = field => all.length > 0 || field.lends.length > 0;
+export function createAbove(kind) {
+  const { above: { bodies, least, brings, many, fades, ...more } } = kind;
+  let all = [];                                            // { run: for whom, set: its flakes, x, near: around where, and how far from there that one still stands in it }
+  const falls = ({ set }) => set.falling > 0;
   return {
     falling: () => all.some(falls),
-    // Whether there is anything to do in a step. (Nearly always there is not, and then nothing is made for it that has to be cleaned up.)
-    has,
-    // Whether any is on its way there or away again (then frames are needed); and whether some still comes for that run.
-    busy: field => has(field) && (all.some(comes) || field.lends.some(({ over }) => over)),
-    comes: g => all.some(one => one.run?.me === g.me && comes(one)),
     count: () => all.reduce((sum, { set }) => sum + set.falling, 0),
-    // From x1 to x2 (page pixels) on the edge where that one stands, or else around it. Asked again it goes on; or it begins anew where that one is by now.
-    begin(g, field, [x1, x2] = around(g.me, field)) {
-      const { S, W, H } = field, { me } = g, heap = isCurrent(g) && me.anchor ? heapOn(field, baseOf(me.anchor)) : null;
-      if (!heap) return;
-      const from = clamp(x1, 0, W - S), to = clamp(x2, from + S, W), wide = (to - from) / S, x = heap.first + ((from + to) / 2 - heap.x0) / S, was = all.find(({ run, its }) => run?.me === me && !its.over);
-      if (was) was.run = g;
-      if (was?.its.owner === heap.owner && Math.abs(was.x - x) < aside * wide) return;
-      if (was) was.run = null;
-      const its = lend(field, heap, from, to, deep), n = Math.min(most, Math.round(many * wide)), units = each * wide * (H / S + 2) / speed / n;      // (so much for each column in a second, by all that come down in it)
-      const set = createFlakes(flaky, S, W, H, 0, { n, from, wide: to - from, down: (on, x) => brings(field, its, on, x, units) });
-      startFlakes(set, 0, true, field, Math.floor(field.at));
-      all.push({ run: g, its, set, x });
+    // `flaky`: how flakes are at the moment, here or with less motion.
+    begin(g, flaky, field, now) {
+      if (!isCurrent(g)) return;
+      const { me } = g, { S, W, H } = field, was = all.find(({ run, set }) => run === g && set.on);
+      if (was && Math.abs(me.x - was.x) < was.near) return;
+      if (was) stopFlakes(was.set, now, 0, fades);         // (it has gone somewhere else)
+      const wide = Math.max(least * S, bodies * me.shape.bw * me.s), from = clamp(me.x - wide / 2, 0, W - 1), to = clamp(me.x + wide / 2, from + 1, W), n = many[flaky === kind ? 0 : 1];
+      const its = { ...flaky, flakes: { ...flaky.flakes, ...more } }, { sizes, pace: [slow, fast] } = its.flakes, speed = sizes.reduce((sum, one) => sum + one.share * one.speed, 0) * (slow + fast) / 2;
+      // (So much for each column in a second, by all that come down in it.)
+      const set = createFlakes(its, S, W, H, 0, { n, from, wide: to - from, units: brings * (to - from) / S * (H / S + 2) / speed / n });
+      startFlakes(set, 0, true, field, Math.floor(now));
+      all.push({ run: g, set, x: me.x, near: wide / 4 });
     },
-    // `on`: whether the weather is. `atOnce`: nobody is to see it move.
-    step(field, dt, now, sky, on, atOnce) {
-      for (const { run, its, set } of all) {
-        const over = !(on && run && (isCurrent(run) || plays(run.me)));
-        if (over !== its.over) ends(field, its, over);
-        if (atOnce) { if (!its.over) fills(field, its); endFlakes(set); continue; }
-        if (set.on && (its.over || isThere(field, its))) stopFlakes(set, now, 0, fades);
-        stepFlakes(set, field, NONE, dt, now, sky);
+    step(field, windows, dt, now, sky, on) {
+      for (const { run, set } of all) {
+        if (set.on && !(on && isCurrent(run))) stopFlakes(set, now, 0, fades);
+        stepFlakes(set, field, windows, dt, now, sky);
       }
-      sinksBack(field, atOnce ? Infinity : dt);
-      if (all.some(({ its, set }) => !set.falling && !field.lends.includes(its))) all = all.filter(({ its, set }) => set.falling || field.lends.includes(its));      // (no new list in every frame)
+      if (all.some(({ set }) => !set.on && !set.falling)) all = all.filter(({ set }) => set.on || set.falling);      // (no new list in every frame)
     },
-    // The page is another one now, or all of it is over.
-    end() { all = []; },
+    end() { if (!all.length) return; for (const { set } of all) endFlakes(set); all = []; },
     drawLying() { for (const one of all) if (falls(one)) drawLying(one.set); },
     drawNear() { for (const one of all) if (falls(one)) drawNear(one.set); },
   };
-  function around(me, { S }) { const far = Math.max(least * S, bodies * me.shape.bw * me.s) / 2; return [me.x - far, me.x + far]; }
 }

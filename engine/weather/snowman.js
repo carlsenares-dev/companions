@@ -25,7 +25,6 @@ import { coveredAt, cut, hiding } from '../cover.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';
 import { splat, SNOW } from '../abilities/snowball.js';
-import { mayLieOn } from './field.js';
 import { coverAll, inFrontOf } from './hidden.js';
 import { fieldGround } from './ground.js';
 import { drawOver } from './heaps.js';
@@ -277,7 +276,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     }
   }
   // Whether snow may lie there: the weather is on, and it isn't the bottom of the screen with that switched off.
-  const mayStand = heap => snows && mayLieOn(field, heap);
+  const mayStand = heap => snows && (heap.owner !== FLOOR || field.bottom);
   // Whether building can go on: all of its builders are at it, and what it stands on is where it was.
   function goesOn({ heap, site: { gs, from, holds } }) {
     const { pieces, y, goneAt } = heap;
@@ -641,10 +640,10 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   // What somebody has in its mouth, which is before all of them.
   function drawFront(now) { drawMen(now, true); for (const man of men) if (man.shown) for (const one of held(man)) if (one.front) cut(man.behind, () => drawThing(one, man.s)); }
 
-  // Whether companions build none there: one of theirs (but `beside`, which is to get another one) stands in that heap or is being built there, or as many as may be are on the page, or no snow may lie there (`may`). (One `aside` of one of the
+  // Whether companions build none there: one of theirs (but `beside`, which is to get another one) stands in that heap or is being built there, or as many as may be are on the page, or no snow may lie there. (One `aside` of one of the
   // person's own takes only the room it stands on, and such a one has room for it wherever one of theirs is.)
   const spans = ({ from: { span: [from, to] } }, x1, x2) => to > x1 && from < x2;
-  const full = (heap, beside = null, may = !!field && mayLieOn(field, heap)) => men.filter(man => !man.own).length >= own.most || (!beside?.own && men.some(man => !man.own && !man.aside && man.heap === heap && man !== beside)) || !may;
+  const full = (heap, beside = null) => men.filter(man => !man.own).length >= own.most || (!beside?.own && men.some(man => !man.own && !man.aside && man.heap === heap && man !== beside)) || (heap.owner === FLOOR && !field?.bottom);
   return {
     all: men, step, settles, draw, drawFront, isAhead, boxOf, claim, nearest, hit, full,
     // For those of one's own (stacks.js): one begins, has other balls, is gone; its hat and what else it wears fly off it.

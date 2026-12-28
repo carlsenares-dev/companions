@@ -181,12 +181,11 @@ export const SNOW_WEATHER = {
     pace: [1.3, 1.95], veil: 0.02, gives: 1 * SECOND,
   },
   heavierCalm: { per: 3600, pace: [0.8, 1.25] },
-  // The small snowfall above one companion (above.js), for a Show me: as wide as so many of its `bodies`, but `least` units. So `many` flakes for each column, `most` in all, come down very fast and bring so many units a second for each column (`brings`),
-  // until all but that share of it is there (`lacks`): then they are gone within `fades`. What they bring (lent.js) is `deep` in the middle, less in `waves` of that share, and goes down to nothing over so many columns to either side (`sides`), and
-  // at the end of an edge (`ends`). When the play is over it `sinks` away within about that time. It begins anew when who it is for has gone further `aside` than that part of it. Between windows it needs `gap` columns to either side.
+  // The small snowfall above one companion (above.js), for a Show me: as wide as so many of its `bodies`, but `least` units. So `many` flakes, the second with less motion, bring so many
+  // units a second for each column (`brings`). When it is over they are gone within `fades`.
   above: {
-    bodies: 3, least: 40, many: 5, most: 480, brings: 2, deep: 2.4, lacks: 0.12, sides: 9, ends: 6, waves: 0.25, sinks: 0.5 * SECOND, aside: 0.25, gap: 10, thin: 1, comes: 0.15 * SECOND, fades: 0.6 * SECOND,
-    sizes: [{ share: 0.25, look: 'grain', speed: 56, sway: 0.8, leaves: 0 }, { share: 0.45, look: 'dot', speed: 68, sway: 0.7, leaves: 0 }, { share: 0.3, look: 'round', speed: 80, sway: 0.6, leaves: 0 }],
+    bodies: 2, least: 24, many: [54, 14], brings: 0.2, thin: 1, veil: 1, fades: 1 * SECOND,
+    sizes: [{ share: 0.25, look: 'grain', speed: 13, sway: 0.8, leaves: 0 }, { share: 0.45, look: 'dot', speed: 16, sway: 0.7, leaves: 0 }, { share: 0.3, look: 'round', speed: 19, sway: 0.6, leaves: 0 }],
   },
 
   // No flakes (the snow comes down all the same, by lots) when nobody has touched the computer for `idle`, with more than `companions` on the page, or when
@@ -202,9 +201,9 @@ export const SNOW_WEATHER = {
 
   // What companions do in the snow they stand in (at least `deep` units): so likely next, of about 100 for all the rest, while it falls and while
   // it lies, until `after` the last of it fell. Each lets it be for a while of `again` after it did, or of `rematch` after a snowball fight, and the page has the next one after the shorter of that. A snowball fight begins once it has snowed for
-  // `first`, and there are at most `fights` in one snowfall, whoever begins them. For a Show me the weather may take until `comes` to be there. Where too little lies it waits for what comes down there then (`above`), in a place
-  // where at least `room` units can lie; until `settles` at most. For a snowball at least `shows` units are drawn where it is made: nobody makes one of snow that can't be seen.
-  playing: { deep: 0.6, shows: 0.75, room: 2, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], rematch: [80 * SECOND, 160 * SECOND], first: 1 * MINUTE, fights: 4, comes: 0.5 * SECOND, settles: 4 * SECOND },
+  // `first`, and there are at most `fights` in one snowfall, whoever begins them. For a Show me the weather may take until `comes` to be there. Where it has only just begun to snow: it looks up after the first of `settles`, and waits
+  // for the snow until the second at most, in a place where at least `room` units can lie. For a snowball at least `shows` units are drawn where it is made: nobody makes one of snow that can't be seen.
+  playing: { deep: 0.6, shows: 0.75, room: 2, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], rematch: [80 * SECOND, 160 * SECOND], first: 1 * MINUTE, fights: 4, comes: 0.5 * SECOND, settles: [0.5 * SECOND, 14 * SECOND] },
 
   // Going up into the snow (goingup.js): one alone, as likely as it would play in it, or two for a fight or a snowman, `eager` times as likely for the first of a snowfall. One such
   // way at a time on the page, the next one `after` the last was over, times the page's pace, but at most `slowest` times that. They look at places `every` so many units along an edge and

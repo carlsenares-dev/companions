@@ -6,8 +6,8 @@ import { env } from '../engine/core.js';
 import * as world from '../engine/world.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { snowedBetween, showerAt } from '../engine/weather/showers.js';
-import { createField, advance, grow, melt, sync, land, setBottom, setOverFull, clear, tell, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
-import { brought, lay } from './lib/snow-lays.mjs';
+import { createField, advance, grow, melt, sync, land, setBottom, setOverFull, clear, tell, bring, take, put, lotsOf, shelteredAt, shakenOff, mayLieAt, comesDownAt, snowMore } from '../engine/weather/field.js';
+import { lay } from './lib/snow-lays.mjs';
 import { edgesOf, INSET } from './lib/cut-edges.mjs';
 
 const S = 5, H = 1000, SECOND = 1000, MINUTE = 60 * SECOND, T0 = Date.UTC(2026, 11, 22);
@@ -325,9 +325,9 @@ test('its picture is drawn again when an eighth of a unit changed where it shows
   const p = page({ a: A, front: [500, 300, 700, 700] }), heap = p.heap('a');
   heap.dirty = false;
   heap.h.fill(1.05); heap.cap.fill(5);
-  brought(p.field, heap, 300, 0.05);
+  bring(p.field, heap, 300, 0.05);
   assert.ok(sum(heap.h) > 1.05 * heap.n && !heap.dirty, 'a little');
-  brought(p.field, heap, 300, 2);
+  bring(p.field, heap, 300, 2);
   assert.ok(heap.dirty && heap.waits, 'more, and that may wait a moment');
   heap.h.fill(3.98); heap.got.fill(T0); heap.dirty = false;
   melt(p.field, T0 + 45 * MINUTE, T0 + 45 * MINUTE + 3 * SECOND);
@@ -617,17 +617,17 @@ test('snow coming down on a shaken window can lie there again only after it stan
     for (let n = 0; n < 20; n++) tell(field, heap, x);
     advance(field, field.at + 1000, ASKED, T0);
     snowMore(field, MINUTE, false, T0, field.at, true);
-    brought(field, heap, x, 20);
+    bring(field, heap, x, 20);
     land(field, { to: heap.owner, toY: heap.y, x, units: 20, got: field.at });
     same(heap.h, layer, `step ${i}: the layer stays as it was`);
   }
   p.wait(still - 1);
   const x = heap.x0 + 100;
-  brought(field, heap, x, 20);
+  bring(field, heap, x, 20);
   same(heap.h, layer, 'just before the window counts as still');
   p.wait(1);
   assert.equal(comesDownAt(field, x, heap.y - 20, x, heap.y + S).heap, heap);
-  brought(field, heap, x, 20);
+  bring(field, heap, x, 20);
   assert.ok(sum(heap.h) > sum(layer), 'the layer grows again');
 });
 
