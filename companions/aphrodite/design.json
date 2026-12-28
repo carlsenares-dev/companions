@@ -243,7 +243,6 @@
     }
   },
   "fight": {
-    "with": { "ares": "roselance" },
     "ultra": "heartquake",
     "god": true,
     "tempo": 0.7

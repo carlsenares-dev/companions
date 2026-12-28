@@ -12,15 +12,29 @@
 //     there. { low }: it comes along above that side, so one goes low over the ground. (What it leaves there itself stays within room() of the place.)
 //   strike(target): asked once for each, before anything is drawn on that one, and remembered. `false` is no (it is in somebody's hand by now, or has
 //     gone, or somebody saves it). What the attack itself does may be there all the same: its bolt, its wave, a hole in the ground. What belongs to
-//     the one struck may not: a burst on it, cracks under it, a tick on its head.
+//     the one struck may not: a burst on it, cracks under it, a tick on its head. Whatever of that comes later asks lastSeen where.
 // Once it has missed, it is over at most 1.2 s after its blow, and leaves nothing behind for longer than a moment.
 
 import { env, clockNow, tick } from '../core.js';
+import { cast } from '../companion.js';
 
 // null where the target stays, as everybody does without `slips`. Else, in place of the companion that stood there: as large, and it doesn't move.
 export function emptyPlace(slips, foe, ms) {
   const { s, face, anchor } = foe, shape = Object.freeze({ ...foe.shape }), at = slips?.(foe, ms);
   return at ? Object.freeze({ x: at.x, y: at.y, s, face, shape, anchor, jump: 0, bob: 0, empty: true }) : null;
+}
+
+// Where somebody is, for all that is drawn on it: const at = lastSeen(foe) once, as the attack begins, and then at() each time. { x, y, jump, s, alpha,
+// shape, bbox, here }: as it is, for as long as it still has the run it had then. Once it's in somebody's hand, has something else to do or has gone it
+// isn't the attack's any more: here is false from then on, and the rest as it was when that was last asked. (Of an emptyPlace: that place.)
+export function lastSeen(foe) {
+  const { gen } = foe, look = () => ({ x: foe.x, y: foe.y, jump: foe.jump || 0, s: foe.s, alpha: foe.alpha, shape: { ...foe.shape }, bbox: foe.bbox && { ...foe.bbox } });
+  let seen = look(), here = true;
+  return () => {
+    here &&= foe.gen === gen && !foe.held && cast.includes(foe);
+    if (here) seen = look();
+    return { ...seen, here };
+  };
 }
 
 // How far to either side of the empty place something of it may be, in screen pixels.

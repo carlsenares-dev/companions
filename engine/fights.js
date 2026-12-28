@@ -423,7 +423,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
   })));
   return D;
 }
-const fighterOf = (D, me) => D.f.get(me);
+const fighterOf = (D, me) => D.f?.get(me);
 // Whether a big attack has these two to itself: two who do it together may pass each other, and one that it carries goes where the attack
 // puts it, until it is struck or let go of. In any other they are kept apart as ever.
 const inHand = (D, ...two) => { const U = D.ultra; return !!U && (U.separating || (U.on && (!!U.friend || two.some(me => U.claimed.has(me) && !U.struck.has(me))))); };
