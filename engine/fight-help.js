@@ -522,9 +522,7 @@ export default function helpers({
 
   // Beaten by two: knocked out as in any other duel, while these two are glad; there it sits until the winner helps it up (ending).
   async function knockout(D, f, ...glad) {
-    // A completed throw already showed the hit. Keep its stars without flashing again.
-    const loss = f.thrown && f.down ? dazed(D, f.g, () => D.rest) : reactToLoss(D, f);
-    await both(loss, both(...glad).finally(() => { D.rest = true; }));
+    await both(reactToLoss(D, f), both(...glad).finally(() => { D.rest = true; }));
     if (D.friendly || D.gods) await lies(D, f.me);
   }
 
@@ -695,8 +693,6 @@ export default function helpers({
             return recoverSpectator(me, before);
           }));
         } catch (e) { if (!(e instanceof Cancelled)) throw e; }
-        // Keep a finished throw seated through the slide into place.
-        if (!cut && D.friendly && h.move.thrown && U.struck.has(loser)) await lies(D, loser);
         await spread(D, plan.order, plan.places, ledge, tokens);
       } finally { U.separating = false; if (!helping(D)) U.friend = null; }
     };
