@@ -4,6 +4,7 @@
 // what: a few words for it in the menu's language, as Undo says it ("Rainbow", "Size"); a companion's name comes before it by itself.
 // pull: a key for something that is pulled (a slider): until it's let go of, all of it is one step.
 import { wornOf } from '../../engine/settings.js';
+import { beginsSnow } from '../../engine/weather-options.js';
 import { companionName } from '../content.js';
 import { t } from '../strings.js';
 import { readLook, saveLook } from '../theme.js';
@@ -69,10 +70,10 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
     setAll(partial, what, { pull = null } = {}) {
-      // Switching snow on starts a shower. Its time belongs to that press, a later Stop doesn't.
-      const weather = partial.weather?.kind === 'snow' && runtime.getOptions().weather.kind === 'off' ? { ...partial.weather, started: true } : partial.weather;
+      // Switching snow on starts a shower, and so does snow without a break. Its time belongs to that press, a later Stop doesn't.
+      const weather = partial.weather && beginsSnow(runtime.getOptions().weather, partial.weather) ? { ...partial.weather, started: true } : partial.weather;
       // (No level chosen is something of its own: Undo leads back to that.)
-      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(all.weather, weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
+      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(runtime.inspect.weatherChoice(), weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
       changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write: value => runtime.setOptions(value), pull }, () => runtime.setOptions(partial));
     },
     // How the menu looks (LOOK in theme.js): setLook('density', 'compact', 'Compact list').

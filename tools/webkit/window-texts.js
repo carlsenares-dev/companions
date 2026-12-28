@@ -161,7 +161,7 @@ const PARTS = {
       await visit(`Settings, the pictures on the desktop: ${is}`, page);
     }
     app.pictures = 'unasked';
-    for (const key of ['language', 'look:theme', 'look:color', 'look:moves', 'look:dots']) await small(key, `Settings, the choice ${key}`);
+    for (const key of ['language', 'look:theme', 'look:color']) await small(key, `Settings, the choice ${key}`);
     // The version's button and its answers.
     const row = () => focusOn('version').closest('.line');
     for (const [found, key] of [['newest', 'settings.newest'], ['newer', 'settings.newer'], ['system', 'settings.newerSystem'], ['computer', 'settings.newerComputer'], ['unknown', 'settings.unknown']]) {
@@ -231,10 +231,13 @@ const PARTS = {
     runtime.setOptions({ gatherings: 'normal', weather: { kind: 'snow' } });
     await fold('weather.fold');
     await visit('Everyone, the weather', page);
+    runtime.setOptions({ weather: { often: '30/5' } });
+    for (const key of ['weather.every', 'weather.lasts']) await small(key, `Everyone, the choice ${key}`);
+    await visit('Everyone, snow at own times', page);
+    runtime.setOptions({ weather: { often: 'sometimes' } });
     runtime.setOptions({ weather: { started: 1, ended: Date.now() } });   // (nothing lies any more either, whatever fell by itself in the last half hour)
     await until(says1('everyone.snowNow'), 'the button for snow now');
     await visit('Everyone, no snow for the moment', page);
-    await small('weather.piles', 'Everyone, how high the snow gets');
     await pressed('weather.now', says1('weather.more'), 'more snow');
     await visit('Everyone, it snows', page);
     await onScreen([]);

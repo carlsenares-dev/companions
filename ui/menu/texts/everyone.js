@@ -5,8 +5,8 @@ export const everyone = {
   'everyone.never': 'Never',
   'everyone.snow': 'Snow',
   'everyone.off': 'Off',                                // it never snows
-  'everyone.ballsIs': 'Drag through deep snow to roll one',
-  'everyone.snowNow': 'Let it snow now',
+  'everyone.ballsIs': 'Click and drag in deep snow',
+  'everyone.snowNow': 'Snow now',
   'everyone.events': 'Events',                          // what happens now and then, each with a switch
   'everyone.parties': 'Parties',
   'everyone.partiesIs': 'They dance together',

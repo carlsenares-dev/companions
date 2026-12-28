@@ -293,9 +293,17 @@ test('every plain color can be told from the page behind it, in all five colors,
 });
 
 // ---------- how large ----------
-test('beside it stand those on the screen, two on each side, and two that everybody knows where nobody is there', () => {
-  const [a, b, c, d, e] = IDS.filter(id => !['bit', 'chrome'].includes(id)), row = (on, id = a) => besides(id, begin(id, { on }).does);
-  assert.deepEqual([row([a, b, c, d, e]), row([a, b]), row([]), row([], 'bit'), row([b, 'gone', c])], [[b, c, a, d, e], [b, 'chrome', a, 'bit'], ['chrome', 'bit', a], ['chrome', 'bit'], [b, c, a, 'chrome', 'bit']]);
+test('beside it stand those on the screen, two on each side, and nobody who isn’t there', () => {
+  const [a, b, c, d, e] = IDS.filter(id => !['voxel', 'bit', 'snowman'].includes(id)), row = (on, id = a) => besides(id, begin(id, { on }).does);
+  assert.deepEqual([row([a, b, c, d, e]), row([a, b]), row([b, 'gone', c]), row([b, c, 'bit'])], [[b, c, a, d, e], [b, a], [b, c, a], [b, c, a, 'bit']]);
+});
+test('with one on the screen, or nobody, it’s always the same three: ours, no app’s and nobody’s mascot, and clearly of different sizes', () => {
+  const others = IDS.filter(id => !['voxel', 'bit', 'snowman'].includes(id)), [a, b] = others, row = (on, id = a) => besides(id, begin(id, { on }).does);
+  for (const on of [[], [a], [b], ['gone'], ['bit']]) assert.deepEqual(row(on), ['voxel', 'bit', a, 'snowman'], String(on));
+  assert.deepEqual([row([], 'bit'), row(['voxel'], 'voxel')], [['voxel', 'snowman', 'bit'], ['bit', 'snowman', 'voxel']], 'one of them is compared with the other two');
+  const three = ['voxel', 'bit', 'snowman'].map(design), high = three.map(its => its.body.art.length);
+  assert.ok(three.every(its => !['Apps', 'Mascots'].includes(its.group)), three.map(its => its.group).join());
+  assert.ok(high[1] - high[0] >= 3 && high[2] - high[1] >= 3, high.join());
 });
 
 const at = tree => every(tree, isClass('slider'))[0].props;
@@ -311,7 +319,7 @@ test('the others are seen while somebody is at the slider, and gone as soon as t
   assert.deepEqual([crossing, isShown()], [false, false], 'one that only crosses it shows nobody');
   at(it.tree()).onpointerenter();
   mock.timers.tick(400);
-  assert.deepEqual(it.picture(), { scene: 'line', cast: ['clawd', 'chrome', 'bit'], front: 'bit' });
+  assert.deepEqual(it.picture(), { scene: 'line', cast: ['clawd', 'bit'], front: 'bit' });
   by(it.tree(), 'kind:skin').props.onclick();
   assert.deepEqual([isShown(), isAtSize(it.place)], [false, false], 'at once, not only when a skin is tried on');
   by(it.tree(), 'kind:size').props.onclick();

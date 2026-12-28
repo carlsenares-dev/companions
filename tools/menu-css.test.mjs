@@ -108,7 +108,19 @@ test('five colors, each with a list for light and one for the dark: the same nam
     assert.deepEqual(Object.keys(values).sort(), names, name);
     assert.deepEqual(Object.entries(values).filter(([, value]) => !/^#[0-9A-F]{6}$/.test(value)), [], name);
   }
-  assert.equal(new Set(LISTS.map(({ values }) => values.stage)).size, 10, 'and no two of them are the same');
+  assert.equal(new Set(LISTS.map(({ values }) => values.set)).size, 10, 'and no two of them are the same');
+});
+
+// Whoever chooses rose wants a rose accent, not a rose window.
+test('a color is only the accent: what is read and pressed is gray in all five, and what the companions stand under is sky', () => {
+  const ACCENT = ['check-on-plate', 'focus', 'ring', 'set', 'set-hover'];
+  const GRAY = ['ground', 'list', 'sheet', 'hover', 'hover-on-ground', 'pop', 'field', 'field-hover', 'key-edge', 'rule', 'rule-on-ground', 'ink', 'ink-2', 'ink-3', 'off', 'track', 'play', 'set-ink'], SKY = ['stage', 'cloud', 'floor', 'shelf', 'plate', 'plate-hover'];
+  const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  for (const { name, mode, values } of LISTS) {
+    assert.deepEqual(Object.keys(values).filter(key => values[key] !== COLORS.sky[mode][key] && !ACCENT.includes(key)), [], name);
+    assert.deepEqual(GRAY.filter(key => { const its = parts(values[key]); return Math.max(...its) - Math.min(...its) > 6; }), [], `${name}: with a tone`);
+    assert.deepEqual(SKY.filter(key => { const [r, g, b] = parts(values[key]); return !(b > g && g > r && b - r >= 24); }), [], `${name}: no sky`);
+  }
 });
 
 test('what is seen is the color that was chosen, light or dark as the menu says or else the computer; one that doesn’t exist is the first', () => {
@@ -225,7 +237,7 @@ test('the editor keeps the system colors and stops movement on request', () => {
 });
 
 test('no value is left over that nothing asks for', () => {
-  const pages = readdirSync(new URL('../ui/menu/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js')).map(file => readFileSync(new URL(`../ui/menu/${file}`, import.meta.url), 'utf8')).join('\n').replace(/export const COLORS = \{\n[\s\S]*?\n\};/, '');      // (its lists only say what there is)
+  const pages = readdirSync(new URL('../ui/menu/', import.meta.url), { recursive: true }).filter(file => file.endsWith('.js')).map(file => readFileSync(new URL(`../ui/menu/${file}`, import.meta.url), 'utf8')).join('\n').replace(/const (?:SAME|ACCENTS) = \{\n[\s\S]*?\n\};|const accent = .*/g, '');      // (its lists only say what there is)
   const uses = pages + editor + WAYS_CSS + stage;
   const names = new Set(declarations(VALUES).map(([name]) => name).filter(name => name.startsWith('--')));
   // (The big picture has a list of those it takes along.)

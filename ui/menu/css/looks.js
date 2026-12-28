@@ -12,7 +12,7 @@ export default `
 /* (as wide as the longest that can stand there, so that nothing moves when another one is chosen) */
 & .of-looks small::after { content: attr(data-all); display: block; height: 0; max-width: 11.5em; overflow: hidden; visibility: hidden; white-space: pre; }
 & .of-looks [role="tab"]:hover { --fill: var(--hover); }
-& .of-looks [role="tab"].on { --fill: var(--plate); color: var(--plate-ink); }
+& .of-looks [role="tab"].on { --fill: var(--field); color: var(--ink); }
 & .of-looks [role="tab"].on small { color: inherit; }
 & .of-looks [role="tab"].on::before { content: ""; position: absolute; inset-block: 4px; inset-inline-start: 0; width: 4px; background: var(--set); }
 /* where there is no room for that it stands above, side by side, and stays there: not where it would take most of the height */
@@ -93,10 +93,6 @@ export default `
 & .look-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: var(--line-high); }
 & .look-body { min-width: 0; }
 & .name-field { width: 100%; max-width: 280px; height: var(--control-high); padding: 0 var(--space-3); border: 0; --fill: var(--field); font-weight: var(--bold); }
-& .seg { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-& .seg button { min-height: var(--control-high); padding: 0 var(--space-3); --fill: var(--field); }
-& .seg button:hover { --fill: var(--field-hover); }
-& .seg button.on { --fill: var(--set); color: var(--set-ink); }
 & .eyes-face { position: relative; width: 208px; height: 208px; overflow: hidden; touch-action: none; cursor: crosshair; }
 & .eyes-face canvas { display: block; width: 100%; height: 100%; }
 & .eye-frame { position: absolute; border: var(--ring-wide) solid var(--ring); box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); pointer-events: none; }

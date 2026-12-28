@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves:tiles', 'look:moves:groups', 'look:dots:dots', 'look:dots:pictures', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -96,7 +96,7 @@ await part('the color', async () => {
   await until(() => frame()?.documentElement.style.getPropertyValue('--stage'), 'the picture has its colors');
   await theme(1); await me.click('look:color');
   const patches = me.all('.pop .patch').map(node => me.w.getComputedStyle(node).backgroundColor), items = me.all('.pop button'), [x, y, w, high] = box(me.one('.pop')), [, , width, height] = box(menu(me));
-  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.stage)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
+  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.set)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
   me.key('Escape'); await pause(40);
   const light = [], dark = [], missing = [];
   async function ring(name, mode) {

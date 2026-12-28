@@ -222,6 +222,12 @@ const regions = page => page.eval('return Companions.regions();');
 // can reach a few pixels below his feet).
 const sameSpot = (r, b) => !!r && !!b && Math.abs(r.y + r.height - (b.y + b.height)) < 7
   && Math.abs(r.x + r.width / 2 - (b.x + b.width / 2)) < 12;
+// Whether they are where they were, and as they were: whoever moves is outside its old region on one side. (A region may get smaller by itself:
+// what a companion showed, a raised arm, takes clicks for 12 seconds more while it stays put, HOLD in engine/clickable.js.) Also for use in the page.
+const stayed = (now, was) => now.length === was.length && now.every(({ x, y, width, height, ...as }) => {
+  const { x: l, y: t, width: w, height: h, ...asBefore } = was.find(one => one.id === as.id) ?? {};
+  return x >= l && y >= t && x + width <= l + w && y + height <= t + h && JSON.stringify(as) === JSON.stringify(asBefore);
+});
 const center = r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 // Points in a companion's region, as the page itself finds them: `on` is one that takes clicks for the companion, the
 // nearest to `near` (its middle), `beside` one in its box, as far in as there is, that is the page's own.
@@ -1436,10 +1442,11 @@ try {
     const still = await page.eval(`const p = Companions.showMe('clawd', 'think');
       return { played: await p, motion: Companions.getOptions().motion, alive: Companions.getOptions().alive };`);
     await sleep(600);
-    const after = JSON.stringify(await regions(page));
+    const after = await regions(page);
     await sleep(2000);
-    check(still.played === true && still.motion === 'still' && !still.alive && JSON.stringify(await regions(page)) === after,
-      'Show me: in Still it plays, and they hold still again', JSON.stringify(still));
+    const later = await regions(page);
+    check(still.played === true && still.motion === 'still' && !still.alive && stayed(later, after),
+      'Show me: in Still it plays, and they hold still again', JSON.stringify({ ...still, after, later }));
     // Hidden: they show for it, then are hidden again (no frames).
     await page.eval("Companions.setOptions({ motion: 'hidden' });");
     await sleep(300);
@@ -1920,6 +1927,30 @@ try {
         return ok;`);
       check(failed, `a place: ${how} before resume, the first placement fails and leaves no stray companion`);
     }
+    // What the page asks for from its own listener, while an older order ends: the last one asked for counts.
+    const inside = await still.eval(`${OPEN}
+      const el = open('inside', 120, 300), put = x => Companions.setOnScreen('bit', true, { place: { on: el, x } });
+      const once = then => { const off = Companions.on('change', c => { if (c.type === 'onScreen' && c.id === 'bit' && !c.on) { off(); then(); } }); };
+      Companions.pause();
+      const first = put(130);
+      await new Promise(r => setTimeout(r, 100));
+      let newer;
+      once(() => { newer = put(250); });
+      Companions.setOnScreen('bit', false);
+      Companions.resume();
+      const answers = [await first, await newer], x = ${CAST}.find(o => o.design.id === 'bit')?.x;
+      Companions.setOnScreen('bit', false);
+      Companions.pause();
+      const last = put(130);
+      await new Promise(r => setTimeout(r, 100));
+      let again;
+      once(() => { again = Companions.start(${JSON.stringify(startOptions)}).then(() => 'started', e => String(e)); });
+      await Companions.destroy();
+      const after = [await last, await again];
+      el.remove();
+      return { answers, x, after, there: Companions.getOptions().companions.includes('bit') };`);
+    check(inside.answers.join() === 'false,true' && inside.x === 370 && inside.after.join() === 'false,started' && !inside.there,
+      'a place: the page can ask for a newer one, and start again, right when it hears that the older one ended', JSON.stringify(inside));
     const calm = await still.eval(`${OPEN} const events = []; Companions.on('party', e => events.push(e));
       const there = await Companions.setOnScreen('bit', true, { place: { on: open('win', 120, 300), x: 130 } });
       await new Promise(r => setTimeout(r, 1000));
@@ -2782,10 +2813,10 @@ try {
     const over = last && (await page.eval(`return window.__cover([${JSON.stringify(last)}])[0].covers;`));
     check(positions.length <= 2 && last && !over, `${label}: let go in Still, it is placed at the nearest spot at once (no fall)`,
       `${me.id}: ${positions.slice(0, 6).join(' > ')}${over ? ', over ' + over : ''}`);
-    // Still to Moving: they carry on from where they are.
-    const before = JSON.stringify(await regions(page));
+    // Still to Moving: they carry on from where they are. (They rest first as they do between two things, for some ten to twenty seconds.)
+    const before = await regions(page);
     await page.eval("Companions.setOptions({ motion: 'moving' });");
-    check(await page.waitFor(`return JSON.stringify(Companions.regions()) !== ${JSON.stringify(before)};`, 15000), `${label}: Still to Moving: they carry on`);
+    check(await page.waitFor(`return !(${stayed})(Companions.regions(), ${JSON.stringify(before)});`, 40000), `${label}: Still to Moving: they carry on`);
     await page.eval('window.__stillOff(); localStorage.clear(); sessionStorage.clear();');
     reportLogs(page, label);
     await page.close();

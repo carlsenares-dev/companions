@@ -8,6 +8,7 @@ const { makeCompanion } = await import('../engine/companion.js'), { can, canByDe
 const { SNOW_WEATHER } = await import('../engine/weather/snow.js'), { nextSnow } = await import('../engine/weather/showers.js'), { STRINGS } = await import('../ui/strings.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { createPlace } = await import('../ui/menu/place.js');
 const { everyone } = await import('../ui/menu/pages/everyone.js'), { HABITS, eventNow, pressedTo, withEvent } = await import('../ui/menu/pages/everyone-events.js');
+const { everySteps, inWords, lastsSteps, timesOf, withEvery, withLasts } = await import('../ui/menu/pages/everyone-snow.js'), { isAlways, ownTimes } = await import('../engine/weather-options.js'), { setLanguage } = await import('../engine/i18n.js');
 
 // ---------- the events, without the page ----------
 const make = (design, own = {}) => { const me = makeCompanion(typeof design === 'string' ? designs[design] : design, 4); applySettings(me, { does: own }); return me; };
@@ -219,8 +220,9 @@ test('Stop still asks the same host after parties are switched off', async t => 
   assert.deepEqual(at.played, [['clawd', 'party.host'], ['clawd', 'party.host']]);
 });
 
-test('the name of an event plays it: in the picture all of them, on the screen one that does it', async t => {
+test('the button beside its switch plays an event: in the picture all of them, on the screen one that does it', async t => {
   const { press, at, does, on, runtime } = await begin(t);
+  assert.deepEqual([on('show:bugs').title, on('show:bugs')['aria-label'].startsWith(`${STRINGS.showMe}: `)], [STRINGS.showMe, true]);
   press('show:bugs');
   does.lives = false;
   press('show:bugs'); press('show:parties'); press('show:evil');
@@ -309,13 +311,139 @@ test('More of the weather comes into view, and in the end what was pressed is in
 
 test('unknown weather shows no translation key and no choice that was never made', async t => {
   const { runtime, does, menu, on, tree } = await begin(t);
-  const weather = { ...runtime.getOptions().weather, kind: 'hail', often: 'always' };
+  const weather = { ...runtime.getOptions().weather, kind: 'hail', often: 'blizzard' };
   does.runtime = { ...runtime, getOptions: () => ({ ...runtime.getOptions(), weather }) };
   assert.equal(on('weather.fold'), undefined);
   assert.equal(menu('weather')[0].props['aria-checked'], 'true');
   weather.kind = 'snow';
   assert.ok(menu('weather').every(item => item.props['aria-checked'] === 'false'));
   assert.doesNotMatch(textOf(tree()), /weather\./);
+});
+
+test('always and own times each have a name in the menu, and nothing is written over them', async t => {
+  const { runtime, does, menu, on, choose, press, now, saved, place } = await begin(t);
+  choose('weather', 'Often');
+  for (const [often, name] of [['always', 'Always'], ['30/5', 'Custom']]) {
+    runtime.setOptions({ weather: { often } });
+    assert.equal(on('weather')['aria-label'], `Snow: ${name}`);
+    assert.deepEqual(menu('weather').filter(item => item.props['aria-checked'] === 'true').map(textOf), [name]);
+    if (!place.isOpen('weather.fold')) place.fold('weather.fold');
+    press(`weather.piles:${now().weather.piles === 'fast' ? 'slowly' : 'fast'}`);
+    assert.deepEqual([now().weather.often, saved.get('weather.often')], [often, often]);
+    choose('weather', 'Rarely');
+    assert.equal(now().weather.often, 'rarely');
+    await does.undo();
+    assert.deepEqual([now().weather.often, saved.get('weather.often')], [often, often]);
+  }
+});
+
+const ALL_EVERY = [10, 15, 30, 60, 120, 240, 480, 720];
+test('own times: all there is to choose from can be saved, and is over before it snows again', () => {
+  assert.deepEqual([everySteps({ every: 30, lasts: 5 }), lastsSteps({ every: 30, lasts: 5 })], [ALL_EVERY, [1, 2, 5, 10, 15]]);
+  for (const every of ALL_EVERY) for (const lasts of lastsSteps({ every, lasts: 1 })) {
+    const often = withLasts({ every, lasts: 1 }, lasts);
+    assert.deepEqual([ownTimes(often), isAlways(often)], [{ every, lasts }, false]);
+  }
+  // What is saved and is no step stands among them, also where it lasts until the next one.
+  assert.deepEqual([everySteps({ every: 45, lasts: 7 }), lastsSteps({ every: 45, lasts: 7 })], [[10, 15, 30, 45, 60, 120, 240, 480, 720], [1, 2, 5, 7, 10, 15, 30]]);
+  assert.deepEqual(lastsSteps({ every: 60, lasts: 60 }), [1, 2, 5, 10, 15, 30, 60]);
+});
+
+test('when it snows again sooner than the snow would be over, the snow gets shorter, and else it stays as long as it was', () => {
+  for (const [often, every, then] of [['30/5', 10, '10/5'], ['30/5', 720, '720/5'], ['30/7', 10, '10/7'], ['60/30', 15, '15/10'], ['30/10', 10, '10/5'], ['60/60', 30, '30/15'], ['60/60', 120, '120/60']]) assert.equal(withEvery(ownTimes(often), every), then, `${often}, every ${every}`);
+  for (const every of ALL_EVERY) for (const lasts of lastsSteps({ every, lasts: every })) for (const next of ALL_EVERY) {
+    const its = ownTimes(withEvery({ every, lasts }, next));
+    assert.ok(its.every === next && its.lasts < next && its.lasts <= lasts, `${every}/${lasts}, every ${next}`);
+  }
+});
+
+test('a time has its unit as the language writes it, and whole hours are hours', t => {
+  t.after(() => setLanguage('en'));
+  const said = () => [30, 60, 120, 90].map(n => inWords(n).replace(/\s/g, ' '));
+  assert.deepEqual(said(), ['30 min', '1 hr', '2 hr', '90 min']);
+  setLanguage('de');
+  assert.deepEqual(said(), ['30 Min.', '1 Std.', '2 Std.', '90 Min.']);
+});
+
+test('at own times two rows under the snow say them, each with its small menu, and go with another choice', async t => {
+  const { choose, menu, on, now, saved, does, at, tree } = await begin(t), names = key => menu(key).map(textOf), said = () => ['weather.every', 'weather.lasts'].map(key => on(key)?.['aria-label']);
+  choose('weather', 'Often');
+  assert.deepEqual(said(), [undefined, undefined]);
+  choose('weather', 'Custom');
+  assert.deepEqual([now().weather.often, saved.get('weather.often'), said()], ['30/5', '30/5', ['Every: 30 min', 'For: 5 min']]);
+  const rows = every(tree(), props => 'data-line' in props).map(({ props }) => props['data-line']), under = rows.indexOf('snow') + 1;
+  assert.deepEqual(rows.slice(under, under + 2), ['every', 'lasts']);
+  assert.deepEqual([names('weather.every'), names('weather.lasts')], [['10 min', '15 min', '30 min', '1 hr', '2 hr', '4 hr', '8 hr', '12 hr'], ['1 min', '2 min', '5 min', '10 min', '15 min']]);
+  choose('weather.lasts', '15 min');
+  assert.equal(now().weather.often, '30/15');
+  choose('weather.every', '10 min');
+  assert.deepEqual([now().weather.often, said()], ['10/5', ['Every: 10 min', 'For: 5 min']], 'the snow follows');
+  await does.undo();
+  assert.deepEqual([now().weather.often, at.said.at(-1)], ['30/15', 'Undone: Snow'], 'and both are one Undo');
+  for (const key of ['every', 'lasts']) assert.equal(every(tree(), props => props['data-line'] === key)[0].props['data-else'], 'weather', 'when the row goes by itself, the keyboard is on how often');
+  for (const name of ['Always', 'Off']) { choose('weather', name); assert.deepEqual(said(), [undefined, undefined], name); }
+});
+
+test('own times that are no step stay as they are, and are there again after another choice as long as the menu is', async t => {
+  const { runtime, choose, menu, on, now, place, tree } = await begin(t), said = () => ['weather.every', 'weather.lasts'].map(key => on(key)['aria-label']);
+  runtime.setOptions({ weather: { kind: 'snow', often: '45/7' } });
+  assert.deepEqual(said(), ['Every: 45 min', 'For: 7 min']);
+  assert.deepEqual(menu('weather.lasts').map(item => [textOf(item), item.props['aria-checked']]).slice(2, 5), [['5 min', 'false'], ['7 min', 'true'], ['10 min', 'false']]);
+  for (const other of ['Rarely', 'Always', 'Off']) {
+    choose('weather', other);
+    place.go('settings'); place.go('everyone'); tree();
+    choose('weather', 'Custom');
+    assert.deepEqual([now().weather.often, said()], ['45/7', ['Every: 45 min', 'For: 7 min']], other);
+  }
+  // Another menu begins with what is saved, or else with the first ones.
+  assert.deepEqual([timesOf({}, '20/20'), timesOf({}, 'often')], [{ every: 20, lasts: 20 }, { every: 30, lasts: 5 }]);
+});
+
+for (const often of ['always', '60/60']) test(`where it snows without a break (${often}) each button there does something: more of it and Stop, and once stopped Snow now`, async t => {
+  const { runtime, on, press, now, row } = await begin(t, { options: { alive: true } }), buttons = () => every(row('snow'), props => String(props.class).split(' ').includes('btn')).map(textOf);
+  let wall = Date.now();
+  t.mock.method(Date, 'now', () => wall);
+  runtime.setOptions({ weather: { kind: 'snow', often } });
+  wall += 7 * 3600000;
+  assert.deepEqual([buttons(), on('weather.stop').title ?? null], [['More snow', 'Stop'], null], 'and no word of a next snow that comes by itself');
+  const { more } = now().weather;
+  press('weather.now');
+  assert.equal(now().weather.more, more + 1);
+  wall += 1000;
+  press('weather.stop');
+  for (const later of [0, 7 * 3600000]) { wall += later; assert.deepEqual(buttons(), ['Snow now']); }
+  press('weather.now');
+  assert.deepEqual([buttons(), now().weather.often], [['More snow', 'Stop'], often]);
+});
+
+test('Undo of how often puts back the word that was saved, also one nobody here knows, and the time that choice wrote', async t => {
+  const { runtime, does, now, saved, world } = await begin(t);
+  runtime.setOptions({ weather: { kind: 'snow', often: 'blizzard', started: 5 } });
+  await world.frame(100);
+  for (const often of ['rarely', 'always', '30/5', '20/20']) {
+    does.setAll({ weather: { often } }, 'Snow');
+    const its = [now().weather.often, now().weather.started, now().weather.ended];
+    assert.equal(its[0], often);
+    assert.equal(its[1] > 5, ['always', '20/20'].includes(often), 'only what snows without a break begins with the choice');
+    await does.undo();
+    assert.deepEqual([saved.get('weather.often'), now().weather.often, now().weather.started], ['blizzard', 'sometimes', 5]);
+    await does.redo();
+    assert.deepEqual([now().weather.often, now().weather.started, now().weather.ended], its);
+    await does.undo();
+  }
+});
+
+test('where it snows always the button to stop it stays, no timer waits for its end, and once stopped none for the next', async t => {
+  const { runtime, on, tree, world, now } = await begin(t, { options: { alive: true } }), long = [];
+  runtime.setOptions({ weather: { kind: 'snow', often: 'always' } });
+  const real = globalThis.setTimeout;
+  t.after(() => { globalThis.setTimeout = real; });
+  globalThis.setTimeout = (does, ms, ...rest) => { if (!(ms < 2 ** 31)) long.push(ms); return real(does, ms, ...rest); };
+  tree(); await world.frame(1000);
+  assert.ok(on('weather.stop'));
+  on('weather.stop').onclick({});
+  tree();
+  assert.deepEqual([on('weather.stop'), now().weather.ended > 0, long], [undefined, true, []]);
 });
 
 test('each visit gets its full snow preview and both weather timers end with it', async t => {
@@ -342,7 +470,7 @@ test('each visit gets its full snow preview and both weather timers end with it'
 
 test('snow: off, or how often. It can be seen in the picture at once, and Undo of “Off” begins no new shower', async t => {
   const { choose, menu, now, at, does, on, world } = await begin(t);
-  assert.deepEqual(menu('weather').map(textOf), ['Off', 'Rarely About every 6 hours', 'Sometimes About every 2 hours', 'Often About every hour']);
+  assert.deepEqual(menu('weather').map(textOf), ['Off', 'Rarely About every 6 hours', 'Sometimes About every 2 hours', 'Often About every hour', 'Always', 'Custom']);
   assert.equal(on('weather.fold'), undefined, 'there is nothing more to set while it doesn’t snow');
   choose('weather', 'Often');
   assert.deepEqual([now().weather.kind, now().weather.often, at.snows], ['snow', 'often', [true]]);
@@ -404,11 +532,13 @@ test('locked snow buttons give no command, with nobody there, everyone hidden or
   }
 });
 
-test('Stop snow and More snow now sit under Snow until stopped, then a new shower can be asked for', async t => {
-  const { choose, place, on, press, now, runtime, tree, row, at, saved } = await begin(t, { options: { alive: true } }), real = Date.now;
+test('snow now, more of it and Stop stand in the row of the snow, and nowhere while it is off', async t => {
+  const { choose, on, press, now, runtime, tree, row, at, saved } = await begin(t, { options: { alive: true } }), real = Date.now;
   let wall = real();
   Date.now = () => wall;
   t.after(() => { Date.now = real; });
+  const buttons = () => every(row('snow'), props => String(props.class).split(' ').includes('btn')).map(textOf);
+  assert.deepEqual(buttons(), [], 'off, there is only how often');
   choose('weather', 'Rarely'); wall++;
   const says = () => textOf(every(tree(), props => props['data-focus'] === 'weather.now')[0]);
   function reason(focus) {
@@ -416,16 +546,12 @@ test('Stop snow and More snow now sit under Snow until stopped, then a new showe
     assert.ok(ref, focus);
     assert.deepEqual(every(page, props => props.id === ref).map(textOf), [STRINGS['weather.nobody']]);
   }
-  assert.deepEqual(row('snow-now').children.map(textOf), ['Stop snow', 'More snow now']);
-  assert.equal(row('snow-now').props['data-else'], 'weather', 'when the row goes by itself, the keyboard is on Snow');
-  assert.equal(on('weather.stop').title, STRINGS['weather.stopAbout']);
-  for (let n = now().weather.more; n < 20; n++) { assert.deepEqual([says(), on('weather.now').title], ['More snow now', STRINGS['weather.moreAbout']], `after ${n}`); press('weather.now'); assert.equal(now().weather.more, n + 1); }
+  assert.deepEqual(buttons(), ['More snow', 'Stop']);
+  assert.deepEqual([on('weather.stop')['aria-label'], on('weather.stop').title, on('weather.stop')['data-else']], ['Stop snow', STRINGS['weather.stopAbout'], 'weather.now'], 'when it goes by itself, the keyboard is on the one beside it');
+  for (let n = now().weather.more; n < 20; n++) { assert.deepEqual([says(), on('weather.now').title], ['More snow', STRINGS['weather.moreAbout']], `after ${n}`); press('weather.now'); assert.equal(now().weather.more, n + 1); }
   press('weather.stop');
-  assert.deepEqual([at.focused.at(-1), at.snows.at(-1), row('snow-now')], ['weather', false, undefined]);
+  assert.deepEqual([at.focused.at(-1), at.snows.at(-1), buttons()], ['weather.now', false, ['Snow now']], 'with “More” still closed');
   assert.equal(saved.get('weather.started'), `${now().weather.started}:${wall}`);
-  assert.equal(on('weather.now'), undefined, 'the fold is still closed');
-  place.fold('weather.fold', true);
-  assert.equal(says(), 'Let it snow now');
   at.hidden = true;
   assert.equal(on('weather.now').title, STRINGS['weather.nobody'], 'with everyone hidden nobody would see it');
   reason('weather.now');
@@ -440,7 +566,7 @@ test('Stop snow and More snow now sit under Snow until stopped, then a new showe
   reason('weather.stop');
 });
 
-test('a shower that comes by itself adds the row on the clock, keeps it while snow lies, and Undo of Off keeps a stop', async t => {
+test('a shower that comes by itself adds the button on the clock, keeps it while snow lies, and Undo of Off keeps a stop', async t => {
   const { choose, on, press, now, runtime, at, world, does } = await begin(t, { options: { alive: true } }), real = Date.now;
   const { slot } = SNOW_WEATHER.showers, from = Date.UTC(2026, 11, 22), to = from + 200 * slot;
   const start = nextSnow(from, to, 'often', 0);
@@ -465,8 +591,12 @@ test('more about the snow: how it piles up, the bottom of the screen, full-scree
   const { choose, place, press, now, does, on } = await begin(t);
   choose('weather', 'Rarely');
   place.fold('weather.fold', true);
+  assert.equal(on('weather.piles'), undefined, 'two choices need no menu: both stand there');
+  for (const key of ['slowly', 'fast']) assert.deepEqual([on(`weather.piles:${key}`).role, on(`weather.piles:${key}`)['aria-checked'], on(`weather.piles:${key}`).title], ['radio', String(now().weather.piles === key), STRINGS[`weather.${key}Is`]]);
   const { started, piles, bottom, overFull, balls } = now().weather;
-  choose('weather.piles', piles === 'fast' ? 'Slowly' : 'Fast');
+  press(`weather.piles:${piles}`);
+  assert.equal(now().weather.piles, piles, 'the one that counts already changes nothing');
+  press(`weather.piles:${piles === 'fast' ? 'slowly' : 'fast'}`);
   press('weather.bottom'); press('weather.overFull'); press('weather.balls');
   assert.deepEqual([now().weather.piles !== piles, now().weather.bottom, now().weather.overFull, now().weather.balls, isOn(on('weather.balls'))], [true, !bottom, !overFull, !balls, !balls]);
   for (let i = 0; i < 4; i++) await does.undo();
