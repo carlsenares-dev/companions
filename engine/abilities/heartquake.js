@@ -1,6 +1,8 @@
 // A kiss with weight. Each beat comes from a different shoulder of the heart hitting the floor.
+// Whoever it is for may get away before the kiss has reached it (miss.js): then the heart is large at once, comes down on the bare ground and breaks,
+// and one petal finds its way back into her hand.
 import { env, clockNow, animate, clamp, easeOut, easeInOut, lerp, hash } from '../core.js';
-import { cast, setShape, handPoint, drawCompanion } from '../companion.js';
+import { cast, setShape, handPoint, drawCompanion, spanOf } from '../companion.js';
 import { props } from '../stage.js';
 import { FLOOR, floorY } from '../world.js';
 import { duelOn } from '../duel.js';
@@ -11,12 +13,14 @@ import { blendHex } from '../color.js';
 import { loveOf, petalsOf, heartPx } from './hearts.js';
 import { holdAt, gripAngle, along, fist, EMPTY } from './weapons.js';
 import { eyeSquares } from './anybody.js';
-import { before, flies, clash } from './godsclash.js';
+import { slam } from './warleap.js';
+import { emptyPlace, room, animateUntil } from './miss.js';
 
 const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 const wave = (t, a, b) => Math.sin(Math.PI * part(t, a, b));
 const WHITE = '#FFFFFF', GOLD = '#FFBF32', LEMON = '#FFF1A4';
 const KISS = 1340, LAND = 2870, HIT = 6230, PEEL = 7630, END = 9680;
+const LAST = 1500, FLIES = 860, MISSED = 1080;   // ms: when whoever it is for may still get away, until the heart is down then, and until all is gone
 
 // Half widths below the two round shoulders. The tip curves inward at the very end.
 const widths = [32,32,32,32,32,31,31,31,30,30,29,29,28,28,27,26,26,25,24,23,22,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1];
@@ -149,12 +153,29 @@ function manicure(me, t) {
   }
 }
 
-// A duel between gods. At floor level the point dips down to meet the other god.
-// High on a window the heart turns further so it still fits under the ceiling.
-function pointed(at, dir, size) {
-  const angle = -dir * (0.54 + 1.44 * part(at.y, floorY() * 0.83, floorY() * 0.31));
-  const u = size / 60;
-  return { angle, u, x: at.x + 30 * u * Math.sin(angle), y: at.y - 30 * u * Math.cos(angle) };
+// The kiss that has missed, from where it is just now (h) to the empty place: up, larger and larger, once around, and down on its point. Then it breaks.
+async function shatters(g, dir, h, place, art, ink) {
+  const me = g.me, u = Math.min(0.9 * room() / 32, Math.max(place.y / 62, 24 / 60 * me.s)), down = { x: place.x, y: place.y - 30 * u }, top = Math.max(26 * u, down.y - 0.36 * floorY());
+  const at = { ...h }, kiss = { owner: me, kind: 'kiss', draw(now) { const { ctx } = env; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip(); art.show(at, now); ctx.restore(); } };
+  let pieces = null;
+  props.add(kiss);
+  try {
+    await animate(FLIES, g, k => {
+      const up = easeOut(part(k, 0, 0.62)), falls = part(k, 0.62, 1) ** 2;
+      Object.assign(at, { x: lerp(h.x, down.x, easeInOut(part(k, 0, 0.74))), y: lerp(lerp(h.y, top, up), down.y, falls), u: lerp(h.u, u, easeInOut(part(k, 0, 0.7))), angle: lerp(h.angle, dir * 2 * Math.PI, easeInOut(part(k, 0, 0.9))) });
+      pose(me, dir, LAST + k * FLIES);
+    });
+    props.delete(kiss);
+    pieces = broken(me, art, ink, at);
+    slam(me, place.x, place.y, 0.5);
+    setShape(me, 'side', 'side', dir);
+    await animate(MISSED, g, k => {
+      const ms = k * MISSED, sulks = ms > 520;
+      // She sees it, catches the petal, and turns away from the whole thing.
+      Object.assign(me.pose, { grip: EMPTY, eyes: ms < 300 ? 'wide' : sulks ? 'closed' : 'center', armR: sulks ? 'crossed' : 'reach', armL: sulks ? 'crossed' : 'side', armsFront: sulks });
+      if (sulks) setShape(me, 'normal', 'front');
+    });
+  } finally { for (const prop of [kiss, pieces]) props.delete(prop); }
 }
 
 // The two shards hang for a beat, then tile by tile turn into petals.
@@ -199,91 +220,8 @@ function broken(me, art, ink, h) {
     star(px, py, me.s * wave(t, 285, 545), LEMON);
     ctx.restore();
   } };
+  props.add(pieces);
   return pieces;
-}
-
-const HELD = 5490;
-async function comes(g, foe, hold) {
-  const me = g.me, restore = remember(me), dir = Math.sign(foe.x - me.x) || 1, at = before(foe, me);
-  const art = glass(me), ink = admirerInk(me);
-  const aim = () => pointed(at, dir, Math.min(0.82 * floorY(), Math.max(0.35 * floorY(), 1.36 * Math.abs(at.x - me.x))));
-  const scene = { owner: me, kind: 'heartquake', t: 0,
-    draw(now) {
-      const t = scene.t, { ctx } = env;
-      if (t < KISS) return;
-      const k = easeInOut(part(t, 3980, HELD)), h = heart(me, dir, t, 1), to = aim();
-      const arc = wave(t, 3980, HELD) * floorY() * 0.12;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip();
-      art.show({ x: lerp(h.x, to.x, k), y: lerp(h.y, to.y, k) - arc,
-        angle: lerp(h.angle, dir * 2 * Math.PI + to.angle, k), u: lerp(h.u, to.u, k) }, now);
-      for (const beat of [LAND, 3530, 3840]) if (t >= beat && t < beat + 840) {
-        const at = heart(me, dir, beat, 1);
-        thump(ink, at.contact, floorY(), t - beat, at.u * 45, false);
-      }
-      ctx.restore();
-    },
-    drawFront() { manicure(me, scene.t); },
-  };
-  props.add(scene);
-  try {
-    await animate(HELD, g, k => { scene.t = k * HELD; pose(me, dir, scene.t); });
-    await hold.until(g, () => ({ x: at.x, y: at.y }), () => {
-      props.delete(scene);
-      hold.leaves(broken(me, art, ink, aim()));
-    });
-    setShape(me, 'side', 'side', dir);
-    Object.assign(me.pose, { armR: 'reach', armL: 'side', armsFront: false, eyes: 'wide' });
-    const caught = clockNow();
-    await hold.struck(g, () => {
-      const k = part(clockNow() - caught, 240, 380);
-      me.rot = -dir * 0.23 * k;
-      if (k > 0.5) { me.pose.eyes = 'down'; me.pose.armL = 'crossed'; }
-    });
-  } finally { props.delete(scene); art.release(); restore(); }
-}
-
-async function through(g, from, foe, hit) {
-  const me = g.me, restore = remember(me), dir = Math.sign(foe.x - me.x) || 1;
-  const art = glass(me), ink = admirerInk(me);
-  const kiss = { owner: me, kind: 'heartTip', head: null, charge: 0, fade: 0, draw(now) {
-    const at = kiss.head, { ctx } = env;
-    if (!at) {
-      const q = fist(me);
-      star(q.x, q.y, me.s * kiss.charge * 1.4, GOLD);
-      blit(ink.little, q.x, q.y, Math.round(me.s * kiss.charge), now, null);
-      return;
-    }
-    const size = lerp(8 * me.s, 0.84 * floorY(), easeOut(part(at.t, 1, 2)));
-    const h = pointed(at, dir, size);
-    // Keep the high shoulder in view when the loser is in the air.
-    const above = foot(h.angle + Math.PI).y * h.u;
-    const fit = Math.min(1, at.y / Math.max(1, at.y - h.y + above));
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip();
-    ctx.globalAlpha = 1 - part(kiss.fade, 0.13, 0.65);
-    art.show(fit < 1 ? pointed(at, dir, size * fit) : h, now);
-    ctx.restore();
-  }, drawFront() {
-    if (kiss.fade) thump(ink, kiss.head.x, kiss.head.y, kiss.fade * 840, floorY() * 0.33, true);
-  } };
-  props.add(kiss);
-  try {
-    setShape(me, 'side', 'side', dir);
-    Object.assign(me.pose, { grip: EMPTY, eyes: 'closed' });
-    await animate(420, g, k => {
-      me.rot = -dir * 0.13 * k;
-      me.pose.armR = 2.45 * easeOut(k);
-      kiss.charge = part(k, 0.35, 1);
-    });
-    await from.comes(g);
-    await animate(115, g, k => { me.rot = dir * lerp(-0.13, 0.19, k); me.pose.armR = 2.45 - k; });
-    await flies(g, fist(me), from, foe, at => { kiss.head = at; }, hit);
-    me.pose.eyes = 'center';
-    await animate(560, g, k => {
-      kiss.fade = k;
-      me.rot = dir * 0.19 * (1 - k);
-      me.pose.armR = 1.45 * (1 - k);
-    });
-  } finally { props.delete(kiss); art.release(); restore(); }
 }
 
 // Angle in turns. Pitch forward onto the first shoulder, roll over the notch onto the second,
@@ -298,7 +236,8 @@ const roll = [
 ];
 const across = (dir, f) => (dir > 0 ? f : 1 - f) * env.W;
 const impact = (n, k) => n === 1 ? 0.7 : lerp(n < 5 ? 0.58 : 0.51, 0.9, k);
-function heart(me, dir, t, n) {
+// tips: where the blow lands on each of them, from the first to the last.
+function heart(me, dir, t, tips) {
   const h = floorY(), start = clamp(across(dir, me.x / env.W) + 0.08, 0.09, 0.32);
   const kiss = part(t, KISS, LAND);
   const j = roll.findIndex(([ms], i) => i && ms >= t);
@@ -306,8 +245,8 @@ function heart(me, dir, t, n) {
   const k = part(t, a, b), flight = Math.sin(kiss * Math.PI);
   const angle = dir * (lerp(turn, next, k) * Math.PI * 2 + 0.32 * Math.sin(kiss * 10) * flight);
   const u = lerp(0.045, lerp(size, tall, k), kiss ** 3) * h / 60;
-  const low = foot(angle), acrossTip = impact(n, part(t, HIT, 6690));
-  const first = across(dir, impact(n, 0)) - dir * Math.sin(0.14 * Math.PI) * h * 0.435;
+  const low = foot(angle), last = tips.at(-1);
+  const first = tips[0] - dir * Math.sin(0.14 * Math.PI) * h * 0.435;
   const launch = me.x + dir * 6 * me.s, land = across(dir, start);
   const run = part(t, LAND, HIT);
   let x = lerp(launch, land, easeOut(kiss)) + dir * h * 0.04 * Math.sin(7 * kiss) * flight;
@@ -315,8 +254,8 @@ function heart(me, dir, t, n) {
   // slowing almost to a stop as the glass balances on its point.
   const along = Math.max(0, Math.abs(angle) / (Math.PI * 2) - 0.02) / 1.91;
   if (t >= LAND) x = lerp(land, first, 0.68 * along + 0.18 * run + 0.14 * part(t, 6090, HIT));
-  if (t >= HIT) x = across(dir, acrossTip) + Math.sin(angle) * 30 * u;
-  if (t >= 6870) x = lerp(across(dir, impact(n, 1)) + dir * h * 0.044, across(dir, 1 + h / env.W * 0.65), part(t, 6870, 7970));
+  if (t >= HIT) x = lerp(tips[0], last, part(t, HIT, 6690)) + Math.sin(angle) * 30 * u;
+  if (t >= 6870) x = lerp(last + dir * h * 0.044, across(dir, 1 + h / env.W * 0.65), part(t, 6870, 7970));
   const y = lerp(me.y - 8 * me.s, h - low.y * u, kiss ** 3) - flight * h * (0.31 + 0.044 * Math.sin(13 * kiss));
   return { x, y: Math.max(low.y * u * 0.6, y), angle, u, contact: x + low.x * u };
 }
@@ -352,15 +291,57 @@ function thump(ink, x, y, t, size, big) {
   ctx.restore();
 }
 
+// Where they run, in one row on each side of her: each one's mark (just before the blow) and where the blow finds it (at). Everybody has room for its
+// own width, as near to where it is meant to be as that allows. Whoever has none on its side of her goes to the other one, the nearest to her first.
+// Where there isn't room for all, they are as far apart as it goes.
+function placesFor(me, foes, dir) {
+  const n = foes.length, reach = q => Math.max(...spanOf(q).map(Math.abs)) * q.s, wide = foes.map(reach), hers = reach(me), gap = 3 * me.s;
+  const blow = i => across(dir, impact(n, i / Math.max(1, n - 1))), order = [...foes.keys()].sort((a, b) => dir * (a - b));      // (from left to right)
+  // The room that is left over, with so many of them on her left (on the side that has less of it).
+  const spare = left => Math.min(...[[order.slice(0, left), me.x], [order.slice(left), env.W - me.x]].map(([list, room]) =>
+    (list.length ? room - hers - list.reduce((sum, i) => sum + 2 * wide[i] + gap, 0) : Infinity)));
+  const wished = order.filter(i => (blow(i) - me.x || dir) < 0).length, splits = [...order.keys(), n];
+  // (A single one stays on the side it is on.)
+  const left = n === 1 ? (dir < 0 ? 1 : 0) : splits.filter(k => spare(k) >= 0).sort((a, b) => Math.abs(a - wished) - Math.abs(b - wished))[0]
+    ?? splits.sort((a, b) => spare(b) - spare(a))[0];
+  function row(list, from, to, out, wish, places) {
+    if (!list.length) return;
+    let lo = from + wide[list[0]], hi = to - wide[list.at(-1)], x = list.map(wish);
+    const next = k => wide[list[k]] + wide[list[k + 1]] + gap;
+    x.forEach((at, k) => { x[k] = Math.max(at, k ? x[k - 1] + next(k - 1) : lo); });
+    for (let k = x.length - 1; k >= 0; k--) x[k] = Math.min(x[k], k < x.length - 1 ? x[k + 1] - next(k) : hi);
+    if (x[0] < lo) {
+      if (hi < lo) lo = hi = out > 0 ? hi : lo;                    // (rather on her than off the screen)
+      const far = x.map((_, k) => x.slice(0, k).reduce((sum, _, j) => sum + next(j), 0));
+      x = far.map(d => lerp(lo, hi, d / (far.at(-1) || 1)));
+    }
+    list.forEach((i, k) => { places[i] = x[k]; });
+  }
+  const lay = wish => {
+    const places = [];
+    row(order.slice(0, left), 0, me.x - hers - gap, -1, wish, places);
+    row(order.slice(left), me.x + hers + gap, env.W, 1, wish, places);
+    return places;
+  };
+  let laid = null;
+  const now = () => (laid?.W === env.W && laid.x === me.x ? laid : laid = { W: env.W, x: me.x, at: lay(blow), mark: lay(i => blow(i) - dir * 0.115 * env.W) });
+  return {
+    side: i => (order.indexOf(i) < left ? -1 : 1), room: i => hers + wide[i] + gap, at: i => now().at[i], mark: i => now().mark[i],
+    // How far apart two of them stay who run one behind the other.
+    apart: (i, j) => Math.min(wide[i] + wide[j] + gap, Math.abs(now().at[i] - now().at[j]), Math.abs(now().mark[i] - now().mark[j])),
+  };
+}
+
 // In a duel they run for real so they can be picked up along the way. A cut leaves them
 // where they were last seen for the duel to land. In a strip they go back to their marks.
 // Keep their looks at the blow as spectators can pop before the paper peels.
-function runner(foe, i, n, dir) {
+function runner(me, foe, i, n, dir, places, claim) {
   const fight = duelOn(), duel = fight?.ultra?.targets.includes(foe);
-  const fighter = duel && fight.f.get(foe), watcher = duel && !fighter;
+  const fighter = duel && fight.f.get(foe);
   const gen = foe.gen, f = i / Math.max(1, n - 1), at = HIT + (n === 1 ? 0 : f * 460);
-  const o = { foe, at, i, n, get here() { return !o.gone && foe.gen === gen && !foe.held && cast.includes(foe); },
-    get x() { return across(dir, impact(n, f)); },
+  const side = places.side(i), room = places.room(i);
+  const o = { foe, at, i, n, side, get here() { return !o.gone && foe.gen === gen && !foe.held && cast.includes(foe); },
+    get x() { return places.at(i); },
     hit(strike) {
       o.struck = true;
       if (o.here && foe.alpha >= 0.5) {
@@ -402,6 +383,7 @@ function runner(foe, i, n, dir) {
     before(t) {
       o.restore();
       if (!o.here || t < 1560) return;
+      if (!o.claimed) { claim?.(foe); o.claimed = true; }
       if (o.struck) {
         o.saved = { alpha: foe.alpha };
         foe.alpha = 0;
@@ -410,20 +392,26 @@ function runner(foe, i, n, dir) {
       if (foe.alpha < 0.5) return;
       const run = t > 4360, walk = t > 2650, stride = (t + i * 27) / (run ? 57 : 145);
       if (walk && duel && !o.from) {
-        // A cheering spectator's own hop can still be carrying it back to its ledge.
-        if (watcher && t < 4300 && (t < 3480 || foe.jump || foe.pose.armL === 'up')) return;
         o.from = { x: foe.x, y: foe.y - foe.jump, t };
         Object.assign(foe, { anchor: null, dest: null, moving: true, jump: 0 });
       }
       const start = o.from ?? foe;
       const leave = o.from?.t ?? 2650, down = part(t, leave, leave + 660);
       const back = easeInOut(part(t, leave, Math.max(4460, leave + 730))), flee = easeInOut(part(t, 4360, at));
-      const x = lerp(lerp(start.x, o.x - dir * 0.115 * env.W, back), o.x, flee);
-      const y = lerp(start.y, floorY(), down * down);
+      const mark = places.mark(i), way = lerp(start.x, mark, back);
+      let x = lerp(way, o.x, flee);
+      // (The blow comes earlier for whoever runs behind it, so that one runs sooner. It doesn't run into it.)
+      if (flee && o.behind?.here && o.behind.side === side && o.behind.runs !== undefined) x = dir * Math.max(dir * x, dir * o.behind.runs + places.apart(i - 1, i));
+      o.runs = x;
+      // One that has to get past her leaps over her head: up there before they would touch, and down again on its mark, over all the way it has left.
+      const off = v => (v - me.x) * side / room, up = o.from && off(o.from.x) < 0 ? 1 - part(off(way), -clamp(-off(o.from.x), 1, 2.4), -0.85) : 1;
+      const over = (1 - up ** 2) * (1 - part(off(way), 0.85, clamp(off(mark), 1, 2.2)) ** 2)
+        * ((me.shape.bh + me.shape.leg) * 1.3 + 5) * me.s * part(t, leave, leave + 300);
+      const y = lerp(start.y, floorY(), down * down) - over;
       if (o.from) Object.assign(foe, { x, y, jump: 0 });
       const arms = walk ? 'up' : 'side';
-      const pose = { ...foe.pose, eyes: walk ? 'wide' : 'closed', armL: arms, armR: arms, stride, legs: walk ? 'walk' : 'stand' };
-      const picture = { x, y, pose, jump: walk ? Math.abs(Math.sin(stride)) * foe.s * (run ? 2 : 1) : wave(t, 1670, 2370) * 2 * foe.s,
+      const pose = { ...foe.pose, sit: false, eyes: walk ? 'wide' : 'closed', armL: arms, armR: arms, stride, legs: walk ? 'walk' : 'stand' };
+      const picture = { x, y, pose, jump: (walk ? Math.abs(Math.sin(stride)) * foe.s * (run ? 2 : 1) : wave(t, 1670, 2370) * 2 * foe.s),
         rot: dir * (run ? 0.21 : walk ? -0.16 : -0.08), view: run ? 'side' : 'front', face: dir, shape: run ? foe.shapes.side : foe.shapes.normal };
       o.saved = Object.fromEntries(Object.keys(picture).map(k => [k, foe[k]]));
       Object.assign(foe, picture);
@@ -489,11 +477,12 @@ function remember(me) {
   return () => { Object.assign(me, { target, view, face, rot, nextMorph, shape }); Object.assign(me.pose, pose); };
 }
 
-async function ultra(g, targets, strike) {
+async function ultra(g, targets, strike, slips = () => null) {
   const me = g.me, restore = remember(me), dir = Math.sign(targets[0]?.x - me.x) || 1;
   const art = glass(me), ink = admirerInk(me);
-  const list = [...targets].sort((a, b) => dir * (a.x - b.x)).map((foe, i) => runner(foe, i, targets.length, dir));
-  const path = t => heart(me, dir, t, list.length);
+  const foes = [...targets].sort((a, b) => dir * (a.x - b.x)), places = placesFor(me, foes, dir), list = foes.map((foe, i) => runner(me, foe, i, foes.length, dir, places, strike.claim));
+  list.forEach((o, i) => { o.behind = list[i - 1]; });
+  const path = t => heart(me, dir, t, list.map(o => o.x));
   const scene = { owner: me, kind: 'heartquake', t: 0,
     draw() {
       const t = scene.t, { ctx } = env;
@@ -533,14 +522,24 @@ async function ultra(g, targets, strike) {
   };
   props.add(scene);
   try {
-    await animate(END, g, k => {
+    let place = null, asked = targets.length !== 1;     // (it asks where it is for one alone)
+    await animateUntil(END, g, k => {
       scene.t = k * END;
       pose(me, dir, scene.t);
+      if (!asked && scene.t >= LAST) {
+        asked = true;
+        place = emptyPlace(slips, targets[0], FLIES);
+        if (place) return true;
+      }
       for (const o of list) {
         if (!o.struck && scene.t >= o.at) o.hit(strike);
         o.follow(scene.t);
       }
     });
+    if (place) {
+      props.delete(scene);
+      await shatters(g, dir, path(scene.t), place, art, ink);
+    }
   } finally {
     props.delete(scene);
     for (const o of list) o.release();
@@ -549,4 +548,7 @@ async function ultra(g, targets, strike) {
   }
 }
 
-export default { label: 'Crushing kiss', ultra, meets: { lands: HELD, clash }, comes, through };
+// (Rather away from her.)
+const clear = (me, foe) => [{ side: foe.x < me.x ? -1 : 1 }, { side: foe.x < me.x ? 1 : -1 }];
+
+export default { label: 'Crushing kiss', ultra, clear };
