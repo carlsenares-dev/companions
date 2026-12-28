@@ -1,6 +1,6 @@
-// new-looks: 33 checks, on the preview
-// Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
-// on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
+// new-looks: 58 checks, on the preview
+// Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: the list of kinds
+// and the one that is open, what is tried on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
@@ -17,7 +17,7 @@ async function listens(me) {
   return me;
 }
 const on = (me, key, type) => me.on(key).dispatchEvent(new me.w.PointerEvent(type, { bubbles: type !== 'pointerenter' && type !== 'pointerleave', pointerType: 'mouse' }));
-const leaves = (me, key) => me.on(key).closest('.choices').dispatchEvent(new me.w.PointerEvent('pointerleave', { pointerType: 'mouse' }));
+const leaves = (me, key) => me.on(key).closest('[role="group"]').dispatchEvent(new me.w.PointerEvent('pointerleave', { pointerType: 'mouse' }));
 const told = me => me.one('.told').textContent, undo = (me, more = {}) => me.key('z', { metaKey: true, ...more }), set = (me, id = 'bit') => JSON.stringify(me.runtime.getCompanion(id));
 // One of somebody's own, colored without the editor.
 async function skinFor(me, whose, name, hex) {
@@ -47,23 +47,33 @@ await part('the page', async () => {
 await part('trying on', async () => {
   me.panel.choose('clawd'); await pause(60);
   const before = set(me, 'clawd'), kept = JSON.stringify({ ...localStorage }), wrong = [], seen = {};
-  for (const [key, what] of [['skin:gold', 'gold'], ['skin:blue', 'blue'], ['hat:crown', 'a crown'], ['clothes:none', 'nothing on']]) {
+  for (const [kind, key, what] of [['skin', 'skin:gold', 'gold'], ['skin', 'skin:blue', 'blue'], ['hat', 'hat:crown', 'a crown'], ['clothes', 'clothes:none', 'nothing on']]) {
+    await me.kind(kind);
+    const listed = me.on(`kind:${kind}`).textContent;
     on(me, key, 'pointerenter'); await pause(260);
     if (set(me, 'clawd') !== before) wrong.push(`${what} was saved`);
     if (me.asks.scene !== 'close') wrong.push(`${what}: ${me.asks.scene}`);
-    const name = me.on(key).querySelector('small');
-    seen[what] = name ? me.w.getComputedStyle(name).display : 'no name';
+    // (A dot's name stands beside the heading while it's tried on, a figure's is always there.)
+    const name = me.on(key).querySelector('small') ?? me.on(key).closest('.some').querySelector('h3 span');
+    seen[what] = name?.textContent ?? 'no name';
+    if (!me.seen(name)) wrong.push(`${what}: its name isn’t seen`);
+    if (me.on(`kind:${kind}`).textContent !== listed) wrong.push(`${what}: the list says it’s worn`);
     leaves(me, key); await pause(260);
   }
-  check('skins, a hat and clothes: nothing of it is saved', wrong.length ? wrong : seen, !wrong.length && JSON.stringify({ ...localStorage }) === kept);
+  check('skins, a hat and clothes: each says its name, the list goes on saying what is worn, and nothing of it is saved', wrong.length ? wrong : seen, !wrong.length && JSON.stringify({ ...localStorage }) === kept);
+  await me.kind('hat');
   const none = me.on('hat:none');
   check('“None” is a word and has no picture; the other hats have one', none.textContent, none.textContent === 'None' && !none.querySelector('canvas') && !!me.on('hat:crown').querySelector('canvas'));
+  const box = el => [el.offsetWidth, el.offsetHeight], name = el => Math.round(el.querySelector('small').getBoundingClientRect().top);
+  check('it is as large as the pictures, and its word stands where their names do', [none, me.on('hat:crown')].map(el => [box(el), name(el)]), String(box(none)) === String(box(me.on('hat:crown'))) && name(none) === name(me.on('hat:crown')));
+  await me.kind('skin');
   on(me, 'skin:gold', 'pointerenter'); await pause(260);
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
   check('what is pressed is what stays', me.runtime.getCompanion('clawd').skin, me.runtime.getCompanion('clawd').skin === 'blue' && me.on('skin:blue').getAttribute('aria-pressed') === 'true');
   undo(me); await until(() => set(me, 'clawd') === before, 'as it was');
-  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.one('[data-focus^="chute:"]'); });
+  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.on('kind:parachute'); });
   me.panel.choose(flyer); await pause(60);
+  await me.kind('parachute');
   const color = me.runtime.getCompanion(flyer).parachute.color;
   me.on('chute:gold').scrollIntoView({ block: 'nearest' }); on(me, 'chute:gold', 'pointerenter'); await pause(260);
   const air = me.asks.scene;
@@ -71,12 +81,34 @@ await part('trying on', async () => {
   check(`a parachute’s color is seen in the air, and saved no more than the rest (${flyer})`, `${air}, then ${me.asks.scene}`, air === 'chute' && me.asks.scene === 'close' && me.runtime.getCompanion(flyer).parachute.color === color);
 });
 
+await part('what is tried on, and its control goes', async () => {
+  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.on('kind:parachute'); }), box = menu(me).parentElement, seen = {};
+  // (Longer than anything takes that waits until something is tried on, or until that is over.)
+  const later = () => pause(400), ways = {
+    async 'its parachute is switched off elsewhere'() { me.runtime.setCompanion(flyer, { does: { parachute: false } }); await later(); },
+    async 'another kind'() { await me.kind('skin'); await later(); },
+    async 'another companion'() { me.panel.choose('bit'); await later(); me.panel.choose(flyer); },
+    async 'the menu is hidden'() { me.panel.hide(); await later(); me.panel.show(); },
+    async 'what the menu stands in is closed'() { box.style.display = 'none'; await later(); box.style.display = ''; },
+  };
+  for (const [way, goes] of Object.entries(ways)) for (const [when, wait] of [['', 260], [', before it’s seen', 0]]) {
+    me.runtime.setCompanion(flyer, { does: { parachute: true } });
+    me.panel.choose(flyer); await pause(60); await me.kind('parachute'); me.on('chute:gold').scrollIntoView({ block: 'nearest' });
+    on(me, 'chute:gold', 'pointerenter'); await pause(wait);
+    const before = me.asks.scene;
+    await goes(); await pause(60);
+    seen[way + when] = `${before}, ${me.asks.scene}`;
+  }
+  check('it’s over, whatever took it away', seen, Object.entries(seen).every(([way, its]) => its === (way.endsWith('seen') ? 'close, close' : 'chute, close')));
+});
+
 await part('a press', async () => {
   me.close(); me = await listens(await openFresh([760, 532]));
   me.runtime.setCompanion('clawd', { skin: 'original', outfit: { head: 'none', body: 'none' } });
   me.panel.choose('clawd'); await pause(100);
   const body = () => me.one('.body'), wrong = [];
-  for (const key of ['skin:gold', 'skin:blue', 'skin:original', 'hat:crown', 'hat:none', 'clothes:cape']) {
+  for (const [kind, key] of [['skin', 'skin:gold'], ['skin', 'skin:blue'], ['skin', 'skin:original'], ['hat', 'hat:crown'], ['hat', 'hat:none'], ['clothes', 'clothes:cape']]) {
+    await me.kind(kind);
     const el = me.on(key);
     if (!el) { wrong.push(`there is no ${key}`); continue; }
     el.scrollIntoView({ block: 'center' }); await pause(40);
@@ -99,6 +131,7 @@ await part('how large', async () => {
   me.close(); me = await listens(await openFresh());
   me.runtime.setOptions({ companions: ['bit', 'clawd'] });
   me.panel.choose('bit'); await pause(60);
+  await me.kind('size');
   const slide = () => me.on('size').closest('.slider'), enter = type => slide().dispatchEvent(new me.w.PointerEvent(type, { pointerType: 'mouse' })), shown = () => JSON.stringify(me.asks);
   const alone = shown();
   enter('pointerenter'); await pause(20); enter('pointerleave'); await pause(200);
@@ -106,9 +139,9 @@ await part('how large', async () => {
   enter('pointerenter'); await pause(200);
   const others = { ...me.asks };
   check('the pointer on it: the others stand beside it, to compare; one that only crosses it changes nothing', others, crossed === alone && others.scene === 'line' && others.front === 'bit' && others.cast.includes('clawd') && others.cast.includes('bit'));
-  on(me, 'skin:gold', 'pointerenter'); await pause(60);
-  check('gone on to a skin, they are gone', shown(), shown() === alone);
-  leaves(me, 'skin:gold'); await pause(300);
+  await me.kind('skin'); await pause(60);
+  check('gone on to the skins, they are gone', shown(), shown() === alone);
+  await me.kind('size');
   // Pulled from the middle to the largest, over two steps, and let go beside it.
   const input = me.on('size'), at = el => { const b = el.getBoundingClientRect(); return { clientX: b.right + 60, clientY: b.top + 60 }; }, send = (type, more) => (type === 'pointerdown' ? input : me.d.body).dispatchEvent(new me.w.PointerEvent(type, { bubbles: true, composed: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, ...more }));
   send('pointerdown', {}); await pause(40);
@@ -121,11 +154,18 @@ await part('how large', async () => {
   // With the keyboard: as long as it is there.
   me.on('size').focus(); me.key('ArrowRight', {}, me.on('size')); await pause(60);
   const typed = me.asks.scene;
-  me.on('skin:original').focus(); await pause(60);
+  me.on('tab:looks').focus(); await pause(60);
   check('with the keyboard it’s the same', `${typed}, then ${me.asks.scene}`, typed === 'line' && me.asks.scene === 'close');
+  const input2 = me.on('size'), own = input2.value;
+  me.runtime.setCompanion('clawd', { size: 0 });
+  me.runtime.setOptions({ size: 7 }); await pause(80);
+  check('everyone’s size is another one while its own is open: that stays, and the list says what is so', [me.on('size').value, me.on('kind:size').textContent], me.on('size') === input2 && input2.value === own && me.runtime.getCompanion('bit').size === Number(own) - 2);
+  me.runtime.setOptions({ size: 5 }); me.runtime.setCompanion('bit', { size: 0 }); await pause(40);
+  await me.kind('skin');
 });
 
 await part('what is hard to see', async () => {
+  await me.kind('skin');
   const wrong = [];
   for (const theme of ['light', 'dark']) {
     me.runtime.setPreference('panel.theme', theme); me.panel.refresh(); await pause(80);
@@ -143,6 +183,155 @@ await part('icons', async () => {
   check('every icon is made of pixels, also in what is drawn by the parts that today’s menu has, too', wrong, !!me.on('recolor').querySelector('.ic svg') && !wrong.length);
 });
 
+// ---------- the list, and the kind that is open ----------
+const boxOf = el => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom].map(Math.round); };
+const KINDS = me => me.all('.of-looks [role="tab"]').map(el => el.dataset.focus.slice(5));
+await part('the list', async () => {
+  me.close(); me = await listens(await openFresh());
+  me.panel.choose('clawd'); await pause(100);
+  const around = () => ['.stage', '.tabs', '.of-looks', '.of-looks [role="tab"]:last-child'].map(one => boxOf(me.one(one)).join()).join(' '), before = around(), kinds = KINDS(me), wrong = [], groups = {};
+  for (const kind of [...kinds.slice(1), kinds[0]]) {
+    await me.kind(kind); await pause(40);
+    const open = me.all('.kind'), panel = open[0];
+    groups[kind] = me.all('.kind [data-focus]').length;
+    if (open.length !== 1 || panel.getAttribute('role') !== 'tabpanel' || !panel.classList.contains(kind)) wrong.push(`${kind}: ${open.map(one => one.className)}`);
+    if (panel.getAttribute('aria-label') !== me.on(`kind:${kind}`).querySelector('b').textContent) wrong.push(`${kind}: the panel is called ${panel.getAttribute('aria-label')}`);
+    if (around() !== before) wrong.push(`${kind}: ${before} became ${around()}`);
+    for (const its of me.all('.at-side > *')) if (boxOf(its)[2] > boxOf(panel)[0]) wrong.push(`${kind}: “${its.textContent.slice(0, 24)}” lies on it`);
+    if (me.focus() !== `kind:${kind}`) wrong.push(`${kind}: the focus is on ${me.focus()}`);
+  }
+  check('one kind is open beside it, and going to another one moves nothing around it', wrong.length ? wrong : groups, !wrong.length && kinds.join() === 'skin,hat,clothes,size,parachute' && Object.values(groups).every(count => count > 0));
+  for (const [kind, key] of [['skin', 'skin:gold'], ['hat', 'hat:crown'], ['clothes', 'clothes:cape'], ['parachute', 'chute:gold'], ['parachute', 'pattern:stripes']]) {
+    await me.kind(kind);
+    if (!me.on(key)) { wrong.push(`there is no ${key}`); continue; }
+    const name = me.on(key).getAttribute('aria-label');
+    await me.click(key); await pause(60);
+    const says = me.on(`kind:${kind}`).querySelector('small span').textContent;
+    if (!says.toLowerCase().includes(name.toLowerCase())) wrong.push(`${key}: the list says ${says}, not ${name}`);
+    if (around() !== before) wrong.push(`${key}: ${before} became ${around()}`);
+  }
+  check('it says what is worn as soon as that is pressed, and stays exactly where it is', wrong.length ? wrong : KINDS(me).map(kind => me.on(`kind:${kind}`).getAttribute('aria-label')), !wrong.length);
+  // Only what is chosen has a field and a frame.
+  const plates = [];
+  for (const kind of ['skin', 'hat', 'clothes', 'parachute']) {
+    await me.kind(kind);
+    for (const el of me.all('.kind .choice')) { const look = me.w.getComputedStyle(el), bare = look.getPropertyValue('--fill').trim() === 'transparent'; if (el.classList.contains('on') === bare) plates.push(`${el.dataset.focus}: ${look.getPropertyValue('--fill')}`); }
+  }
+  check('only what is chosen has a field', plates, !plates.length);
+});
+
+await part('the list with the keyboard', async () => {
+  const open = () => KINDS(me).filter(kind => me.on(`kind:${kind}`).getAttribute('aria-selected') === 'true').join(), press = key => { me.key(key); return `${key}: ${open()}, ${me.focus()}`; };
+  await me.kind('skin'); me.on('kind:skin').focus();
+  const seen = [press('ArrowDown'), press('ArrowRight'), press('End'), press('ArrowDown'), press('Home'), press('ArrowUp')], stops = me.all('.of-looks [tabindex="0"]').length;
+  check('upright, the arrows up and down go through it and open what they reach; it’s one stop for the Tab key', seen, seen.join('; ') === 'ArrowDown: hat, kind:hat; ArrowRight: hat, kind:hat; End: parachute, kind:parachute; ArrowDown: parachute, kind:parachute; Home: skin, kind:skin; ArrowUp: skin, kind:skin' && stops === 1);
+  me.close(); me = await listens(await openFresh([760, 532]));
+  me.panel.choose('clawd'); await pause(80);
+  const ways = {};
+  for (const dir of ['ltr', 'rtl']) {
+    menu(me).dir = dir;
+    await me.kind('skin'); me.on('kind:skin').focus();
+    ways[dir] = [press(dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'), press('ArrowDown'), press(dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft')];
+  }
+  menu(me).dir = '';
+  // Undo opens the kind it has changed: whoever is in the list goes on from there, and nobody else is taken anywhere.
+  me.runtime.setCompanion('clawd', { outfit: { head: 'none' } });
+  await me.kind('hat'); await me.click('hat:crown'); me.on('kind:hat').focus(); press('End'); press('ArrowLeft');
+  const from = me.focus();
+  undo(me); await until(() => open() === 'hat', 'the hats').catch(() => {}); await pause(40);
+  const at = [from, open(), me.focus()], next = press('ArrowRight');
+  undo(me, { shiftKey: true }); await until(() => told(me).startsWith('Redone'), 'the crown again').catch(() => {});
+  await me.kind('size'); me.on('tab:looks').focus();
+  undo(me); await until(() => open() === 'hat', 'the hats once more').catch(() => {}); await pause(40);
+  check('Undo opens another kind: the focus goes with it when it was in the list, and else stays where it was', [at, next, open(), me.focus()], at.join() === 'kind:size,hat,kind:hat' && next.startsWith('ArrowRight: clothes') && open() === 'hat' && me.focus() === 'tab:looks');
+  check('lying above, the arrows to the side do, in the direction it’s read', { ways, is: me.one('.of-looks').getAttribute('aria-orientation') }, me.one('.of-looks').getAttribute('aria-orientation') === 'horizontal' && Object.values(ways).every(way => way.map(one => one.split(': ')[1]).join() === 'hat, kind:hat,hat, kind:hat,skin, kind:skin'));
+});
+
+// The letters twice as large: whoever has set them so in the browser.
+const twice = me => me.d.head.append(Object.assign(me.d.createElement('style'), { textContent: '.companions-menu.companions-look { --text: 28px; --text-mid: 26px; --text-small: 24px; --text-head: 30px; }' }));
+await part('the list where there is little room', async () => {
+  const wrong = [], ways = {};
+  for (const [size, isTwice] of [[[1040, 752], false], [[1040, 752], true], [[760, 532], false], [[760, 532], true], [[699, 600], false], [[360, 640], false], [[360, 640], true]]) for (const dir of ['ltr', 'rtl']) {
+    me.close(); me = await listens(await openFresh(size));
+    if (isTwice) twice(me);
+    menu(me).dir = dir;
+    me.runtime.setCompanion('clawd', { outfit: { head: 'crown' } });
+    me.panel.choose('clawd'); await pause(120); me.panel.refresh(); await pause(80);
+    const where = `${size.join(' x ')}${isTwice ? ', letters twice as large' : ''}, ${dir}`, body = me.one('.body');
+    ways[where] = me.one('.of-looks').getAttribute('aria-orientation');
+    for (const tab of me.all('.tabs [role="tab"]')) if (tab.scrollHeight > tab.clientHeight + 1) wrong.push(`${where}: “${tab.textContent}” is ${tab.scrollHeight} high in a tab of ${tab.clientHeight}`);
+    for (const kind of KINDS(me)) {
+      await me.kind(kind); await pause(20);
+      const pane = body.getBoundingClientRect(), begins = el => el.getBoundingClientRect()[dir === 'rtl' ? 'right' : 'left'];
+      for (const worn of me.all('.of-looks bdi')) if (Math.abs(begins(worn) - begins(worn.closest('small'))) > 1.5) wrong.push(`${where}, ${kind}: “${worn.textContent}” isn’t under its title`);
+      if (body.scrollWidth > body.clientWidth + 1) wrong.push(`${where}, ${kind}: ${body.scrollWidth} wide in ${body.clientWidth}`);
+      for (const el of [...me.all('.of-looks [role="tab"], .of-looks b, .of-looks small > span, .kind > *, .kind button, .kind small')]) {
+        const b = el.getBoundingClientRect();
+        if (b.width && (b.left < pane.left - 0.5 || b.right > pane.right + 0.5)) wrong.push(`${where}, ${kind}: ${el.dataset.focus ?? el.className} “${el.textContent.slice(0, 20)}” from ${Math.round(b.left)} to ${Math.round(b.right)}`);
+        if (el.matches('b, small, small > span') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) wrong.push(`${where}, ${kind}: “${el.textContent}” is cut off`);
+      }
+    }
+    me.runtime.setCompanion('clawd', { outfit: { head: 'none' } });
+  }
+  check('nothing is cut off or goes on sideways, with whatever is open', wrong.length ? wrong.slice(0, 8) : ways, !wrong.length);
+  check('beside it where there is room, else above it', ways, ways['1040 x 752, ltr'] === 'vertical' && ['1040 x 752, letters twice as large, ltr', '760 x 532, ltr', '699 x 600, ltr', '360 x 640, ltr'].every(where => ways[where] === 'horizontal'));
+  // Scrolled down, the list above is still there, and what the keyboard reaches isn't behind it.
+  me.close(); me = await listens(await openFresh([360, 640]));
+  me.panel.choose('clawd'); await pause(80);
+  await me.kind('clothes');
+  const list = me.one('.of-looks'), body = me.one('.body'), top = () => Math.round(list.getBoundingClientRect().top - body.getBoundingClientRect().top), hidden = [], those = me.all('.kind .choice');
+  body.scrollTop = body.scrollHeight; await pause(60);
+  const at = top(), far = body.scrollTop;
+  those.at(-1).focus({ preventScroll: true });
+  for (let n = 0; n < those.length; n++) { me.key('ArrowLeft'); await pause(5); const el = me.d.activeElement; if (el.getBoundingClientRect().top < list.getBoundingClientRect().bottom - 0.5) hidden.push(el.dataset.focus); }
+  check('scrolled down it’s still there, and what the arrows reach is never behind it', { top: at, scrolled: far, hidden }, at === 0 && far > 20 && !hidden.length && me.focus() === 'clothes:none');
+});
+
+await part('the list in a low window', async () => {
+  me.close(); me = await listens(await openFresh([360, 420])); twice(me);
+  const { id: nova } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
+  me.panel.choose(nova); await pause(120);
+  const pane = () => me.one('.body').getBoundingClientRect(), wrong = [], ways = [];
+  me.on('kind:skin').focus();
+  for (const key of ['End', 'ArrowLeft', 'Home', 'End']) {
+    me.key(key); await pause(60);
+    const b = me.d.activeElement.getBoundingClientRect(), { top, bottom } = pane();
+    ways.push(`${key}: ${me.focus()}`);
+    if (b.top < top - 0.5 || b.bottom > bottom + 0.5) wrong.push(`${key}: ${me.focus()} from ${Math.round(b.top)} to ${Math.round(b.bottom)}, the page from ${Math.round(top)} to ${Math.round(bottom)}`);
+  }
+  const { scrollHeight, clientHeight } = me.one('.body');
+  check('the kind that the keyboard opens is in view', { wrong, ways, scrollHeight, clientHeight }, !wrong.length && ways.at(-1) === 'End: kind:made' && scrollHeight > clientHeight + 40);
+  await me.made.remove(nova);
+});
+
+await part('ways to a kind', async () => {
+  me.close(); me = await listens(await openFresh());
+  me.runtime.setOptions({ companions: ['bit', 'clawd'] });
+  me.panel.choose('clawd'); await pause(60);
+  const open = () => KINDS(me).find(kind => me.on(`kind:${kind}`).getAttribute('aria-selected') === 'true') ?? 'nothing';
+  await me.click('hat:crown'); await me.kind('size');
+  undo(me); await until(() => told(me).startsWith('Undone'), 'the Undo');
+  const undone = [open(), me.on('hat:none')?.getAttribute('aria-pressed')];
+  await me.kind('clothes');
+  undo(me, { shiftKey: true }); await until(() => told(me).startsWith('Redone'), 'the Redo');
+  check('Undo and Redo open the kind they have changed', [undone, open(), me.on('hat:crown')?.getAttribute('aria-pressed')], undone.join() === 'hat,true' && open() === 'hat' && me.on('hat:crown').getAttribute('aria-pressed') === 'true');
+  await me.click('add');
+  const field = me.on('find');
+  field.focus(); field.value = 'hoodie'; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(80);
+  await me.click('add:clawd');
+  const found = open();
+  await me.click('back');
+  const back = me.on('find').value;
+  await me.click('add:clawd'); await me.kind('size'); await me.click('back'); await me.click('add:clawd');
+  check('a search that found one by its clothes opens them on its page, and Back leads to the search', [found, back, open()], found === 'clothes' && back === 'hoodie' && open() === 'clothes');
+  const bare = Object.keys(me.runtime.inspect.all).find(id => !me.runtime.inspect.all[id].design.outfits?.includes('body'));
+  me.panel.choose(bare); await pause(60);
+  const there = [KINDS(me).includes('clothes'), open()];
+  me.panel.choose('clawd'); await pause(60);
+  check('another companion’s page has the same kind open, and where there is none of it its skins', [bare, ...there, open()], !there[0] && there[1] === 'skin' && open() === 'clothes');
+  me.runtime.setCompanion('clawd', { outfit: { head: 'none' } });
+});
+
 await part('names, in every size and both directions', async () => {
   const wrong = [];
   let names = 0;
@@ -151,18 +340,28 @@ await part('names, in every size and both directions', async () => {
     menu(me).dir = dir;
     (await me.w.eval("import('/ui/theme.js')")).saveLook(me.runtime, 'dots', how);
     me.panel.choose('chrome'); await pause(100);
-    const page = me.one('.body'), pane = page.getBoundingClientRect(), where = `${size.join(' x ')}, ${dir}, ${how}`;
-    if (page.scrollWidth > page.clientWidth + 1 && dir === 'ltr') wrong.push(`${where}: the page is too wide`);
-    for (const el of me.all('.choice')) {
-      const name = el.querySelector('small');
-      if (!name) continue;
-      el.dispatchEvent(new me.w.PointerEvent('pointerenter', { pointerType: 'mouse' }));
-      const b = name.getBoundingClientRect();
-      names++;
-      if (b.left < pane.left - 0.5 || b.right > pane.right + 0.5) wrong.push(`${where}: “${name.textContent}” at ${Math.round(b.left)} to ${Math.round(b.right)}`);
+    const page = me.one('.body'), where = `${size.join(' x ')}, ${dir}, ${how}`;
+    for (const kind of KINDS(me)) {
+      await me.kind(kind);
+      const pane = page.getBoundingClientRect();
+      for (const el of me.all('.kind .choice')) {
+        const name = el.querySelector('small');
+        if (!name) continue;
+        const b = name.getBoundingClientRect(), its = el.getBoundingClientRect();
+        names++;
+        if (!me.seen(name) || b.left < pane.left - 0.5 || b.right > pane.right + 0.5 || b.left < its.left - 0.5 || b.right > its.right + 0.5 || b.bottom > its.bottom + 0.5) wrong.push(`${where}: “${name.textContent}” at ${Math.round(b.left)} to ${Math.round(b.right)}`);
+      }
+      // (A dot's stands beside the heading while the pointer is on it.)
+      for (const key of kind === 'skin' && how === 'dots' ? ['skin:blue', 'skin:white'] : []) {
+        on(me, key, 'pointerenter'); await until(() => me.one('.kind h3 span'), `the name of ${key}`);
+        const name = me.one('.kind h3 span'), b = name?.getBoundingClientRect();
+        names++;
+        if (!me.seen(name) || b.left < pane.left - 0.5 || b.right > pane.right + 0.5) wrong.push(`${where}: the name of ${key} isn’t seen`);
+        leaves(me, key); await until(() => !me.one('.kind h3 span'), 'it to go');
+      }
     }
   }
-  check('each name stands within the page', wrong.length ? wrong.slice(0, 8) : `${names} names`, !wrong.length && names > 300);
+  check('each name is there and stands under its picture, within the page', wrong.length ? wrong.slice(0, 8) : `${names} names`, !wrong.length && names > 300);
 });
 
 // ---------- what somebody made ----------
@@ -183,6 +382,46 @@ await part('their own skins', async () => {
   undo(me, { shiftKey: true }); await until(() => me.runtime.getCompanion('bit').skin === sunset, 'Sunset');
   check('Undo and Redo go to it and from it', told(me), told(me) === say('frame.redone', { what: say('frame.of', { name: 'Bit', what: 'Sunset' }) }));
   check('none of this has touched what is kept of them', keptOf() === kept, keptOf() === kept);
+});
+
+await part('leaving a tab while its editor opens', async () => {
+  for (const [source, button, tab] of [[me.skins, `skin:change:bit:${sunset}`, 'moves'], [me.animations, 'moves:new:walk', 'looks']]) {
+    const { open } = source;
+    let release;
+    source.open = async (...args) => {
+      const answer = await open(...args);
+      return new Promise(done => { release = () => done(answer); });
+    };
+    await me.click(button);
+    if (source === me.animations) await me.click(me.one('.pop button'));
+    await until(() => release, 'the editor to be ready');
+    source.open = open;
+    await me.click(`tab:${tab}`);
+    release();
+    await pause(60);
+    check(`a late answer leaves ${tab} open`, me.focus(), !me.editor() && me.on(`tab:${tab}`).getAttribute('aria-selected') === 'true');
+  }
+});
+
+await part('leaving a kind while its editor opens', async () => {
+  const { open } = me.skins, open1 = () => KINDS(me).find(kind => me.on(`kind:${kind}`).getAttribute('aria-selected') === 'true');
+  // Presses a button that opens an editor, does something else while its file is read, and only then the file is there.
+  async function meanwhile(button, does) {
+    let release;
+    me.skins.open = async (...args) => { const answer = await open(...args); return new Promise(done => { release = () => done(answer); }); };
+    await me.kind('skin'); await me.click(button); await until(() => release, 'the editor to be ready');
+    me.skins.open = open;
+    await does(); release(); await pause(80);
+    return [button.split(':')[1], !!me.editor(), open1()].join();
+  }
+  me.panel.choose('bit'); await pause(60);
+  const seen = [await meanwhile('skins:make', () => me.click('kind:hat')), await meanwhile(`skin:change:bit:${sunset}`, () => me.click('kind:size'))];
+  await me.kind('hat'); await me.click('hat:crown');
+  seen.push(await meanwhile('skins:make', async () => { undo(me); await until(() => open1() === 'hat', 'the hats'); }));
+  check('a late answer leaves the other kind open, also when Undo has opened it', seen, seen.join(' ') === 'make,false,hat change,false,size make,false,hat');
+  const same = await meanwhile('skins:make', () => me.click('kind:skin'));
+  check('a press on the kind that is open anyway changes nothing: the editor comes', same, same.startsWith('make,true'));
+  await me.click('back'); await me.gone();
 });
 
 await part('deleted, with another page and another window open', async () => {
@@ -213,8 +452,9 @@ await part('one that somebody made', async () => {
   const source = paint(paint(emptySource('noLegs', 16, 16), 'front', Array.from({ length: 64 }, (_, i) => [4 + i % 8, 4 + Math.floor(i / 8)]), BLUE), 'front', [[6, 6], [6, 7], [9, 6], [9, 7]], '#1b2a40'), luma = newMadeId();
   await me.drafts.keep(luma, source, 'Luma');
   await me.drafts.use(luma, { design: build(source, { name: 'Luma' }).design, source, name: 'Luma' });
-  me.panel.choose(luma); await until(() => me.on('made:name'), 'its page');
-  check('it can be changed; one of ours has no such button, and offers a copy', me.on('made:edit').textContent, !!me.on('made:edit') && !me.on('made:copy'));
+  me.panel.choose(luma); await pause(60);
+  await me.kind('made'); await until(() => me.on('made:name'), 'its card');
+  check('its card is a kind of its own, and it can be changed; one of ours has neither, and offers a copy', me.on('made:edit').textContent, !!me.on('made:edit') && !me.on('made:copy'));
   const field = me.on('made:name');
   field.focus(); field.value = 'Lumi'; field.dispatchEvent(new me.w.Event('input', { bubbles: true }));
   me.runtime.setCompanion(luma, { skin: 'gold' }); me.runtime.setOptions({ size: 6 }); await pause(80);
@@ -237,13 +477,40 @@ await part('one that somebody made', async () => {
   await me.made.remove(luma);
   // How high somebody stands in a small picture, in points. (A few of a player skin's suits are much taller than it is.)
   const { id: nova } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
-  me.panel.choose(nova); await until(() => me.on('clothes:thornarmor'), 'its suits');
-  me.on('clothes:suit').scrollIntoView({ block: 'center' });
+  me.panel.choose(nova); await pause(60);
+  await me.kind('clothes'); await until(() => me.on('clothes:thornarmor'), 'its suits');
   const high = key => { const canvas = me.on(key).querySelector('canvas'), { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), rows = []; for (let i = 3; i < data.length; i += 4) if (data[i]) rows.push(Math.floor(i / 4 / canvas.width)); return rows.length ? (rows.at(-1) - rows[0] + 1) * canvas.clientHeight / canvas.height : 0; };
-  await until(() => high('clothes:suit') && high('clothes:thornarmor'), 'their pictures');
-  const highs = Object.fromEntries(['suit', 'cape', 'moonarmor', 'thornarmor'].map(key => [key, Math.round(high(`clothes:${key}`))]));
+  const highs = {};
+  for (const key of ['suit', 'cape', 'moonarmor', 'thornarmor']) {           // (one is drawn when it comes into view)
+    me.on(`clothes:${key}`).scrollIntoView({ block: 'center' });
+    await until(() => high(`clothes:${key}`), `the picture of ${key}`);
+    highs[key] = Math.round(high(`clothes:${key}`));
+  }
+  await me.kind('made');
   check('a tall suit in the row doesn’t make the others tiny', highs, highs.suit >= 30 && highs.cape >= 30 && highs.thornarmor > highs.suit);
-  await me.made.remove(nova);
+  for (const dir of ['ltr', 'rtl']) {
+    menu(me).dir = dir;
+    const arms = () => me.made.get(nova).source.arms, seen = [];
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']) {
+      const before = arms(), button = me.on(`made:arms:${before}`);
+      button.focus(); me.key(key, {}, button);
+      await until(() => arms() !== before, 'the next arms');
+      seen.push(arms());
+    }
+    check(`the arms follow both arrows in ${dir}`, seen, seen.join() === (dir === 'rtl' ? 'slim,wide,auto,wide,slim,auto' : 'wide,slim,auto,slim,wide,auto'));
+  }
+  menu(me).dir = '';
+  // Taken away over there while its clothes are open here.
+  const problems = [], other = window.__companion;
+  me.w.addEventListener('error', event => problems.push(event.message));
+  await me.kind('clothes');
+  await until(() => other.made.isMade(nova), 'it in the other window');
+  await other.made.remove(nova);
+  await until(() => me.title() !== 'Nova', 'its page to go');
+  const gone = me.title();
+  me.panel.choose('clawd'); await pause(60);
+  check('one that is taken away while its clothes are open: its page goes, and the next one opens as ever', { gone, then: me.title(), open: KINDS(me).filter(kind => me.on(`kind:${kind}`).getAttribute('aria-selected') === 'true'), problems },
+    !me.runtime.inspect.all[nova] && me.title() === 'Clawd' && !!me.one('.kind .choice') && !problems.length);
 });
 
 await part('in the end', async () => {
@@ -252,6 +519,23 @@ await part('in the end', async () => {
   const now = me.skins.list('bit').skins.map(({ name }) => name).sort();
   check('opened anew, everything of theirs is there as it was', now, now.join() === 'Moss,Sunset' && me.runtime.getCompanion('bit').skin === sunset);
   for (const id of [sunset, moss]) await me.skins.remove('bit', id);
+  const { w, panel } = me, errors = [], listen = w.addEventListener.bind(w);
+  listen('error', event => errors.push(event.message));
+  let release;
+  w.addEventListener = (type, fn, options) => {
+    if (type === 'pointerup') release = options?.signal;
+    listen(type, fn, options);
+  };
+  for (const leave of ['openApp', 'destroy']) {
+    panel.choose('bit');
+    await me.kind('size');
+    release = null;
+    on(me, 'size', 'pointerdown');
+    panel[leave]();
+    const ended = release?.aborted;
+    w.dispatchEvent(new w.PointerEvent('pointerup'));
+    check(`leaving during a pull removes the release listener (${leave})`, [ended, errors], ended && !errors.length);
+  }
   me.close();
 });
 return JSON.stringify(results);

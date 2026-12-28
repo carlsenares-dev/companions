@@ -89,15 +89,28 @@ export function seg({ options, value, onPick, label, cls = '', focus }) {
     onclick: () => onPick(v) }, text));
   if (!options.some(([v]) => v === value) && buttons[0]) buttons[0].tabIndex = 0;
   const group = h('div', { class: ('seg ' + cls).trim(), role: 'radiogroup', 'aria-label': label }, buttons);
-  group.addEventListener('keydown', e => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const at = buttons.indexOf(e.target), next = buttons[(at + step + buttons.length) % buttons.length];
-    next.focus();
-    next.click();
-  });
+  group.addEventListener('keydown', radioKeys);
   return group;
+}
+
+function arrowStep(row, key) {
+  if (key === 'ArrowUp') return -1;
+  if (key === 'ArrowDown') return 1;
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return 0;
+  const right = getComputedStyle(row).direction === 'rtl' ? -1 : 1;
+  return key === 'ArrowRight' ? right : -right;
+}
+
+// Only the choices take part, even where each has other buttons beside it.
+export function radioKeys(event) {
+  const group = event.currentTarget;
+  if (!event.target.matches('[role="radio"]') || event.metaKey || event.ctrlKey || event.altKey) return;
+  const step = arrowStep(group, event.key);
+  if (!step) return;
+  event.preventDefault();
+  const buttons = [...group.querySelectorAll('[role="radio"]')], at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
+  next.focus();
+  next.click();
 }
 
 // A row of choices (seg) without room for all of them on one line (a phone, a long language)
@@ -136,8 +149,8 @@ export function oneStop(row, selector = 'button') {
   row.addEventListener('focusin', e => { const on = e.target.closest?.(selector); if (on) stopAt(on); });
   row.addEventListener('keydown', e => {
     const list = items(), at = list.indexOf(e.target.closest?.(selector));
-    const to = at < 0 ? -1 : { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: list.length - 1 }[e.key];
-    if (to == null || !list[to]) return;
+    const step = arrowStep(row, e.key), to = step ? at + step : { Home: 0, End: list.length - 1 }[e.key];
+    if (at < 0 || !list[to]) return;
     e.preventDefault();
     list[to].focus();
   });

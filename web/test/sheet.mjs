@@ -369,17 +369,26 @@ const CHECKS = {
     await page.openSheet();
     const first = await page.see("return { sheet: box('.sheet'), pane: $('.companions-menu').dataset.pane, list: !!$('.list').getClientRects().length, page: !!$('.page').getClientRects().length, lit: $$('.lit').length };");
     check(Math.abs(first.sheet.left) < 1 && Math.abs(first.sheet.width - 360) < 1 && Math.abs(first.sheet.bottom - 740) < 2 && first.pane === 'list' && first.list && !first.page && !first.lit, 'narrow, 360: the sheet is as wide as the phone, and the side bar is the first page', first);
-    const out = { list: await page.see(OUT) }, ways = [];
+    const out = { list: await page.see(OUT) }, ways = [], kinds = [];
     for (const [name, key] of Object.entries({ everyone: 'everyone', add: 'add', looks: 'roster:clawd', settings: 'appentry' })) {
       await page.press(at(key));
       ways.push(await page.see("return !$('.list').getClientRects().length && !!$('[data-focus=\"back\"]')?.getClientRects().length;"));
       out[name] = await page.see(OUT);
-      if (name === 'looks') { await movesOf(page); out.moves = await page.see(OUT); }
+      if (name === 'looks') {
+        for (const kind of await page.see("return $$('.of-looks [role=tab]').map(tab => tab.dataset.focus);")) {
+          await page.press(at(kind));
+          kinds.push(await page.see(`return { kind: '${kind}', open: $('.of-looks [aria-selected=true]').dataset.focus, choices: $$('.kind button, .kind input').length };`));
+          out[kind] = await page.see(OUT);
+        }
+        await movesOf(page);
+        out.moves = await page.see(OUT);
+      }
       await page.press(at('back'));
       ways.push(await page.see(`return !!$('.list').getClientRects().length && s.activeElement === $('[data-focus="${key}"]');`));
     }
     check(ways.every(Boolean), 'narrow, 360: every page lies over it, and Back leads to where one was', ways);
     check(!Object.values(out).flat().length, 'narrow, 360: nothing is wider than the phone', out);
+    check(kinds.length > 3 && kinds.every(({ kind, open, choices }) => open === kind && choices), 'narrow, 360: every kind of its looks opens, with something to choose', kinds);
     // One added from Add companions: from its page Back leads there again, and then to the side bar.
     await page.press(at('add'));
     await page.press(at('add:duck'));
