@@ -1,5 +1,5 @@
 // Hades' last resort, the hand from below (engine/abilities/handfrombelow.js), by itself on a pretend screen: whoever it is for is pulled
-// under the ground, struck once by that, and spat out again, wherever they stand, in the time it may take, and nothing is left of it, also when it's cut off.
+// under the ground, spat out and struck once, wherever they stand, in the time it may take, and nothing is left of it, also when it's cut off.
 // (In a real duel: tools/fights-ultra.test.mjs.)
 //   node --test tools/ultra-hades.test.mjs
 import test from 'node:test';
@@ -10,8 +10,8 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 // A canvas that counts what is painted on it: rectangles and pictures. It knows where it is moved to (so the engine
 // paints squares of one color beside each other as one rectangle, as it does on a screen).
-let painted = 0, darkest = 0, dark = [];                               // (and how dark the dark from below is, and where in this frame)
-let top = Infinity, area = 0, smoke = [], pillar = 0;                  // how high up something was painted, how many pixels of pictures, where a burp's smoke, and how high one narrow thing is
+let painted = 0, darkest = 0;                                          // (and how dark the dark from below is)
+let top = Infinity, area = 0, smoke = [];                              // how high up something was painted, how many pixels of pictures, and where a burp's smoke
 class Context {
   constructor(canvas) { Object.assign(this, { canvas, m: [1, 0, 0, 1, 0, 0], kept: [], globalAlpha: 1, seen: new Set() }); }
   save() { this.kept.push([this.m, this.globalAlpha]); }
@@ -22,7 +22,7 @@ class Context {
   translate(x, y) { this.by(1, 0, 0, 1, x, y); }
   scale(x, y) { this.by(x, 0, 0, y, 0, 0); }
   rotate(t) { this.by(Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0); }
-  fillRect(x, y, w, h) { if (this === env.ctx && w === env.W && this.fillStyle === '#04060A') { darkest = Math.max(darkest, this.globalAlpha); dark.push({ y, h, a: this.globalAlpha }); } if (this === env.ctx && this.fillStyle === '#4A4263') smoke.push(x); if (this === env.ctx && w < env.W / 8) pillar = Math.max(pillar, h); this.paint([x, y, w, h]); }
+  fillRect(x, y, w, h) { if (this === env.ctx && this.fillStyle === '#04060A') darkest = Math.max(darkest, this.globalAlpha); if (this === env.ctx && this.fillStyle === '#4A4263') smoke.push(x); this.paint([x, y, w, h]); }
   drawImage(image, ...at) {
     assert.ok(image.width > 0 && image.height > 0, 'an empty picture');
     const [x, y, w = image.width, h = image.height] = at.length === 8 ? at.slice(4) : at;
@@ -38,7 +38,7 @@ class Context {
     if (w && h && this.globalAlpha) top = Math.min(top, ...[[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([X, Y]) => b * X + d * Y + f));
   }
   getImageData(x, y, w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
-  putImageData(image) { this.image = image; this.uploads = (this.uploads ?? 0) + 1; }
+  putImageData(image) { this.image = image; }
 }
 for (const name of ['clearRect', 'beginPath', 'rect', 'clip', 'moveTo', 'lineTo', 'closePath', 'fill', 'stroke', 'strokeRect', 'ellipse', 'arc', 'quadraticCurveTo', 'bezierCurveTo', 'setLineDash', 'fillText']) Context.prototype[name] = () => {};
 class Canvas { constructor() { this.width = this.height = 300; this.context = new Context(this); } getContext() { return this.context; } }
@@ -47,12 +47,11 @@ globalThis.window = { devicePixelRatio: 1 };
 
 const { env, startRun, Cancelled } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, snapShape, arrive, cast, spanOf } = await import('../engine/companion.js');
-const { findWay, getAway } = await import('../engine/getaway.js');
-const { initWorld, refreshWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
+const { makeCompanion, drawCompanion, morph, snapShape, arrive, cast } = await import('../engine/companion.js');
+const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
 const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
 const { skinEffects, skinsFor, lookFor } = await import('../engine/skins.js');
-const { OUTFITS } = await import('../engine/outfits.js');
+const { OUTFITS, wardrobe } = await import('../engine/outfits.js');
 const { ability, loadAbilities, registerDesigns } = await import('../engine/abilities.js');
 const fx = await import('../engine/particles.js');
 
@@ -69,9 +68,9 @@ let clock = 0;
 // One ultra by `who` on so many (or on `them`), frame by frame until it's over or, with `cut`, until it's cut off after that many ms. What became of it.
 // `moved` is called with every frame when everything has moved, right before it is drawn. `off`: cut off as when he is taken off the screen: what is his goes
 // at once, before that frame is drawn, and he isn't there any more.
-async function play({ who = 'hades', screen: { W, H, S }, place = 'from the left', targets = 1, them, cut = Infinity, off = false, seed = 'a', evil = false, skin, slips, takes = () => true, claim, each = () => {}, moved = () => {} }) {
+async function play({ who = 'hades', screen: { W, H, S }, place = 'from the left', targets = 1, them, cut = Infinity, off = false, seed = 'a', evil = false, skin, each = () => {}, moved = () => {} }) {
   targets = them?.length ?? targets;
-  const [mine, theirs, high, level = 0.2] = PLACES[place] ?? place, random = Math.random, rejected = [], lost = e => { rejected.push(e); };
+  const [mine, theirs, high] = PLACES[place], random = Math.random, rejected = [], lost = e => { rejected.push(e); };
   Math.random = randomFrom(seedOf(`${place}:${targets}:${seed}`));
   process.on('unhandledRejection', lost);
   let frames = [], timers = [];
@@ -79,25 +78,23 @@ async function play({ who = 'hades', screen: { W, H, S }, place = 'from the left
   useClock({ now: () => clock, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: clock + ms }); } });
   Object.assign(env, { ctx: new Canvas().getContext(), S, W, H });
   props.clear(); fx.clear();
-  const top = { id: 'top', ownerId: 'win', kind: 'edge', x1: W * 0.02, x2: W * 0.98, y: H * level };
-  initWorld({ snapshot: () => ({ viewport: { width: W, height: H }, floor: { y: H - 6, x1: 0, x2: W }, surfaces: high && !top.gone ? [top] : [], occluders: [] }) });
+  const top = { id: 'top', ownerId: 'win', kind: 'edge', x1: W * 0.02, x2: W * 0.98, y: H * 0.2 };
+  initWorld({ snapshot: () => ({ viewport: { width: W, height: H }, floor: { y: H - 6, x1: 0, x2: W }, surfaces: high ? [top] : [], occluders: [] }) });
   const stand = (id, x, up) => {
     const c = makeCompanion(designs[id], S), ledge = up ? discoverLedges().find(l => l.id === 'top') : FLOOR;
     arrive(c, { ledge, dx: x * W - ledge.geom().x1, rest: 'stand' }); snapShape(c);
     return c;
   };
-  const me = stand(who, mine, high === 'down' || high === 'both');
+  const me = stand(who, mine, high === 'down');
   if (skin) me.look = (await import('../engine/skins.js')).lookFor(me.design, skin);
   if (evil) me.evil = { until: Infinity, chased: new Set() };
-  const foes = Array.from({ length: targets }, (_, i) => stand(them?.[i] ?? ['terminal', 'clawd', 'duck'][i % 3], i ? (0.04 + 0.13 * i) % 0.96 : theirs, (high === 'up' || high === 'both') && !i));
+  const foes = Array.from({ length: targets }, (_, i) => stand(them?.[i] ?? ['terminal', 'clawd', 'duck'][i % 3], i ? (0.04 + 0.13 * i) % 0.96 : theirs, high === 'up' && !i));
   cast.splice(0, cast.length, ...foes, me);
   const states = () => foes.map(o => ({ sink: o.sink, jump: o.jump, rot: o.rot, tint: o.tint ?? null, alpha: o.alpha, look: o.look, moving: !!o.moving, x: o.x, y: o.y, eyes: o.pose.eyes, armL: o.pose.armL, armR: o.pose.armR })), before = states();
   const was = { x: me.x, y: me.y, anchor: me.anchor, pose: structuredClone(me.pose), shape: { ...me.shape } };
-  const struck = new Map(), t0 = clock, g = startRun(me), got = { me, foes, was, before, states, struck, top, most: 0, errors: rejected };
+  const struck = new Map(), t0 = clock, g = startRun(me), got = { me, foes, was, before, states, struck, most: 0, errors: rejected };
   let over = false;
-  const strike = o => { struck.set(o, [...struck.get(o) ?? [], clock - t0]); got.down = (got.down ?? true) && !o.sink && !o.jump && !o.rot; return takes(o); };
-  strike.claim = claim;
-  ability(me.design.fight.ultra).ultra(g, foes, strike, slips)
+  ability(me.design.fight.ultra).ultra(g, foes, o => { struck.set(o, [...struck.get(o) ?? [], clock - t0]); got.down = (got.down ?? true) && !o.sink && !o.jump && !o.rot; })
     .then(() => { over = true; }, e => { over = true; if (!(e instanceof Cancelled)) rejected.push(e); });
   const frame = async (ms = 16) => {
     clock += ms;
@@ -108,7 +105,7 @@ async function play({ who = 'hades', screen: { W, H, S }, place = 'from the left
     for (const c of cast) { morph(c, clock); if (!got.ms) skinEffects(c, clock); }   // (once it's over, the flames of his crown don't count)
     if (off && !got.ms && clock - t0 >= cut) { got.ms = clock - t0; cast.splice(cast.indexOf(me), 1); me.gen++; clearProps(me); }
     moved(clock - t0, got);
-    painted = area = pillar = 0; smoke = []; dark = [];
+    painted = area = 0; smoke = [];
     drawStage(clock); for (const c of cast) drawCompanion(c, clock); drawStageFront(clock); fx.draw(clock);
     assert.equal(env.ctx.kept.length, 0, 'the canvas is given back as it was');
     got.most = Math.max(got.most, painted);
@@ -128,8 +125,7 @@ async function play({ who = 'hades', screen: { W, H, S }, place = 'from the left
     return got;
   } finally { process.off('unhandledRejection', lost); Math.random = random; useClock(null); }
 }
-const OWN = ['handfrombelow', 'souls'], SHUTS_AT = 5090;                // (when the fist shuts, in ms)
-const theScene = () => [...props].find(({ kind }) => kind === 'handfrombelow'), sitters = () => [...props].findLast(({ kind }) => kind === 'souls')?.souls;
+const OWN = ['handfrombelow', 'souls'];
 // He stands as he stood, and so do they (what the light of a look is made of aside).
 function asBefore({ me, was, before, states }, said) {
   assert.ok(cast.includes(me), said);
@@ -148,20 +144,20 @@ test('it is his, and has a name', () => {
 });
 
 for (const screen of SCREENS) for (const place of Object.keys(PLACES)) {
-  test(`${screen.W} x ${screen.H}, ${place}: everyone is struck once as the fist shuts, and pulled under, in time, and nothing is left`, async t => {
+  test(`${screen.W} x ${screen.H}, ${place}: everyone is pulled under and struck once, in time, and nothing is left`, async t => {
     for (const targets of [1, 3, 8]) {
-      const under = new Set(), early = [], said = `${targets}, ${place}`;
-      const got = await play({ screen, place, targets, each: (ms, { foes, struck }) => foes.forEach(o => { if (o.sink && !struck.has(o)) early.push(ms); if (o.sink >= 1) under.add(o); }) }), times = [...got.struck.values()];
+      const under = new Set(), order = [], said = `${targets}, ${place}`;
+      const got = await play({ screen, place, targets, each: (ms, { foes, struck }) => foes.forEach(o => { if (o.sink >= 1) { if (struck.has(o)) order.push(o); under.add(o); } }) }), times = [...got.struck.values()];
       assert.deepEqual(got.errors, [], said);
       assert.equal(times.length, targets, said);
       assert.ok(times.every(t => t.length === 1), `${said}: each once`);
-      assert.deepEqual([under.size, early.length, got.down], [targets, 0, true], `${said}: every one was under the ground, and stood on it until it was struck`);
+      assert.deepEqual([under.size, order.length, got.down], [targets, 0, true], `${said}: every one was under the ground, and stood on it again before it was struck`);
       const first = Math.min(...times.flat()), last = Math.max(...times.flat());
       assert.ok(got.ms >= 7000 && got.ms <= 11000, `${said}: ${got.ms} ms`);
-      assert.ok(first > SHUTS_AT - 20 && last < SHUTS_AT + 140 && last === first, `${said}: from ${first} to ${last} of ${got.ms}`);
+      assert.ok(first > got.ms * 0.6 && last < got.ms * 0.9 && last - first < 900, `${said}: from ${first} to ${last} of ${got.ms}`);
       assert.deepEqual([got.left.filter(kind => OWN.includes(kind)), got.later, got.effects], [[], [], 0], said);
       asBefore(got, said);
-      t.diagnostic(`${said}: struck after ${first} of ${got.ms} ms, at most ${got.most} squares and pictures in a frame`);
+      t.diagnostic(`${said}: struck from ${first} to ${last} of ${got.ms} ms, at most ${got.most} squares and pictures in a frame`);
     }
   });
 }
@@ -209,7 +205,7 @@ const SHUT = [6400, 7400], everybody = Array.from({ length: Math.ceil(ids.length
 for (const part of [0, 1, 2, 3]) test(`while the ground is shut there is nothing to be seen of anybody, whatever it has on, nor of what flies off it (${part + 1} of 4)`, async t => {
   let tried = 0;
   for (const them of everybody.filter((_, i) => i % 4 === part)) {
-    const wears = them.map(id => { const looks = skinsFor(designs[id]).map(skin => lookFor(designs[id], typeof skin === 'string' ? skin : skin.id ?? skin.key)); return [...Object.keys(OUTFITS.head).flatMap(head => Object.keys(OUTFITS.body).map(body => ({ outfit: { head, body } }))), ...looks.map(look => ({ look }))]; });
+    const wears = them.map(id => { const looks = skinsFor(designs[id]).map(skin => lookFor(designs[id], typeof skin === 'string' ? skin : skin.id ?? skin.key)); return [...Object.keys(OUTFITS.head).flatMap(head => Object.keys(wardrobe(designs[id], 'body')).map(body => ({ outfit: { head, body } }))), ...looks.map(look => ({ look }))]; });
     let own = null;
     await play({ screen: SCREENS[tried % 2], them, moved: (ms, { foes }) => {
       if (ms < SHUT[0]) return;
@@ -261,75 +257,10 @@ test('at the edge of the screen, too, the ground opens again right where one com
     await play({ screen, place, targets, each: (ms, { foes }) => {
       const scene = [...props].find(({ kind }) => kind === 'handfrombelow');
       if (!scene || ms < 7300) return;
-      scene.holes.forEach((hole, i) => { if (hole.open > 0 && foes[i].moving) { looked++; assert.ok(Math.abs(hole.x - foes[i].x) < foes[i].s, `${screen.W} ${place}: the gap at ${hole.x}, the ${i + 1}. at ${foes[i].x}`); } });
+      scene.holes.forEach((hole, i) => { if (hole.open > 0 && foes[i].jump) { looked++; assert.ok(Math.abs(hole.x - foes[i].x) < foes[i].s, `${screen.W} ${place}: the gap at ${hole.x}, the ${i + 1}. at ${foes[i].x}`); } });
     } });
     assert.ok(looked > 5 * targets, `${looked}`);
   }
-});
-
-test('overlapping fingers upload once per layer and show every painted square just once', async () => {
-  const { handPictures } = await import('../engine/abilities/shadowhand.js');
-  const ctx = new Canvas().getContext(), saved = { ...env };
-  Object.assign(env, SCREENS[1], { ctx });
-  try {
-    const pics = handPictures(['#FFFFFF', '#33FFCC', '#228866', '#116644', '#003322'], 8);
-    const drawn = new Uint8Array(pics.cols * pics.rows);
-    let layer;
-    ctx.drawImage = (image, x, y, w, h) => {
-      layer = image.getContext();
-      for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) drawn[r * pics.cols + c]++;
-    };
-    pics.begin();
-    pics.hand({ x: 900, y: 820, k: 1, closed: [0.6, 0.7, 0.8, 0.9, 0.5], ahead: true, ground: 1074 });
-    for (const x of [20, 750, 920, 980, 1010, 1320, 1890]) pics.finger({ x, y: 1074, k: 1, side: 1, long: 66, closed: 0.7, ground: 1074, ahead: true });
-    pics.done();
-    for (const [i, show] of [pics.behind, pics.ahead].entries()) {
-      drawn.fill(0);
-      layer = null;
-      show();
-      assert.equal(layer?.uploads, 1);
-      assert.ok(pics.seen()[i].every((pixel, j) => !pixel || drawn[j] === 1));
-    }
-  } finally { Object.assign(env, saved); }
-});
-
-test('with eight targets the fingers fit their share of the ground while the hand still rises to full height', async () => {
-  for (const screen of SCREENS) {
-    let seen = false;
-    const got = await play({ screen, targets: 8, each(ms) {
-      if (seen || ms < 4400) return;
-      const scene = [...props].find(p => p.kind === 'handfrombelow');
-      const [hand, ...fingers] = scene.holes;
-      assert.ok(scene.size(hand) * 120 > 0.9 * screen.H);
-      for (const finger of fingers) {
-        assert.ok(scene.size(finger) >= screen.S);
-        assert.ok(42 * scene.size(finger) <= Math.max(42 * screen.S, screen.W / 8) + 0.01);
-      }
-      seen = true;
-    } });
-    assert.deepEqual([got.errors, seen], [[], true]);
-  }
-});
-
-test('a window moved after the tap takes the closing hand with it', async () => {
-  const screen = SCREENS[0];
-  let shifted = false, closed = false;
-  const got = await play({ screen, place: 'high above', targets: 2, moved(ms, { top, foes: [o] }) {
-    if (!shifted && ms > 1900) {
-      shifted = true;
-      o.y = top.y = screen.H * 0.6;
-      refreshWorld();
-    }
-  }, each(ms, { foes: [o] }) {
-    const scene = [...props].find(p => p.kind === 'handfrombelow');
-    if (!scene) return;
-    const [back, front] = scene.seen();
-    if (ms < 1000) assert.ok(!back.some(Boolean) && !front.some(Boolean));
-    if (!scene.holes[0].limb?.closed.every(c => c >= 0.9)) return;
-    const { cols, u } = scene;
-    closed ||= front.some((pixel, i) => pixel && Math.abs(i % cols * u - o.x) < 10 * u && Math.floor(i / cols) * u > o.y - 10 * u);
-  } });
-  assert.deepEqual([got.errors, shifted, closed], [[], true, true]);
 });
 
 test('its pictures are put on the screen only as far as there is something on them', async t => {
@@ -337,15 +268,7 @@ test('its pictures are put on the screen only as far as there is something on th
     let most = 0;
     await play({ screen: { W, H, S }, targets, each: () => { most = Math.max(most, area / (W * H)); } });
     t.diagnostic(`${W} x ${H}, ${targets}: ${most.toFixed(2)} of the screen at most`);
-    assert.ok(most < (targets > 1 ? 0.45 : 0.3), `${targets}: ${most} times the screen`);
-  }
-});
-
-test('the hand is drawn in fine squares: 8 pixels on a screen 1080 high, 11 on one of 1440', async () => {
-  for (const [H, size] of [[900, 7], [1080, 8], [1440, 11]]) {
-    let u;
-    await play({ screen: { W: H * 16 / 9, H, S: 4 }, cut: 60, each: () => { u ??= [...props].find(({ kind }) => kind === 'handfrombelow').u; } });
-    assert.equal(u, size, `${H}`);
+    assert.ok(most < (targets > 1 ? 1.5 : 1), `${targets}: ${most} times the screen`);          // (two pictures as large as the screen would be 2)
   }
 });
 
@@ -370,352 +293,10 @@ test('the hand is as high as the screen, for somebody on a window, too, comes on
   }
 });
 
-test('the dark comes up over nearly all of the screen, in even steps, so that somebody on a high window stands in it', async () => {
-  for (const screen of SCREENS) {
-    let full = [];
-    const most = steps => Math.max(0, ...steps.map(d => d.a));
-    await play({ screen, place: 'high above', each: () => { if (most(dark) > most(full)) full = dark; } });
-    const rows = full.toSorted((a, b) => b.y - a.y);
-    assert.ok(rows.length >= 12, `${rows.length} steps`);
-    assert.ok(Math.abs(rows.at(-1).y - 0.08 * screen.H) < 2, `up to ${rows.at(-1).y} of ${screen.H}`);
-    rows.forEach((d, i) => { if (i) assert.ok(Math.abs(d.y + d.h - rows[i - 1].y) < 1.01 && d.a < rows[i - 1].a, `the ${i + 1}. step`); });
-    assert.ok(rows.find(d => d.y <= 0.2 * screen.H && d.y + d.h > 0.2 * screen.H)?.a > 0.01, 'dark at the height of the window');
-  }
-});
-
 test('what a frame costs, beside the storm of Ares', async t => {
   for (const screen of SCREENS) for (const targets of [1, 8]) {
     const mine = await play({ screen, targets }), his = await play({ who: 'ares', screen, targets });
     t.diagnostic(`${screen.W} x ${screen.H}, ${targets}: ${mine.most} squares and pictures at the worst moment, Ares ${his.most}; ${mine.ms} ms, Ares ${his.ms}`);
     assert.ok(mine.most < 3000 && mine.most < his.most * 1.2, `${mine.most} in a frame, Ares ${his.most}`);
   }
-});
-
-test('the hand closes where the other god stood, even at the edge, then sinks empty', async () => {
-  for (const place of ['at the left edge', 'at the right edge']) {
-    let spot, closed = false, opens = false;
-    const got = await play({ screen: SCREENS[0], place, slips(o, ms) {
-      assert.ok(!spot && !o.tint && !o.rot && !o.sink);
-      assert.ok(ms >= 420 && ms <= 460);
-      spot = { x: o.x, y: o.y, blow: clock + ms };
-      Object.assign(o, { x: 380, y: 120, anchor: null, moving: true, rot: 0.3 });
-      return spot;
-    }, each(ms, { foes: [o] }) {
-      if (!spot) return;
-      assert.deepEqual([o.x, o.y, o.rot, o.sink, o.tint ?? null], [380, 120, 0.3, 0, null]);
-      const hand = [...props].find(p => p.kind === 'handfrombelow')?.holes[0].limb;
-      if (!hand) return;
-      assert.equal(hand.x, spot.x);
-      if (hand.closed.every(c => c >= 0.94)) {
-        if (!closed) assert.ok(Math.abs(clock - spot.blow) < 40);
-        closed = true;
-      }
-      opens ||= closed && hand.closed.every(c => c < 0.3);
-    } });
-    assert.deepEqual([got.errors, closed, opens, got.struck.size, got.left, got.effects], [[], true, true, 0, [], 0]);
-  }
-});
-
-for (const size of [...SCREENS, { W: 2560, H: 1440, S: 5 }]) test(`on windows the closing fingers miss the whole leap, even on a shared ledge at ${size.W} by ${size.H}`, async () => {
-  const hand = ability('handfrombelow'), kit = {
-    span(o, ledge) {
-      const g = ledge.geom(), half = Math.max(...spanOf(o).map(Math.abs)) * o.s;
-      return { lo: g.x1 + half, hi: g.x2 - half, g };
-    },
-    crowded: () => false, face: (o, by) => { o.pose.eyes = by.x < o.x ? 'left' : 'right'; },
-    drop: () => assert.fail('lost the ledge'),
-  };
-  const crossed = [], out = [];
-  for (const level of [0.12, 0.4, 0.6, 0.88, 0.98]) for (const high of ['up', 'both']) for (const side of [-1, 1]) {
-    const screen = level === 0.12 && size.W === 760 ? { ...size, S: 2 } : size;
-    const place = [0.5 - side * 0.38, 0.5, high, level];
-    let by, gone, seen = 0, contact = false;
-    const got = await play({ screen, place, them: ['zeus'], moved(ms, { me }) { by = me; }, slips(o, ms) {
-      const here = { x: o.x, y: o.y }, way = findWay(o, by, here, hand.clear(by, o), kit);
-      assert.ok(way, String(place));
-      gone = getAway(startRun(o), by, here, way, ms, kit);
-      return here;
-    }, each(ms, { foes: [o] }) {
-      const scene = [...props].find(p => p.kind === 'handfrombelow');
-      if (!gone || !scene) return;
-      const [, front] = scene.seen(), { cols, u } = scene, { l, t, r, b } = o.bbox;
-      if (t < -2) out.push({ place, ms, t });
-      if (!front.some(Boolean)) return;
-      seen++;
-      for (let y = Math.max(0, Math.floor(t / u)); y < b / u; y++) for (let x = Math.floor(l / u); x < r / u; x++) {
-        if (front[y * cols + x] && !contact) { crossed.push({ place, ms, x, y }); contact = true; }
-      }
-    } });
-    await gone;
-    assert.deepEqual([got.errors, got.struck.size], [[], 0], String(place));
-    assert.ok(seen > 10 && got.foes[0].anchor && side * (got.foes[0].x - screen.W / 2) > 0, String(place));
-  }
-  assert.deepEqual(crossed, []);
-  assert.deepEqual(out, [], 'nobody leaps out over the top of the screen');
-});
-
-test('near the top of the screen the way out of it is low over the ground, but not through him', () => {
-  const hand = ability('handfrombelow'), S = 4;
-  Object.assign(env, { S, W: 1920, H: 1080 });
-  const at = (x, y) => ({ x, y, s: S, shape: { bh: 9, leg: 2 } }), low = (me, foe) => hand.clear(me, foe).map(way => [way.side, !!way.low]);
-  assert.deepEqual(low(at(400, 1074), at(1200, 150)), [[1, true], [-1, true]], 'he is far below');
-  assert.deepEqual(low(at(400, 150), at(1200, 150)), [[1, true], [-1, true]], 'there is room in front of him');
-  assert.deepEqual(low(at(900, 150), at(1200, 150)), [[1, true], [-1, false]], 'only behind him');
-  assert.deepEqual(low(at(1200, 150), at(900, 150)), [[-1, true], [1, false]], 'and the other way round');
-  assert.deepEqual(low(at(400, 1074), at(1200, 600)), [[1, false], [-1, false]], 'far enough down for a leap');
-});
-
-test('the hand claims each before touching it, and takes nobody off its feet before the blow', async () => {
-  for (const evil of [false, true]) {
-    const claimed = new Set(), lifted = new Set(), hidden = new Set(), shades = new Set();
-    const got = await play({ screen: SCREENS[0], targets: 3, evil, claim(o) {
-      assert.ok(!o.sink && !o.tint && !o.moving && !claimed.has(o));
-      claimed.add(o);
-    }, each(ms, { foes, before, struck }) {
-      foes.forEach((o, i) => {
-        if (o.sink > 1) hidden.add(o);
-        if (o.tint) {
-          const color = o.tint('#FFFFFF88');
-          assert.equal(color, o.tint('#FFFFFF') + '88');
-          shades.add(color);
-        }
-        if (o.y < before[i].y - 10) {
-          assert.ok(!o.anchor && o.moving && !o.jump);
-          lifted.add(o);
-        }
-        if (o.sink || o.moving) assert.ok(claimed.has(o) && struck.has(o));
-      });
-    } });
-    assert.deepEqual([got.errors, claimed.size, lifted.size, hidden.size, got.struck.size], [[], 3, 3, 3, 3]);
-    assert.ok(shades.size >= 8, 'the shadow deepens as the fingers spread');
-  }
-});
-
-test('the grab is the blow: light up to the top of the screen, a ring, cracks and sparks as the fist shuts, and not before somebody is struck', async () => {
-  for (const screen of SCREENS) for (const targets of [1, 3]) {
-    const seen = {};
-    let blow = 0, fist = null, light = 0;
-    const got = await play({ screen, targets, each(ms, { struck }) {
-      const scene = theScene();
-      if (!scene) return;
-      const kinds = [...props].map(p => p.kind), flares = scene.holes.filter(h => Number.isFinite(h.flare)).length;
-      if (!struck.size) { assert.deepEqual([flares, kinds.includes('cracks'), kinds.includes('shockwave'), pillar < 0.5 * screen.H], [0, false, false, true], `at ${ms}`); return; }
-      blow ||= ms;
-      if (ms > blow + 200) return;
-      Object.assign(seen, { flares: Math.max(seen.flares ?? 0, flares), cracks: Math.max(seen.cracks ?? 0, kinds.filter(k => k === 'cracks').length), rings: Math.max(seen.rings ?? 0, kinds.filter(k => k === 'shockwave').length) });
-      fist ??= scene.holes[0].limb.closed.every(c => c >= 0.94);
-      light = Math.max(light, pillar);
-    } });
-    assert.deepEqual(got.errors, []);
-    assert.deepEqual([seen.flares, seen.cracks, fist], [targets, targets, true], 'all of it in the moment the fist is shut');
-    assert.ok(seen.rings >= targets && light > 0.95 * screen.H, `${seen.rings} rings, light ${light} high`);
-  }
-});
-
-test('whoever the fist does not get stands there untouched, in its own color, while it opens again and sinks, even beside a hit', async () => {
-  // (The first is the hand's, the second a finger's. `only`: nobody else is there, or everybody is refused: then it is over with that.)
-  for (const [them, saved] of [[['aphrodite'], [0]], [['aphrodite', 'clawd'], [0]], [['terminal', 'aphrodite'], [1]], [['aphrodite', 'clawd', 'duck'], [0, 1, 2]]]) for (const screen of SCREENS) {
-    const said = `${them}, ${screen.W}`, limbs = new Map(saved.map(i => [i, []])), none = saved.length === them.length;
-    let blow = 0, hit = false, last = 0;
-    const got = await play({ screen, them, takes: o => !saved.includes(them.indexOf(o.design.id)), each(ms, { foes, struck, before, ms: over }) {
-      const scene = theScene();
-      if (!scene || over || !struck.size) return;
-      blow ||= ms;
-      last = ms;
-      const souls = sitters();
-      foes.forEach((o, i) => {
-        const hole = scene.holes[i];
-        if (!saved.includes(i)) { hit ||= Number.isFinite(hole.flare) && o.sink > 1; return; }
-        const { x, y, sink, tint, rot, jump, moving, look } = before[i];
-        assert.deepEqual([o.x, o.y, o.sink, o.tint ?? null, o.rot, o.jump, !!o.moving, o.look, o.pose.armL, o.pose.armR], [x, y, sink, tint, rot, jump, moving, look, 'side', 'side'], `${said}: at ${ms}`);
-        assert.ok(o.anchor && !Number.isFinite(hole.flare) && !souls[i].alpha, `${said}: at ${ms}`);
-        if (hole.limb) limbs.get(i).push({ closed: [hole.limb.closed].flat()[0], y: hole.limb.y, light: hole.light, open: hole.open });
-      });
-      if (none) assert.ok(![...props].some(p => p.kind === 'cracks') && !smoke.length, `${said}: at ${ms}`);
-    } });
-    assert.deepEqual([got.errors, got.struck.size, hit], [[], them.length, !none], said);
-    for (const [i, all] of limbs) {
-      const a = all[0], z = all.findLast(l => l.open > 0);
-      assert.ok(a.closed > 0.9 && all.some(l => l.closed < 0.2) && z.y > a.y + 0.1 * screen.H, `${said}: it lets go and sinks`);
-      assert.ok(z.light < 0.1 && z.open < 0.2, `${said}: and the light goes out with it`);
-      all.forEach((l, k) => { if (k) assert.ok(all[k - 1].light - l.light < 0.07 && all[k - 1].open - l.open < 0.1, `${said}: little by little, the ${i + 1}.`); });
-    }
-    if (none) assert.ok(last - blow < 900 && got.ms < blow + 900, `${said}: over ${got.ms - blow} ms after that`);
-  }
-});
-
-test('the ground burps and spits everybody out: grey, head over heels, a small soul on its head, and its color comes back from below once it has landed', async () => {
-  const grey = color => { const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)); return Math.max(r, g, b) - Math.min(r, g, b) < 24; };
-  for (const screen of SCREENS) for (const them of [['bit'], ['bit', 'clawd', 'duck']]) {
-    const seen = them.map(() => ({ turns: [], high: 0, soul: 0, burp: 0, back: [] }));
-    let marks = 0;
-    const got = await play({ screen, them, each(ms, { foes, before }) {
-      if (ms < 6500 || !theScene()) return;
-      const souls = sitters();
-      foes.forEach((o, i) => {
-        const s = seen[i], { look } = o, top = look.color('@main', 0, -(o.shape.bh + o.shape.leg) + 1, clock), feet = look.color('@main', 0, -1, clock);
-        if (smoke.some(x => Math.abs(x - o.x) < 5 * o.s)) s.burp ||= ms;
-        if (o.moving && !o.sink) {
-          s.out ??= ms;
-          assert.ok(look !== before[i].look && grey(top) && grey(feet), `${i} at ${ms}: ${top} and ${feet}`);
-          assert.deepEqual([o.rotAround, o.jump, o.pose.eyes], ['center', 0, 'closed']);
-          s.turns.push(Math.abs(o.rot));
-          s.high = Math.max(s.high, (before[i].y - o.y) / o.s);
-          s.soul = Math.max(s.soul, souls[i].alpha);
-        } else if (s.out && look !== before[i].look) {
-          s.landed ??= ms;
-          assert.equal(o.rot, 0);
-          s.back.push([!grey(feet), !grey(top)]);
-        }
-      });
-      if (ms > 7700) marks = Math.max(marks, [...props].filter(p => p.kind === 'cracks').length);
-    } });
-    assert.deepEqual(got.errors, []);
-    seen.forEach((s, i) => {
-      const said = `${screen.W}, ${them[i]} of ${them.length}`;
-      assert.ok(s.turns.length > 30 && s.turns.at(-1) > 1.8 * Math.PI && s.turns.every((r, k) => !k || r > s.turns[k - 1]), `${said}: once round, ${s.turns.at(-1)}`);
-      assert.ok(s.high > 20 && s.high < 31 && s.soul === 1 && Math.abs(s.burp - s.out) < 40, `${said}: ${s.high} high, ${JSON.stringify([s.soul, s.burp, s.out])}`);
-      const first = s.back.findIndex(([feet]) => feet), last = s.back.findIndex(([, top]) => top);
-      assert.ok(first >= 0 && last > first + 20 && !s.back[0].some(Boolean), `${said}: its feet first, after ${first} frames, its head after ${last}`);
-    });
-    assert.equal(marks, them.length, 'the ground cracks where each lands');
-  }
-});
-
-test('the first one to land can leave while the others are still in the air', async () => {
-  let left = false, seen = 0;
-  const got = await play({ screen: SCREENS[0], place: 'high above', targets: 8, moved(ms, { foes: [o], top }) {
-    if (!left && ms > 7700 && o.anchor) {
-      left = true;
-      o.gen++; o.pose.eyes = 'left'; o.x -= 200;
-      top.y += 120;
-      refreshWorld();
-    }
-  }, each(ms, { foes, before }) {
-    const [o] = foes;
-    if (left && foes.some(f => f.moving)) {
-      seen++;
-      assert.equal(o.look, before[0].look);
-      assert.equal(o.pose.eyes, 'left');
-      assert.equal(sitters()[0].alpha, 0);
-    }
-  } });
-  assert.deepEqual(got.errors, []);
-  assert.ok(seen > 10);
-});
-
-test('a window that is moved takes whoever is under it, or on the way out of it, along with the gap; from one that is closed everybody is let go at once', async () => {
-  const screen = SCREENS[1];
-  for (const at of [5400, 6800, 7750, 8000]) for (const how of ['moved', 'closed']) {
-    const said = `${how} after ${at} ms`;
-    let done = 0, seen = 0;
-    const got = await play({ screen, place: [0.3, 0.7, 'up', 0.4], them: ['bit'], moved(ms, { top }) {
-      if (done || ms < at) return;
-      done = ms;
-      if (how === 'moved') { top.x1 += 20; top.x2 += 20; top.y += 90; } else top.gone = true;
-      refreshWorld();
-    }, each(ms, { foes: [o], before: [b], top }) {
-      const hole = theScene()?.holes[0];
-      if (!done || !hole) return;
-      seen++;
-      if (how === 'closed') { assert.deepEqual([o.sink, o.rot, o.tint ?? null, o.look, sitters()[0].alpha], [0, 0, null, b.look, 0], `${said}: at ${ms}`); return; }
-      assert.ok(Math.abs(o.x - b.x - 20) < 1 && o.y <= top.y + 0.01 && o.y > top.y - 32 * o.s, `${said}: at ${o.x}, ${o.y}`);
-      if (hole.open > 0) assert.ok(Math.abs(hole.x - o.x) < o.s && Math.abs(hole.y - top.y) < 1, `${said}: the gap at ${hole.x}, ${hole.y}`);
-    } });
-    assert.deepEqual([got.errors, got.foes[0].sink, got.foes[0].rot], [[], 0, 0], said);
-    assert.ok(seen > (how === 'moved' ? 20 : 10), said);                   // (with nobody left to land it is soon over)
-    if (how === 'moved') assert.ok(got.foes[0].anchor && !got.foes[0].moving && Math.abs(got.foes[0].y - got.top.y) < 0.01, said);
-  }
-});
-
-test('the first frame back on a ledge uses the window at the body, even if the last box was below the screen', async () => {
-  const { drawnIn } = await import('../engine/cover.js');
-  let under = false, back = false;
-  const got = await play({ screen: SCREENS[1], place: 'high above', moved(ms, { foes: [o] }) {
-    if (o.sink > 1 && o.bbox?.t > env.H) under = true;
-    if (under && !o.sink && !back) {
-      back = true;
-      const box = drawnIn(o)();
-      assert.ok(box.t < o.y && box.b >= o.y, 'the clipping box includes the ledge');
-    }
-  } });
-  assert.deepEqual([got.errors, under, back], [[], true, true]);
-});
-
-test('in a friendly or evil duel whoever was struck goes down only once the ground has given it back', async () => {
-  const { scene } = await import('./lib/ultra-bystanders.mjs');
-  for (const evil of [false, true]) {
-    await scene('hades', async ({ world, D, B, C, E }) => {
-      assert.equal(D.friendly, !evil);
-      const hand = D.ultra, hidden = new Set(), lifted = new Set();
-      const back = new Set();
-      let sat = false, popped = false;
-      await world.until(() => {
-        for (const o of [B, C, E]) {
-          if (back.has(o)) continue;
-          if (o.sink > 1) hidden.add(o);
-          if (hidden.has(o)) {
-            assert.ok(hand.struck.has(o));
-            if (o.anchor) { back.add(o); continue; }
-            lifted.add(o);
-            assert.ok(!o.pose.sit && !o.jump && o.alpha >= 0.5);
-            assert.ok(o !== B || !D.f.get(B).down);
-            if (o === B) assert.equal(!!B.evil, evil);
-          }
-        }
-        sat ||= !!D.f.get(B).down;
-        popped ||= B.alpha < 0.5;
-        return !hand.on && (sat || popped);
-      }, 20000);
-      assert.deepEqual([hidden.size, lifted.size, hand.struck.size, sat, popped], [3, 3, 3, !evil, evil]);
-      assert.deepEqual(world.errors.map(String), []);
-    }, { prepare({ runtime, B }) {
-      if (!evil) return;
-      // At rest the runtime ends evil spells on the next frame.
-      runtime.setOptions({ alive: true });
-      B.evil = { until: Infinity, chased: new Set() };
-    } });
-  }
-});
-
-test('his foe is in the shadow of the hand for a second before the grab, he stands there calmly meanwhile, and the fist stands for a moment before it sinks', async () => {
-  const wrists = [], arms = new Set();
-  let shaded = 0, up = 0, blow = 0;
-  const got = await play({ screen: SCREENS[1], each(ms, { me, foes: [o], struck }) {
-    if (struck.size) blow ||= ms;
-    if (o.tint) shaded ||= ms;
-    if (o.pose.armL === 'up') up ||= ms;
-    if (ms > 700 && ms < SHUTS_AT) arms.add(me.pose.armR);
-    if (blow && ms < blow + 400) wrists.push(theScene().holes[0].limb.wrist);
-  } });
-  assert.deepEqual([got.errors, [...arms]], [[], ['side']]);
-  assert.ok(blow - shaded > 900 && blow - shaded < 1100 && blow - up > 400 && blow - up < 620, `${blow}: dark from ${shaded}, looks up at ${up}`);
-  assert.ok(wrists.length > 20 && Math.max(...wrists) - Math.min(...wrists) < 2, 'it trembles, and does not sink yet');
-});
-
-test('sparks where the light arrives, and dust where the ground shuts', async () => {
-  const { hooks } = await import('../engine/hooks.js');
-  const at = [], behind = hooks.effectBehind;
-  hooks.effectBehind = (...args) => { at.push([clock, args[0]]); return behind?.(...args); };
-  let t0 = 0, x = 0;
-  try { await play({ screen: SCREENS[1], each: (ms, { foes: [o] }) => { t0 = clock - ms; x = o.x; } }); } finally { hooks.effectBehind = behind; }
-  const near = (from, to) => at.filter(([t, q]) => t - t0 >= from && t - t0 <= to && Math.abs(q - x) < 2).length;
-  assert.ok(near(1180, 1260) >= 12, `${near(1180, 1260)} as the ground opens`);
-  assert.ok(near(6290, 6460) >= 8, `${near(6290, 6460)} as it shuts`);
-});
-
-test('on a tall screen the empty fist stays inside the space left by the leap', async () => {
-  const { room } = await import('../engine/abilities/miss.js');
-  let seen = false;
-  await play({ screen: SCREENS[1], slips: o => ({ x: o.x, y: o.y }), each() {
-    const scene = [...props].find(p => p.kind === 'handfrombelow'), hole = scene?.holes[0];
-    if (!hole?.limb?.closed.every(c => c >= 0.94)) return;
-    seen = true;
-    const [, front] = scene.seen();
-    for (let i = 0; i < front.length; i++) if (front[i]) {
-      const x = (i % scene.cols + 0.5) * scene.u;
-      assert.ok(Math.abs(x - hole.x) <= room(), 'a finger reached into the landing');
-    }
-  } });
-  assert.ok(seen);
 });

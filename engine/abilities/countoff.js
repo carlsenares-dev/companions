@@ -8,6 +8,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, rand, wait, animate, lerp, readable } from '../core.js';
+import { whileHere } from './recipient.js';
 import { setShape, pulse, cast } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -69,9 +70,11 @@ export default {
       const others = cast.filter(o => o !== me && o.alpha >= 0.5 && !o.atHome).sort((a, b) => a.x - b.x).slice(0, MOST);
       p.variant = 'vcount';
       if (others.length) {
-        for (const [i, o] of others.entries()) {
+        let count = 0;
+        for (const { o, here } of others.map(o => ({ o, here: whileHere(o) }))) {
+          if (!here() || o.alpha < 0.5 || o.atHome) continue;
           p.eyes = o.x < me.x - 4 * s ? 'left' : o.x > me.x + 4 * s ? 'right' : 'up';
-          say(String(i + 1));
+          say(String(++count));
           pulse(me, 'stretch');
           await wait(rand(650, 850), g);
         }

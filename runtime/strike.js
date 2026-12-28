@@ -4,7 +4,7 @@
 import { isCurrent, Cancelled } from '../engine/core.js';
 import { letGo, resetPose, setShape } from '../engine/companion.js';
 import { coveredAt, unseen } from '../engine/cover.js';
-import { dueling } from '../engine/duel.js';
+import { duelOn } from '../engine/duel.js';
 import { hooks } from '../engine/hooks.js';
 import { partyOn } from '../engine/party.js';
 import { fallDown, arrive, spotUnder } from '../engine/travel.js';
@@ -31,7 +31,7 @@ export function createStrikes({ here, engaged, run, settle, mounted }) {
   // Whether something can hit it (at that place, { x, y }, if it is said): 'no' when it isn't there for it (in the hand, at home, out of
   // sight, or a window over it there), 'busy' when it has something with others, which that would end for all of them, else 'yes'.
   const hittable = (me, at = null) => (!here(me) || me.held || me.atHome || me.riding || me.alpha < 0.5 || unseen(me) || (at && coveredAt(me, at.x, at.y)) ? 'no'
-    : engaged(me) || dueling(me) || partyOn()?.host === me || me.hosting || me.dancing ? 'busy'
+    : engaged(me) || duelOn()?.fighters.includes(me) || partyOn()?.host === me || me.hosting || me.dancing ? 'busy'
       : 'yes');
 
   // Whether it is in the middle of a reaction. (A companion of its own that just wants to do something with it waits, then: only a person or another hit ends that.)

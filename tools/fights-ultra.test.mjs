@@ -1,4 +1,4 @@
-// The last resort of one that has one (its "ultra": Ares, Zeus, Poseidon, Clawd, Artemis, whoever is made from a player skin), by itself, as a Show me: a bow, it lets it
+// The last resort of one that has one (its "ultra": Ares, Zeus, Poseidon, Clawd, Hades, whoever is made from a player skin), by itself, as a Show me: a bow, it lets it
 // loose on the other, who goes down and is helped up again, and both go on. (In a duel: tools/fights.test.mjs. Cut short at more
 // moments: tools/cut-moments.test.mjs.)
 //   node --test tools/fights-ultra.test.mjs
@@ -12,7 +12,7 @@ const { ability, loadAbilities } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
-const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'aphrodite', 'apollo', 'artemis', 'hades'], KEY = 'fight.ultra';
+const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', 'hades', gardener.id], KEY = 'fight.ultra';
 designs[gardener.id] = gardener;
 await loadAbilities(designs);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 420 }];
@@ -60,17 +60,17 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   assert.ok(!showMe.list('bit').some(({ key }) => key === KEY));
   assert.deepEqual(await showMe.play('bit', KEY), { played: false, reason: 'unknown' });
   const all = ids.filter(id => designs[id].fight?.ultra);
-  assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'artemis', 'hades'].every(id => all.includes(id)) && all.every(id => ability(designs[id].fight.ultra).ultra), `${all}`);
+  assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'hades'].every(id => all.includes(id)) && all.every(id => ability(designs[id].fight.ultra).ultra), `${all}`);
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
 });
 
-test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async t => {
-  for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], [id === 'artemis' ? 'duck' : 'artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]]) {
+test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async () => {
+  for (const id of WITH) for (const [foe, where] of [['bit', undefined], ['cerberus', ['floor', 500, 'floor', 700]], ['artemis', ['left', 300, 'right', 1200]], ['ghost', ['right', 1000, 'floor', 300]], [id === 'ares' ? gardener.id : 'ares', undefined]]) {
     const saw = await resort(id, foe, { where }), said = `${id} on ${foe}`;
     assert.deepEqual(saw.answer, { played: true, reason: null }, said);
     assert.deepEqual([saw.D.ultra.by.design.id, saw.D.ultra.struck.size, saw.D.result.winner.design.id, saw.down, saw.gone], [id, 1, id, true, false], said);
-    t.diagnostic(`${said}: ${Math.round(saw.ms)} ms`);
-    assert.ok(saw.ms > 6000 && saw.ms < 21000, `${said}: ${saw.ms} ms`);
+    // (The player skin builds its way over there first.)
+    assert.ok(saw.ms > 6000 && saw.ms < (id === gardener.id ? 24000 : 20000), `${said}: ${saw.ms} ms`);
     assert.deepEqual(saw.after, [id, foe].map(FINE), said);
   }
 });
@@ -92,9 +92,9 @@ test('whoever watches is never struck', async () => {
   assert.ok(watched > 10, `${watched} watched`);
 });
 
-// Picked up as soon as there is something of it to get hold of. (In the middle of its blocks there isn't, for a moment.)
+// Picked up as soon as there is something of it to get hold of. (In the middle of its blocks there isn't, for a moment, nor under the ground, where Hades keeps it for a second and a half.)
 async function grab(world, id) {
-  for (let frames = 0; ; frames++) try { return world.pickUp(id); } catch (e) { if (frames > 60) throw e; await world.frame(); }
+  for (let frames = 0; ; frames++) try { return world.pickUp(id); } catch (e) { if (frames > 120) throw e; await world.frame(); }
 }
 // What a person or a page can do in the middle of it.
 const CUTS = {

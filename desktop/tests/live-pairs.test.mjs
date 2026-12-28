@@ -52,7 +52,7 @@ test('both versions live in turns, with the same companions, from a first start 
 test('at rest nobody is awake until the pointer moves, each start counts equally long after the last input, and what differs shows as well', { timeout: 120000 }, async () => {
   const awake = await run({ counts: [5] }), at = await run({ counts: [5], resting: true, versions: { after: { work: 1.5 } } });
   assert.deepEqual([at.ran.broke, at.judged.findings, at.judged.notes], [null, [], []]);
-  for (const [{ hows }, flags, activity] of [[awake, 'log,awake,measure', undefined], [at, AT_REST.flags, 'background']]) {
+  for (const [{ hows }, flags, activity] of [[awake, 'log,awake,measure', 'normal'], [at, AT_REST.flags, 'background']]) {
     assert.deepEqual(hows.slice(2).map(h => [h.flags, h.settings?.activity]), Array(4).fill([flags, activity]));
   }
   const asleep = r => r.ran.steps.map(s => s.entries.filter(e => e.kind === 'where').every(e => e.companions.every(c => c.asleep)));

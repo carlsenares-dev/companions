@@ -146,11 +146,11 @@ export function stackOf(rise) {
 }
 
 // at(): the screen point the work stands on. Its blocks are placed in its builder's pixels from
-// there: put(x, top), the middle of the block across and its top edge upward.
+// there: put(x, top), the middle of the block across and its top edge upward. list: those there are, in the order they were put down.
 export function blockWork(me, at) {
   const s = me.s, list = [], gift = 1 + Math.floor(Math.random() * 3);   // (one of the first few is a friend's, if it was given one)
   let last = clockNow(), count = 0;
-  const work = { kind: 'blocks', owner: null, sway: 0,
+  const work = { kind: 'blocks', owner: null, sway: 0, list,
     // How far something `up` pixels above the ground sways to the side now (a high stack: sway 1).
     swayAt: up => (work.sway ? work.sway * Math.min(3, (Math.max(0, up) / 55) ** 1.6) * Math.sin(clockNow() / 190) : 0) };
 

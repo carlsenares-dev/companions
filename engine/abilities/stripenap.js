@@ -4,6 +4,7 @@
 // "nap" look), eyes shut. They dim like a screen going to sleep, and as they sleep their light
 // breathes slowly up and down. Waking, they brighten, and up they spring, three again.
 
+import { napTint, endDrawing } from './temporary.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp } from '../core.js';
 import { setShape } from '../companion.js';
@@ -17,9 +18,11 @@ import { trio, lookOf, barColor, homeDx, W } from './rgbbars.js';
 const LIE = 3;                   // how much higher the next stripe lies on the one below (its pixels: they sink in by one)
 const naps = new WeakMap();
 
+
 export default {
   label: 'Cuddle nap',
   sleep: {
+    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me, s = me.s, H = me.shapes.normal.bh;
       standHere(me);
@@ -56,7 +59,7 @@ export default {
       const nap = { kind: 'stripeNap', redraw: () => me.sleeping && 'calm', owner: me, level: 0 };
       naps.set(me, nap);
       props.add(nap);
-      me.tint = c => (props.has(nap) ? dim(c, nap.level) : c);
+      napTint(me, c => (props.has(nap) ? dim(c, nap.level) : c));
       await animate(700, g, u => { nap.level = u; });
     },
     // Their light breathes slowly up and down.
@@ -72,7 +75,7 @@ export default {
         await animate(300, g, u => { nap.level = lerp(nap.level, 0, u); });
         props.delete(nap);
       }
-      me.tint = null;
+      endDrawing(me);
       // Up they spring, three again.
       const look = lookOf(me);
       me.pose.variant = null;
