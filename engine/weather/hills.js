@@ -72,10 +72,8 @@ export function shape(field, heap, sky) {
     a = b;
   }
   // (When it begins to snow, and after windows changed under a dry sky, each run begins anew, on what lies there by then.)
-  const { held, first: place } = heap, old = held ? [] : heap.runs, page = field.landY.length;
+  const { held, first: place } = heap, old = held ? [] : heap.runs;
   heap.held = false;
-  // (Of hills further away than the page is wide the edge shows nothing again, whatever size its window gets: only moved and resized in turns it leaves them behind for good. Else there would be more of them with every turn.)
-  heap.hills = heap.hills.filter(({ at }) => at >= place - page && at < place + n + page);
   // (Where snow was laid on the bottom in front of a window, that lies as if under the open sky, beside the hills there are: its own go down toward them.)
   heap.runs = (ground && field.beneath ? [...runs, ...rest] : runs).map(({ from, to, laid, over = [endsAt(from - 1), endsAt(to)] }) => {
     const run = { from, to, laid, n: to - from, seed, at: place + from, over, ends: kind.hills.ends, mark: 0 }, open = laid ? () => true : sky;

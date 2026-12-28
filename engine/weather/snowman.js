@@ -8,7 +8,7 @@
 //
 // `at` is its middle's place in the heap's own columns, as the lying ball has it (x0 - first * S + at), `s` how large its pixels are and `u` what a pixel is for everything it does (how
 // far it flies, how large something is that hits it), `who` built it, `n` how many of its
-// balls are in place, `has` what it wears by now, `snow` what is in each ball ({ units, got }: how much, and when it last snowed on that), `stage` how far it has melted, `done` since when it stands there finished (the time of day). One stands on a heap; a tiny one
+// balls are in place, `has` what it wears by now, `snow` what is in each ball ({ units, got }: how much, and when it last snowed on that), `stage` how far it has melted. One stands on a heap; a tiny one
 // can stand `beside` a big one. What becomes of the one is nothing to the other: each stands, melts, is hit and falls by itself.
 //
 // As long as it is being built it has a `site`: the balls that are being rolled and carried, and the things for its dress in somebody's hand. All of that is the site's and
@@ -20,7 +20,7 @@
 // What it needs of the snow it stands in is in one place, too (`ground`): how deep that is, what is taken for a ball and what comes back.
 //
 // Standing there and melting it asks for no frames. It is drawn from a picture that is only made again when it changes, right behind the companions (a single ball of the person's: in front of them).
-import { env, clamp, hash, lerp, rand, pick, isCurrent } from '../core.js';
+import { env, clamp, lerp, rand, pick, isCurrent } from '../core.js';
 import { coveredAt, cut, hiding } from '../cover.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';
@@ -40,7 +40,7 @@ const NONE = [];
 
 // upToNow() brings the field to this moment, before anything of it is changed. dismay(me, dir): one of its builders sees it fall, off to that side; false when it has no time for that.
 export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false }) {
-  const { snowman: own, hits: { middle, large }, ball: { leaves }, lumps: { gravity }, clearing, steps, melting, showers: { longest } } = kind;
+  const { snowman: own, hits: { middle, large }, ball: { leaves }, lumps: { gravity }, clearing, steps } = kind;
   const men = [], air = [], counts = { claimed: 0, finished: 0, pictures: 0 };
   let field = null, ground = null, last = null, snows = true, changed = 0;   // the field, its snow (ground.js: all that is taken, put down and stood in goes through it), the clock of the last step, whether the weather is on; and how often one of them became another, came or went
 
@@ -147,7 +147,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   }
   // One is there from now on, at x on a heap, with all that is said of it.
   function begins({ heap, x, s, ...more }) {
-    const man = { heap, at: x - heap.x0 + heap.first * field.S, s, u: s, form: BUILT, own: false, aside: false, turns: 0, look: null, who: NONE, n: 0, has: new Set(), snow: [], stage: 0, done: null, headless: false,
+    const man = { heap, at: x - heap.x0 + heap.first * field.S, s, u: s, form: BUILT, own: false, aside: false, turns: 0, look: null, who: NONE, n: 0, has: new Set(), snow: [], stage: 0, headless: false,
       x, y: 0, units: Infinity, shown: true, behind: NONE, looked: null, mark: null, shaken: heap.shaken, born: null, clears: null, sinks: null, wobble: null, hop: null, winked: null, winks: null, mourned: false, snowed: [],
       gaze: AHEAD, nose: AHEAD, face: faceAhead(), watches: null, beside: null, glances: null, landed: null, balls: null, site: null, gift: null, company: null, on: null, ...more };
     changes(man);
@@ -443,9 +443,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     // (Where the ball touched it: from its middle towards the ball of the snowman it came upon, as far as it is thick.)
     const { at } = nearest(man, ball.x, ball.y), far = at ? Math.hypot(at.x - ball.x, at.y - ball.y) : 0, by = far ? Math.min(1, size * man.u / far) : 0;
     const x = ball.x + (at ? (at.x - ball.x) * by : 0), y = ball.y + (at ? (at.y - ball.y) * by : 0);
-    // (Where some stays already there is no more of it: one that never melts can be hit any number of times.)
-    const lies = new Set(man.snowed.map(String));
-    man.snowed.push(...man.form.snowed(man, (x - man.x) / man.s, (y - man.y) / man.s - 0.5, size).filter(at => !lies.has(String(at))));
+    man.snowed.push(...man.form.snowed(man, (x - man.x) / man.s, (y - man.y) / man.s - 0.5, size));
     man.picture = null;
   }
   // One of those who built it is still about and has seen that. (Not one the same ball has hit, or will.)
@@ -509,18 +507,18 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     man.y = heap.y - man.units * field.S;
   }
   // `wall`: the time of day. `gap`: the last step is a while ago. `still`: nothing moves by itself. `on`: whether the weather is; `flaky`: in which snowfall flakes are in
-  // the air, or null, `wet` whether it snows, and `long` whether it does for longer than any shower by chance.
-  function step(at, wall, now, { on, gap, still, flaky, wet, long = false }) {
+  // the air, or null, and `wet` whether it snows.
+  function step(at, wall, now, { on, gap, still, flaky, wet }) {
     const dt = last === null ? 0 : clamp(at - last, 0, steps.longest);
     if (field !== now) ground = now && fieldGround(now, kind.ball);
     field = now; last = at; snows = on;
     if (!men.length && !air.length) return;
     if (gap || still) air.length = 0;
     for (const man of men) if (man.watches || man.glances) looksAt(man, at);     // (also of one without a face by now: that is over in a moment, else it would go on asking for frames)
-    for (let i = men.length - 1; i >= 0; i--) stands(men[i], at, wall, { gap, still, flaky, wet, long }, dt);
+    for (let i = men.length - 1; i >= 0; i--) stands(men[i], at, wall, { gap, still, flaky, wet }, dt);
     if (air.length) falling(dt);
   }
-  function stands(man, at, wall, { gap, still, flaky, wet, long }, dt) {
+  function stands(man, at, wall, { gap, still, flaky, wet }, dt) {
     const { heap } = man;
     if (man.looked !== field.mark && heapStays(man)) { man.looked = field.mark; man.behind = inFrontOf(ledgeOf(heap), man.behind); }
     if (man.site) {
@@ -544,7 +542,7 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     if (man.landed && (still || at - man.landed.at >= man.landed.by * PRESSED)) { man.landed = null; man.by = 0; man.picture = null; }
     if (!man.own) turnsFace(man, at, still, dt);
     if (man.site) return;
-    melts(man, at, wall, { gap, wet, long });
+    melts(man, at, wall, wet);
     if (!man.own && flaky !== null && man.winked !== flaky && man.shown && man.stage < 2 && !man.headless && at - man.born >= own.stood && !cast().some(me => Math.abs(me.x - man.x) < own.alone * env.S && Math.abs(me.y - man.y) < own.alone * env.S)) {
       man.winked = flaky; man.winks = at;
     }
@@ -552,14 +550,8 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
   }
   // From when the snow under it began to melt, or there was none any more, it goes from one picture to the next. Never back. Switched off, or on the floor when no
   // snow may lie there any more, it does all that in the time the lying snow has for it (and stops doing so when it may again: only the weather's own switch is for good).
-  // In snow that goes on for `long` that snow may never melt. There it begins to by itself, after about as long as it would have taken: what was left of a shower (for each another part of one), and then as long as snow lies.
-  function melts(man, at, wall, { gap, wet, long }) {
+  function melts(man, at, wall, wet) {
     const { on: under, heap: { h } } = man;
-    man.done = Math.min(man.done ?? wall, wall);           // (with the clock set back: from then on)
-    if (long && under.thaws === null) {
-      const from = man.done + hash(Math.round(man.at), Math.floor(man.done / SECOND), 29) * longest + melting.lies;
-      if (wall >= from) under.thaws = from;   // (one that is older already, from when it snowed by chance, begins now)
-    }
     if (under.thaws === null && !wet && heapStays(man)) {
       let bare = true;
       for (let c = Math.max(0, under.from - man.heap.first); bare && c <= Math.min(man.heap.n - 1, under.to - man.heap.first); c++) bare = !h[c];
