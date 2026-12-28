@@ -35,7 +35,7 @@ function armLetter(c, z) {
   return v < -0.62 ? 'h' : v > 0.6 ? 'f' : 'F';
 }
 // The paw, white like hers. `hand`: 'back', 'palm', or 'slap': turned aside, its pads to the right.
-function pawLetter(hand, c, z) {
+export function pawLetter(hand, c, z) {
   if (hand === 'slap') return slapLetter(c, z);
   const toes = TOES, body = [0, 16, 16.6, 15];
   const toe = toes.findIndex(one => inside(one, c, z) <= 1), on = inside(body, c, z) <= 1;

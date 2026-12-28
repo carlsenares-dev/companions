@@ -41,6 +41,7 @@ async function measure() {
     if (fight) D.f.get(a).stands = true;
     const picks = [0, 330, 1000, 1420, 2080, 2600, 2800, 3050, 3600, 4400, 4860, 5180];
     for (let ms = 0; !done && ms < 30000; ms += 20) {
+      if (!fight) await new Promise(resolve => requestAnimationFrame(resolve));
       now += 20;
       ctx.fillStyle = '#ece5df'; rect(0, 0, W, H);
       ctx.getImageData(0, 0, 1, 1);
@@ -58,9 +59,11 @@ async function measure() {
       const t1 = performance.now();
       drawStageFront(now);
       const dt = performance.now() - t1 + back;
+      const f0 = performance.now();
       fx.draw(now);
+      const particles = performance.now() - f0;
       ctx.getImageData(0, 0, 1, 1);
-      times.push({ ms, dt, prep, total: performance.now() - t0 });
+      times.push({ ms, dt, prep, particles, withParticles: dt + particles, total: performance.now() - t0 });
       max = Math.max(max, squares);
       if (fight && D.ultra?.struck.has(b)) {
         hit ??= now;
@@ -80,7 +83,7 @@ async function measure() {
       return [0.5, 0.99, 1].map(q => all[Math.floor((all.length-1)*q)]);
     };
     results.push(fight ? { evil, hit, seated, popped, roll, back: b.alpha, left: !!b.evil, picks } :
-      { W, H, dpr, n, max, dt: stats('dt'), total: stats('total'), slow: times.filter(t => t.dt >= 4) });
+      { W, H, dpr, n, max, count: times.length, withParticles: stats('withParticles'), prep: stats('prep'), dt: stats('dt'), total: stats('total'), slow: times.filter(t => t.withParticles >= 4) });
     props.clear(); fx.clear();
   }
   return { results, picture: sheet.toDataURL().split(',')[1] };
