@@ -71,7 +71,7 @@ function inFront({ on, A, B, world, regions, frames, things }, saw) {
   if (B.anchor && !B.moving && overCover(B)) { saw.clicks = (saw.clicks ?? 0) + 1; const x = Math.max(COVER.l + 1, Math.min(COVER.r - 1, B.x)); assert.equal(coveredAt(B, x, Math.min(COVER.b - 1, B.y - B.jump - 3 * B.s)), true); }
 }
 
-for (const [a, b] of [['ares', 'bit'], ['zeus', 'cat'], ['poseidon', 'bit'], ['clawd', 'chrome'], ['aphrodite', 'bit'], ['apollo', 'bit'], ['artemis', 'bit'], ['anubis', 'bit']]) {
+for (const [a, b] of [['ares', 'bit'], ['zeus', 'cat'], ['poseidon', 'bit'], ['clawd', 'chrome'], ['aphrodite', 'bit'], ['apollo', 'bit'], ['artemis', 'bit'], ['athena', 'bit']]) {
   test(`${a}'s big attack: in front of the windows with whoever it strikes, and back behind one only once clear of it`, async () => {
     const saw = await fight([a, b], { start: ultra }, one => inFront(one, one));
     assert.ok(saw.frames > 60 && saw.things > 60 && saw.clicks > 10, JSON.stringify([saw.frames, saw.things, saw.clicks]));

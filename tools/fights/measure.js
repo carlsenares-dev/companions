@@ -1,8 +1,10 @@
-// Time per frame of a big attack on a large screen.
+// Time each frame including readback on the real canvas.
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
+import * as fights from '/engine/fights.js';
+const { ultraOnce } = fights;
 import { ability } from '/engine/abilities.js';
 import * as fx from '/engine/particles.js';
 
@@ -27,16 +29,23 @@ runtime.on('change', c => { if (c.type === 'failed') failed.push(`${c.id}: ${c.t
 runtime.start();
 const settle = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 const ctx = canvas.getContext('2d'), hz = n('hz', 60);
+let calls = 0, peak = 0;
+for (const method of ['fillRect','drawImage']) {
+  const draw = ctx[method].bind(ctx);
+  ctx[method] = (...args) => { calls++; return draw(...args); };
+}
 const real = performance.now.bind(performance);
 async function frame() {
   at += 1000 / hz; date += 1000 / hz;
   const due = frames; frames = new Map();
+  calls = 0;
   const t0 = real();
   for (const fn of due.values()) fn(at);
   const t1 = real();
   ctx.getImageData(0, 0, 1, 1);                 // (waits for the process that draws)
   const t2 = real();
   await settle();
+  peak = Math.max(peak, calls);
   return [t1 - t0, t2 - t0];
 }
 const { all } = runtime.inspect, pair = [who, foes[0]].map(id => all[id]);
@@ -50,17 +59,16 @@ window.measure = async () => {
   for (let k = 0; k < 120; k++) calm.push(await frame());
   let over = false, wrong = null;
   const began = at;
-  const struck = target => { fx.burst(target.x, target.y - 30, target.s, ['#ffd75e'], 16, 14, 0, 420); return true; };
-  runtime.commands.run(pair[0], async g => {
-    try { await ability(g.me.design.fight.ultra).ultra(g, foes.map(id => all[id]), struck); }
-    catch (e) { wrong = String(e); throw e; }
-    finally { over = true; }
-  });
+  if (old) runtime.commands.startDuel(...pair);
+  else if (foes.length > 1) {
+    const struck = target => { fx.burst(target.x, target.y - 30, target.s, '#ffd75e', 16, 14, 0, 420); return true; };
+    runtime.commands.run(pair[0], async g => { try { await ability(g.me.design.fight.ultra).ultra(g, foes.map(id => all[id]), struck); } catch (e) { wrong = String(e); throw e; } finally { over = true; } });
+  } else runtime.commands.runPair(...pair, async (gA, gB) => { try { await ultraOnce(gA, gB); } catch (e) { wrong = String(e); throw e; } finally { over = true; } });
   const rows = [];
   while (rows.length < hz * 30 && (old ? at - began < 9000 : !over)) { const r = await frame(); rows.push([...r, Math.round(at - began)]); }
   const worst = [...rows].sort((a, b) => b[1] - a[1]).slice(0, 5).map(r => `${r[1].toFixed(0)} ms at ${r[2]}`);
   const slow = ms => +(100 * rows.filter(r => r[1] > ms).length / rows.length).toFixed(1);
-  return JSON.stringify({ who, foes: q.get('foe') ?? foes.length, canvas: `${canvas.width}x${canvas.height}`, S: n('size', 5) * n('scale', 1), windows: !!q.get('windows'), duel: !!old, seconds: +((at - began) / 1000).toFixed(1), frames: rows.length,
+  return JSON.stringify({ who, peak, foes: q.get('foe') ?? foes.length, canvas: `${canvas.width}x${canvas.height}`, S: n('size', 5) * n('scale', 1), windows: !!q.get('windows'), duel: !!old, seconds: +((at - began) / 1000).toFixed(1), frames: rows.length,
     calm: sum(calm, 1), script: sum(rows, 0), whole: sum(rows, 1), 'over16.7%': slow(16.7), 'over33%': slow(33.4), worst, wrong, failed });
 };
 window.ready = true;
