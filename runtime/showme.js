@@ -37,7 +37,7 @@
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
 import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
-import { ability, readyUltras } from '../engine/abilities.js';
+import { ability } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
@@ -74,7 +74,7 @@ export function createShowMe(rt, source) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
         add(a.id, a.id);
-        if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        if (a.id === 'fight.duel' && ability(me.design.fight?.ultra)?.ultra) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');

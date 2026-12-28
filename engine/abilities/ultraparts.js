@@ -1,71 +1,20 @@
 // What Clawd's ultracode (ultracode.js) puts on the screen, each drawn once and put down as often as it takes: its little ones in all their
 // poses (crewSheet), lines of code (codeLines), a small terminal window (windowPicture), the spark it thinks with (sparkOf), and the giant
-// its little ones make (giantOf). And the ways out of either of its big attacks (waysOut). Not an ability itself.
+// its little ones make (giantOf). Not an ability itself.
 //
 // Every picture has one pixel for a square and is put on the screen enlarged, so it is small however large the screen is.
 
-import { env, clamp, rand, hash, easeInOut } from '../core.js';
+import { env, clamp, hash } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { evilLook } from '../skins.js';
 import { blit, colorOf } from '../pixels.js';
 import { blendHex } from '../color.js';
-import { emit } from '../particles.js';
-import { props } from '../stage.js';
-import { floorY } from '../world.js';
-import { clockNow } from '../clock.js';
 import { TINY } from './crabparts.js';
 
 export const RAINBOW = ['#FF5D5D', '#FF8A3D', '#FFB52E', '#FFD93B', '#B8E04A', '#5FD16B', '#35CFA5', '#3FC3EE', '#4C8DFF', '#7B6CFF', '#B45CF5', '#F25CC0'];
 export const LIGHT = '#FFF1C2', GOLD = '#FFD25A', BACK = '#26211E', EDGE = '#5A4E47', INK = '#F0936F', DONE = '#7FE0A2';
 const HUES = RAINBOW.length;
 export const hueOf = i => ((Math.floor(i) % HUES) + HUES) % HUES;
-
-// Beside whoever it is for, for one that gets away (clear in miss.js): on a window only away from Clawd, and on one in the upper part of the
-// screen low over it, since a leap would go out over the top.
-export function waysOut(me, foe) {
-  const side = Math.sign(foe.x - me.x) || 1, base = floorY();
-  return foe.y < base ? [{ side, low: foe.y < 0.55 * base }] : [{ side }, { side: -side }];
-}
-
-// A landing shakes the ground only. A second reaction could touch somebody whose blow was refused.
-export function impact(me, x, y, power) {
-  const s = me.s, start = clockNow(), wide = Math.ceil(8 * power);
-  const mark = (kind, ms, paint) => {
-    const prop = { kind, owner: me, aboveFloor: true, alpha: 1, draw(now) {
-      const t = (now - start) / ms;
-      if (t >= 1) { props.delete(prop); return; }
-      const { ctx } = env;
-      ctx.globalAlpha = 0.85 * (1 - t * t);
-      paint(ctx, t);
-    } };
-    props.add(prop);
-  };
-  // Two forks under the point of contact, and a ripple in the colors of the beam.
-  mark('cracks', 1500 * Math.sqrt(power), ctx => {
-    ctx.fillStyle = '#3E3229';
-    for (const d of [-1, 1]) for (let i = 0; i < wide; i++) {
-      const px = Math.round(x + d * i * s), py = Math.round(y - s + Math.floor(i / 3) * s);
-      ctx.fillRect(px, py, s, Math.ceil(s / 2));
-      if (i === 3) ctx.fillRect(px, py, Math.ceil(s / 2), 2 * s);
-    }
-  });
-  mark('shockwave', 500, (ctx, t) => {
-    const n = Math.ceil(36 * power), r = (2 + 22 * power * t * (2 - t)) * s;
-    for (let i = 0; i < n; i++) {
-      const a = i * Math.PI * 2 / n;
-      ctx.fillStyle = i % 3 ? LIGHT : RAINBOW[hueOf(i)];
-      ctx.fillRect(Math.round(x + r * Math.cos(a)), Math.round(y - s + 0.22 * r * Math.sin(a)), s, Math.ceil(0.6 * s));
-    }
-  });
-}
-
-// The sparks belong to Clawd even at the other end of the screen.
-export function scatter(owner, x, y, s, colors, n, speed, life) {
-  for (let i = 0; i < n; i++) {
-    const a = rand(0, Math.PI * 2), v = rand(0.4, 1) * speed * s;
-    emit({ kind: 'square', owner, aboveFloor: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.7, 1.1) * life, size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
-  }
-}
 
 function canvasOf(w, h) {
   const canvas = document.createElement('canvas');
@@ -179,10 +128,9 @@ export function sparkOf(far, gold = false) {
 // ---------- the giant ----------
 // Clawd, as high as there is room, and each bit of it is a little one that stands on the head of the next. Measured in its own large squares, G
 // screen pixels each: 8 wide, 5 high, on legs 1.6 long, its arms 3.3 long. It is one picture for its body and one for an arm. The little
-// ones come onto them a row at a time (grow), and come off again in pieces (crumble). What light there is comes from above: from its brow down
-// to its chest it gets darker (SHADE of the way to DUSK), and whoever is before it there stands out (`chest`: its color there, from afar).
+// ones come onto them a row at a time (grow), and come off again in pieces (crumble).
 export const GIANT = { w: 8, h: 5, leg: 1.6, arm: 3.3, shoulder: 2.4 };
-const TILE = { w: 10, h: 4 }, EYES = [1.75, 6.25], LOOKS = [1.05, 2.65], LEGS = [1, 2.6, 5.4, 7], PIECE = { c: 4, r: 4 }, SHADE = 0.2, DUSK = '#17122B';
+const TILE = { w: 10, h: 4 }, EYES = [1.75, 6.25], LOOKS = [1.05, 2.65], LEGS = [1, 2.6, 5.4, 7], PIECE = { c: 4, r: 4 };
 export function giantOf(me, sheet, G, now) {
   const u = Math.max(1, Math.round(G / 28)), look = looks(me), tall = GIANT.h + GIANT.leg, eye = look.color('E', 0, 0, now);
   const cols = 2 * Math.round(GIANT.w * G / (TILE.w * u) / 2), rows = Math.round(tall * G / (TILE.h * u)), w = cols * TILE.w, h = rows * TILE.h;
@@ -196,17 +144,17 @@ export function giantOf(me, sheet, G, now) {
     if (Math.abs(side - EYES[0]) > 0.52 || y < LOOKS[0] || y > LOOKS[1]) return 'B';
     return Math.abs(y - (LOOKS[0] + LOOKS[1]) / 2) < tall / rows * 0.75 ? '-' : 'E';
   };
-  const shadeAt = r => SHADE * easeInOut(clamp(((r + 0.5) / rows * tall - 0.6) / 2, 0, 1));
   const stamp = ({ ctx }, c, r, isDark, base = under) => {
     ctx.fillStyle = isDark ? dark : base;
     ctx.fillRect(c * TILE.w + 2, r * TILE.h, TILE.w, TILE.h);
     // (Now and then one of them has its scarf on, the rest is Clawd's own color: so it is one Clawd, from afar.)
     sheet.into(ctx, ['stand', 'cheer', 'stand', 'salute'][Math.floor(hash(c, r, 6) * 4)], isDark ? DARK : hash(c, r, 5) < 0.1 ? 2 * Math.floor(hash(c, r, 8) * DRESSED / 2) : PLAIN, (c + 0.5) * TILE.w + 2, (r + 1) * TILE.h);
     // (Each a shade of its own, so that one sees where one ends and the next begins.)
-    const tone = hash(c, r, 12), over = (color, k) => { ctx.globalAlpha = k; ctx.fillStyle = color; ctx.fillRect(c * TILE.w + 2, r * TILE.h, TILE.w, TILE.h); ctx.globalAlpha = 1; };
-    if (isDark) return;
-    if (tone <= 0.3 || tone >= 0.7) over(tone < 0.5 ? '#000000' : '#FFFFFF', 0.11);
-    if (ctx === body.ctx && shadeAt(r) > 0) over(DUSK, shadeAt(r));
+    const tone = hash(c, r, 12);
+    if (isDark || (tone > 0.3 && tone < 0.7)) return;
+    ctx.globalAlpha = 0.11; ctx.fillStyle = tone < 0.5 ? '#000000' : '#FFFFFF';
+    ctx.fillRect(c * TILE.w + 2, r * TILE.h, TILE.w, TILE.h);
+    ctx.globalAlpha = 1;
   };
   // In the order they come: from the feet up, each row from the outside in, some a little ahead.
   const todo = [], eyes = [];
@@ -223,7 +171,7 @@ export function giantOf(me, sheet, G, now) {
   shadow.ctx.fillStyle = eye; shadow.ctx.fillRect(0, 0, 1, 1);
   arm.ctx.globalAlpha = 0.2; arm.ctx.fillStyle = '#FFE9C8'; arm.ctx.fillRect(2, 0, armCols * TILE.w, armRows * TILE.h); arm.ctx.globalAlpha = 1;
   const giant = {
-    u, G, chest: blendHex(shade(0.2), DUSK, SHADE), count: todo.length + 2 * armCols * armRows, w: w * u, h: h * u, long: armCols * TILE.w * u, thick: armRows * TILE.h * u, top: 0,
+    u, G, count: todo.length + 2 * armCols * armRows, w: w * u, h: h * u, long: armCols * TILE.w * u, thick: armRows * TILE.h * u, top: 0,
     // As much of it as there is by now (0 to 1), and how far its eyes are open.
     grow(k) {
       while (todo.length && todo[0].due <= k) { const { c, r, dark: line } = todo.shift(); stamp(body, c, r, line); giant.top = Math.max(giant.top, (rows - r) * TILE.h * u); }

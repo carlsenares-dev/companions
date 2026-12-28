@@ -49,9 +49,9 @@ import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
 import ultracode from '../../engine/abilities/ultracode.js';
-import ultrathink from '../../engine/abilities/ultrathink.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
+import handfrombelow from '../../engine/abilities/handfrombelow.js';
 import moonbow from '../../engine/abilities/moonbow.js';
 import { effective } from '../../runtime/own.js';
 import { createShake } from '../../runtime/shake.js';
@@ -2110,15 +2110,6 @@ const STRIPS = [
   missedStrip(ultracode, 'ultracode', 'Clawd: ultracode', 'clawd', 80, 240, 136,
     'All the little ones jump out at once, and there is nobody there: they bump into each other in the air and come down on a heap.',
     [['ares', 170, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
-  // Clawd's ultrathink (abilities/ultrathink.js), its other last resort: on its opponent, and on everyone.
-  { ...DUEL, id: 'ultrathink', title: 'Clawd: ultrathink', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
-    about: 'It closes its eyes and thinks. It rises, and its little ones come from everywhere, ring after ring round it, and each of them sends a ray into it. Think, think hard, think harder: with every ray it is larger and hotter, and the wheel of rays turns quicker. Ultrathink: they all go into it, it opens its eyes, and all of it goes out of it in one beam of every color, through its opponent (or now and then through everyone on screen). Then nothing is left in it, and it sinks down as small as one of them. The last one comes running and gives it its ray.',
-    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
-      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
-    run: (g, w, others) => ultrathink.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  missedStrip(ultrathink, 'ultrathink', 'Clawd: ultrathink', 'clawd', 80, 240, 136,
-    'The beam pours down where the other one stood. Clawd has spent its last ray and floats down like a leaf.',
-    [['ares', 160, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
   // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
   { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
     about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
@@ -2146,6 +2137,15 @@ const STRIPS = [
   missedStrip(moonbow, 'moonbow', 'Moon bow', 'artemis', 70, 220, 124,
     'In the breath before she lets go the other god dives away, low under the arrow. It stands in the bare ground and trembles, and the hunt rushes on, after nobody.',
     [['clawd', 140, 'vs Clawd'], ['apollo', 200, 'vs Apollo,\nat the edge']]),
+  // Hades's last resort (abilities/handfrombelow.js): on his opponent, and on everyone.
+  { ...DUEL, id: 'handfrombelow', title: 'Hand from below', S: 2, w: 200, h: 112, frames: 24, whole: true, start: ['floor', 70], cast: ['hades', 'terminal', 'clawd', 'duck'],
+    about: 'When Hades is losing a fight he taps the ground, once. A soul runs off along the floor, the ground opens, and a hand of shadow as high as the screen comes out, finger by finger. It closes around his opponent (when it is for everyone on screen, each of the others gets a finger) and pulls it under. He looks at his nails. Then the ground burps and spits it out, pale, a small soul on its head, and he whistles that one back.',
+    rows: ds => [{ design: ds.hades, label: 'Hades\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
+      { design: ds.hades, label: 'Hades\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
+    run: (g, w, others) => handfrombelow.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  missedStrip(handfrombelow, 'handfrombelow', 'Hand from below', 'hades', 64, 224, 124,
+    'The other god leaps away as the fingers spread. The hand closes on air, opens to see what it caught and sinks back into the ground.',
+    [['zeus', 128, 'vs Zeus'], ['clawd', 192, 'vs Clawd,\nat the edge']]),
   ...['bit', 'ares'].map(winner => ({
     ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
     S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
@@ -3851,11 +3851,16 @@ async function duelIn(g, foe, fan, world) {
   const fight = fights.duel(g, foe, { hits: [3, 3], area: pictureOf(world), ledges: () => [FLOOR] });
   await Promise.all([fight, fan && fights.watch(fan, fights.duelOn())]);
 }
-// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel.
-const knockedOut = tokens => target => {
+// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel. `held`: the attack takes hold of whoever it
+// strikes, and it goes down once it is let go of.
+const knockedOut = (tokens, held = false) => target => {
   const g = tokens.find(t => t.me === target);
   if (!g) return false;
-  fights.goDown(g).catch(() => {});
+  const down = async () => {
+    if (held) do await tick(g); while (target.moving);
+    await fights.goDown(g);
+  };
+  down().catch(() => {});
   return true;
 };
 // The big attack of one god on another, who gets away (getaway.js). The pictures begin right before that.
