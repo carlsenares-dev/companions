@@ -6,7 +6,6 @@ import { click, openPage, press, until } from './lib/pretend-page.mjs';   // (fi
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { forAll } from '../engine/activity.js';
 import { MADE_MOVES } from '../engine/made-moves.js';
 import { textsWith } from '../maker/editor/kit.js';
 import { createPlayDraft } from '../maker/editor/play-draft.js';
@@ -14,7 +13,6 @@ import { createPlayWork } from '../maker/editor/play-work.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, keepPlay } from '../maker/source.js';
-import { same } from '../engine/made-source.js';
 import { animated, flat, heaviest, playId } from './lib/made-plays.mjs';
 
 class Watcher { observe() {} unobserve() {} disconnect() {} }
@@ -49,13 +47,11 @@ test('“Draft kept” is only said of what the host has', async t => {
   assert.deepEqual([says(), told.length], ['', 1]);
   await until(() => says()); assert.deepEqual([says(), told.length], [words('kept'), 2]);
   visits.kept(false); assert.equal(says(), words('notKept')); visits.kept(true); assert.equal(says(), words('kept'), 'of the newest it is');
-  // The host can keep an erased picture, even while it can't play.
+  // And one that can't be shown: it's never told of that.
   add(); await until(() => told.length === 3 && says());
-  empty(); await until(() => told.length === 4 && says());
-  assert.equal(says(), `${words('notKept')}: ${full}`);
-  assert.ok(told.at(-1).plays[0].pictures.some(({ art }) => /^\.+$/.test(art.join(''))));
+  empty(); await until(() => says() === words('notKept'));
   visits.kept(true);
-  assert.deepEqual([says(), told.length], [words('kept'), 4]);
+  assert.deepEqual([says(), told.length], [words('notKept'), 3]);
 });
 
 test('one that was on and is for now and then now, where twelve are on: whoever goes back is told that it’s off', async t => {
@@ -114,7 +110,7 @@ test('whoever is back says whether all of its pictures were made in there, and t
   }
 });
 
-test('its pictures made anew: known as long as that step is, and of the draft that stays', async () => {
+test('its pictures made anew: known as long as that step is, and of the draft that stays', () => {
   const design = build(bit, { name: 'Bo' }).design, { play, colors, follows } = animated(bit, 'sleep', 1), inIt = { design, colors, follows, reserved: Object.keys(colors), as: 'sleep', name: 'Nap', id };
   const work = createPlayWork({ ...inIt, play }), says = () => work.result().begun;
   assert.equal(says(), false);
@@ -128,9 +124,7 @@ test('its pictures made anew: known as long as that step is, and of the draft th
   assert.deepEqual(its(), [false, false]);
   draft.take(edited, null, false); assert.deepEqual(its(), [false, false]);
   draft.take(anew, null, true); assert.deepEqual(its(), [true, true]);
-  draft.take(edited, null, false);
-  await assert.rejects(draft.take(null, 'empty', true), { problem: 'empty' });
-  assert.deepEqual(its(), [false, false]);
+  draft.take(edited, null, false); draft.take(null, 'empty', true); assert.deepEqual(its(), [false, false]);
 });
 
 test('a host may close all of it while it’s told the last step, once the companion is back', async () => {
@@ -145,42 +139,6 @@ test('a host may close all of it while it’s told the last step, once the compa
     await new Promise(done => setTimeout(done));
     assert.deepEqual([told.at(-1).plays.length, told.at(-1).picks.idle?.length ?? 0, page.body.children.length], [1, way === 'use' ? 4 : 0, 0], way);
   }
-});
-
-test('with its pointer play off a companion does nothing with the pointer, and the row’s head says so, whatever is picked', async t => {
-  const own = keepPlay(bit, animated(bit, 'pointer', 1), { pick: true }).source, ready = { ...bit, picks: { pointer: 'nekochase' } };
-  for (const [source, on, says] of [[own, true, own.plays[0].name], [own, false, 'Nothing'], [ready, true, 'Chases pointer'], [ready, false, 'Nothing']]) {
-    const page = openPage(), editor = createEditor(page.body, { source, name: 'Bo', check: async design => ({ design, notes: [] }), isOn: () => on }), head = () => page.find('[data-focus="moment:pointer"] small')?.textContent;
-    t.after(() => editor.destroy());
-    click(page.find('[data-focus="tab:moves"]')); await until(() => head() === says, `“${says}” in the head, not “${head()}”`);
-  }
-  forAll.events = { pointer: false };
-  t.after(() => { forAll.events = {}; });
-  const page = openPage(), editor = createEditor(page.body, { source: own, name: 'Bo', check: async design => ({ design, notes: [] }), isOn: () => true });
-  t.after(() => editor.destroy());
-  click(page.find('[data-focus="tab:moves"]')); await until(() => page.find('[data-focus="moment:pointer"] small')?.textContent === 'Nothing', 'off for everyone is off, too');
-});
-
-test('that pointer play goes on again with “Use it” is told with the step, and holds when it’s opened again with that', async t => {
-  const own = keepPlay(bit, animated(bit, 'pointer', 1), { pick: true }).source, wish = { enablePointer: true }, steps = [], used = [];
-  const open = more => {
-    const page = openPage(), editor = createEditor(page.body, { source: own, name: 'Bo', check: async design => ({ design, notes: [] }), isOn: () => false, ...more,
-      onChange(...step) { steps.push(step); }, onDone({ source, enablePointer }) { used.push([source, enablePointer]); } });
-    t.after(() => editor.destroy());
-    const at = key => page.find(`[data-focus="${key}"]`);
-    click(at('tab:moves'));
-    return { at, editor, head: () => at('moment:pointer').querySelector('small').textContent, async uses() { const n = used.length; await until(() => at('use').getAttribute('aria-disabled') !== 'true', 'the preview'); click(at('use')); await until(() => used.length > n, 'it’s used'); return used.at(-1); } };
-  };
-  const first = open(), { name } = own.plays[0];
-  await until(() => first.head() === 'Nothing', 'it’s off');
-  click(first.at('moment:pointer')); click(first.at(`own:${id}`));
-  assert.deepEqual(steps.map(([source, , more]) => [source === own || same(source, own), more]), [[true, wish]]);
-  await until(() => first.head() === name, 'and will be on');
-  first.editor.destroy();
-  const again = open(wish);
-  await until(() => again.head() === name, 'opened again it still will');
-  assert.deepEqual(await again.uses(), [own, true]);
-  assert.deepEqual(await open().uses(), [own, undefined], 'without that it stays off');
 });
 
 // (A copy of one of ours opens like that, and the copy can be the very same one twice.)

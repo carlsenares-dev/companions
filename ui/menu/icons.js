@@ -20,11 +20,10 @@ const PIXELS = {
   more: ['........', '........', '........', 'xx.xx.xx', 'xx.xx.xx', '........', '........', '........'],
   file: ['.xxxx...', '.x..xx..', '.x...xx.', '.x....x.', '.x....x.', '.x....x.', '.x....x.', '.xxxxxx.'],
   undo: ['..x.....', '.xx.....', 'xxxxxx..', '.xx...x.', '..x....x', '.......x', '......x.', '..xxxx..'],
-  none: ['..xxxx..', '.x....x.', 'x.x....x', 'x..x...x', 'x...x..x', 'x....x.x', '.x....x.', '..xxxx..'],         // (no hat)
   still: ['..xxxx..', '.x....x.', 'x.x..x.x', 'x.x..x.x', 'x.x..x.x', 'x.x..x.x', '.x....x.', '..xxxx..'],
   globe: ['..xxxx..', '.xx..xx.', 'xxxxxxxx', 'x.x..x.x', 'x.x..x.x', 'xxxxxxxx', '.xx..xx.', '..xxxx..'],     // (in the head of the website's sheet)
   stopped: ['...xx...', '..xxxx..', '..x..x..', '.xx..xx.', '.xx..xx.', 'xxxxxxxx', 'xxx..xxx', 'xxxxxxxx'],
 };
 // (In a field of 16 by 16, as whoever draws one has it: parts.js.)
-export const pixels = rows => `<path fill="currentColor" shape-rendering="crispEdges" transform="scale(${16 / rows.length})" d="${rows.flatMap((row, y) => [...row.matchAll(/x+/g)].map(({ index, 0: { length } }) => `M${index} ${y}h${length}v1h-${length}z`)).join('')}"/>`;
-export const ICONS = Object.fromEntries(Object.entries(PIXELS).map(([name, rows]) => [name, pixels(rows)]));
+const drawn = rows => `<path fill="currentColor" shape-rendering="crispEdges" transform="scale(${16 / rows.length})" d="${rows.flatMap((row, y) => [...row.matchAll(/x+/g)].map(({ index, 0: { length } }) => `M${index} ${y}h${length}v1h-${length}z`)).join('')}"/>`;
+export const ICONS = Object.fromEntries(Object.entries(PIXELS).map(([name, rows]) => [name, drawn(rows)]));
