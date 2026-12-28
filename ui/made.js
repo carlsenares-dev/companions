@@ -9,6 +9,7 @@ import { bytesOf } from './files.js';
 import { answerRow, makePage, problemRows, question } from './made-page.js';
 import { cardFacts, madeCard } from './made-card.js';
 import { createDeleted } from './made-deleted.js';
+import { askForGood } from './for-good.js';
 
 const MOST_FILES = 10;                       // at once
 const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
@@ -187,7 +188,7 @@ export function createMadeMenu(ctx) {
     if (row.refused) return row;
     if (row.settingsFailed || (copy && !await made.setLike(copy.id, id))) return { ...row, replaced: { id, name, stays: t('made.no.write-failed') } };
     if (copy && !made.isMade(copy.id)) return { ...row, refused: { code: 'gone', text: t('made.no.gone') } };
-    const { rev, refused } = await takeAway(id, name, { on: answer.on });
+    const { rev, refused } = await takeAway(id, name, { replacing: true, on: answer.on });
     if (refused?.code === 'changed') {
       const question = made.replacement(id, answer.kind);
       return question ? { ...answer, ...question, busy: false, copy: row } : row;
@@ -258,21 +259,25 @@ export function createMadeMenu(ctx) {
     undo.say(answer.refused ? answer.refused.text : words);
     redraw();
   }
-  // The same change on Looks and Yours. Its step of Undo keeps just that part, as this change wrote it and as it was before: by the time the
-  // answer is here, another window can have changed it once more.
-  function edit(id, what, save = () => made.change(id, what, { history: true })) {
-    const saving = save(), [field] = Object.keys(what), read = () => field === 'name' ? all[id]?.design.name : made.get(id)?.source?.[field];
-    ctx.did?.(saving.then(answer => {
-      const [was, now] = [answer.was, answer.now].map(look => (field === 'name' ? look?.design.name : look?.source?.[field]));
+  // The same change on Looks and Yours. Keep just that part, as it came back from the file.
+  const editing = new Map();                 // (made keeps two quick changes of the same part in order)
+  function edit(id, what, save = () => made.change(id, what)) {
+    if (!ctx.did) return save();
+    const [field] = Object.keys(what), read = () => field === 'name' ? all[id]?.design.name : made.get(id)?.source?.[field];
+    const part = `${id} ${field}`, previous = editing.get(part), current = { value: read() }, saving = save();
+    editing.set(part, current);
+    ctx.did(saving.then(answer => {
+      if (editing.get(part) === current) editing.delete(part);
+      const was = previous ? previous.value : current.value, now = current.value = read();
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      if (same(was, now)) return null;
-      const give = during(async (to, from) => {
-        const back = await made.change(id, { [field]: to }, { from: { [field]: from } });
+      if (answer.refused || was === undefined || now === undefined || same(was, now)) return null;
+      const give = during(async value => {
+        const back = await made.change(id, { [field]: value });
         if (back.refused) tellOf(id, back.refused.text);
         return back;
       });
-      return { name: t(field === 'name' ? 'moves.own.rename' : field === 'eyes' ? 'made.eyes' : 'made.arms'), keys: [`${id} ${field}`],
-        back: () => give(was, now), again: () => give(now, was), matches: isBack => all[id] && same(read(), isBack ? was : now), untouched: () => !!all[id] };
+      return { name: t(field === 'name' ? 'moves.own.rename' : field === 'eyes' ? 'made.eyes' : 'made.arms'), keys: [part],
+        back: () => give(was), again: () => give(now), matches: isBack => all[id] && same(read(), isBack ? was : now), untouched: () => !!all[id] };
     }));
     return saving;
   }
@@ -284,9 +289,10 @@ export function createMadeMenu(ctx) {
   // Another file takes the place of its picture. Undo has the one before it, with the eyes and arms that were chosen for that: so it's a step
   // of those as well.
   function otherFile(id, bytes, how) {
-    const saving = made.useFile(id, bytes, { ...how, history: true });
-    ctx.did?.(saving.then(({ was, now }) => {
-      if (!was) return null;
+    const was = ctx.did && made.lookOf(id), saving = made.useFile(id, bytes, how);
+    if (was) ctx.did(saving.then(answer => {
+      const now = made.lookOf(id);
+      if (answer.id !== id || !now || made.hasLook(id, was)) return null;
       const give = during(async (to, from) => {
         const back = await made.putLook(id, to, from);
         if (back.refused) tellOf(id, back.refused.text);
@@ -326,7 +332,7 @@ export function createMadeMenu(ctx) {
   const sendEyes = during(async () => {
     clearTimeout(typed);
     typed = 0;
-    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box }, { history: true });
+    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box });
     draft.sent?.(saving);
     const answer = await saving;
     if (state.draft === draft) state.draft = null;
@@ -401,13 +407,15 @@ export function createMadeMenu(ctx) {
     } });
   // Deleted at once, with an Undo where it stood in the list. Each has its own, whatever becomes of the others.
   const removing = new Set();                // ids: being deleted here
-  async function takeAway(id, name, { isHere = false, on, file } = {}) {
+  async function takeAway(id, name, { isHere = false, replacing = false, on, file } = {}) {
     const wasOn = !file && isOn(id);
     removing.add(id);
-    const answer = file ? await made.removeFile(file) : await made.remove(id, on);
+    // Replacing one with a file never deletes it for good.
+    const request = file ? made.removeFile(file) : made.remove(id, on), answer = await (replacing ? request : askForGood(request, name));
     removing.delete(id);
+    if (answer.cancelled) return answer;
     if (!answer.refused) {
-      offerBack({ id, rev: answer.rev, name, wasOn, isHere, file, failed: null });
+      offerBack({ id, rev: answer.rev, name, wasOn, isHere, file, failed: null, over: answer.permanent });
       bin.load();
     } else if (answer.draft) tellDraft(id, answer);
     return answer;
@@ -416,12 +424,13 @@ export function createMadeMenu(ctx) {
   const remove = during(async (id, byKey, isHere = false, file = null) => {
     const name = file?.name ?? nameOf(id), isStill = ctx.held?.(), taking = takeAway(id, name, { isHere, file });
     // (What fails is said in its row. There is no Redo of this: menu/history.js.)
-    ctx.did?.(taking.then(answer => !answer.refused && { name: t('frame.delete', { name }), back: () => bringBack(id),
+    ctx.did?.(taking.then(answer => !answer.refused && !answer.cancelled && !answer.permanent && { name: t('frame.delete', { name }), back: () => bringBack(id),
       untouched: () => (file ? !made.nameOf(id) : !all[id]) && state.deleted.has(id) && !state.deleted.get(id).over }));
     const answer = await taking, isMoved = isStill?.() === false;
+    if (answer.cancelled) return;
     if (answer.refused) { if (isHere) tellOf(id, answer.refused.text, name); else changed(id, answer); return; }
     if (!file) ctx.leavePage(id);            // (to the row with Undo)
-    if (byKey && !isMoved) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
+    if (byKey && !isMoved && !answer.permanent) ctx.goTo(`undo:${id}`);   // (from wherever the end of its page has put it)
   });
   function offerBack(gone) {
     const { id, name, failed, over } = gone;

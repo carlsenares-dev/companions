@@ -200,6 +200,10 @@ impl Drafts {
         drop(self.hold());
     }
 
+    pub fn busy(&self) -> bool {
+        self.0.busy()
+    }
+
     /// Each one's whole file.
     pub fn whole(&self) -> Listing {
         self.0.listing(Draft::text)
@@ -245,8 +249,8 @@ pub async fn draft_save(window: WebviewWindow, id: String, text: String, on: u64
     on_disk(asked_by_settings(&window)?, move |drafts, panel| save(drafts, panel, &id, &text, on)).await
 }
 
-/// Deletes a draft (`Store::delete`): with `on`, only if nobody has changed it since that number. `used`: its drawing has
-/// just been saved in its companion, so with that number it goes for good and isn't among the deleted.
+/// With `on`, only delete that revision. `used`: "Use it" has put it into its companion. That can have changed again since, so
+/// the last one used is kept too, but it is no deleted one: `draft_deleted` doesn't list it.
 #[tauri::command]
 pub async fn draft_delete(window: WebviewWindow, id: String, on: Option<u64>, used: Option<bool>) -> Result<Gone, Refused> {
     on_disk(asked_by_settings(&window)?, move |drafts, panel| delete(drafts, panel, &id, on, used == Some(true))).await
@@ -704,12 +708,15 @@ mod tests {
         let (drafts, made) = (config.open(), config.made());
         {
             let _still = drafts.hold();
+            assert!(drafts.busy() && !made.busy());
             made.save(A, COMPANION, 0, |_| {}).unwrap();
         }
         {
             let _still = made.hold();
+            assert!(made.busy() && !drafts.busy());
             save(&drafts, &Panel::default(), A, &text("1"), 0).unwrap();
         }
+        assert!(!made.busy() && !drafts.busy());
         std::thread::scope(|scope| {
             let drafts = &drafts;
             let (saving, is_saving) = mpsc::channel();

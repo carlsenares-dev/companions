@@ -224,11 +224,12 @@ was ended while something still loaded for it doesn't begin.
 
 What only a host can set are rows in Settings: `settings.computer()`, `.walk()`, `.about()`, `.app()`, and under Size on Everyone:
 `settings.size()`. Each gives a list of plain data, asked at every drawing (`preview/menu-host.js` has some of each).
+Where the runtime was told of less motion (`reducedMotion`), Everyone has one more there by itself, "Let them move", and Activity says Still until then.
 `hostRows(does, does.host.settings.walk)` (`host-rows.js`) draws them, and gives nothing where a host has none.
 
 | Row | |
 |---|---|
-| `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on |
+| `{ key, label, on, set(on) }` | a switch. `rows()`: more of them under it, while it's on. `temporary: true` for this visit alone, with Undo and without saving the lists |
 | `{ key, label, text, go() }` | a button. What `go()` gives or resolves to, if it's a text, stands under the name until the page is left; until it's there the button does nothing more, and under the name stands `meanwhile`, if there is one |
 | `{ key, label, says, rows() }` | a line that says how things stand, and opens. The switches in it are check marks |
 | `{ key, element }` | an element the host made and draws (`kept`) |

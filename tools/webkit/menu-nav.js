@@ -352,7 +352,11 @@ await part('undo', async () => {
     check(`${label}: Undo puts them back`, `${does()}, focus on ${document.activeElement.dataset.focus}, says “${one('.said[role="status"]').textContent}”`, !undo() && document.activeElement.dataset.focus === from);
   }
   const ways = () => all('[data-section="travel"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
+  const key = `companion.${id}`, record = () => JSON.parse(saved.get(key)), switches = () => record().does;
+  saved.set(key, JSON.stringify({ ...record(), does: { ...switches(), jetpack: 'sometimes', 'party.join': 'often', skate: false } }));
   await press(focusOn('allOff:travel'), () => ways() === 0);
+  check('All off clears a saved value even for a way off by default', JSON.stringify(switches()),
+    !Object.hasOwn(switches(), 'jetpack') && switches()['party.join'] === 'often' && switches().skate === false);
   let there = Boolean(undo());
   await press(focusOn('does:chair'), () => chair() !== was);
   check('Undo goes at the next change', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}, ${ways()} ways on`, there && !undo() && ways() === 0);
@@ -362,6 +366,8 @@ await part('undo', async () => {
   await frames();
   check('and by itself after a few seconds', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}`, there && !undo());
   await press(focusOn('reset'), () => does() === '{}');
+  check('Reset clears unfamiliar values of its switches and leaves unknown switches alone', JSON.stringify(switches()),
+    !Object.hasOwn(switches(), 'party.join') && switches().skate === false);
   const reset = words(focusOn('reset'));
   check('the reset says what it resets: the switches, not the looks', `“${reset}”, skin ${runtime.getCompanion(id).skin}`, reset === 'Reset what it does' && runtime.getCompanion(id).skin === 'red');
   runtime.setCompanion(id, { skin: 'original', does: {} });

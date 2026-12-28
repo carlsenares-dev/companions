@@ -17,7 +17,7 @@ import { gatherings } from '../activity.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
-import { coat } from './paintover.js';
+import { coat, spread } from './paintover.js';
 import { meadow, canBloom } from './blossoms.js';
 import { headPoint } from './headglow.js';
 import { shove } from './weapons.js';
@@ -66,13 +66,11 @@ export async function touch(gU, gF) {
     pulse(F, 'stretch');
     const paint = coat(F, 'sparkle', SPARKLE);
     const b = () => F.bbox || { l: F.x - 6 * s, r: F.x + 6 * s, t: F.y - 14 * s, b: F.y };
-    await animate(800, gF, t => {
-      paint.progress = t;
+    await spread(800, gF, F, paint, t => {
       const q = b();
       if (Math.random() < 0.6) fx.emit({ kind: 'square', x: rand(q.l, q.r), y: lerp(q.t, q.b, t), vx: rand(-4, 4) * s, vy: -rand(2, 6) * s,
         life: rand(300, 500), size: rand(0.35, 0.6), color: pick([...GLINT, ...maneOf(U)]), shrink: true, fade: 0.9 });
     });
-    paint.progress = 1;
     // The friend hops for joy, hearts all round; the unicorn steps back, pleased.
     p.nod = 0;
     F.pose.eyes = 'closed';

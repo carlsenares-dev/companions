@@ -15,8 +15,8 @@ globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_
 const { weatherSection } = await import('../ui/weather-card.js'), { STRINGS } = await import('../ui/strings.js');
 
 // The card as it is with these options: { words, find(key), asked: what the runtime was asked for }.
-function card({ kind = 'off', often = 'sometimes', piles = 'slowly', balls = true, bottom = false, companions = ['bit'], alive = true, started = 0, more = 0 } = {}) {
-  const asked = [], runtime = { getOptions: () => ({ weather: { kind, often, piles, balls, bottom, started, more }, companions, alive }), setOptions: change => asked.push(change), commands: { startShower: () => asked.push('shower'), moreSnow: () => asked.push('more'), stopSnow: () => asked.push('stop') } };
+function card({ kind = 'off', often = 'sometimes', piles = 'slowly', balls = true, bottom = false, overFull = false, companions = ['bit'], alive = true, started = 0, more = 0 } = {}) {
+  const asked = [], runtime = { getOptions: () => ({ weather: { kind, often, piles, balls, bottom, overFull, started, more }, companions, alive }), setOptions: change => asked.push(change), commands: { startShower: () => asked.push('shower'), moreSnow: () => asked.push('more'), stopSnow: () => asked.push('stop') } };
   const parts = weatherSection({ runtime }).build().filter(Boolean);
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   const all = parts.flatMap(part => [...nodes(part)]);
@@ -32,6 +32,7 @@ test('off, it is one switch and says what comes of it', () => {
   assert.equal(find('weather.piles:fast'), undefined);
   assert.equal(find('weather.balls'), undefined);
   assert.equal(find('weather.bottom'), undefined);
+  assert.equal(find('weather.overFull'), undefined);
   find('weather').click();
   assert.deepEqual(asked, [{ weather: { kind: 'snow' } }]);
 });
@@ -92,6 +93,16 @@ test('so does the snow at the bottom of the screen', () => {
     assert.ok(words.includes(STRINGS['weather.bottom']) && words.includes(STRINGS['weather.bottomAbout']));
     its.click();
     assert.deepEqual(asked, [{ weather: { bottom: !bottom } }], 'nothing else about the snow changes');
+  }
+});
+
+test('and the snow over full-screen windows', () => {
+  for (const overFull of [true, false]) {
+    const { find, words, asked } = card({ kind: 'snow', overFull }), its = find('weather.overFull');
+    assert.equal(its.attributes['aria-checked'], String(overFull));
+    assert.ok(words.includes(STRINGS['weather.overFull']) && words.includes(STRINGS['weather.overFullAbout']));
+    its.click();
+    assert.deepEqual(asked, [{ weather: { overFull: !overFull } }], 'nothing else about the snow changes');
   }
 });
 

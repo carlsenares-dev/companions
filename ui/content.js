@@ -36,7 +36,7 @@ import { SKINS, lookFor } from '../engine/skins.js';
 import { OUTFITS } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
-import { ACTIVITY, OWN_LEVELS } from '../engine/activity.js';
+import { ACTIVITY, OWN_LEVELS, STILL } from '../engine/activity.js';
 import { GROUP_ORDER, groupOf } from './groups.js';
 
 // Companions in the order of their groups.
@@ -81,4 +81,7 @@ export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);
 export const levelName = key => tr(`level.${key}`, OWN_LEVELS[key]?.label ?? key);
+// The level of everybody without one of their own (options: the runtime's getOptions()). Where the system asks for less motion that is Still
+// until somebody chooses one.
+export const levelForAll = ({ activity, activityChosen, reducedMotion }) => (reducedMotion && !activityChosen ? STILL : activity);
 export const sizeName = step => tr(`size.${step}`, SIZES[step] ?? String(step));

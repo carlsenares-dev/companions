@@ -13,13 +13,14 @@
 //!   under "Allow in the Background" instead of as the app, and left behind when the app is
 //!   deleted) nor System Events' AppleScript (asks for permission to control System Events).
 //!
-//! Built on `auto-launch`, the crate `tauri-plugin-autostart` wraps. The plugin itself isn't used:
-//! it writes the machine-wide key when the app runs as administrator and stores the path
-//! unquoted, and its page commands aren't wanted (every change goes through `set` here, so the
-//! tray and the settings window stay in step).
+//! Windows uses the registry directly. The other systems use `auto-launch`.
 
-use auto_launch::{AutoLaunch, AutoLaunchBuilder};
-use serde_json::json;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows::Launcher;
+#[cfg(not(windows))]
+use auto_launch::{AutoLaunch as Launcher, AutoLaunchBuilder};
 use tauri::AppHandle;
 #[cfg(not(target_os = "macos"))]
 use tauri::Manager;
@@ -35,7 +36,13 @@ pub const LABEL: Text = texts::START_WITH_WINDOWS;
 pub const LABEL: Text = texts::OPEN_AT_LOGIN;
 
 pub struct Autostart {
-    launcher: Result<AutoLaunch, String>,
+    launcher: Result<Launcher, String>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Status {
+    pub on: bool,
+    pub blocked: bool,
 }
 
 impl Autostart {
@@ -44,8 +51,11 @@ impl Autostart {
     }
 
     /// Whether the app starts with the system now.
-    pub fn is_on(&self) -> bool {
-        self.launcher.as_ref().is_ok_and(|l| l.is_enabled().unwrap_or(false))
+    pub fn status(&self) -> Status {
+        match self.launcher.as_ref().ok().and_then(|l| l.is_enabled().ok()) {
+            Some(on) => Status { on, blocked: false },
+            None => Status { on: false, blocked: cfg!(windows) },
+        }
     }
 
     /// Switches it on or off; returns whether it is on afterwards.
@@ -53,20 +63,12 @@ impl Autostart {
         let launcher = self.launcher.as_ref().map_err(Clone::clone)?;
         let done = if on { launcher.enable() } else { launcher.disable() };
         done.map_err(|e| e.to_string())?;
-        Ok(self.is_on())
-    }
-
-    /// For the debug log: where it points.
-    pub fn describe(&self) -> serde_json::Value {
-        match &self.launcher {
-            Ok(l) => json!({ "name": l.get_app_name(), "path": l.get_app_path(), "on": self.is_on() }),
-            Err(e) => json!({ "error": e }),
-        }
+        Ok(self.status().on)
     }
 }
 
 #[cfg(target_os = "macos")]
-fn launcher(app: &AppHandle) -> Result<AutoLaunch, String> {
+fn launcher(app: &AppHandle) -> Result<Launcher, String> {
     use tauri::Manager;
     if crate::macos::app_bundle().is_none() {
         return Err("Open at login needs the app bundle (Companions.app), not a bare executable".into());
@@ -84,18 +86,18 @@ fn launcher(app: &AppHandle) -> Result<AutoLaunch, String> {
         .map_err(|e| e.to_string())
 }
 
-#[cfg(not(target_os = "macos"))]
-fn launcher(app: &AppHandle) -> Result<AutoLaunch, String> {
+#[cfg(windows)]
+fn launcher(app: &AppHandle) -> Result<Launcher, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let path = exe.to_str().ok_or("The program path isn't Unicode")?;
+    Ok(Launcher::new(app.state::<Identity>().name(), path))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn launcher(app: &AppHandle) -> Result<Launcher, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut builder = AutoLaunchBuilder::new();
     builder.set_app_name(app.state::<Identity>().name());
-    #[cfg(windows)]
-    {
-        // Quoted: per-user installs live under the user's folder, whose name may have spaces.
-        builder.set_app_path(&format!("\"{}\"", exe.display()));
-        builder.set_windows_enable_mode(auto_launch::WindowsEnableMode::CurrentUser);
-    }
-    #[cfg(not(windows))]
     builder.set_app_path(&exe.display().to_string());
     builder.build().map_err(|e| e.to_string())
 }

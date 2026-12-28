@@ -135,6 +135,17 @@ test('one switch goes back to what it does by itself, and the others stay', asyn
   assert.deepEqual(of('bit').does, {}, 'null takes one out');
 });
 
+test('choosing the default clears only the named switches and picks in storage', async t => {
+  const { does, runtime, of } = await begin(t), key = 'companion.bit';
+  const text = JSON.stringify({ does: { jetpack: 'sometimes', chair: 'rarely' }, plays: { walk: 'skip', swim: 'float' } });
+  runtime.setPreference(key, text);
+  runtime.readCompanion('bit', text);
+  does.set('bit', { does: { jetpack: null }, plays: { walk: null } }, 'Reset');
+  const saved = JSON.parse(runtime.getPreference(key));
+  assert.deepEqual([of('bit').does, of('bit').plays], [{}, {}]);
+  assert.deepEqual([saved.does, saved.plays], [{ chair: 'rarely' }, { swim: 'float' }]);
+});
+
 test('a hat goes back, and what is worn beside it since stays', async t => {
   const { does, runtime, of } = await begin(t), before = of('clawd').outfit;
   does.set('clawd', { outfit: { head: 'crown' } }, 'Crown');
@@ -265,6 +276,38 @@ function noHost() {
   const said = [], bit = { design: { id: 'bit', name: 'Bit', group: 'Pets' } }, runtime = { inspect: { all: { bit } } };
   return { said, does: createChanges({ runtime, around: { onScreen: () => ({ on: true }), toggleOnScreen: async () => { throw new Error('No'); } }, everyone: null, history: createHistory(), say: text => said.push(text), redraw() {} }) };
 }
+
+test('a switch that goes back because the screen gave no answer, or a refusal, says so, and not when somebody has pressed it again', async t => {
+  const { runtime, around, does, said, on } = await begin(t);
+  runtime.setOnScreen('bit', false);
+  // (As in the app: shown at once, and the screen's own list again when it says otherwise.)
+  const answers = [];
+  around.toggleOnScreen = (me, to) => {
+    runtime.setOnScreen('bit', to);
+    const { promise, resolve } = Promise.withResolvers();
+    answers.push((answer, now) => { runtime.setOnScreen('bit', now); resolve(answer); });
+    return promise;
+  };
+  let putting = does.put('bit', true);
+  answers.shift()({ id: 'bit' }, false);
+  await putting;
+  assert.deepEqual([on(), said.splice(0)], [['clawd'], ['That didn’t work. Try again.']]);
+  putting = does.put('bit', true);
+  answers.shift()({ refused: { text: 'The disk is full.' } }, false);
+  await putting;
+  assert.deepEqual([on(), said.splice(0)], [['clawd'], ['The disk is full.']]);
+  // It is there, and only that isn't kept: the host says that itself (its notice).
+  putting = does.put('bit', true);
+  answers.shift()({ refused: { text: 'Not saved' } }, true);
+  await putting;
+  assert.deepEqual([on().includes('bit'), said], [true, []]);
+  runtime.setOnScreen('bit', false);
+  const first = does.put('bit', true), second = does.put('bit', false);
+  answers.shift()({ id: 'bit' }, false);
+  answers.shift()({ id: 'bit' }, false);
+  await Promise.all([first, second]);
+  assert.deepEqual([on(), said], [['clawd'], []], 'it is as the last press wants it');
+});
 
 test('a Show me visitor is still off until Undo brings it back as a member', async t => {
   const { world, runtime, around, does, on } = await begin(t), bit = world.me('bit');

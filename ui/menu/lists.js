@@ -13,7 +13,8 @@ export function edges(lists) {
 }
 // Brings something into view in the list it's in, and moves nothing else: the menu can be part of a page that scrolls, too.
 export function reveal(node) {
-  const box = node.closest('.scroll, .them');
+  let box = node.closest('.scroll, .them, .list');
+  if (box && getComputedStyle(box).overflowY === 'visible') box = box.closest('.list');   // (in a very low window the whole side bar scrolls)
   if (!box) return;
   const at = node.getBoundingClientRect(), its = box.getBoundingClientRect();
   if (at.top < its.top + GAP) box.scrollTop += at.top - its.top - GAP; else if (at.bottom > its.bottom - GAP) box.scrollTop += Math.min(at.bottom - its.bottom + GAP, at.top - its.top - GAP);

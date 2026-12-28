@@ -1,12 +1,13 @@
 // Everyone: all who are on the screen stand in the big picture, and what is set here holds for all of them. One that was made larger or
 // smaller by itself stays so much larger or smaller than the others, and one with an activity of its own keeps that.
+import { STILL } from '../../../engine/activity.js';
 import { ACTIONS } from '../../../engine/catalog.js';
 import { env } from '../../../engine/core.js';
 import { language } from '../../../engine/i18n.js';
 import { asChosen } from '../../../engine/settings.js';
 import { WEATHER_OFTEN, WEATHER_PILES } from '../../../engine/weather-options.js';
 import { snowToStop } from '../../../engine/weather/showers.js';
-import { SCREEN_LEVELS, actionName, companionName, levelName } from '../../content.js';
+import { SCREEN_LEVELS, actionName, companionName, levelForAll, levelName } from '../../content.js';
 import { nextSize } from '../../size.js';
 import { t } from '../../strings.js';
 import { allBut } from '../few.js';
@@ -32,12 +33,14 @@ function sizes() {
 // How often they get together. (Never is only there where a host said so: for a person the switches of the events say that.)
 const TOGETHER = { rarely: () => t('weather.rarely'), sometimes: () => t('weather.sometimes'), normal: () => levelName('normal'), often: () => t('weather.often') };
 function general(does, ids) {
-  const { size, activity, gatherings } = does.runtime.getOptions(), often = { ...(gatherings === 'never' && { never: () => t('everyone.never') }), ...TOGETHER };
+  // (Where the system asks for less motion everybody keeps still until somebody lets them move, or chooses a level: Still isn't one to choose.)
+  const options = does.runtime.getOptions(), { size, gatherings } = options, level = levelForAll(options), often = { ...(gatherings === 'never' && { never: () => t('everyone.never') }), ...TOGETHER };
   const { all } = does.runtime.inspect, own = ids.filter(id => asChosen(all[id]).activity !== null);
   return group(t('general'),
     line(t('size'), slider({ focus: 'size', label: t('size'), steps: sizes(), value: size, says: one => one.toLocaleString(language()), pick: one => does.setAll({ size: one }, t('size'), { pull: 'size' }) })),
     hostRows(does, does.host.settings.size),
-    line(named(t('moves.activity'), own.length ? allBut(all, own, ids.length) : null), value(does, { focus: 'level', label: t('moves.activity'), now: activity, options: SCREEN_LEVELS.map(key => [key, levelName(key), t(`moves.level.${key}`)]),
+    options.reducedMotion ? line(named(t('letMove'), t('letMoveHint')), sw({ focus: 'letMove', on: level !== STILL, label: t('letMove'), toggle: on => does.setAll({ activity: on ? 'normal' : null }, t('letMove')) }), { key: 'letMove' }) : null,
+    line(named(t('moves.activity'), own.length ? allBut(all, own, ids.length) : null), value(does, { focus: 'level', label: t('moves.activity'), now: level, options: [...SCREEN_LEVELS, ...(level === STILL ? [STILL] : [])].map(key => [key, levelName(key), t(`moves.level.${key}`)]),
       pick: key => does.setAll({ activity: key }, t('moves.activity')) }), { key: t('moves.activity') }),
     does.has.together ? line(named(t('everyone.together'), t('everyone.togetherIs')), value(does, { focus: 'together', label: t('everyone.together'), now: gatherings, options: Object.entries(often).map(([key, name]) => [key, name()]),
       pick: key => does.setAll({ gatherings: key }, t('everyone.together')) }), { key: 'together' }) : null);
@@ -47,7 +50,7 @@ const named = (name, says, title = null) => h('span', { class: 'name', key: 'nam
 // ---------- the weather ----------
 const SEEN = 12000;                          // ms it snows in the picture, to see what was chosen
 function weather(place, does) {
-  const { runtime, around } = does, choice = runtime.getOptions().weather, { kind, often, piles, bottom, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
+  const { runtime, around } = does, choice = runtime.getOptions().weather, { kind, often, piles, bottom, overFull, balls } = choice, on = kind === 'snow', set = (change, what) => does.setAll({ weather: change }, what);
   const { canStop, changesAt } = snowToStop(choice, Date.now());
   again(place, does, changesAt);
   const somebody = !does.isHidden() && does.onScreen().some(id => !around.onScreen(runtime.inspect.all[id]).waits), locked = somebody ? null : t('weather.nobody');
@@ -74,7 +77,7 @@ function weather(place, does) {
     canStop ? hinted({ class: 'line', key: 'snow-now', 'data-line': 'snow-now', 'data-else': 'weather' }, stop, now) : null,
     on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), value(does, { focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
-      turned('bottom', bottom, t('weather.bottomAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs')), canStop ? null : hinted({ class: 'line inner', key: 'now' }, now)] : null] : null);
+      turned('bottom', bottom, t('weather.bottomAbout')), turned('overFull', overFull, t('weather.overFullAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs')), canStop ? null : hinted({ class: 'line inner', key: 'now' }, now)] : null] : null);
 }
 // It snows in the picture for a while, or not any more.
 function look(place, does, on) {

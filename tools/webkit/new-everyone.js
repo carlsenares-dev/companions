@@ -6,7 +6,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
-const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
+const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.overFull', 'weather.balls', 'weather.now'];
 
 let me = null;
 await part('the page', async () => {

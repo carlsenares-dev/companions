@@ -60,7 +60,7 @@ if (values.languages !== undefined) {
 // others, which would wait too long for theirs, and may take this many ms. `file` is one for both menus, or one for each.
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', IN_ENGLISH = `${PREVIEW}?lang=en`, SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', old: 27 },
-  nav: { file: '/tools/webkit/menu-nav.js', old: 82 },
+  nav: { file: '/tools/webkit/menu-nav.js', old: 84 },
   steps: { file: '/tools/webkit/menu-steps.js', old: 14 },
   work: { file: '/tools/webkit/menu-work.js', old: 18 },
   colors: { file: '/tools/webkit/menu-colors.js', old: 48, new: 48 },
@@ -69,7 +69,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   drawing: { file: '/tools/webkit/menu-drawing.js', old: 81, new: 75, page: IN_ENGLISH },
   skins: { file: '/tools/webkit/menu-skins.js', old: 25, new: 25, page: IN_ENGLISH },
   apps: { file: '/tools/webkit/menu-apps.js', old: 49, new: 50, page: IN_ENGLISH },
-  texts: { file: { old: '/tools/webkit/menu-texts.js', new: '/tools/webkit/window-texts.js' }, old: 48, new: 59, page: SETTINGS, long: 1800000 },
+  texts: { file: { old: '/tools/webkit/menu-texts.js', new: '/tools/webkit/window-texts.js' }, old: 49, new: 59, page: SETTINGS, long: 1800000 },
 };
 for (const file of (await readdir(join(here, 'tools/webkit'))).filter(file => /^new-.*\.js$/.test(file)).sort()) {
   const name = file.slice(0, -3), said = (await readFile(join(here, 'tools/webkit', file), 'utf8')).split('\n')[0].match(/^\/\/ ([\w-]+): (\d+) checks?, on (the preview|the menu alone)\b/);

@@ -222,8 +222,13 @@ test('left and right are the beginning and the end of a line, so that it can be 
   assert.deepEqual(sided, []);
 });
 
+test('in WebKit the bar of a page has its place from the start: one that comes later leaves a grid’s rows too low', () => {
+  // (The tour of the texts in WebKit, with scroll bars, sees the names. This is for a computer without one.)
+  assert.match(bare(PARTS.frame), /@supports \(font: -apple-system-body\) \{ & \.scroll \{ overflow-y: scroll; \} \}/);
+});
+
 test('no rule reaches out of the menu: each begins with & or one of its own classes', () => {
-  const selectors = [...bare(css + aloneCss).replace(/@(?:media|container)[^{]*\{/g, '').matchAll(/(?:^|[}\n])\s*([^{}@]+?)\s*\{/g)].flatMap(([, all]) => all.replace(/\([^)]*\)/g, '()').split(',')).map(one => one.trim());
+  const selectors = [...bare(css + aloneCss).replace(/@(?:media|container|supports)[^{]*\{/g, '').matchAll(/(?:^|[}\n])\s*([^{}@]+?)\s*\{/g)].flatMap(([, all]) => all.replace(/\([^)]*\)/g, '()').split(',')).map(one => one.trim());
   assert.ok(selectors.length > 200);
   assert.deepEqual(selectors.filter(one => !/^(?:\[dir="rtl"\] )?\.(?:companions-|little\b)/.test(one)), []);
   assert.ok(look.includes('& .tabs'));

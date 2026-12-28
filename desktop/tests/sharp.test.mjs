@@ -77,24 +77,42 @@ test('it looks the same with half the pixels, square for square, and takes click
   const { app, overlays: [fine], settings } = await start(t);
   await fine.until(`(me => me.idle && !me.moving && me.anchor)(__companions.runtime.inspect.all.bit)`, 'it stands');
   // The pixels around it, each point as [its color with one pixel, or with four of one color].
-  const picture = () => fine.evaluate(`new Promise(done => { const off = __companions.runtime.on('drawn', () => { off();
-    const canvas = document.getElementById('stage'), k = canvas.width / ${W}, { l, t, r, b } = __companions.runtime.inspect.all.bit.bbox, x = Math.floor(l) - 4, y = Math.floor(t) - 4, w = Math.ceil(r - l) + 8, h = Math.ceil(b - t) + 8;
-    const { data } = canvas.getContext('2d').getImageData(x * k, y * k, w * k, h * k), at = (c, r) => data.slice(4 * (r * w * k + c), 4 * (r * w * k + c) + 4).join();
-    const points = []; let uneven = 0;
-    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const first = at(c * k, r * k); points.push(first); for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) if (at(c * k + i, r * k + j) !== first) uneven++; }
-    done({ k, uneven, points: points.join(' '), drawn: points.filter(p => !p.endsWith(',0')).length });
-  }); __companions.pacer.boost(100); })`);
-  const regions = () => app.asked.filter(a => a.from === 'overlay-0' && a.command === 'set_hit_regions').at(-1).args.regions;
-  const half = await picture(), before = regions();
+  const picture = (blink = false) => fine.evaluate(`new Promise(done => {
+    const { runtime, pacer } = __companions, me = runtime.inspect.all.bit;
+    // The first candidate at half resolution lands in a blink. Its next frame is past the blink.
+    if (${blink}) {
+      const once = runtime.on('draw', () => { once(); me.pose.blink = true; me.nextBlink = -1000; });
+    }
+    let skipped = 0;
+    const off = runtime.on('drawn', () => {
+      if (me.pose.blink) { skipped++; pacer.boost(100); return; }
+      off();
+      const canvas = document.getElementById('stage'), k = canvas.width / ${W}, { l, t, r, b } = me.bbox;
+      const x = Math.floor(l) - 4, y = Math.floor(t) - 4, w = Math.ceil(r - l) + 8, h = Math.ceil(b - t) + 8;
+      const { data } = canvas.getContext('2d').getImageData(x * k, y * k, w * k, h * k), at = (c, r) => data.slice(4 * (r * w * k + c), 4 * (r * w * k + c) + 4).join();
+      const points = []; let uneven = 0;
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+        const first = at(c * k, r * k); points.push(first);
+        for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) if (at(c * k + i, r * k + j) !== first) uneven++;
+      }
+      done({ k, uneven, skipped, points: points.join(' '), drawn: points.filter(p => !p.endsWith(',0')).length });
+    });
+    pacer.boost(100);
+  })`);
+  const regions = () => app.asked.filter(a => a.from === 'overlay-0' && a.command === 'set_hit_regions');
+  const half = await picture(true), before = regions();
+  assert.ok(half.skipped > 0, 'the first picture waited for open eyes');
+  assert.ok(before.at(-1).args.regions.length, 'it takes clicks');
   await click(settings); await has(fine, 2 * W);
-  let whole = await picture();
-  // (It may have blinked in one of the two.)
-  for (let again = 0; again < 20 && whole.points !== half.points; again++) { await sleep(100); whole = await picture(); }
+  const whole = await picture();
   assert.deepEqual([half.k, half.uneven, whole.k, whole.uneven], [1, 0, 2, 0]);
   assert.ok(half.drawn > 200, `${half.drawn} points of it`);
   assert.equal(whole.points, half.points);
-  await sleep(1200);
-  assert.deepEqual(regions(), before, 'the same boxes for clicks');
+  const after = regions().length;
+  for (const end = Date.now() + 1200; regions().length === after; await sleep(20)) {
+    if (Date.now() >= end) assert.fail('the overlay did not renew its click regions');
+  }
+  for (const { args } of regions().slice(before.length)) assert.deepEqual(args.regions, before.at(-1).args.regions, 'the same boxes for clicks');
 });
 
 test('a size between two whole ones keeps all of the screen’s pixels, and the canvas follows the size', { timeout: 120000 }, async t => {

@@ -343,7 +343,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     if (key === 'parachute') return comeDown(me, mine);
     if (guest) { await beside(guest, me, mine); if (mine !== turn) return no('replaced'); }
     const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(guest && !guest.joins && { with: guest.id }) };
-    if (play.pointer) lead(true);
+    if (play.pointer) lead(me);
     const once = more => showMe(id, play.key, mine, { ...options, ...more }), comesToNothing = answer => !answer.played && ['room', 'nothing'].includes(answer.reason) && mine === turn;
     let answer = await once();
     // Up on a window there isn't room for all of them: once more from the middle of the floor. And some do it only with a friend.
@@ -423,7 +423,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
       runtime.setCompanion(idOf(me), { activity: JOINS, does: { ...settingsOf(me).does, 'party.join': true, 'fight.duel': true } });
       if (me !== who) lives(me);
     }
-    if (key === 'pointer') lead(true);
+    if (key === 'pointer') lead(who);
     return showMe(idOf(who), key === 'bugs' ? 'pests:bug' : habit, mine, key === 'fights' ? { with: foe } : {});
   }
   function halt() {
@@ -434,28 +434,29 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   // ---------- the pointer ----------
   // The person's own, when it's over the picture. While a companion plays with one it's that, else one of ours, which moves on now
   // and then. Beside each other whoever it is on is named.
-  let hear = null, theirs = null, ours = null, leading = false, began = 0, boxes = [], over = NONE;
+  let hear = null, theirs = null, ours = null, leading = null, began = 0, boxes = [], over = NONE;
   const input = { subscribe(listener) { hear = listener; return () => { hear = null; }; } };
   // Whoever has asked for a move is there, however long ago the pointer was last over the picture. Else those who take part in it fall
   // asleep, as they do on the screen when nobody has been at the computer for a while, and it never begins.
   const isThere = () => hear?.({ type: 'idle', ms: 0 });
-  function lead(on) { leading = on; ours = null; began = clockNow(); follow(); }
+  function lead(me) { leading = me; ours = null; began = clockNow(); follow(); }
   function letGo() {
     if (!leading) return;
-    leading = false; ours = null;
+    leading = null; ours = null;
     hear?.({ type: 'out' });
     pretend(null);
   }
   function follow() {
-    const me = cast()[0], at = theirs ?? (me && whereOurs(me));
+    const at = theirs ?? (cast().includes(leading) ? whereOurs(leading) : null);
     if (!at) return;
     pretend(theirs ? null : at);
     if (ours && ours.x === at.x && ours.y === at.y) return;
     ours = at;
     hear?.({ type: 'move', pointerType: 'mouse', ...at });
   }
+  // (Over the floor and never over the window at the right: there it would be too low to be under, and nobody goes past one that is.)
   function whereOurs(me) {
-    const { x1, x2, y } = FLOOR.geom(), high = Math.max(6 * env.unit, y - heightOf(me) - OVER * me.s), places = [0.62, 0.24, 0.74, 0.4].map(part => x1 + (x2 - x1) * part);
+    const { x1, x2: end, y } = FLOOR.geom(), x2 = discoverLedges().find(({ id }) => id === 'low')?.geom()?.x1 ?? end, high = Math.max(6 * env.unit, y - heightOf(me) - OVER * me.s), places = [0.9, 0.2, 0.74, 0.4].map(part => x1 + (x2 - x1) * part);
     const time = (clockNow() - began) / (STAYS + MOVES), n = Math.floor(time), way = clamp(((time - n) * (STAYS + MOVES) - STAYS) / MOVES, 0, 1), k = way * way * (3 - 2 * way), from = places[n % places.length];
     return { x: Math.round(from + (places[(n + 1) % places.length] - from) * k), y: Math.round(high - Math.sin(k * Math.PI) * WAVE * me.s) };
   }

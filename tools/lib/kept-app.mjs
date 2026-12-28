@@ -7,7 +7,7 @@
 //   app.restart();                             // every window is closed; the next open() is the next start
 //   app.made.files, app.made.deleted           // what is on the disk: Map id -> text, and id -> { text, at, wasOn }, the newest of each id
 //   app.made.older                             // those that were deleted before, under the same id: [{ id, text, at, wasOn, … }]
-//   app.savedAs                                // the texts it put into files where a person said ("Save as a file"), one after the other
+//   app.drafts.used                            // id -> the last drawing of it that was used, as in `deleted`: kept beside those, never listed
 //   app.now                                    // what the clock says, for the next delete
 import { newRuntime } from './two-pages.mjs';                 // (first: it brings what the engine needs of a page while it loads)
 import { createMadeHost, followScreen } from '../../desktop/app/made-host.js';
@@ -15,13 +15,13 @@ import { bytesIn, readDraft, readKept } from '../../engine/made-file.js';
 import { createDrafts } from '../../maker/drafts.js';
 import { createMade } from '../../maker/companions.js';
 
-const MOST = { count: 50, bytes: 4 * 1024 * 1024 };
+const MOST = { count: 50, bytes: 4 * 1024 * 1024, ofOne: 20 };   // (the first two: in one answer)
 const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKept(text).problem), drafts: text => { const { problem, locked } = readDraft(text); return !problem && !locked; } };
 
 export function keptApp() {
-  const folder = () => ({ files: new Map(), deleted: new Map(), older: [] }), disk = { made: folder(), drafts: folder() };
+  const folder = () => ({ files: new Map(), deleted: new Map(), older: [], used: new Map() }), disk = { made: folder(), drafts: folder() };
   let names = 0;
-  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, savedAs: [], cast: new Set(), open, restart };
+  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, cast: new Set(), open, restart };
   let running = null;
   function restart() { running?.windows.forEach(one => one.drafts.stop()); running = null; }
   // One run of the app.
@@ -53,23 +53,26 @@ export function keptApp() {
         const { text } = now(what, id);
         if (text === null) throw no('not-found', what, id);
         const { deleted, older } = disk[what], last = deleted.get(id), wasOn = app.cast.has(id), gone = changed(what, id, null);
-        // (used: what is in it is kept elsewhere. That counts only for one that was named.)
-        if (!used || (on ?? null) === null) {
+        gone.which = String(++names).padStart(16, '0') + (used ? '-used' : '');
+        const one = { text, at: app.now, wasOn, which: gone.which, nth: names, run, rev: gone.rev };
+        if (used) disk[what].used.set(id, one); else {
           if (last) older.push({ id, ...last });
-          gone.which = String(++names).padStart(16, '0');
-          deleted.set(id, { text, at: app.now, wasOn, which: gone.which, nth: names, run, rev: gone.rev });
+          deleted.set(id, one);
+          const its = older.filter(other => other.id === id);
+          if (its.length === MOST.ofOne) older.splice(older.indexOf(its[0]), 1);
         }
         if (what === 'made' && app.cast.has(id)) onScreen(id, false);
         return gone;
       },
       // which: one of the list, on is its own number then. Else the newest.
       restore({ id, on, which }) {
-        const { deleted, older } = disk[what], at = which === undefined ? -1 : older.findIndex(one => one.id === id && one.which === which);
-        const was = at >= 0 ? older[at] : deleted.get(id), isIt = !!was && (which === undefined || was.which === which);
+        const { deleted, older, used } = disk[what], at = which === undefined ? -1 : older.findIndex(one => one.id === id && one.which === which);
+        const last = deleted.get(id), its = used.get(id), isUsed = !!its && (which === undefined ? its.nth > (last?.nth ?? 0) : its.which === which);
+        const was = isUsed ? its : at >= 0 ? older[at] : last, isIt = !!was && (which === undefined || was.which === which);
         if (which === undefined) buildsOn(what, id, on);
         if (!isIt || (which !== undefined && (on ?? null) !== null && on !== revOf(was))) throw no('not-found', what, id);
         if (now(what, id).text !== null) throw no(which === undefined ? 'not-found' : 'changed', what, id);
-        if (at >= 0) older.splice(at, 1); else {
+        if (isUsed) used.delete(id); else if (at >= 0) older.splice(at, 1); else {
           deleted.delete(id);
           const before = older.findLastIndex(one => one.id === id);
           if (before >= 0) deleted.set(id, older.splice(before, 1)[0]);
@@ -87,18 +90,10 @@ export function keptApp() {
         return { all, more: all.length < found.length };
       },
     });
-    // (The rules of save_as.rs: exactly what is kept, but nothing that a newer version wrote.)
-    function save_as_file({ id }) {
-      const { text } = now('made', id);
-      if (text === null) throw no('not-found', 'made', id);
-      if (!isGood.made(text)) throw no('newer', 'made', id);
-      app.savedAs.push(text);
-      return 'saved';
-    }
     const made = commands('made'), drafts = commands('drafts');
     const all = { made_save: made.save, made_delete: made.delete, made_restore: made.restore, made_deleted: made.deleted,
       draft_save: drafts.save, draft_delete: drafts.delete, draft_restore: drafts.restore, draft_deleted: drafts.deleted,
-      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file };
+      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file: ({ id }) => { throw no('write-failed', 'made', id); } };
     const listed = what => ({ rev: last[what], files: [...disk[what].files.keys()].map(id => now(what, id)) });
     return { windows, listed, async invoke(command, args) {
       if (app.refuses?.(command, args)) throw { code: app.refuses(command, args), message: 'the app was told to refuse' };

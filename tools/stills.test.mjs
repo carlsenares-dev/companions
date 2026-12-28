@@ -2,9 +2,33 @@
 // --check notices. The filming itself needs a browser and isn't here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { stillsOf } from '../ui/menu/stills.js';
 import { HIGH, WIDE, cutOut, fadeSides, frameAt, inFight, isEvil, litBy, momentOf, worthOf } from './stills/moment.js';
 import { beside, packed, sizeOf, unpacked } from './stills/png.mjs';
 import { codeIn, designs, drawingOf, filesOf, ids, lostPicks, movesFor, pickOf, picks, stampOf, wrongIn } from './stills/rows.mjs';
+
+test('a failed index retries on a later visit and keeps the first successful result', async t => {
+  let requests = 0, drawn = 0, now = 1000;
+  const caches = [];
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    caches.push(options?.cache);
+    if (++requests === 1) return { ok: false };
+    if (requests === 2) throw new Error('Offline');
+    return { ok: true, json: async () => ({ nap: { at: 2 } }) };
+  });
+  const ask = () => stillsOf('bit', () => drawn++);
+  for (let i = 1; i <= 3; i++) {
+    assert.equal(ask(), null);
+    await new Promise(resolve => setImmediate(resolve));
+    ask();
+    assert.equal(requests, i);
+    now += 2000;
+  }
+  assert.equal(ask().at('nap'), 2);
+  assert.deepEqual(caches, [undefined, 'reload', 'reload']);
+  assert.deepEqual([requests, drawn], [3, 1]);
+});
 
 // ---------- the moment ----------
 const every = worths => worths.map((_, i) => i * 0.1);
