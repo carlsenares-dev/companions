@@ -276,6 +276,18 @@ async function throwsAt(x, y, r, { dir = 1, far = 360, falls = 90 } = {}) {
 }
 const flying = () => ['flying', 'rolling'].includes(desk.ball()?.state);
 
+test('small ones that hit the same place over and over leave each square of it once: there is never more of it than the snowman is large', async () => {
+  const [it] = await pair({ balls: true }), side = Math.sign(it.x - 800) || 1, seen = [];
+  for (let k = 0; k < 6; k++) {
+    await inHand();
+    await throwsAt(it.x, it.y - 24 * it.s, 4, { dir: side });
+    await desk.until(() => !flying(), 10 * SECOND); await desk.play(100);
+    seen.push(it.snowed.length);
+  }
+  assert.ok(whole(it) && seen[0] > 0, `${seen}`);
+  assert.equal(new Set(it.snowed.map(String)).size, it.snowed.length, `${seen}`);
+});
+
 test('a ball that hits the one leaves the other as it is, and a large one takes both along', async () => {
   // Small and middle ones, at the head of the big one and at the tiny one from its side.
   for (const [r, at] of [[4, 'big'], [8, 'big'], [4, 'tiny'], [8, 'tiny']]) {

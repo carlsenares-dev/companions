@@ -3,8 +3,8 @@
 // may open the files on the desktop to see how wide and high they are (src-tauri/src/macos/desktop_pictures.rs). Its texts are in the
 // menu's strings (ui/strings.js, menu.pictures.*; its buttons' are access.js's), which the window passes in as text(key).
 //
-// Nobody asked yet: what it is for, and "Allow…", which has macOS ask. Then what macOS says: allowed, "On" and a link
-// to change it; refused, a button that opens System Settings, since macOS asks only once. The app is asked about it once a second while the row
+// Nobody asked yet: what it is for and which files macOS will ask about, and "Allow…", which has it ask. Then what macOS says: allowed,
+// only that and a button to change it; refused, one that opens System Settings, since macOS asks only once. The app is asked about it once a second while the row
 // shows, so it follows what is changed there.
 import { drawRow } from './access.js';
 
@@ -12,7 +12,7 @@ import { drawRow } from './access.js';
 // (Access in src-tauri/src/system/macos/desktop_folder.rs). `open`: its button opens System Settings.
 export function view(access) {
   switch (access) {
-    case 'allowed': return { on: true, text: 'given', button: 'change', quiet: true, open: true };
+    case 'allowed': return { on: true, text: null, button: 'change', quiet: true, open: true };
     case 'refused': return { on: false, text: 'refused', button: 'open', quiet: false, open: true };
     case 'asking': return { on: false, text: 'asking', button: null, quiet: false, open: false };
     default: return { on: false, text: 'ask', button: 'allow', quiet: false, open: false };
@@ -23,8 +23,8 @@ const EVERY = 1000;   // ms between asks while it shows
 
 // `access`: what the app knows now; `state()` asks again, `ask(open)` has macOS ask, or with `open` opens System Settings
 // there (both a promise of what is known then). `showing()`: whether the row is in the window now.
-export function mountPictures(root, { access, state, ask, text, showing, report = console.error }) {
-  const row = drawRow(root, text);
+export function mountPictures(root, { access, state, ask, text, sign, showing, report = console.error }) {
+  const row = drawRow(root, text, sign);
   function show(now) {
     access = now;
     row.show(view(access));

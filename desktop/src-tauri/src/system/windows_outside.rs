@@ -1,5 +1,5 @@
 use super::f11::{monitor_of, stuck, wrong, Sight};
-use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
+use super::shell::{full_screen, in_front, whose, Focus, FullScreen, Notification, Whose};
 use super::{AppWindow, Edge, Monitor, Rect, Taskbar};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -136,12 +136,12 @@ fn shell_focus_preserves_the_last_app_even_among_windows_kept_on_top() {
 }
 
 fn focused(m: &Monitor, bounds: Rect, captioned: bool, state: Notification) -> bool {
-    let focus = Focus { monitor: &m.id, bounds, captioned };
-    full_screen(m, state, Some(&focus), &[], &[], &[])
+    let focus = Focus { window: 1, pid: 1001, monitor: &m.id, bounds, captioned };
+    full_screen(m, state, Some(&focus), &[], &[], &[]) != FullScreen::No
 }
 
 fn behind(m: &Monitor, windows: &[AppWindow], captions: &[bool], bars: &[Taskbar]) -> bool {
-    full_screen(m, Notification::Other, None, windows, captions, bars)
+    full_screen(m, Notification::Other, None, windows, captions, bars) != FullScreen::No
 }
 
 fn monitor(id: &str, bounds: Rect, scale: f64) -> Monitor {
