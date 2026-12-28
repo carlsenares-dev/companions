@@ -10,11 +10,12 @@ const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability }
 const { env } = await import('../engine/core.js'), { spanOf } = await import('../engine/companion.js'), { baseOf } = await import('../engine/travel.js');
 const { attackOnce, plains, rangeOf } = await import('../engine/fights.js'), { attackMoves, attacksOn, can } = await import('../engine/catalog.js'), { attackOf } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js'), { pressed } = await import('../ui/menu/pages/moves-list.js');
-const { MOVES } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js');
+const { MOVES, DRAWN } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js');
 const { default: box } = await import('../engine/abilities/playerbox.js'), { default: sword } = await import('../engine/abilities/swing.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
+DRAWN.beds = false;             // (their duel with two beds has a test of its own: skins-bedfight.test.mjs)
 
 const WEAPONS = MOVES.filter(m => m.later).map(m => m.id), id = move => `attack.playerfight.${move}`, off = (...moves) => Object.fromEntries(moves.map(move => [id(move), false]));
 const wide = me => Math.max(...spanOf(me).map(Math.abs)) * me.s;

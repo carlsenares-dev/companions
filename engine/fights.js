@@ -320,7 +320,7 @@ function landed(D, A, B, S, fresh) {
   if (first || fresh) B.tint = litUp(B, !first ? 110 : S.final || f.hp <= (S.power ?? 1) ? 420 : 260);   // (the later ones of a volley: only a flicker)
   const rescue = first && f.hp <= (S.power ?? 1) && fighterOf(D, A).hp > 0 && D.support?.askForHelp(D, B);
   const favored = rescue || D.favor?.winner === B, last = f.stands && !D.gods && mayUnleash(D, f);
-  const power = S.power ?? 1, decides = first && !last && !favored && !D.gods && f.hp > 0 && f.hp <= power;
+  const power = S.power ?? 1, decides = first && !last && !favored && !D.gods && f.hp > 0 && f.hp <= power && !D.saves?.(B, S);
   if (first || fresh) {
     const n = decides ? 2 : 1, at = S.at ?? S;                          // (a plain blow says where: on the head, at the feet)
     fx.burst(at.x, at.y, B.s, SPARK, first ? 12 * n : 7, first ? 13 * n : 9, 0, first ? 360 * n : 240);
@@ -442,23 +442,27 @@ const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
-// ledges (what to stand on). The host supplies wins, onGodResult(won), canHelp(me)
+// ledges (what to stand on). beds: two player skins with their beds (true) or without; else that is drawn. Such a duel (abilities/playerbedfight.js)
+// asks for a few things of its own: joy(g, victory), what whoever hasn't lost does at the end, and eyed ({ x, y }), where whoever watches looks for
+// a moment. The host supplies wins, onGodResult(won), canHelp(me)
 // and runHelper(me, action) for a separate, interruptible run.
 export function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts, !opts.shown);
   D.alone = opts.alone;
+  D.beds = opts.beds;
   if (!opts.shown && !opts.alone && opts.runHelper && (D.favor || D.fighters.some(me => me.design.id === 'aphrodite'))) {
     D.runHelper = opts.runHelper;
     D.canHelp = opts.canHelp;
   }
   D.gods = godsIn(D);
+  D.f.forEach(f => f.kit?.begins(D));
   return fightOut(D);
 }
 async function fightOut(D) {
   duelBegins(D);
   try {
     try {
-      if (D.runHelper || [...D.f.values()].some(f => f.ultra)) {
+      if (D.runHelper || D.extras || [...D.f.values()].some(f => f.ultra)) {
         const part = fightSupport();
         D.support = await (part?.then ? soon(D, part) : part);
         if (!D.live()) throw new Cancelled();
@@ -470,7 +474,7 @@ async function fightOut(D) {
       await both(...D.fighters.map(theirs(me => fighter(D, me))));
     } catch (e) {
       if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
-    }
+    } finally { D.undo?.(); }
     await finish(D);
   } finally { D.over = true; duelEnds(D); }
 }
@@ -503,7 +507,7 @@ async function faceOff(D) {
     }
     face(me, foe);
     await wait(260, g);
-    await bow(g, foe);
+    await (D.bows ?? bow)(g, foe, bow);
   })));
 }
 
@@ -562,6 +566,8 @@ function choose(D, me) {
   if (losing(D, me)) { f.hurt = null; return ['last stand', g => unleash(D, g), true]; }
   if (f.hurt) { const h = f.hurt; f.hurt = null; return ['is hit', g => knocked(D, g, h), true]; }
   if (f.flinch) return ['flinches', g => guard(D, g, 120)];
+  const own = D.turn?.(me);
+  if (own) return own;
   if (D.ultra) return inAwe(D);
   if (f.answer) {
     const S = f.answer; f.answer = null;
@@ -1760,6 +1766,7 @@ async function ending(g, D) {
   if (R.off) { mark(me); await lookAround(g); }
   else if (R.assisted) { if (me === R.winner && fighterOf(D, R.loser).down) await helpsUp(g, D, R.loser); }   // (they have cheered)
   else if (R.peace) await befriend(g, D);
+  else if (D.joy && me !== R.loser) await D.joy(g, victory);
   else if (me === R.winner) await victory(g, D);
   else if (R.draw) { lookAt(me, foeOf(D, me)); await wait(300, g); await happyHop(g, 1); }
   else {
@@ -1997,7 +2004,7 @@ export async function watch(g, D) {
     while ((!D.result || kept()) && !struck()) {
       await tick(g);
       if (kept() && g.reserved.claimed.has(me)) continue;
-      const [A, B] = D.fighters, mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+      const [A, B] = D.fighters, mid = D.eyed ?? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       const close = !kept() && me.anchor && D.fighters.find(o => level(o, me) && Math.abs(o.x - me.x) < half(o) + half(me) + ASIDE * env.S);
       const move = { stop: null }, own = stoppable(g, () => move.stop);
       try {
