@@ -32,7 +32,7 @@ const FIVE = ['bit', 'clawd', 'dachshund', 'jellyfish', 'lamp'].map(name => [nam
 const bit = FIVE[0][1];
 
 const withSkins = (source, ...skins) => skins.reduce((now, skin) => { const next = addSkin(now, skin); assert.notEqual(next, now, 'it takes that skin'); return next; }, source);
-const fileOf = (source, { id = ID, name = 'Pebble' } = {}) => writeMade({ design: { id, ...build(source, { name }).design }, source, built: true });
+const fileOf = (source, { id = ID, name = 'Pebble' } = {}) => writeMade({ design: { id, ...build(source, { name }).design }, source });
 const draftOf = (source, more) => writeDraft({ name: 'Pebble', source, ...more });
 const readAgain = text => JSON.parse(text), opened = text => readMade(text, { source: true });
 // A file whose source is changed as text, by somebody who knows nothing about it.
@@ -492,7 +492,7 @@ test('in the editor: a step there is no room for changes nothing beside the draw
 
 test('one that is too large all the same isn\'t saved, neither as a draft nor as a companion, and what is there stays', async t => {
   const full = filledTo(300), over = addSkin(full, coloredFor(bit, 1)), text = fileOf(full), { host, texts, writes } = await pretendHost({ made: { [ID]: text } }), { made, drafts } = await windowOn(t, host);
-  for (const answer of [await made.changeSkins(ID, () => over), await drafts.changeSkins(ID, () => over)]) {
+  for (const answer of [await made.changeSkins(ID, () => over), await drafts.changeSkins(ID, () => over), await made.changeDrawn(ID, { design: build(full).design, source: full, own: over.skins }, () => true)]) {
     assert.deepEqual([answer.refused.code, answer.refused.text], ['too-big', STRINGS['made.draft.no.too-big']]);
   }
   const huge = withSkins(bit, ...[100000, 100000, 62000].map((size, i) => filler(size, skinId(i)))), kept = drafts.keep(OTHER, huge);

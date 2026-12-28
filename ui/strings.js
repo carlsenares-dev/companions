@@ -82,9 +82,11 @@ export const STRINGS = {
   hat: 'Hat',
   clothes: 'Clothes',
   blocks: 'Blocks',   // (what a player skin builds with; its choices: block.<key>, content.js)
+  nothing: 'Nothing',
   parachute: 'Parachute',
   chuteMatch: 'Matches its skin',
   chutePattern: 'Pattern',
+  loadingMoves: 'Loading…',
 
   // when it's off the screen though it was put there, under its switch
   stopped: 'It stopped, because something in it didn’t work.',
@@ -166,7 +168,7 @@ export const STRINGS = {
   'made.armsSlim': 'Slim',
   'made.eyes': 'Eyes look wrong?',
   'made.eyesUnsure': 'It’s not clear where its eyes are. If the frames are wrong, click one of its eyes.',
-  'made.eyesHint': 'Click one of its eyes, or drag across it. Then it can blink and look around.',
+  'made.eyesHint': 'Click one of its eyes, or drag across it. With them it blinks and looks around.',
   'made.eyesKeys': 'Arrow keys move the frame, with Shift they change its size.',
   'made.eyesFace': 'Its face, with a frame around each eye',
   'made.eyesNone': 'Its face, without eyes',
@@ -176,7 +178,6 @@ export const STRINGS = {
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
-  'made.saveHolds': 'The file has all your work on it, also what you don’t use right now.',   // about the file of a companion, a skin or an animation
   'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
@@ -211,8 +212,6 @@ export const STRINGS = {
   'made.no.half': 'It couldn’t be changed, and its old look couldn’t be saved again. Use another skin file.',
   'made.no.newer': 'It was made with a newer version of this app. Update the app to change it.',
   'made.no.gone': 'It’s not there any more.',
-  'made.no.companion': 'Its companion isn’t here.',
-  'made.no.editor': 'There’s no editor for it here.',
   'made.no.changed': 'It was changed somewhere else at the same moment. Try again.',
   'made.no.not-deleted': 'It couldn’t be deleted. Try again.',
   'made.no.not-restored': 'It couldn’t be brought back. Try again.',
@@ -258,13 +257,11 @@ export const STRINGS = {
   'made.draft.backBeside': 'Its unfinished changes are back as one of their own, because others have their place by now.',   // of a companion that is back
   'made.draft.backBesideAll': 'Its unfinished changes are back as ones of their own ({names}), because others have their place by now.',   // the same of several
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
-  'made.draft.more': 'Some unfinished changes may still be in Recently deleted.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
   'made.draft.only.skin': { one: '{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
   'made.draft.only.play': { one: '{name} has an animation that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
   'made.draft.only.both': '{name} has skins and animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.',
-  'made.draft.only.look': '{name} is different from its drawing, and that would be lost with this change, so {name} stays as it is. What you colored is a new companion.',   // (its file was changed by hand, or an older version of the app made it)
   'made.draft.no.locked': 'This one can’t be opened with this version of the app. Update the app to go on with it.',
   'made.draft.no.no-drawing': 'This one wasn’t colored here, so it can’t be changed here.',
   'made.draft.no.too-big': 'This one is too big to be saved. Make it smaller, or take away some of what you added last.',
@@ -411,8 +408,7 @@ export const STRINGS = {
   placeTaskbar: 'The taskbar’s search box',
   placeDock: 'The Dock’s icons',
   placeApps: 'Inside apps',
-  placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
-  placeByHandIs: 'Also where they cover something',
+  placeByHand: 'Also where they cover something',
   placeByHandOn: 'You can put them on any clear line, also where they cover what is behind them: click to switch it off',
   placeByHandOff: 'Click so that you can put them on any clear line, also where they cover what is behind them',
   placeOn: 'Companions go there: click to switch it off',
@@ -424,13 +420,13 @@ export const STRINGS = {
   appOn: 'Companions go inside {name}: click to keep them out',
   appOff: 'Click to let companions into {name}',
   itsPages: 'Its pages',
-  costPage: 'Makes that app use more memory and power until it’s restarted: a little, or a lot if its page is huge.',
-  costBrowser: 'Makes the browser use more memory and power until it’s restarted: a little, or a lot with many huge pages open.',
+  costPage: 'Reading its page makes it use more memory and processor time until you restart it: a little, or a lot if the page is huge.',
+  costBrowser: 'Reading its pages makes it use more memory and processor time until you restart it: a little, or a lot with many huge pages open.',
   sharpTitle: 'Sharpness',
   extraSharp: 'Extra sharp',
   extraSharpOn: 'Companions are drawn in all of your screen’s pixels: click to switch it off',
   extraSharpOff: 'Click so that companions are drawn in all of your screen’s pixels',
-  extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
+  extraSharpCosts: 'Draws finer edges, but needs more memory: about 50 MB more on a laptop’s screen, more on a larger one. Sizes in between, like 2.5, always have it.',
   systemTitle: 'Starting and full screen',
   startWindows: 'Start with Windows',
   startMac: 'Open at login',
@@ -446,8 +442,6 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   pausedMac: 'Everyone is hidden. To bring them back, click the icon in the menu bar and choose Show everyone.',
   pausedWindows: 'Everyone is hidden. To bring them back, right-click the icon by the clock and choose Show everyone.',
-  bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
-  bigAttacksOverAbout: 'For a few seconds, in a fight',
   overFullScreen: 'Show over full-screen apps',
   overFullScreenOn: 'Companions stay on screen when an app is full screen: click to hide them then',
   overFullScreenOff: 'Click so that companions stay on screen when an app is full screen',
@@ -487,6 +481,7 @@ export const STRINGS = {
   'weather.ballsAbout': 'Press into deep snow and drag to roll a snowball, or take the one a companion holds out beside your pointer. Throw it, or set it on another one: two make a snowman.',
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
+  licensesShow: 'Show',
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
   'access.on': 'On',
@@ -561,10 +556,6 @@ export const STRINGS = {
   loading: 'Loading…',
   loadFailed: 'The companions could not be loaded.',
 
-  // a host's row under Size, where everybody stands still at first because the person's device asks for less motion
-  letMove: 'Let them move',
-  letMoveHint: 'Your device asks for less motion',
-
   // the editor in which somebody makes a companion (maker/editor/)
   'editor.what': 'What will it be?',
   'editor.legs': 'Has legs',
@@ -612,7 +603,7 @@ export const STRINGS = {
   'editor.lost.blink': 'ways to blink',
   'editor.myCopy': 'My {name}',   // the name of a copy, until somebody gives it another
   'editor.picture.which': 'Which picture do you want to use?',
-  'editor.picture.becomes': 'Your picture as pixel art',
+  'editor.picture.becomes': 'Your picture as a drawing',
   'editor.picture.choose': 'Choose a picture',
   'editor.picture.other': 'Another picture',
   'editor.picture.orDrop': 'Or drop one here, or paste one with {keys}.',
@@ -626,7 +617,7 @@ export const STRINGS = {
   'editor.picture.asSkin': 'Use it as a skin',
   'editor.picture.asPicture': 'Take it as a picture',
   'editor.picture.its': 'Your picture',
-  'editor.picture.drawn': 'As pixel art',
+  'editor.picture.drawn': 'Your drawing',
   'editor.picture.working': 'Working…',
   'editor.picture.partHow': 'Drag the edges to use only a part of it.',
   'editor.picture.partClose': 'Drag the edges close around what you want to keep.',   // (behind it is more than one color, and that stays)
@@ -639,7 +630,7 @@ export const STRINGS = {
   'editor.picture.squares': { one: '{n} square', other: '{n} squares' },
   'editor.picture.background': 'Leave out the background',
   'editor.picture.goOn': 'Go on in the editor',
-  'editor.picture.now': { one: '{w} by {h} squares, {n} color.', other: '{w} by {h} squares, {n} colors.' },
+  'editor.picture.now': { one: 'Your drawing: {w} by {h} squares, {n} color.', other: 'Your drawing: {w} by {h} squares, {n} colors.' },
   // why there is nothing to see, and what to do then
   'editor.picture.no.not-picture': 'This can’t be opened here. Choose a picture: a PNG, JPEG, WebP or GIF file.',
   'editor.picture.no.too-big': 'This file is too big: 20 MB is the most. Take a screenshot of the picture and use that.',
@@ -648,9 +639,9 @@ export const STRINGS = {
   'editor.picture.no.slow': 'This took too long. Try it again, or choose a smaller picture.',
   'editor.picture.no.nothing-pasted': 'There was no picture to paste. Copy one first, or choose a file.',
   'editor.picture.no.empty': 'There’s nothing to see in this picture. Choose another one.',
-  'editor.picture.no.one-color': 'It’s all one color. Choose another picture.',
+  'editor.picture.no.one-color': 'It’s all one color, so there’s nothing to draw. Choose another picture.',
   'editor.picture.no.narrow': 'It’s too long and thin for a companion. Drag the edges to use a part of it, or choose another picture.',
-  'editor.picture.no.part': 'There’s nothing to see in this part. Make the frame larger.',
+  'editor.picture.no.part': 'There’s nothing to draw in this part. Make the frame larger.',
   'editor.picture.no.part-narrow': 'This part is too long and thin. Change the frame.',
   'editor.back': 'Back',
   'editor.name': 'Name',
@@ -718,10 +709,10 @@ export const STRINGS = {
   'editor.shade': 'Shade',
   'editor.hex': 'Color code',
   'editor.atHand': 'Colors at hand',
-  'editor.thisDrawing': 'Used here',
+  'editor.thisDrawing': 'This drawing',
   'editor.done': 'Done',
   'editor.cancel': 'Cancel',
-  'editor.tooManyPasted': 'That has too many new colors: 64 is the most.',
+  'editor.tooManyPasted': 'That has too many new colors: 64 is the most in one drawing.',
   'editor.tooMany': '64 colors is the most. Pick one of these.',
   'editor.at': 'Column {c}, row {r}: {color}',
   'editor.nothing': 'empty',
@@ -762,7 +753,7 @@ export const STRINGS = {
   'editor.tab.moves': 'Animations',
   'editor.squishy': 'Squishy',
   'editor.squishySub': 'It squashes and stretches when it hops',
-  'editor.faces': 'Always seen from the side',
+  'editor.faces': 'Drawn from the side',
   'editor.facesSub': 'Color it looking right. It turns by itself.',
   'editor.fromSide': 'Seen from the side',
   'editor.fromSideSub': 'When it climbs or flies.',
@@ -784,8 +775,6 @@ export const STRINGS = {
   'editor.when.travel': 'When it goes far',
   'editor.when.sleep': 'When it sleeps',
   'editor.when.attack': 'When a bug turns up',
-  'editor.when.win': 'When it wins',
-  'editor.when.lose': 'When it loses',
   'editor.when.idle': 'Now and then',
   'editor.when.dance': 'Dances',
   'editor.when.pointer': 'With the mouse pointer',
@@ -807,7 +796,7 @@ export const STRINGS = {
   'editor.waits.legs': '{move}: needs legs.',
   'editor.waits.floats': '{move}: only when it floats.',
   'editor.waits.ground': '{move}: not when it floats.',
-  'editor.waits.other': '{move}: doesn’t go with this shape.',
+  'editor.waits.other': '{move}: doesn’t go with this drawing.',
   'editor.untilThen': 'Until then: {move}.',
   'editor.twelve': 'Twelve is the most. Take one off first.',
   'editor.pointerOff': '“{action}” is off. You can switch it on under “{group}” on its page.',

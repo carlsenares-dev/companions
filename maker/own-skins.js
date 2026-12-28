@@ -19,7 +19,7 @@
 // kept but couldn't be put on, the answer has both, the id and refused.
 //
 // Where they are: one of ours has a file for each (ourPlace in kept-things.js; writeSkin in engine/own-file.js), and those of one that somebody
-// drew are in its file, in the drawing (theirPlace in skins-in-drawing.js). The runtime gets them from there by itself (runtime/made.js). A chosen one that
+// made are in its drawing (theirPlace in skins-in-drawing.js). The runtime gets them from there by itself (runtime/made.js). A chosen one that
 // isn't here, or doesn't fit any more, stays chosen, and is worn as soon as it's there again. A choice that couldn't be saved is taken
 // back, so what is seen is what is kept (choices.js, with what isn't solved there).
 //
@@ -151,8 +151,6 @@ export function createSkins({ runtime, made, drafts, host }) {
   const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
   const skins = {
     ready, canHave,
-    // A companion can be gone while its unfinished skins are still here.
-    draftsOf: id => [...kept.unfinishedOf(id)].map(([one, { name, locked, source }]) => ({ id: one, name: name ?? source?.skin.name, locked })),
     // The companions for which `list` has something: for a menu that shows all of them.
     whose: () => kept.whose(list, id => isOwnSkin(runtime.getCompanion(id).skin)),
     // Why "Use it" would have no room for one more skin of this companion, { code, text }, or null: for a menu, before somebody colors one.
