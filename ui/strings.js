@@ -381,7 +381,7 @@ export const STRINGS = {
   'access.open': 'Open System Settings…',
   'access.change': 'Change…',                                                                       // opens System Settings, too
   'pictures.title': 'Pictures on the desktop',
-  'pictures.ask': 'Companions can stand right on them. For that, macOS asks if Companions may see all files on your desktop. Nothing leaves your Mac.',
+  'pictures.ask': 'Companions can stand right on them. macOS asks about all files on your desktop, and nothing leaves your Mac.',
   'pictures.asking': 'macOS is asking you now.',
   'pictures.refused': 'Switch it on for Companions under Files & Folders.',                         // (the same)
 

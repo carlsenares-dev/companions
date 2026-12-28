@@ -372,7 +372,8 @@ impl AppsControl {
 
     /// `SpotRules::is_window_off` by the rules of now, without a copy of them.
     pub fn is_window_off(&self, app: &str) -> bool {
-        self.state().rules.is_window_off(app)
+        let now = self.state();
+        now.rules.windows && now.rules.is_window_off(app)
     }
 
     /// The finder's thread: how to wake it when the rules change (None when it stops).

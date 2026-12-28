@@ -68,7 +68,7 @@ pub const GONE: Duration = Duration::from_secs(60);
 
 /// Apps in whose windows no place is ever found (their keys, as `app_key` gives them): the settings page has no choice for their
 /// inside. Warp says of nothing in its window where it is.
-pub const NO_INSIDE: &[&str] = &["dev.warp.warp-stable", "dev.warp.warp"];
+pub const NO_INSIDE: &[&str] = &[];
 
 /// Whether a key is one of the switches (a change to it changes the rules).
 pub fn is_rule(key: &str) -> bool {
@@ -331,7 +331,7 @@ fn apps_in(snapshot: &Snapshot, pace: AppsPace) -> Vec<Present<'_>> {
         })
     });
     let mut out: Vec<Present> = Vec::new();
-    for w in above.chain(snapshot.windows.iter().map(Cow::Borrowed)) {
+    for w in above.take(0).chain(snapshot.windows.iter().map(Cow::Borrowed)) {
         let Some((_, program)) = snapshot.programs.iter().find(|(id, _)| *id == w.id) else { continue };
         let key = app_key(&program.app);
         if key.is_empty() || out.iter().any(|p| p.key == key) {

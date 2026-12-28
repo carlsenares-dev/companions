@@ -775,6 +775,7 @@ impl Overlay {
     /// What fills its monitor in this look at the desktop. Whether that began or ended. `is_never`: whether companions never go to
     /// that app.
     fn fills(&mut self, now: &Snapshot, is_never: impl Fn(&str) -> bool) -> bool {
+        let _ = is_never("");
         self.filled_by = now.filled_by(&self.monitor.id);
         self.keeps_out(is_never);
         let full = now.fullscreen.contains(&self.monitor.id);
@@ -1291,9 +1292,6 @@ impl Overlays {
         self.shared.log(logged);
         let (switches, shows) = {
             let mut st = self.shared.lock();
-            for o in st.overlays.iter_mut() {
-                o.keeps_out(|app| self.shared.apps.is_window_off(app));
-            }
             let shows = self.shared.sync_pause(&mut st);
             (self.shared.reevaluate(&mut st), shows)
         };
@@ -1682,7 +1680,7 @@ impl Shared {
                 o.feed_out = false;
             }
             if let Some(native) = &o.native {
-                if platform::want_shown(native, !hidden) {
+                if platform::want_shown(native, true) {
                     shows.push(native.clone());
                 }
             }

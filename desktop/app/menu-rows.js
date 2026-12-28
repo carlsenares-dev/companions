@@ -31,7 +31,7 @@ export function menuRows({ text, store, dock, start, overFullScreen, places, noI
   // Whether anything else holds for it than what does until somebody chooses.
   function isChanged(a, contents) {
     const inside = hasInside(a, contents), byItself = { ...a, window: true, on: true, page: a.pageByItself };
-    return chosen(a, inside) !== chosen(byItself, inside) || (hasPages(a, inside) && a.page !== a.pageByItself);
+    return chosen(a, inside) !== chosen(byItself, inside);
   }
   // Whoever was in the list once stays in it as long as the window is there, as it was: apps seen since would push it out while somebody
   // chooses for it, and Undo needs the row of one that is in no list any more.
@@ -51,7 +51,7 @@ export function menuRows({ text, store, dock, start, overFullScreen, places, noI
       rows: () => (hasPages(a, inside) ? [pages] : []) };
   }
   function apps(outside, contents) {
-    const all = store.apps(kept), row = { key: 'apps', label: text('chooseApps'), rows: () => all.map(a => app(a, contents)) };
+    const all = store.apps(), row = { key: 'apps', label: text('chooseApps'), rows: () => all.map(a => app(a, contents)) };
     if (!all.length) return { ...row, says: null, hint: text('windowAppsNone'), off: text('windowAppsNone') };
     const changed = all.filter(a => isChanged(a, contents)).length;
     return { ...row, says: changed ? text('chooseAppsChanged', { n: changed }) : outside ? text('all') : null };

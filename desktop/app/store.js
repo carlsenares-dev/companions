@@ -183,14 +183,13 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       const [press] = presses, { app } = press, took = [];
       const missing = Object.entries(press.lists).filter(([list, isIn]) => appsIn(taken.get(list)).includes(app) !== isIn);
       let isDone = true;
-      for (const one of missing.sort((a, b) => letsIn(a) - letsIn(b))) {
+      for (const one of missing) {
         isDone = await save(app, one);
         if (!isDone) break;
         took.unshift(one);
       }
       if (!isDone) {
         press.lists = {};
-        for (const [list, isIn] of took) await save(app, [list, !isIn]);
       }
       presses.shift();
       showLists();
