@@ -62,6 +62,10 @@ function grain(me, x, y, dir, colors) {
 }
 
 export default {
+  leaves(me, x, y) {
+    for (let i = 0; i < 12; i++) fx.emit({ kind: 'square', owner: me, x, y: y - me.s, vx: (i - 5.5) * 3 * me.s,
+      vy: -(6 + i % 5 * 4) * me.s, g: 28 * me.s, life: 360, color: SAND[i % SAND.length], shrink: true, fade: 1 });
+  },
   label: 'Desert wind',
   async travel(spot, g0) {
     const g = hurried(g0), me = g.me, p = me.pose;

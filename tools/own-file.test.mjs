@@ -184,7 +184,7 @@ test('an animation: what each moment needs', () => {
   const of = (as, more) => { const { back, times, ...rest } = ANIMATION.play; return { ...rest, as, pictures: pictures(100, 100), ...more }; };
   const keeps = (as, more, what = `${as} ${JSON.stringify(more).slice(0, 90)}`) => whole(cleanPlay(of(as, more), ANIMATION.colors), 'play', of(as, more), what);
   const refuses = (as, more, what = `${as} ${JSON.stringify(more).slice(0, 90)}`) => assert.equal(cleanPlay(of(as, more), ANIMATION.colors), null, what);
-  const NEEDS = { walk: { stride: 3 }, fly: {}, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, dance: {}, hop: {}, travel: {}, pointer: {}, win: {}, lose: {} };
+  const NEEDS = { walk: { stride: 3 }, fly: {}, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, dance: {} };
   for (const [as, more] of Object.entries(NEEDS)) {
     for (const view of ['front', 'side']) { keeps(as, { ...more, view }); keeps(as, { ...more, view, back: true }); }
     const least = as === 'walk' || as === 'fly' ? 2 : 1, long = n => pictures(...Array(n).fill(80));
@@ -195,7 +195,7 @@ test('an animation: what each moment needs', () => {
     // A number that belongs to another moment is left out, right or wrong.
     for (const [key, value] of [['stride', 3], ['times', 1], ['hit', 0], ['stride', 'x']]) if (!Object.hasOwn(more, key)) without(cleanPlay(of(as, { ...more, [key]: value }), ANIMATION.colors), 'play', of(as, more), `${key} of a ${as}`);
   }
-  for (const as of [...NOT.text, 'other', 'Idle', 'Dance', 'dance.bounce', ['idle'], ['dance'], ...EVERYWHERE]) refuses(as, { times: 1, stride: 3, hit: 0 });
+  for (const as of [...NOT.text, 'hop', 'Idle', 'Dance', 'dance.bounce', 'travel', ['idle'], ['dance'], ...EVERYWHERE]) refuses(as, { times: 1, stride: 3, hit: 0 });
   for (const view of [...NOT.text, 'left', 'back', 'Front', ['front'], ...EVERYWHERE]) refuses('sleep', { view });
   const WRONG = [undefined, null, '3', [3], {}, true, NaN, json('1e999'), json('-1e999'), -3];
   for (const stride of [2, 2.5, 96]) keeps('walk', { stride });

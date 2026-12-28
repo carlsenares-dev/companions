@@ -8,7 +8,7 @@
 //   start.focus(), start.hasKeyboard(), start.destroy()
 //
 //   momentChoice(t, { moments, as }, pick)      the moments to choose from, the same wherever they're shown
-import { oneStop, radioKeys, seg } from '../../ui/dom.js';
+import { oneStop, seg } from '../../ui/dom.js';
 import { pictureAt, roundMs } from '../../engine/play-pictures.js';
 import { button, h, redraw } from './kit.js';
 import { drawPicture, seenPart } from './picture-row.js';
@@ -23,7 +23,13 @@ export const momentChoice = (t, { moments, as }, pick) => {
   const stop = moments.some(({ as: one }) => one === as) ? as : moments[0]?.as;
   const all = moments.map(({ as: one, why }) => h('button', { type: 'button', role: 'radio', class: `ed-choice${one === as ? ' on' : ''}${why ? ' ed-cant' : ''}`, 'aria-checked': String(one === as), tabindex: one === stop ? '0' : '-1', 'data-focus': `when:${one}`, onclick: () => pick(one) }, h('span', {}, t(`when.${one}`))));
   const group = h('div', { class: 'ed-moments', role: 'radiogroup', 'aria-label': t('play.when') }, all);
-  group.addEventListener('keydown', radioKeys);
+  group.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], at = all.indexOf(e.target);
+    if (!step || at < 0 || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    const next = all[(at + step + all.length) % all.length];
+    next.focus(); next.click();
+  });
   return group;
 };
 
@@ -33,16 +39,17 @@ export function createPlayStart(parent, { t, name, on }) {
   parent.append(el);
   oneStop(tiles);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let films = [], shown = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, from, i }. share: how much of the room it takes
+  let films = [], shown = null, pointed = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, from, i }. share: how much of the room it takes
 
-  // Each as the preview will play it: its rounds, then a rest. With less motion just the first picture.
+  // Each as the preview will play it: its rounds, then a rest. With less motion set in the system one moves only while the
+  // pointer or the keyboard is on it.
   function draw(film, i) { if (film.i !== i) { film.i = i; drawPicture(film.canvas, { ...film, art: film.play.pictures[i].art, room: film.share.map((part, n) => part * room[n]) }); } }
   function step(time) {
     frame = 0;
     let moves = false;
     for (const film of films) {
       if (film.play.steps.length < 2) continue;
-      if (calm.matches) { film.from = null; draw(film, 0); continue; }
+      if (calm.matches && pointed !== film.el) { film.from = null; draw(film, 0); continue; }
       film.from ??= time; moves = true;
       const { play } = film, on = roundMs(play) * (play.times ?? 1), ms = (time - film.from) % (on + (play.as === 'idle' ? REST : 0));
       draw(film, ms < on ? pictureAt(play, ms) : 0);
@@ -50,7 +57,11 @@ export function createPlayStart(parent, { t, name, on }) {
     if (moves) frame = requestAnimationFrame(step);
   }
   const go = () => { if (!frame && films.length) frame = requestAnimationFrame(step); };
-  calm.addEventListener('change', go);
+  const point = target => { pointed = target?.closest?.('.ed-begin') ?? null; go(); };
+  tiles.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') point(e.target); });
+  tiles.addEventListener('pointerleave', () => point(null));
+  tiles.addEventListener('focusin', e => point(e.target));
+  tiles.addEventListener('focusout', () => point(null));
 
   // All of them as large as the largest lets them be, so nobody is smaller in one than in the others.
   function make(ways) {
@@ -82,13 +93,13 @@ export function createPlayStart(parent, { t, name, on }) {
 
   return {
     show({ ways, moments, as, views, view, says, goes }) {
-      if (ways !== shown) { const had = tiles.contains(tiles.getRootNode().activeElement); shown = ways; make(ways); if (had) films[0]?.el.focus(); }
+      if (ways !== shown) { const had = tiles.contains(tiles.getRootNode().activeElement); shown = ways; make(ways); if (had) films[0]?.el.focus({ preventScroll: true }); }
       redraw(head, momentChoice(t, { moments, as }, on.moment), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }));
       redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : ways.length ? t(HOW[as] ?? 'play.beginHow') : t('play.cant', { name }))),
         goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
     },
-    focus() { (films[0]?.el ?? el.querySelector('button'))?.focus(); },
+    focus() { (films[0]?.el ?? el.querySelector('button'))?.focus({ preventScroll: true }); },
     hasKeyboard: () => el.contains(el.getRootNode().activeElement),
-    destroy() { cancelAnimationFrame(frame); calm.removeEventListener('change', go); resized.disconnect(); films = []; el.remove(); },
+    destroy() { cancelAnimationFrame(frame); resized.disconnect(); films = []; el.remove(); },
   };
 }
