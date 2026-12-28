@@ -4,6 +4,7 @@
 // faint copy, the one that's always on time. The copy moves smoothly, so it's plain to see that only
 // Lag is behind, not the screen. Not an ability itself.
 
+import { noBlink } from './temporary.js';
 import { clockNow } from '../clock.js';
 import { env, wait, still } from '../core.js';
 import { props } from '../stage.js';
@@ -51,10 +52,10 @@ export function ringProp(me) {
 // ---------- stuck, and going again ----------
 // It gets stuck where it is, at once: coarse squares, no blinking, the ring over its head. Returns
 // the ring for unstick().
-export function stick(me) {
-  const ring = ringProp(me), t0 = clockNow();
+export function stick(g) {
+  const me = g.me, ring = ringProp(me), t0 = clockNow();
   me.pose.variant = ownLookOf(me, 'low');
-  me.nextBlink = clockNow() + 4000;
+  noBlink(g, 4000);
   Object.defineProperty(ring, 'k', { configurable: true, get: () => popIn(Math.min(1, (clockNow() - t0) / 200)) });
   return ring;
 }

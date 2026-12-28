@@ -90,8 +90,8 @@ fn to_say(trusted: bool, settings: &Settings) -> Option<&'static str> {
 }
 
 /// A companion said `text`.
-fn said(settings: &Settings, text: &str) {
-    let _ = settings.set(OFFERED, if text == AGAIN { TWICE } else { ONCE });
+fn said(settings: &Settings, text: &str) -> Result<bool, crate::settings::Rejected> {
+    settings.set(OFFERED, if text == AGAIN { TWICE } else { ONCE })
 }
 
 /// "Allow…" was pressed. After `TWICE` that changes nothing: what was said is still true.
@@ -135,7 +135,7 @@ fn offer_after(debug: Option<&str>) -> Duration {
 }
 
 /// At start: the offer for the primary monitor's page to make once its moment comes, if one
-/// should (the page asks again then: `offer_accessibility`).
+/// should (the page asks again then: `overlay::first_start`).
 pub fn offer(settings: &Settings) -> Option<Offer> {
     let debug = std::env::var("COMPANIONS_DEBUG_AX_OFFER").ok();
     to_say(given_now(settings), settings).map(|text| Offer { text, after_ms: offer_after(debug.as_deref()).as_millis() as u64, part: PART })
@@ -253,23 +253,13 @@ pub async fn ask_accessibility(
     Ok(ask(open, move |entry| log(entry)).await)
 }
 
-/// An overlay's companion is about to offer the permission (its moment came): whether it still
-/// should (not given or asked for meanwhile). If so, it counts as said from now on.
-#[tauri::command]
-pub async fn offer_accessibility(
-    window: WebviewWindow,
-    overlays: tauri::State<'_, Overlays>,
-    settings: tauri::State<'_, Settings>,
-) -> Result<bool, String> {
-    if !overlays.is_overlay(window.label()) {
-        return Err(format!("{} is not an overlay", window.label()));
+/// Whether the permission is still worth offering, and records the offer once the page drew it.
+pub(crate) fn first_start(settings: &Settings, text: &str, shown: bool) -> Result<bool, String> {
+    let wanted = to_say(given_now(settings), settings) == Some(text) && !PRESSED.load(Ordering::SeqCst);
+    if wanted && shown {
+        said(settings, text).map_err(|e| e.to_string())?;
     }
-    let text = to_say(given_now(&settings), &settings).filter(|_| !PRESSED.load(Ordering::SeqCst));
-    if let Some(text) = text {
-        said(&settings, text);
-    }
-    overlays.logger()(json!({ "kind": "accessibility", "event": "offer", "offer": text.is_some(), "overlay": window.label() }));
-    Ok(text.is_some())
+    Ok(wanted)
 }
 
 #[cfg(test)]
@@ -294,7 +284,7 @@ mod tests {
         }
         let text = to_say(trusted, settings);
         if let Some(text) = text {
-            said(settings, text);
+            said(settings, text).unwrap();
         }
         text
     }

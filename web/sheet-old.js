@@ -17,7 +17,7 @@ export const CSS = THEME_CSS + `
 }
 .sheet[open] { display: flex; flex-direction: column; }
 .sheet::backdrop { background: rgba(12, 16, 24, .32); pointer-events: auto; }
-.sheet-head { position: relative; z-index: 40; flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 10px 4px 18px; }
+.sheet-head { z-index: 40; flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 10px 4px 18px; }
 .sheet-head h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 700; }
 .motion { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--top-seg); box-shadow: 0 0 0 1px var(--line); }
 .motion label { position: relative; display: block; cursor: pointer; }
@@ -31,7 +31,7 @@ export const CSS = THEME_CSS + `
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { color: var(--ink); background: var(--hover); }
 .icon-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .icon-btn .ic { display: inline-grid; }
-.languages { position: absolute; right: 50px; top: 46px; width: min(340px, calc(100vw - 24px)); padding: 12px; display: grid; gap: 8px; border-radius: 14px;
+.languages { position: absolute; right: 50px; top: 46px; box-sizing: border-box; width: min(340px, calc(100vw - 24px)); max-height: calc(100% - 56px); overflow-y: auto; overscroll-behavior: contain; padding: 12px; display: grid; gap: 8px; border-radius: 14px;
   background: var(--popover); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line-2); }
 .languages[hidden] { display: none; }
 .languages h3 { margin: 0; font-size: 13px; font-weight: 650; }

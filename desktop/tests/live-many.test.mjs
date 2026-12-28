@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { LEVELS, RATES } from '../app/pacing.js';
 import { allDesigns, mix } from './live/cast.mjs';
 import { deskOf } from './live/day.mjs';
-import { aboutStall, fromPage, fromSystem, judge, pace, report, spread, stallsIn, stepNumbers } from './live/lag.mjs';
+import { aboutStall, fromPage, fromSystem, judge, pace, report, spread, stallsIn, stepNumbers, wrongIn } from './live/lag.mjs';
 import { compositorOnMac, compositorOnWindows, readPs } from './live/processes.mjs';
 import { countsOf, liveSteps, pointerAt, TIMES, windowAt } from './live/steps.mjs';
 import { aboutSpeed, speed } from './live/unattended.mjs';
@@ -335,4 +335,15 @@ test('what is asked for reaches the run as it is, and nothing else does', { skip
   const all = env => bash(`for name in git node npm npx ditto cp mkdir; do eval "$name() { echo $name \\"\\$@\\"; }"; done; pushd() { :; }; popd() { :; }\n${step('Build')}`, { STEPS: '', RUNNER_OS: 'Windows', ...env }).stdout.split('\n');
   assert.deepEqual(all({ KIND: 'press' }).slice(0, 2), [`git worktree add --detach /tmp/x y/after ${'a'.repeat(40)}`, 'node desktop/tests/live/pressing.mjs --into /tmp/x y/after']);
   for (const KIND of ['app', 'many']) assert.ok(!all({ KIND }).some(line => line.startsWith('node')), KIND);
+});
+
+test('a measurement in which nearly nobody ever moves says so, but not at rest, nor with few', () => {
+  const ids = Array.from({ length: 12 }, (_, k) => `one${k}`), said = 'nearly everyone stood on the same spot';
+  // `goers` of them go somewhere, a bit each time.
+  const linesOf = (all, goers) => [{ kind: 'everyone', t: 0 }, ...[1, 2, 3, 4].map(n => ({ kind: 'where', overlay: 'overlay-0', t: n * 1000,
+    companions: all.map((id, k) => ({ id, x: 100 * k + (k < goers ? 9 * n : 0), y: 700, shown: true, moving: false, idle: true, body: { l: 0, r: 10, t: 0, b: 10 }, edge: { x1: 0, x2: 2000, y: 700 } })) }))];
+  const says = (all, goers, how) => wrongIn({ ids: all, missing: [], problems: [], entries: linesOf(all, goers) }, [], 'macOS', how).findings.some(({ what }) => what.startsWith(said));
+  assert.deepEqual([says(ids, 0), says(ids, 1), says(ids, 2)], [true, true, false]);
+  assert.equal(says(ids, 0, { sleeps: true }), false);
+  assert.equal(says(ids.slice(0, 4), 0), false);
 });
