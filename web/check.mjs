@@ -6,8 +6,9 @@
 // and Still (on the page's spots, never over text or controls, moving only with the page) at 1280x800,
 // 1440x900 and on a phone. Needs Node 22+ and Chrome; no packages (web/test/harness.mjs). (What is in the settings sheet: web/test/sheet.mjs.)
 //
-//   node web/check.mjs [--no-build] [--shots <folder>]
+//   node web/check.mjs [--no-build] [--shots <folder>] [--menu old]
 //
+// --menu old: with the settings menu there was before.
 //
 // Prints a pass/fail line per check and saves screenshots (desktop 1280x800 and phone 390x844,
 // settings closed and open, each site page) to --shots (default: a temporary folder). Exit code 1
@@ -29,8 +30,14 @@ const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? proce
 const SHOTS = path.resolve(arg('--shots') || path.join(os.tmpdir(), 'companions-web-shots'));
 // The menu in the sheet, by what is done with it here (in the page, `s` is its root): there it is; the page of one who isn't on the page,
 // with what it says about it (gives that); its moves; back to Clawd; and everybody there is, one after the other.
-const MENU = { is: '.companions-menu .list', about: `s.querySelector('[data-focus="add"]').click(); s.querySelector('[data-focus="add:terminal"]').click(); s.querySelector('[data-focus="hero:about"]').click(); await moment(); return s.querySelector('.page .note p').textContent;`,
-    moves: `s.querySelector('[data-focus="tab:moves"]').click();`, move: '.companions-menu .movetile [role="checkbox"]', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: `s.querySelector('[data-focus="add"]').click();`, one: '.companions-menu [data-focus^="add:"]' };
+const MENUS = {
+  new: { is: '.companions-menu .list', about: `s.querySelector('[data-focus="add"]').click(); s.querySelector('[data-focus="add:terminal"]').click(); s.querySelector('[data-focus="hero:about"]').click(); await moment(); return s.querySelector('.page .note p').textContent;`,
+    moves: `s.querySelector('[data-focus="tab:moves"]').click();`, move: '.companions-menu .movetile [role="checkbox"]', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: `s.querySelector('[data-focus="add"]').click();`, one: '.companions-menu [data-focus^="add:"]' },
+  old: { is: '.companion-settings .search input', about: `s.querySelector('[data-focus="roster:terminal"]').click(); await moment(); return s.querySelector('.companion-settings .hero .about').textContent;`,
+    moves: '', move: '.companion-settings .acts .act', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: '', one: '.companion-settings [data-focus^="roster:"]' },
+};
+const menuNow = arg('--menu') ?? 'new', MENU = MENUS[menuNow];
+if (!MENU) { console.error(`--menu is new or old, not ${menuNow}.`); process.exit(1); }
 
 // ---------- results ----------
 const results = [], notes = [];
@@ -41,7 +48,7 @@ function check(ok, label, detail = '') {
 
 // ---------- the bundle ----------
 if (!process.argv.includes('--no-build')) {
-  const build = spawnSync(process.execPath, [path.join(WEB, 'build.mjs')], { stdio: 'inherit' });
+  const build = spawnSync(process.execPath, [path.join(WEB, 'build.mjs'), '--menu', menuNow], { stdio: 'inherit' });
   if (build.status !== 0) { console.error('The build failed.'); process.exit(1); }
 } else if (!fs.existsSync(path.join(WEB, 'dist/companions.min.js'))) {
   console.error('No web/dist/companions.min.js: run node web/build.mjs first.'); process.exit(1);
@@ -518,19 +525,21 @@ try {
     const load = await page.eval(`const script = performance.getEntriesByType('resource').find(e => e.name.endsWith('companions.min.js'));
       return { download: script.responseEnd, overlay: window.__test.overlayAt };`);
     notes.push(`the script arrived at ${load.download.toFixed(0)} ms; its overlay was up (parsed, run, designs ready) at ${load.overlay.toFixed(0)} ms`);
-    const observed = `[...__test.watched.values()].flat().filter(n => n.matches?.('canvas.pic'))`;
-    await page.eval(`${SHADOW}.querySelector('[data-focus="add"]').click();`);
-    check(await page.waitFor(`return ${observed}.length > 5;`), 'destroy: offscreen pictures are waiting');
-    await page.eval(`const s = ${SHADOW}; ${MENU.back} s.querySelector('[data-focus="kind:size"]').click();`);
-    check(await page.waitFor(`return !!${SHADOW}.querySelector('input[data-focus="size"]');`), 'destroy: the size slider is there');
-    check(await page.eval(`return !${observed}.some(n => !n.isConnected);`), 'leaving the list releases its offscreen pictures');
-    const ended = await page.eval(`const before = __test.listeners.size;
-      ${SHADOW}.querySelector('input[data-focus="size"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      const pulling = __test.listeners.size > before;
-      await Companions.destroy();
-      return { pulling, listeners: __test.listeners.size, pictures: ${observed}.length };`);
-    check(ended.pulling && !ended.listeners, 'destroy: a pull in progress releases its window listeners', JSON.stringify(ended));
-    check(!ended.pictures, 'destroy: even detached pictures are no longer watched', JSON.stringify(ended));
+    if (menuNow === 'new') {
+      const observed = `[...__test.watched.values()].flat().filter(n => n.matches?.('canvas.pic'))`;
+      await page.eval(`${SHADOW}.querySelector('[data-focus="add"]').click();`);
+      check(await page.waitFor(`return ${observed}.length > 5;`), 'destroy: offscreen pictures are waiting');
+      await page.eval(`const s = ${SHADOW}; ${MENU.back}`);
+      check(await page.waitFor(`return !!${SHADOW}.querySelector('input[data-focus="size"]');`), 'destroy: the size slider is there');
+      check(await page.eval(`return !${observed}.some(n => !n.isConnected);`), 'leaving the list releases its offscreen pictures');
+      const ended = await page.eval(`const before = __test.listeners.size;
+        ${SHADOW}.querySelector('input[data-focus="size"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        const pulling = __test.listeners.size > before;
+        await Companions.destroy();
+        return { pulling, listeners: __test.listeners.size, pictures: ${observed}.length };`);
+      check(ended.pulling && !ended.listeners, 'destroy: a pull in progress releases its window listeners', JSON.stringify(ended));
+      check(!ended.pictures, 'destroy: even detached pictures are no longer watched', JSON.stringify(ended));
+    }
     check(await page.eval('await Companions.destroy(); return !__test.timers.size;'), 'destroy: no timers at resolution after loading every design');
     const cost = await page.eval(`
       let t = performance.now(); await Companions.start(); const start = performance.now() - t;
@@ -2518,13 +2527,14 @@ try {
   }
 
   // ---------- the unbundled source (ES modules, fetching designs), under the same CSP ----------
+  // (Its sheet has the new menu, whichever is in the build.)
   {
     const page = await openPage('/web/test/source.html');
     check(await page.waitFor('return window.Companions && Companions.regions().length === 2;', 15000), 'source: companions appear from the unbundled modules');
     await page.eval('Companions.openSettings();');
-    const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 3000);
-    if (there) await page.eval(`const s = ${SHADOW}; ${MENU.everybody}`);
-    check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENU.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
+    const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENUS.new.is)});`, 3000);
+    if (there) await page.eval(`const s = ${SHADOW}; ${MENUS.new.everybody}`);
+    check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENUS.new.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
     await page.shot('source-open');
     // The page's own start(): unknown ids are ignored with one warning, and so is a size there is none of, also later, the button can go,
     // and pause() / resume() hold and release everything.

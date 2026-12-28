@@ -36,7 +36,7 @@ import { createHand, middle } from './hand.js';
 import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthFor, partOf, readyOn, settled, tinted, without } from './marks.js';
 import { keyOf, picked, placesOf } from './moves.js';
 import { ownPicked } from './own-moves.js';
-import { emptied, flipped, isMoved, laid, moved, pieceAt, pieceOf, placeFor, unchangedMove } from './selection.js';
+import { emptied, flipped, laid, moved, pieceAt, pieceOf, placeFor } from './selection.js';
 import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
 
 const MOST = 64;                                               // colors a drawing can have
@@ -110,7 +110,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     mark({ had }) { mark = had; },
   };
   // Whether Undo has something to do: a step, or what is open now.
-  function canUndo() { return history.can().undo || isMoved(hand.open) || trial() !== null; }
+  function canUndo() { const { open } = hand; return history.can().undo || (open?.kind === 'float' && (isFar(open.by) || !!open.pasted)) || trial() !== null; }
   // Something was said about its eyes, arms ... False like keep(). Whoever looks at the preview sees it blink when it was about its eyes.
   function keepMarks(next, of = null) { const was = now(), fits = keep(next); if (of === 'eyes' && now() !== was) eyed = now(); return fits; }
   // How each goes on with the pointer.
@@ -165,7 +165,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   }
   function up() {
     const { open } = hand;
-    if (isMoved(open)) { open.held = null; return; }   // (it floats until it's put down)
+    if (open?.kind === 'float' && (isFar(open.by) || open.pasted)) { open.held = null; return; }   // (it floats until it's put down)
     hand.up();
   }
 
@@ -306,7 +306,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   const FOUND = { how: 'auto', boxes: [] }, emptySide = () => ({ art: (madeSide() ?? now().source.front).art.map(row => '.'.repeat(row.length)), ...Object.fromEntries(PARTS.map(part => [part, FOUND])) });
   const DOES = {
     ...hand.does,
-    undo() { if (unchangedMove(hand.ended, now().source)) selection = hand.ended.had; else if (history.can().undo) { const back = turned.get(now()); jump(history.undo); if (back) mirror.front = back.from; } },
+    // (What was pasted or moved and changes nothing where it is put down is no step, but it's what somebody takes back.)
+    undo() { const one = floated(); if (one && (one.pasted || isFar(one.by)) && one.of === now().source) selection = one.had; else if (history.can().undo) { const back = turned.get(now()); jump(history.undo); if (back) mirror.front = back.from; } },
     redo() { if (history.can().redo) { jump(history.redo); const again = turned.get(now()); if (again) mirror.front = again.to; } },
     look(next) { selection = aim = mark = null; view = next; },
     // (Once somebody has switched it themselves, no Undo or Redo of an earlier step does.)

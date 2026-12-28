@@ -5,13 +5,11 @@
 // second there is nothing at all: he looks at his nails. Then the ground burps, and his foe is spat out, pale all over, a small soul sitting
 // on its head. He whistles it back, and his foe's color returns from its feet up.
 //
-// ultra(g, targets, strike): the hand is for the first of the targets, each of the others gets a finger of its own. strike(target) is called when it
-// is spat out and comes down: from then on whoever called this does with it what it wants (it falls over, it pops), so it can't be under the
-// ground any more by then. Against another god (godsclash.js) the hand bends over that one, and where it is struck through it lets go and its fingers sink
-// back into the gap, the last one waving; his answer is a fist of shadow. The hand is drawn in shadowhand.js; it, the light and the souls have his outfit's fire (souls.js, fire.js).
+// Each extra target gets a finger. They come back one at a time. The blow is the landing, when the duel can take over.
+// shadowhand.js paints the hand in the colors of his fire.
 
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut, isCurrent, Cancelled } from '../core.js';
+import { env, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut, Cancelled } from '../core.js';
 import { cast, baseOf, rigOf, setShape, pulse, handPoint } from '../companion.js';
 import { props } from '../stage.js';
 import { blendHex, hexToRgb } from '../color.js';
@@ -21,10 +19,8 @@ import { duelOn } from '../duel.js';
 import * as fx from '../particles.js';
 import { fireOf, flame } from './fire.js';
 import { slam } from './warleap.js';
-import { weaponOf, itemPx, reachOf, gripAngle, carryAngle, holdAt, fist, along } from './weapons.js';
-import { before, flies, middleOf, clash } from './godsclash.js';
 import { drawSoul, soulPx, soulBurst, smoke } from './souls.js';
-import { handPictures, tipOf } from './shadowhand.js';
+import { handPictures } from './shadowhand.js';
 
 const RUNS = 640, OPENS = 460, RISES = 2350, LOOMS = 900, CLOSES = 190, HOLDS = 430, PULLS = 540, SHUTS = 240, NOTHING = 1000, RUMBLES = 260, FLIES = 640;   // ms
 const UP = 41, DOWN = -9;              // where its wrist is, up there and closed around somebody (parts of its size over the ground)
@@ -60,29 +56,27 @@ function paled(o, ms) {
 }
 
 // ---------- the scene ----------
-// (Bent over before another god, its wrist is so far on this side of its finger's tip, less where the two stand close.)
-const beside = (me, spot, unit) => clamp((Math.abs(spot.x - me.x) - 8 * me.s) / 2, 5 * unit, 27 * unit);
 // All there is to see of it but the souls: how dark it is (dark), and for each of his foes a hole in the ground and what comes out of it. What the
 // move changes of each: runs (how far the light has got to it), faint (0 to 1, how much of the line has gone out again), open and light (of the gap),
-// limb (what the hand is like now, or the finger), flare (when it hit). `hold`: the other god it comes at, whom it won't get to.
-function sceneOf(me, foes, { hold = null } = {}) {
+// limb (what the hand is like now, or the finger), flare (when it hit).
+function sceneOf(me, foes) {
   const { W, H } = env, s = me.s, u = Math.max(2, s, Math.ceil(H / 135)), fire = fireOf(me), pictures = handPictures(fire, u);
   const holes = foes.map((foe, i) => {
-    const ground = groundUnder(hold ?? foe), tall = clamp(ground.y - 2 * u, 0.62 * H, H), k = tall / u / FAR;
+    const ground = groundUnder(foe), tall = clamp(ground.y - 2 * u, 0.62 * H, H), k = tall / u / FAR;
     // (Not right on him, if his foe stands beside him, and not over the edge of the screen.)
     const away = Math.sign(foe.x - me.x) || 1, reach = ARCH * k * u;
     // (A finger stands beside its foe, where there's room for it, and closes over it.)
     const side = foe.x - away * 2 * reach < Math.max(ground.x1, 8 * k * u) || foe.x - away * 2 * reach > Math.min(ground.x2, W - 8 * k * u) ? -away : away;
-    const aside = hold ? -Math.sign(hold.x - me.x) * beside(me, foe, k * u) : i ? -side * reach : clamp(24 * k * u - Math.abs(foe.x - me.x), 0, 9 * k * u) * away;
-    return { foe, hand: !i, k, away: hold ? Math.sign(hold.x - me.x) || 1 : away, side, aside, runs: 0, faint: 0, open: 0, light: 0, lit: 1, limb: null, flare: -Infinity, x: foe.x, y: ground.y, x1: ground.x1, x2: ground.x2, stays: null };
+    const aside = i ? -side * reach : clamp(24 * k * u - Math.abs(foe.x - me.x), 0, 9 * k * u) * away;
+    return { foe, hand: !i, k, away, side, aside, runs: 0, faint: 0, open: 0, light: 0, lit: 1, limb: null, flare: -Infinity, x: foe.x, y: ground.y, x1: ground.x1, x2: ground.x2, stays: null };
   });
   const where = hole => {
     if (hole.stays) { const g = hole.stays.ledge?.geom?.(); if (g) Object.assign(hole, { x: g.x1 + hole.stays.dx, y: g.y, x1: g.x1, x2: g.x2 }); return; }
-    const foe = hold ?? hole.foe, ground = groundUnder(foe), wide = hole.hand ? 15 * hole.k * u : 0;
+    const foe = hole.foe, ground = groundUnder(foe), wide = hole.hand ? 15 * hole.k * u : 0;
     Object.assign(hole, { ...ground, x: hole.again ? foe.x : clamp(hole.foe.x + hole.aside, Math.min(wide, W / 2), Math.max(W - wide, W / 2)) });
   };
   // It stays where it is from now on, on what is under it.
-  const stay = hole => { const foe = hold ?? hole.foe, ledge = foe.anchor && baseOf(foe.anchor), g = ledge?.geom?.(); hole.stays = g ? { ledge, dx: hole.x - g.x1 } : {}; };
+  const stay = hole => { const foe = hole.foe, ledge = foe.anchor && baseOf(foe.anchor), g = ledge?.geom?.(); hole.stays = g ? { ledge, dx: hole.x - g.x1 } : {}; };
   const edges = hole => { const w = (hole.hand ? GAP : NARROW) * hole.k * u * hole.open; return [Math.max(hole.x - w, hole.x1), Math.min(hole.x + w, hole.x2)]; };
 
   // Where the ground opens a second time: right under whoever was pulled down there, at the edge of the screen, too (it is a small gap, and no hand comes out of it).
@@ -277,12 +271,11 @@ function placed(scene, hole, lean = 0) {
   else Object.assign(limb, { x: hole.x - hole.side * ARCH * unit, y: hole.y + (LONE - limb.up) * unit, long: LONE, side: hole.side });
 }
 
-// `hold`: the first one of these foes is another god (`god`), whose own big attack goes through this one before it lands (godsclash.js).
-async function handFromBelow(g, targets, strike, hold = null, god = null) {
+async function handFromBelow(g, targets, strike) {
   const me = g.me, s = me.s, p = me.pose, foes = targets.filter(Boolean), fighters = duelOn()?.fighters ?? [], fire = fireOf(me);
   const toward = () => (!foes[0] || foes[0].x > me.x ? 'right' : 'left');
   setShape(me, 'normal', 'front');
-  const scene = sceneOf(me, foes, { hold: god }), { holes } = scene, victims = scene.victims = hold ? [] : foes.map(foe => victim(me, foe));
+  const scene = sceneOf(me, foes), { holes } = scene, victims = scene.victims = foes.map(foe => victim(me, foe));
   const wisps = soulsOf(me, holes.length ? Math.min(9, 4 + holes.length) : 0, Math.max(soulPx(me), Math.round(scene.u * 0.6)), true), sitters = soulsOf(me, victims.length, s, false);
   // Whispering souls that rise out of the gaps, round whatever comes out of them.
   const whisper = (now, k) => wisps.souls.forEach((soul, i) => {
@@ -311,7 +304,6 @@ async function handFromBelow(g, targets, strike, hold = null, god = null) {
       whisper(now, 1);
       p.eyes = t < 0.45 ? toward() : t < 0.62 ? 'up' : 'closed';
     });
-    if (hold) { await bendsOver(g, scene, hold, () => { for (const prop of [scene, wisps]) props.delete(prop); }, k => whisper(clockNow(), k)); return; }
     // There it stands. Everybody has seen it but the one it's for.
     await animate(LOOMS, g, t => {
       const now = clockNow();
@@ -412,102 +404,6 @@ async function handFromBelow(g, targets, strike, hold = null, god = null) {
     Object.assign(me, { bob: 0, rot: 0 });
   }
 }
-// ---------- against another god ----------
-// It bends over, down at the other one, and is held there, the tip of its longest finger right before that one's body.
-const LONGEST = 2;
-async function bendsOver(g, scene, hold, gone, whisper) {
-  const { me } = g, s = me.s, p = me.pose, [hole] = scene.holes, { foe: spot, away } = hole, unit = scene.size(hole), first = { ...hole.limb };
-  const claws = now => first.closed.map((_, i) => (i === LONGEST ? 0.2 : 0.32 + 0.1 * Math.sin(now / 95 - i)));
-  // (Its wrist straight over the gap, and it points down as far as it has to for its tip to be where it is wanted.)
-  const bent = now => { const like = { side: away, closed: claws(now), wider: 1 }, reach = -tipOf(LONGEST, { ...like }, unit).y, way = away * (Math.PI - Math.asin(clamp(Math.abs(spot.x - hole.x) / reach, 0, 0.9))), tip = tipOf(LONGEST, { ...like, way }, unit); return { ...like, way, x: spot.x - tip.x, y: spot.y - tip.y }; };
-  const over = (k, now) => {
-    const to = bent(now), like = { closed: to.closed.map((c, i) => lerp(first.closed[i], c, k)), way: lerp(first.way, to.way, k) };
-    Object.assign(hole.limb, like, { side: away, wider: 1, x: lerp(first.x, to.x, k), y: lerp(first.y, to.y, k), bend: 0, arm: 150, ahead: k > 0.4 });
-  };
-  await animate(620, g, t => { looming(hole, clockNow(), 0); placed(scene, hole, 0.05 * Math.sin(clockNow() / 700)); whisper(1); p.eyes = t < 0.5 ? 'closed' : away > 0 ? 'right' : 'left'; });
-  Object.assign(first, hole.limb);
-  await animate(330, g, t => { over(easeInOut(t), clockNow()); whisper(1); });
-  over(1, clockNow());
-  await hold.until(g, () => ({ x: spot.x, y: spot.y }), way => {
-    const tips = hole.tips ?? [], { x, y } = hole.limb;
-    for (let i = 0; i < 64; i++) { const to = tips[i % 5] ?? { x, y }, k = Math.random(); fx.emit({ kind: 'square', x: lerp(x, to.x, k) + rand(-5, 5) * unit, y: lerp(y, to.y, k) + rand(-5, 5) * unit, vx: (rand(-14, 14) + 26 * way[0]) * s, vy: -rand(-6, 30) * s, g: 50 * s, life: rand(420, 800), size: rand(1, 2.4), color: i % 4 ? pick(['#0A0812', '#1C172B', '#40375F']) : scene.fire[1], shrink: true, fade: 0.9 }); }
-    gone();
-    hold.leaves(letsGo(me, hole, scene));
-  }, () => { over(1, clockNow()); whisper(1); });
-  const t0 = clockNow();
-  p.eyes = 'wide';
-  await hold.struck(g, () => { const t = Math.min(1, (clockNow() - t0) / 220); me.rot = -away * 0.1 * t; });
-}
-// What is left of it: its fingers, sinking back into the gap one after the other. The last one waves. Then the gap closes on it.
-const SINKS = 200, WAVES = 900;
-function letsGo(me, { x, y, x1, x2, k, away }, { u, fire }) {
-  const pictures = handPictures(fire, u), t0 = clockNow(), unit = k * u, last = 2 * GAP / 5, end = 4 * SINKS + WAVES + 260;
-  const prop = { kind: 'sinking', owner: me, alpha: 1, draw(now) {
-    const t = now - t0;
-    if (t >= end + 260) { props.delete(prop); return; }
-    pictures.begin();
-    for (let i = 0; i < 5; i++) {
-      const own = t - 260 - (i === 4 ? 4 * SINKS + WAVES - 260 : i * SINKS), down = easeInOut(clamp(own / 240, 0, 1)), waves = i === 4 && t > 4 * SINKS ? 0.32 * Math.sin((t - 4 * SINKS) / 62) : 0;
-      if (down < 1) pictures.finger({ x: x - away * (i - 2) * last * unit, y: y + (22 + 5 * Math.abs(i - 2) + 34 * down) * unit, k, side: waves < 0 ? -1 : 1, long: 52, r: 4.8, closed: i === 4 ? Math.abs(waves) : 0.12, ground: y }, now);
-    }
-    pictures.done(); pictures.behind();
-  }, drawFront(now) {
-    const { ctx } = env, open = 1 - clamp((now - t0 - end) / 240, 0, 1), l = Math.max(x - GAP * unit * open, x1), w = Math.min(x + GAP * unit * open, x2) - l, v = Math.max(me.s, Math.round(u / 2));
-    if (w <= 0) return;
-    ctx.fillStyle = '#07060B'; ctx.fillRect(Math.round(l), Math.round(y - v), Math.round(w), v);
-    for (let n = 0; n * 2 * v < w; n++) { ctx.fillStyle = flame(fire, n, 0, now, 1.4); ctx.fillRect(Math.round(l + n * 2 * v), Math.round(y), Math.min(2 * v, Math.round(w - n * 2 * v)), v); }
-  } };
-  return prop;
-}
-
-// His own through another god's: his bident raised, shadow gathering at its prongs, a flick of it, and a fist of shadow flies out of it.
-const KNUCKLES = 39;                                       // from its wrist to the front of it (parts)
-async function strikesThrough(g, from, foe, hit) {
-  const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), a0 = carryAngle(me), reach = reachOf(itemPx(me, weapon)), dir = Math.sign(foe.x - me.x) || me.face || 1;
-  const u = Math.max(2, s, Math.ceil(env.H / 135)), pictures = handPictures(fire, u), full = env.H / u / FAR, large = full * clamp(Math.abs(foe.x - me.x) / (62 * full * u), 0.42, 0.95);
-  const tip = () => along(me, fist(me), gripAngle(me), reach), closed = [1, 1, 1, 1, 0.95];
-  const it = { kind: 'fist', owner: me, alpha: 1, head: null, limb: null, k: 0, draw(now) {
-    if (it.limb) { pictures.begin(); pictures.hand(it.limb, now); pictures.done(); pictures.behind(); }
-  }, drawFront() { if (it.limb) pictures.ahead(); } };
-  setShape(me, 'side', 'side', dir);
-  try {
-    Object.assign(p, { grip: weapon, eyes: 'wide' });
-    const ready = k => {
-      holdAt(me, lerp(0, 2.25, k), lerp(a0, 0.35, k));
-      me.rot = -dir * 0.12 * k; p.tail = 0.6 * k;
-      me.tint = c => (c[0] === '#' ? blendHex(c.slice(0, 7), fire[2], 0.26 * k) + c.slice(7) : c);
-      const q = tip();
-      for (let i = 0; i < 2; i++) { const a = rand(0, 2 * Math.PI), d = rand(8, 15) * s; fx.emit({ kind: 'square', x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, vx: -Math.cos(a) * d * 3.2, vy: -Math.sin(a) * d * 3.2, life: 300, size: rand(0.7, 1.5), color: i ? '#1C172B' : pick(fire.slice(0, 3)), fade: 1 }); }
-    };
-    await animate(420, g, t => ready(easeOut(t)));
-    await from.comes(g, () => ready(1));
-    await animate(100, g, t => { holdAt(me, lerp(2.25, 1.35, t * t), lerp(0.35, Math.PI / 2, t)); me.rot = dir * lerp(-0.12, 0.12, t); });
-    me.tint = null;
-    props.add(it);
-    await flies(g, tip(), from, foe, at => {
-      // (Up to where the two meet it points away from him, whichever way its prongs have to go for that; and it hangs on them by an arm that gets longer. It never begins
-      // behind the prongs, or it would hide him while the two attacks stand against each other: there it is closed around the point where they meet.)
-      const own = middleOf(me), out = Math.atan2(Math.max((at.x - own.x) * dir, 3 * s) * dir, own.y - at.y), flown = Math.atan2(at.way[0], -at.way[1]);
-      const way = lerp(out, flown, clamp((at.t - 1) * 5, 0, 1)), k = large * (at.t < 1 ? lerp(0.2, 0.5, at.t) : lerp(0.5, 1, easeOut(Math.min(1, (at.t - 1) * 1.6)))), x = Math.sin(way), y = -Math.cos(way), unit = k * u;
-      const q = tip(), back = Math.min(KNUCKLES * unit, (at.x - q.x) * x + (at.y - q.y) * y), wrist = { x: at.x - x * back, y: at.y - y * back };
-      it.head = at;
-      it.limb = { ...wrist, k, way, side: dir, closed, bend: Math.atan2(wrist.x - q.x, q.y - wrist.y), arm: Math.hypot(wrist.x - q.x, wrist.y - q.y) / unit, thick: 2.5, ahead: true };
-      for (let i = 0; i < 3; i++) fx.emit({ kind: 'square', x: it.limb.x + rand(-13, 13) * unit, y: it.limb.y + rand(-13, 13) * unit, vx: -x * rand(2, 12) * s, vy: -y * rand(2, 12) * s - rand(0, 6) * s, life: rand(260, 460), size: rand(1, 2), color: i ? pick(['#0A0812', '#1C172B']) : fire[2], shrink: true, fade: 0.8 });
-    }, (at, way) => {
-      hit(at, way);
-      const { x, y, k } = it.limb;
-      props.delete(it);
-      for (let i = 0; i < 46; i++) fx.emit({ kind: 'square', x: lerp(x, at.x, Math.random()) + rand(-15, 15) * k * u, y: lerp(y, at.y, Math.random()) + rand(-15, 15) * k * u, vx: (rand(-20, 20) + 24 * way[0]) * s, vy: -rand(-10, 34) * s, g: 40 * s, life: rand(380, 720), size: rand(1, 2.2), color: i % 3 ? pick(['#0A0812', '#1C172B', '#40375F']) : pick(fire.slice(0, 3)), shrink: true, fade: 0.9 });
-      slam(me, foe.x, foe.y, 1);
-    });
-    await animate(420, g, t => { me.rot = dir * 0.12 * (1 - t); holdAt(me, 1.35 * (1 - easeInOut(t)), lerp(Math.PI / 2, a0, easeInOut(t))); p.tail = 0.6 * (1 - t); });
-  } finally {
-    props.delete(it);
-    Object.assign(p, { grip: null, wrist: 0, armR: 'side', tail: 0, eyes: 'center' });
-    Object.assign(me, { tint: null, rot: 0 });
-  }
-}
-
 // A little over somebody's head, bobbing.
 const overHead = (o, s) => ({ x: o.bbox ? (o.bbox.l + o.bbox.r) / 2 : o.x, y: (o.bbox?.t ?? o.y - heightOf(o)) - 3.5 * s + Math.sin(clockNow() / 190) * 0.5 * s });
 // Out it comes: a ring of smoke, a cloud of it, and green sparks.
@@ -537,8 +433,5 @@ function lands(me, v, strike) {
 
 export default {
   label: 'Hand from below',
-  meets: { lands: 4950, clash },
-  ultra: (g, targets, strike) => handFromBelow(g, targets, strike),
-  comes: (g, foe, hold) => handFromBelow(g, [before(foe, g.me)], null, hold, foe),
-  through: strikesThrough,
+  ultra: handFromBelow,
 };

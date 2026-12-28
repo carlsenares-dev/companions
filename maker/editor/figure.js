@@ -2,7 +2,7 @@
 // square where it comes from. The rig says that (engine/rig.js takes a square's paint along: here that is the square's own
 // address), so nothing about where a limb goes is worked out a second time. No page is needed for it.
 //
-//   const figures = createFigures(design, id, coloring.hasIris)
+//   const figures = createFigures(design, id)
 //   figures.at(pose, skin) → { pose, w, h, squares, index, axis }, or null where nothing is to be seen
 //   figures.colors(pose, skin) → for each of its squares the color it's seen in, "#rrggbb"
 //   thingAt(figure, i, { things, skin }) → what somebody means who clicks the square with that number (below)
@@ -37,7 +37,7 @@ import { colorOf } from '../../engine/pixels.js';
 import { buildCompanion, shapesOf } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { colorGroups } from '../../ui/colorgroups.js';
-import { hasIris, PARTS } from '../coloring.js';
+import { PARTS } from '../coloring.js';
 
 // The eyes' colors while their squares are looked for: as texts that nothing else has.
 const EYES = { white: '#0D0001', iris: '#0D0002' };
@@ -70,8 +70,7 @@ function addresses(body) {
   return { colors: {}, plain: {}, drawings };
 }
 
-// A color somebody chose for "eye" can add an iris to what is drawn. The part stays the one it began with.
-export function createFigures(design, id, separate) {
+export function createFigures(design, id) {
   const figures = new Map(), looks = new WeakMap();
   let addressed = null;                                        // the design with the addresses on it
   const lookOf = skin => { if (!looks.has(skin)) looks.set(skin, lookFor({ ...design, skins: { ...design.skins, [id]: skin } }, id)); return looks.get(skin); };
@@ -82,7 +81,7 @@ export function createFigures(design, id, separate) {
     addressed ??= { ...of, body: { ...body, ink: addresses(body) } };
     const still = standing(addressed, name);
     if (!still) return null;
-    const eyeColors = { white: EYES.white, ...((separate ?? hasIris(body, skin)) && { iris: EYES.iris }) };
+    const { style, iris } = body.eyes ?? {}, eyeColors = { white: EYES.white, ...((iris || style === 'block') && { iris: EYES.iris }) };
     const rig = buildCompanion(still.design, { ...still.pose, extra: look.extra, eyeColors }, 0), seen = [...laidFlat(rig, look).values()];
     if (!seen.length) return null;
     // From the front it's as wide on both sides of its middle: between two columns, or in one.

@@ -11,9 +11,10 @@ import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
 // `instead`: { a file's path there: its text }, for a test that needs another one in its place.
-export async function servePages({ instead = {} } = {}) {
+// menu: which settings menu they have, where it isn't the one the app shows (app/which-menu.js).
+export async function servePages({ instead = {}, menu = null } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
-  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root, ...(menu ? ['--menu', menu] : [])], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   for (const [file, text] of Object.entries(instead)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);

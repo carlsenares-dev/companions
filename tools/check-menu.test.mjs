@@ -12,7 +12,7 @@ const run = (...args) => spawnSync(process.execPath, [script, ...args], { encodi
 test('pictures and named checks cannot be requested together', t => {
   const folder = mkdtempSync(join(tmpdir(), 'menu-pictures-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const { status, stdout, stderr, error } = run('page-frame', '--pictures', folder);
+  const { status, stdout, stderr, error } = run('new-frame', '--pictures', folder);
   assert.ifError(error);
   assert.deepEqual([status, stdout, stderr.trim(), readdirSync(folder)], [1, '', 'Use --pictures without check names.', []]);
 });

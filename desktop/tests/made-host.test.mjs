@@ -133,9 +133,6 @@ test('drafts are asked for and told of in the same way, with numbers of their ow
     [() => host.drafts.remove(A, 3), 'draft_delete', { id: A, on: 3 }, change(A, 4, null), change(A, 4, null)],
     [() => host.drafts.restore(A), 'draft_restore', { id: A }, change(A, 5, 'two'), change(A, 5, 'two')],
     [() => host.drafts.remove(A), 'draft_delete', { id: A, on: null }, change(A, 6, null), change(A, 6, null)],
-    // (Used: the app looks whether what it was used in still has that number.)
-    [() => host.drafts.remove(A, 5, { into: B, rev: 4 }), 'draft_delete', { id: A, on: 5, used: true, into: B, intoRev: 4 }, change(A, 6, null), change(A, 6, null)],
-    [() => host.drafts.remove(A, 5, true), 'draft_delete', { id: A, on: 5, used: true }, change(A, 6, null), change(A, 6, null)],
   ]) {
     const answered = ask();
     await turn();

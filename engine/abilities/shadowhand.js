@@ -31,12 +31,6 @@ const PALM = 6, NAIL = 7;                                      // (what a square
 
 const dot = (hex, alpha = 255) => { const [r, g, b] = hexToRgb(hex); return ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0; };
 
-// Where the tip of finger i is, from its wrist, for the same numbers as `hand` below (`unit`: how many screen pixels one part of its size is).
-export function tipOf(i, { way = 0, side = 1, closed, wider = 1 }, unit) {
-  const { at: [across, along], long, lean } = FINGERS[i], a = way + side * lean * wider * (1 - 0.8 * closed[i]), far = long * LINKS.reduce((sum, part, n) => sum + part * Math.cos(FIST[n] * closed[i]), 0);
-  return { x: (Math.cos(way) * side * across + Math.sin(way) * along + Math.sin(a) * far) * unit, y: (Math.sin(way) * side * across - Math.cos(way) * along - Math.cos(a) * far) * unit };
-}
-
 export function handPictures(fire, u) {
   const cols = Math.ceil(env.W / u) + 1, rows = Math.ceil(env.H / u) + 1, size = cols * rows;
   const picture = () => {
