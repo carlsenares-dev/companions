@@ -3,12 +3,19 @@
 // Not an ability itself.
 
 import { cast } from '../companion.js';
+import { onDeparture } from './recipient.js';
 import { props } from '../stage.js';
 
-export function exchange(a, b) { a.keepsake = { from: b, work: null }; b.keepsake = { from: a, work: null }; }
+function keep(me, from) {
+  me.keepsake?.forget();
+  const forget = () => { off(); gone(); me.keepsake = null; };
+  const off = onDeparture(me, forget), gone = onDeparture(from, forget);
+  me.keepsake = { from, work: null, forget };
+}
+export function exchange(a, b) { keep(a, b); keep(b, a); }
 // Whose block it has; nobody's once that friend has gone.
 export function giftOf(me) {
-  if (me.keepsake && !cast.includes(me.keepsake.from)) me.keepsake = null;
+  if (me.keepsake && !cast.includes(me.keepsake.from)) me.keepsake.forget();
   return me.keepsake?.from ?? null;
 }
 // It has only one of them: takes it out for something it builds, unless it's still in something else.

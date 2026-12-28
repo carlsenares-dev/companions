@@ -9,34 +9,35 @@ import { eyesPicker, faceOf } from './eyes.js';
 // ctx: { state (made.js), made, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what), pickEyes(id, eyes, { typed }),
 //   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
 //   focus(key) }.
-export function madeCard(ctx, me) {
-  const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
+export function madeCard(ctx, me, idPrefix = '') {
+  const file = idPrefix + 'made-file';
+  const { state } = ctx, { id } = me.design, { source, notes, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
   const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
+  const extra = canSave && (ctx.goesWithout(id) ? t('made.saveWithout') : isSkin && source ? t('made.saveSkin') : null);
   return card({ icon: 'change', title: t('made.change') },
-    [locked ? t('made.no.newer') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
-    state.halfBack.has(id) ? note(t('made.draft.notBack'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
+    [locked ? t('made.no.newer') : unreadable, state.notes.get(id)].filter(Boolean).map(words => note(words)),
+    state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
-      isSkin && source ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
+      isSkin && source && !unreadable ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
-      isSkin && source ? eyes(ctx, me, source, notes) : null,
+      isSkin && source && !unreadable ? eyes(ctx, me, source, notes, idPrefix + 'made-eyes-keys') : null,
       asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
         ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
       h('div', { class: 'made-does' },
         isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
-        canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
+        canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', 'aria-describedby': file, onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
-    canSave && isSkin && source ? h('p', { class: 'hint of-file' }, t('made.saveSkin')) : null,
-    canSave && ctx.goesWithout(id) ? h('p', { class: 'hint of-file' }, t('made.saveWithout')) : null);
+    canSave ? h('p', { class: 'hint of-file', id: file }, t('made.saveHolds'), extra ? ' ' + extra : null) : null);
 }
 
 // Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same
 // in them are the same card. The field with the name is brought up to date here, and is the same element in the next card.
 export function cardFacts(ctx, me) {
-  const { state, made } = ctx, { id } = me.design, { source, notes, locked } = made.get(id);
-  return [!!locked, state.notes.get(id), state.halfBack.has(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
+  const { state, made } = ctx, { id } = me.design, { source, notes, locked, unreadable } = made.get(id, { picture: true });
+  return [!!locked, unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), JSON.stringify([source?.arms, source?.eyes, notes, state.draft?.id === id && state.draft.box]), areEyesOpen(state, id, notes),
     state.asked?.id === id ? state.asked : null, !!made.canSave?.(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
 }
 
@@ -92,7 +93,7 @@ function areEyesOpen(state, id, notes) {
   if (!state.eyesOpen.has(id) && notes) state.eyesOpen.set(id, notes.eyes === 'unsure');
   return !!state.eyesOpen.get(id);
 }
-function eyes(ctx, me, source, notes) {
+function eyes(ctx, me, source, notes, keys) {
   const { state } = ctx, { id } = me.design, open = areEyesOpen(state, id, notes), draft = state.draft?.id === id ? state.draft.box : null, chosen = draft ?? source.eyes;
   const box = typeof chosen === 'object' ? chosen : chosen === 'none' ? null : notes?.patch ?? null;
   const choice = (value, text) => h('button', { type: 'button', class: 'btn', 'aria-pressed': String(chosen === value), 'data-focus': `made:eyes:${value}`, onclick: () => ctx.pickEyes(id, value) }, text);
@@ -100,9 +101,9 @@ function eyes(ctx, me, source, notes) {
     h('button', { type: 'button', class: 'link eyes-open', 'aria-expanded': String(open), 'data-focus': 'made:eyes', onclick: () => { state.eyesOpen.set(id, !open); ctx.redraw(); } },
       icon('down'), h('span', {}, t('made.eyes'))),
     open ? h('div', { class: 'eyes-in' },
-      eyesPicker({ face: faceOf(me.design), box, hold: ctx.hold, pick: (at, how) => ctx.pickEyes(id, at, how) }),
+      eyesPicker({ face: faceOf(me.design), box, keys, hold: ctx.hold, pick: (at, how) => ctx.pickEyes(id, at, how) }),
       h('div', { class: 'eyes-side' },
         h('p', {}, notes?.eyes === 'unsure' ? t('made.eyesUnsure') : t('made.eyesHint')),
-        h('p', { class: 'hint', id: 'made-eyes-keys' }, t('made.eyesKeys')),
+        h('p', { class: 'hint', id: keys }, t('made.eyesKeys')),
         h('div', { class: 'eyes-does' }, choice('auto', t('made.findEyes')), choice('none', t('made.noEyes'))))) : null);
 }

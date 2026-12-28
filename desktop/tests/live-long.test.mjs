@@ -6,7 +6,7 @@ import { median } from './live/answering.mjs';
 import { allDesigns } from './live/cast.mjs';
 import { dayOf, lineAt, liveDay, SNOWY, ROUND, seeded } from './live/day.mjs';
 import { compare, cut, judge, LIMITS, pausedLoads, report, usedBetween } from './live/growth.mjs';
-import { aboutRates, byRates, onMac, onWindows, rateAt, rateOf, readFootprints, readPs, readServices } from './live/processes.mjs';
+import { aboutRates, byRates, onMac, onWindows, rateAt, rateOf, readFootprints, readParts, readPs, readServices } from './live/processes.mjs';
 import { desktop } from './live-desktop.mjs';
 
 // ---------- the processes ----------
@@ -42,6 +42,10 @@ test("macOS: the app's web views are those the system lists as its services, wit
   const found = onMac(700, { ps, services, footprints });
   assert.deepEqual(found.map(p => [p.pid, p.kind, p.seconds, p.memory]), [[700, 'app', 104.7, 26002464], [701, 'gpu', 6.1, null], [702, 'network', 0.59, null], [703, 'page', 86423.37, 126599960]]);
   assert.equal(found[0].resident, 21216 * 1024);
+});
+test("macOS: what a page's memory is used for, the largest first, without what is hardly anything", () => {
+  const parts = readParts({ processes: [{ pid: 703, categories: { stack: { dirty: 32768, swapped: 0 }, 'JS JIT': { dirty: 4e6 }, 'WebKit malloc': { dirty: 90e6, swapped: 20e6, clean: 5e6 }, IOSurface: { dirty: 0, clean: 8e6 } } }, { pid: 704 }] });
+  assert.deepEqual([...parts].map(([pid, of]) => [pid, Object.entries(of)]), [[703, [['WebKit malloc', 90e6], ['JS JIT', 4e6]]], [704, []]]);
 });
 test("macOS: where the system doesn't list them, those that weren't there before are the app's", () => {
   const nothing = readServices('pid/700 = {\n\tservices = {\n\t}\n}\n');
@@ -145,6 +149,20 @@ test("the processor time is not known where that of one process isn't, and what 
 test('the load of a pause is from its first sample to its last', () => {
   const s = (t, exact, paused) => ({ t, paused, processes: [{ key: 'a', kind: 'page', seconds: 0, exact }] });
   assert.deepEqual(pausedLoads([s(0, 0, false), s(10000, 5, true), s(15000, 5.1, true), s(20000, 5.5, true), s(60000, 20, false), s(90000, 30, true), s(120000, 50, false)]), [5], 'one with a single sample says nothing');
+});
+
+test('a later overlay adds to the memory breakdown, a settings page that stays does not', () => {
+  const page = (key, seconds, mb) => ({ kind: 'page', key, seconds, exact: seconds, memory: mb * 1e6, parts: { 'WebKit malloc': mb * 1e6 } });
+  const first = page('a', 10, 50), settings = page('b', 20, 500), another = page('d', 10, 100);
+  const entries = [{ kind: 'overlay', overlay: 'overlay-0', t: 0 }, { kind: 'overlay', overlay: 'overlay-1', t: 90000 }];
+  const samples = [{ t: 0, processes: [first] }, { t: 60000, processes: [first, settings] },
+    // A second settings page opens in the same interval as the new overlay. Only the overlay keeps working.
+    ...[120000, 240000, 300000].map((t, i) => ({ t, round: 2, quiet: true, processes: [first, settings, another, page('c', 5 + i, 30)],
+      on: { bit: 'floor' }, frames: { ms: 1000, drawn: 10 } }))];
+  const { rounds, findings } = judge({ samples, entries, stretches: [{ round: 2, from: 120000, to: 300000 }], regulars: ['bit'], system: 'macOS',
+    expected: [], problems: [], text: { window: null, scrolled: [] }, rates: [] });
+  assert.deepEqual(rounds[0].parts, { 'WebKit malloc': 80e6 });
+  assert.deepEqual(findings, [], 'the later overlay was not missing at the start');
 });
 
 test('a part of a companion past the edge of the screen for a moment is told, much of it or for long is found', () => {
@@ -275,6 +293,24 @@ test('what grows is found, with the numbers', { timeout: 120000 }, async () => {
   assert.match((await live('it works more and more')).what.join(), /^Processor time at rest: from 1\d\.\d % of a core .*; it drew 25.0 frames a second at first and 25.0 at the end$/);
   assert.match((await live('closed windows stay')).what.join(), /^Processes: from /);
   assert.match((await live('works on while paused')).text, /^- While everyone was paused: 14\.0 % of a core/m);
+});
+
+test('the report says what the memory of the overlay\'s page is used for, and what that page says it keeps, where somebody told', { timeout: 120000 }, async () => {
+  const { ran, day, text } = await live([], { rounds: 6 }), hour = t => t / 3600000;
+  assert.ok(!/What the page/.test(text), 'nobody told');
+  // (A settings window's page has parts too, and is none of the overlay's: neither one that was closed, nor one that is there from the second sample to the end.)
+  for (const { t, processes } of ran.samples.slice(1)) processes.push({ ...processes.find(p => p.key === 'page'), key: 'settings', memory: 300e6 + 40e6 * hour(t), seconds: 1, exact: 1 });
+  for (const { t, processes } of ran.samples) for (const p of processes) if (p.kind === 'page') p.parts = p.key === 'page' ? { 'WebKit malloc': 50e6 + 40e6 * hour(t), 'JS JIT': 9e6, stack: 4e5 } : { 'WebKit malloc': 500e6 };
+  const kept = Array.from({ length: 60 }, (_, i) => ({ t: 60000 * i, overlay: 'overlay-0', kind: 'kept', counts: { canvases: 1000 + i, 'canvas bytes': 2e6 }, canvases: { 'small.js': { canvases: 999 + i, bytes: 5e5 }, 'large.js': { canvases: 1, bytes: 15e5 } }, marker: 30000 * i }));
+  const judged = judge({ ...ran, entries: [...ran.entries, ...kept], regulars: day.cast.regulars, system: 'macOS' }), said = report({ title: 'A day', about: [], ...judged, broke: null });
+  const table = name => said.split('\n\n').find(part => part.startsWith(`| ${name}`)).split('\n').filter(Boolean).map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
+  const memory = table("What the page's memory is used for"), page = table('What the page keeps');
+  assert.deepEqual([memory[0].slice(1), memory.length], [['WebKit malloc', 'JS JIT'], 2 + 6]);
+  assert.ok(memory.slice(2).every(([, , jit]) => jit === '9.0 MB'));
+  const [first, last] = [memory[2], memory.at(-1)].map(cells => parseFloat(cells[1]));
+  assert.ok(first > 50 && first < 60 && last > 85 && last < 90, `from ${first} to ${last} MB`);
+  assert.deepEqual([page[0].slice(1), page[2].slice(1), page.length], [['canvases', 'canvas bytes', 'oldest marker not cleaned up'], ['1,010', '2.0 MB', '5.0 min'], 2 + 6]);
+  assert.match(said, /^Most of the page's canvases, min \d+–60, by the file that made them: large\.js 1 \(1\.5 MB\), small\.js 1058 \(0\.5 MB\)\.$/m);
 });
 
 test('the text is scrolled every ten seconds, in the quiet parts too, and the report says how many of its lines were places', { timeout: 120000 }, async () => {

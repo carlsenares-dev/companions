@@ -45,7 +45,11 @@ pub fn installed_apps(own: &str) -> Vec<InstalledApp> {
 
 /// The icon of an app of that list, by its place. Asked for later, the place may be a link by now, which isn't followed.
 pub fn installed_icon(place: &str, size: u32) -> Option<Vec<u8>> {
-    stays_here(&places()?, Path::new(place)).then(|| app_icon(place, size)).flatten()
+    app_icon(place, size)
+}
+
+pub(super) fn may_look_for_icon(file: &str) -> bool {
+    places().is_some_and(|places| stays_here(&places, Path::new(file)))
 }
 
 /// What may be looked at. None when the system doesn't say what is mounted: then nothing.

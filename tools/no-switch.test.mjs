@@ -6,7 +6,7 @@ import { design, startLive } from './live-runtime.mjs';
 import { designs } from './lib/live.mjs';
 import { ACTIONS, ALWAYS, can, canByDefault, hasSwitch, possible } from '../engine/catalog.js';
 import { asChosen, settingsOf } from '../engine/settings.js';
-import { menuOf, switchable } from '../ui/actions.js';
+import { movesOf } from '../ui/menu/pages/moves-list.js';
 
 const GONE = ['nap', ...ACTIONS.filter(({ group }) => group === 'dance').map(({ id }) => id)];
 const OLD = Object.fromEntries(GONE.map(id => [id, false]));
@@ -58,14 +58,15 @@ test('a page can go without for a while, and a choice for something else doesn\'
   assert.deepEqual(does(), [true, true, true]);
 }));
 
-test('today\'s menu has no row for them, for anybody, and a switch in every row that isn\'t always on', async () => {
+test('the menu offers sleep without a switch and no switches for ready dances', async () => {
   const ids = ['bit', 'duck', 'terminal', 'ares'];
   await page(({ runtime, all }) => {
     for (const id of ids) {
-      const me = all[id], rows = menuOf(me, runtime.showMe.list(id)).flatMap(({ rows }) => rows);
+      const me = all[id], rows = movesOf(runtime, me).flatMap(({ rows }) => rows);
       assert.deepEqual(rows.filter(row => GONE.includes(row.id)), [], id);
+      assert.deepEqual(rows.filter(row => row.key === 'nap').map(row => !!row.isSwitch), possible(me.design, 'nap') ? [false] : [], id);
       assert.ok(rows.length > 10, id);
-      for (const row of switchable({ rows })) assert.ok(hasSwitch(row.id) && possible(me.design, row.id), `${id}: ${row.id}`);
+      for (const row of rows.filter(row => row.isSwitch)) assert.ok(hasSwitch(row.id) && possible(me.design, row.id), `${id}: ${row.id}`);
       assert.ok(GONE.every(gone => runtime.showMe.list(id).some(({ key }) => key === gone) === possible(me.design, gone)), `${id} can still show them`);
     }
   }, { ids });

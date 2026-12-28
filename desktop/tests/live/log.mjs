@@ -6,13 +6,11 @@
 //   overlay                   an overlay window: `bounds` in desktop units
 //   page                      an overlay's page: `config.unit` desktop units per page pixel
 //   world                     what that overlay's page was told is on its screen
-//   where                     where each companion is (app/whereabouts.js), in page pixels; the name and the
-//                             looks of one somebody made
+//   where                     where each companion is (app/whereabouts.js), in page pixels, and the drawing fingerprint
 //   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`, or that it stays open
 //                             to say what isn't saved (`says_first`), and what that `held`: "closing" or "quit"
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
-//   save_as                   "Save as a file": the system's window is asked for (`proposed`: the name for the file), and what
-//                             came of it (`done`, or `code` and `error`)
+//   save_as                   "Save as a file": whether the system's window was asked for and the result (`done` or `code`)
 //   failed                    a companion stopped with an error and went off the screen
 //   frames                    how many frames an overlay drew at each rate, every 10 s
 //   host                      an overlay's page was told something (`event`)
@@ -285,13 +283,18 @@ export function notPlayed(r, key, least) {
 }
 
 // ---------- one somebody made ----------
-// Whether it has this name and these looks: a line's companion, or what its file says. Null when it has, else
-// what is wrong.
+// A file has a name and a drawing. Only the drawing fingerprint goes into a position report.
+const different = (c, looks) => c.looks === looks ? null : `it looks different (${c.looks}, not ${looks})`;
 export function notAsMade(c, { name, looks }) {
   if (!c) return 'it is not there';
   if (c.problem) return `its file can't be read (${c.problem})`;
   if (c.name !== name) return `its name is ${c.name}, not ${name}`;
-  return c.looks === looks ? null : `it looks different (${c.looks}, not ${looks})`;
+  return different(c, looks);
+}
+export function notAsDrawn(c, { looks }) {
+  if (!c) return 'it is not there';
+  if ('name' in c) return 'its name was logged';
+  return different(c, looks);
 }
 // Whether nobody moved while an overlay was paused, from its lines (`ids`: who has to be there). Null when nobody
 // did, else what is wrong.

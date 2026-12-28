@@ -205,6 +205,7 @@ export function thingsInSnow(me, share, fights, builds = () => null) {
   if (!standsInIt(me) || (had(me) && !sole)) return [];
   const friend = friendFor(me), rival = fights && fightsAgain() && friend && bothHaveSnow(me, friend) && friend, snowman = builds(me, friend), itself = !had(me) && (snowFor(me) || hasOwnWay(me)), part = share / (!!itself + !!rival + !!snowman);
   const byItself = g => { enough(me); return alone(g); };
+  // (It may begin while the person types, like any meeting: all it waits for is the time since the last one, gatherings().)
   const hasFight = g => {
     if (hooks.weather.thrower?.() || !bothHaveSnow(me, rival) || !fight(me, rival, { game: snowFight })) return byItself(g);      // (one throw at a time)
     for (const one of [me, rival]) enough(one, SNOW_WEATHER.playing.rematch);

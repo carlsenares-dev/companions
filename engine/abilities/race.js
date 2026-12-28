@@ -10,6 +10,8 @@
 
 import { clockNow } from '../clock.js';
 import { env, tick, wait, animate, clamp, rand, isCurrent, still } from '../core.js';
+import { together, sameSurface } from './company.js';
+import { standingBy } from './recipient.js';
 import { cast } from '../companion.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -33,8 +35,7 @@ const SKIP = new Set(['text', 'caret', 'pill', 'chair', 'bed']);   // no room to
 const sprite = (rows, color) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === 'x' ? [[c, r, color]] : [])));
 
 // Clawd, if it's on screen and standing around.
-const ready = o => o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
-const rivalOf = me => cast.find(o => o !== me && o.design.id === RIVAL && ready(o)) || null;
+const rivalOf = me => cast.find(o => o.design.id === RIVAL && standingBy(me, o)) || null;
 
 // A straight, visible stretch for the race: on a surface one of them stands on, or the floor,
 // from near where they are toward the side with more room.
@@ -65,25 +66,28 @@ async function race([gF, gC]) {
   if (!track) return;
   const { ledge, x0, dir, len } = track, s = env.S, finish = x0 + dir * len;
   const at = x => { const q = ledge.geom(); return q && { ledge, dx: x - q.x1, rest: 'stand' }; };
+  const [startF, startC] = together([gF, gC]);
   // The challenge: it points a claw at Clawd, who notices.
   const toward = (a, b) => (b.x > a.x ? 'right' : 'left');
   F.pose.eyes = toward(F, C); C.pose.eyes = toward(C, F);
   F.pose[C.x > F.x ? 'armR' : 'armL'] = 'hold';
   fx.emit({ kind: 'sprite', art: BANG, x: C.x, y: C.y - 12 * s, vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
-  await wait(700, gF);
+  await wait(700, startF);
   F.pose.armL = F.pose.armR = 'side';
   // To the start: Clawd, the smaller crab, gets a head start (so they don't stand on each other),
   // and runs a little slower to make up for it.
   const head = HEAD * s;
-  await Promise.all([travelTo(at(x0), gF), travelTo(at(x0 + dir * head), gC)]);
+  await Promise.all([travelTo(at(x0), startF), travelTo(at(x0 + dir * head), startC)]);
+  still(startF);
+  if (!sameSurface(F, C)) return;
   for (const m of [F, C]) m.pose.eyes = dir > 0 ? 'right' : 'left';
   // Anyone else standing on the track steps aside.
   const y = ledge.geom()?.y ?? F.y;
   hooks.makeRoom?.([F, C, ...[1, 2, 3].map(k => ({ x: x0 + dir * k * len / 3, y }))], 14 * s);
-  await wait(300, gF);
+  await wait(300, startF);
   // The countdown over the two of them, then GO.
   const mid = x0 + dir * head / 2, top = Math.min(F.bbox?.t ?? F.y - 12 * s, C.bbox?.t ?? C.y - 8 * s) - 9 * s;
-  for (const [i, n] of [3, 2, 1].entries()) { pop(DIGITS[n], LIGHTS[i], mid, top, s); await wait(600, gF); }
+  for (const [i, n] of [3, 2, 1].entries()) { pop(DIGITS[n], LIGHTS[i], mid, top, s); await wait(600, startF); }
   pop(DIGITS.go, LIGHTS[2], mid, top, s);
   fx.burst(mid, top + 2 * s, s, PARTY_COLORS, 10, 10, 0, 500);
   still(gC);                                                // (picked up before it begins, there's no race; later on the crab runs it alone)
