@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { live, ids } from './lib/live.mjs';
+import { live, ids, designs } from './lib/live.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { overlap } from './fights/squares.mjs';
 import { forget } from '../web/storage.js';
@@ -15,6 +15,9 @@ const { createStrikes } = await import('../runtime/strike.js');
 const { props } = await import('../engine/stage.js');
 const { tick, isCurrent } = await import('../engine/core.js');
 const wins = 'gods.wins';
+
+// Exercise the ordinary helper counter, even when the friends know a shared attack.
+designs.bit = { ...designs.bit, fight: { ...designs.bit.fight, with: {} } };
 
 test('friends are built in, mutual and listed only once', async () => {
   const { friendsOf } = await import('../engine/friends.js');
