@@ -5,9 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { S, scene, pass, interrupt, kinds, time } from './lib/playerstage.mjs';
 
-const { ownColor } = await import('../engine/abilities/playerblocks.js');
+const { ownColor } = await import('../engine/abilities/playerblocks.js'), { apart } = await import('../engine/color.js');
 const { startRun, Cancelled, env } = await import('../engine/core.js'), { props } = await import('../engine/stage.js'), { initWorld, refreshWorld } = await import('../engine/world.js');
-const { makeBed, makeWall, wallPlaces, bedOfOne, bedOfTwo, bedUnder, roomOf, roomFor, sizeOn, sitsIn, OWN, MATTRESS, TALL, WALL } = await import('../engine/abilities/playerbedparts.js');
+const { makeBed, makeWall, wallPlaces, bedOfOne, bedOfTwo, bedUnder, roomOf, roomFor, sizeOn, sitsIn, clothsFor, OWN, MATTRESS, TALL, WALL } = await import('../engine/abilities/playerbedparts.js');
 
 const quiet = run => run.catch(e => { if (!(e instanceof Cancelled)) throw e; });
 const bedOf = (me, plan) => makeBed(me, { ledge: me.anchor.ledge, x: me.x }, plan);
@@ -161,40 +161,116 @@ test('all of it has to be on its window: narrower than that and it breaks, but n
   }
 });
 
-// The top of a window from x1 to x2 and what it is later on, with a wall round a bed at 100 on it: `keep` of its places, `gone` of its cushions beaten out before that.
-async function walled(later, { keep = () => true, gone = () => false } = {}) {
+// A wall round a bed at 100, on the top of a window from 10 to 180 that is another one later on (becomes): `keep` of its places, `gone` of its cushions beaten out before that.
+async function walled(later, { keep = () => true, gone = () => false, stands = true } = {}) {
   const [me] = scene({ x1: 10, x2: 180 });
-  let now = { x1: 10, x2: 180 };
-  initWorld({ snapshot: () => ({ surfaces: [{ id: 'w', ownerId: 'win', kind: 'edge', y: 60 * S, ...Object.fromEntries(Object.entries(now).map(([end, x]) => [end, x * S])) }], occluders: [], floor: { y: 94 * S, x1: 0, x2: 200 * S }, viewport: { width: 200 * S, height: 100 * S } }) });
+  let now = [{ x1: 10, x2: 180 }];
+  initWorld({ snapshot: () => ({ surfaces: now.map((q, k) => ({ id: k ? `w:${k}` : 'w', ownerId: 'win', kind: 'edge', y: 60 * S, ...Object.fromEntries(Object.entries(q).map(([key, v]) => [key, key === 'edge' ? v : v * S])) })), occluders: [], floor: { y: 94 * S, x1: 0, x2: 200 * S }, viewport: { width: 200 * S, height: 100 * S } }) });
   const wall = makeWall(me, { ledge: me.anchor.ledge, x: me.x }, wallPlaces(bedOfOne()).filter(keep));
-  wall.stands();
+  if (stands) wall.stands();
   for (const b of wall.blocks) if (gone(b)) wall.hit(b);
-  now = later; refreshWorld();
-  await pass(32);
-  return { me, wall, stands: props.has(wall) };
+  const becomes = async (...list) => { now = list; refreshWorld(); await pass(32); };
+  if (later) await becomes(later);
+  return { me, wall, becomes, stands: props.has(wall) };
 }
 
 test('a wall comes down when its window no longer reaches under all of it, but needs no ground where it has no cushions', async () => {
-  const toTheRight = { keep: p => p.side === 1 }, cases = [
+  const left = { keep: p => p.side === -1 }, right = { keep: p => p.side === 1 }, cases = [
     [{ x1: 10, x2: 180 }, {}, true], [{ x1: 10, x2: 119 }, {}, true], [{ x1: 10, x2: 117 }, {}, false], [{ x1: 10, x2: 111 }, {}, false],
     // (Its window's left end is where it's counted from: it goes along with that one.)
     [{ x1: 10, x2: 200, to: 230 }, {}, true],
-    [{ x1: 10, x2: 117 }, toTheRight, false], [{ x1: 10, x2: 111 }, { keep: p => p.side === -1 }, true],
+    [{ x1: 10, x2: 117 }, right, false], [{ x1: 10, x2: 111 }, left, true], [{ x1: 10, x2: 91 }, left, true], [{ x1: 10, x2: 87 }, left, false],
     [{ x1: 10, x2: 111 }, { gone: b => b.x > 10 }, true], [{ x1: 10, x2: 111 }, { gone: b => b.x > 10 && b.row }, false],
-    [{ x1: 10, x2: 90 }, { keep: p => p.side === -1 }, false],
   ];
   for (const [later, how, stands] of cases) assert.equal((await walled(later, how)).stands, stands, `${JSON.stringify(later)} ${how.keep ?? ''} ${how.gone ?? ''}`);
+  for (const how of [{}, right, left]) {
+    const { wall, becomes } = await walled(null, how);
+    await becomes({ x1: 10, x2: 102 }, { x1: 106, x2: 180, from: 10, edge: 'w' });
+    assert.ok(props.has(wall), `something in front of its window is no end of that ${how.keep ?? ''}`);
+  }
   for (const [later, how, stands] of cases) if (!stands) { await walled(later, how); await pass(4000); assert.deepEqual(kinds(), [], 'nothing of it stays behind'); }
 });
 
-test('while a wall goes into the pocket and its window ends, only those that are still out come loose', async () => {
-  const { me, wall } = await walled({ x1: 10, x2: 180 }), n = wall.blocks.length;
-  wall.packs({ to: () => ({ x: me.x, y: me.y - 4 * S }) });
+test('a wall without any cushions, none yet or none any more, keeps no room where its window has ended', async () => {
+  for (const how of [{ stands: false }, { gone: () => true }]) {
+    const { wall, becomes } = await walled(null, how);
+    assert.ok(props.has(wall));
+    await becomes({ x1: 10, x2: 90 });
+    assert.ok(!props.has(wall));
+  }
+});
+
+test('a cushion that is still flying when the wall comes down is in no wall afterwards', async () => {
+  const { me, wall, becomes } = await walled(null, { stands: false }), last = wall.blocks.findLast(b => b.side === 1 && !b.row);
+  for (const b of wall.blocks) if (b !== last) b.t = 1;
+  const flies = wall.put(startRun(me), last, { x: me.x, y: me.y - 14 * S });
+  await pass(100);
+  assert.ok(last.t > 0 && last.t < 1 && last.there);
+  await becomes({ x1: 10, x2: 111 });
+  await Promise.all([flies, pass(400)]);
+  assert.ok(!props.has(wall));
+  assert.deepEqual([-1, 0, 1].map(side => wall.next(side)), [null, null, null]);
+  assert.deepEqual([last.there, wall.hit(last), wall.blast(me.x, me.y, 99 * S)], [false, false, []]);
+});
+
+const TO = me => () => ({ x: me.x, y: me.y - 4 * S });
+const loose = wall => wall.blocks.filter(b => b.t === null).length;       // (those that come down have left the wall)
+
+test('while a wall goes into the pocket its window may end where it stood', async () => {
+  const { me, wall, becomes } = await walled(null);
+  wall.packs({ to: TO(me) });
+  await pass(300);
+  await becomes({ x1: 10, x2: 111 });
+  assert.ok(props.has(wall) && !loose(wall), 'it goes on into the pocket');
+  await pass(700);
+  assert.deepEqual([kinds(), loose(wall)], [[], 0]);
+});
+
+test('on its way into the pocket nobody can hit it, and none that was hit comes back as its window goes', async () => {
+  const { me, wall, becomes } = await walled(null), [b] = wall.blocks;
+  wall.packs({ to: TO(me) });
+  await pass(64);
+  const hit = wall.hit(b);
+  await becomes();
+  assert.ok(!props.has(wall) && !(hit && b.t === null), 'burst, and there once more');
+  assert.ok(!hit);
+  const again = await walled(null);
+  again.wall.packs({ to: TO(again.me) });
+  await pass(64);
+  assert.deepEqual([again.wall.next(-1), again.wall.next(1), again.wall.blast(again.me.x, again.me.y, 99 * S)], [null, null, []]);
+});
+
+test('broken on its way into the pocket, only what is still out comes down, from where it is by then', async () => {
+  const { me, wall } = await walled(null), n = wall.blocks.length;
+  wall.packs({ to: TO(me) });
   await pass(260 + 40 * 4);
-  assert.ok(wall.blocks.every(b => b.t !== null));
   wall.breaks();
-  const loose = wall.blocks.filter(b => b.t === null).length;             // (those that tumble have left the wall)
-  assert.ok(loose > 0 && loose <= n - 4, `${loose} of ${n} come loose`);
+  assert.equal(loose(wall), n - 5);
+  const out = wall.blocks.filter(b => b.t === null), far = b => Math.hypot(b.x + b.dx, b.up + b.dup - 4 - 3.5), was = b => Math.hypot(b.x, b.up - 4 - 3.5);
+  assert.ok(far(out.at(-1)) < 0.35 * was(out.at(-1)), 'the first of them was nearly there');
+  assert.ok(out.every(b => far(b) <= was(b) + 0.01), 'and none is farther from it than it was');
+  await pass(4000);
+  assert.deepEqual(kinds(), []);
+});
+
+test('packed and broken while one is still flying to it, that one goes on from where it was seen last', async () => {
+  for (const to of [true, false]) {
+    const { me, wall } = await walled(null, { stands: false }), g = startRun(me), b = wall.blocks[0];
+    quiet(wall.put(g, b, { x: me.x + 40 * S, y: me.y - 30 * S }));
+    await pass(100);
+    await interrupt(me);
+    // Where the cushions are painted, their middle.
+    const seen = () => { const list = painted(() => wall.drawFront(time())), xs = list.flatMap(q => [q.l, q.r]), ys = list.flatMap(q => [q.t, q.b]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
+    const near = (p, q, what) => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.5 * S, `${what}: ${p} and ${q}`), flying = seen();
+    wall.packs(to ? { to: TO(me) } : {});
+    near(seen(), flying, 'as it begins to go into the pocket');
+    await pass(180);
+    const last = seen();
+    wall.breaks();
+    near([wall.x + (b.x + b.dx) * S, wall.y - (b.up + b.dup) * S], last, 'as it bursts');
+    await pass(4000);
+    assert.deepEqual(kinds(), []);
+  }
 });
 
 test('one that stays as it is keeps its scale and all its sizes, whatever size its maker has then', () => {
@@ -216,6 +292,54 @@ test('one for two is the same bed, wider, and while it gets so nothing sticks ou
   await Promise.all([bed.widen(startRun(me), two), pass(600, inIt)]);
   assert.deepEqual([bed.l, bed.r, bed.inside, bed.blanket.to], [two.l, two.r, two.inside, two.inside]);
   assert.deepEqual(bed.pillows.map(q => [q.c, q.w, q.h]), two.pillows.map(q => [q.c, q.w, q.h]));
+});
+
+// ---------- whose it is ----------
+// Two in these colors ({ A, B, C }: the pretend skin's main color, its shirt and its face), or in a look that moves.
+function pairOf(...looks) {
+  const two = scene({ others: [140] });
+  looks.forEach((look, i) => { const me = two[i]; if (look.moves) me.look = { ...me.look, moves: true }; else me.look = { ...me.look, color: tag => look[tag[1]] ?? look.B }; });
+  return two;
+}
+// The colors of its blanket, empty as it stands there, from its edge down: what is seen where it has one color all across.
+function blanketOf(me, cloth) {
+  const bed = makeBed(me, { ledge: me.anchor.ledge, x: me.x }, bedOfOne(), cloth && { cloth });
+  bed.stands();
+  const list = painted(() => bed.drawFront(time())), solid = q => q.color[0] === '#', rows = [];
+  for (let up = 6.5; up > 3; up--) { const x = bed.x, y = bed.y - up * S; rows.push(list.filter(q => solid(q) && q.l < x && q.r > x && q.t < y && q.b > y).at(-1)?.color); }
+  bed.breaks();
+  return rows;
+}
+const RED = '#C03028', BLUE = '#2858C0', GOLD = '#F0C030', WHITE = '#FFFFFF';
+
+test('two beds that have to be told apart have each its maker\'s main color, or clearly different ones where those are alike', () => {
+  const far = (a, b) => apart(a, b) >= 0.2, main = me => ownColor(me, 'main');
+  for (const [what, looks, own] of [['two colors', [{ A: RED, B: GOLD }, { A: BLUE, B: GOLD }], true], ['the same skin twice', [{ A: RED, B: GOLD }, { A: RED, B: GOLD }], false], ['nearly the same', [{ A: RED, B: GOLD }, { A: '#B83430', B: GOLD }], false],
+    ['all in one color', [{ B: RED, A: RED, C: RED }, { B: RED, A: RED, C: RED }], false], ['all white', [{ B: WHITE, A: WHITE, C: WHITE }, { B: WHITE, A: WHITE, C: WHITE }], false], ['all black', [{ B: '#101010', A: '#101010', C: '#101010' }, { B: '#101010', A: '#101010', C: '#101010' }], false]]) {
+    const [a, b] = pairOf(...looks), [one, two] = clothsFor(a, b), [edge, of, stripe, under] = blanketOf(a, one), other = blanketOf(b, two);
+    assert.deepEqual([edge, of, under], Array(3).fill(main(a)), `${what}: the first one has its own`);
+    assert.equal(stripe !== of, looks[0].A !== looks[0].B, `${what}: a stripe on it, of whatever else it wears`);
+    assert.equal(other[1] === main(b), own, `${what}: ${other}`);
+    assert.deepEqual([other[0], other[3]], [other[1], other[1]], `${what}: all of the blanket`);
+    assert.ok(far(of, other[1]), `${what}: ${of} and ${other[1]}`);
+  }
+});
+
+test('two whose colors keep moving have blankets that don\'t, so they never come past each other', async () => {
+  const [a, b] = pairOf({ moves: true }, { moves: true }), rainbow = [RED, GOLD, BLUE, WHITE, '#101010'];
+  for (const me of [a, b]) me.look = { ...me.look, color: () => rainbow[Math.floor(time() / 100) % rainbow.length] };
+  const cloths = clothsFor(a, b);
+  for (let i = 0; i < 6; i++) {
+    const [one, two] = [a, b].map((me, k) => blanketOf(me, cloths[k])[1]);
+    assert.ok(apart(one, two) >= 0.2, `${one} and ${two}`);
+    await pass(100);
+  }
+});
+
+test('without being asked for another one a bed has the blanket it always had: the bright color, and an edge of linen', () => {
+  const [a] = pairOf({ A: RED, B: GOLD, C: '#E8B890' }, { A: BLUE, B: GOLD }), rows = blanketOf(a);
+  assert.deepEqual(rows, ['#FBF6EC', '#FBF6EC', '#D9CFBE', ownColor(a, 'bright')]);
+  assert.notEqual(ownColor(a, 'bright'), ownColor(a, 'main'));
 });
 
 // ---------- the wall ----------

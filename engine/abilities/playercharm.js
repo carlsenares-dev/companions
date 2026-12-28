@@ -251,7 +251,7 @@ export function charm({ D, me, f, foe, o, tell }) {
       bursts();
       return true;
     },
-    turn() {
+    must() {
       letGo();
       return state === 'broken' && me.anchor ? ['stands again', standsAgain, true] : null;
     },

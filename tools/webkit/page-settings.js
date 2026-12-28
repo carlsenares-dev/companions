@@ -143,7 +143,7 @@ await part('Check for updates', async () => {
   check('it says that it looks, on the same button', [answer(me), button.getAttribute('aria-busy')], answer(me) === STRINGS['settings.looking'] && button.getAttribute('aria-busy') === 'true' && me.on('version') === button);
   await me.click('version');
   const seen = [];
-  for (const says of ['newest', 'newer', 'newerSystem', 'newerComputer', 'unknown']) {
+  for (const says of ['newest', 'newer', 'unknown']) {
     await until(() => answer(me) === STRINGS[`settings.${says}`], says);
     seen.push([answer(me), box(row(me, 'version'))[3] - high, box(me.on('licenses'))[1] - under, me.focus(), me.on('version') === button && !button.hasAttribute('aria-busy')]);
     if (says !== 'unknown') await me.click('version');

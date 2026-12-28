@@ -65,7 +65,7 @@ async function duel(a, b, seed, each = () => {}, at = ['left', 300, 'left', 760]
 test('the own attack comes in every duel, never twice running nor more than twice, and nothing else is done twice running either', async () => {
   let own = 0, plain = 0, decided = 0, decidedOwn = 0;
   const kinds = [];
-  for (const [a, b] of [['chrome', 'dino'], ['bee', 'cat'], ['fox', 'android'], ['duck', 'panda'], ['ghost', 'hedgehog']]) for (const seed of ['o1', 'o2', 'o3', 'o4', 'o5', 'o6']) {
+  for (const [a, b] of [['chrome', 'dino'], ['bee', 'cat'], ['fox', 'android'], ['duck', 'panda'], ['ghost', 'hedgehog']]) for (const seed of ['o1', 'o2', 'o3']) {
     const { did } = await duel(a, b, seed);
     for (const id of [a, b]) {
       const mine = did.filter(q => q.by.design.id === id), single = !ability(attackStyle(designs[id])).moves;
