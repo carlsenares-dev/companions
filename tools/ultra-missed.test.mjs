@@ -146,7 +146,7 @@ test('the sky breaks open, and a spear comes down, where somebody was last, not 
   // Whether the attack has aimed at it for the last time but one, and where it is going to come down (screen pixels).
   const HOW = {
     zeus: { aimed: which => parts('sky')[0]?.rifts[which].down, at: which => { const [{ u, rifts }] = parts('sky'), { c, it } = rifts[which]; return c[it] * u; } },
-    ares: { aimed: which => parts('greatSpear')[1 - which]?.peek > 0.5, at: which => parts('greatSpear')[1 - which].x },     // (the nearer one first)
+    ares: { aimed: which => parts('greatSpear')[which]?.peek > 0.5, at: which => parts('greatSpear')[which].x },
   };
   for (const [who, { aimed, at }] of Object.entries(HOW)) for (const which of [0, 1]) {
     let before = null, blow = null;

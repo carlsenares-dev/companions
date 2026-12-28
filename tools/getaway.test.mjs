@@ -78,9 +78,8 @@ async function over(who, [W, H], s, [at, up], which) {
     await stage.play(100);
     const place = { x: me.x, y: me.y }, all = ability(ATTACKS[who]).clear(by, me), way = findWay(me, by, place, [all[which]], kit);
     if (!way) return { ways: all.length };
-    const ms = way.early + 480, saw = { ways: all.length, way, said, low: Infinity, near: Infinity, top: Infinity };
-    let blow = Infinity;
-    stage.run(me, g => { blow = stage.now() + ms; return getAway(g, by, place, way, ms, { ...kit, face: () => {}, drop: () => { throw new Error('it fell'); } }); });
+    const ms = way.early + 480, blow = stage.now() + ms, saw = { ways: all.length, way, said, low: Infinity, near: Infinity, top: Infinity };
+    stage.run(me, g => getAway(g, by, place, way, ms, { ...kit, face: () => {}, drop: () => { throw new Error('it fell'); } }));
     assert.ok(await stage.play(6000, () => {
       const t = stage.now(), feet = me.y - me.jump;
       saw.top = Math.min(saw.top, feet - tall(me));
