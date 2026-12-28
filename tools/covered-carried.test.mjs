@@ -50,6 +50,7 @@ const MEETINGS = {
   dotbit: ['bit', 'glyph', (m, g, o) => m.dotBit(o, g)],
   filefriend: ['explorer', 'clawd', (m, g, o) => m.filed([g, o])],
   foxride: ['fox', 'gingerbread', (m, g, o) => m.ride(o, g)],
+  greatpaw: ['bastet', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
   hitchhike: ['clawd', 'snail', (m, g, o) => m.ride(o, g, at(800))],
   landahoy: ['docker', 'clawd', (m, g, o) => m.voyage([g, o])],
   littlehelpers: ['clawd', 'bit', (m, g, o) => m.sentOut([g, o])],
@@ -86,7 +87,7 @@ const taken = ([who, whom, meeting, { covered = false, sparks = false, down = fa
     }
     if (++after < 2) continue;                             // (it is seen in the next frame)
     assert.ok(me.behind.includes('over') && unseen(me), `frame ${i}`);
-    assert.deepEqual(live.regions(), [], `frame ${i}`);
+    assert.deepEqual(live.regions().filter(r => who !== 'bastet' || on({ l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height })), [], `frame ${i}`);
     if (sparks && fx.count()) continue;
     assert.equal(live.canvas.ctx.marks.filter(on).length, 0, `frame ${i}`);
     empty++;

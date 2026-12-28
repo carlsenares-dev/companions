@@ -25,7 +25,6 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
-import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
@@ -218,11 +217,6 @@ const partsPlugin = {
       contents: "export default moves => import('./fight-help.js').then(m => m.default(moves), () => null);",
       loader: 'js', resolveDir: path.dirname(a.path),
     }));
-    // What the player skins fight with, loaded with the first duel one of them is in.
-    build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
-      contents: "export default () => import('./playerweapons.js').then(m => m.default);", loader: 'js', resolveDir: path.dirname(a.path),
-    }));
-    build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));

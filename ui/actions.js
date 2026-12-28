@@ -2,8 +2,7 @@
 // not) with its Show me buttons, in six groups. Its attacks are with the pests and fights. Show me's buttons come from the runtime (runtime.showMe:
 // which keys a companion has, for which action, and who could be its partner); the menu has their
 // labels, and plays one through the host's showMe hook.
-import { actionsFor, can, hasSwitch, ownIdle, ownTravel } from '../engine/catalog.js';
-import { turn } from './turn.js';
+import { actionsFor, can, hasSwitch, ownIdle, ownTravel, turn } from '../engine/catalog.js';
 import { keepsStill } from '../engine/activity.js';
 import { asChosen } from '../engine/settings.js';
 import { t, STRINGS } from './strings.js';
