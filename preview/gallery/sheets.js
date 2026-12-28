@@ -48,6 +48,7 @@ import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tool
 import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
+import heartloop from '../../engine/abilities/heartloop.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
@@ -2100,6 +2101,36 @@ const STRIPS = [
   missedStrip(sunwheel, 'sunwheel', 'Sun wheel', 'apollo', 80, 240, 136,
     'The other god leaps right over the sun and Apollo on top of it, and it rolls on over the bare ground and out.',
     [['artemis', 164, 'vs Artemis'], ['aphrodite', 60, 'vs Aphrodite']]),
+  { ...DUEL, id: 'heartloop', title: 'Heart loop', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['cupid', 'terminal', 'clawd', 'duck'],
+    about: 'Cupid pulls the wrong arrow out of his quiver. It takes him along for the ride! One enormous heart, a turn and a dive, and he lands on his opponent’s head.',
+    rows: ds => [{ design: ds.cupid, label: 'Cupid\nvs one', with: [{ design: ds.terminal, start: ['floor', 162] }] },
+      { design: ds.cupid, label: 'Cupid\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 162] }, { design: ds.clawd, start: ['floor', 46] }, { design: ds.duck, start: ['floor', 112] }] }],
+    // The friendly opponent stays sitting under him. Only the spectators pop.
+    run: (g, w, others) => heartloop.ultra(g, others.map(o => o.me), target => {
+      if (target !== others[0].me) return knockedOut(others)(target);
+      setShape(target, 'squash', 'front');
+      Object.assign(target.pose, { eyes: 'closed', sit: true });
+      return true;
+    }) },
+  missedStrip(heartloop, 'heartloop', 'Heart loop', 'cupid', 76, 240, 136,
+    'The other god slips out of the thread. The arrow pins the empty spot to the ground and Cupid flaps backwards.',
+    [['zeus', 150, 'vs Zeus'], ['hermes', 50, 'vs Hermes']]),
+  { ...DUEL, id: 'cupid-endings', title: 'After the lift', S: 2, w: 200, h: 112, frames: 18, whole: true, start: ['floor', 52], cast: ['cupid', 'bit', 'terminal'],
+    rows: ds => [{ design: ds.cupid, label: 'Friend', with: [{ design: ds.bit, start: ['floor', 122] }] },
+      { design: ds.cupid, label: 'Evil', with: [{ design: ds.terminal, start: ['floor', 122] }] }],
+    async run(g, w, [foe]) {
+      if (foe.me.design.id === 'terminal') foe.me.evil = { until: Infinity, chased: new Set() };
+      const fight = fights.duel(g, foe, { shown: true, hits: [1, 9], area: pictureOf(w), ledges: () => [FLOOR] });
+      const D = fights.duelOn();
+      D.f.get(g.me).stands = true;
+      let began = false;
+      while (!D.over) {
+        await tick(g);
+        D.apart(clock.now());
+        if (!began && D.ultra?.claimed.has(foe.me)) { began = true; w.begins(); }
+      }
+      await fight;
+    } },
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
     about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
@@ -2161,10 +2192,6 @@ const STRIPS = [
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
-  ...['zeus', 'cat'].map(foe => { let one; return togetherStrip({ id: `duel-thrown-${foe}`, title: 'Thrown down by two', pair: ['bit', 'byte'], foe, frames: 32, wrap: 8, w: 200,
-    about: 'The attack of the two throws it head over heels itself.', design: ds => withAttack(ds.bit, 'byte'),
-    prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend({ thrown: true, after: 480, began: (g, gF, [first]) => { one = first; },
-      frame: (g, gF, part, t) => { if (part === 'after') Object.assign(Object.assign(one, { jump: 14 * one.s * Math.sin(Math.PI * t), rot: 2 * Math.PI * t, rotAround: 'center' }).pose, { eyes: 'closed' }); } }) }) }); }),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
