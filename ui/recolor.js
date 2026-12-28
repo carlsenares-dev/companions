@@ -8,6 +8,7 @@ import { SKINS, choicesOf, lookFor, usualIn } from '../engine/skins.js';
 import { ownLook } from '../engine/look-over.js';
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
+import { svgFrom } from './svg.js';
 import { sprites, picture, pixelsOf } from './portrait.js';
 
 const known = new WeakMap();                              // (a companion a person changes gets a new design)
@@ -94,6 +95,8 @@ const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
 
 function picker(ctx, me) {
   const { design } = me, look = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), { names } = choicesOf(design);
+  // A changed design can have another color at the same place in the list.
+  if (state.groups !== groups || !groups[state.at]) Object.assign(state, { groups, at: -1 });
   const takesOf = ({ letters }, { keep } = look) => { const stay = letters.filter(letter => keep.has(letter)).length; return !stay ? 'all' : stay < letters.length ? 'some' : 'none'; };
   // (Some take the color in part, as their design says: a click makes all of it take it.)
   // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew.
@@ -119,7 +122,7 @@ function picker(ctx, me) {
     pick.classList.toggle('on', !!g);
     if (g === marked) return;
     marked = g;
-    for (const { its, sprite, line } of shown) line.innerHTML = g ? outline(its.squares[groups.indexOf(g)], sprite) : '';
+    for (const { its, sprite, line } of shown) line.replaceChildren(...g ? [outline(its.squares[groups.indexOf(g)], sprite)] : []);
     says.textContent = g ? wordsFor(g, takesOf(g)) : '';
   }
   function under(e) {
@@ -174,5 +177,5 @@ function outline(squares, { x, y, w, h }) {
   const its = new Set(squares.map(String));
   const path = squares.map(([c, r]) => [[c, r - 1, `M${c} ${r}h1`], [c, r + 1, `M${c} ${r + 1}h1`], [c - 1, r, `M${c} ${r}v1`], [c + 1, r, `M${c + 1} ${r}v1`]]
     .map(([a, b, side]) => (its.has(`${a},${b}`) ? '' : side)).join('')).join('');
-  return `<svg viewBox="${x} ${y} ${w} ${h}" aria-hidden="true" focusable="false"><path d="${path}"/><path d="${path}"/></svg>`;
+  return svgFrom(`<svg viewBox="${x} ${y} ${w} ${h}" aria-hidden="true" focusable="false"><path d="${path}"/><path d="${path}"/></svg>`);
 }

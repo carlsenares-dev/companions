@@ -13,13 +13,8 @@
   "sunglasses": {"at":11,"of":"3a20b69d"},
   "chair": {"at":12,"of":"671b8c5c"},
   "think": {"at":13,"of":"59067e81"},
-  "jetpack": {"at":14,"of":"59067e81"},
-  "hook": {"at":15,"of":"59067e81"},
-  "wormhole": {"at":16,"of":"59067e81"},
-  "skywindows": {"at":17,"of":"28fa49be"},
-  "parachute": {"at":18,"of":"c8ca7adb"},
-  "party.host": {"at":19,"of":"59067e81"},
-  "party.join": {"at":20,"of":"59067e81"},
-  "fight.evil": {"at":21,"of":"0ab3c16d"},
-  "weather": {"at":22,"of":"19245443"}
+  "party.host": {"at":14,"of":"59067e81"},
+  "party.join": {"at":15,"of":"59067e81"},
+  "fight.evil": {"at":16,"of":"0ab3c16d"},
+  "weather": {"at":17,"of":"19245443"}
 }

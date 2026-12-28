@@ -15,6 +15,7 @@ const holeOf = me => pointOf(me, me.design.body.blowhole || [Math.floor(me.desig
 export default {
   label: 'Floating nap',
   sleep: {
+    cutShort(me) { delete me.nextBubble; },
     // Its z's rise from just over its blowhole, a little ahead of it.
     zeds: me => { const h = holeOf(me); return { x: h.x + me.face * 2 * me.s, y: h.y - 3 * me.s }; },
     async fallAsleep(g) {

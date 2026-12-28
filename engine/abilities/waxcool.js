@@ -50,8 +50,7 @@ export default {
       setShape(me, 'lie', 'front');
     },
     async wakeUp(g) {
-      const me = g.me, p = me.pose, nap = naps.get(me);
-      naps.delete(me);
+      const me = g.me, p = me.pose, nap = naps.get(me);   // (it stays there until all is given back: cutShort needs it)
       p.legs = 'stand';
       setShape(me, 'normal', 'front');
       if (!nap) return;
@@ -62,6 +61,7 @@ export default {
       lightUp(me, dark);
       p.eyes = 'center';
       await drifting(g, q, 700);
+      naps.delete(me);
     },
     cutShort(me) { const nap = naps.get(me); naps.delete(me); if (nap) { lightUp(me, nap.dark); giveBack(nap.q); } },
   },

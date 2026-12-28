@@ -114,7 +114,7 @@ test('with --all every key Show me has is played, file basketball too, though it
     return unreached.map(text => text.slice(id.length + 1));
   };
   const throws = await asked('terminal');
-  for (const key of ['near', 'pests:bug', 'dance.step', 'party.join', 'jetpack', 'lean', 'basketball.throw']) assert.ok(throws.includes(key), `${key} is missing: ${throws.join(', ')}`);
+  for (const key of ['near', 'pests:bug', 'dance.step', 'party.join', 'lettertrain', 'lean', 'basketball.throw']) assert.ok(throws.includes(key), `${key} is missing: ${throws.join(', ')}`);
   assert.ok((await asked('kasa-obake')).includes('basketball.catch'));
   assert.ok(!(await asked('bit')).some(key => key.startsWith('basketball')), 'Bit takes no part in it');
 });
@@ -203,6 +203,7 @@ test('what a companion wears on its drawing for good is no finding, on anyone el
     assert.doesNotMatch(await swapped(id, move, letters), /pose\.swap/, `${id} wears it`);
     assert.match(await swapped(id, move), /pose\.swap/, `${id} with a stray letter`);
   }
+  assert.match(await swapped('slime', 'lostfound', me => { show(me, 'key'); me.find = 'duck'; }), /slime\.pose\.swap/);
   assert.match(await swapped(mover, key), /pose\.swap/);
 });
 
@@ -216,3 +217,52 @@ test('a move that a sample left out isn\'t one that nobody has', () => broken(as
   assert.match(lines.join('\n'), /(near|\w+): not in the sample/);
   assert.doesNotMatch(lines.join('\n'), /none of them has it/);
 }));
+
+const interrupted = kind => trial(E, mover, key, { kind, when: 1, length: 600, company, seed: 1 });
+
+test('an unfinished timed coat and an empty drawing function are seen before expiry', async () => {
+  const { coat } = await import('../engine/abilities/paintover.js');
+  await broken(async g => {
+    coat(g.me, 'gold', 3000).progress = 0.3;
+    g.me.pose.patch = () => null;
+    await wait(3000, g);
+  }, async () => {
+    const { left } = await interrupted('clicked');
+    assert.match(left.join(' '), /unfinished coat/);
+    assert.match(left.join(' '), /patch function/);
+  });
+});
+
+test('a change of size seen only in the hand is a finding', async () => {
+  const { later } = await import('../engine/clock.js');
+  await broken(async g => {
+    later(() => { if (g.me.held) g.me.s = 3; }, 950);
+    await wait(3000, g);
+  }, async () => assert.match((await interrupted('picked')).left.join(' '), /size 3 in the hand/));
+});
+
+test('a missing find is seen even after Slime leaves', async () => {
+  const { show } = await import('../engine/abilities/goo.js');
+  const move = E.ability('lostfound'), was = move.idle;
+  move.idle = async g => {
+    show(g.me, 'key');
+    g.me.find = 'duck';
+    await wait(3000, g);
+  };
+  try {
+    const got = await trial(E, 'slime', 'lostfound', { kind: 'removed', when: 1, length: 600, company, seed: 1 });
+    assert.match(got.left.join(' '), /lost its find off screen/);
+  } finally { move.idle = was; }
+});
+
+for (const gaze of [true, false]) test('a bystander can lose its new ' + (gaze ? 'gaze' : 'pose') + ' before everyone rests', async () => {
+  const { cast } = E.companion;
+  await broken(async g => {
+    const o = cast.find(o => o !== g.me);
+    o.pose.eyes = 'left';
+    await wait(1250, g);
+    if (gaze) o.pose.eyes = 'center';
+    else o.bob = 0;
+    await wait(500, g);
+  }, async () => assert.match((await interrupted('friendclicked')).left.join(' '), gaze ? /lost its new gaze/ : /lost its new pose/));
+});

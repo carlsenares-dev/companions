@@ -1,6 +1,6 @@
 // Each worker has its own engine singleton, clock, cast and scratch canvases.
 import { parentPort, workerData } from 'node:worker_threads';
-import { recordIdle, loadAbilities } from './idle-recording.mjs';
+import { ability, recordIdle, loadAbilities } from './idle-recording.mjs';
 
 await loadAbilities(workerData.designs);
 const design = workerData.designs[workerData.id], entries = {};
@@ -12,6 +12,7 @@ const skins = [...new Set(['original', ...(transparent ? ['red'] : []),
 const forms = [null, ...Object.keys(design.body.variants || {}).filter(v => workerData.forms.includes(v))];
 let recordings = 0;
 for (const id of design.moves?.idle || []) {
+  if (ability(id)?.room) continue;       // (it says itself whether there's room: engine/idle-room.js)
   const envelope = [0,0,0];
   for (const skin of skins) for (const form of forms) for (let seed = 0; seed < 32; seed++) {
     const s = seed < 4 ? 1 : seed < 8 ? 8 : 4;

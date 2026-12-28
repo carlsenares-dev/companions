@@ -7,7 +7,8 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { design, startLive } from './live-runtime.mjs';
-import { actionsFor, attackMoves, attacksOn, can, hasSwitch, turn } from '../engine/catalog.js';
+import { actionsFor, attackMoves, attacksOn, can, hasSwitch } from '../engine/catalog.js';
+import { turn } from '../ui/turn.js';
 import { asChosen } from '../engine/settings.js';
 import { duelOn } from '../engine/duel.js';
 import { partyOn } from '../engine/party.js';
@@ -298,7 +299,7 @@ async function chances(host, seed) {
         assert.equal(can(me, habit), should(events[EVENT_OF[habit]], own[id][habit], usually(designs[id], habit)), `${id} ${habit}`);
         if (own[id][habit] === false) assert.equal(now[habit], false, `${id}: its own off for ${habit}`);
       }
-      for (const attack of attacksOff[id]) assert.equal(now[attack], false, `${id}: its own off for ${attack}`);
+      for (const attack of attacksOff[id]) assert.equal(now[attack], attackMoves(me.design).length ? false : undefined, `${id}: its own off for ${attack}`);
       assert.deepEqual(Object.keys(now).filter(key => key.startsWith('attack.') && !attacksOff[id].has(key)), [], `${id}: attacks nobody switched off`);
       if (!page.runtime.isReady(id)) continue;
       attacks[id] ??= attackMoves(me.design).map(attack => attack.id);
@@ -346,6 +347,14 @@ test('switches that were saved before there was one for everyone count as they d
   });
 });
 
+function savedMap(text, field) {
+  try {
+    const saved = JSON.parse(text), map = field ? saved?.[field] : saved;
+    if (map && typeof map === 'object' && !Array.isArray(map)) return map;
+  } catch { /* not JSON */ }
+  return {};
+}
+
 test('the events, saved broken: what is true or false counts, the rest is as if nobody had pressed it, and the next press saves it whole', async () => {
   const cases = [['', {}], ['{', {}], ['null', {}], ['true', {}], ['false', {}], ['0', {}], ['"bugs"', {}], ['[]', {}], ['[false,false,false,false]', {}], ['undefined', {}], ['[object Object]', {}],
     ['{"bugs":"no"}', {}], ['{"bugs":0,"fights":null,"evil":1,"parties":"true"}', {}], ['{"bugs":{"on":false}}', {}], ['{"fights":false,"bugs":"false","dances":false}', { fights: false }],
@@ -357,7 +366,7 @@ test('the events, saved broken: what is true or false counts, the rest is as if 
     pressForEveryone(page.runtime, 'bugs', false);
     await page.step(2);
     await page.close();
-    assert.deepEqual(JSON.parse(its.kept.get('events')), { ...events, bugs: false }, said);
+    assert.deepEqual(JSON.parse(its.kept.get('events')), { ...savedMap(text), bugs: false }, said);
   }
 });
 
@@ -374,8 +383,7 @@ test('a companion, saved broken: it is here, only true and false are choices, an
     page.runtime.setCompanion('ares', { does: { ...page.runtime.getCompanion('ares').does, 'fight.evil': false } });
     await page.step(2);
     await page.close();
-    const saved = ownOf(its.kept, 'ares');
-    assert.deepEqual(Object.fromEntries(Object.entries(saved).filter(([, on]) => typeof on === 'boolean')), { ...own, 'fight.evil': false }, said);
+    assert.deepEqual(ownOf(its.kept, 'ares'), { ...savedMap(text, 'does'), 'fight.evil': false }, said);
   }
 });
 

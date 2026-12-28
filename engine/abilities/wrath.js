@@ -30,7 +30,7 @@ import { fireOf, flame, ballPx } from './fire.js';
 import * as fx from '../particles.js';
 import { slam } from './warleap.js';
 import { skySpears, bit, bell, ASH } from './skyspear.js';
-import { emptyPlace } from './miss.js';
+import { emptyPlace, lastSeen } from './miss.js';
 
 const RISE = 36;                       // how high it rises, its pixels (less under the top of the screen)
 const GIANT = 3;                       // how much bigger its war god form is, and the squares of the great spears, their fire and the rocks
@@ -86,14 +86,16 @@ function bank(puffs, fire, hot = () => 2) {
 // goes): the sky darkened, big billowing banks of ash cloud lit from below by its fire, a storm
 // ceiling over it and banks on both sides, red lightning flickering through them, ash drifting
 // down and embers rising. Its war god form (giant) stands among them, rising out of the low banks
-// in front of it. Drawn behind the companions; a strike makes the sky flash (flash = now).
-function storm(me, x, y, fire) {
+// in front of it. Drawn behind the companions; a strike makes the sky flash (flash = now). seen: where each
+// foe is (lastSeen in miss.js), looked at in every frame, so it's known where one was last.
+function storm(me, x, y, fire, seen) {
   const s = me.s, u = CLOUD * s, puffs = [], low = [];
   for (let i = 0; i < 17; i++) puffs.push([lerp(-48, 48, i / 16) + rand(-2, 2), -18 + 3 * Math.abs(lerp(-1, 1, i / 16)) + rand(-1.5, 1.5), rand(4, 6.5)]);   // the ceiling
   for (const side of [-1, 1]) for (let i = 0; i < 4; i++) puffs.push([side * lerp(34, 44, i / 3) + rand(-1.5, 1.5), lerp(-13, -2, i / 3), rand(4, 5.5)]);   // hanging down either side
   for (let i = 0; i < 9; i++) low.push([lerp(-22, 22, i / 8) + rand(-1, 1), rand(10.5, 12), rand(3, 4.2)]);                                               // a low bank in front of the giant
   const back = bank(puffs, fire), front = bank(low, fire);
   const sky = { kind: 'storm', owner: me, alpha: 1, k: 0, giant: null, bolt: null, nextBolt: 0, flash: -Infinity, torn: null, blows: [], draw(now) {
+    for (const at of seen) at();
     const ctx = env.ctx, a = ctx.globalAlpha, k = sky.k, lit = Math.max(0, 1 - (now - sky.flash) / 160);
     if (k <= 0) return;
     ctx.globalAlpha = a * 0.32 * k;                                // the sky darkens...
@@ -167,11 +169,12 @@ async function wrath(g, targets, strike, slips = () => null) {
   const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), weapon = weaponOf(me), a0 = carryAngle(me);
   const dirTo = t => Math.sign(t.x - me.x) || me.face || 1, foes = targets.filter(Boolean), first = foes.length ? dirTo(foes[0]) : me.face || 1, many = foes.length > 2;
   foes.sort((a, b) => first * (dirTo(b) - dirTo(a)) || Math.abs(a.x - me.x) - Math.abs(b.x - me.x));   // (one side after the other, outward)
+  const seen = foes.map(foe => lastSeen(foe));                   // (from the first moment on: nobody is aimed at in somebody's hand, or where it is put down)
   let dir = first, asked = false;
   setShape(me, 'side', 'side', dir);
   await wait(160, g);
   const high = clamp((me.bbox ? me.bbox.t : me.y - 24 * s) - 6 * s, 10 * s, RISE * s);
-  const sky = storm(me, me.x, me.y - high - 10 * s, fire), own = itemPx(me, weapon);
+  const sky = storm(me, me.x, me.y - high - 10 * s, fire, seen), own = itemPx(me, weapon);
   const hung = [];                                               // (the spears)
   let thrown = null, missed = false;
   try {
@@ -236,7 +239,7 @@ async function wrath(g, targets, strike, slips = () => null) {
     sky.flash = clockNow();
     const wide = many ? 17 : 36, thick = many ? 1 : 1.3;
     const clouds = bank(Array.from({ length: 13 }, (_, i) => [lerp(-wide, wide, i / 12) + rand(-1, 1), -4 * Math.abs(i / 6 - 1) + rand(-1, 1), rand(5, 7.5) * thick]), fire, c => 2 + Math.round(6 * bell(c / 8)));
-    const spears = skySpears(me, foes, { fire, u: big, many, gate: (x, now, k) => clouds(x, 3 * CLOUD * s, CLOUD * s, now, k) }), { blows } = spears;
+    const spears = skySpears(me, seen, { fire, u: big, many, gate: (x, now, k) => clouds(x, 3 * CLOUD * s, CLOUD * s, now, k) }), { blows } = spears;
     hung.push(...blows);
     sky.blows = blows;
     // It climbs through the clouds and is gone. For a breath nothing happens but that they tear open over each foe too, a light falls on it, and a point comes out.

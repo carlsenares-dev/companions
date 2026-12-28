@@ -27,17 +27,17 @@ test('each folder is empty at first, and its files are read to the byte', t => {
 });
 
 test('a locked folder takes no new file, but what is in it can be read and written to, and at the end none is locked', t => {
-  const places = placesIn(path.join(folderFor(t), 'saved')), folder = places.fresh('one'), adds = () => fs.writeFileSync(path.join(folder, 'new'), '');
+  const places = placesIn(path.join(folderFor(t), 'saved')), folder = places.fresh('one');
   places.write(folder, 'old', 'before');
   if (!places.lock(folder)) { t.skip('an administrator may write anywhere'); return; }
   try {
-    assert.throws(adds, /EACCES|EPERM/);
+    assert.equal(places.takesNew(folder), false);
     places.write(folder, 'old', 'after');
   } finally { places.end(); }
   assert.deepEqual(places.names(folder), ['old']);
   assert.equal(places.read(folder, 'old'), 'after');
-  adds();
-  assert.deepEqual(places.names(folder), ['new', 'old']);
+  assert.equal(places.takesNew(folder), true);
+  assert.deepEqual(places.names(folder), ['old']);
 });
 
 test('a file that ended up in one of the usual folders is found and taken away, and whatever was there before stays', t => {

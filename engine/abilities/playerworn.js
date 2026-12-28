@@ -1,7 +1,7 @@
-// Things a player skin wears that are made of pieces: its armor (playerarmor.js) and what it finds in
-// the kitchen (playerkitchen.js). A set is data, drawn here on the body the way outfits.js draws
-// clothes, so it goes along with everything the body does. A piece can be left out, and drawn on its
-// own through the air: that's how a set goes on and comes off (playerdressing.js).
+// Things a player skin wears that are made of pieces: its armor (playerarmor.js). A set is data, drawn
+// here on the body the way outfits.js draws clothes, so it goes along with everything the body does. A
+// piece can be left out, and drawn on its own through the air: that's how a set goes on and comes off
+// (playerdressing.js).
 //
 //   { id, label, high, hatOn, colors: { letter: color }, pieces: [{ id, way, head, front: [part, ...], side: [part, ...] }] }
 //

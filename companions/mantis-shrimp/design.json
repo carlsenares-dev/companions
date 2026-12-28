@@ -353,7 +353,7 @@
       }
     }
   },
-  "outfits": ["head"],
+  "outfits": [],
   "moves": {
     "walk": "patter",
     "pace": 1.4,

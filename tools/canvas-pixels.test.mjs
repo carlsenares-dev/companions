@@ -36,6 +36,23 @@ test('without a runtime it is the screen’s, with one what its world says', asy
   assert.deepEqual([env.dpr, density()], [null, 2], 'and the screen’s again afterwards');
 });
 
+test('lowering the stage resolution leaves the screen density, the size and the spot alone', async () => {
+  const { canvas, screen, all: { bit }, step, stop } = await startLive({ designs: { bit: design('bit') }, dpr: 2, options });
+  try {
+    await step(60);
+    const here = () => [bit.x, bit.y, bit.s, env.W, env.H, density()];
+    const before = here();
+    screen.viewport = { ...screen.viewport, renderDpr: 0.5 };
+    await step(1);
+    assert.deepEqual([canvas.width, canvas.height], [600, 400]);
+    assert.deepEqual(here(), before);
+    delete screen.viewport.renderDpr;
+    await step(1);
+    assert.deepEqual([canvas.width, canvas.height], [2400, 1600]);
+    assert.deepEqual(here(), before);
+  } finally { await stop(); }
+});
+
 test('one that is turned is drawn in the canvas’s pixels, not the screen’s, and goes on when those change', async t => {
   t.after(() => { globalThis.devicePixelRatio = 1; });
   globalThis.devicePixelRatio = 2;
