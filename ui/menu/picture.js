@@ -38,30 +38,23 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
   root.append(host);
   const still = createStill(canvas);
   let place = null, wants = null, tokens = {};                 // the free place, what is to be seen there, and the look as it is now
-  let state = 'loading', missing = [], mode = 'still', resting = false, due = 0, late = 0;   // of the frame, and which of the two is seen: 'live', 'still' or for a moment 'changing', neither
+  let state = 'loading', missing = [], mode = 'still', isLate = false, late = 0;   // of the frame, and which of the two is seen: 'live', 'still' or for a moment 'changing', neither
   let pressed = null;
 
   let scene = null;
   try { scene = createScene?.(live, { label, onState: heard, onOver: over => { if (mode === 'live') tell(over.id ? over : null); } }) ?? null; } catch (e) { console.error(e); }   // (then there is none)
   function heard(now) {
-    ({ state, missing = [] } = now);
-    due = state === 'changing' ? Date.now() + LATE : 0;
-    waitForScene();
-  }
-  // Time out of sight counts too. When it comes back the still picture can be due already.
-  function waitForScene() {
     clearTimeout(late);
-    if (resting || document.hidden) return;
-    const left = due - Date.now();
-    if (left > 0) late = setTimeout(() => { due = Date.now(); show(); }, left);
+    isLate = false;
+    ({ state, missing = [] } = now);
+    if (state === 'changing') late = setTimeout(() => { isLate = true; show(); }, LATE);
     show();
   }
-  document.addEventListener('visibilitychange', waitForScene);
 
   // ---------- which of the two is seen ----------
   const canLive = () => !!scene && !!wants && state !== 'loading' && !wants.cast.every(({ id }) => missing.includes(id));
   function show() {
-    if (canLive() && state === 'shown') mode = 'live'; else if (!canLive() || (due && Date.now() >= due) || mode === 'still') mode = 'still'; else mode = 'changing';
+    if (canLive() && state === 'shown') mode = 'live'; else if (!canLive() || isLate || mode === 'still') mode = 'still'; else mode = 'changing';
     host.classList.toggle('away', !place || !wants);
     host.classList.toggle('changing', mode === 'changing');
     host.toggleAttribute('data-still', mode === 'still');
@@ -69,7 +62,7 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     if (mode === 'still') draw();
   }
   function draw() {
-    if (!wants || resting || document.hidden) return;
+    if (!wants) return;
     const { width, height } = host.getBoundingClientRect();
     still.draw(wants, { width, height, floorHigh: Number.parseFloat(tokens['floor-high']) || 0, shade: tokens['stage-shade'], shelf: tokens.shelf });
   }
@@ -79,9 +72,7 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     const base = host.offsetParent;
     if (!place || !base) return;
     const at = place.getBoundingClientRect(), from = base.getBoundingClientRect(), was = [host.style.width, host.style.height].join();
-    // (From the side where reading begins, as everything else on the page: so it goes to the other side with it.)
-    const left = at.left - from.left - base.clientLeft + base.scrollLeft, start = getComputedStyle(base).direction === 'rtl' ? base.clientWidth - left - at.width : left;
-    Object.assign(host.style, { insetInlineStart: `${start}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
+    Object.assign(host.style, { left: `${at.left - from.left - base.clientLeft + base.scrollLeft}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
     if (mode === 'still' && was !== [host.style.width, host.style.height].join()) draw();
   }
   const sizes = new ResizeObserver(lay);
@@ -145,16 +136,9 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     snow(on) { scene?.snow(on); },
     shows: (id, key) => scene?.shows(id, key) ?? true,
     get lives() { return canLive(); },
-    rest(on) {
-      if (resting !== on) {
-        resting = on;
-        waitForScene();
-      }
-      scene?.rest(on);
-    },
+    rest(on) { scene?.rest(on); },
     destroy() {
       clearTimeout(late);
-      document.removeEventListener('visibilitychange', waitForScene);
       for (const one of systems) one.removeEventListener('change', dress);
       unheard(); sizes.disconnect();
       scene?.destroy();
