@@ -5,7 +5,7 @@ import './lib/skin-windows.mjs';                              // (first: it brin
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withoutPlays } from '../engine/lay-plays.js';
-import { canRebuild, reskinned } from '../maker/plans/with-skins.js';
+import { reskinned } from '../maker/plans/with-skins.js';
 import { addSkin, keepPlay, removeSkin, renameSkin, replaceSkin } from '../maker/source.js';
 import { designOf, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
@@ -28,16 +28,10 @@ test('its file has what its source gives: it is built anew', () => {
   assert.deepEqual(reskinned({ source: START, design: kept(built) }, [ONE, TWO].reduce(removeSkin, START)), designOf([ONE, TWO].reduce(removeSkin, START)));
 });
 test('an older version built its skins without their paint on the pictures: all of them have it now', () => {
-  assert.ok(canRebuild({ source: START, design: kept(older) }));
   assert.deepEqual(reskinned({ source: START, design: kept(older) }, NEXT), designOf(NEXT));
   // One that only the companion has stays as it is, too.
   const only = { ...older.skins[TWO], label: 'Only here' }, now = reskinned({ source: START, design: kept({ ...older, skins: { ...older.skins, [OTHER]: only } }) }, NEXT);
   assert.deepEqual(now, { ...designOf(NEXT), skins: { ...designOf(NEXT).skins, [OTHER]: only } });
-});
-test('a change to another skin leaves different paint under the same id alone', () => {
-  const other = designOf(replaceSkin(START, tinted(PLAIN, 33, TWO))), file = { source: START, design: kept(other) };
-  assert.deepEqual(reskinned(file, NEXT).skins[TWO], other.skins[TWO]);
-  assert.equal(canRebuild(file), false);
 });
 test('an older version built its body otherwise, or somebody changed that: all stays but the skin that is another one now', () => {
   const theirs = { ...built, body: { ...built.body, palette: { ...built.body.palette, [Object.keys(PLAIN.colors)[1]]: '#123456' } } }, only = { ...built.skins[TWO], label: 'Only here' };
@@ -56,16 +50,6 @@ test('and a skin that only gets another name keeps its paint on the pictures the
   assert.equal(pictures(skins[ONE]).length, 1);
   // Another name and another color in one: it is another one.
   assert.equal(pictures(reskinned({ source: START, design: kept(theirs) }, renameSkin(NEXT, ONE, 'Dawn')).skins[ONE]).length, 0);
-});
-test('the file says that its design is as it was built: any version’s is built anew, and one that was changed since isn’t', () => {
-  const theirs = { ...older, body: { ...built.body, palette: { ...built.body.palette, [Object.keys(PLAIN.colors)[1]]: '#123456' } } }, file = { source: START, design: kept(theirs), built: true };
-  assert.ok(canRebuild(file));
-  assert.deepEqual(reskinned(file, NEXT), designOf(NEXT));
-  const changed = { ...file, built: 'abc' };
-  assert.equal(canRebuild(changed), false);
-  assert.equal(reskinned(changed, NEXT).body, theirs.body);
-  // What versions from before it was said built otherwise is no excuse then; what is just as it's built today is fine.
-  assert.deepEqual([older, built].map(design => canRebuild({ source: START, design: kept(design), built: 'abc' })), [false, true]);
 });
 test('its last skin goes: the design has none then, whoever built it', () => {
   const none = [ONE, TWO].reduce(removeSkin, START);

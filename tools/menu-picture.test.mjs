@@ -1,5 +1,5 @@
 // The big picture's colors (ui/menu/picture.js): the frame with the living picture is a page of its own, so the menu tells it which colors
-// it has, at the beginning and whenever they are other ones. What it looks like in a browser: tools/webkit/scene.js and page-settings.js.
+// it has, at the beginning and whenever they are other ones. What it looks like in a browser: tools/webkit/scene.js and new-settings.js.
 //   node --test tools/menu-picture.test.mjs
 import { openPage } from './lib/pretend-page.mjs';            // (first: the small pictures want a page while they load)
 import test from 'node:test';

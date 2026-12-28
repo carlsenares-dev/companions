@@ -2,7 +2,7 @@
   "id": "santa",
   "name": "Santa",
   "group": "Holidays",
-  "about": "Round and jolly, with a great white beard and a big sack over his shoulder. He gives the others presents, checks his list (a lump of coal for anyone naughty), and has milk and cookies. He flies in his sleigh with two reindeer, and comes down chimneys. Ho ho ho!",
+  "about": "Santa Claus, round and jolly: rosy cheeks, a great white beard and moustache, his red suit and hat trimmed with white fur, a pom-pom, a black belt with a gold buckle, black boots, and a big sack of presents over his shoulder. He hands presents to the others, checks his list (a lump of coal for anyone naughty), has milk and cookies, and laughs \"Ho ho ho!\". He flies in his sleigh, pulled by two reindeer, and comes down chimneys. Outfits of his own: St. Nikolaus, Father Christmas, Ded Moroz and Summer Santa, and in Gold he is a golden Santa from his hat to his boots.",
   "body": {
     "kind": "art",
     "art": [
@@ -345,8 +345,7 @@
                 ".fFFFFFFFFf."
               ]
             }
-          },
-          "head": { "cols": [3, 10], "top": 1 }
+          }
         },
         "legs": {
           "art": [
@@ -380,8 +379,7 @@
               ".fFFFFFFFFf."
             ]
           }
-        },
-        "head": { "cols": [2, 9], "top": 1 }
+        }
       }
     },
     "dedmoroz": {

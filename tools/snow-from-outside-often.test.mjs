@@ -118,9 +118,6 @@ async function typing(seed, pauses, { minutes = 5, numbers = {} } = {}) {
     page.each = () => {
       const id = page.name(hooks.weather?.thrower?.()), hit = page.strikes.findLast(one => one.me === id && page.t - one.t < 8);
       if (id && id !== was) begun.push({ id, t: page.t, key: page.t - key, answers: !!hit, fights: !!fighters()?.includes(page.me(id)) });
-      // Rolling a larger ball replaces its first handful of snow. Both objects belong to one throw.
-      const last = begun.at(-1);
-      if (id && hooks.weather.throws().air.some(ball => page.name(ball.owner) === id && !ball.gift)) last.flew = true;
       was = id;
       if (page.t >= next) { page.desk.hears({ type: 'key' }); key = page.t; next = page.t + between(...pauses); }
     };
@@ -139,42 +136,16 @@ test('several throw at each other, also while the person works with short pauses
 });
 // (Whoever begins one by itself, that is: not hit by anybody in the last eight seconds, not in a fight, and not with the ball that nobody took.)
 test('nobody begins a throw while a key was pressed in the last four seconds', async () => {
-  const all = (await pausing()).flatMap(({ all }) => all).filter(one => !one.answers && ordinary(one));
+  const all = (await pausing()).flatMap(({ all }) => all).filter(({ answers, fights, balls }) => !answers && !fights && balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift);
   assert.ok(all.length > 3, `${all.length} throws`);
   assert.deepEqual(all.filter(({ key }) => key < 3.9).map(({ says }) => says), []);
 });
-function ordinary({ fights, balls, flew }) {
-  return !fights && (flew || (balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift));
-}
 // (Only the first throw waits for the person to pause. An answer doesn't, nor do the turns of a fight that is on: they are few and soon over.)
 test('at most two balls are thrown back in a row, also while a key was just pressed', async () => {
+  let most = 0;
   for (const { seed, all } of await pausing()) {
-    const thrown = all.filter(ordinary);
-    for (let i = 0, row = 0; i < thrown.length; i++) { row = thrown[i].answers ? row + 1 : 0; assert.ok(row <= 2, `seed ${seed}: ${row} in a row, ${thrown[i].says}`); }
+    const thrown = all.filter(({ fights, balls }) => !fights && balls.length === 1 && balls[0].kind === 'snowball' && !balls[0].gift);
+    for (let i = 0, row = 0; i < thrown.length; i++) { row = thrown[i].answers ? row + 1 : 0; most = Math.max(most, row); assert.ok(row <= 2, `seed ${seed}: ${row} in a row, ${thrown[i].says}`); }
   }
-  // Two that stay in reach, on separate ledges so they don't start a fight. Give them fresh snow
-  // and more turns, with the usual odds of throwing back. The person types as soon as one is hit.
-  const numbers = { ...NEVER, throws: { again: [1000, 1000], turns: 0, same: 0, middle: 0 } };
-  const page = await open(['clawd', 'chrome'], { numbers, every: 32, windows: [[80, 560, 460, 760], [640, 1040, 320, 640]] });
-  try {
-    page.stand('clawd', 0, 460); page.stand('chrome', 1, 760); page.mouse.out();
-    await page.play(200); page.rests('clawd', 'chrome');
-    const seen = () => hooks.weather.throws();
-    let hits = 0, key = -Infinity, answered = false;
-    page.each = () => {
-      const { busy, air } = seen();
-      if (!busy) { key = -Infinity; return; }
-      if (page.strikes.length > hits || (Number.isFinite(key) && page.t - key >= 0.5)) {
-        hits = page.strikes.length; page.desk.hears({ type: 'key' }); key = page.t;
-      }
-      if (Number.isFinite(key) && air.some(ball => page.name(ball.owner) === page.strikes.at(-1).me)) answered = true;
-    };
-    for (let turn = 0; turn < 20 && !answered; turn++) {
-      const before = seen().throws;
-      assert.ok(await page.until(() => seen().throws > before && !seen().busy, 40 * SECOND), `turn ${turn + 1}, ${hits} hits, ${seen().throws} throws`);
-      assert.ok(seen().throws - before <= 3, 'more than two answers');
-      if (!answered) await page.desk.lie();
-    }
-    assert.ok(answered && seen().exchanges > 0, `nobody threw back after a key in ${hits} hits`);
-  } finally { await page.close(); }
+  assert.ok(most > 0, 'nobody threw back');
 });

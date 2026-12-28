@@ -1,0 +1,2 @@
+[{ "title": "a shot in his own fire, both arms up", "files": { "start.txt": "engine/abilities/roselance.js", "shot-test.txt": "tools/roselance.test.mjs" }, "test": "tools/roselance.test.mjs", "only": "the opponent lunges" },
+ { "title": "a low leap", "files": { "low.txt": "engine/abilities/roselance.js", "now-test.txt": "tools/roselance.test.mjs" }, "test": "tools/roselance.test.mjs", "only": "he leaps over any" }]
