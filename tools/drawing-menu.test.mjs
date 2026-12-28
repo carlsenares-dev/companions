@@ -62,18 +62,9 @@ function start(t, own = {}) {
     tell(answer) { for (const fn of listeners) fn(answer.id, answer); },
     words: theirs => menu.notices(theirs).map(({ text }) => text),
     async open(id = 'my-1') { await menu.openDraft(id); log.length = 0; },
-    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action), used: () => options.used, options: () => options,
+    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action), used: () => options.used,
   };
 }
-
-test('what a draft asks for besides its drawing goes into the editor, and back with each step', async t => {
-  const wish = { enablePointer: true }, kept = [], m = start(t, { open: async id => ({ ...A, ...wish, from: 'draft', id }), keep(id, ...step) { kept.push(step); return Promise.resolve({ id, became: 'kept' }); } });
-  await m.open();
-  assert.equal(m.options().enablePointer, true);
-  await m.options().onChange(B.source, B.name, wish);
-  await m.options().onChange(A.source, A.name);
-  assert.deepEqual(kept, [[B.source, B.name, wish], [A.source, A.name, undefined]]);
-});
 
 test('what is colored after the press on "Use it" is kept behind it, and then the editor stays', async t => {
   const answer = Promise.withResolvers(), m = start(t, { use(id, { source }) { m.log.push(`use ${id} ${source}`); return answer.promise; } });

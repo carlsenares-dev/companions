@@ -2,7 +2,7 @@
 // with a run token of his own that stops when hers does (as cerberuscall.js has it for Cerberus). He comes up from behind the edge, ears
 // first, and goes down there again. Not an ability itself.
 
-import { animate, lerp, clamp, rand, easeOut, puppetRun } from '../core.js';
+import { animate, lerp, clamp, rand, easeOut, isCurrent } from '../core.js';
 import { makeCompanion, drawCompanion, morph, setShape, snapShape, spotPoint, scaleOf } from '../companion.js';
 import { baseOf, arrive } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -100,7 +100,7 @@ export function wolf(g, ledge, x, { face = 1, view = 'side', up = false, front =
   setShape(c, view === 'side' ? 'side' : 'normal', view, face);
   snapShape(c);
   Object.assign(c, { sink: up ? 0 : 1 });
-  const gC = puppetRun(g, c, true);
+  const gC = { me: c, duel: g.duel, get tempo() { return g.tempo; }, get n() { return isCurrent(g) ? c.gen : -1; } };
   const his = { kind: 'wolf', owner: me, alpha: 1, c, gC, more: null, ledge };
   const paint = now => {
     // (Nobody else sees to it that he goes along with the window he stands on.)

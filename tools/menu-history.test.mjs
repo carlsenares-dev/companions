@@ -95,10 +95,6 @@ test('whoever wants to know hears of each change once, of a whole pull too, and 
   assert.equal(heard, 2);
   history.add({ name: 'Pip', back: () => true, again: () => true, untouched: () => true });
   assert.equal(heard, 3, 'also of one that a host has answered');
-  history.add({ name: 'This visit', temporary: true, back: () => true, again: () => true, untouched: () => true });
-  assert.equal(heard, 3);
-  assert.equal(await history.undo(), 'This visit');
-  assert.equal(await history.redo(), 'This visit');
   await history.undo(); await history.undo(); await history.redo();
   assert.equal(heard, 3);
 });

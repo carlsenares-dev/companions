@@ -46,7 +46,6 @@ export default {
     let end = target();
     if (!end) return false;
     await squeeze(g);
-    end = target() || end;
     const x0 = me.x, y0 = me.y, s0 = me.s, dist = Math.hypot(end.x - x0, end.y - y0);
     const height = clamp(dist * 0.3, 3 * s0, 14 * s0) + Math.max(0, y0 - end.y) * 0.3;
     setShape(me, 'stretch');

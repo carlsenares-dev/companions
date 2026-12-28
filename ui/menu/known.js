@@ -12,43 +12,29 @@
 import { isMadeId } from '../../engine/made-name.js';
 
 const KNOWN = 'panel.known', USED = 'panel.used';
-const isText = id => typeof id === 'string';
-
-function fromText(text) {
-  try {
-    const list = JSON.parse(text);
-    if (!Array.isArray(list)) return null;
-    const ids = new Set(list.filter(isText));
-    return { ids, clean: ids.size === list.length };
-  } catch { return null; }
-}
 
 export function createKnown(runtime, { atOnce = false } = {}) {
   let known = null, used = null;                       // as of the last drawing
-  const lists = new Map();
   function read(key) {
-    const last = lists.get(key);
-    let text;
-    try { text = runtime.getPreference(key, 'null'); } catch { return null; }
-    if (last && last.text === text) return last.saved;
-    const saved = fromText(text);
-    lists.set(key, { text, saved });
-    return saved;
+    try {
+      const list = JSON.parse(runtime.getPreference(key, 'null'));
+      return Array.isArray(list) ? new Set(list) : null;
+    } catch { return null; }
   }
   const write = (key, list) => runtime.setPreference(key, JSON.stringify([...list]));
   // The list with these in it as well, saved when that changes one that is saved. before: what is remembered of it, which counts beside
   // what is saved: that can be another window's, or from before something that couldn't be written. first(): what it is as long as there
   // is none.
   function withThem(key, before, first, ids) {
-    const saved = read(key), now = new Set([...saved?.ids ?? [], ...before ?? (saved ? [] : first()), ...ids]);
-    if (saved ? !saved.clean || now.size !== saved.ids.size : atOnce) write(key, now);
+    const saved = read(key), now = new Set([...saved ?? [], ...before ?? (saved ? [] : first()), ...ids]);
+    if (saved ? now.size !== saved.size : atOnce) write(key, now);
     return now;
   }
   return {
     // Before every drawing: who is on the screen, and whose page is open (null: nobody's). Everybody the host has counts, also one
     // whose design isn't here yet.
     note(onScreen, open = null) {
-      const isOurs = id => isText(id) && !isMadeId(id), all = runtime.getCompanions().filter(isOurs), on = onScreen.filter(isOurs);
+      const isOurs = id => !isMadeId(id), all = runtime.getCompanions().filter(isOurs), on = onScreen.filter(isOurs);
       known = withThem(KNOWN, known, () => all, [...on, open].filter(id => all.includes(id)));
       used = withThem(USED, used, () => all.filter(id => runtime.getPreference(`companion.${id}`, null)), on);
     },

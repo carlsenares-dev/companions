@@ -17,7 +17,7 @@ import { SIZES, look } from './look.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
 
-export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb, arrows }) {
+export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
   // id has none of that: each of its looks is a pose by itself.)
@@ -117,7 +117,6 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
       const me = await open(await alone()), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
       await me.ready(); await until(() => canvas(cards()[0]).width > 1);
       check('its other poses are under the grid, with names', names().join() === 'Surprised,Happy,Pose 1,Pose 2,Surprised,Happy,Pose 3', { names: names() });
-      await arrows(me, '.ed-poses');
       const had = canvas(cards()[0]).toDataURL(), square = me.find({ key: 'front' }, 'front', 30);
       await me.click('[data-focus="pose:front.oh"]');
       const before = !me.one('[data-focus="do:plain"]');
