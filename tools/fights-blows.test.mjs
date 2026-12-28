@@ -136,7 +136,8 @@ for (const [a, b] of BODIES) {
         assert.equal(hits, fate === 'hit' ? 1 : 0, says);
         assert.ok(frames > 30 && over.length <= 1, `${says}: ${over.length} of ${frames} pictures, ${over.slice(0, 4).join('; ')}`);
         assert.ok(![...props].some(p => p.owner === A), `${says}: something of it stays`);
-        for (const me of [A, B]) assert.ok(me.anchor && Math.abs(me.rot) < 0.01, `${says}: ${me.design.id} is left turned by ${me.rot}`);
+        await world.until(() => A.anchor && B.anchor, 1000);   // (after a swoop it is still up there, and comes down first)
+        for (const me of [A, B]) assert.ok(Math.abs(me.rot) < 0.01, `${says}: ${me.design.id} is left turned by ${me.rot}`);
       }
     } finally { await world.close(); }
   });

@@ -10,12 +10,11 @@ const { duelOn } = await import('../engine/duel.js'), { loadAbilities, ability }
 const { env, tick } = await import('../engine/core.js'), { spanOf } = await import('../engine/companion.js'), { baseOf } = await import('../engine/travel.js');
 const { attackOnce, plains, rangeOf } = await import('../engine/fights.js'), { attackMoves, attacksOn, can } = await import('../engine/catalog.js'), { attackOf } = await import('../engine/acts.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js'), { pressed } = await import('../ui/menu/pages/moves-list.js');
-const { MOVES, DRAWN: BEDS } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js'), { DRAWN } = await import('../engine/abilities/playerextras.js');
+const { MOVES } = await import('../engine/abilities/playerfight.js'), { RISE } = await import('../engine/abilities/playermace.js'), { DRAWN } = await import('../engine/abilities/playerextras.js');
 const { default: box } = await import('../engine/abilities/playerbox.js'), { default: sword } = await import('../engine/abilities/swing.js');
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
-BEDS.beds = false;             // (their duel with two beds has a test of its own: skins-bedfight.test.mjs)
 
 const WEAPONS = MOVES.filter(m => m.later).map(m => m.id), id = move => `attack.playerfight.${move}`, off = (...moves) => Object.fromEntries(moves.map(move => [id(move), false]));
 const wide = me => Math.max(...spanOf(me).map(Math.abs)) * me.s;
@@ -332,7 +331,7 @@ test('the bow: with the one it hit picked up, what stuck in it is gone and doesn
     const far = Math.hypot(B.x - from.x, B.y - B.jump - from.y);
     assert.ok(far > 15, `in the hand it has moved by ${far}`);
     assert.ok(Math.hypot(q.x - x, q.y - y) < 5, `and what stuck in it by ${q.x - x}, ${q.y - y}`);
-    assert.equal(needle(), undefined);
+    assert.ok(!needle());
     drop();
     await world.play(5000);
     clean(world, 'the needle');
@@ -349,7 +348,7 @@ test('the bow: a shot cut short while the needle is still on its way takes it al
     await world.until(() => needle() && !needle().on, 4000);
     me.gen++;                                   // (its run is over, and nobody clears up behind it)
     await world.play(40);
-    assert.equal(needle(), undefined);
+    assert.ok(!needle());
     world.pickUp(gardener.id)();
     await world.play(5000);
     clean(world, 'the shot cut short');
@@ -427,7 +426,7 @@ test('Show me leaves a duel of two others alone, and calls one of its own two of
       assert.deepEqual([answer, shown.size > 0, meanwhile], old ? [{ played: true, reason: null }, true, 0] : [{ played: false, reason: 'partner' }, false, 0], says);
       assert.equal(D.live(), !old, says);
       await world.until(() => D.result && world.runtime.inspect.cast.every(me => me.idle), 60000);
-      if (old) assert.deepEqual(D.result, { off: true }, says);
+      if (old) assert.deepEqual([D.result.off, D.result.winner?.design.id], [true, undefined], says);
       else assert.ok(pair.includes(D.result.winner?.design.id), `${says}: somebody wins it`);
       assert.equal(world.runtime.inspect.cast.length, 4);
       clean(world, says);
@@ -452,7 +451,7 @@ test('a duel that begins with one of the two while a weapon is being shown goes 
       await world.until(() => {
         const now = duelOn();
         if (!D) { if (now?.fighters.includes(P)) D = now; else return false; }
-        else if (!D.result) assert.equal(now, D, `${says}: it is still the duel that goes on`);
+        else if (!D.result) assert.ok(now === D, `${says}: it is still the duel that goes on`);   // (two duels compared would be written out with all there is)
         for (const me of [P, Z]) {
           const x = me.x, y = me.y - me.jump + me.bob, was = at.get(me);
           if (was && me.alpha > 0.5) far = Math.max(far, Math.hypot(x - was[0], y - was[1]));

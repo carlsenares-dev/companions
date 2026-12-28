@@ -203,8 +203,7 @@ async function both(...runs) {
 }
 
 // Where it can stand on a surface: not over its ends (the floor ends at the sandcastle), with all
-// of it on the screen (wings reach further than the body) and, in the gallery, inside the picture. A duel can have things of its
-// own that are in the way and to stand on (D.ground: the covers round two beds, abilities/playerground.js).
+// of it on the screen (wings reach further than the body) and, in the gallery, inside the picture.
 function span(me, base, D) {
   const g = base?.geom();
   if (!g) return null;
@@ -213,8 +212,6 @@ function span(me, base, D) {
   const room = (me.shape.bw / 2 + 1) * me.s, now = newName({ ledge: base, dx: 0 }).ledge.geom() ?? g;
   let lo = Math.max(g.x1, now.x1) + room, hi = (base === FLOOR ? castleLeft() : g.x2) - room;
   if (D?.area) { lo = Math.max(lo, D.area.x1 + room); hi = Math.min(hi, D.area.x2 - room); }
-  const own = D?.ground?.free(me, base);
-  if (own) [lo, hi] = own.up ? [own.lo, own.hi] : [Math.max(lo, own.lo), Math.min(hi, own.hi)];
   if (hi < lo) return null;
   [lo, hi] = onScreen(me, me.s, lo, hi);
   // (Nearer to the side of the screen than this it counts as hidden there, however small it is: visibleOn in world.js. A website takes it
@@ -394,8 +391,8 @@ const inDuel = (g, D) => Object.assign(stoppable(g, () => !D.live()), { duel: tr
 // faster), as that is when a move begins; me.leap is how much higher it jumps than others for a while (2: twice as high).
 // The duel also knows until when nobody begins anything (calm), who's on the way to the other's surface (goes), who's
 // watching (watchers), the ultra going off (ultra) and since when two that shoot have been without room for it (short).
-// Somebody can have more with it than its attacks (the player skins: abilities/playerextras.js, and their beds). It says so as the duel begins
-// (`begins` in its kit), and the duel asks it from then on, all of them at one place (abilities/playerplaces.js): bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
+// Somebody can have more with it than its attacks (the player skins: abilities/playerextras.js). It says so as the duel begins (`begins` in its
+// kit), and the duel asks it from then on: bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
 // up at a blow that would decide it (without S: a big attack's), undo(attack) before the end or a big attack, sees(me) what it sees in the
 // place of the other one, when it can't see that one.
 function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, onGodResult, ultra }, favorGod = false) {
@@ -413,7 +410,6 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
   // (In every frame, right before they're drawn. Keep where the fighters were last seen if an attack is interrupted.)
   D.apart = now => {
     apart(now);
-    D.ground?.keeps(now);
     if (helping(D)) for (const keep of D.help.apart) keep(now);
     // (Called off, that holds until all they did has ended, and they have come down from there: finish.)
     if (D.result || D.live() || D.ultra?.on) for (const f of D.f.values()) {
@@ -458,14 +454,11 @@ const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
-// ledges (what to stand on). beds: two player skins with their beds (true) or without; else that is drawn. Such a duel (abilities/playerbedfight.js)
-// asks for a few things of its own: joy(g, victory), what whoever hasn't lost does at the end, and eyed ({ x, y }), where whoever watches looks for
-// a moment. The host supplies wins, onGodResult(won), canHelp(me)
+// ledges (what to stand on). The host supplies wins, onGodResult(won), canHelp(me)
 // and runHelper(me, action) for a separate, interruptible run.
 export function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts, !opts.shown);
   D.alone = opts.alone;
-  D.beds = opts.beds;
   if (!opts.shown && !opts.alone && opts.runHelper && (D.favor || D.fighters.some(me => me.design.id === 'aphrodite'))) {
     D.runHelper = opts.runHelper;
     D.canHelp = opts.canHelp;
@@ -478,7 +471,7 @@ async function fightOut(D) {
   duelBegins(D);
   try {
     try {
-      if (D.runHelper || D.parts || [...D.f.values()].some(f => f.ultra)) {
+      if (D.runHelper || D.extras || [...D.f.values()].some(f => f.ultra)) {
         const part = fightSupport();
         D.support = await (part?.then ? soon(D, part) : part);
         if (!D.live()) throw new Cancelled();
@@ -706,7 +699,7 @@ function tidy(D, me, savedFeet) {
 
 // If it's on a surface (not up in the air), it stands on it where it is: true.
 function standsOn(me, D) {
-  const below = surfaceBelow(me.x, me.y - 1, D.ground?.ledges(me.x));
+  const below = surfaceBelow(me.x, me.y - 1);
   if (Math.abs(below.g.y - me.y) >= 2 * me.s) return false;
   landHere(me, D);
   return true;
@@ -1450,7 +1443,7 @@ async function follow(D, g) {
   const want = half(foe) + half(me) + (rangeOf(me) === 'near' ? 20 : 40) * env.S, from = Math.sign(me.x - foe.x) || 1;
   const x = [from, -from].map(k => foe.x + k * want).find(c => c >= sp.lo && c <= sp.hi) ?? (foe.x - sp.lo > sp.hi - foe.x ? sp.lo : sp.hi);
   D.goes = me;
-  try { if (D.ground?.has(base) && D.ground.has(baseUnder(me))) await D.ground.climbs(g, x); else await onItsWay(D, g, { ledge: base, dx: x - sp.g.x1, rest: 'stand' }); } finally { D.goes = null; }
+  try { await onItsWay(D, g, { ledge: base, dx: x - sp.g.x1, rest: 'stand' }); } finally { D.goes = null; }
   f.next = clockNow() + rand(200, 600);
 }
 
@@ -1616,15 +1609,15 @@ function popBack(me, spot, D) {
 
 // It stands on whatever is under it, right away.
 function landHere(me, D) {
-  const below = surfaceBelow(me.x, me.y - 1, D.ground?.ledges(me.x)), sp = span(me, below.ledge, D);
+  const below = surfaceBelow(me.x, me.y - 1), sp = span(me, below.ledge, D);
   arrive(me, { ledge: below.ledge, dx: (sp ? clamp(me.x, sp.lo, sp.hi) : me.x) - below.g.x1, rest: 'stand' });
 }
 
 // Struck or let go of up in the air: straight down onto what is under it, whatever way down it has otherwise (a sled, a
 // parachute); tumbling, once round, if that's asked for. An edge across its body is nearer: up onto that. How far it fell.
 async function drop(D, g, tumbling = false) {
-  const me = g.me, s = me.s, x0 = me.x, y0 = me.y, lands = l => landsOn(me, l), there = D.ground?.ledges(x0), across = surfaceAcross(x0, y0 - height(me), y0, there, undefined, lands);
-  let below = surfaceBelow(x0, y0 - 1, there, undefined, lands);
+  const me = g.me, s = me.s, x0 = me.x, y0 = me.y, lands = l => landsOn(me, l), across = surfaceAcross(x0, y0 - height(me), y0, undefined, undefined, lands);
+  let below = surfaceBelow(x0, y0 - 1, undefined, undefined, lands);
   if (across && y0 - across.g.y < Math.abs(below.g.y - y0)) below = across;
   const sp = span(me, below.ledge, D), high = below.g.y - y0;
   const spot = { ledge: below.ledge, dx: (sp ? clamp(x0, sp.lo, sp.hi) : x0) - below.g.x1, rest: 'stand' };
@@ -1789,7 +1782,6 @@ async function ending(g, D) {
   if (R.off) { mark(me); await lookAround(g); }
   else if (R.assisted) { if (me === R.winner && fighterOf(D, R.loser).down) await helpsUp(g, D, R.loser); }   // (they have cheered)
   else if (R.peace) await befriend(g, D);
-  else if (D.joy && me !== R.loser) await D.joy(g, victory);
   else if (me === R.winner) await victory(g, D);
   else if (R.draw) { lookAt(me, foeOf(D, me)); await wait(300, g); await happyHop(g, 1); }
   else {
@@ -2029,7 +2021,7 @@ export async function watch(g, D) {
     while ((!D.result || kept()) && !struck()) {
       await tick(g);
       if (kept() && g.reserved.claimed.has(me)) continue;
-      const [A, B] = D.fighters, mid = D.eyed ?? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+      const [A, B] = D.fighters, mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       const close = !kept() && me.anchor && D.fighters.find(o => level(o, me) && Math.abs(o.x - me.x) < half(o) + half(me) + ASIDE * env.S);
       const move = { stop: null }, own = stoppable(g, () => move.stop);
       try {
