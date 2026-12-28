@@ -63,6 +63,7 @@ try {
       await put(`${name}-${letter}.jpg`, picture.slice(picture.indexOf(',') + 1));
     }
     console.log(name, JSON.stringify(await call('return desk.tell();')));
+    if (what === 'tell') { const { chops, attacks, last } = await call('return desk.reach();'); for (const c of [...attacks, ...chops].sort((a, b) => a.t - b.t)) console.log(name, JSON.stringify(c)); console.log(name, 'last', JSON.stringify(last)); }
     for (const l of page.logs.filter(l => l.level === 'error')) { console.log('error', l.text); process.exitCode = 1; }
     await page.send('Page.close').catch(() => {});
   }
