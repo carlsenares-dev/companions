@@ -20,7 +20,7 @@ export const moves = {
   'moves.own.rename': 'Rename',
   'moves.own.renameOne': 'Rename {name}',
   'moves.own.dropChanges': 'Discard changes',
-  'moves.own.yours': 'Yours: the attack you pick is used on every bug',     // over somebody's own attacks, which come after the companion's own
+  'moves.own.yours': 'Yours: one instead of all, for bugs',     // over somebody's own attacks, which come after the companion's own
   'moves.own.onlyFights': 'Only in fights',             // on an attack while one of somebody's own is played for bugs
   'moves.own.cannot': 'Can’t play',                     // on one that can't be played as the companion is now
   'moves.own.newer': 'Needs an update',                 // on one from a newer version of the app
@@ -29,7 +29,7 @@ export const moves = {
   'moves.own.no.wrong': 'Something about it doesn’t work. Open it and change it.',
   'moves.own.pushed': { one: '{names} doesn’t fit beside it any more.', other: '{names} don’t fit beside it any more.' },     // names: of other animations
   'moves.own.missing': 'It’s gone. Until it’s back, {name} does this without it.',     // after the name of the animation; name: of the companion
-  'moves.own.forget': 'Remove it',                      // the button beside that
+  'moves.own.forget': 'Forget it',                      // the button beside that
   'moves.own.plays': '{name} does “{animation}” now.',
   'moves.own.sinceOn': 'It’s in use. You’ve changed it since.',
   'moves.own.sinceOff': 'It’s saved, but not in use. You’ve changed it since.',

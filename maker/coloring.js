@@ -54,7 +54,6 @@
 //                                color comes from, so it stays as it was seen. A letter with a color chosen for it stays
 //                                unpainted there, so that a later choice still changes it
 //   rename(text)                 a text that shows nothing is no name
-//   step()                       with byStep, everything since the last call is one step for undo
 //   undo(), redo()               can() → { undo, redo }
 //
 // Where paint goes:
@@ -95,7 +94,7 @@ import { PAINT_LETTERS, isLetter } from '../engine/design-check.js';
 import { cleanName } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { namesOf } from '../engine/own-file.js';
-import { areAlike, behindOf, chosenEyes, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
+import { areAlike, behindOf, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { createHistory } from './source.js';
 
@@ -117,7 +116,7 @@ const mapRows = (rows, change) => rows.map((row, r) => Array.from(row, (ch, c) =
 const inRows = (signs, rows) => rows.map((row, r) => signs.slice(r * row.length, (r + 1) * row.length).join(''));
 const without = (set, keys) => new Set([...set].filter(one => !keys.includes(one)));
 
-export function openColoring(given, { skin, from, id, name, byStep = false } = {}) {
+export function openColoring(given, { skin, from, id, name } = {}) {
   // (Of a block, Clawd's body, it's the drawing that is colored: engine/block.js.)
   const design = asDrawing(given), isBlock = isBlockDrawing(design.body);
   const start = skin ? { from: skin.from } : startAt(design, from), it = figureOf(design, start.from), about = skin ? { id: skin.id } : { id };
@@ -135,39 +134,28 @@ export function openColoring(given, { skin, from, id, name, byStep = false } = {
   for (const [key, one] of it.about) if (one.isFirst) bare.grids.set(key, blankOf(it.today.get(key)));
   const kept = skin && openKept(), first = kept?.state ?? { ...bare, colors: start.colors ?? {} };
   const history = createHistory(first);
-  let current = first;
-  function step() {
-    if (history.now() === current) return false;
-    history.push(current);
-    return true;
-  }
-  function go(move) { const was = current; current = move(); return current !== was; }
   let begun;                                                          // (the skin it is before anything is done)
 
   return {
     moving: !!start.moving, lost: kept?.lost ?? [], another: !!kept?.another,
-    hasIris: Object.hasOwn(it.ours, 'iris'),
-    drawings: () => workOut(current).drawings,
-    worn: () => workOut(current).worn,
-    // The eyes while trying a color, with the choices already made for the rest of them.
-    trialEyes: choices => chosenEyes({ ...current.colors, ...choices }, it.body, design, ownSkin(design, it.from)),
-    result: () => resultOf(current),
-    paint, choose, setPlain, colorToo, rename, step,
-    undo: () => go(history.undo),
-    redo: () => go(history.redo),
+    drawings: () => workOut(history.now()).drawings,
+    worn: () => workOut(history.now()).worn,
+    result: () => resultOf(history.now()),
+    paint, choose, setPlain, colorToo, rename,
+    undo: () => history.now() !== history.undo(),
+    redo: () => history.now() !== history.redo(),
     can: history.can,
   };
 
   // ---------- what a person does ----------
   function change(next) {
-    if (next === current) return false;
-    current = next;
-    if (!byStep) step();
+    if (next === history.now()) return false;
+    history.push(next);
     return true;
   }
 
   function paint(key, squares, color) {
-    const on = it.today.get(key), now = current;
+    const on = it.today.get(key), now = history.now();
     if (!on || (color !== null && !isSolid(color))) return false;
     const w = on[0].length, places = new Set(squares.filter(([c, r]) => (on[r]?.[c] ?? EMPTY) !== EMPTY).map(([c, r]) => r * w + c));
     if (!places.size) return false;
@@ -204,7 +192,7 @@ export function openColoring(given, { skin, from, id, name, byStep = false } = {
   }
 
   function choose(letters, color) {
-    const state = settled(current), mine = [letters].flat().filter(one => Object.hasOwn(it.ours, one) && !/^#.{6}00$/.test(it.ours[one]));   // (what can't be seen stays so)
+    const state = settled(history.now()), mine = [letters].flat().filter(one => Object.hasOwn(it.ours, one) && !/^#.{6}00$/.test(it.ours[one]));   // (what can't be seen stays so)
     if (!mine.length || (color !== null && !isSolid(color))) return false;
     const colors = { ...state.colors, ...(color !== null && shadesOf(mine, color.toLowerCase(), it)) };
     if (color === null) for (const one of mine) delete colors[one];
@@ -212,7 +200,7 @@ export function openColoring(given, { skin, from, id, name, byStep = false } = {
   }
 
   function setPlain(key, on) {
-    const now = current, state = settled(now), isAll = keys => keys.every(one => state.plain.has(one));
+    const now = history.now(), state = settled(now), isAll = keys => keys.every(one => state.plain.has(one));
     if (!it.today.has(key)) return false;
     const { together, mates } = it.about.get(key);
     if (on) return isAll(together) ? false : change({ ...state, plain: new Set([...state.plain, ...together]) });
@@ -223,7 +211,7 @@ export function openColoring(given, { skin, from, id, name, byStep = false } = {
   }
 
   function colorToo(key) {
-    const now = current, isUnsure = (one, state) => stateOf(one, state) === 'unsure';
+    const now = history.now(), isUnsure = (one, state) => stateOf(one, state) === 'unsure';
     if (!it.today.has(key) || !isUnsure(key, now)) return false;
     const { group, together } = it.about.get(key), keys = [...new Set([...together, ...group])];
     let state = settled(now);
@@ -251,7 +239,7 @@ export function openColoring(given, { skin, from, id, name, byStep = false } = {
   }
 
   function rename(text) {
-    const now = current, called = cleanName(text);
+    const now = history.now(), called = cleanName(text);
     return called && called !== now.name ? change({ ...now, name: called }) : false;
   }
 
@@ -600,7 +588,7 @@ function figureOf(design, from) {
   }
   const drawn = new Map();
   for (const [key, rows] of today) for (const ch of rows.join('')) if (ch !== EMPTY) drawn.set(ch, (drawn.get(ch) ?? 0) + (about.get(key).isMain ? 1 : 0));
-  return { from: own ? from : undefined, body, today, figures, about, drawn, ours: oursIn(design, body, own ? from : undefined) };
+  return { from: own ? from : undefined, today, figures, about, drawn, ours: oursIn(design, body, own ? from : undefined) };
 }
 
 // What is drawn beside the body (limbDrawings in drawings.js), by families: a limb as the front shows it, the same one from the
@@ -631,19 +619,15 @@ function familiesOf(body, limbs) {
   });
 }
 
-// The dark squares of an open eye, as drawEyes in rig.js draws them.
-export const hasIris = (body, skin) => body.eyes?.style === 'block' || !!(skin?.eyes?.iris ?? body.eyes?.iris);
-
-// By letter, and by the names of the parts it has. from: in that skin.
+// By letter, and by the names of the parts it has (the eyes as drawEyes in rig.js draws them). from: in that skin.
 export function oursIn(design, body, from) {
   const own = from && design.skins[from], look = stillLook(design, from ?? 'original'), { style, color, white, iris, lid } = { ...body.eyes, ...own?.eyes }, out = {};
   for (const [key, value] of Object.entries({ ...body.palette, ...own?.colors })) if (isLetter(key, { made: false })) out[key] = value;
   const parts = { ...limbColors(body) };
   if (style && style !== 'none') {
-    const separate = hasIris(body, own);
-    if (style === 'pupil' || !separate) parts.eye = own?.eye ?? color ?? '#1A1A1A';
+    if (style === 'pupil' || (style !== 'block' && !iris)) parts.eye = own?.eye ?? color ?? '#1A1A1A';
     if (style !== 'notch') parts.white = white ?? '#FFFFFF';
-    if (separate) parts.iris = iris ?? '#1A1A1A';
+    if (iris || style === 'block') parts.iris = iris ?? '#1A1A1A';
     if (lid) parts.lid = lid;
   }
   for (const key of PARTS) if (Object.hasOwn(parts, key)) out[key] = solidIn(look, own?.colors?.[key] ?? parts[key]);
