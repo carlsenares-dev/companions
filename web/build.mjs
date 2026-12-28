@@ -215,7 +215,7 @@ const PRIVATE = {
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
   'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale coversAll discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
   'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'FARTHEST answersAsBefore buildToKeep isNear squareAt',

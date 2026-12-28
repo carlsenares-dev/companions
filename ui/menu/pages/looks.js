@@ -34,7 +34,7 @@ function lookOf(design, key, paint) {
 }
 
 export function looks(place, does) {
-  const { id } = place, me = does.runtime.inspect.all[id], { design } = me, now = settingsOf(me), { skin: worn, chute } = wornOf(me), look = lookOf(design, worn, now.paint), set = (partial, words) => does.set(id, partial, words);
+  const { id } = place, me = does.runtime.inspect.all[id], { design } = me, now = settingsOf(me), { skin: worn, chute, outfit, pattern: canopy } = wornOf(me), look = lookOf(design, worn, now.paint), set = (partial, words) => does.set(id, partial, words);
 
   // ---------- one of the choices ----------
   // Its name stands under it while the pointer or the keyboard is there. trying: what the big picture wears meanwhile. focus: its key.
@@ -61,7 +61,7 @@ export function looks(place, does) {
     if (!design.outfits?.includes(slot)) return null;
     // (The suits of a player skin are taller than it is: reaching a little over their field they don't make all the others tiny.)
     const { over = 0, ...box } = slot === 'body' ? SUIT : WORN;
-    const list = Object.keys(has).filter(key => key !== 'none'), dressed = key => ({ ...now.outfit, [slot]: key }), scale = scaleOf(list.map(key => [design, look, dressed(key)]), box.w, box.h + over, 3), title = t(slot === 'head' ? 'hat' : 'clothes');
+    const list = Object.keys(has).filter(key => key !== 'none'), dressed = key => ({ ...outfit, [slot]: key }), scale = scaleOf(list.map(key => [design, look, dressed(key)]), box.w, box.h + over, 3), title = t(slot === 'head' ? 'hat' : 'clothes');
     const one = (key, picture) => choice({ focus: `${slot === 'head' ? 'hat' : 'clothes'}:${key}`, label: called(key), on: (now.outfit[slot] || 'none') === key, isNamed: key !== 'none', trying: { outfit: { [slot]: key } }, pick: () => set({ outfit: { [slot]: key } }, key === 'none' ? title : called(key)), picture });
     return group(title, row(title, [one('none', h('span', { class: 'none' }, called('none'))), ...list.map(key => one(key, pic(me, { ...box, over, look, outfit: dressed(key), scale })))]));
   }
@@ -80,7 +80,7 @@ export function looks(place, does) {
   function parachute() {
     if (!possible(design, 'parachute') || !can(asChosen(me), 'parachute')) return null;
     const { color, pattern } = now.parachute, title = t('parachute'), isPlaying = does.isPlaying(id, 'parachute');
-    const cloth = (focus, label, on, next) => choice({ focus, label, on, sort: 'cloth', trying: { parachute: next }, pick: () => set({ parachute: next }, label), picture: pic(me, { ...CLOTH, look, top: true, most: 2, chute: { color: chute, pattern, ...next } }) });
+    const cloth = (focus, label, on, next) => choice({ focus, label, on, sort: 'cloth', trying: { parachute: next }, pick: () => set({ parachute: next }, label), picture: pic(me, { ...CLOTH, look, top: true, most: 2, chute: { color: chute, pattern: canopy, ...next } }) });
     const colors = [cloth('chute:match', t('looks.sameSkin'), color === 'match', { color: 'match' }), ...keys.filter(key => key !== 'original').map(key => cloth(`chute:${key}`, skinName(design, key), color === key, { color: key }))];
     const patterns = Object.keys(CHUTE_PATTERNS).map(key => cloth(`pattern:${key}`, patternName(key), pattern === key, { pattern: key }));
     const show = btn([icon(isPlaying ? 'stop' : 'play'), t('showMe')], async () => { const { played, reason } = await does.play(id, 'parachute'); if (!played && reason && reason !== 'replaced') does.say(t(['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed')); }, { focus: 'show:parachute', kind: 'small', 'aria-pressed': String(isPlaying) });

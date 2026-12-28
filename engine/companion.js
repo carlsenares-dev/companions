@@ -9,7 +9,7 @@ import { canSee, clickable } from './clickable.js';
 import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
-import { hatHeight, hatRow, clothesOf, hatOn, wornNow } from './outfits.js';
+import { hatHeight, hatRow, clothesOf, hatOn, outfitHere, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges, windowOf } from './world.js';
 import { placesHeld, piecesUnder } from './edges.js';
 import { playsFor } from './plays-here.js';
@@ -58,9 +58,10 @@ export function makeCompanion(design, s) {
     chute: 0,
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
-    // What was chosen for it (settings.js). `look` above and the parachute's color below are what it wears of that: a
-    // skin somebody made can be chosen and not be there.
-    chosen: { skin: 'original', chute: 'match', activity: null, does: {} },
+    // What was chosen for it (settings.js). `look` and `outfit` above and the parachute below are what it wears of that: a
+    // skin somebody made can be chosen and not be there, and a nightcap is on for the night only (wornForNow, else null).
+    chosen: { skin: 'original', chute: 'match', outfit: { body: 'none', head: 'none' }, pattern: 'plain', activity: null, does: {} },
+    wornForNow: null,
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, fall: null, win: null, atop: false, rig: null, babies: [], chair: null, bed: null,
   };
@@ -178,9 +179,9 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 // nor the hat it wears (its own, its skin's, or the nightcap while it sleeps).
 const rowsOf = (me, own) => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me, own);
 export const heightOf = (me, s = me.s) => Math.max(rowsOf(me) + 2, drawnReach(me).up) * s;   // (steam or a string may rise higher than its body)
-// `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: restoreHead).
+// `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: wearForNow).
 export function hatAbove(me, own = false) {
-  const worn = own && 'restoreHead' in me ? me.restoreHead : me.outfit.head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
+  const worn = (own && me.wornForNow ? outfitHere(me) : me.outfit).head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
   const { cols: [L0, R0], top = 0 } = me.design.body.head || { cols: [0, 0] }, capDown = !own && me.pose.capDown;
   const hat = head ? Math.max(0, hatHeight(head, capDown) - hatRow(head, { L0, R0, top, eyes: me.design.body.eyes?.at }, { capDown })) : 0;
   const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)

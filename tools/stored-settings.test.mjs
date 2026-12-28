@@ -27,7 +27,8 @@ for (const host of [browser, app, website]) test(`an edit leaves newer choices b
   const events = { races: true, parties: 'weekends', evil: false };
   const disk = host({ [BIT]: JSON.stringify(future), events: JSON.stringify(events) });
   const first = await open(disk, page), rt = first.runtime;
-  assert.deepEqual(rt.getCompanion('bit'), { ...defaults, paint: { B: false }, does: { chair: false }, plays: { sleep: WALK } });
+  assert.deepEqual(rt.getCompanion('bit'), { ...defaults, paint: { B: false }, does: { chair: false }, plays: { sleep: WALK },
+    outfit: { body: 'none', head: 'halo' }, parachute: { color: 'match', pattern: 'stars' } }, 'its hat and its pattern are chosen, and aren\'t here');
   assert.deepEqual(rt.getOptions().events, { evil: false });
   rt.setCompanion('bit', { outfit: { head: 'crown' }, parachute: { color: 'gold' } });
   rt.setCompanion('bit', { does: { lounge: false }, plays: { fly: WALK } });

@@ -139,7 +139,7 @@ for (const [id, scene, long] of SCENES) {
         await world.play(300);
         asBefore(me, `${scene.name}, ${taken} taken after ${ms} ms`); asBefore(F, `the friend, ${taken} taken after ${ms} ms`);
         assert.equal(F.outfit.head, 'none', `the friend keeps the hat (${ms} ms)`);
-        assert.equal('restoreHead' in F, false);
+        assert.equal(F.wornForNow, null);
         assert.equal(me.look, lookFor(me.design), `${id} is still drawn as somebody else (${ms} ms)`);
         assert.deepEqual(world.errors, []);
       } finally { await world.close(); }

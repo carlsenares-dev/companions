@@ -19,8 +19,9 @@ import { duelOn, duelApart } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
-import { applySettings, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wornOf } from '../engine/settings.js';
+import { applySettings, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wearChosen, wornOf } from '../engine/settings.js';
 import { choice, screenSize } from '../engine/setting-values.js';
+import { CHUTE_PATTERNS } from '../engine/props.js';
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
@@ -147,7 +148,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
       const page = looks.get(id) || {}, defaults = { size: page.size,
-        parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
+        parachute: { color: page.parachute?.color, pattern: choice(CHUTE_PATTERNS, page.parachute?.pattern) }, outfit: {} };
       if (page.skin !== undefined) {
         if (skinsFor(base).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
         else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
@@ -303,7 +304,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       me.carrier = null;
       me.moving = me.steady = false; me.dest = me.along = me.landing = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
-      acts.restoreHead(me);
+      wearChosen(me);
     }
 
     // On somebody's head or back (ontop.js) it is only while a meeting has it there.
@@ -1485,8 +1486,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // What was chosen; `worn` only when it wears something else, because a skin somebody made isn't here.
     function getCompanion(id) {
-      const me = companion(id), worn = wornOf(me), other = worn.skin !== me.chosen.skin || worn.chute !== me.chosen.chute;
-      return { ...settingsOf(me), ...(other && { worn }) };
+      const me = companion(id), { skin, chute } = wornOf(me), other = skin !== me.chosen.skin || chute !== me.chosen.chute;
+      return { ...settingsOf(me), ...(other && { worn: { skin, chute } }) };
     }
     const screenActivity = value => choice(ACTIVITY, value, 'normal');
     const storedEvents = text => cleanEvents(readRecord(text));

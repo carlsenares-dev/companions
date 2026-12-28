@@ -410,10 +410,7 @@ export const STRINGS = {
   placeIconsMac: 'Desktop icons and widgets',
   placeTaskbar: 'The taskbar’s search box',
   placeDock: 'The Dock’s icons',
-  placeWindows: 'Windows',
   placeApps: 'Inside apps',
-  insideApp: 'Inside {name}',
-  windowAppsNone: 'Open an app to see it here.',
   placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
   placeByHandIs: 'Also where they cover something',
   placeByHandOn: 'You can put them on any clear line, also where they cover what is behind them: click to switch it off',

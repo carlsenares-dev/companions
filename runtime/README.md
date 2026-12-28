@@ -255,11 +255,13 @@ different origins. The preview listens on its scene, so empty areas still reach 
   game. A Show me still plays on it. It applies at once: it stops where it is.
   `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
   letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
-  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. Any
-  other unknown key is the default.
+  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. A hat,
+  clothes or a parachute's pattern that isn't here (a newer version's) stays chosen and saved the same way:
+  nothing is on its head or its body, and the parachute is `plain`. Any other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
-  yet): what was chosen. It has `worn: { skin, chute }`, what the companion wears, only when one of
-  the two differs from that. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
+  yet): what was chosen, whatever the companion has on for a while (the nightcap of a nap, a hat it has
+  stolen). It has `worn: { skin, chute }`, what it wears of these, only when one of the two differs from
+  what was chosen. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
   (true as far as is known, for a storage without `unsaved`). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
   descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
 - `forNow(id, { activity, does })` has a companion go by another behavior level, by other switches or both for a while, as
@@ -713,12 +715,6 @@ can cancel safely. The engine handles visibility, walls, falling and routes; dis
 host's responsibility. The preview provider supplies its search bars, toolbars and text lines,
 including the extra geometry for rounded inside edges (`kind: 'pill'`). The website's provider
 is `web/page-world.js`: discovery on any page, scrolling, clipping and page occlusion.
-
-A host can withdraw support without closing a window. Keep the occluder with its ID, bounds and
-stacking order and set `walkable: false`. Omit all its surfaces (including split edges and places by
-hand) and undersides in the same snapshot on every monitor. The flag also takes away its walls,
-even for a companion already leaning or climbing. The window still hides what is behind it. To
-restore it, omit the flag and provide its places again.
 
 A surface can also say what fits on it (each optional; without them nothing changes):
 `room` is the free height above it in pixels, and a companion only takes the surface when its

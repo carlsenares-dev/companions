@@ -1,6 +1,7 @@
 // The chosen companion's page: who it is (its picture with a touch of its own color, its name and
 // description, on screen or not, the host's switches), its size and behavior, the buttons for the
 // page's sections that stay at the top while it scrolls, its looks and its actions.
+import { outfitHere } from '../engine/outfits.js';
 import { settingsOf } from '../engine/settings.js';
 import { STILL } from '../engine/activity.js';
 import { t } from './strings.js';
@@ -48,7 +49,7 @@ export function companionPage(ctx, me) {
 
 function hero(ctx, me) {
   const design = me.design, id = design.id, { on, text } = ctx.onScreen(me), name = companionName(design);
-  const sp = sprite(design, me.look, settingsOf(me).outfit), tint = mainColor(sp);
+  const sp = sprite(design, me.look, outfitHere(me)), tint = mainColor(sp);
   const card = h('section', { class: 'card hero' + (tint ? ' tinted' : ''), 'aria-label': name, 'data-section': 'general' },
     h('div', { class: 'portrait' }, picture(sp, ctx.smallPortrait ? fitScale([sp], 84, 80, 5) : fitScale([sp], 116, 100, 6))),
     h('div', { class: 'who' },

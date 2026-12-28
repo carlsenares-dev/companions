@@ -286,17 +286,13 @@ test('not where no snow can be seen beside it: it looks at who that was and that
   assert.deepEqual([leftOn(me()), gifts().held], [[], 0]);
 });
 
-for (const how of ['closed', 'switched off']) test(`not for snow that falls on it off a window that was ${how}`, async () => {
+test('not for snow that falls on it off a window', async () => {
   const windows = [[200, 1400, TOP], [900, 1100, 200, 300]];
   await withSome({ clawd: 1000 }, { windows });
   desk.mouse.to({ x: 640, y: 440 });
   await desk.play(5 * SECOND);
   const { gen } = me();
-  if (how === 'closed') desk.let([windows[0], []]);
-  else {
-    desk.screen.surfaces = desk.screen.surfaces.filter(s => s.ownerId !== 'w1');
-    desk.screen.occluders = desk.screen.occluders.map(w => w.id === 'w1' ? { ...w, walkable: false } : w);
-  }
+  desk.let([windows[0], []]);
   await desk.until(() => me().gen !== gen, 5 * SECOND);
   const before = ball();
   assert.deepEqual({ ...await goesOn(), flew: false }, NOTHING);

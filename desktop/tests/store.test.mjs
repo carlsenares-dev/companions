@@ -20,24 +20,6 @@ test('the size is 3 until one is chosen, and a saved size stays', () => {
   assert.equal(store({ [KEYS.size]: 'big' }).s.saved().size, 3, 'a broken one falls back');
 });
 
-test('window choices are independent of old contents choices, including for apps no longer seen', async () => {
-  const off = 'desktop.apps.windowsOff', master = 'desktop.places.windows';
-  const { s, sent } = store({ [APPS_OFF]: '["mail"]', [off]: '[null, " Notes ", 7, ""]', [master]: 'no' });
-  assert.equal(PLACES.windows, master);
-  assert.equal(s.placeOn('windows'), true);
-  assert.deepEqual(s.apps().map(a => [a.app, a.window, a.on]), [['mail', true, false], ['notes', false, true]]);
-  assert.equal(store({ [off]: '{bad' }).s.windowOn('Notes'), true);
-  assert.equal(store().s.windowOn('New'), true);
-  await s.allSent();
-  assert.deepEqual(sent, []);
-  s.setWindowOn(' MAIL ', false);
-  s.setPlace('windows', false);
-  await s.allSent();
-  assert.deepEqual(sent, [[off, '["notes","mail"]'], [master, 'false']]);
-  s.setWindowOn('NOTES', true);
-  assert.deepEqual([s.windowOn('notes'), s.windowOn('Mail'), s.placeOn('windows'), s.appOn('mail')], [true, false, false, false]);
-});
-
 test('somebody who had paused everyone: with a menu that has no button for that they are alive, and what was saved stays', async () => {
   const PAUSED = { [KEYS.alive]: 'false' };
   // A page as it is with this menu: its runtime with what it can be told, which hears everything that is changed.
@@ -443,7 +425,7 @@ test('the list shows the apps seen, most recent first, then any switched off it 
     7,
   ]);
   const { s } = store({ [APPS_SEEN]: seen, [APPS_OFF]: '["notepad.exe", "gone.exe"]' });
-  const plain = { window: true, web: null, page: false };
+  const plain = { web: null, page: false };
   assert.deepEqual(s.apps(), [
     { app: 'chrome.exe', name: 'Google Chrome', on: true, ...plain },
     { app: 'Notepad.exe', name: 'Notepad', on: false, ...plain },
@@ -475,7 +457,7 @@ test('where the web pages of an engine are on until somebody chooses, and both c
   await settle();
   assert.deepEqual(sent.slice(2), [[APPS_PAGES, '["com.example.chat","com.example.mail"]'], [APPS_PAGES_OFF, '[]']]);
   // One the list no longer has still shows, so it can be switched on again.
-  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', window: true, on: true, web: 'page', page: false }]);
+  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', on: true, web: 'page', page: false }]);
 });
 
 test("an app's web page that nobody chose is off where the app names no engine, and has a key of its own", async () => {
@@ -505,7 +487,7 @@ test("an app's web page that nobody chose is off where the app names no engine, 
   assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES_OFF, '["chrome.exe"]'], [APPS_PAGES, '["discord.exe"]']]);
   // A page switched on that the list no longer has still shows, so it can be switched off.
   const left = store({ [APPS_PAGES]: '["slack.exe", 4]' }).s;
-  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', window: true, on: true, web: 'page', page: true }]);
+  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', on: true, web: 'page', page: true }]);
   // A list that can't be read switches no page on.
   assert.equal(store({ [APPS_PAGES]: 'discord.exe' }).s.pageOn('discord.exe'), false);
   // From another page (the settings window), applied without being sent back.

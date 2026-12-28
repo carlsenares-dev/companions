@@ -10,7 +10,7 @@ import { writeMade } from '../../engine/made-file.js';
 import { designOf, small } from '../../tools/lib/drawn-skins.mjs';
 import { COLORS } from '../../ui/menu/css/look.js';
 import { STRINGS } from '../../ui/strings.js';
-import { WINDOWS_OFF, APPS_OFF, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
+import { APPS_OFF, APPS_PAGES_OFF, APPS_SEEN, CLICK_OPENS, CLICK_RULE, KEYS, PLACES } from '../app/store.js';
 import { servePages, startApp } from './fake-app.mjs';
 import { clickOn, handsOn } from './window-hands.mjs';
 
@@ -289,14 +289,13 @@ const listed = (kept, key) => JSON.parse(kept.store[key] || '[]');
 test('Where they walk: each place, Choose apps, an app and its pages go to the app as they are switched', { timeout: 120000 }, async t => {
   const { app, kept, hand } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: MAC });
   await hand.press('appentry');
-  for (const which of ['icons', 'taskbar', 'windows', 'apps', 'byHand']) {
+  for (const which of ['icons', 'taskbar', 'apps', 'byHand']) {
     const key = `place:${which}`;
     assert.equal(await hand.isOn(key), true, which);
     await hand.press(key);
     await hand.turned(key, false);
     await soon(() => kept.store[PLACES[which]] === 'false', `${which}: off in the app`);
-    if (which === 'apps') assert.equal(await hand.has('apps'), true, 'windows still have their choices');
-    if (which === 'windows') assert.deepEqual([await hand.has('apps'), await hand.has('place:apps')], [false, false]);
+    if (which === 'apps') assert.equal(await hand.has('apps'), false, 'there is nothing to choose then');
     await hand.press(key);
     await hand.turned(key, true);
     await soon(() => kept.store[PLACES[which]] !== 'false', `${which}: on again`);
@@ -313,58 +312,17 @@ test('Where they walk: each place, Choose apps, an app and its pages go to the a
   await hand.turned(`app:${CHAT}`, false);
   await soon(() => listed(kept, APPS_PAGES_OFF).includes(CHAT), 'an app that is only a page');
   await hand.press('apps');
-  assert.ok((await hand.text('apps')).endsWith(STRINGS.all), 'the windows are all still allowed');
+  assert.match(await hand.text('apps'), /Notes and Chat$/, 'closed, it says which are left out');
   await hand.undo();
   await soon(() => listed(kept, APPS_PAGES_OFF).join() === FOX, 'the last one back');
   assert.deepEqual(app.errors, []);
-});
-
-test('Windows, an app and its contents have separate Undo steps and a refused change goes back', { timeout: 120000 }, async t => {
-  const { app, kept, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN, [WINDOWS_OFF]: '["gone"]' }, config: { places: true, pagesOn: ['webkit'] } });
-  await hand.press('appentry', 'apps');
-  const appRow = `window:${FOX}`, inside = `app:${FOX}`, pages = `pages:${FOX}`;
-  for (const name of ['place:windows', appRow, 'place:apps', inside, pages]) {
-    app.fail.store_set = 1;
-    await hand.press(name);
-    await hand.hears(FAILED);
-    await hand.turned(name, true);
-    await hand.undo();
-    await hand.hears(STRINGS['frame.nothingToUndo']);
-  }
-  assert.deepEqual(app.errors, Array(5).fill('settings: write-failed'));
-  await hand.press('window:gone');
-  await hand.turned('window:gone', true);
-  await hand.undo();
-  await hand.turned('window:gone', false);
-  await hand.press(pages, inside, appRow);
-  await hand.turned(appRow, false);
-  assert.equal(await hand.has(inside), false);
-  await hand.press('apps');
-  assert.match(await hand.text('apps'), /Fox and gone$/);
-  await hand.press('place:apps', 'place:windows');
-  await hand.turned('place:windows', false);
-  await hand.undo();
-  await hand.turned('place:windows', true);
-  assert.equal(await hand.isOn('place:apps'), false);
-  await hand.undo();
-  await hand.turned('place:apps', true);
-  await hand.press('apps');
-  for (const name of [appRow, inside, pages]) {
-    await hand.turned(name, false);
-    await hand.undo();
-    await hand.turned(name, true);
-  }
-  assert.deepEqual(listed(kept, WINDOWS_OFF), ['gone']);
-  settings.send({ type: 'stored', key: WINDOWS_OFF, value: JSON.stringify([FOX]) });
-  await hand.turned(appRow, false);
-  assert.equal(await hand.has(inside), false);
 });
 
 test('the Accessibility row asks the Mac, and the places are there as soon as it lets them', { timeout: 120000 }, async t => {
   const { app, asked, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: { ...MAC, accessibility: false, dialog: true } });
   const button = '[data-section="accessibility"] button', rows = () => settings.evaluate(`[...document.querySelectorAll('[data-section="places"] [data-section]')].map(one => one.dataset.section)`);
   await hand.press('appentry');
-  assert.deepEqual(await rows(), ['place:icons', 'place:windows', 'apps', 'accessibility'], 'windows and widgets without permission');
+  assert.deepEqual(await rows(), ['place:icons', 'accessibility'], 'without it they find nothing but the widgets');
   assert.equal(await hand.text(button), STRINGS['access.allow']);
   await hand.press(button);
   await hand.reads('[data-section="accessibility"]', STRINGS['access.asked']);
@@ -374,7 +332,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   assert.deepEqual(asked('ask_accessibility')[1], { open: true });
   app.config.accessibility = true;
   await hand.sees('place:taskbar');
-  assert.deepEqual(await rows(), ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
+  assert.deepEqual(await rows(), ['place:icons', 'place:taskbar', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
   assert.ok((await hand.text('[data-section="accessibility"]')).includes(STRINGS['access.on']));
   // The pictures on the desktop have a row like it, for as long as companions go there.
   await hand.press('[data-section="pictures"] button');
@@ -384,7 +342,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   // Taken away again in System Settings.
   app.config.accessibility = false;
   await settings.until(`!document.querySelector('[data-focus="place:taskbar"]')`, 'the places go');
-  assert.deepEqual([await rows(), app.errors], [['place:icons', 'place:windows', 'apps', 'accessibility'], []]);
+  assert.deepEqual([await rows(), app.errors], [['place:icons', 'accessibility'], []]);
 });
 
 // ---------- the window around it ----------

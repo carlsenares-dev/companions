@@ -28,14 +28,13 @@ const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.pi
 export const CLICK_RULE = 'desktop.clickOpens', CLICK_OPENS = `${CLICK_RULE}.`;
 const RULES = ['all', 'none'];
 // Where companions go (src-tauri/src/places.rs reads the same keys): desktop icons, the taskbar's
-// search box, windows, inside apps, and where they cover something (only a person puts one there), 'false'
+// search box, inside apps, and where they cover something (only a person puts one there), 'false'
 // when switched off; the apps switched off on their own, a JSON list of app keys in lower case; the
 // apps whose web pages are switched on, and those whose are switched off, lists like it; the apps
-// with windows, most recently seen first (`{ app, name, file, web, engine }`, `web`
+// companions have been in, most recently seen first (`{ app, name, file, web, engine }`, `web`
 // 'page' or 'browser' for apps that show web content, `engine` what draws it, Chromium's if it isn't
 // said; written by the app only).
-export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', windows: 'desktop.places.windows', apps: 'desktop.places.apps', byHand: 'desktop.places.byHand' };
-export const WINDOWS_OFF = 'desktop.apps.windowsOff';
+export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', apps: 'desktop.places.apps', byHand: 'desktop.places.byHand' };
 export const APPS_OFF = 'desktop.apps.off';
 export const APPS_PAGES = 'desktop.apps.pages';
 export const APPS_PAGES_OFF = 'desktop.apps.pagesOff';
@@ -331,7 +330,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
   }
 
-  // Where companions go: `which` is 'icons', 'taskbar', 'windows', 'apps' or 'byHand'; on until switched off.
+  // Where companions go: `which` is 'icons', 'taskbar', 'apps' or 'byHand'; on until switched off.
   function placeOn(which) {
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     return cache.get(PLACES[which]) !== 'false';
@@ -340,7 +339,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     storage.set(PLACES[which], String(Boolean(on)));
   }
-  // The apps listed under `key` (WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF), as saved.
+  // The apps listed under `key` (APPS_OFF, APPS_PAGES, APPS_PAGES_OFF), as saved.
   function appList(key) {
     return jsonList(cache.get(key)).filter(a => typeof a === 'string').map(appKey).filter(Boolean);
   }
@@ -350,13 +349,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     const list = appList(listKey).filter(a => a !== key);
     if (listed) list.push(key);
     storage.set(listKey, JSON.stringify(list));
-  }
-  // The outside and inside choices are remembered separately, even while their master is off.
-  function windowOn(app) {
-    return !appList(WINDOWS_OFF).includes(appKey(app));
-  }
-  function setWindowOn(app, on) {
-    setListed(WINDOWS_OFF, app, !on);
   }
   function appOn(app) {
     return !appList(APPS_OFF).includes(appKey(app));
@@ -378,33 +370,31 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       if (appList(list).includes(appKey(app)) !== listed) setListed(list, app, listed);
     }
   }
-  // Every app with a switch: those with windows, most recently seen first, then any
+  // Every app with a switch: those companions have been in, most recently seen first, then any
   // switched off, or with its page switched on or off, that the list no longer has (named by their key).
-  // `{ app, name, window, on, web, page }`: `web` is 'page' (all it shows is its page), 'browser' (its own
+  // `{ app, name, on, web, page }`: `web` is 'page' (all it shows is its page), 'browser' (its own
   // controls and its pages) or null; `page` whether its page is switched on.
-  function apps(keep = []) {
+  function apps() {
     const out = [], keys = new Set();
-    const entry = (app, name, web) => ({ app, name, window: windowOn(app), on: appOn(app), web, page: pageOn(app) });
+    const entry = (app, name, web) => ({ app, name, on: appOn(app), web, page: pageOn(app) });
     for (const e of seenApps()) {
       const key = appKey(e.app);
       if (keys.has(key)) continue;
       keys.add(key);
       out.push(entry(e.app, typeof e.name === 'string' && e.name.trim() ? e.name.trim() : e.app, WEB.has(e.web) ? e.web : null));
     }
-    for (const [list, web] of [[APPS_OFF, null], [APPS_PAGES, 'page'], [APPS_PAGES_OFF, 'page'], [WINDOWS_OFF, null]]) {
+    for (const [list, web] of [[APPS_OFF, null], [APPS_PAGES, 'page'], [APPS_PAGES_OFF, 'page']]) {
       for (const key of appList(list)) {
         if (keys.has(key)) continue;
         keys.add(key);
         out.push(entry(key, key, web));
       }
     }
-    // Keep a switch that just cleared the last exclusion available for Undo in this window.
-    for (const key of keep) if (!keys.has(key)) out.push(entry(key, key, null));
     return out;
   }
 
   return {
     storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

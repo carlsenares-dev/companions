@@ -121,20 +121,16 @@ const PARTS = {
     opens.all(true); await drawn();
     await visit('Settings on a Mac');
     await fold('apps');
-    await until2('app:notes');
     await visit('Settings, the apps', page);
-    await pressed('place:apps', () => !focusOn('app:notes'));
-    await visit('Settings, only windows', page);
-    await pressed('place:apps', () => focusOn('app:notes'));
     await fold('apps', false);
-    store.setWindowOn('notes', false); await drawn();
+    store.setAppOn('notes', false); await drawn();
     await visit('Settings, all apps but one', page);
     const others = ['mail', 'maps', 'music'], had = store.apps();
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(['Notes', 'Mail', 'Maps', 'Music', 'Firefox'].map(name => ({ app: name.toLowerCase(), name }))) });
-    for (const name of others) store.setWindowOn(name, false);
+    for (const name of others) store.setAppOn(name, false);
     await drawn();
     await visit('Settings, one app of five', page);
-    for (const name of ['notes', ...others]) store.setWindowOn(name, true);        // (one that is off is in the list, whether it was seen or not)
+    for (const name of ['notes', ...others]) store.setAppOn(name, true);        // (one that is off is in the list, whether it was seen or not)
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: '[]' });
     await until(() => focusOn('apps')?.getAttribute('aria-disabled') === 'true', 'no apps');
     await visit('Settings, no apps yet', page);

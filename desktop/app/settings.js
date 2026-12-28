@@ -7,10 +7,10 @@
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
 // window, for each and for all at once; hiding everyone; and what only the app can set: where companions go
-// (desktop icons, the taskbar's search box, windows and the inside of apps, with
-// each app's icon; an app that shows web content with its page's switch and what
-// reading it costs; on macOS also the row for the Accessibility permission, access.js,
-// which a companion's offer opens the window at), "Extra sharp" (while a screen has the
+// (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
+// its icon; an app that shows web content with its page's switch and what
+// reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
+// it is given, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
 // pixels for it), starting with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; the version, with a look for a newer one, and
 // Licenses, which shows LICENSES.txt. The menu there was before (which-menu.js) has them from old-menu.js.
@@ -57,7 +57,7 @@ import { createClosing } from './closing.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { hiding, menuRows } from './menu-rows.js';
-import { createStore, KEYS, appKey, PLACES, WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
+import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
 import { tracked, unnamed } from './tracked.js';
@@ -241,8 +241,9 @@ async function loadIcon(app, size, key, letter) {
 }
 
 // macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
-// permission (null elsewhere: none needed), the desktop's widgets and ordinary windows without it.
-// The permission row stays below the switches when it is given, saying On.
+// permission (null elsewhere: none needed), the desktop's widgets without it. So until it is given the
+// section is their switch and the permission's row ("Allow…"), since the others would find nothing; then
+// all switches and the apps show, and the row stays below them, saying On.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
@@ -370,7 +371,7 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {

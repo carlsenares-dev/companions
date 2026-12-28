@@ -16,13 +16,13 @@ const ASKED = 'only when asked for';                         // (no word for how
 // The world of one monitor as the desktop hands it in (to_world_in in desktop/src-tauri/src/system/mod.rs): the windows from the back to the front
 // as { id: [left, top, right, bottom] }, clipped to the page; a taskbar at the bottom or none, or a Dock, which only lifts the
 // floor; a camera notch [left, bottom, right]. Or that of preview/world.js, which has a castle and says nothing of a floor.
-function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead, off = [] } = {}) {
+function desk(windows, { W, bar = 0, dock = 0, ceiling = 0, notch = null, spots = [], rest, castle, ahead } = {}) {
   const surfaces = [], occluders = [], front = Object.keys(windows).length + 1;
   Object.entries(windows).forEach(([name, [l, t, r, b]], i) => {
     const id = `win:${name}`;
     if (r <= 0 || l >= W || b <= 0 || t >= H) return;
-    if (t >= 0 && !off.includes(name)) surfaces.push(...edgesOf({ id, l, t, r }, { W, notch }));
-    occluders.push({ id, ...(off.includes(name) && { walkable: false }), z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
+    if (t >= 0) surfaces.push(...edgesOf({ id, l, t, r }, { W, notch }));
+    occluders.push({ id, z: i + 1, l: Math.max(0, l), t: Math.max(0, t), r: Math.min(W, r), b: Math.min(H, b), ...(ahead?.[id] && { ahead: { id, z: i + 1, ...ahead[id] } }) });
   });
   const y = H - Math.max(bar, dock + 6);
   if (bar) occluders.push({ id: 'taskbar:1', z: front, l: 0, t: y + 2, r: W, b: H });
@@ -693,23 +693,6 @@ test('of a covered part nothing is seen to fall: it is simply gone', () => {
     for (const lump of lumps) assert.ok(lump.x < front[0]);
     if (gone) assert.equal(p.heap('a'), undefined);
     else heap.h.forEach((h, c) => { if (!heap.show[c]) assert.ok(h < MOST * 0.3 + 1e-6, 'shaken off there, too'); });
-  }
-});
-
-test('switching off one, several or all windows treats their snow as if those windows closed', () => {
-  for (const off of [['a'], ['a', 'b'], ['a', 'b', 'c']]) {
-    const p = page(APART);
-    fill(p.field);
-    const before = p.heap('a').h.slice();
-    assert.deepEqual(p.to(APART, { off }), []);
-    assert.equal(p.field.landOwner[40], 'floor');
-    const fell = p.wait(250);
-    assert.equal(fell.length > 0, off.length === 1);
-    for (const name of off) assert.equal(p.heap(name), undefined);
-    p.to(APART, { off: [] });
-    assert.equal(p.field.landOwner[40], 'win:a');
-    if (off.length === 1) assert.equal(sum(p.heap('a').h), 0);
-    else same(p.heap('a').h, before);
   }
 });
 

@@ -22,24 +22,19 @@ export function menuHost({ runtime, canvas }) {
     restore(saved) { ({ rule, own } = saved); },
   };
 
-  const now = { sharp: false, login: true, full: false, attacks: true, icons: true, dock: true, windows: true, inside: true, off: new Set(['Mail']), outside: new Set(), pages: true, byHand: true };
+  const now = { sharp: false, login: true, full: false, attacks: true, icons: true, dock: true, inside: true, off: ['Mail'], pages: true, byHand: true };
   const row = (key, label, more) => ({ key, label, on: now[key], set(on) { now[key] = on; }, ...more });
-  const choice = (key, name, label, off, rows) => ({ key: `${key}:${name}`, label, rows, on: !off.has(name),
-    set(on) { if (on) off.delete(name); else off.add(name); } });
-  const app = name => choice('window', name, name, now.outside, () => now.inside ? [
-    choice('app', name, t('insideApp', { name }), now.off, () => name === 'Browser' ? [row('pages', t('itsPages'), { hint: t('costBrowser') })] : []),
-  ] : []);
+  const app = label => ({ key: `app:${label}`, label, on: !now.off.includes(label), set(on) { now.off = on ? now.off.filter(one => one !== label) : [...now.off, label]; },
+    ...(label === 'Browser' && { rows: () => [row('pages', t('itsPages'), { hint: t('costBrowser') })] }) });
   // (Each time another of the three answers there are, after a moment.)
   let looks = 0;
   const look = () => new Promise(done => setTimeout(done, 700, ['newest', 'newer', 'unknown'][looks++ % 3]));
   const APPS = ['Browser', 'Mail', 'Notes', 'Calendar'];
-  const summary = () => now.outside.size > 3 ? t('countOn', { n: APPS.length - now.outside.size, m: APPS.length }) :
-    now.outside.size ? t('chooseAppsNot', { names: new Intl.ListFormat(language(), { type: 'conjunction' }).format(now.outside) }) : t('all');
   const settings = {
     size: () => [row('sharp', t('extraSharp'), { hint: t('extraSharpCosts') })],
     computer: () => [row('login', t('startMac')), row('full', t('overFullScreen')), row('attacks', t('bigAttacksOver'), { hint: t('bigAttacksOverAbout') })],
-    walk: () => [row('icons', t('placeIconsMac')), row('dock', t('placeDock')), row('windows', t('placeWindows')),
-      ...(now.windows ? [row('inside', t('placeApps')), { key: 'apps', label: t('chooseApps'), says: summary(), rows: () => APPS.map(app) }] : []),
+    walk: () => [row('icons', t('placeIconsMac')), row('dock', t('placeDock')), row('inside', t('placeApps')),
+      ...(now.inside ? [{ key: 'apps', label: t('chooseApps'), says: now.off.length ? t('chooseAppsNot', { names: new Intl.ListFormat(language(), { type: 'conjunction' }).format(now.off) }) : t('all'), rows: () => APPS.map(app) }] : []),
       row('byHand', t('placeByHand'), { hint: t('placeByHandIs') })],
     about: () => [versionRow({ version: '0.9', look }), { key: 'licenses', label: t('licenses'), hint: t('licensesHint'), text: t('settings.open'), go: () => 'In the app, a window with the licenses opens' }],
   };

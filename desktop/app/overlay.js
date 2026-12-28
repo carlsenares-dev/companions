@@ -90,21 +90,14 @@ const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCan
 // layer reports nothing yet) it is just the screen.
 // The bottoms of its windows (and of a taskbar at the top) are undersides a companion can hang
 // from (a bat roosting: engine/world.js), with the room below them down to the floor.
-// A window switched off still covers what is behind it, including on monitors showing only part of it.
-function undersides({ occluders = [], undersides: given, floor, viewport }) {
-  if (given) {
-    const off = new Set(occluders.filter(o => o.walkable === false).map(o => o.id));
-    return given.filter(u => !off.has(u.ownerId));
-  }
-  return occluders.filter(o => o.walkable !== false).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
-    room: (floor?.y ?? viewport.height - 6) - o.b }));
-}
+const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
+  room: (world.floor?.y ?? world.viewport.height - 6) - o.b }));
 // Its windows really lie over each other: one in front of what a companion is on covers the companion, too (engine/cover.js).
 // Not the strip of a taskbar or a Dock, which is wider than what can be seen of it: nobody rests under that, but it cuts nobody.
 const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
 const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
 // From a big attack in a duel on, until the duel is over, those it is about are in front of all of them, unless somebody switched that off.
-const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: undersides(world) });
+const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
 let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
@@ -470,10 +463,7 @@ function takeWorld(event) {
   if (!moved && windows() === before) return;
   // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
   // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
-  // A wall or an underside can go away while the window and the surface beneath it stay put.
-  const off = new Set(current.occluders.filter(o => o.walkable === false).map(o => o.id));
-  const lostSupport = off.size && previous.occluders.some(o => o.walkable !== false && off.has(o.id));
-  if (moved || lostSupport || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
+  if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
 }
 
 async function hostEvent(event) {
