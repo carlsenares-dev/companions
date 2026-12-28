@@ -188,12 +188,18 @@ export function snow(page, job, options) {
 
   // The snow's things (a ball, a hill to press into) are there for a pointer, and not where that is on a control of the page: a press there is
   // the page's, whatever snow lies over it. (Nobody knows of a finger before it presses: those are the page's as well.)
-  function forPage(things, { gesture, changed }) {
+  function forPage(things, { gesture, changed, shown }) {
     let at = null, all = [], gives = true;       // gives: they give way just now
     const isOn = ({ x, y, width, height }) => at.x >= x && at.x <= x + width && at.y >= y && at.y <= y + height;
     const looks = () => { gives = !at || (all.some(({ parts }) => parts.some(isOn)) && page.world.controlAt(at.x, at.y) === true); };
     return { ...things,
-      regions() { all = things.regions(); looks(); return gives && !gesture.busy() ? [] : all; },
+      // On pause the runtime asks for regions if there is anything to forget.
+      any: () => !!at || things.any(),
+      regions() {
+        if (at && !shown()) things.pointerAt(at = null);
+        all = things.regions(); looks(); return gives && !gesture.busy() ? [] : all;
+      },
+      press(...args) { return gives ? null : things.press(...args); },
       pointerAt(pt) {
         const gave = gives;
         at = pt;

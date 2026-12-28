@@ -8,7 +8,7 @@ import { makeStage, ability, loadAbilities, hooks, props, FLOOR } from './lib/pr
 
 const { asOne, pointerInput, resetPointer } = await import('../engine/pointer.js');
 const { travelTo } = await import('../engine/travel.js');
-const { spawnPest } = await import('../engine/pests.js');
+const { spawnPest } = await import('../engine/pestkinds.js');
 const { sleep } = await import('../engine/acts.js');
 const { looks } = await import('../engine/abilities/bigeyes.js');
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));

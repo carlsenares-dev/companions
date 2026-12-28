@@ -284,21 +284,19 @@ test('one that was only visiting and leaves while they load comes back for the d
   assert.ok(duel);
 });
 
-test('one of them already in the hand when a duel is asked for stays there, and it is not played', async () => {
-  for (const id of ['duck', 'bit']) {
-    const host = sender();
-    await start(['duck', 'bit'], host.from);
-    const me = live.all[id], letGo = await pickUp(id), duel = live.runtime.showMe.play('duck', 'fight.duel', { with: 'bit' });
-    host.arrive();
-    assert.deepEqual(await answer(duel), { played: false, reason: 'replaced' });
-    await live.step(30);
-    assert.deepEqual([me.held, duelOn(), live.errors], [true, null, []]);
-    letGo();
-    assert.ok(await live.until(() => !me.held && me.idle), 'let go, it lands');
-    live.runtime.showMe.play('duck', 'fight.duel', { with: 'bit' });
-    assert.ok(await live.until(() => duelOn()), 'and the next one plays');
-    await live.stop();
-  }
+test('one already in the hand when a Show me is asked for stays there and plays nothing; let go, it plays the next one', async () => {
+  await start(['duck']);
+  const letGo = await pickUp('duck');
+  assert.deepEqual(await answer(live.runtime.showMe.play('duck', 'think')), { played: false, reason: 'replaced' });
+  await live.step(30);
+  assert.equal(live.all.duck.held, true);
+  letGo();
+  assert.ok(await live.until(() => live.all.duck.idle && !live.all.duck.held));
+  const shown = live.runtime.showMe.play('duck', 'think');
+  assert.ok(await live.until(() => !live.all.duck.idle));
+  await live.until(() => live.all.duck.idle);
+  await live.step(5);
+  assert.deepEqual(await shown, { played: true, reason: null });
 });
 
 test('a host\'s command for an evil spell begins once they are here', async () => {

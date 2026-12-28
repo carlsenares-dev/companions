@@ -10,7 +10,7 @@ import { heightOf } from '../engine/companion.js';
 const { pointerInput, resetPointer, ledBy, play: playPointer, spotBeside, halfWidth, clearOf } = await import('../engine/pointer.js');
 const { sleep } = await import('../engine/acts.js');
 const { travelTo } = await import('../engine/travel.js');
-const { spawnPest } = await import('../engine/pests.js');
+const { spawnPest } = await import('../engine/pestkinds.js');
 const { share, wealth } = await import('../engine/abilities/robinshare.js');
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
 const robin = read('robin-hood'), leprechaun = read('leprechaun'), duck = read('duck');

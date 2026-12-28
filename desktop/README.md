@@ -1748,7 +1748,8 @@ are exercised when releasing. In a trial **check** only warns about the environm
   --latest=false`).
 - **Without the Developer ID** the Mac app is signed ad hoc and not notarized: the workflow says so (a
   warning), and the draft's text tells people how to open it anyway (Privacy & Security > Open
-  Anyway). With it, the app and the disk image are notarized and stapled, so it opens without any question.
+  Anyway). With it, the app and the disk image are notarized and stapled, so macOS only asks once whether
+  to open an app from the internet.
 - The installer isn't code-signed yet, so Windows SmartScreen warns about it ("More info", "Run
   anyway"). Code signing (Windows, macOS) is separate from the updater's signature, which is always
   required.
