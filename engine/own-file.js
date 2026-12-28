@@ -15,7 +15,7 @@
 //                  on: the drawing it was colored on, in the companion's letters.  ink: a grid over it, letters of "inks"
 //   PLAY = { "id", "name", "as": one of MOMENTS (play-moments.js), "view": "front" | "side",
 //            "back": true or missing,                     true: 1 2 3 2, and that is one round
-//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack: a picture's number, from 0). The others have none
+//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack, fight: a picture's number, from 0). The others have none
 //            "pictures": [{ "art": rows, "ms", "head": { "cols": [c, c], "top": r } or missing }] }
 //   colors, on (animation) = { letter: "#rrggbb" }, the letters of the pictures, and { "view", "palette", "art" }, the
 //            companion's main drawing as it was, with the colors of its limbs by their names ("arms", "legs", …: LIMBS);
@@ -249,7 +249,7 @@ const roundMs = (pictures, back) => msOf(pictures) + (back ? msOf(pictures.slice
 function numberOf({ as, stride, times, hit }, pictures, round) {
   if (as === 'walk') return typeof stride === 'number' && stride >= 2 && stride <= 96 ? { stride } : null;                 // (in parts of a square too)
   if (as === 'idle') return isWhole(times, 1, 20) && times * round <= LONGEST.idle ? { times } : null;
-  if (as === 'attack') return isWhole(hit, 0, pictures - 1) && round <= LONGEST.attack ? { hit: hit + 0 } : null;          // (+ 0: -0 is 0)
+  if (as === 'attack' || as === 'fight') return isWhole(hit, 0, pictures - 1) && round <= LONGEST[as] ? { hit: hit + 0 } : null;   // (+ 0: -0 is 0)
   return round <= (LONGEST[as] ?? Infinity) ? {} : null;
 }
 

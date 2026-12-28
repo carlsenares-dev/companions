@@ -7,10 +7,11 @@
 //   walkIn(play, ledge, toX, g, options) as an ability's walk (abilities.js)
 //   sleepIn(play)                        as an ability's sleep: made anew for each nap
 //   attackIn(play)                       as an ability's attack
+//   fightMove(me, f, about)              one of those for a fight as a move of a duel (fights.js), or null: with a blow as blows.js has them
 //   danceIn(play)                        one move of a dance (dance in together.js), made anew for each: { frame(me, beat), cutShort(me) }
 //   flying(me, trip)                     runs a way of its own with the pictures on it
 //   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves, and its
-//                                        dances as "dance", which no design has in its file
+//                                        dances as "dance" and those for a fight as "fight", which no design has in its file
 //
 // Each begins with its first picture. Only the editor's preview wants another beginning: `me.playFrom` is the number of a
 // picture, which somebody just changed, or { ms }, how far into a round. The next one to play takes it, once.
@@ -20,16 +21,17 @@
 // companion has its own size again at once.
 
 import { clockNow } from './clock.js';
-import { animate, clamp, easeInOut, env, lerp, tick } from './core.js';
+import { animate, chance, clamp, easeInOut, easeOut, env, lerp, pick, tick } from './core.js';
 import { baseOf, edgesIn, heightOf, reachOf, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
 import { can } from './catalog.js';
 import { unseen } from './cover.js';
 import { registerAbilities } from './abilities.js';
+import * as fx from './particles.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
 import { calm, chase, clearOf, eyesOn, halfWidth, pointerAt, spotBeside, target } from './pointer.js';
 import { SWITCHED, isSwitched } from './play-moments.js';
-import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, untilNext } from './play-pictures.js';
-import { bringPlayer } from './plays-here.js';
+import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, tipOf, untilNext } from './play-pictures.js';
+import { bringPlayer, isPlayName } from './plays-here.js';
 import { buildCompanion } from './rig.js';
 export { playNow, playOf, roomOf } from './play-pictures.js';
 
@@ -187,6 +189,120 @@ export const attackIn = play => async (g, mite) => {
 // For a duel, where the other answers in time: [ms until it hits, ms altogether].
 const TURNS = 160;
 const attackTime = (me, play) => [TURNS + startOf(play, play.hit), 2 * TURNS + roundMs(play)];
+
+// ---------- a duel ----------
+// One for a fight is a blow of a duel (ready and strike, as blows.js has them), so whatever a duel does about a blow holds for it too: the
+// other one sees it coming, gets out of its way or doesn't, and it is broken off when that one is gone. It draws itself together, goes over
+// until the picture that hits touches the other one, and shows its pictures at their own pace. The blow is judged by that picture: it lands
+// where that is at the other one as both are drawn then, else it goes past in front of it. A picture that reaches less far than its body
+// does as it stands there (a jump on the spot) counts with that, so it lands from right beside the other one.
+const WIND = 300;               // how long it draws itself together, ms
+const LONG = 1200, LONGER = 2400;   // a blow that comes later than this after the first picture costs the other one more, and is easier to get away from: most from LONGER on
+const HEAVY = 1.5, SLOW = 0.25; // ... so much more, and so many of those that would have hit don't
+const BESIDE = 1, INTO = 1;     // how near they get (pixels at screen size): two that fight are kept so far apart (bodies.js), and the picture that hits goes so far into the other one
+const TOUCHES = 2;              // ... and how much air there may be between them at a blow that lands
+const SHORT = { back: 3, hop: 2, block: 12 };   // ... and how much is left to one that gets out of its way so, or it would look like a blow that landed (as with the plain ones: blows.js)
+const CATCHES_UP = 100, CATCH = 0.2;   // pictures that reach further before that one hold it off: then it goes on up to the other so long (ms), so fast (pixels a ms)
+
+// How much air there is between it and the other one as it stands there, and with that picture on (pixels at screen size, Infinity where one is
+// over the other).
+function airWith({ me, air }, play, i) {
+  const { shape, view, pose: { variant } } = me, design = me.look.design || me.design;
+  try {
+    Object.assign(me, { view: play.view, shape: { ...me.shapes[play.view === 'side' ? 'side' : 'normal'] } });
+    me.pose.variant = null;
+    const stands = air();
+    me.shape = shapeIn(design, play, i);
+    me.pose.variant = play.steps[i][0];
+    return [stands, air()];
+  } finally { Object.assign(me, { shape, view }); me.pose.variant = variant; }
+}
+
+function blowOf(play, until) {
+  const near = k => Math.min(...airWith(k, play, play.hit)) <= TOUCHES;
+  // How far it has to go until that picture is at the other one: never further than right beside it.
+  const toGo = k => {
+    const [stands, shows] = airWith(k, play, play.hit), left = Math.min(stands - BESIDE, shows + INTO);
+    return (Number.isFinite(left) ? left : k.gap()) - (k.way ? INTO + (SHORT[k.way] ?? 0) : 0);
+  };
+  const comesOver = gap => clamp(gap * 8, 90, 230);
+  return {
+    id: play.id, label: play.label ?? play.id, wind: WIND, first: gap => comesOver(gap) + until, rest: roundMs(play) - until,
+    async ready({ me, g, dir, go }, ms) {
+      const side = play.view === 'side', j0 = me.jump, low = me.shapes[side ? 'sideSquash' : 'squash'];
+      setShape(me, side ? 'side' : 'normal', play.view, dir);
+      snapShape(me);
+      go(0);                                                   // (from the side it can be wider, and it stands at the end of something)
+      Object.assign(me, { rotAround: 'feet', bob: 0, ...(low && { shape: { ...low }, nextMorph: clockNow() + ms }) });
+      me.pose.eyes = dir < 0 ? 'left' : 'right';
+      fx.star(me.x + dir * me.shape.bw / 2 * me.s, me.y - me.jump - heightOf(me) * 0.6, ms + 120);
+      await animate(ms, g, t => { me.rot = -dir * 0.13 * easeOut(t); me.jump = j0 * (1 - t * t); });
+    },
+    async strike(k, ms) {
+      const { me, g, S, dir } = k;
+      Object.assign(me, { rot: 0, jump: 0 });
+      snapShape(me);
+      if (!plays(me, play)) return;
+      await over(k, toGo, ms - until);
+      if (!plays(me, play)) return;
+      const design = me.look.design || me.design, from = beginsAt(me, play), by = until + Math.min(play.steps[play.hit][1], CATCHES_UP);
+      let struck = false, last = clockNow();
+      const blow = now => {
+        const passed = clockNow() - last;
+        last = clockNow();
+        if (struck) return;
+        if (!k.way && S.mode === 'on' && now < by && !near(k)) { k.go(dir * clamp(toGo(k), 0, CATCH * passed)); if (!near(k)) return; }
+        struck = true;
+        const { out, up } = tipOf(play, design, play.hit, dir > 0 || mirrors(play, design)), { foe } = k, y = me.y - up * me.s;
+        if (S.mode === 'on' && near(k)) S.at = { x: foe.x - dir * foe.shape.bw / 2 * foe.s, y: clamp(y, foe.y - heightOf(foe), foe.y - foe.s) };
+        else S.freeze({ x: me.x + dir * out * me.s, y });
+        S.hit = 1;
+      };
+      await run(g, play, roundMs(play) - from, t => { if (from + t >= until) blow(from + t); else last = clockNow(); }, from);
+      if (plays(me, play)) blow(Infinity);                     // (a long frame went past it)
+    },
+  };
+}
+// Over to the other one in a low leap, all the way to where that one is by then, or to right in front of one that steps back. When it gets out of
+// the way otherwise, on to where it stood. And a step back, where it is too close for what reaches so far.
+async function over(k, toGo, ms) {
+  const { me, g, S, dir } = k, follows = !k.way || k.way === 'back', goes = toGo(k), from = follows ? goes : Math.max(0, goes), most = Math.max(CATCH, 3 * Math.abs(from) / ms);
+  let done = 0, last = clockNow();
+  try {
+    await animate(ms, g, t => {
+      const now = clockNow(), left = toGo(k), x = from * easeOut(t);
+      const dx = clamp(follows && S.mode === 'on' ? left - (from - x) : SHORT[k.way] ? Math.min(x - done, left) : x - done, from < 0 ? most * (last - now) : 0, most * (now - last));
+      last = now;
+      if (dx) k.go(dir * dx, true);
+      done += dx;
+      me.jump = 4 * 1.5 * me.s * t * (1 - t);
+    });
+  } finally { me.jump = 0; me.pose.legs = 'stand'; }
+}
+
+// All it has for a fight that can play now, as moves: by the name of the switch (playName), with what the blow costs the other one (power)
+// and how much easier it is to get away from (slow: so often it doesn't hit where another would). reach: the blow judges that itself.
+const fightMoves = me => playsOf(me).filter(({ as }) => as === 'fight').map(play => {
+  const until = startOf(play, play.hit);
+  return { id: playName(me.design, play), play, blow: blowOf(play, until), reach: Infinity, power: until > LONG ? HEAVY : 1, slow: SLOW * clamp((until - LONG) / (LONGER - LONG), 0, 1) };
+});
+// Which of them it begins now, or null. f: its side of the duel (fights.js), with what it has begun so far (moves). about:
+//   id     this one, by its name, also one that is switched off
+//   near   whether the other one is close enough. From further off none begins
+//   how    'quick' right after a miss of the other one: then rather one that hits soon. 'big' for the blow that would decide it, which has to
+//          cost all the other one has left (hp). 'due': whether one ought to come, as none has yet
+//   far    it is one that shoots, which has the other one close only now and then
+// Whoever made one wants to see it: so it comes early in a duel, and as the third thing at the latest. But at most half of what somebody
+// begins are drawn ones, and none comes twice running.
+const FIRST = [0.45, 0.7], AGAIN = 0.4, SOON = 900;
+function fightMove(me, { moves, lastMove }, { id = null, near = true, how = null, hp = 0, far = false }) {
+  if (id) return fightMoves(me).find(m => m.id === id) ?? null;
+  const had = moves.filter(isPlayName).length;
+  if (!near || (had && 2 * (had + 1) > moves.length + 1)) return null;
+  const ok = fightMoves(me).filter(m => can(me, m.id) && m.id !== lastMove && (how !== 'quick' || !had || startOf(m.play, m.play.hit) <= SOON) && (how !== 'big' || m.power >= hp));
+  if (!ok.length || how === 'due') return (!had && ok[0]) || null;
+  return chance(had ? AGAIN : far ? 1 : FIRST[moves.length] ?? 1) ? pick(ok) : null;
+}
 
 // ---------- dancing ----------
 // Asked for every frame of the dance, since the beat waits for nobody: true while this move is on, false once it's over or the
@@ -390,7 +506,8 @@ export async function flying(me, trip) {
 // middle of its feet. plain: the pose it stands in (reachOf in companion.js).
 function edgesSeen(me, plain) {
   const { look } = me, design = look.design || me.design;
-  return playsOf(me).map(play => {
+  // (Not of those for a fight: only in a duel it is ever so wide, and there it isn't at rest.)
+  return playsOf(me).filter(({ as }) => as !== 'fight').map(play => {
     const edges = { left: 0, right: 0, up: 0 };
     play.steps.forEach(([variant], i) => {
       if (play.steps.findIndex(([look]) => look === variant) < i) return;
@@ -416,11 +533,11 @@ export function withPlays(design) {
     const move = play.as === 'travel' ? {
       travel: (spot, g, from, fault) => travelIn(spot, g, name, fault),
       goes: (me, spot, from) => travelFits(me, name, spot, from),
-    } : { idle: g => idle(g, name) };
+    } : play.as === 'fight' ? {} : { idle: g => idle(g, name) };                 // (a duel asks fightMove)
     return [name, { label: play.label, ...move }];
   })));
   return { ...design, moves };
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });
+bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, fightMove, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });

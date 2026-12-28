@@ -36,7 +36,7 @@
 // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
-import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
+import { actionsFor, attackMoves, possible, can, ownDance, ownFight, ownIdle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
@@ -52,8 +52,8 @@ const ROLES = {
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
 };
-// (An attack that takes another companion: one who fights, too.)
-const roleOf = (me, key) => ROLES[key] ?? (attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
+// (An attack that takes another companion, or that somebody drew for a duel: one who fights, too.)
+const roleOf = (me, key) => ROLES[key] ?? (ownFight(me.design).includes(key) || attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
 const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 

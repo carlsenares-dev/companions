@@ -43,7 +43,7 @@ import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
-import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
+import { can, canByDefault, possible, ownFight, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
 import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
@@ -215,6 +215,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixel
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { fightOf } from '../../tools/lib/drawn-fights.mjs';
 import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
@@ -4220,6 +4221,19 @@ const momentStrips = [
     g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
 ];
 
+// Attacks somebody drew for a companion's duels, on another companion: drawn back, a long arm out, and back again.
+const leans = (rows, by) => rows.map((row, r) => (r >= rows.length / 2 || !by ? row : by > 0 ? '.'.repeat(by) + row.slice(0, -by) : row.slice(-by) + '.'.repeat(-by)));
+const FIGHTS_MADE = [['bit', 'dino', 50, 'hits'], ['bit', 'dino', 50, 'and misses', { fate: 'out', way: 'back' }], ['clawd', 'bit', 10, 'hits'], ['fox', 'cerberus', 54, 'hits']];
+const fightMadeStrip = {
+  ...ACT, id: 'fight-made', title: 'Attacks somebody drew', S: 3, w: 70, h: 40, frames: 16, wrap: 8, start: ['floor', 28], longest: 20000, cast: [...new Set(FIGHTS_MADE.flatMap(([id, foe]) => [id, foe]))],
+  about: 'One of the pictures hits. The companion goes over until that one touches the other, and the blow lands there. When the other gets out of the way, it goes past.',
+  rows: ds => FIGHTS_MADE.map(([id, foe, at, what, how]) => {
+    const file = fightOf(ds[id], { times: [200, 260, 160], hit: 1, arm: 6, art: (rows, i) => leans(rows, [-1, 1, 0][i]) }), { design } = effective(ds[id], { animations: [file] }, error => { throw error; });
+    return { design, label: `${design.name}\n${what}`, with: [{ design: ds[foe], start: ['floor', at] }], setup: me => { me.shows = how; } };
+  }),
+  run: (g, w, [foe]) => fights.attackOnce(g, foe, { move: ownFight(g.me.design)[0], after: 200, ...g.me.shows, area: pictureOf(w), ledges: () => [FLOOR] }),
+};
+
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
@@ -4412,7 +4426,7 @@ async function kobanProof() {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
@@ -4484,6 +4498,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

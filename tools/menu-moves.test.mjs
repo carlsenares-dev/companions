@@ -67,9 +67,10 @@ test('what has no switch any more is what the engine says has none', () => {
 });
 
 test('each moment for which somebody can make an animation has one group', async t => {
+  const NOT_YET = ['fight'];                                   // (it plays, but the editor makes none and the menu has no row for it)
   const world = await live(['bit']);
   t.after(() => world.close());
-  assert.deepEqual(sorted(movesOf(world.runtime, world.me('bit')).flatMap(({ moments }) => moments)), sorted(MOMENTS));
+  assert.deepEqual(sorted(movesOf(world.runtime, world.me('bit')).flatMap(({ moments }) => moments)), sorted(MOMENTS.filter(as => !NOT_YET.includes(as))));
 });
 
 test('which group: by its own moves and by what it starts with, not by a name', async t => {

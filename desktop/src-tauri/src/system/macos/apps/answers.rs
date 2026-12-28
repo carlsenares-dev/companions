@@ -269,10 +269,13 @@ fn a_slow_text_view_is_read_whole_over_a_few_turns() {
     assert_eq!(next(&mut looker, &w, LATER, false), (vec![30], false));
     assert_eq!(views.borrow()[0].asked, 60);
     // Somebody types all the while: it is read again and again, and each round comes to its end. The places stay.
-    for _ in 0..12 {
+    // (How many turns a round takes is up to how fast this computer is.)
+    let mut turns = 0;
+    while turns < 12 || views.borrow()[0].whole < 2 {
+        assert!(turns < 200, "the second round never ends");
         assert_eq!(next(&mut looker, &w, SOON, true).0, [30]);
+        turns += 1;
     }
-    assert!(views.borrow()[0].whole > 1);
     // It scrolls in the middle of a round: what was known of it is gone, and only what was read since counts.
     while !looker.seen[&w.id].docs[0].text.lines.pending() {
         next(&mut looker, &w, SOON, true);
