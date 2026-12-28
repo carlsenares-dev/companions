@@ -8,7 +8,6 @@
 import { CSS, dress, icon, mountSettings } from './sheet-new.js';
 import { addStyles } from '../ui/styles.js';
 import { languageList } from '../ui/languages.js';
-import { keepInside } from './keep-inside.js';
 import { t } from '../ui/strings.js';
 import { language } from '../engine/i18n.js';
 
@@ -74,7 +73,6 @@ export function createSheet({ root, runtime, nonce, motion, setMotion, showMe, o
   const body = el('div', 'sheet-body');
   dialog.append(el('div', 'sheet-head', title, group, globe, close, languages), body);
   root.append(dialog);
-  keepInside({ root, dialog, signal });
 
   // Its texts, in the language now (again after the language changes).
   function texts() {
@@ -100,7 +98,7 @@ export function createSheet({ root, runtime, nonce, motion, setMotion, showMe, o
 
   // The menu shows every companion's picture: their designs load the first time it opens (their
   // moves only when one goes on screen or its page opens).
-  const mountPanel = () => { panel = mountSettings({ root: body, runtime, nonce, showMe, themeRoot: dialog, keysFrom: dialog, ...HERE }); };
+  const mountPanel = () => { panel = mountSettings({ root: body, runtime, nonce, showMe, themeRoot: dialog, ...HERE }); };
   function mount() {
     if (panel || loading) return;
     const ids = runtime.getCompanions();
