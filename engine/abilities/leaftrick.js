@@ -21,7 +21,6 @@ import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
 import { drawCopy } from './superposition.js';
 import { smoke } from './shapeshift.js';
-import { hatBack, hatOff } from './hatoff.js';
 import { headTop } from './ontop.js';
 import { drawTurned } from './weapons.js';
 
@@ -95,13 +94,11 @@ async function swish(g, n = 4) {
   p.variant = 'tails';
 }
 
-// Into its disguise: a hop, a puff of smoke, and only its tails are left of it. (As a friend it wears what the friend does, so its own hat
-// goes, too. The bush has it on.)
-async function disguise(g, leaf, friend = false) {
+// Into its disguise: a hop, a puff of smoke, and only its tails are left of it.
+async function disguise(g, leaf) {
   const me = g.me;
   await happyHop(g, 1);
   smoke(me);
-  if (friend) hatOff(me);
   leaf.alpha = 0;
   Object.assign(me.pose, { variant: 'tails', legs: 'none', eyes: 'center' });
   await wait(120, g);
@@ -111,7 +108,6 @@ async function disguise(g, leaf, friend = false) {
 async function reveal(g, leaf) {
   const me = g.me, p = me.pose;
   smoke(me);
-  hatBack(me);
   Object.assign(p, { variant: null, legs: 'stand' });
   pulse(me, 'stretch');
   leaf.alpha = 1;
@@ -138,7 +134,7 @@ export async function trick(gK, gF) {
     p.eyes = 'center';
     await settle(gK, leaf);
     await wait(250, gK);
-    await disguise(gK, leaf, true);
+    await disguise(gK, leaf);
     props.add(copy);
     await wait(500, gK);
     // The friend looks at its double, and back, and again.
@@ -162,7 +158,6 @@ export async function trick(gK, gF) {
     props.delete(copy);
     props.delete(leaf);
     Object.assign(p, { variant: null, legs: 'stand', eyes: 'center' });
-    hatBack(K);
     F.pose.eyes = 'center';
   }
 }

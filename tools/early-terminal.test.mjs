@@ -19,6 +19,7 @@ import { halted } from '../engine/abilities/stopwatch.js';
 
 const OWN = { terminal: ['typeaway', 'cursorloose', 'pipeworks', 'remotecontrol'], explorer: ['bottomless', 'secondcopy', 'filefriend'], clock: ['tentoten', 'windup', 'latecuckoo', 'stopwatch'] };
 const WAY = { terminal: 'lettertrain', explorer: 'zipparcel', clock: 'beforeitleft' };
+const GENERAL = ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute'];
 const all = Object.entries(OWN).flatMap(([id, moves]) => moves.map(move => [id, move]));
 const things = me => [...props].filter(p => p.owner === me).map(p => p.kind);
 
@@ -31,14 +32,14 @@ const still = async (world, me, before, what) => {
   assert.deepEqual(asIs(me), before, what);
 };
 
-test('each has its own ways', async () => {
+test('each has its own ways and keeps the general ones', async () => {
   const world = await live(Object.keys(OWN), { seed: 'ways' });
   try {
     await world.play(500);
     for (const id of Object.keys(OWN)) {
       const me = world.me(id);
       for (const move of OWN[id]) assert.ok(ownIdle(me.design).includes(move) && ability(move)?.idle, `${id}: ${move}`);
-      assert.ok(can(me, WAY[id]), `${id}: ${WAY[id]}`);
+      for (const way of [WAY[id], ...GENERAL]) assert.ok(can(me, way), `${id}: ${way}`);
     }
     assert.ok(ownIdle(designs.clock).includes('alarm') && designs.clock.moves.sleep === 'alarm' && designs.clock.moves.attack === 'alarm', 'the alarm stays');
   } finally { await world.close(); }

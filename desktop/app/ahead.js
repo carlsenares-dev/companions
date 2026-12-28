@@ -64,7 +64,7 @@ export function createAhead(dpr = () => 1) {
     for (const [a, b] of [['l', 'r'], ['t', 'b']]) if (looks.every(q => Math.abs(q[b] - q[a] - (looks[0][b] - looks[0][a])) <= 1)) goes[b] = goes[a];
     return SIDES.some(side => goes[side]) ? goes : null;
   }
-  return function ahead(world, now, cast = []) {
+  return function ahead(world, now) {
     const next = new Map(), moves = new Map(), windows = world.occluders ?? [], surfaces = world.surfaces ?? [], { look } = world;
     const bars = new Set(surfaces.filter(s => s.kind === 'bar').map(s => s.ownerId));      // (a Dock that slides in stops where it stops, and is told only now and then)
     const { width } = world.viewport, tops = new Map();                                    // window id -> its top edge, or the pieces of that
@@ -84,17 +84,8 @@ export function createAhead(dpr = () => 1) {
         is = { looks, goes: jumps || bars.has(w.id) ? null : goesOn(looks) };
       }
       next.set(w.id, is);
-      let { goes } = is;
-      const rests = now - is.looks.at(-1).at;
+      const { goes } = is, rests = now - is.looks.at(-1).at;
       if (!goes || rests >= STOPS) return w;
-      // Never predict an occupied window's sides past the screen or shrink it
-      // under someone's feet. The next report can still take the support away.
-      const on = spot => (spot?.base || spot?.ledge?.base || spot?.ledge)?.ownerId === w.id;
-      if (cast.some(me => me.along?.ownerId === w.id || on(me.anchor) || on(me.dest))) {
-        const dx = l <= 0 || r >= width || l + goes.l < 0 || r + goes.l > width ? 0 : goes.l;
-        goes = { ...goes, l: dx, r: dx,
-          t: Math.min(goes.t, Math.max(0, world.viewport.height - b)) };
-      }
       again = Math.min(again ?? Infinity, (rests < SETTLES ? SETTLES : STOPS) - rests);
       const there = { l: Math.max(Math.min(l, 0), here.l + goes.l), t: t + goes.t, r: Math.min(Math.max(r, width), here.r + goes.r), b: b + goes.b };
       const all = { ...w, l: Math.min(l, there.l), t: Math.min(t, there.t), r: Math.max(r, there.r), b: Math.max(b, there.b) };

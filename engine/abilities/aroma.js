@@ -8,7 +8,7 @@
 // sniffed() is the visit itself, with both run tokens (Mocha's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, tick, stoppable, clamp, lerp, rand } from '../core.js';
+import { env, wait, animate, tick, clamp, lerp, rand } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -16,7 +16,6 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { bezier } from './water.js';
-import { recipient } from './recipient.js';
 import { free, beside, sameSurface } from './company.js';
 import { brim, brew, puffs, steamInks } from './mugparts.js';
 
@@ -72,9 +71,6 @@ function sniffs(me, o) {
 
 // The scent finds a sleeper, and it wakes.
 export async function wakes(g, o) {
-  const here = recipient(o);
-  if (!here() || !o.sleeping) return;
-  g = stoppable(g, () => !here());
   const me = g.me, p = me.pose;
   p.eyes = o.x > me.x ? 'right' : 'left';
   const scent = scentTo(me, o);

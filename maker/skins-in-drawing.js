@@ -100,8 +100,6 @@ export function theirPlace({ drafts, files, host }) {
     }
     try { rev = await files.remove(file, rev); } catch (error) {
       const found = await isDeleted(file);
-      // Only the copy. The skin is still in the drawing.
-      if (!found && error?.noRoom) await host.removeForGood([], { id: file, rev });
       if (!found) throw error;
       rev = found.rev;
     }
