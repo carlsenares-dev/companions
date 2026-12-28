@@ -33,6 +33,7 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
+import { later } from '../../engine/clock.js';
 import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
@@ -44,7 +45,7 @@ import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
-import { ability, registerAbilities } from '../../engine/abilities.js';
+import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
 import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
 import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
@@ -109,6 +110,7 @@ import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
+import { guestFor as bedGuest, share as shareBed } from '../../engine/abilities/playerbedshare.js';
 import * as playercake from '../../engine/abilities/playercake.js';
 import balconyIdle from '../../engine/abilities/playerbalcony.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
@@ -1819,6 +1821,7 @@ async function recordRow(sheet, r, strip, row, n, per = n) {
 // wraps its frames onto several rows (`wrap`: frames to a row).
 async function stripSheet(strip, designs, file = `animations/${strip.id}.png`) {
   const rows = strip.rows ? strip.rows(designs) : Object.values(designs).map(design => ({ design, label: design.name }));
+  await importMoves(rows.map(row => row.design).filter(Boolean));           // (a test skin is in no folder: its moves come here)
   const per = strip.wrap || strip.frames, lines = Math.ceil(strip.frames / per);
   const sheet = makeSheet({
     file, group: 'Animations', title: strip.title, about: strip.about,
@@ -1914,6 +1917,12 @@ const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
+// A night of a player skin in its own bed, woken so many ms after it fell asleep.
+const WOKEN = { wakeUp: me => !!me.wakeRequest };
+const bedNight = (g, ms, then = () => {}) => {
+  let slept = 0;
+  return acts.nap(g, { wakeUp: () => { if (!slept) { slept = clock.now(); then(); } return clock.now() - slept > ms; } }, { minMs: 0 });
+};
 const STRIPS = [
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
@@ -2066,6 +2075,31 @@ const STRIPS = [
       Object.assign(g.me, { anchor: null, moving: true, dest: spot });
       await buildAcross(spot, g, from, { slip: true });
       arrive(g.me, spot);
+    } },
+  // Their nights (abilities/playerbed.js): alone, for two, and with a bed for somebody else.
+  { id: 'player-bed', title: 'Player skins: to bed', S: 4, w: 48, h: 34, frames: 24, wrap: 8, start: ['floor', 24], cast: ['bit'],
+    about: 'A companion made from a player skin has a bed in its pocket. Put down it grows, plop, and it slips under the blanket: only its face looks out. Woken, it hops down, and the bed is small again and goes back into the pocket. Now and then it builds its fort instead.',
+    rows: () => ['gardener', 'keeper'].map(key => ({ design: testDesign(key), label: 'A test skin' })), run: g => bedNight(g, 5000) },
+  { id: 'player-bed-shared', title: 'Player skins: sharing the bed', S: 4, w: 66, h: 34, frames: 30, wrap: 6, start: ['floor', 26], cast: ['clawd'], longest: 60000,
+    about: 'Somebody comes and looks, so it makes its bed wider, and the other one hops in and has the blanket. It has it back. They both have it, and pull, until it is big enough for two. They sleep side by side, and each wakes by itself; the one left in it has the whole blanket.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 54] }] }],
+    run: async (g, w, [other]) => {
+      const naps = [], { napApart, joins } = hooks, up = who => { who.wakeRequest = true; };
+      hooks.joins = () => true;
+      hooks.napApart = (gs, how) => { for (const { me } of gs) naps.push(acts.nap(startRun(me), WOKEN, { ...how(me), minMs: 0 })); return true; };
+      try {
+        await shareBed([g, other], bedGuest(g.me));
+        later(() => up(g.me), 4500); later(() => up(other.me), 8000);
+        await Promise.all(naps);
+      } finally { Object.assign(hooks, { napApart, joins }); }
+    } },
+  { id: 'player-bed-given', title: 'Player skins: a bed for somebody', S: 4, w: 78, h: 38, frames: 30, wrap: 5, start: ['floor', 20], cast: ['chrome'], longest: 60000,
+    about: 'With its own bed made it sees somebody asleep on the bare ground. It has another one, brings it on tiptoe and throws it under the sleeper, where it grows very softly. It stands very still when that one stirs. Then the blanket, and back into its own bed. The bed it gave is there until its sleeper wakes.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.chrome, start: ['floor', 56] }] }],
+    run: async (g, w, [other]) => {
+      const nap = acts.nap(other, WOKEN, { minMs: 0, bed: false });
+      await bedNight(g, 3000, () => { other.me.wakeRequest = true; });
+      await nap;
     } },
   // ... and their cake (abilities/playercake.js), for one friend and for everybody.
   { id: 'player-cake', title: 'Player skins: a cake for two', S: 3, w: 92, h: 38, frames: 24, wrap: 6, longest: 20000, start: ['floor', 14], cast: ['clawd'],

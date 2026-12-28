@@ -34,12 +34,12 @@ export function togetherOf(me, other) {
 function ultraAppearance(me) {
   const { gen, alpha, sink, tint, rot, rotAround, s, shape, target, view, face, moving, anchor } = me;
   return { gen, alpha, sink, tint, rot, rotAround, s, shape: { ...shape }, target: { ...target }, view, face, moving,
-    anchor, form: me.pose.form, baseScale: scaleOf(me), lastSize: s };
+    anchor, form: me.pose.form, baseScale: scaleOf(me), lastTint: tint, lastSize: s };
 }
 
 function remember(records) {
   for (const [me, before] of records) if (me.gen === before.gen) {
-    before.lastSize = me.s;
+    Object.assign(before, { lastTint: me.tint, lastSize: me.s });
     if (me.alpha >= .5) Object.assign(before, { x: me.x, feet: me.y - me.jump + me.bob });
   }
 }
@@ -49,8 +49,8 @@ async function down(me, gen) { while (me.gen === gen && me.fall) await new Promi
 
 function recoverSpectator(me, before, cut = false) {
   const sameRun = me.gen === before.gen && !me.held;
-  // run() settles movement, alpha, sink and shape, and resetPose clears rotation. An off-anchor size can carry into the next run.
-  if (sameRun) me.tint = before.tint;
+  // run() settles movement, alpha, sink and shape, and resetPose clears rotation. Tint and an off-anchor size can carry into the next run.
+  if (me.tint !== before.tint && (sameRun || me.tint === before.lastTint)) me.tint = before.tint;
   const baseScale = scaleOf(me), ownSize = me.anchor ? spotScale(me, me.anchor) : baseScale;
   const savedSize = baseScale === before.baseScale && (!me.anchor || me.anchor === before.anchor) ? before.s : ownSize;
   if (me.s !== savedSize && (sameRun || (me.s === before.lastSize && me.s !== ownSize))) me.s = savedSize;
@@ -86,7 +86,7 @@ export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
   plains, flick, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
-  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, ownEnd, endLoss,
+  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
 }) {
   // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
   async function awe(D, g) {
@@ -131,9 +131,7 @@ export default function helpers({
         continue;
       }
       if (o !== helper) standHere(o);
-      const before = ultraAppearance(o);
-      spectators.set(o, before);
-      untilItGoes(run, before);
+      spectators.set(o, ultraAppearance(o));
       targets.push(o);
     }
     // Whoever goes down with others around it isn't thrown over them. (While the attack still has somebody it may; and whoever does something else
@@ -291,7 +289,6 @@ export default function helpers({
     // our last move's cleanup in turn before handing it to its next action.
     D.runHelper(me, async raw => {
       h.g = stoppable(raw, () => !D.live() || h.closed || me.sleeping || me.held || me.atHome);
-      untilItGoes(raw, h);
       try {
         for (let last = clockNow(); isCurrent(h.g);) {
           await tick(raw);
@@ -305,7 +302,8 @@ export default function helpers({
         }
       } finally {
         h.closed = true;
-        await h.work;
+        try { await h.work; }
+        finally { if (h.tint && me.tint === h.tint) me.tint = null; }
       }
     });
     h.booked = { me, n: me.gen };
@@ -441,18 +439,20 @@ export default function helpers({
     if (gods) await triesFirst(D, D.gods.saved ??= saves(D, loser));
     if (!D.live()) return false;
     const takeIt = async () => {
-      if (winner === god) await awe(D, f.g);
-      else {
-        f.high = Infinity;
-        while (!D.rest && f.hp > 0) {
-          if (noticed(D, loser)) {
-            const S = f.answer;
-            f.answer = null;
-            await perform(D, loser, 'too late', g => tooLate(D, g, S), true);
-          } else await guard(D, f.g, 80);
+      try {
+        if (winner === god) await awe(D, f.g);
+        else {
+          f.high = Infinity;
+          while (!D.rest && f.hp > 0) {
+            if (noticed(D, loser)) {
+              const S = f.answer;
+              f.answer = null;
+              await perform(D, loser, 'too late', g => tooLate(D, g, S), true);
+            } else await guard(D, f.g, 80);
+          }
         }
-      }
-      await reactToLoss(D, f);
+        await reactToLoss(D, f);
+      } finally { if (!isCurrent(D.raw.get(loser))) loser.tint = null; }
     };
     const reply = async g => {
       if (winner === god) return unleash(D, g);
@@ -487,7 +487,6 @@ export default function helpers({
         const U = D.ultra, me = g.me;
         await awe(D, g);
         if (!U.struck.has(me)) return;
-        if (me.evil) return reactToLoss(D, fighterOf(D, me));
         // A carrier can still be drawing the hit. Once it lets go, land
         // both bodies before the helper plans its leap to the other one.
         while (U.on && D.f.get(me)?.heldBy) await tick(g);
@@ -504,27 +503,21 @@ export default function helpers({
       };
       await both(perform(D, god, 'last stand', g => unleash(D, g), true), struck(small), withHelper(D, friends));
       if (!D.live()) return false;
-      // It sits there until its friend has it up, or by itself where that one has gone. (An evil one isn't there any more.)
-      const lies = other.alpha >= .5;
-      await both(withHelper(D, g => liftFriend(D, g, other)), lies && dazed(D, small, () => h.lifted || !helping(D)));
+      await withHelper(D, g => liftFriend(D, g, other));
       if (!D.live()) return false;
-      if (lies) {
-        endLoss(fighterOf(D, other));
-        resetPose(other);
-        standHere(other);
-        pulse(other, 'stretch');
-      }
-      await both(lies && happyHop(small, 1), withHelper(D, g => happyHop(g, 1)), wins(D, by, () => happyHop(by, 1)));
+      resetPose(other);
+      standHere(other);
+      pulse(other, 'stretch');
+      await both(happyHop(small, 1), withHelper(D, g => happyHop(g, 1)), happyHop(by, 1));
     } else {
-      // (The two don't try it on Aphrodite while Ares can come: he does before the last blow of one, and a friend would stand in his way.)
-      if (h.move && !saves(D, god)) {
+      if (h.move) {
         const ended = await finishTogether(D, other, god);
         if (ended || !D.live()) return ended;
         h.together = false;
       }
       await perform(D, other, 'counter', g => lastCounter(D, g), true);
       if (!D.live() || fighterOf(D, god).hp > 0) return false;
-      await knockout(D, fighterOf(D, god), wins(D, small, () => cheer(small, helping(D) ? h.me : god)), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
+      await knockout(D, fighterOf(D, god), cheer(small, helping(D) ? h.me : god), withHelper(D, g => { h.cheered = true; return cheer(g, other); }));
     }
     D.settled = { winner, loser, assisted: true, ...(loser.evil && { ko: true }) };
     return D.live() && fighterOf(D, loser).hp <= 0;
@@ -534,12 +527,6 @@ export default function helpers({
   async function knockout(D, f, ...glad) {
     await both(reactToLoss(D, f), both(...glad).finally(() => { D.rest = true; }));
     if (D.friendly || D.gods) await lies(D, f.me);
-  }
-
-  // The winner is glad in its own way, if somebody drew one, and else as they all are.
-  async function wins(D, g, plain) {
-    const own = ownEnd(g, foeOf(D, g.me), 'win');
-    if (!own || !await own) await plain();
   }
 
   async function cheer(g, friend) {
@@ -678,12 +665,12 @@ export default function helpers({
     const tokens = new Map([...D.raw, [h.me, h.booked ?? h.g]]);
     const net = new Map([...tokens.keys()].map(me => [me, { ...ultraAppearance(me), pose: { ...me.pose },
       look: me.look, skin: me.chosen.skin, outfit: me.outfit }]));
-    for (const [me, before] of net) untilItGoes(D.raw.get(me) ?? h.g, before);
     const drawn = () => remember(net);
     drawn();
     const restore = (me, before, cut) => {
-      // (Also when something else has begun for it: that waits for this. But not where a person has put it since.)
-      if (me.held || me.atHome || me.fall || before.feet === Infinity) return;
+      // (Also when something else has begun for it: that waits for this.)
+      me.tint = before.tint;
+      if (me.held || me.atHome || me.fall) return;
       const x = cut ? before.x : me.x, feet = cut ? before.feet : me.y - me.jump + me.bob;
       if (Math.hypot(x - me.x, feet - me.y) > 2 || me.anchor?.ledge.kind === 'top') {
         Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
@@ -732,7 +719,7 @@ export default function helpers({
     if (!D.live()) return false;
     const hit = D.ultra.struck.has(loser);
     if (!hit && winner !== D.favor.god) { D.ultra = null; return false; }
-    const glad = [wins(D, g, () => cheer(g, helping(D) ? h.me : loser)), withHelper(D, gF => cheer(gF, winner))];
+    const glad = [cheer(g, helping(D) ? h.me : loser), withHelper(D, gF => cheer(gF, winner))];
     await (hit ? knockout(D, f, ...glad) : both(...glad));
     if (!D.live()) return false;
     // The usual hit reaction can travel. Give all three their space again.
@@ -772,9 +759,10 @@ export default function helpers({
     if (!move || !D.live() || !isCurrent(gF)) return false;
     D.favor = { winner: g.me };
     D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity };
+    const tint = gFoe.me.tint;
     const ended = await finishTogether(D, g.me, gFoe.me, true);
     // A strip ends before helpedUp would clear the knockout tint.
-    if (ended && isCurrent(gFoe)) gFoe.me.tint = null;
+    if (ended && isCurrent(gFoe)) gFoe.me.tint = tint;
     D.result = ended && D.settled;
     return ended;
   }
@@ -786,7 +774,6 @@ export default function helpers({
     setShape(me, 'normal', 'front');
     me.tint = null;
     pulse(me, 'stretch');
-    if (other.alpha < .5) return;
     const want = half(me) + half(other) + 4 * env.S, side = Math.sign(other.x - D.favor.god.x) || 1;
     const x = [-side, side].map(d => other.x + want * d).find(x => sp && x >= sp.lo && x <= sp.hi &&
       !crowded(me, x, sp.g.y) && visibleOn(base, x, sp.g.y, me.s));
@@ -797,9 +784,7 @@ export default function helpers({
     me.pose[other.x > me.x ? 'armR' : 'armL'] = 'forward';
     await animate(580, g, t => {
       me.rot = Math.sign(other.x - me.x) * .32 * Math.sin(t * Math.PI);
-      if (t > .6 && !D.help.lifted) {
-        D.help.lifted = true;
-        endLoss(fighterOf(D, other));
+      if (t > .6 && other.pose.sit) {
         resetPose(other);
         setShape(other, 'normal', 'front');
         lookAt(other, me);
@@ -810,5 +795,5 @@ export default function helpers({
   }
 
   return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
-    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
+    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf };
 }

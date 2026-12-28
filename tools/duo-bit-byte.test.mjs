@@ -362,6 +362,7 @@ async function finish(fighter, helper, { evil = null, spectator = false } = {}) 
     D.endAt = world.now;
     await world.until(scene, 10000);
     Math.random = random;
+    const tint = god.tint;
     assert.equal(D.help.me, friend);
     assert.ok(D.help.hit);
     await world.play(4750);
@@ -382,7 +383,7 @@ async function finish(fighter, helper, { evil = null, spectator = false } = {}) 
     } else {
       await world.until(() => {
         if (!D.result) assert.ok(god.pose.sit && !god.jump, 'stays seated until helped up');
-        if (!D.result && !D.ultra.on) assert.equal(god.tint?.('#336699') ?? '#336699', '#336699', 'no second hit flash during the cheers');
+        if (!D.result && !D.ultra.on) assert.equal(god.tint, tint, 'no second hit flash during the cheers');
         return D.result && winner.idle;
       }, 20000);
     }
