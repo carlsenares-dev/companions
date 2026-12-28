@@ -38,8 +38,8 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     for (const key of WHOLE) if (value[key]) next[key] = Object.fromEntries(Object.entries({ ...now[key], ...value[key] }).filter(([, one]) => one !== null));
     runtime.setCompanion(id, next);
   }
-  // (A skin of somebody's own can have been deleted since.)
-  const isHere = (id, { skin, parachute }) => [skin, parachute?.color].every(key => !isOwnSkin(key) || skinsFor(all[id].design).includes(key));
+  // The skins of somebody's own among these that aren't there: a deleted one, or one whose file can't be read.
+  const missing = (id, { skin, parachute }) => [skin, parachute?.color].filter(key => isOwnSkin(key) && !skinsFor(all[id].design).includes(key));
 
   // ---------- the screen ----------
   const isOn = id => isIn(all, id) && around.onScreen(all[id]).on;
@@ -56,8 +56,10 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // there is more to ask than whether the companion and its skin are there.
     set(id, partial, what, { pull = null, canBe = () => true } = {}) {
       if (!isIn(all, id)) return;            // (it went while somebody pressed)
+      // (A skin can have been deleted since, and isn't put on again then. One that was chosen but not there at the press either is chosen again.)
+      const wasMissing = missing(id, read(id, partial));
       changing(named(id, what), { keys: keysOf(id, partial, PARTLY), read: () => read(id, partial), write: value => write(id, value),
-        canBe: value => isHere(id, value) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
+        canBe: value => missing(id, value).every(key => wasMissing.includes(key)) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
     setAll(partial, what, { pull = null } = {}) {
@@ -84,20 +86,23 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // Everyone goes for a while, or comes back.
     hide: () => turn('hidden', t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
     // A switch in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when it's gone.
-    setRow: (now, on) => turn(`row ${now().key}`, now().label, () => now()?.on, to => now().set(to), on),
+    setRow(now, on) {
+      const { key, label, temporary } = now();
+      return turn(`row ${key}`, label, () => now()?.on, to => now().set(to), on, temporary);
+    },
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
   };
   // Something at the host that is on or off.
-  async function turn(key, name, now, set, on) {
+  async function turn(key, name, now, set, on, temporary = false) {
     const to = async next => {
       try {
         const answer = await set(next);
         return answer !== false && !answer?.refused && now() === next;
       } catch (error) { console.error(error); return false; }
     };
-    if (!await history.change(name, { keys: [key], read: now, write: to }, () => to(on))) say(t('made.no.failed'));
+    if (!await history.change(name, { keys: [key], temporary, read: now, write: to }, () => to(on))) say(t('made.no.failed'));
     redraw();
   }
   async function step(how, done, nothing) {

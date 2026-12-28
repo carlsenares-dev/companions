@@ -18,6 +18,9 @@ import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
 import { createSkins } from '../maker/own-skins.js';
 import { encodePng } from '../maker/skin/index.js';
+import { yours } from '../ui/menu/pages/make-yours.js';
+import { createPlace } from '../ui/menu/place.js';
+import { draw } from '../ui/menu/tree.js';
 import { createHistory } from '../ui/menu/history.js';
 
 const saved = path => readFileSync(new URL(path, import.meta.url), 'utf8').trim();
@@ -528,6 +531,10 @@ test('Replace asks again about a newer companion or draft, keeping the incoming 
       if (what === 'draft') assert.equal((await m.page.host.drafts.list()).files[0].text, draft);
       await m.press(m.rows()[0], 'Replace ' + name);
       assert.deepEqual(world.ids(), [now]);
+      m.menu.deletedRows()[0].button.click();
+      await m.menu.finish();
+      assert.equal(m.page.nameOf(A), name, 'Undo brings back the version that was confirmed');
+      if (what === 'draft') assert.equal((await m.page.host.drafts.list()).files[0].text, draft);
     } else assert.deepEqual([m.rows(), m.shown.at(-1), m.said()], [[], now, words('made.added', { name: 'Nova' })], 'just a new one');
   }
 });
@@ -708,22 +715,34 @@ test('without either editor, as on Try it, Make your own lists both files even f
   const texts = [skin(B), animation(C)].map(text => text.replace(/"for":"[^"]+"/, '"for":"bit"'));
   await m.take(...texts.map(text => file('from.json', text)));
   m.menu.startOver();
-  const yours = () => m.menu.page(null).find(node => node.attributes['aria-label'] === words('looks.yours'));
-  const section = yours();
-  assert.equal(section.textContent.split(words('made.saveHolds')).length, 2, 'one hint for both files');
-  for (const id of [B, C]) assert.equal(description(section, `yours:${id}`), words('made.saveHolds'));
+  const place = createPlace(), render = tree => { const root = new Node('div'); draw(root, tree); return root; };
+  place.go('make', { step: { name: 'yours' } });
+  let choices;
+  const show = () => render(yours(place, { place, runtime: page.runtime, around: { mine: m.menu }, isNarrow: () => false, notices: () => [], say() {},
+    pop: key => { place.pop = key; }, lay: tree => { choices = render(tree); } }));
   for (const [i, id] of [B, C].entries()) {
-    assert.ok(yours().textContent.includes(words('made.no.editor')));
-    control(yours(), `yours:${id}`).click();
+    const tile = () => control(show(), `yours:${id}`);
+    assert.equal(tile().attributes.title, words('made.no.editor'));
+    const more = () => {
+      const label = words('moves.own.more', { name: ['Sunset', 'Wave'][i] });
+      [...nodesIn(show())].find(node => node.attributes?.['aria-label'] === label).click();
+      show();
+      return choices;
+    };
+    const list = more(), save = [...nodesIn(list)].find(node => node.attributes?.['aria-label'] === words('made.saveFile'));
+    assert.equal(list.textContent.split(words('made.saveHolds')).length, 2, 'one hint in the menu');
+    assert.equal(description(list, save), words('made.saveHolds'));
+    save.click();
+    await m.menu.finish();
     await tick();
     assert.equal(await made[i].text(), texts[i]);
-    control(yours(), `yours:${id}:delete`).click();
-    await m.menu.finish();
+    await m.press(more(), words('made.delete'));
     assert.equal(world.text(id), null);
+    assert.ok(control(show(), `undo:${id}`));
     await m.load();
     await m.press(m.deleted()[0], words('made.bin.back'));
     assert.equal(world.text(id), texts[i]);
-    assert.ok(control(yours(), `yours:${id}`));
+    assert.ok(tile());
   }
   assert.deepEqual(m.shown, ['make']);
 });
@@ -755,8 +774,8 @@ test('in a browser it is a download of exactly what is kept, under its name, and
   assert.deepEqual(gone, ['blob:1', 'blob:2']);
 });
 
-function description(root, focus) {
-  const id = control(root, focus).attributes['aria-describedby'];
+function description(root, button) {
+  const id = (typeof button === 'string' ? control(root, button) : button).attributes['aria-describedby'];
   assert.ok(id);
   return [...nodesIn(root)].find(node => node.attributes?.id === id)?.textContent;
 }

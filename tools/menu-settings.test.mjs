@@ -1,6 +1,6 @@
 // Settings (ui/menu/pages/settings.js) with the rows a host has (ui/menu/host-rows.js), and the page of who opens the menu when clicked
-// (ui/menu/pages/clicks.js). The pages are read as the plain trees they are; what only a browser knows is tools/webkit/new-settings.js
-// and new-clicks.js.   node --test tools/menu-settings.test.mjs
+// (ui/menu/pages/clicks.js). The pages are read as the plain trees they are; what only a browser knows is tools/webkit/page-settings.js
+// and page-clicks.js.   node --test tools/menu-settings.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -75,7 +75,12 @@ test('light, dark, or as the computer has it; what an older menu saved about col
   choose('look:theme', 'Dark');
   assert.deepEqual([store.get('panel.theme'), store.get('panel.colors')], ['dark', 'blue']);
   await does.undo();
-  assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Look']);
+  assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Appearance']);
+});
+
+test('no row or group of the settings is called nearly the same as the tab with a companion’s looks', () => {
+  const near = text => text.toLowerCase().replace(/s$/, ''), its = near(STRINGS.looks);
+  assert.deepEqual(Object.entries(STRINGS).filter(([key, text]) => key.startsWith('settings.') && typeof text === 'string' && near(text) === its), []);
 });
 
 test('the color: five names with a little of each beside them; what is picked is kept, and Undo and Redo go through it', async () => {
@@ -405,4 +410,18 @@ test('the rows ask for the same row again each time, and nothing where a host ha
   const { does } = begin();
   assert.deepEqual(hostRows(does, undefined), []);
   assert.deepEqual(hostRows(does, () => null), []);
+});
+
+const file = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+test('it is the address the app and the website’s script name', () => {
+  assert.ok(file('desktop/src-tauri/Cargo.toml').includes(`\nhomepage = "${SOURCE_URL}"\n`));
+  assert.ok(file('web/build.mjs').includes(`source: ${SOURCE_URL} |`));
+});
+
+test('the menu reads the shared look without consulting or rewriting retired preferences', () => {
+  const saved = new Map(Object.entries({ 'panel.colors': 'neutral', 'panel.theme': 'dark', 'panel.density': 'compact', 'panel.columns': '1', 'panel.list': 'grid', 'panel.filter': 'on', 'panel.tab': 'moves' }));
+  const asked = [];
+  const look = readLook({ getPreference(key, fallback) { asked.push(key); return saved.get(key) ?? fallback; } });
+  assert.deepEqual(look, { theme: 'dark', density: 'compact', color: 'sky', dots: 'dots', moves: 'tiles' });
+  assert.deepEqual(asked.filter(key => saved.has(key)).sort(), ['panel.density', 'panel.theme']);
 });
