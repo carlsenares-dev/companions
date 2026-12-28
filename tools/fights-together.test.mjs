@@ -208,7 +208,7 @@ for (const friendly of [true, false]) test(`thrown down by the attack of the two
       if (!B.pose.sit && ['wide', 'center'].includes(B.pose.eyes)) awake++;
       if (!B.pose.sit) stood++;
       if (['left', 'up', 'right', 'down'].includes(B.pose.eyes)) reeled++;
-      if (B.tint) lit++;
+      if (B.tint && B.tint('#336699') !== '#336699') lit++;
     });
     assert.equal((await end()).winner, A);
     const said = `${kind}, ${stand}: of ${frames} frames after the attack ${awake} with its eyes open, ${stood} on its feet, ${reeled} reeling, ${lit} lit up`;

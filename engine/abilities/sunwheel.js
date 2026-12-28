@@ -421,7 +421,7 @@ function saved(me) {
 // Which way it rolls at the end, 1 to the right: toward the nearer edge.
 const rolls = foe => (foe?.x ?? env.W) >= env.W / 2 ? 1 : -1;
 // How long before it is right over whoever is alone there (ms) it's so near that one has to leap off, to be up there before its rim is under one's feet.
-const nears = foe => clamp((1.35 * 0.305 * unit() + 10 * env.S) / Math.abs(foe.x - across(0.28, rolls(foe))) * (HIT - ROLLS), UP, HIT - ROLLS);
+const nears = foe => clamp((1.6 * 0.305 * unit() + 14 * env.S) / Math.abs(foe.x - across(0.28, rolls(foe))) * (HIT - ROLLS), UP, HIT - ROLLS);
 
 async function ultra(g, targets, strike, slips = () => null) {
   const me = g.me, home = { x: me.x, y: me.y }, restore = saved(me);
