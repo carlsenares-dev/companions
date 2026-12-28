@@ -150,7 +150,7 @@ export function createWeather(host) {
   // What fell until now fell with the old choice; or until a shower began that was asked for since the last step (this page slept, or hears of it a little late). `settles`: of the shower that is asked for, what fell since it began settles in a moment, for all to see.
   // `changed`: when it was chosen, if that was before now (this page was paused): what fell since then falls by the new choice, with the next step. (Switched off it melts from now on, for all to see.)
   function set(next, { settles = false, changed: since = null } = {}) {
-    const was = field !== null && on(), from = next.kind === 'off' ? wallNow() : Math.min(wallNow(), since ?? Infinity);
+    const was = field !== null && on(), from = Math.min(wallNow(), since ?? Infinity);
     const stopped = next.kind === 'off' && (next.ended ?? 0) > (chosen.ended ?? 0);
     if (was) { const at = wallNow(), { started } = next; if (stopped) upTo(Math.max(field.at, Math.min(at, next.ended))); else if (!quick && started !== chosen.started && started > field.at && started < at) upTo(started); else upTo(quick ? at : Math.min(at, Math.max(field.at, from))); }
     if (!next.bottom) below = null; else if (on() && field && !chosen.bottom) below = { from: wallNow(), done: 0 };

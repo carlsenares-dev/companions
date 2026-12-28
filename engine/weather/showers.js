@@ -33,7 +33,7 @@ let word = null, its = goesBy(word);                       // (the last one aske
 const waysOf = often => { if (often !== word) { its = goesBy(often); word = often; } return its; };
 const slotAt = ({ slot }, t) => Math.floor(t / slot);
 // Whether that slot has one that no stop took away.
-const has = (way, n, ended) => way.snows !== null && way.snows(n) && (!ended || way.startOf(n) > ended);
+const has = (way, n, ended) => way.snows !== null && way.snows(n) && (!ended || (way.lasts ? n > slotAt(way, ended) : way.startOf(n) > ended));
 // Where it snows always: since when, at `t`, or null when it doesn't then. (One that begins later than now, since the clock was set back, is no reason not to snow until then, but where it was stopped before.)
 const always = (way, t, started, ended) => (!way.always || (ended && (started <= ended || t < started)) ? null : t < started ? 0 : started);
 
@@ -74,8 +74,7 @@ export function gustAt(now, wind) {
 
 // Since when it is counted what there is only so often in a snowfall (fights, a snowman, a first snowball), at `now`, in the one that began at `began`: since then, or, in one that goes on for long, since the last full `anew` of it.
 export function countedSince(now, began, often) {
-  const turn = Math.floor(now / anew) * anew;
-  return waysOf(often).chance || turn - began < anew / 2 ? began : turn;
+  return waysOf(often).chance ? began : began + Math.max(0, Math.floor((now - began) / anew)) * anew;
 }
 
 // The two steps from one change to the next, for going through a stretch of time without making anything: until when it

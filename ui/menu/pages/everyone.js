@@ -95,7 +95,7 @@ function again(place, does, at) {
   const now = place.here('everyone:again', () => ({ at: 0, timer: 0, end() { clearTimeout(this.timer); } }));
   if (now.at === at) return;
   clearTimeout(now.timer);
-  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.max(0, at - Date.now())) });
+  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.min(LONGEST, Math.max(0, at - Date.now()))) });
 }
 
 // ---------- what happens now and then ----------

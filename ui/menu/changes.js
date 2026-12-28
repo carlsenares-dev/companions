@@ -75,7 +75,7 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
       // (No level chosen is something of its own: Undo leads back to that.)
       const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(runtime.inspect.weatherChoice(), weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
       // (Put back or done again it begins no snowfall by itself: where the choice set no time, the one there is by then stays, with the stop and what was asked for on top.)
-      const write = value => runtime.setOptions(value);
+      const write = value => runtime.setOptions(value.weather ? { ...value, weather: { started: runtime.getOptions().weather.started, ...value.weather } } : value);
       changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write, pull }, () => runtime.setOptions(partial));
     },
     // How the menu looks (LOOK in theme.js): setLook('density', 'compact', 'Compact list').
