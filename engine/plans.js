@@ -29,7 +29,7 @@ export const PLANS = {
       moves: {
         walk: 'profile', attack: 'playerfight', weapon: 'sword', sleep: 'playerfort',
         travel: ['playerbridge', 'playersave', 'playertree', 'playerfirework', 'playerbubble'],   // (playersave first of those that go down: one that's dropped lands in its pool)
-        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake'],
+        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake', 'playerbalcony'],
       },
       fight: { ultra: 'playergiant' },
       outfits: ['head', 'body'],

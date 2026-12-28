@@ -218,6 +218,16 @@ export function createPlayer(rt) {
     nap: g => nap(g, false),
     bed: g => nap(g, true),
   };
+  // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
+  const ownThing = key => async g => {
+    const me = g.me, { idle, room } = ability(key);
+    if (room && !room(me)) {
+      const spot = goal(me, [elsewhere], spot => standingAt(me, spot, () => room(me)));
+      await to(g, spot);
+      if (!spot) return true;
+    }
+    return idle(g);
+  };
   // What it does for a key that it plays alone: one of the above, its own way to travel (one that
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
@@ -229,7 +239,7 @@ export function createPlayer(rt) {
     if (attack) return pest('bug', acts.oneOf([attack.move]));
     if (isPlayName(key) && !plays()) return rests;
     if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
-    if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
+    if (ownIdle(me.design).includes(key)) return ownThing(key);
     return STEPS[key];
   }
 

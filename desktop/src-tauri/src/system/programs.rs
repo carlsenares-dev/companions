@@ -3,8 +3,8 @@
 //!
 //! `Programs::follow` goes over every look at the windows, before anything else is made of it. It says of each window whose it is
 //! (`Snapshot::programs`, for the list of apps in the settings) and which ones are barred (`Snapshot::barred`): those still hide what
-//! is behind them, but no place on them or in them gets into a world (`to_world_in`). Our own settings window is neither named nor
-//! ever barred.
+//! is behind them, but no place on them or in them gets into a world (`to_world_in`). Our own settings window is never named, as it's
+//! no app in the list, and barred only while "Windows" is off as a whole.
 //!
 //! No permission is needed for any of this, and nothing is read of a window: a program is told by its process alone, never by a
 //! window's title. A process is asked once, for as long as it has a window on screen, and so is the frame that Windows puts around a
@@ -90,7 +90,14 @@ impl Programs {
     pub fn follow(&mut self, snapshot: &mut Snapshot, rules: &SpotRules, now: Instant, system: &mut impl Ask) {
         let own = std::process::id();
         let (mut programs, mut barred) = (Vec::with_capacity(snapshot.windows.len()), Vec::new());
-        for w in snapshot.windows.iter().filter(|w| w.pid != own) {
+        for w in &snapshot.windows {
+            if w.pid == own {
+                // (Whoever switches "Windows" off sees it happen on this very window.)
+                if !rules.windows {
+                    barred.push(w.id);
+                }
+                continue;
+            }
             let pid = if system.is_frame(w) { self.in_frames.get(w.id, now, || system.inside(w)) } else { Some(w.pid) };
             let program = pid.and_then(|pid| self.by_process.get(pid, now, || system.program(pid).map(Arc::new)));
             if !rules.window_on(program.as_ref().map(|p| p.app.as_str())) {

@@ -95,6 +95,7 @@ import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
 import * as playercake from '../../engine/abilities/playercake.js';
+import balconyIdle from '../../engine/abilities/playerbalcony.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
 import { remind } from '../../engine/abilities/reminder.js';
 import { copyTo } from '../../engine/abilities/filecopy.js';
@@ -2043,6 +2044,11 @@ const STRIPS = [
     about: 'It rings on the plate with its sword, and up to five come from wherever they are. Each gets a slice, eats it and goes back to its place. The last slice was to be its own, but somebody hasn\'t had any. So what is left for the baker is the cherry.',
     rows: ds => [{ design: testDesign('keeper'), label: 'Lighthouse keeper\n(a test skin)', with: [[ds.clawd, 'floor', 57], [ds.duck, 'floor', 122], [ds.chrome, 0, 26], [ds.cat, 1, 162], [ds.ghost, 1, 138]].map(([design, ...start]) => ({ design, start })) }],
     run: (g, w, others) => { const table = playercake.tableForAll(g.me, others.map(o => o.me)); return playercake.all([g, ...table.guests.map(({ o }) => others.find(one => one.me === o))], table); } },
+  // ... and their balcony (abilities/playerbalcony.js), with somebody near to wave to.
+  { id: 'player-balcony', title: 'Player skins: a balcony', S: 3, w: 110, h: 66, frames: 24, wrap: 6, longest: 40000, start: [0, 40], blocks: [[4, 60, 34]], cast: ['clawd'],
+    about: 'It builds itself three blocks out into the open, crouched and backwards, each right under its own heels. Out there it turns round, leans over to look down, and straightens up with a start: that is high. It stands for a while, looks about, waves to a friend, and takes the blocks up again on its way back.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 92] }] }],
+    run: g => balconyIdle.idle(g) },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
     hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
