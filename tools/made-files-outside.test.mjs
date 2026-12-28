@@ -293,7 +293,7 @@ for (const undo of [false, true]) {
     const used = await drafts.use(id, work);
     assert.equal(used.refused, undefined, JSON.stringify(used));
     assert.equal(used.id, id);
-    assert.equal(world.made.files.get(id), writeMade({ design: { ...work.design, id }, source: work.source }));
+    assert.equal(world.made.files.get(id), writeMade({ design: { ...work.design, id }, source: work.source, built: true }));
   });
 }
 

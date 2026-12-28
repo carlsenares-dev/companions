@@ -1,6 +1,4 @@
-// The row "Skin" of a companion's page with a person's own skins in it (ui/skins-menu.js), on a page without a browser: the real card
-// (ui/looks.js), the menu's one visit to an editor (ui/drawing.js), an editor that does what it's told, and focus that goes where the
-// menu sends it, as in ui/panel.js. The skins are real ones, or an object that answers what a test says.
+// The Skin section of Looks, with the menu’s visits and an editor that does what it’s told.
 //
 //   const page = skinsPage(t, { runtime, made, drafts, skins });      // of a window (skin-windows.mjs), or pretendSkins()
 //   await page.click('skins:make');            page.editor.color(skin, 'Sunset');   await page.editor.use();
@@ -13,8 +11,10 @@ import { makeCompanion } from '../../engine/companion.js';
 import { applySettings } from '../../engine/settings.js';
 import { effective } from '../../runtime/own.js';
 import { createDrawingMenu } from '../../ui/drawing.js';
-import { looksCard } from '../../ui/looks.js';
+import { looks as tab } from '../../ui/menu/pages/looks.js';
 import { createSkinsMenu } from '../../ui/skins-menu.js';
+import { draw } from '../../ui/menu/tree.js';
+import { createPlace } from '../../ui/menu/place.js';
 import { createUndo } from '../../ui/undo.js';
 import { createHistory } from '../../ui/menu/history.js';
 
@@ -55,11 +55,15 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
     queued = true;
     queueMicrotask(() => { queued = false; if (!isOver) render(); });
   }
-  const ctx = { recolor: { open: false }, room: Infinity, undoable() {}, say: undo.say, hold() {}, undo: undo.beside, rerender: queue, showMeButton: () => null,
-    setCompanion: partial => { runtime.setCompanion(its.chosen, partial); queue(); }, ownSkins: me => menu.row(me) };
+  function section(ownSkins) {
+    const place = createPlace();
+    place.go('one', { id: its.chosen });
+    return tab(place, { runtime: seen, around: { ownSkins }, has: {}, look: { dots: 'dots' }, room: () => Infinity,
+      isPlaying: () => false, tryOn() {}, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })[0];
+  }
   function render() {
     const at = document.activeElement, focusKey = row.contains(at) ? at.dataset.focus : null, had = row.contains(at) || isLost, me = all[its.chosen];
-    row.replaceChildren(...me ? [looksCard(ctx, me)] : []);
+    draw(row, me ? section(menu) : []);
     if (visits.isOpen) return;
     const next = find(focusKey) ?? (had ? instead.map(find).find(Boolean) : null);
     if (next) next.focus();
@@ -77,12 +81,12 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
   t.after(() => { isOver = true; drawing.destroy(); menu.destroy(); undo.destroy(); });
   const say = one => one.textContent.trim();
   return Object.assign(its, {
-    menu, drawing, visits, undo, all, find, row, container, redraw: queue, settle, isOpen: () => visits.isOpen,
-    label: () => say(row.querySelectorAll('.look-label')[0]).slice(4),
+    menu, drawing, visits, undo, all, find, row, without() { const el = document.createElement('div'); draw(el, section(null)); return el; }, container, redraw: queue, settle, isOpen: () => visits.isOpen,
+    label: () => row.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')?.split(':')[0] ?? 'Original',
     words: () => visits.notices().map(({ text }) => text), heard: () => container.querySelector('.said').textContent, focus: () => document.activeElement.dataset?.focus ?? null,
     tiles: () => row.querySelectorAll('[data-focus^="own:my-"]').map(one => `${say(one)}${one.querySelector('.stillmark') ? ' (unfinished)' : ''}${one.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`),
     lines: () => row.querySelectorAll('.draft').map(one => ({ text: [...one.querySelector('.draft-name').childNodes].map(say).join(' | '), buttons: one.querySelectorAll('button').map(say) })),
-    make: () => ({ off: find('skins:make').hasAttribute('aria-disabled'), why: row.querySelectorAll('p.hint').map(say).join() }),
+    make: () => ({ off: find('skins:make').hasAttribute('aria-disabled'), why: find('skins:make').hasAttribute('aria-disabled') ? find('skins:make').getAttribute('title') : '' }),
     // A click, or the same button with the keyboard; and all that comes of it at once.
     async click(key) { if (!find(key)) throw new Error(`There is no ${key}: ${row.querySelectorAll('[data-focus]').map(one => one.dataset.focus).filter(one => /^(own|skin)/.test(one)).join(', ')}`); click(find(key)); await settle(); },
     async key(key) { const el = find(key); if (!el) throw new Error(`There is no ${key}`); el.focus(); send(el, 'click', { detail: 0 }); await settle(); },

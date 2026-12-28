@@ -17,7 +17,7 @@
 const EVERY = 250;   // ms: how often it looks whether anything is still unsaved, after the window stayed open
 const READ = 1000;   // ms: what was said for a shorter time nobody can have read (SAME_QUIT in panel.rs, which counts from the answer)
 
-// menu: { finish(), unsaved(), lock(on) } (ui/panel.js), finish() a promise of words for what somebody colored and would lose
+// menu: { finish(), unsaved(), lock(on) } (ui/menu.js), finish() a promise of words for what somebody colored and would lose
 // with the window, or of nothing; sendNow(): sends what would be sent a moment later, so it
 // doesn't wait for anything else; settled(): resolves once every other request was answered; notSaved(): the things that aren't saved
 // as far as this page knows right now, besides those that are tracked here; answer({ ticket, stay }): a promise of what the window that

@@ -8,7 +8,7 @@
 //   const store = follow(host, change => ...);   // hears each change that counts, once
 //   await store.ready;                            // the whole list is in; rejects when there is none
 //   await store.ask(host.save(id, text, on));     // its change, heard already; rejects as the host does
-export function follow(host, take) {
+export function follow(host, take, visit) {
   const known = new Map();                                     // id -> the rev of its newest change
   const there = new Set();                                     // the ids that weren't deleted with it
   let listed = 0;                                              // the list's: older than that is what isn't in it
@@ -21,7 +21,8 @@ export function follow(host, take) {
   const stop = host.subscribe(change => hear(change));
   const ready = (async () => {
     const list = await host.list(), here = new Set(list.files.map(({ id }) => id));
-    for (const file of list.files) hear(file);
+    if (visit) await visit(list.files, file => hear(file));
+    else for (const file of list.files) hear(file);
     // (One that was told before the list came and isn't in it has gone since. One that was told as gone keeps the rev it
     // has: the next save of it builds on that.)
     for (const id of [...there]) if (!here.has(id)) hear({ id, rev: list.rev, text: null });
