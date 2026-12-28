@@ -48,7 +48,6 @@ import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tool
 import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
-import owlfall from '../../engine/abilities/owlfall.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
@@ -2101,14 +2100,6 @@ const STRIPS = [
   missedStrip(sunwheel, 'sunwheel', 'Sun wheel', 'apollo', 80, 240, 136,
     'The other god leaps right over the sun and Apollo on top of it, and it rolls on over the bare ground and out.',
     [['artemis', 164, 'vs Artemis'], ['aphrodite', 60, 'vs Aphrodite']]),
-  { ...DUEL, id: 'owlfall', title: 'Night Watch', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['athena', 'terminal', 'clawd', 'duck'],
-    about: 'Athena marks a spot with her spear. Two moons open over the battlefield and blink. Her owl sweeps down in silence and drops its catch on her shield. One golden peal for each opponent. Exactly as planned.',
-    rows: ds => [{ design: ds.athena, label: 'Athena\nvs one', with: [{ design: ds.terminal, start: ['floor', 180] }] },
-      { design: ds.athena, label: 'Athena\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 130] }] }],
-    run: (g, w, others) => owlfall.ultra(g, others.map(o => o.me), () => true) },
-  missedStrip(owlfall, 'owlfall', 'Night Watch', 'athena', 76, 240, 136,
-    'The other god darts out from under the talons. They close on bare ground and the owl flies off empty.',
-    [['ares', 148, 'vs Ares'], ['hermes', 190, 'vs Hermes']]),
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
     about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
@@ -2170,6 +2161,12 @@ const STRIPS = [
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
+  togetherStrip({ id: 'eclipse', title: 'Eclipse', pair: ['apollo', 'artemis'], stand: 'across', foe: 'terminal',
+    S: 2, w: 208, h: 116, frames: 30,
+    about: 'Apollo raises the sun and Artemis draws the moon across it. Their arrows meet inside the ring and bring it down. Their opponent turns a somersault. Apollo catches the moon and Artemis catches the sun.' }),
+  togetherStrip({ id: 'eclipse-close', title: 'Eclipse up close', pair: ['artemis', 'apollo'], stand: 'across', foe: 'bit',
+    S: 3, w: 208, h: 90, frames: 28, wrap: 4,
+    about: 'Artemis and Apollo bring the eclipse down on Bit.' }),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',

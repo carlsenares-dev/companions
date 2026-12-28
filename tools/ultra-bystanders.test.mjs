@@ -347,7 +347,6 @@ async function trial(id, cut, ms, span) {
       await world.play(160);
       pointer(s, 'cancel', clear);
       await world.play(64);
-      if (s.hand.me === A && id === 'athena' && A.fall?.own) await world.until(() => A.alpha === 1 && A.anchor, 2400); // Starfall hides her during the drop.
     }
     const probes = new Map(runtime.inspect.cast.map(me => [me, null]));
     let cleared;
