@@ -32,7 +32,7 @@ export const PLANS = {
         travel: ['playerbridge', 'playersave', 'playertree', 'playerfirework', 'playerbubble'],   // (playersave first of those that go down: one that's dropped lands in its pool)
         idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playerkitchen'],
       },
-      fight: { ultra: 'playergiantfight', stands: 0.1 },
+      fight: { ultra: 'playergiant' },
       outfits: ['head', 'body'],
       clothes: { moonarmor: 'Moon armor', lionarmor: 'Lion armor', thornarmor: 'Thorn armor' },
       // What it builds with, one of these (drawn in abilities/playerblocks.js); the first when nobody chose.

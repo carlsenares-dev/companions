@@ -4,7 +4,6 @@
 //   node tools/fights/count.mjs --gods 6 --among 20                   how often each god wins, against 40 others and against each other (so many times each pair)
 //   node tools/fights/count.mjs --gods 6 --god ares                  count one god against those same kinds of opponents
 //   node tools/fights/count.mjs --gods 6 --among 20 --part 2 --of 5   only a part of them, where all would take too long
-//   node tools/fights/count.mjs --skins 2                             how often a companion made from a player skin wins (the test skins, against the same 40), so many times each
 //   node tools/fights/count.mjs --clash 20                            gods who settle it with their big attacks, so many times each pair: who wins, and why
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
 //   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
@@ -201,21 +200,12 @@ function tellClash(l) {
   for (const god of new Set(l.flatMap(r => [r.a, r.b]))) tellOne(god, l.filter(r => r.a === god || r.b === god), god);
   for (const pair of new Set(l.map(r => [r.a, r.b].sort().join(' and ')))) tellOne(pair, l.filter(r => [r.a, r.b].sort().join(' and ') === pair), pair.split(' and ')[0]);
 }
-// How those made from a player skin do. (Its big attack: won when it came to it.)
-function tellSkins(l) {
-  for (const [name, its] of [['Player skins', l], ...[...new Set(l.map(r => r.skin))].map(id => [`  ${id}`, l.filter(r => r.skin === id)])]) {
-    const of = (f, some = its) => pct(some.filter(f).length, some.length), big = its.filter(r => r.ultra === r.skin);
-    console.log(`${name}: ${its.length} fights, won ${of(r => r.winner === r.skin)}, lost ${of(r => r.winner && r.winner !== r.skin)}, draw ${of(r => r.end === 'draw')}, neither ${of(r => !r.winner && r.end !== 'draw')}; `
-      + `its big attack in ${pct(big.length, its.length)}, won ${of(r => r.winner === r.skin, big)} of those. Seconds ${[0.1, 0.5, 0.9].map(p => (its.map(r => r.ms / 1000).sort((a, b) => a - b)[Math.floor(its.length * p)] ?? 0).toFixed(0)).join('/')}. Errors ${its.filter(r => r.errors).length}`);
-  }
-}
 function tell(every) {
-  const skins = every.filter(r => r.skin), narrows = every.filter(r => r.on), clashes = every.filter(r => r.meet), gods = every.filter(r => r.gods !== undefined), fights = every.filter(r => !r.on && !r.meet && !r.skin && r.gods === undefined);
+  const narrows = every.filter(r => r.on), clashes = every.filter(r => r.meet), gods = every.filter(r => r.gods !== undefined), fights = every.filter(r => !r.on && !r.meet && r.gods === undefined);
   if (narrows.length) tellNarrow(narrows);
   if (gods.length) tellGods(gods);
   if (clashes.length) tellClash(clashes);
-  if (skins.length) tellSkins(skins);
-  for (const r of [...narrows, ...gods, ...clashes, ...skins].filter(r => r.errors || r.end === 'never').slice(0, 12)) console.log('!!', r.a, r.b, r.seed, r.on ?? '', r.end, r.error ?? '');
+  for (const r of [...narrows, ...gods, ...clashes].filter(r => r.errors || r.end === 'never').slice(0, 12)) console.log('!!', r.a, r.b, r.seed, r.on ?? '', r.end, r.error ?? '');
   if (!fights.length) return;
   for (const [a, b] of FIXED) line(`${a} and ${b}`, fights.filter(r => r.a === a && r.b === b && r.seed < 1000));
   line('by chance', fights.filter(r => r.seed >= 1000)); line('all', fights);
@@ -275,13 +265,6 @@ else {
     for (let k = 0; k < option('gods', 0); k++) for (const id of others) for (const god of gods) all.push([...(k % 2 ? [id, god] : [god, id]), 5000 + from + k, { brief: true }, { gods: false, opponentKind: kindOf(id) }]);
     for (let k = 0; k < option('among', 0); k++) GODS.forEach((a, i) => GODS.slice(i + 1).filter(b => !only || a === only || b === only).forEach(b => all.push([...(k % 2 ? [b, a] : [a, b]), 5000 + from + k, { brief: true }, { gods: true }])));
     console.log(`Others: ${others.join(', ')}`);
-    jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
-  }
-  if (option('skins', 0)) {
-    const { TEST_SKINS } = await import('../skin/test-skins.mjs'), { testDesign } = await import('../skin/test-design.mjs'), { PLANS } = await import('../../engine/plans.js'), skins = (arg('hits') && (PLANS.player.adds.fight.hits = arg('hits').split(',').map(Number)), arg('stands') && (PLANS.player.adds.fight.stands = Number(arg('stands'))), Object.keys(TEST_SKINS).map(testDesign)), all = [];
-    for (const design of skins) designs[design.id] = design;
-    const by = randomFrom(seedOf('others')), others = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).map(([, id]) => id).slice(0, 40);
-    for (let k = 0; k < option('skins', 0); k++) for (const id of others) for (const { id: skin } of skins) all.push([...(k % 2 ? [id, skin] : [skin, id]), 5000 + from + k, { brief: true }, { skin }]);
     jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
   }
   if (option('clash', 0)) {
