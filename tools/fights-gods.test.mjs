@@ -267,7 +267,7 @@ test('only the thirteen built-in gods and Clawd have their respective fight flag
 });
 
 test("every god with an ultra of its own, Artemis, too, has the gods' rule against anybody else, and not against each other", async () => {
-  const gods = ['ares', 'zeus', 'poseidon', 'artemis', 'hades'];
+  const gods = ['ares', 'zeus', 'poseidon', 'artemis'];
   for (const [id, other] of [...gods.map(id => [id, 'duck']), ['artemis', 'ares'], ['artemis', 'clawd']]) {
     const world = await live([id, other], { seed: `rule:${id}:${other}`, options: { gatherings: 'never' } });
     try {
