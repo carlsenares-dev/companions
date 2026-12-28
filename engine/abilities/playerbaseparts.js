@@ -217,7 +217,7 @@ export function drawFlames(x, y, s, { now = 0, lit = 1000, left = 1000, n = 0 } 
     box(0, -BLOCK, BLOCK, BLOCK, `rgba(255,120,30,${(0.2 + 0.08 * hash(beat, n, 1)) * k})`);
     box(0, -BLOCK, BLOCK, 3, `rgba(255,190,70,${0.3 * k})`);
     TONGUES.forEach(([at, size, down], i) => {
-      const high = (4.4 + 3 * hash(beat, n, i + 2)) * size * k, side = 0.9 * (hash(beat, n, i + 9) - 0.5), foot = down - BLOCK, wide = 2.6 * (0.6 + 0.4 * size);
+      const high = (3.4 + 2.2 * hash(beat, n, i + 2)) * size * k, side = 0.9 * (hash(beat, n, i + 9) - 0.5), foot = down - BLOCK, wide = 2.6 * (0.6 + 0.4 * size);
       // From the outside in, each one narrower and shorter, and toward its tip narrower still.
       for (const [color, w, h] of [[FIRE[3], 1, 1], [FIRE[2], 0.72, 0.78], [FIRE[1], 0.42, 0.5]]) {
         box(at - wide * w / 2, foot - high * h * 0.55, wide * w, high * h * 0.55, color);
