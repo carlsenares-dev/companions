@@ -262,7 +262,7 @@ async function wrath(g, targets, strike, slips = () => null) {
     // Down they come, one right after the other, as he brings his arm down on them, and the giant its fist.
     const apart = Math.min(APART, 1100 / foes.length), all = FALL + apart * (foes.length - 1) + 20;
     if (foes.length) await animate(all, g, t => {
-      const ms = t * all, foe = foes[Math.min(foes.length - 1, Math.floor(ms / apart))], swing = Math.min(1, ms / FALL) ** 2, hand = fist(me);
+      const ms = t * all, foe = blows[Math.min(foes.length - 1, Math.floor(ms / apart))].foe(), swing = Math.min(1, ms / FALL) ** 2, hand = fist(me);
       hover();
       dir = dirTo(foe);
       if (dir !== me.face) setShape(me, 'side', 'side', dir);
@@ -272,7 +272,7 @@ async function wrath(g, targets, strike, slips = () => null) {
       holdAt(me, lerp(2.9, clamp(Math.PI - at, 0.4, 2), swing), lerp(0, at, swing));
       blows.forEach((blow, i) => {
         blow.fall = clamp((ms - i * apart) / FALL, 0, 1);
-        if (blow.fall && !blow.struck && blow.passed()) blow.struck = blow.missed || strike(foes[i]);
+        if (blow.fall && !blow.asked && blow.passed()) { blow.asked = true; blow.struck = blow.missed || strike(foes[i]) !== false; }
         if (blow.fall < 1 || blow.landed !== null) return;
         blow.land();
         if (clockNow() - sky.flash > 450) sky.flash = clockNow();

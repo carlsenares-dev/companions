@@ -30,7 +30,7 @@ import { coat } from './paintover.js';
 import { sized } from './crabparts.js';
 import { footing, holding } from './footing.js';
 import { slam } from './warleap.js';
-import { emptyPlace } from './miss.js';
+import { emptyPlace, lastSeen } from './miss.js';
 import { RAINBOW, LIGHT, GOLD, BACK, EDGE, INK, DONE, hueOf, crewSheet, DRESSED, PLAIN, thingColor, codeLines, windowPicture, WINDOW, sparkOf, OPEN, GOING, SPARKS, giantOf, GIANT } from './ultraparts.js';
 
 const WORD = 'ULTRACODE';                      // (the same in every language: it's what one types)
@@ -96,7 +96,7 @@ function stageFor(me, foes) {
     const side = i < left ? -1 : 1, many = side < 0 ? left : n - left, k = side < 0 ? left - 1 - i : i - left;           // (k: from the middle outward)
     const off = n > 1 ? (many > 1 ? lerp(0.62, 3.15, k / (many - 1)) : 1.5) * G : clamp(Math.abs(foe.x - middle), 0.9 * G, 3.1 * G);
     const high = heightOf(foe), wide = foe.shape.bw * foe.s / 2, to = shoulder(side), sky = { x: middle + side * off, y: to.y + G + high / 2 + (many > 2 ? (k % 2 ? 0.45 : 0) * G : 0) };
-    return { foe, gen: foe.gen, side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
+    return { foe, gen: foe.gen, seen: lastSeen(foe), side, high, wide, sky, angle: Math.atan2(Math.abs(to.x - sky.x), to.y - (sky.y - high / 2)), hits: [], from: null, has: null, at: { x: foe.x, y: foe.y }, downAt: Infinity, landAt: Infinity, landed: false, shone: -Infinity };
   });
   return { W, H, s, base, ink, big, G, top, middle, shoulder, list };
 }
@@ -298,7 +298,7 @@ function crowd(me, foes) {
       if (now < S.standsAt + 200) builders(now, true);
       drawArms(now, false);
       }
-    if (S.disc) for (const one of hold) if (one.from && now < one.downAt) { ctx.globalAlpha = a * 0.92 * part(now, one.hits[0].at, 200); S.disc(one.at.x, one.at.y - one.high / 2); }
+    if (S.disc) for (const one of hold) if (one.from && !one.lost && now < one.downAt) { ctx.globalAlpha = a * 0.92 * part(now, one.hits[0].at, 200); S.disc(one.at.x, one.at.y - one.high / 2); }
     ctx.globalAlpha = a;
   };
   const before = now => {
@@ -312,7 +312,7 @@ function crowd(me, foes) {
     }
     for (const one of hold) for (const { at, kind, d } of one.hits) {                        // (every hit has its flash)
       const t = (now - at) / 130, r = Math.round((1.5 + 2.5 * t) * u);
-      if (t < 0 || t >= 1) continue;
+      if (t < 0 || t >= 1 || at >= one.lost) continue;
       const x = Math.round(one.at.x + (kind === 'under' || kind === 'head' ? 0 : d * one.wide)), y = Math.round(one.at.y - (kind === 'under' ? 0 : kind === 'head' ? one.high : one.high * 0.45));
       ctx.fillStyle = FLASH[Math.floor(t * 3)];
       for (const [cx, cy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) ctx.fillRect(Math.round(x + cx * r - u), Math.round(y + cy * r - u), 2 * u, 2 * u);
@@ -321,17 +321,17 @@ function crowd(me, foes) {
     for (const one of hold) {
       // Straight down, and what it leaves in the air.
       const t = (now - one.downAt) / 330;
-      if (t >= 0 && t < 1 && one.high0) {
+      if (t >= 0 && t < 1 && one.high0 && !one.lost) {
         const top = one.high0.y - one.high, bottom = one.at.y - (now < one.landAt ? one.high : 0), thick = Math.max(1, Math.round(2 * u * (1 - t)));
         ctx.globalAlpha = a * 0.9 * (1 - t * t);
         for (const [side, long, color] of STREAKS) { const from = Math.round(lerp(bottom, top, long)); ctx.fillStyle = color; ctx.fillRect(Math.round(one.high0.x + side * one.wide - thick / 2), from, thick, Math.max(0, Math.round(bottom) - from)); }
         ctx.globalAlpha = a;
       }
       const i = now - one.landAt, f = i < 120 ? Math.floor(i / 40) : i < 260 ? OPEN : GOING + Math.floor((i - 260) / 60);
-      if (one.landed && f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
+      if (one.struck && f < SPARKS) burst(one.at.x, one.at.y - 2 * s, f);
       // Another thing done: a tick on its head.
-      const b = one.foe.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
-      if (on > 0 && b && one.foe.alpha >= 0.5) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
+      const its = one.struck && one.seen(), b = its && its.here && its.alpha >= 0.5 && its.bbox, on = part(now, one.landAt + 760, 200), unit = Math.max(1, Math.round(0.8 * env.S));
+      if (b && on > 0) drawPill(ctx, { x: clamp((b.l + b.r) / 2, 6 * unit, W - 6 * unit), y: Math.max(9 * unit, b.t + 2 * unit), u: unit, color: TICK, icon: 'check', k: popIn(on), edge: '#FFFFFF' });
     }
     if (now >= S.fallAt) rain(now);
     if (S.late && !S.late.behind) put(S.late.pose, PLAIN, S.late.x, S.late.y, u);
@@ -379,6 +379,7 @@ function juggle(S, me, now, strike) {
     if (now >= one.downAt) one.ground ??= groundFor(one);
     one.at = S.whereIs(one, now);
     const own = mine(one), hit = one.hits.findLast(({ at }) => at <= now), done = now >= one.landAt;
+    if (!own) one.lost ??= now;                              // (from here on nothing is drawn on that one)
     if (hit !== one.last) {
       one.last = hit;
       if (now - one.shone > 240) { one.shone = now; one.light = shining(now); }
@@ -396,10 +397,11 @@ function juggle(S, me, now, strike) {
     }
     if (!done) continue;
     one.landed = true;
+    one.struck = strike(foe) !== false && own;
+    if (!one.struck) continue;
     const p = Math.max(0.5, S.hold.length ** -0.4) * 0.62;
-    if (own) slam(me, one.at.x, one.at.y, p);
-    if (own) for (let k = 0; k < Math.round(46 * p); k++) fx.emit({ kind: 'square', x: one.at.x + rand(-4, 4) * S.stage.s, y: one.at.y, vx: rand(-40, 40) * S.stage.s, vy: -rand(20, 80) * S.stage.s, g: 80 * S.stage.s, life: rand(700, 1300), size: rand(0.7, 1.3), color: RAINBOW[k % RAINBOW.length], fade: 1 });
-    one.struck = strike(foe);
+    slam(me, one.at.x, one.at.y, p);
+    for (let k = 0; k < Math.round(46 * p); k++) fx.emit({ kind: 'square', x: one.at.x + rand(-4, 4) * S.stage.s, y: one.at.y, vx: rand(-40, 40) * S.stage.s, vy: -rand(20, 80) * S.stage.s, g: 80 * S.stage.s, life: rand(700, 1300), size: rand(0.7, 1.3), color: RAINBOW[k % RAINBOW.length], fade: 1 });
   }
 }
 // Down on the ground, as somebody who stands there.
