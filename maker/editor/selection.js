@@ -33,6 +33,11 @@ const VIEWS = ['front', 'side'];
 const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const sizeOf = view => [view.art[0].length, view.art.length];
+
+// A moved or pasted piece is itself what Undo takes back, even when it leaves the picture unchanged.
+export const isMoved = one => one?.kind === 'float' && (!!one.pasted || one.by.some(v => v !== 0));
+export const unchangedMove = (one, now) => isMoved(one) && one.of === now;
+
 const middle = ([a, b]) => (a + b) / 2;
 // Whether a box lies in another one, on a grid of that size. (Past an edge it goes by the squares at that edge.)
 const isIn = ([a, b, c, d], [c0, r0, c1, r1], [w, h]) => clamp(a, 0, w - 1) >= c0 && clamp(b, 0, h - 1) >= r0 && clamp(c, 0, w - 1) <= c1 && clamp(d, 0, h - 1) <= r1;

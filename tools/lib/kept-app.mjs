@@ -49,7 +49,9 @@ export function keptApp() {
     const buildsOn = (what, id, on) => { if ((on ?? null) !== null && now(what, id).rev !== on) throw no('changed', what, id); };
     const commands = what => ({
       save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
-      delete({ id, on, used = false }) {
+      // into, intoRev: what it was used in, which has to be there with that number still.
+      delete({ id, on, used = false, into, intoRev }) {
+        if (used && into !== undefined && (now('made', into).text === null || now('made', into).rev !== intoRev)) throw no('changed', what, id);
         buildsOn(what, id, on);
         const { text } = now(what, id);
         if (text === null) throw no('not-found', what, id);

@@ -18,7 +18,7 @@ const { discoverLedges } = await import('../../engine/world.js');
 const { travelTo, baseOf } = await import('../../engine/travel.js');
 const { attackOnce } = await import('../../engine/fights.js');
 const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubble: 'bubbleSpot' };   // (what looks for room there)
-const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake'];                  // ("ultra": the giant, in a duel)
+const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake', 'playerbalcony'];                  // ("ultra": the giant, in a duel)
 const WEAPONS = ['mace', 'bow', 'rod', 'blocks'];                                                  // (one attack with it, as in a duel)
 const RESTS = ['playerarmor', 'playerbows', 'playerlikeness', 'playerpockets', 'playerswap'];
 

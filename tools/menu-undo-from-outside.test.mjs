@@ -57,7 +57,7 @@ async function open(store, cast, host = {}) {
     runtime, place, known, around, host: { opens, settings: {}, rows: () => [] }, has: { snow: true },
     ...createChanges({ runtime, around, history, say: text => said.push(text), redraw }),
     get look() { return readLook(runtime); }, onScreen: () => runtime.getOptions().companions,
-    isHidden: () => false, isNarrow: () => false, room: () => 700, notices: () => [], isPlaying: () => false, cannotShow: () => false,
+    isHidden: () => false, isNarrow: () => false, isWide: () => true, room: () => 700, notices: () => [], isPlaying: () => false, cannotShow: () => false,
     play: async (id, move) => { shown.push([id, move]); return { played: true }; }, snow: on => shown.push(on),
     fold: key => place.fold(key), turn: more => place.turn(more), shows() {}, reveal() {}, along() {}, redraw,
   };
@@ -67,17 +67,20 @@ async function open(store, cast, host = {}) {
     } else if (place.page !== draw.name) place.go(draw.name);
     return controls(draw(place, does));
   }
+  // (A hat is there while the hats are open.)
   function press(draw, focus) {
+    if (draw === looks) openKind(focus.split(':')[0]);
     const button = page(draw)[focus];
     assert.ok(button?.onclick, focus);
     return button.onclick(event);
   }
+  function openKind(kind) { page(looks)[`kind:${kind}`].onclick(event); }
   function observe() {
     history.observe();
     known.note(does.onScreen(), null);
   }
   observe();
-  return { runtime, does, page, press, opens, shown, said, observe, close: world.close,
+  return { runtime, does, page, openKind, press, opens, shown, said, observe, close: world.close,
     release: () => history.settle(), undo: () => does.undo(), redo: () => does.redo() };
 }
 
@@ -108,7 +111,7 @@ const onScreen = ({ page }) => Object.entries(page(add)).filter(([name, p]) => n
 const whoOpens = ({ page }) => Object.entries(page(clicks)).filter(([name, p]) => name.startsWith('clicks:') && p['aria-checked'] === 'true').map(([name]) => name.slice(7)).sort();
 const bit = ({ runtime }) => runtime.getCompanion('bit');
 const size = ({ page }) => Number(page(everyone).size['aria-valuetext']);
-const chosen = ({ page }) => Object.entries(page(looks)).filter(([name, p]) => /^(skin|hat):/.test(name) && p['aria-pressed'] === 'true').map(([name]) => name);
+const chosen = ({ page, openKind }) => ['skin', 'hat'].flatMap(kind => { openKind(kind); return Object.entries(page(looks)).filter(([name, p]) => name.startsWith(`${kind}:`) && p['aria-pressed'] === 'true').map(([name]) => name); });
 const initial = () => new Map([['onScreen', '["bit"]'], ['size', '4'], ['panel.moves', 'groups']]);
 
 test('one Undo brings back all thirty click switches except the one already off', async () => {
@@ -259,6 +262,33 @@ test('Undo after deletion never brings the deleted companion back or changes its
   });
 });
 
+test('what was chosen for one that goes and comes back waits for it: its click, its hat and its size', async () => {
+  const read = ({ runtime, opens }) => (runtime.inspect.all[MINE] ? [runtime.getCompanion(MINE).size, runtime.getCompanion(MINE).outfit.head, opens.of(MINE)] : null), mine = { ...designs.bit, id: MINE };
+  await visit(() => 0, async menu => {
+    const { runtime, does, opens, observe, undo, press } = menu;
+    await runtime.addDesign(mine);
+    observe();
+    const was = read(menu), sees = async want => { await setImmediate(); observe(); assert.deepEqual(read(menu), want); };
+    does.set(MINE, { size: 1 }, 'Size'); observe();
+    does.set(MINE, { outfit: { head: 'crown' } }, 'Hat'); observe();
+    press(clicks, `clicks:${MINE}`); observe();
+    const [size, head, click] = read(menu);
+    assert.ok(size !== was[0] && head !== was[1] && click !== was[2]);
+    const its = opens.saved();
+    runtime.removeDesign(MINE);
+    opens.restore({ rule: its.rule, own: {} });              // (what the host has of it goes with it, and comes back with it)
+    await sees(null);
+    await undo();
+    await sees(null);
+    await runtime.addDesign(mine);
+    opens.restore(its);
+    await sees([size, head, click]);
+    await undo(); await sees([size, head, was[2]]);
+    await undo(); await sees([size, was[1], was[2]]);
+    await undo(); await sees(was);
+  });
+});
+
 test('a new choice after Undo ends Redo, and repeated trips back and forth keep the choice', async () => {
   await visit(chosen, async ({ press, undo, redo }, step) => {
     const before = ['skin:original', 'hat:none'], after = ['skin:original', 'hat:crown'];
@@ -289,7 +319,7 @@ test('opening pages, filtering, searching, sorting by who is on screen, folding 
 
 test('asking for snow now leaves the last Undo for the size change', async () => {
   await visit(size, async ({ runtime, does, press, shown, undo, redo }, step) => {
-    runtime.setOptions({ weather: { kind: 'snow', started: 0 } });
+    runtime.setOptions({ alive: true, weather: { kind: 'snow', started: 0 } });   // (paused, nothing snows)
     await step(() => does.setAll({ size: 5 }, 'Size'), 5);
     press(everyone, 'weather.fold');
     press(everyone, 'weather.now');

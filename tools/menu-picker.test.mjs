@@ -1,5 +1,5 @@
 // The grid that stands alone (ui/menu/picker.js): who is shown and in which order, that it always shows what its host says and never what was
-// pressed, and what it leaves behind. What needs a browser is tools/webkit/new-picker.js.
+// pressed, and what it leaves behind. What needs a browser is tools/webkit/page-picker.js.
 //   node --test tools/menu-picker.test.mjs
 import { click, openPage, press, type } from './lib/pretend-page.mjs';     // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
@@ -64,8 +64,13 @@ test('a kind shows those alone, and the search looks among everybody', () => {
   assert.ok(one.ids().includes('ferris') && one.ids().length < 20);
   press(one.on('find'), 'Enter');
   assert.equal(one.page.focus(), `pick:${one.ids()[0]}`, 'Enter goes on to the first of them');
+  const field = one.on('find');
+  assert.equal(one.on('clear').getAttribute('aria-label'), 'Clear');
   click(one.on('clear'));
-  assert.deepEqual([one.kind(), one.page.focus(), one.on('find')], ['Myths', 'search', null], 'the cross ends it, and the kind from before is there again');
+  assert.equal(one.on('find'), field);
+  assert.deepEqual([field.value, one.page.focus(), one.on('clear').getAttribute('aria-label')], ['', 'find', 'Close']);
+  click(one.on('clear'));
+  assert.deepEqual([one.kind(), one.page.focus(), one.on('find')], ['Myths', 'search', null], 'Close brings back the kind from before');
 });
 
 test('nobody found: it says so, and one press shows everybody again', () => {

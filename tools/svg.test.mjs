@@ -3,10 +3,10 @@ import './lib/pretend-page.mjs';                              // (first: it sets
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { drawIcons, icon, lineIcon } from '../ui/dom.js';
+import { drawIcons, icon } from '../ui/dom.js';
 import { ICONS } from '../ui/menu/icons.js';
 import { svgFrom } from '../ui/svg.js';
-import { icon as editorIcon } from '../maker/editor/icons.js';
+import { EDITOR_ICONS, icon as editorIcon } from '../maker/editor/icons.js';
 
 function markup(node) {
   const has = [...node.attributes].map(([name, value]) => ` ${name}="${value}"`).join('');
@@ -23,24 +23,22 @@ test('what it can’t draw as it is written, it says', () => {
   for (const wrong of ['', 'x', '<svg>', '<svg><path></svg>', '<svg>text</svg>', '<svg viewBox=1/>', '<svg/>x', '<svg a=\'1\'/>']) assert.throws(() => svgFrom(wrong), /can't be drawn/, wrong);
 });
 
-test('every icon is drawn: those of the older parts, the menu’s own and the editor’s', async () => {
-  // Their names, from the list in each file.
-  async function namesIn(file) {
-    const [, list] = (await readFile(new URL(file, import.meta.url), 'utf8')).split('const ICONS = {');
-    return [...list.split('\n};')[0].matchAll(/([\w-]+)'?: (?:svg|arrow|flip|[`']<)/g)].map(([, name]) => name);
-  }
-  const older = await namesIn('../ui/dom.js'), editors = await namesIn('../maker/editor/icons.js');
-  assert.ok(older.length > 25 && editors.length > 35, `${older.length}, ${editors.length}`);
+test('every icon is drawn: those the shared parts bring, the menu’s own and the editor’s', async () => {
+  const [, list] = (await readFile(new URL('../ui/dom.js', import.meta.url), 'utf8')).split('const ICONS = {');
+  const shared = [...list.split('\n};')[0].matchAll(/([\w-]+): svg\(/g)].map(([, name]) => name);
+  assert.ok(shared.length >= 10 && Object.keys(EDITOR_ICONS).length > 60, `${shared.length}, ${Object.keys(EDITOR_ICONS).length}`);
   function drawing(node) {
     const [svg] = node.childNodes;
     assert.ok(svg?.tag === 'svg' && svg.childNodes.length > 0);
     return svg;
   }
-  for (const name of older) drawing(lineIcon(name));
-  for (const name of editors) drawing(editorIcon(name, 'more'));
+  for (const name of shared) drawing(icon(name));
+  // (What an icon says can be several shapes beside each other.)
+  const inside = svg => svg.childNodes.map(markup).join('');
+  for (const [name, says] of Object.entries(EDITOR_ICONS)) assert.equal(inside(drawing(editorIcon(name, 'more'))), says);
   drawIcons(ICONS);
   try {
-    for (const [name, says] of Object.entries(ICONS)) assert.equal(markup(drawing(icon(name)).childNodes[0]), says);
+    for (const [name, says] of Object.entries(ICONS)) assert.equal(inside(drawing(icon(name))), says);
   } finally { drawIcons(null); }
-  assert.deepEqual(lineIcon('nobody').childNodes, []);
+  assert.deepEqual(icon('nobody').childNodes, []);
 });

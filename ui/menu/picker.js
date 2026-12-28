@@ -36,16 +36,17 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
   said.setAttribute('role', 'status');
   let queued = false, isGone = false;
 
-  const focus = createFocus({ root, container, redraw: queue, reveal });
+  const focus = createFocus({ root, container, redraw: queue, reveal: show });
   const does = {
+    goTo: focus.goTo,
     typing: afterTyping(text => said.replaceChildren(text)),
-    along(event) { along(event); if (event.currentTarget.matches('.kinds')) showKind(); },
+    along(event) { along(event, false, show); if (event.currentTarget.matches('.kinds')) showKind(); },
     turn(more) { Object.assign(at, more); begin(); },
   };
   // Another kind or another search begins at the top.
   function begin() {
     render();
-    tree.querySelector('.body').scrollTop = 0;
+    scrollBox().scrollTop = 0;
     showKind();
     fade();
   }
@@ -66,7 +67,7 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
     h('span', { class: name.includes('\u00AD') ? 'name long' : 'name' }, name), isOn ? icon('check') : null);
   }
   const bar = (kinds, now, count) => h('div', { class: 'bar', key: 'bar' }, at.isSearching
-    ? search(does, { value: at.query, count, find: query => does.turn({ query }), end: () => endSearch(), go: () => tree.querySelector('.tile-pick')?.focus() })
+    ? search(does, { value: at.query, count, find: query => does.turn({ query }), end: () => endSearch(), go: firstResult })
     : [btn(icon('search'), openSearch, { focus: 'search', kind: 'find', 'aria-label': t('frame.search'), title: t('frame.search') }), kindsRow(does, kinds, now)]);
 
   function queue() {
@@ -77,7 +78,7 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
   function render() {
     if (isGone) return;
     queued = false;
-    const after = focus.before(), putBack = scrolls([...tree.querySelectorAll('.body, .kinds')]), now = focus.focused(), its = { ...readLook(runtime), ...look };
+    const after = focus.before(), putBack = scrolls([scrollBox(), tree.querySelector('.kinds')].filter(Boolean)), now = focus.focused(), its = { ...readLook(runtime), ...look };
     for (const node of [container, themeRoot]) if (node) wear(node, its);
     container.lang = language();
     const on = new Set(chosen()), { kinds, chosen: kind, parts } = shownAmong(all, kindsAmong(all), at);
@@ -89,6 +90,20 @@ export function mountPicker({ root, runtime, nonce, themeRoot = null, look = {},
   }
 
   // ---------- what scrolls ----------
+  // A low host can make the bar scroll with the pictures.
+  function scrollBox() {
+    return /^(auto|scroll)$/.test(getComputedStyle(tree).overflowY) ? tree : tree.querySelector('.body');
+  }
+  function show(node) {
+    const box = scrollBox();
+    if (box?.contains(node)) reveal(node, box);
+  }
+  function firstResult() {
+    const tile = tree.querySelector('.tile-pick');
+    if (!tile) return;
+    tile.focus({ preventScroll: true });
+    show(tile);
+  }
   // The kinds are one line that goes on at its side: what is chosen there, or has the focus, is brought into view, with a little of the next.
   const NEXT = 28;
   function showKind() {

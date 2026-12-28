@@ -67,8 +67,8 @@
 //   canHave(companion)          whether that one can have any here and now
 //   nameOf(companion), bare(companion)      what it's called, and its design without what somebody made for it. bare is null when
 //                               it isn't known yet: prepare(companion) resolves when it is
-//   all(companion), get(companion, id)      { thing, locked, on }: on says which change it is, for change and remove. locked: a
-//                               newer version wrote it, so it's only shown
+//   all(companion), get(companion, id)      { thing, locked, on, kept }: on says which change it is, for change and remove. locked: a
+//                               newer version wrote it, so it's only shown. kept: { into, rev }, the file it's in and the number of that
 //   noMore(companion)           why there can't be one more, { code, text }, or null. `add` is refused with just that
 //   isFree(id)                  nothing has this id and nothing had it
 //   isThere(id)                 something is kept with this id, also when this version can't read it
@@ -100,7 +100,7 @@ export const refuseWith = words => (code, otherwise = 'failed') => (Object.hasOw
 export function ourPlace(runtime, files, { format, thingIn, idOf, write, tooMany }) {
   const { all } = runtime.inspect;
   const adding = new Set();
-  const of = file => { const thing = thingIn(file); return { thing, locked: file.locked, on: files.rev(idOf(thing)) }; };   // (a damaged one is made whole again by the next change)
+  const of = file => { const thing = thingIn(file); return { thing, locked: file.locked, on: files.rev(idOf(thing)), kept: { into: idOf(thing), rev: file.rev } }; };   // (a damaged one is made whole again by the next change)
   const noMore = () => (new Set([...files.all(format), ...adding]).size < MOST_OF[format] ? null : say('too-many', tooMany).refused);
   // Only what can be read again is kept.
   function textOf(companion, thing) {
@@ -243,7 +243,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     ready: Promise.all(places.map(place => place.ready)),
     drawing(draft) {
       const { for: id, id: one } = targets.get(draft) ?? {}, now = id ? get(id, one) : null;
-      return now && { name: nameIn(now.thing), source: workOf(id, now.thing), locked: now.locked };
+      return now && { name: nameIn(now.thing), source: workOf(id, now.thing), locked: now.locked, kept: now.kept };
     },
     addDrawn: (draft, { source, name, pressed }) => inFile(draft, async (place, id, one, key) => {
       if (place.get(id, one)) return refuse('changed');
@@ -637,10 +637,11 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   // Why this one can't be saved as a file of its own, or null. Those of a companion somebody made are in that one's file, and nobody is asked for
   // one by the id they have in there: it can be the id of another file (a companion that came from somebody brings its own).
   function noFile(id, one) {
-    const theirs = isMadeId(id) ? drafts.holding(id) : null, unfinished = name => say('unfinished', `${kind.texts}no.unfinished`, { name });
-    if (theirs && [...theirs.skins, ...(theirs.source.plays ?? [])].some(its => its.id === one)) {
+    // (A drawing that was never used can have some, too, that came with it.)
+    const theirs = isMadeId(id) ? drafts.holding(id) ?? drafts.all({ every: true }).find(its => its.id === id) : null, unfinished = name => say('unfinished', `${kind.texts}no.unfinished`, { name });
+    if ([...theirs?.source?.skins ?? [], ...theirs?.source?.plays ?? []].some(its => its.id === one)) {
       if (theirs.source.icon || made.isFromIcon(id)) return refuseIn('icon', 'icon', 'made.save.no.');
-      return theirs.isNew ? unfinished(theirs.name ?? t('made.myDrawing')) : say('in-companion', 'made.save.no.in-companion', { name: theirs.name });
+      return theirs.new ? unfinished(theirs.name ?? t('made.myDrawing')) : say('in-companion', 'made.save.no.in-companion', { name: theirs.name });
     }
     if (canHave(id) === false) return refuse('gone');
     if (get(id, one)) return placeOf(id).fileOf(id, one) === null ? refuseIn('newer', 'newer', 'made.save.no.') : null;

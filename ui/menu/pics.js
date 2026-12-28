@@ -9,7 +9,7 @@ import { clockNow } from '../../engine/clock.js';
 import { drawCompanion, makeCompanion, morph, setShape, snapShape } from '../../engine/companion.js';
 import { ownLook } from '../../engine/look-over.js';
 import { shows } from '../../engine/lost.js';
-import { settingsOf } from '../../engine/settings.js';
+import { outfitHere } from '../../engine/outfits.js';
 import { lookFor } from '../../engine/skins.js';
 import { hangStill } from '../draw-portrait.js';
 import { canopy, sprites } from '../portrait.js';
@@ -42,7 +42,7 @@ shows(() => { losses++; });                  // (what was drawn is gone, and the
 //   look, outfit   as they were chosen, when they aren't given: not what it has on for a moment (another color, a disguise)
 //   chute          { color, pattern }, with a parachute. top: only that
 //   most           how many points a pixel gets at most. scale: just so many. even: so many, as all the others beside it
-export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = ownLook(me), chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
+export function pic(me, { w, h: high, outfit = outfitHere(me), look = ownLook(me), chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
   const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, hat, under, most, scale, even, top };
   const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
   return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); }, forget });
@@ -111,7 +111,7 @@ export function moves(canvas, me) {
   if (!stands.has(canvas) || going?.canvas === canvas || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   stop();
   const { k, x, y } = stands.get(canvas), c = makeCompanion(me.design, k), began = performance.now(), mine = going = { canvas, frame: 0 };
-  Object.assign(c, { look: ownLook(me), outfit: { ...settingsOf(me).outfit }, x, y });
+  Object.assign(c, { look: ownLook(me), outfit: outfitHere(me), x, y });
   const hop = at => Math.abs(Math.sin(at / HOP * Math.PI)) * 3 * k;
   function step(now) {
     if (mine !== going) return;

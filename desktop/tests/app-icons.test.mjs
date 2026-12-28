@@ -64,6 +64,8 @@ test('an app of the list becomes a companion on the screen, whichever way the wi
   const [[id, text]] = kept.files, { design, source } = JSON.parse(text);
   assert.deepEqual([design.name, source.icon, kept.cast.includes(id)], ['Lantern', true, true]);
   await app.windows['overlay-0'].until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is on the overlay');
+  await m.does(`hands.click('kind:made')`);
+  await m.until(`!!hands.on('made:delete')`, 'its card');
   assert.deepEqual([await m.does(`return !!hands.on('made:save')`), await m.does(`return document.querySelector('.page').textContent.includes(${JSON.stringify(STRINGS['made.saveIcon'])})`)], [false, true]);
 
   // Once more, and the window closes while it's on its way: it's made, under a name of its own.

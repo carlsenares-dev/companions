@@ -30,7 +30,7 @@ const settle = async () => { for (let turns = 4; turns; turns--) await new Promi
 const OPEN = {
   preview() {
     const world = tabs(), entries = (key, form) => [...world.values].filter(([at]) => at.startsWith(key)).map(([at, entry]) => [at.slice(key.length), entry.match(form)?.[1]]).filter(([, text]) => text);
-    const THERE = /^\d+ ([^]*)$/, GONE = /^-\d+ \d+ ([^]*)$/;
+    const THERE = /^\d+ ([^]*)$/, GONE = /^-\d+ [1-9]\d* ([^]*)$/;   // (with 0 it was used, and no list has it)
     return { open: () => world.open(), kept: () => entries('draft.', THERE), bin: () => entries('draft.', GONE), companions: () => entries('made.', THERE),
       heard: async pages => { for (const { host } of pages) { await host.list(); await host.drafts.list(); } } };
   },
