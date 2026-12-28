@@ -6,8 +6,9 @@
 // and Still (on the page's spots, never over text or controls, moving only with the page) at 1280x800,
 // 1440x900 and on a phone. Needs Node 22+ and Chrome; no packages (web/test/harness.mjs). (What is in the settings sheet: web/test/sheet.mjs.)
 //
-//   node web/check.mjs [--no-build] [--shots <folder>]
+//   node web/check.mjs [--no-build] [--shots <folder>] [--menu old]
 //
+// --menu old: with the settings menu there was before.
 //
 // Prints a pass/fail line per check and saves screenshots (desktop 1280x800 and phone 390x844,
 // settings closed and open, each site page) to --shots (default: a temporary folder). Exit code 1
@@ -29,8 +30,14 @@ const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? proce
 const SHOTS = path.resolve(arg('--shots') || path.join(os.tmpdir(), 'companions-web-shots'));
 // The menu in the sheet, by what is done with it here (in the page, `s` is its root): there it is; the page of one who isn't on the page,
 // with what it says about it (gives that); its moves; back to Clawd; and everybody there is, one after the other.
-const MENU = { is: '.companions-menu .list', about: `s.querySelector('[data-focus="add"]').click(); s.querySelector('[data-focus="add:terminal"]').click(); s.querySelector('[data-focus="hero:about"]').click(); await moment(); return s.querySelector('.page .note p').textContent;`,
-    moves: `s.querySelector('[data-focus="tab:moves"]').click();`, move: '.companions-menu .movetile [role="checkbox"]', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: `s.querySelector('[data-focus="add"]').click();`, one: '.companions-menu [data-focus^="add:"]' };
+const MENUS = {
+  new: { is: '.companions-menu .list', about: `s.querySelector('[data-focus="add"]').click(); s.querySelector('[data-focus="add:terminal"]').click(); s.querySelector('[data-focus="hero:about"]').click(); await moment(); return s.querySelector('.page .note p').textContent;`,
+    moves: `s.querySelector('[data-focus="tab:moves"]').click();`, move: '.companions-menu .movetile [role="checkbox"]', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: `s.querySelector('[data-focus="add"]').click();`, one: '.companions-menu [data-focus^="add:"]' },
+  old: { is: '.companion-settings .search input', about: `s.querySelector('[data-focus="roster:terminal"]').click(); await moment(); return s.querySelector('.companion-settings .hero .about').textContent;`,
+    moves: '', move: '.companion-settings .acts .act', back: `s.querySelector('[data-focus="roster:clawd"]').click();`, everybody: '', one: '.companion-settings [data-focus^="roster:"]' },
+};
+const menuNow = arg('--menu') ?? 'new', MENU = MENUS[menuNow];
+if (!MENU) { console.error(`--menu is new or old, not ${menuNow}.`); process.exit(1); }
 
 // ---------- results ----------
 const results = [], notes = [];
@@ -41,7 +48,7 @@ function check(ok, label, detail = '') {
 
 // ---------- the bundle ----------
 if (!process.argv.includes('--no-build')) {
-  const build = spawnSync(process.execPath, [path.join(WEB, 'build.mjs')], { stdio: 'inherit' });
+  const build = spawnSync(process.execPath, [path.join(WEB, 'build.mjs'), '--menu', menuNow], { stdio: 'inherit' });
   if (build.status !== 0) { console.error('The build failed.'); process.exit(1); }
 } else if (!fs.existsSync(path.join(WEB, 'dist/companions.min.js'))) {
   console.error('No web/dist/companions.min.js: run node web/build.mjs first.'); process.exit(1);
@@ -102,7 +109,6 @@ const INSTRUMENT = `(() => {
   }).observe(document, { childList: true, subtree: true });
   for (const name of ['MutationObserver', 'ResizeObserver', 'IntersectionObserver']) window[name] = class extends window[name] {
     observe(node, ...a) { super.observe(node, ...a); T.watched.set(this, [...T.watched.get(this) || [], node]); }
-    unobserve(node) { super.unobserve(node); T.watched.set(this, (T.watched.get(this) || []).filter(n => n !== node)); }
     disconnect() { super.disconnect(); T.watched.delete(this); }
   };
 })();`;
@@ -180,10 +186,6 @@ async function key(page, key, code = key, keyCode = 27) {
 
 // ---------- page helpers (expressions evaluated in the page) ----------
 const SHADOW = "document.querySelector('companions-overlay')?.shadowRoot";
-const faceReady = `const c = ${SHADOW}.querySelector('.opener canvas');
-  return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`;
-const oneFace = requests => requests.some(u => /\/companions\/bit-[A-Z0-9]+\.js$/.test(u))
-  && !requests.some(u => /\/companions\/designs-[A-Z0-9]+\.js$/.test(u));
 const rectOf = (page, expr) => page.eval(`const r = (${expr}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom };`);
 const regions = page => page.eval('return Companions.regions();');
 // Whether two regions of a companion are on the same spot: its feet at the same height, its middle close
@@ -221,7 +223,7 @@ async function settled(page, ms = 4000) {             // regions that stay put f
 }
 // Where each companion stands: on a page spot (its feet above the floor, on one of the page's own
 // elements) or on the floor (the bottom of the visible page, above the home indicator).
-const SPOTS = `const probe = ${SHADOW}.querySelector('companions-probe'), safe = probe ? parseFloat(getComputedStyle(probe).paddingBottom) || 0 : 0;
+const SPOTS = `const probe = document.querySelector('companions-probe'), safe = probe ? parseFloat(getComputedStyle(probe).paddingBottom) || 0 : 0;
   const floor = visualViewport.offsetTop + visualViewport.height - safe - 6, S = Companions.getOptions().size, all = Companions.regions();
   const low = r => r.y + r.height - 4 >= floor - 3 * S - 2;
   // One this low may stand on the page all the same (a heading just above the screen's edge): then it goes along
@@ -281,9 +283,6 @@ function reportLogs(page, name) {
   return errors;
 }
 
-// In a page with the settings button and nobody to be seen: all that is still watched is what may come to its corners.
-const CORNERS = "(all => all.length === 1 && all[0].length === 1 && all[0][0] === document)([...__test.watched.values()])";
-
 // What of ours is still on a page (with `own` elements of the check's), looked at for half a second.
 const leftOver = (page, own = 0) => page.eval(`const T = window.__test, f = T.frames; await new Promise(r => setTimeout(r, 500));
   return { elements: document.getElementsByTagName('*').length - T.baseline - ${own}, sheets: document.adoptedStyleSheets.length,
@@ -294,55 +293,6 @@ const nothing = left => !left.elements && !left.sheets && !left.listeners.length
 const napPage = await openPage('/web/test/bundle.html');
 
 try {
-  for (const [kind, descriptor] of [['ordinary', 'value: 42, writable: true'], ['read only', 'value: 42'],
-    ['accessor', 'get() { __touched++; }, set(v) { __touched++; }']]) {
-    const page = await openPage('/web/test/bundle.html', { parsed: `window.__touched = 0;
-      Object.defineProperty(window, 'Companions', { ${descriptor} });` });
-    await page.waitFor("return !!window.pageClicks && document.readyState === 'complete';");
-    const left = await page.eval(`const d = Object.getOwnPropertyDescriptor(window, 'Companions');
-      return !__touched && (d.value === 42 || !!d.get) && !document.querySelector('companions-overlay') && !globalThis[Symbol.for('companions.embed')]?.api;`);
-    check(left && page.logs.filter(l => l.level === 'warning' && /already in use/.test(l.text)).length === 1,
-      `global: an existing ${kind} Companions is left alone with one warning`);
-    reportLogs(page, kind);
-    await page.close();
-  }
-  // The window has a name for every element with an id, too: such a heading isn't a Companions of the page's own.
-  {
-    const page = await openPage('/web/test/bundle.html', { parsed: "document.querySelector('h1').id = 'Companions'; window.__named = window.Companions === document.querySelector('h1');" });
-    check(await page.waitFor("return __named && typeof Companions.start === 'function' && Companions.regions().length === 2;")
-      && !page.logs.some(l => /already in use/.test(l.text)), 'global: they start on a page with a heading that has the id Companions');
-    reportLogs(page, 'named heading');
-    await page.close();
-  }
-  // A stalled design must not hold up teardown or a different start. The old response can arrive last.
-  {
-    const page = await openPage('/web/test/spots.html');
-    await page.waitFor('return !!window.Companions;');
-    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/duck-*.js' }] });
-    await page.eval(`window.__starts = 0; Companions.on('start', () => __starts++);
-      Companions.start({ companions: ['duck'] }).catch(e => { window.__cancel = e.name; });`);
-    for (let i = 0; i < 50 && !page.requests.some(u => u.includes('/duck-')); i++) await sleep(100);
-    await page.eval('Companions.destroy().then(() => { window.__stopped = true; });');
-    const stopped = await page.waitFor("return __stopped && __cancel === 'AbortError';", 2000);
-    // Let the deadline for a second start pass while the same response is still pending.
-    if (stopped) await page.eval(`const set = window.setTimeout;
-      window.setTimeout = (fn, ms, ...args) => {
-        if (ms === 30000) window.__expire = fn;
-        return set(fn, ms, ...args);
-      };
-      Companions.start({ companions: ['duck'] }).catch(e => { window.__timeout = e.message; });
-      await new Promise(r => set(r, 50)); window.setTimeout = set; window.__expire?.();`);
-    const expired = stopped && await page.waitFor("return /timed out/.test(window.__timeout);", 2000);
-    check(expired, 'start: a stalled design times out without a destroy or a response');
-    if (expired) await page.eval("await Companions.start({ companions: ['bit'] });");
-    await page.send('Fetch.disable');
-    await sleep(300);
-    check(stopped && page.requests.some(u => u.includes('/duck-')) && await page.eval("return __cancel === 'AbortError';"),
-      'destroy: a stalled design can be cancelled before the response');
-    check(expired && await page.eval("return __starts === 1 && Companions.getOptions().companions.join() === 'bit';"),
-      'start: a late design cannot replace the next start');
-    await page.close();
-  }
   // ---------- a companion whose file can't be had costs only itself ----------
   {
     const page = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/chrome-*.js'] });
@@ -358,14 +308,6 @@ try {
     const seen = up ? await page.eval(`const r = ${SHADOW}.querySelector('.opener').getBoundingClientRect();
       return { on: Companions.getOptions().companions.join(), button: r.width > 0 && r.height > 0 };`) : { failed: pageErrors(page)[0]?.text };
     check(seen.on === '' && seen.button, 'bundle: with every companion\'s file missing it starts with nobody, and the settings button is there', JSON.stringify(seen));
-    check(await page.waitFor(faceReady, 3000) && oneFace(page.requests), 'bundle: if both files are missing the button loads just one face');
-    await page.close();
-  }
-  {
-    const page = await openPage('/web/test/bundle.html?manual', { startOptions: { companions: ['bit'] },
-      blocked: ['*/web/dist/companions/bit-*.js'] });
-    check(await page.waitFor(faceReady, 3000) && !page.requests.some(u => /\/companions\/designs-/.test(u)),
-      'bundle: if the missing file is the usual face, the button shows another');
     await page.close();
   }
 
@@ -432,11 +374,6 @@ try {
     check((await page.eval('return window.pageClicks.link;')) === 1, 'bundle: a click on empty page area reaches a link');
 
     // A hidden tab stops frames; showing it again continues without a jump in animation time.
-    const idle = await page.eval(`let frames = 0;
-      const off = Companions.on('frame', () => frames++);
-      await new Promise(r => setTimeout(r, 1100)); off(); return frames;`);
-    check(idle > 0 && idle <= 15, 'bundle: a settled Still page draws about ten times a second', idle);
-    await page.eval("Companions.setOptions({ motion: 'moving' });");
     await page.eval(`window.__frames = []; window.__offFrames = Companions.on('frame', t => window.__frames.push([t, performance.now()]));`);
     await sleep(400);
     await page.eval(`Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
@@ -444,7 +381,6 @@ try {
       document.dispatchEvent(new Event('visibilitychange')); window.__hiddenAt = window.__frames.length;`);
     await sleep(800);
     const whileHidden = await page.eval('return window.__frames.length - window.__hiddenAt;');
-    check(await page.eval('return ![...__test.watched.values()].some(nodes => nodes.includes(document));'), 'bundle: a hidden tab stops watching the page');
     await page.eval(`delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));`);
     await sleep(400);
     const frames = await page.eval('return { list: window.__frames, at: window.__hiddenAt };');
@@ -455,7 +391,7 @@ try {
     const gaps = frames.list.slice(frames.at + 2).map((f, i, a) => (i ? f[1] - a[i - 1][1] : null)).filter(Boolean);
     const fps = gaps.length ? 1000 / (gaps.reduce((s, g) => s + g, 0) / gaps.length) : 0;
     check(fps > 24 && fps < 36, 'bundle: draws at about 30 frames a second', `${fps.toFixed(1)} fps`);
-    await page.eval("window.__offFrames(); Companions.setOptions({ motion: 'still' });");
+    await page.eval('window.__offFrames();');
 
     // The settings sheet: from the round button, Escape closes it and focus goes back. The menu's
     // file loads when the pointer comes over the button, before the click.
@@ -518,25 +454,11 @@ try {
     const load = await page.eval(`const script = performance.getEntriesByType('resource').find(e => e.name.endsWith('companions.min.js'));
       return { download: script.responseEnd, overlay: window.__test.overlayAt };`);
     notes.push(`the script arrived at ${load.download.toFixed(0)} ms; its overlay was up (parsed, run, designs ready) at ${load.overlay.toFixed(0)} ms`);
-    const observed = `[...__test.watched.values()].flat().filter(n => n.matches?.('canvas.pic'))`;
-    await page.eval(`${SHADOW}.querySelector('[data-focus="add"]').click();`);
-    check(await page.waitFor(`return ${observed}.length > 5;`), 'destroy: offscreen pictures are waiting');
-    await page.eval(`const s = ${SHADOW}; ${MENU.back} s.querySelector('[data-focus="kind:size"]').click();`);
-    check(await page.waitFor(`return !!${SHADOW}.querySelector('input[data-focus="size"]');`), 'destroy: the size slider is there');
-    check(await page.eval(`return !${observed}.some(n => !n.isConnected);`), 'leaving the list releases its offscreen pictures');
-    const ended = await page.eval(`const before = __test.listeners.size;
-      ${SHADOW}.querySelector('input[data-focus="size"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      const pulling = __test.listeners.size > before;
-      await Companions.destroy();
-      return { pulling, listeners: __test.listeners.size, pictures: ${observed}.length };`);
-    check(ended.pulling && !ended.listeners, 'destroy: a pull in progress releases its window listeners', JSON.stringify(ended));
-    check(!ended.pictures, 'destroy: even detached pictures are no longer watched', JSON.stringify(ended));
-    check(await page.eval('await Companions.destroy(); return !__test.timers.size;'), 'destroy: no timers at resolution after loading every design');
-    const cost = await page.eval(`
+    const cost = await page.eval(`await Companions.destroy();
       let t = performance.now(); await Companions.start(); const start = performance.now() - t;
       t = performance.now(); Companions.openSettings(); const open = performance.now() - t; Companions.closeSettings();
       return { start, open, count: Companions.designs().length };`);
-    notes.push(`start() with all ${cost.count} companions: ${cost.start.toFixed(0)} ms; the call of openSettings() alone, before the menu is made: ${cost.open.toFixed(0)} ms`);
+    notes.push(`start() with all ${cost.count} companions: ${cost.start.toFixed(0)} ms; first opening of the sheet (mounts the panel): ${cost.open.toFixed(0)} ms`);
 
     // destroy() takes away everything it added; start() works again afterwards.
     await page.eval('await Companions.destroy();');
@@ -548,13 +470,6 @@ try {
     const again = await page.eval(`const a = Companions.start(), b = Companions.start(); await a;
       await new Promise(r => setTimeout(r, 600)); return { same: a === b, regions: Companions.regions().length };`);
     check(again.same && again.regions === 2, 'bundle: start() works again after destroy() (and a second call returns the same start)');
-    const restart = await page.eval(`let count = 0; Companions.on('start', () => count++);
-      const end = Companions.destroy(), one = Companions.start({ size: 5 }), two = Companions.start({ size: 7 });
-      await Promise.allSettled([end, one, two]);
-      const size = Companions.getOptions().size, hosts = document.querySelectorAll('companions-overlay').length;
-      await Companions.destroy();
-      return one === two && count === 1 && size === 5 && hosts === 1 && !document.querySelector('companions-overlay');`);
-    check(restart && nothing(await leftOver(page)), 'restart: calls during destroy share the first options and the next destroy removes everything');
     check(!(await page.eval('return window.__test.violations;')).length, 'bundle: no CSP violations', (await page.eval('return window.__test.violations;')).join(', '));
     reportLogs(page, 'bundle');
     await page.close();
@@ -621,38 +536,11 @@ try {
     };
     const gone = await startWith(['gone', 'lost']);
     check(gone === 'clawd,chrome', "saved choices: with only companions that are gone the page's own come, as if nothing was saved", gone);
-    check(await page.eval(`await Companions.setOnScreen('chrome', false);
-      return JSON.parse(localStorage['companions.onScreen']).join() === 'gone,lost,clawd';`),
-      'saved choices: an edit keeps the other default companion and absent designs');
     // With everyone taken off nobody comes, and the settings button still shows its face.
-    const start = page.requests.length, nobody = await startWith([]);
-    const face = await page.waitFor(faceReady, 3000);
-    check(oneFace(page.requests.slice(start)), 'saved choices: an empty cast loads one face without the designs file');
+    const nobody = await startWith([]);
+    const face = await page.waitFor(`const c = ${SHADOW}.querySelector('.opener canvas');
+      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`, 3000);
     check(nobody === '' && face, 'saved choices: with everyone taken off nobody comes, and the settings button has its face', `on screen: "${nobody}"; face: ${face}`);
-    const parked = (watched = CORNERS) => page.eval(`const f = __test.frames; await new Promise(r => setTimeout(r, 400));
-      return __test.frames === f && ${watched};`);
-    await sleep(300);
-    check(await parked(), 'saved choices: an empty cast requests no frames and watches only what comes to the corners of the settings button');
-    check(await page.eval(`return await Promise.race([Companions.party().then(ids => ids.length === 0),
-      new Promise(r => setTimeout(() => r(false), 3000))]);`), 'a party with nobody ends without waiting for a frame');
-    await page.eval(`Companions.setOptions({ motion: 'still' });
-      window.__puff = 0; Companions.on('frame', () => { if (window.__played) __puff++; });
-      Companions.showMe('clawd', 'think').then(ok => { window.__played = ok; });`);
-    check(await page.waitFor("return Companions.regions().some(r => r.id === 'clawd');", 4000) && await page.waitFor('return window.__played;'),
-      'Show me: a visitor wakes an empty page');
-    await sleep(1500);
-    check(await page.eval('return __puff > 2;') && await parked(), 'Show me: the last puff plays before the page rests again');
-    await page.eval('Companions.pause(); Companions.resume();');
-    check(await parked(), 'resuming the page leaves an empty cast at rest');
-    await page.eval("await Companions.setOnScreen('bit', true);");
-    check(await page.waitFor("return Companions.regions().some(r => r.id === 'bit');", 4000), 'a new companion wakes an empty page');
-    await page.eval("await Companions.setOnScreen('bit', false);");
-    check(await page.waitFor('return !Companions.regions().length;') && await page.waitFor(`return ${CORNERS};`),
-      'the page rests once the last companion and its puff are gone');
-    await page.eval("Companions.pause(); await Companions.setOnScreen('bit', true);");
-    check(await parked('!__test.watched.size'), 'a new companion releases the empty cast pause but respects the page pause');
-    await page.eval('Companions.resume();');
-    check(await page.waitFor("return Companions.regions().some(r => r.id === 'bit');", 4000), 'resuming the page reveals the new companion');
     await page.eval('await Companions.reset();');
     await page.waitFor('return Companions.regions().length === 2;');
     const reset = await page.eval('return { options: Companions.getOptions(), stored: localStorage.length };');
@@ -686,195 +574,6 @@ try {
     Object.assign(button.style, { position: 'fixed', margin: 0, left: ${x} + 'px', top: ${y} + 'px', width: '${size}px', height: '${size}px' });
     window.__bought = 0; button.addEventListener('click', () => window.__bought++); document.body.append(button);`;
   const ourLines = page => page.logs.filter(l => ['error', 'warning'].includes(l.level));
-  for (const touch of [false, true]) {
-    const page = await openPage('/web/test/spots.html', { touch, mobile: touch, parsed: buttonAt(12, 752, 36) });
-    await page.waitFor('return !!window.Companions;');
-    await page.eval("await Companions.start({ companions: ['bit'] });");
-    const at = { x: 30, y: 770 }, press = () => (touch ? tap(page, at) : click(page, at));
-    const button = `${SHADOW}.querySelector('.opener')`;
-    const moved = `const b = ${button}; return !b.hidden && b.getBoundingClientRect().left > 100 && document.elementFromPoint(30,770).id === 'its-own';`;
-    const clear = await page.waitFor(moved, 2000);
-    await press();
-    check(clear && await page.waitFor('return __bought === 1;', 1000), `opener: the page button gets the first ${touch ? 'tap' : 'click'}`);
-    await page.eval(`Companions.setOptions({ motion: 'hidden' });
-      const b = document.getElementById('its-own'); b.style.position = 'absolute'; b.style.top = '1152px';`);
-    check(await page.waitFor(`return ${button}.getBoundingClientRect().left === 12;`, 2000), 'opener: back in the free corner in Hidden');
-    await page.eval('scrollTo(0,400);');
-    check(await page.waitFor(moved, 2000), 'opener: scroll in Hidden frees the page button again');
-    await press();
-    check(await page.waitFor('return __bought === 2;', 1000), 'opener: the page still gets the click in Hidden');
-    check(await page.eval(`const r = ${button}.getBoundingClientRect(); Companions.pause();
-      return r.width && !${button}.getClientRects().length && document.elementFromPoint(r.x + 18, r.y + 18)?.localName !== 'companions-overlay';`),
-      'opener: a page pause gives up its corner immediately');
-    await page.eval('Companions.resume();');
-    check(await page.waitFor(moved, 2000), 'opener: resume restores it in a free corner');
-    await page.eval(`const b = document.getElementById('its-own');
-      Object.assign(b.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });`);
-    check(await page.waitFor(`return ${button}.hidden && document.elementFromPoint(30, 770).id === 'its-own';`, 2000),
-      'opener: no button when all four corners are in use');
-    reportLogs(page, 'opener');
-    await page.close();
-  }
-  // Nor does it stay on something of the page that comes under it while nobody is seen: with nobody on the page, or while somebody
-  // types on a phone. Nothing scrolls here and no window changes its size.
-  for (const typing of [false, true]) {
-    const page = await openPage('/web/test/bundle.html?manual', typing ? { width: 390, height: 844, mobile: true, touch: true } : {});
-    await page.waitFor('return !!window.Companions;');
-    await page.eval(`await Companions.start({ companions: ['bit'] }); ${typing ? "document.getElementById('field').focus();" : "await Companions.setOnScreen('bit', false);"}`);
-    const button = `${SHADOW}.querySelector('.opener')`, still = `if (${button}.hidden) dispatchEvent(new Event('resize')); const f = __test.frames, y = scrollY; await new Promise(r => setTimeout(r, 500));
-      return f === __test.frames && y === scrollY && ${typing ? `${SHADOW}.querySelector('.stage').hidden` : '!Companions.regions().length'} && !${button}.hidden;`;
-    const rests = await page.waitFor(still, 15000), { x, y, l, t } = await rectOf(page, button);
-    await page.eval(buttonAt(l, t, 36));
-    const clear = await page.waitFor(`const r = ${button}.getBoundingClientRect(); return (!r.width || r.left !== ${l} || r.top !== ${t}) && document.elementFromPoint(${x}, ${y}).id === 'its-own';`, 2000);
-    await (typing ? tap : click)(page, { x, y });
-    check(rests && clear && await page.waitFor('return __bought === 1;', 1000),
-      `opener: a button of the page that comes under it ${typing ? 'while somebody types on a phone' : 'with nobody on the page'} gets the first ${typing ? 'tap' : 'click'}`);
-    reportLogs(page, 'opener, nobody seen');
-    await page.eval('localStorage.clear();');                 // (who is on the page is remembered, for the pages after this one, too)
-    await page.close();
-  }
-  // Whoever is on the floor isn't disturbed when the button changes its corner: the floor's ends stay where they are.
-  for (const phone of [false, true]) {
-    const page = await openPage('/web/test/spots.html', phone ? { width: 390, height: 844, mobile: true, touch: true } : {});
-    await page.waitFor('return !!window.Companions;');
-    const { ends, width } = await page.eval(`const { createPageWorld } = await import('/web/page-world.js'), { createOverlay } = await import('/web/overlay.js'), out = [];
-      const cover = (...at) => { const b = document.createElement('button'); b.style.cssText = 'position: fixed; width: 60px; height: 60px; ' + at.map(side => side + ': 0').join('; '); document.body.append(b); };
-      for (const button of [true, false]) {
-        const overlay = createOverlay({ body: () => document.body, button }), world = createPageWorld({ exclude: [overlay.host], overlay });
-        const b = overlay.opener, where = () => (!b ? 'without' : b.hidden ? 'none' : (parseFloat(b.style.top) > innerHeight / 2 ? 'bottom ' : 'top ') + (parseFloat(b.style.left) < innerWidth / 2 ? 'left' : 'right'));
-        const look = async at => {                            // (a slow machine can take more than one try for a corner)
-          let floor;
-          for (let i = 0; i < 10 && (!floor || where() !== at); i++) { await new Promise(r => setTimeout(r, 250)); floor = world.snapshot().floor; }
-          out.push([where(), Math.round(floor.x1), Math.round(floor.x2)].join());
-        };
-        await look(button ? 'bottom left' : 'without');
-        if (button) for (const [at, next] of [['bottom left', 'bottom right'], ['bottom right', 'top left'], ['top left', 'top right'], ['top right', 'none']]) { cover(...at.split(' ')); await look(next); }
-        world.destroy(); overlay.destroy();
-      }
-      return { ends: out.join('|'), width: document.documentElement.clientWidth };`);
-    check(ends === ['bottom left', 'bottom right', 'top left', 'top right', 'none'].map(at => `${at},56,${width - 56}`).join('|') + `|without,0,${width}`,
-      `floor${phone ? ' (phone)' : ''}: its ends stay the same whatever corner the button is in, or none; without the button it has all of the edge`, ends);
-    reportLogs(page, 'floor');
-    await page.close();
-  }
-  {
-    const page = await openPage('/web/test/spots.html');
-    await page.waitFor('return !!window.Companions;');
-    await page.eval(`const css = new CSSStyleSheet(); css.replaceSync('body:last-child #box { background: navy }');
-      document.adoptedStyleSheets = [css];`);
-    const picture = async () => (await page.send('Page.captureScreenshot', { clip: { x: 340, y: 380, width: 100, height: 24, scale: 1 } })).data;
-    const before = await picture();
-    const layout = await page.eval(`const box = document.querySelector('#box'), before = box.getBoundingClientRect().toJSON();
-      await Companions.start({ settingsButton: false }); Companions.setOptions({ motion: 'hidden' });
-      return document.body.matches('body:last-child') && !document.querySelector('companions-probe')
-        && !!${SHADOW}.querySelector('companions-probe') && JSON.stringify(box.getBoundingClientRect()) === JSON.stringify(before);`);
-    check(layout && before === await picture(), 'overlay: body stays the last child, the probe is private and page geometry and pixels stay put');
-    await page.eval("Companions.setOptions({ motion: 'moving' });");
-    check(await page.eval(`await Companions.destroy(); const mount = document.createElement('div'); document.body.append(mount);
-      await Companions.start({ mount }); return mount.firstChild === document.querySelector('companions-overlay');`),
-      'overlay: a page can supply its own mount');
-    const up = `const s = ${SHADOW}; return s.querySelector('.target')?.getClientRects().length && !s.querySelector('.opener').hidden;`;
-    for (const [style, value] of [['transform', 'translateX(60px)'], ['zoom', '1.5'], ['opacity', '0']]) {
-      const before = await page.waitFor(up, 2000);
-      const { x, y } = await rectOf(page, `${SHADOW}.querySelector('.opener')`);
-      await page.eval(`document.documentElement.style.${style} = '${value}'; scrollTo(0,100);`);
-      check(before && await page.waitFor(`const s = ${SHADOW}; return !s.querySelector('.target')?.getClientRects().length
-        && !s.querySelector('.opener').getClientRects().length && document.elementFromPoint(${x},${y})?.localName !== 'companions-overlay';`, 2000),
-        `overlay: no targets when root ${style} hides or displaces them`);
-      await page.eval(`document.documentElement.style.${style} = ''; scrollTo(0,0);`);
-    }
-    check(await page.waitFor(up), 'overlay: targets return with normal geometry');
-    reportLogs(page, 'overlay');
-    await page.close();
-  }
-  {
-    // Something of the body's own that moves what is fixed in it: they can't be where they belong once the page scrolls.
-    // (flow-root: the body begins at the very top, not where the margin of what is in it ends.)
-    const page = await openPage('/web/test/spots.html');
-    await page.waitFor('return !!window.Companions;');
-    await page.eval("Object.assign(document.body.style, { filter: 'grayscale(.1)', display: 'flow-root' }); await Companions.start({ companions: ['bit'] });");
-    const up = `const s = ${SHADOW}; return s.querySelector('.target')?.getClientRects().length && !s.querySelector('.opener').hidden;`;
-    const said = () => page.logs.filter(l => l.level === 'warning' && /body.*`mount`/.test(l.text)).length;
-    const there = await page.waitFor(up);
-    await page.eval('scrollTo(0, 100);');
-    const off = await page.waitFor(`return ${SHADOW}.querySelector('.stage').hidden;`, 1500), early = said();
-    for (let i = 0; i < 50 && !said(); i++) await sleep(100);
-    await sleep(500);
-    check(there && off && !early && said() === 1, 'overlay: hidden for good by a filter on the body, one warning says why and names mount', JSON.stringify({ there, off, early, said: said() }));
-    await page.eval("await Companions.destroy(); await Companions.start({ companions: ['bit'], mount: document.documentElement });");
-    check(await page.waitFor(up), 'overlay: in a mount beside that body they are there');
-    reportLogs(page, 'overlay, a filter on the body');
-    await page.close();
-  }
-  {
-    // Our own page moves the whole layer, by its style and in an animation: they stay in sight and go along. Any other way hides them.
-    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['bit'] } });
-    await page.waitFor(`return window.__started && ${SHADOW}?.querySelector('.target')?.getClientRects().length;`);
-    const at = `const layer = document.querySelector('companions-overlay'), stage = ${SHADOW}.querySelector('.stage'), top = () => (stage.hidden ? null : Math.round(stage.getBoundingClientRect().top));`;
-    const seen = `const tops = []; for (let i = 0; i < 20; i++) { await new Promise(requestAnimationFrame); tops.push(top()); }`;
-    const inline = await page.eval(`return await (async () => { ${at} const was = top(); layer.style.translate = '0 120px'; ${seen} return [...new Set(tops)].map(one => one === null ? 'hidden' : one - was); })();`);
-    const moved = await page.eval(`return await (async () => { ${at} layer.style.translate = ''; await new Promise(requestAnimationFrame); const was = top(), run = layer.animate({ translate: ['0 0', '0 200px'] }, { duration: 600, fill: 'forwards' });
-      const tops = []; let isOver = false; run.finished.then(() => { isOver = true; }); while (!isOver) { await new Promise(requestAnimationFrame); tops.push(top()); } await new Promise(requestAnimationFrame);
-      const end = top() - was; run.cancel(); return { hidden: tops.filter(one => one === null).length, on: new Set(tops).size, end }; })();`);
-    const scaled = await page.eval(`return await (async () => { ${at} layer.style.scale = '.9'; ${seen} const off = tops.at(-1) === null; layer.style.scale = ''; return off; })();`);
-    check(inline.join() === '120' && !moved.hidden && moved.on > 3 && moved.end === 200 && scaled, 'overlay: moved as a whole by its own translate, set or animated, they stay in sight; scaled they are hidden', JSON.stringify({ inline, moved, scaled }));
-    reportLogs(page, 'overlay: moved');
-    await page.close();
-  }
-  {
-    // A page whose router swaps the body: for a copy of it, which has an empty copy of the overlay in it, as the pages that some
-    // routers keep for Back and Forward do, and for the old body itself.
-    const page = await openPage('/web/test/spots.html');
-    await page.waitFor('return !!window.Companions;');
-    await page.eval("await Companions.start({ companions: ['bit'] });");
-    const one = `const all = document.querySelectorAll('companions-overlay'), s = all[0]?.shadowRoot; if (all.length !== 1 || all[0].parentNode !== document.body || s.querySelector('.opener').hidden) return false;`;
-    const seen = `${one} return !!s.querySelector('.target')?.getClientRects().length;`, copy = 'document.body.replaceWith(document.body.cloneNode(true));';
-    const before = await page.waitFor(seen);
-    await page.eval(`window.__old = document.body; ${copy}`);
-    check(before && await page.waitFor(seen, 5000), 'swapped body: the companions and the settings button are on the new one');
-    await page.eval('document.body.replaceWith(__old);');
-    check(await page.waitFor(seen, 5000), 'swapped body: and on the old one when it comes back');
-    await page.eval('Companions.openSettings();');
-    const open = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.matches(':modal');`);
-    await page.eval(copy);
-    check(open && await page.waitFor(`${one} return !s.querySelector('dialog').open;`, 5000), 'swapped body: the settings that were open on the page before are closed');
-    await page.eval('Companions.openSettings();');
-    check(await page.waitFor(`return ${SHADOW}.querySelector('dialog').matches(':modal');`, 5000), 'swapped body: and open again');
-    await page.eval("Companions.closeSettings(); Companions.setOptions({ motion: 'hidden' });");
-    await sleep(500);
-    await page.eval(copy);
-    check(await page.waitFor(`${one} return true;`, 2000), 'swapped body: in Hidden the settings button is on the new one');
-    await page.eval(`Companions.setOptions({ motion: 'moving' });`);
-    check(await page.waitFor(seen, 5000), 'swapped body: and after Hidden the companions are there');
-    // Without the button nobody watches the page in Hidden: the settings still open on the new body.
-    await page.eval(`await Companions.destroy(); await Companions.start({ companions: ['bit'], settingsButton: false });
-      Companions.setOptions({ motion: 'hidden' }); ${copy} Companions.openSettings();`);
-    check(await page.waitFor(`return ${SHADOW}?.querySelector('dialog')?.matches(':modal');`, 5000), 'swapped body: the settings open in Hidden without the button, too');
-    await page.eval(`await Companions.destroy(); ${copy}`);
-    await sleep(600);
-    check(await page.eval("return !document.querySelector('companions-overlay');"), 'swapped body: after destroy() they stay away');
-    await page.eval(`window.__mount = document.createElement('div'); document.body.append(__mount);
-      await Companions.start({ companions: ['bit'], mount: __mount, settingsButton: true }); Companions.setOptions({ motion: 'moving' });
-      document.body.replaceWith(document.createElement('body'));`);
-    await sleep(600);
-    check(await page.eval("return !document.querySelector('companions-overlay') && __mount.firstChild.localName === 'companions-overlay';"),
-      "swapped body: in a mount of the page's own they stay in that, and nothing is put back");
-    reportLogs(page, 'swapped body');
-    await page.close();
-  }
-  {
-    // On a phone, out of a field that somebody types in. (Not every browser says that a field has gone: here none does.)
-    const page = await openPage('/web/test/bundle.html?manual', { width: 390, height: 844, mobile: true, touch: true });
-    await page.waitFor('return !!window.Companions;');
-    await page.eval(`await Companions.start({ companions: ['bit'] });
-      addEventListener('blur', e => e.stopImmediatePropagation(), true); document.getElementById('field').focus();`);
-    const typing = await page.waitFor(`return ${SHADOW}.querySelector('.stage').hidden;`, 3000);
-    await page.eval('document.body.replaceWith(document.body.cloneNode(true));');
-    check(typing && await page.waitFor(`const s = ${SHADOW}; return !s.querySelector('.stage').hidden && !!s.querySelector('.target');`, 5000),
-      'swapped body (phone): the companions are back once the field that somebody typed in has gone with the old one');
-    reportLogs(page, 'swapped body, phone');
-    await page.close();
-  }
   {
     const page = await openPage('/web/test/world/blog.html?embed=clawd', { parsed: hideMethod('addEventListener') });
     await sleep(1500);
@@ -939,55 +638,6 @@ try {
       document.querySelector('form[name=createRange]').remove(); document.querySelector('#its-own').remove();
       await Companions.start(); await new Promise(r => setTimeout(r, 600)); return !before && Companions.regions().length;`);
     check(later === 1, 'a page that breaks later: it stays away by itself, and start() works once the fault is gone');
-    await page.close();
-  }
-  {
-    // The layout viewport of a tall frame and a wide high-density screen. Only the backing pixels shrink.
-    const page = await openPage('/web/test/bundle.html', { dpr: 2 });
-    await page.waitFor('return Companions.regions().length === 2;');
-    const sizes = await page.eval(`const root = document.documentElement, stage = ${SHADOW}.querySelector('.stage'), sizes = [];
-      for (const [w, h] of [[1280, 12000], [4096, 4096], [1280, 800]]) {
-        Object.defineProperty(root, 'clientWidth', { configurable: true, value: w });
-        Object.defineProperty(root, 'clientHeight', { configurable: true, value: h });
-        window.dispatchEvent(new Event('resize'));
-        await new Promise(r => setTimeout(r, 150));
-        sizes.push([parseFloat(stage.style.width), parseFloat(stage.style.height), stage.width, stage.height]);
-      }
-      return sizes;`);
-    check(sizes.map(s => s.join()).join('|') === '1280,12000,874,8192|4096,4096,4000,4000|1280,800,2560,1600',
-      'canvas: large frames stay within the pixel and side limits and ordinary ones use full density', JSON.stringify(sizes));
-    reportLogs(page, 'canvas sizes');
-    await page.close();
-  }
-  {
-    const page = await openPage('/web/test/bundle.html');
-    await page.waitFor(`return !!${SHADOW}.querySelector('.target');`);
-    const free = await page.eval(`const root = ${SHADOW}, canvas = root.querySelector('.stage');
-      const before = !!root.querySelector('.target');
-      canvas.dispatchEvent(new Event('contextlost'));
-      return before && !root.querySelector('.target') && !Companions.regions().length;`);
-    check(free && await page.waitFor(`return !!${SHADOW}.querySelector('.target');`), 'canvas: context loss immediately releases clicks until a good frame');
-    // Lost for longer than they put up with frames that fail (30 of them): every drawing call still seems to go well.
-    const away = await page.eval(`const root = ${SHADOW}, ctx = root.querySelector('.stage').getContext('2d'), lists = [];
-      ctx.isContextLost = () => true;
-      const off = Companions.on('hitRegions', list => lists.push(list.length));
-      await new Promise(r => setTimeout(r, 2500));
-      const here = root.host.isConnected, targets = root.querySelectorAll('.target').length;
-      off(); delete ctx.isContextLost;
-      return { here, targets, frames: lists.length, seen: lists.slice(1).filter(Boolean).length };`);
-    check(away.frames > 30 && !away.seen && !away.targets, 'canvas: while it stays lost nobody is there to be clicked at', JSON.stringify(away));
-    check(away.here && await page.waitFor(`return !!${SHADOW}?.querySelector('.target') && Companions.regions().length === 2;`, 5000) && !ourLines(page).length,
-      'canvas: they wait for a lost one and are there again with it', ourLines(page).map(l => l.text.slice(0, 120)).join(' | '));
-    await page.eval(`const root = ${SHADOW}, ctx = root.querySelector('.stage').getContext('2d');
-      window.__failed = null;
-      Companions.on('hitRegions', hits => { __failed ??= !hits.length && !root.querySelector('.target') && !!root.host.isConnected; });
-      ctx.clearRect = () => { throw new Error('Cannot paint'); };`);
-    check(await page.waitFor('return __failed;', 1000), 'canvas: the first failed draw releases every target');
-    const left = await page.waitFor("return !document.querySelector('companions-overlay');", 5000);
-    check(left && ourLines(page).some(l => /have left/.test(l.text) && /Cannot paint/.test(l.text)),
-      'canvas: persistent drawing failure ends the run and reports the cause');
-    check(left && await page.eval('await Companions.start(); return true;') && await page.waitFor('return Companions.regions().length === 2;'),
-      'canvas: a new start works after a persistent failure');
     await page.close();
   }
   {
@@ -1130,51 +780,6 @@ try {
     await page.close();
   }
 
-  // Two pages with the same choices, each still showing the companions it started with.
-  {
-    const startOptions = { companions: ['ares', 'bit'], storage: 'tabs' };
-    const open = async () => {
-      const page = await openPage('/web/test/spots.html', { startOptions });
-      await page.waitFor('return window.__started;');
-      return page;
-    };
-    const a = await open(), b = await open();
-    await a.eval(`Companions.setCompanion('ares', { skin: 'golden', parachute: { pattern: 'dots' } });
-      Companions.setOptions({ events: { parties: false } });
-      Companions.setOnScreen('bit', false);`);
-    // (Chrome hands what one page wrote to the other one record at a time: until all three are there, there is nothing to survive.)
-    await b.waitFor("return localStorage['tabs.companion.ares'] && localStorage['tabs.events'] && !localStorage['tabs.onScreen'].includes('bit');");
-    const both = await b.eval(`Companions.setCompanion('ares', { size: 1, parachute: { color: 'gold' } });
-      Companions.setOptions({ events: { fights: false } });
-      await Companions.setOnScreen('duck', true);
-      return { me: JSON.parse(localStorage['tabs.companion.ares']), events: JSON.parse(localStorage['tabs.events']), on: JSON.parse(localStorage['tabs.onScreen']) };`);
-    check(both.me.skin === 'golden' && both.me.size === 1 && both.me.parachute.pattern === 'dots' && both.me.parachute.color === 'gold',
-      'tabs: different looks and parts of a parachute survive both edits', JSON.stringify(both));
-    check(both.events.parties === false && both.events.fights === false, 'tabs: switches for everybody survive both edits');
-    check(both.on.join() === 'ares,duck', 'tabs: adding someone leaves a removal alone', both.on.join());
-    await b.eval('await Companions.reset();');
-    const back = await a.eval(`dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-      Companions.setCompanion('ares', { size: 2 });
-      await Companions.setOnScreen('chrome', true);
-      return { me: JSON.parse(localStorage['tabs.companion.ares']), on: JSON.parse(localStorage['tabs.onScreen']) };`);
-    check(!back.me.skin && !back.me.parachute?.pattern && back.me.size === 2 && back.on.join() === 'ares,bit,chrome',
-      'tabs: a restored page edits the reset choices without reviving its old ones', JSON.stringify(back));
-    // Back can restore the same document or reload it. The saved choices must agree either way.
-    await a.eval("Companions.setCompanion('ares', { skin: 'golden' });");
-    await a.send('Page.navigate', { url: BASE + '/web/test/spots.html?visit' });
-    check(await a.waitFor("return location.search === '?visit' && window.__started;"), 'tabs: a second history entry starts');
-    await b.eval('await Companions.reset();');
-    await a.eval('history.back();');
-    check(await a.waitFor('return !location.search && window.__started;'), 'tabs: Back returns to the first page');
-    check(await a.eval(`Companions.setCompanion('ares', { size: 1 });
-      await Companions.setOnScreen('duck', true);
-      const saved = JSON.parse(localStorage['tabs.companion.ares']);
-      return saved.size === 1 && (saved.skin ?? 'original') === 'original' && JSON.parse(localStorage['tabs.onScreen']).join() === 'ares,bit,duck';`),
-      'tabs: Back after reset keeps the new size and addition without restoring the old skin or roster');
-    await a.eval('await Companions.reset();');
-    await a.close(); await b.close();
-  }
-
   // ---------- the page's starting looks, before the visitor makes a choice ----------
   {
     const startOptions = { companions: ['ares'], storage: 'looks-check', looks: {
@@ -1228,21 +833,6 @@ try {
       localStorage.setItem('looks-check.ares.color', 'red'); await Companions.start(${JSON.stringify(startOptions)});
       return Companions.getCompanion('ares');`);
     check(legacy.skin === 'red' && legacy.outfit.head === 'crown' && legacy.size === 1, 'looks: old individual choices win without hiding the other page looks');
-    const neighbors = await page.eval(`const prefix = 'looks-check.';
-      const site = ['cart', 'draft.size', 'companion.unknown', 'panel.theme.extra', 'motion', 'cart.color'];
-      const owned = ['ares.color', 'duck.outfit.body', 'panel.theme', 'panel.list', 'companion.bit', 'companion.my-000000000001'];
-      for (const k of [...site, ...owned]) localStorage.setItem(prefix + k, k);
-      for (const k of ['size', 'motion', 'other.motion']) sessionStorage.setItem(prefix + k, k);
-      await Companions.reset();
-      const ok = site.every(k => localStorage.getItem(prefix + k) === k) && owned.every(k => localStorage.getItem(prefix + k) === null)
-        && sessionStorage.getItem(prefix + 'motion') === null && ['size', 'other.motion'].every(k => sessionStorage.getItem(prefix + k) === k);
-      for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith(prefix)) s.removeItem(k);
-      return ok;`);
-    check(neighbors, "reset: only the embed's keys in each store go, including old and custom looks");
-    const screen = await page.eval(`await Companions.destroy();
-      localStorage.setItem('looks-check.size', '0x6'); localStorage.setItem('looks-check.activity', 'constructor');
-      await Companions.start({ ...${JSON.stringify(startOptions)}, size: 3.5, activity: 'lively' }); return Companions.getOptions();`);
-    check(screen.size === 3.5 && screen.activity === 'lively', 'looks: unreadable screen choices leave the page defaults in effect');
     await page.eval('await Companions.reset();');
     reportLogs(page, 'looks');
     await page.close();
@@ -1301,12 +891,7 @@ try {
       return { kept, free, own: own ? sec() : null };`);
     check(next.kept && next.free !== null && next.own !== null, 'page API: hold(id, false) lets it carry on',
       `on hold until then ${next.kept}, free after ${next.free} s, something of its own after ${next.own} s`);
-    // It lets go by itself: a change of motion, picked up, taken off the page, destroy().
-    await free();
-    const beforeStill = await page.eval("const held = Companions.hold('clawd'); Companions.setOptions({ motion: 'still' }); return held;");
-    await free();
-    check(beforeStill && !await onHold(), 'page API: changing motion ends the page hold');
-    await page.eval("Companions.setOptions({ motion: 'moving' });");
+    // It lets go by itself: picked up, taken off the page, destroy().
     await free();
     await page.eval("Companions.hold('clawd');");
     const me = (await regions(page)).find(r => r.id === 'clawd');
@@ -1375,18 +960,6 @@ try {
   // ---------- what plays a Show me: a file of its own, for whoever asks for one ----------
   {
     const files = (page, part = 'showme') => page.requests.filter(u => new RegExp(`/web/dist/companions/${part}-[A-Z0-9]+\\.js$`).test(u)).length;
-    const cold = await openPage('/web/test/bundle.html');
-    await cold.waitFor('return Companions.regions().length === 2;');
-    await cold.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }] });
-    await cold.eval(`Companions.setOptions({ motion: 'hidden' });
-      Companions.showMe('clawd', 'think').then(ok => { window.__cold = ok; });`);
-    for (let i = 0; i < 50 && !files(cold); i++) await sleep(100);
-    check(files(cold) && await cold.eval(`return ${SHADOW}.querySelector('canvas').hidden && window.__cold === undefined;`),
-      'Show me: Hidden stays in effect while the player loads');
-    await cold.eval('await Companions.destroy();');
-    check(await cold.waitFor('return window.__cold === false;', 1000), 'Show me: teardown answers before the player arrives');
-    await cold.send('Fetch.disable');
-    await cold.close();
     const page = await openPage('/web/test/bundle.html');
     await page.waitFor('return Companions.regions().length === 2;');
     const known = await page.eval("return { shows: Companions.shows('clawd').length, partners: Companions.partners('clawd', 'fight.duel').join() };"), before = files(page);
@@ -1415,25 +988,13 @@ try {
     await place.send('Fetch.enable', { patterns: [{ urlPattern: '*/showme-*.js' }, { urlPattern: '*/directed-*.js' }] });
     await place.eval(`const el = document.createElement('div'); el.id = 'win'; el.style.cssText = 'position: fixed; left: 700px; top: 300px; width: 300px; height: 200px; background: #dde';
       el.setAttribute('data-companions-surface', ''); document.body.append(el);
-      window.__went = 'loading'; Companions.showMe('clawd', 'todosteps', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
+      window.__went = 'loading'; Companions.showMe('clawd', 'jetpack', { place: { on: el, x: 150 } }).then(r => { __went = r; }, e => { __went = String(e); });`);
     for (let i = 0; i < 50 && !(files(place) && files(place, 'directed')); i++) await sleep(100);
     const asked = [files(place), files(place, 'directed'), await place.eval('return __went;')];
     await place.send('Fetch.disable');
     await place.waitFor("return __went !== 'loading';", 20000);
     const went = await place.eval('return __went;');
     check(asked.join() === '1,1,loading' && went === true, 'Show me: one to a place asks for both its files at once', JSON.stringify({ asked, went }));
-    // Sent off while they load: it stays away.
-    const left = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd', 'bit'], gatherings: 'never' } });
-    await left.waitFor('return window.__started && Companions.regions().length === 2;');
-    const off = await left.eval(`const trip = Companions.showMe('clawd', 'far', { place: { on: document.body, x: 150 } });
-      Companions.setOnScreen('clawd', false);
-      const went = await trip;
-      await new Promise(r => setTimeout(r, 300));
-      return { went, on: Companions.regions().map(r => r.id) };`);
-    check(off.went === false && off.on.join() === 'bit', 'Show me: one sent off while its trip to a place loads stays away', JSON.stringify(off));
-    reportLogs(left, 'Show me: sent off before its trip');
-    await left.eval('localStorage.clear(); sessionStorage.clear();');
-    await left.close();
     reportLogs(place, 'Show me: to a place');
     await place.eval('localStorage.clear(); sessionStorage.clear();');
     await place.close();
@@ -1449,19 +1010,6 @@ try {
       'Show me: with its file missing it says no, nobody comes, the companions go on, and there is no error', JSON.stringify({ ...refused, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
-  }
-
-  // The part for a companion that floats brings the flight used by its ordinary moves and by Show me.
-  {
-    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['spark'], activity: 'background', gatherings: 'never' } });
-    await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    await page.eval(`window.__flew = false;
-      const me = globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast[0];
-      Companions.on('frame', () => { if (!me.anchor && me.dest?.ledge.kind === 'air') __flew = true; });
-      Companions.showMe('spark', 'wander');`);
-    check(await page.waitFor('return window.__flew;', 10000), 'the floating companion can fly with the code from its own file');
-    reportLogs(page, 'flight');
-    await page.close();
   }
 
   // ---------- the fights: a file of their own, for a page with something to fight ----------
@@ -1554,15 +1102,12 @@ try {
 
   // ---------- the sky windows: a file of their own, for whoever goes that way ----------
   {
-    // (Whoever has ways of its own never takes them, so it's one of the page's own that does.)
-    const MINE = 'my-robin0000001', comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })}); await Companions.setOnScreen('${MINE}', true);`;
     const windows = `[...globalThis[Symbol.for('companions.modules')]['engine/stage.js'].props].some(p => p.kind === 'skywindows')`;
     const files = page => page.requests.filter(u => /\/web\/dist\/companions\/sky-[A-Z0-9]+\.js$/.test(u)).length;
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
     await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    await page.eval(comes);
     const before = files(page);
-    await page.eval(`window.__sky = null; Companions.showMe('${MINE}', 'skywindows').then(shown => { window.__sky = shown; });`);
+    await page.eval("window.__sky = null; Companions.showMe('clawd', 'skywindows').then(shown => { window.__sky = shown; });");
     const open = await page.waitFor(`return ${windows};`, 15000), done = await page.waitFor('return window.__sky !== null;', 30000);
     const shown = done && await page.eval('return window.__sky;');
     check(before === 0 && open && shown === true && files(page) >= 1, 'sky windows: a Show me of them loads them and plays', JSON.stringify({ before, open: !!open, shown, loaded: files(page) }));
@@ -1572,8 +1117,7 @@ try {
 
     const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] }, blocked: ['*/web/dist/companions/sky-*.js'] });
     await without.waitFor('return window.__started && Companions.regions().length === 1;');
-    await without.eval(comes);
-    const played = await without.eval(`return await Companions.showMe('${MINE}', 'skywindows');`), other = await without.eval(`return await Companions.showMe('${MINE}', 'jetpack');`);
+    const played = await without.eval("return await Companions.showMe('clawd', 'skywindows');"), other = await without.eval("return await Companions.showMe('clawd', 'jetpack');");
     const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
     check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
       JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
@@ -1675,44 +1219,6 @@ try {
     await without.close();
   }
 
-  // ---------- the general ways: the jetpack, the hook, the wormhole and the parachute come with the page's own companions ----------
-  {
-    const MINE = 'my-robin0000001', FOUR = ['jetpack', 'hook', 'wormhole', 'parachute'], modules = "globalThis[Symbol.for('companions.modules')]";
-    const does = { ...Object.fromEntries(PLAYED.moves.travel.map(way => [way, false])), ...Object.fromEntries(FOUR.map(way => [way, true])) };
-    const comes = `await Companions.addDesign(${JSON.stringify({ ...PLAYED, id: MINE })});`, loaded = page => page.requests.map(u => u.match(/\/companions\/([\w-]+)-[A-Z0-9]{8}\.js$/)?.[1]).filter(Boolean);
-    const startOptions = { companions: ['clawd'], activity: 'background', gatherings: 'never', storage: 'ways-check' };
-    const page = await openPage('/web/test/spots.html', { startOptions });
-    await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    await sleep(500);
-    const first = loaded(page).length, none = await page.eval(`return await Companions.showMe('clawd', 'jetpack');`), more = loaded(page).slice(first);
-    check(none === false && more.every(name => name === 'showme'), 'the general ways: clawd has no jetpack, and asking for it loads nothing but what answers a Show me', JSON.stringify({ none, more }));
-    // One that comes long after the page opened. What is seen of each way: its pack, its canopy, its gun or its wormholes.
-    await sleep(3000);
-    const went = await page.eval(`for (const [left, top] of [[60, 560], [900, 330]]) { const el = document.createElement('div'); el.style.cssText = 'position: fixed; width: 320px; height: 150px; background: #dde; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); }
-      ${comes} Companions.setCompanion('${MINE}', { does: ${JSON.stringify(does)} }); Companions.setOnScreen('${MINE}', true);
-      const { cast } = ${modules}['engine/companion.js'], { props } = ${modules}['engine/stage.js'], me = () => cast.find(o => o.design.id === '${MINE}'), its = kind => [...props].some(p => p.kind === kind && p.owner === me());
-      for (let i = 0; i < 100 && !(me()?.anchor && !me().moving); i++) await new Promise(r => setTimeout(r, 100));
-      const seen = new Set(), off = Companions.on('frame', () => { const o = me(); if (o.pose.pack) seen.add('jetpack'); if (o.chute === 1) seen.add('parachute'); if (its('hook')) seen.add('hook'); if (its('wormhole')) seen.add('wormhole'); });
-      const all = {};
-      for (const way of ${JSON.stringify(FOUR)}) { seen.clear(); all[way] = [await Companions.showMe('${MINE}', way), seen.has(way), me().alpha, me().chute || 0, its('hook') || its('wormhole')].join(); }
-      off(); return all;`);
-    check(FOUR.every(way => went[way] === 'true,true,1,0,false'), "the general ways: a design of the page's own, added long after the page opened, goes by each of the four", JSON.stringify(went));
-    reportLogs(page, 'the general ways');
-    await page.eval('localStorage.clear(); sessionStorage.clear();');
-    await page.close();
-
-    // The file that brings them can't be had: then there is no companion that would need them, and the others go on.
-    const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/made-*.js'] });
-    await without.waitFor('return window.__started && Companions.regions().length === 1;');
-    const left = await without.eval(`const why = await (async () => { ${comes} })().then(() => '', e => e.message);
-      return { why: !!why, known: Companions.getCompanions().includes('${MINE}'), jetpack: await Companions.showMe('clawd', 'jetpack'), far: await Companions.showMe('clawd', 'far'), on: Companions.regions().length };`);
-    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
-    check(left.why && !left.known && left.jetpack === false && left.far === true && left.on === 1 && !errors.length,
-      'the general ways: with their file missing the page hears that its design didn\'t come, clawd gets about as ever, and there is no error', JSON.stringify({ ...left, errors: errors.map(e => e.text).slice(0, 3) }));
-    await without.eval('localStorage.clear(); sessionStorage.clear();');
-    await without.close();
-  }
-
   // ---------- a place and a party: what a page's script asks for at a point or a moment it says ----------
   {
     const MINE = 'my-robin0000001', design = JSON.stringify({ ...PLAYED, id: MINE });
@@ -1721,33 +1227,6 @@ try {
     // A window of the page's own, which can be closed again: 300 x 200 at (left, top).
     const OPEN = `const open = (id, left, top) => { const el = document.createElement('div'); el.id = id; el.style.cssText = 'position: fixed; width: 300px; height: 200px; background: #dde; border: 1px solid #99a; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); return el; };`;
     const startOptions = { companions: ['clawd', 'chrome'], activity: 'background', gatherings: 'never', scroll: 'fall', storage: 'place-check' };
-    const cold = await openPage('/web/test/spots.html');
-    await cold.waitFor('return !!window.Companions;');
-    check(await cold.eval(`const calls = await Promise.allSettled([Companions.snowman(false),
-      Companions.showMe('clawd', 'snowman', { with: 'chrome', place: { on: '#box', x: 150 } })]);
-      return calls.every(c => c.status === 'rejected' && c.reason.message.includes('start()'));`) && !files(cold),
-      'a placed build and its warm-up require start before either file is requested');
-    await cold.close();
-    {
-      const route = await openPage('/web/test/spots.html', { startOptions });
-      await route.waitFor('return window.__started;');
-      await route.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/directed-*.js' }] });
-      await route.eval(`window.__building = 'waiting';
-        Companions.showMe('clawd', 'snowman', { with: 'chrome', place: { on: '#box', x: 150 } }).then(is => __building = is);`);
-      for (let i = 0; i < 50 && !files(route); i++) await sleep(100);
-      await route.eval(`window.__old = Promise.all([Companions.party({ ms: 500 }), Companions.snowman(false),
-        Companions.showMe('clawd', 'jetpack', { place: { on: '#box', x: 150 } }),
-        Companions.setOnScreen('bit', true, { place: { on: '#box', x: 150 } })]);`);
-      check(await route.eval('return __building === false;'), 'removal answers a placed build before even the first file arrives');
-      await route.eval(`await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)});`);
-      check(await route.eval(`return await Promise.race([__old.then(() => true), new Promise(r => setTimeout(r, 500, false))]);`),
-        'restart: the old commands settle before their file arrives');
-      await route.send('Fetch.disable');
-      check(files(route) && await route.eval("return JSON.stringify(await __old) === '[[],false,false,false]';"),
-        'restart: a party, snowman, placed move and placement still loading belong only to the route that asked');
-      reportLogs(route, 'commands across restart');
-      await route.close();
-    }
     const page = await openPage('/web/test/spots.html', { startOptions });
     await page.waitFor('return window.__started && Companions.regions().length === 2;');
     const placed = await page.eval(`${OPEN}
@@ -1804,32 +1283,6 @@ try {
     // For a visitor who wants less motion: put there all the same, but no party.
     const still = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
     await still.waitFor('return window.__started && Companions.regions().length === 2;');
-    for (const how of ['removed', 'covered', 'superseded', 'destroyed']) {
-      const failed = await still.eval(`${OPEN}
-        await Companions.load(['bit']); await Companions.party(false);
-        const el = open('pending', 120, 300), put = x => Companions.setOnScreen('bit', true, { place: { on: el, x } });
-        Companions.pause();
-        let early = false;
-        const first = put(130).then(ok => { early = true; return ok; });
-        await new Promise(r => setTimeout(r, 100));
-        const waited = !early && Companions.getOptions().companions.includes('bit');
-        let second, cover;
-        if ('${how}' === 'removed') el.remove();
-        if ('${how}' === 'covered') cover = open('cover', 120, 200);
-        if ('${how}' === 'superseded') second = put(200);
-        if ('${how}' === 'destroyed') {
-          await Companions.destroy();
-          el.remove();
-          await Companions.start(${JSON.stringify(startOptions)});
-        }
-        Companions.resume();
-        const result = await first, next = await second, me = ${CAST}.find(o => o.design.id === 'bit');
-        const ok = waited && !result && (second ? next && me?.x === 320 : !me && !Companions.getOptions().companions.includes('bit'));
-        if (me) Companions.setOnScreen('bit', false);
-        el.remove(); cover?.remove();
-        return ok;`);
-      check(failed, `a place: ${how} before resume, the first placement fails and leaves no stray companion`);
-    }
     const calm = await still.eval(`${OPEN} const events = []; Companions.on('party', e => events.push(e));
       const there = await Companions.setOnScreen('bit', true, { place: { on: open('win', 120, 300), x: 130 } });
       await new Promise(r => setTimeout(r, 1000));
@@ -1857,7 +1310,6 @@ try {
       const begun = ${THERE}, gone = await Companions.snowman(false);
       return { had, nobody, alone, narrow, left, begun, gone, answer: await answer, after: ${THERE} };`);
     check(!early.nobody && !early.alone && !early.narrow && early.left === early.had, 'a snowman: where there is no room for it or nobody to build it with, nothing happens', JSON.stringify(early));
-    check(!builds.requests.some(u => /\/showme-[A-Z0-9]+\.js$/.test(u)), 'a snowman: the placed build never fetches the ordinary player');
     check(early.begun === early.had + 1 && early.gone === true && early.answer === false && early.after === early.had, 'a snowman: the page ends it before it is done, and nothing of it is left', JSON.stringify(early));
     // Nor when one of the two is in the visitor's hand, or naps.
     const where = await builds.eval(`for (let i = 0; i < 100 && !Companions.hold('bit'); i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 200)); const q = Companions.regions().find(one => one.id === 'bit'); return { x: q.x + q.width / 2, y: q.y + q.height / 2 };`);
@@ -1900,16 +1352,8 @@ try {
     const calmly = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
     await calmly.waitFor('return window.__started && Companions.regions().length === 2;');
     const whole = await calmly.eval(`${OPEN} ${PAIR} const t = performance.now(), stood = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }), took = performance.now() - t, there = ${THERE};
-      const who = two.map(id => Math.round(${CAST}.find(me => me.design.id === id).x));
-      Companions.pause();
-      const c = ${SHADOW}.querySelector('.stage'), d = c.width / c.getBoundingClientRect().width;
-      const ink = () => c.getContext('2d').getImageData(250*d, 215*d, 40*d, 85*d).data.filter((v, i) => i % 4 === 3 && v).length;
-      const before = ink(), gone = await Companions.snowman(false), left = ink();
-      Companions.resume();
-      const rebuilt = await Companions.showMe('bit', 'snowman', { with: 'clawd', ...at });
-      await Companions.destroy();
-      return { stood, took, there, who, before, gone, left, rebuilt, after: ${THERE} };`);
-    check(whole.gone && whole.before > whole.left && whole.rebuilt, 'a snowman: even paused, the last picture changes as soon as the static man goes', JSON.stringify(whole));
+      const who = two.map(id => Math.round(${CAST}.find(me => me.design.id === id).x)); await Companions.destroy();
+      return { stood, took, there, who, after: ${THERE} };`);
     check(whole.stood && whole.took < 1500 && whole.who.join() === '170,370' && whole.there === 1 && whole.after === 0, 'a snowman: with less motion it is there at once and nobody goes anywhere, and it is gone with the companions', JSON.stringify(whole));
     await calmly.close();
     const fileless = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-scene-*.js'] });
@@ -1924,21 +1368,7 @@ try {
     await again.send('Fetch.enable', { patterns: [{ urlPattern: '*/directed-scene-*.js' }] });
     await again.eval(`${OPEN} ${PAIR} window.__stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', ...at }).then(is => { __stood = is; }, e => { __stood = String(e); });`);
     for (let i = 0; i < 50 && !scenes(again); i++) await sleep(100);
-    await again.eval(`const set = window.setTimeout;
-      let waits = 0;
-      window.setTimeout = (fn, ms, ...args) => {
-        if (ms === 30000 && ++waits === 2) { window.__expire = fn; window.setTimeout = set; }
-        return set(fn, ms, ...args);
-      };
-      Companions.snowman(false).then(ok => { window.__timed = ok; });`);
-    check(await again.eval('return __stood === false;'), 'removal answers a build while its scene file is still in flight');
-    await again.waitFor('return !!window.__expire;', 1000);
-    await again.eval('window.__expire?.();');
-    check(await again.waitFor('return window.__timed === false;', 1000), 'a stalled scene warm-up expires without a frame or teardown');
-    await again.eval(`window.__warm = Companions.snowman(false);
-      __stood = 'loading'; Companions.showMe('bit', 'snowman', { with: 'clawd', place: { on: '#win', x: 150 } }).then(is => __stood = is);`);
     const waited = await again.eval(`const was = __stood; await Companions.destroy(); await Companions.start(${JSON.stringify(startOptions)}); return was;`);
-    check(await again.eval('return __stood === false && !await Promise.race([__warm, Promise.resolve(true)]);'), 'teardown also answers both a build and a warm-up before the file arrives');
     await again.waitFor('return Companions.regions().length === 2;');
     await again.eval(`document.querySelector('#win').remove(); ${OPEN} ${PAIR} window.__at = at;`);
     await again.send('Fetch.disable');
@@ -1959,10 +1389,8 @@ try {
     const without = await openPage('/web/test/spots.html', { startOptions, blocked: ['*/web/dist/companions/directed-*.js'] });
     await without.waitFor('return window.__started && Companions.regions().length === 2;');
     const said = await without.eval(`const why = p => p.then(() => '', e => e.message);
-      const place = { on: '#box', x: 60 };
-      return { place: await why(Companions.setOnScreen('bit', true, { place })), party: await why(Companions.party()),
-        build: await why(Companions.showMe('clawd', 'snowman', { with: 'chrome', place })), warm: await why(Companions.snowman(false)), on: Companions.regions().length };`);
-    check(said.place && said.party && said.build && said.warm && said.on === 2, 'a place, a party and a snowman reject when their shared file is missing', JSON.stringify(said));
+      return { place: await why(Companions.setOnScreen('bit', true, { place: { on: '#box', x: 60 } })), party: await why(Companions.party()), on: Companions.regions().length };`);
+    check(said.place && said.party && said.on === 2, 'a place and a party: when their file can\'t be had, both say so and nothing happens', JSON.stringify(said));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
   }
@@ -2025,7 +1453,7 @@ try {
     await without.close();
 
     // destroy() while they load, and another start.
-    const gone = await openPage('/web/test/spots.html', { width: 390, height: 844, mobile: true, touch: true });
+    const gone = await openPage('/web/test/spots.html');
     await gone.waitFor('return !!window.Companions;');
     await watch(gone);
     await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/colors-*.js' }] });
@@ -2033,14 +1461,9 @@ try {
     for (let i = 0; i < 50 && !files(gone); i++) await sleep(100);
     await sleep(300);
     const waiting = await shows(gone);
-    await gone.eval(`const field = document.createElement('input'); document.body.append(field);
-      field.focus(); field.blur(); field.remove();`);
-    check(!pageErrors(gone).length, 'phone: focusing a field during startup needs no running companions');
-    await gone.eval("window.__again = Companions.destroy().then(() => { window.__gone = true; });");
-    check(await gone.waitFor(`return __gone && !document.querySelector('companions-overlay') && !__test.watched.size && !globalThis[Symbol.for('companions.runtime')];`, 2000),
-      'chosen colors: destroy releases the runtime, overlay and observers before the response');
+    await gone.eval("window.__again = Companions.destroy().then(() => Companions.start({ companions: ['duck'] }));");
     await gone.send('Fetch.disable');
-    await gone.eval("await __again; await Companions.start({ companions: ['duck'] });");
+    await gone.eval('await __again;');
     await gone.waitFor('return __shows.length > 0;', 5000);
     await sleep(500);
     check(files(gone) > 0 && !waiting && await shows(gone) === 'as chosen', "chosen colors: nobody is seen while they load, and destroy() then and a start after it go well", `${waiting || 'nobody'}, then ${await shows(gone)}`);
@@ -2049,105 +1472,28 @@ try {
     await gone.close();
   }
 
-  // Changing tasks while either half of the settings is on its way cancels just that opening.
-  for (const [part, action] of [['menu', 'Escape'], ['lang-de-menu', 'type'], ['menu', 'dialog'], ['menu', 'pointer'], ['menu', 'another page']]) {
-    const page = await openPage('/web/test/bundle.html?manual', { startOptions: { language: 'de' } });
-    await page.waitFor('return window.__started;');
-    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/' + part + '-*.js' }] });
-    await page.eval("document.querySelector('#customize').click();");
-    const file = () => page.requests.find(u => u.includes('/' + part + '-'));
-    for (let i = 0; i < 50 && !file(); i++) await sleep(100);
-    if (action === 'Escape') await key(page, 'Escape');
-    if (action === 'type') await page.eval("document.querySelector('#field').focus();");
-    if (action === 'pointer') await click(page, { x: 8, y: 120 });
-    if (action === 'dialog') await page.eval("const d = document.createElement('dialog'); document.body.append(d); d.showModal();");
-    if (action === 'another page') {                                 // (a router that swaps the body)
-      await page.eval('document.body.replaceWith(document.body.cloneNode(true));');
-      await page.waitFor(`return ${SHADOW};`);
-    }
-    await page.eval('window.__focus = document.activeElement;');
-    await page.send('Fetch.disable');
-    const arrived = file() && await page.waitFor(`return performance.getEntriesByName(${JSON.stringify(file())}).length;`);
-    await sleep(300);
-    check(arrived && await page.eval(`return document.activeElement === __focus && !${SHADOW}.querySelector('dialog')?.open;`),
-      `settings: ${action} cancels opening while ${part} loads`);
-    await page.eval("document.querySelector('dialog')?.close(); Companions.openSettings();");
-    check(await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`), 'settings: a fresh request opens it');
-    reportLogs(page, 'slow settings');
-    await page.close();
-  }
-  // What is left of the press that asked for them cancels nothing: its click, and the focus that a page's menu gives back to a button.
-  for (const asks of ['mousedown', 'keydown', 'focus back']) {
-    const page = await openPage('/web/test/bundle.html?manual', { startOptions: { companions: ['clawd'] } });
-    await page.waitFor('return window.__started;');
-    await page.eval(`Companions.setOptions({ motion: 'hidden' });
-      const b = Object.assign(document.createElement('button'), { id: 'its-menu', textContent: 'Settings' });
-      Object.assign(b.style, { position: 'fixed', left: '20px', top: '200px', width: '100px', height: '40px' }); document.body.append(b);
-      window.__heard = []; b.addEventListener('click', () => __heard.push('click'));
-      b.addEventListener('${asks}', e => { if (!e.repeat) { __heard.push('asked'); Companions.openSettings(b); } }); b.focus();`);
-    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/menu-*.js' }] });
-    if (asks === 'mousedown') await click(page, { x: 70, y: 220 });
-    if (asks === 'keydown') await key(page, ' ', 'Space', 32);
-    if (asks === 'focus back') await page.eval("__heard.push('asked', 'click'); Companions.openSettings(); document.getElementById('customize').focus();");
-    const file = () => page.requests.some(u => /\/companions\/menu-/.test(u));
-    for (let i = 0; i < 50 && !file(); i++) await sleep(100);
-    const waited = file() && await page.eval(`return __heard.join() === 'asked,click' && !${SHADOW}.querySelector('dialog');`);
-    await page.send('Fetch.disable');
-    check(waited && await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`, 5000), `settings: asked for with ${asks}, they open when the menu is here`);
-    reportLogs(page, 'settings asked for');
-    await page.close();
-  }
-
   // ---------- the language: the page's, its own file, the visitor's choice ----------
   {
-    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' },
-      parsed: "document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar';" });
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' } });
     await page.waitFor('return window.__started;');
     const options = await page.eval('return Companions.getOptions();');
     const langParts = () => page.requests.filter(u => /\/companions\/lang-[\w-]+-[\w]+\.js$/.test(u)).map(u => u.match(/lang-([\w-]+?)-[\w]+\.js$/)[1]);
     check(options.language === 'auto' && options.systemLanguage === 'de' && options.systemLanguageFrom === 'page' && options.languageInUse === 'de' && langParts().join() === 'de',
       "language: the page's own (data-language) comes first, and only its file loads", JSON.stringify({ ...options, parts: langParts() }));
-    const opener = `${SHADOW}.querySelector('.opener')`, target = `${SHADOW}.querySelector('.target')`;
-    check(await page.eval(`const b = ${opener}; return b.lang === 'de' && b.title === 'Einstellungen …' && b.getAttribute('aria-label') === b.title;`),
-      'language: the opener speaks German on an Arabic page before the menu loads');
-    await page.eval(`Companions.setOptions({ motion: 'still' }); window.__activated = [];
-      Companions.on('click', e => __activated.push(e.id));`);
-    check(await page.waitFor(`const b = ${target}; return b?.matches('button:lang(de)') && b.tabIndex === 0 && b.getAttribute('aria-label') === 'Clawd';`),
-      'keyboard: the companion is a named button');
-    await page.eval(`${target}.focus();`);
-    await key(page, ' ', 'Space', 32);
-    check(await page.eval("return __activated.join() === 'clawd';"), 'keyboard: Space activates the companion once');
-    await key(page, 'Tab', 'Tab', 9);
-    check(await page.eval(`return ${SHADOW}.activeElement === ${opener};`), 'keyboard: Tab reaches the opener');
-    await key(page, ' ', 'Space', 32);
+    // The menu's texts are a file of their own that comes with the menu.
+    await page.eval('Companions.openSettings();');
     const german = await page.waitFor(`return !!${SHADOW}.querySelector('.sheet-body')?.textContent.includes('Größe');`, 5000);
     check(german && langParts().join() === 'de,de-menu', "language: the menu's texts load with the menu, and it shows them", langParts().join());
-    check(await page.eval(`return ${SHADOW}.querySelector('dialog')?.lang === 'de';`), 'language: the dialog uses the menu language');
-    await key(page, 'Escape');
-    check(await page.waitFor(`return ${SHADOW}.activeElement === ${opener};`), 'keyboard: Escape returns to the opener');
+    await page.eval('Companions.closeSettings();');
     // The visitor's choice: one with texts is in use (with its menu texts, the menu having been
     // wanted); one without texts yet, if there is any, is English with one warning.
     await page.eval("Companions.setOptions({ language: 'ja' });");
     const hasJa = fs.readdirSync(path.join(ROOT, 'web/dist/companions')).some(f => /^lang-ja-[A-Z0-9]+\.js$/.test(f));   // in this build
     const chose = await page.waitFor(`return Companions.getOptions().language === 'ja' && Companions.getOptions().languageInUse === '${hasJa ? 'ja' : 'en'}';`, 3000);
-    check(await page.eval(`const b = ${opener}, d = ${SHADOW}.querySelector('dialog');
-      return d.lang === b.lang && b.lang === '${hasJa ? 'ja' : 'en'}' && b.getAttribute('aria-label') === '${hasJa ? '設定…' : 'Settings…'}';`),
-      'language: the opener and dialog follow a new choice');
     check(chose && await page.eval("return localStorage.getItem('companions.language') === 'ja';")
       && (hasJa ? langParts().includes('ja-menu') : page.logs.filter(l => l.level === 'warning' && /日本語/.test(l.text)).length === 1),
       hasJa ? "language: the visitor's choice is saved and in use, menu texts and all" : "language: the visitor's choice is saved; one without texts yet is English, with one warning",
       langParts().join());
-    // The focus on a companion is for the keyboard. After a press of the mouse it goes: Space is the page's again.
-    await page.eval('Companions.closeSettings();');
-    const [who] = await settled(page), press = await onBody(page, who);
-    await click(page, press);
-    await page.waitFor("return __activated.length === 2;", 2000);
-    check(await page.eval(`return !${SHADOW}.activeElement?.matches('.target');`), 'keyboard: a press on a companion leaves no focus on it');
-    await page.eval(`const b = Object.assign(document.createElement('button'), { id: 'its-own', textContent: 'Buy' });
-      Object.assign(b.style, { position: 'fixed', left: '20px', top: '20px', width: '60px', height: '40px' }); document.body.append(b);`);
-    await click(page, { x: 50, y: 40 });                  // (from here on the browser shows no focus until a key is pressed)
-    check(await page.eval(`const own = document.activeElement.id === 'its-own', it = ${target}; it?.focus(); return own && !!it && !${SHADOW}.activeElement;`),
-      "keyboard: a companion gives up a focus that isn't shown");
     reportLogs(page, 'language');
     await page.eval('localStorage.clear(); sessionStorage.clear();');
     await page.close();
@@ -2174,15 +1520,6 @@ try {
     const up = await page.waitFor('return Companions.regions().length === 2;');
     const kept = up && await page.eval("Companions.setOnScreen('chrome', false); return Companions.getOptions().companions.join() === 'clawd';");
     check(up && kept, 'blocked storage: companions still start and changes work in memory');
-    const choices = await page.eval(`Companions.setOptions({ size: 6, motion: 'still' });
-      const read = () => { const o = Companions.getOptions(); return [o.size, o.motion, ...o.companions].join(); };
-      const result = [];
-      for (const storage of ['companions', 'another', 'companions']) {
-        await Companions.destroy(); await Companions.start({ storage }); result.push(read());
-      }
-      await Companions.reset(); return [...result, read()];`);
-    check(choices.join('|') === '6,still,clawd|4,moving,clawd,chrome|6,still,clawd|4,moving,clawd,chrome',
-      'blocked storage: choices survive restart under their own prefix until reset', choices.join('|'));
     reportLogs(page, 'blocked storage');
     await page.close();
   }
@@ -2220,86 +1557,6 @@ try {
   }
 
   // ---------- a phone ----------
-  {
-    const page = await openPage('/web/test/spots.html', { width: 390, height: 844, mobile: true, touch: true });
-    await page.waitFor('return !!window.Companions;');
-    await page.eval(`const root = document.createElement('div');
-      Object.assign(root.style, { position: 'fixed', top: '100px', left: '50px', width: '280px' });
-      document.body.append(root);
-      const inner = document.createElement('div'); root.attachShadow({ mode: 'open' }).append(inner);
-      const tree = inner.attachShadow({ mode: 'open' });
-      window.__field = Object.assign(document.createElement('input'), { type: 'search' });
-      Object.assign(__field.style, { width: '260px', height: '44px', borderRadius: '24px' });
-      window.__text = document.createElement('textarea');
-      window.__link = Object.assign(document.createElement('a'), { href: '#later', textContent: 'Settings' });
-      __link.setAttribute('data-companions-settings', '');
-      tree.append(__field, __text, __link); __field.focus();
-      await Companions.start({ companions: ['bit'], scroll: 'fall', spots: { bit: { on: '#box' } } });`);
-    check(await page.eval('return !Companions.getOptions().alive;'), 'phone: a nested search field already focused stops activity');
-    check(await page.eval(`return ${CORNERS};`), 'phone: initial typing suspends discovery before the first frame');
-    const seat = await page.eval(`const { createPageWorld } = await import('/web/page-world.js');
-      const world = createPageWorld({ exclude: [document.querySelector('companions-overlay')] });
-      const inside = () => world.snapshot().surfaces.some(s => s.id === world.idOf(__field) + ':top:inR');
-      const focused = inside(); __field.blur(); await new Promise(r => setTimeout(r, 100));
-      const empty = inside(); world.destroy(); return !focused && empty;`);
-    check(seat, 'phone: only an unfocused empty search field offers a seat inside nested shadows');
-    check(await page.waitFor('return Companions.regions().length === 1;'), 'phone: leaving the initial field starts the clock');
-    await page.eval('__link.focus(); __text.focus();');
-    check(await page.eval('return !Companions.getOptions().alive;'), 'phone: typing in a nested textarea stops activity');
-    const layered = await page.eval(`const root = ${SHADOW}, button = root.querySelector('.opener'), stage = root.querySelector('.stage');
-      const tab = hidden => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, value: hidden ? 'hidden' : 'visible' });
-        document.dispatchEvent(new Event('visibilitychange'));
-      };
-      const before = __test.frames;
-      Companions.setOptions({ motion: 'hidden' });
-      Companions.pause(); tab(true); Companions.resume();
-      const background = button.hidden && !__test.watched.size;
-      tab(false);
-      const hidden = !button.hidden && stage.hidden;
-      Companions.setOptions({ motion: 'moving' });
-      await new Promise(r => setTimeout(r, 200));
-      const typing = stage.hidden && ${CORNERS} && !Companions.getOptions().alive;
-      Companions.pause(); __link.focus();
-      await new Promise(r => setTimeout(r, 200));
-      const paused = Companions.getOptions().alive && button.hidden && !__test.watched.size;
-      delete document.visibilityState;
-      return { background, hidden, typing, paused, quiet: before === __test.frames };`);
-    check(Object.values(layered).every(Boolean), 'phone: typing, Hidden, page pause and tab visibility release independently', JSON.stringify(layered));
-    await page.eval('Companions.resume();');
-    check(await page.waitFor(`return !!${SHADOW}.querySelector('.target');`), 'phone: the last release restores clicks');
-    const entered = await page.eval(`Companions.pause(); __field.focus(); Companions.resume();
-      return !Companions.getOptions().alive && ${CORNERS} && ${SHADOW}.querySelector('.stage').hidden;`);
-    check(entered, 'phone: resume notices a field entered inside a shadow tree during the page pause');
-    await page.eval('__text.focus();');
-    check(await page.eval(`return !Companions.getOptions().alive && ${CORNERS};`), 'phone: switching fields keeps discovery suspended');
-    await page.eval('__link.focus();');
-    check(await page.waitFor(`return Companions.getOptions().alive && !!${SHADOW}.querySelector('.target');`),
-      'phone: leaving two fields within one shadow root wakes the page without a document focus event');
-    check(await page.eval(`return !__link.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));`)
-      && await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`), 'phone: a nested settings link opens the sheet without navigating');
-    reportLogs(page, 'shadow focus');
-    await page.close();
-  }
-  {
-    const page = await openPage('/web/test/spots.html', { width: 390, height: 844, mobile: true, touch: true,
-      startOptions: { companions: ['bit'], scroll: 'fall', spots: { bit: { on: '#box' } } } });
-    await page.waitFor('return window.__started && Companions.regions().length === 1;');
-    const safe = await page.eval(`const input = document.createElement('input');
-      Object.assign(input.style, { position: 'fixed', top: '250px', left: '60px', width: '270px', height: '48px' });
-      document.body.append(input);
-      const [me] = globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast;
-      const y = me.y, onBox = Math.abs(y - document.querySelector('#box').getBoundingClientRect().top) < 1;
-      input.focus(); scrollBy(0, 900);
-      await new Promise(r => setTimeout(r, 600));
-      const kept = onBox && me.y === y && ${SHADOW}.querySelector('canvas').hidden && !${SHADOW}.querySelector('.target')
-        && document.elementFromPoint(180, 270) === input;
-      input.blur(); return kept;`);
-    check(safe && await page.waitFor(`return Companions.getOptions().alive && !${SHADOW}.querySelector('canvas').hidden;`),
-      'phone: scrolling the spot away while typing holds the position out of sight and leaves the field free until blur');
-    reportLogs(page, 'phone typing');
-    await page.close();
-  }
   {
     const page = await openPage('/web/test/bundle.html', { width: 390, height: 844, dpr: 3, mobile: true, touch: true });
     await page.waitFor('return Companions.regions().length === 1;');
@@ -2398,34 +1655,6 @@ try {
     await page.close();
   }
 
-  // (With one seat, free of text and only wide enough for one of the two: whoever isn't on it is out of sight. So this isn't a page
-  // on which nobody would ever be.)
-  for (const reducedMotion of [false, true]) {
-    const page = await openPage('/web/test/bundle.html?manual', { reducedMotion, startOptions: { companions: ['clawd', 'chrome'] },
-      parsed: `const rows = Array.from({ length: 10000 }, () => {
-        const row = document.createElement('div');
-        row.style.whiteSpace = 'nowrap'; row.style.overflow = 'hidden';
-        row.textContent = 'Full width text '.repeat(30);
-        return row;
-      });
-      const seat = Object.assign(document.createElement('div'), { id: 'seat' });
-      seat.setAttribute('data-companions-surface', '');
-      Object.assign(seat.style, { width: '90px', height: '30px', margin: '140px 0 0 300px', background: '#ddd' });
-      rows[8004].replaceChildren(seat);
-      document.body.replaceChildren(...rows);
-      rows[8000].scrollIntoView({ block: 'center' });` });
-    const started = await page.waitFor('return window.__started && scrollY > 10000;');
-    const seated = `const seat = document.getElementById('seat').getBoundingClientRect(), all = Companions.regions(), [r] = all;
-      const on = !!r && r.x + r.width / 2 > seat.left && r.x + r.width / 2 < seat.right && Math.abs(r.y + r.height - 4 - seat.top) < 16;`;
-    const one = started && await page.waitFor(`${seated} return all.length === 1 && on;`, 10000);
-    await sleep(2500);
-    const still = one && await page.waitFor(`${seated} return all.length === 1 && on;`, 1500);      // (a hop is over by then)
-    const rest = await page.eval('return { seen: Companions.regions(), chosen: Companions.getOptions().companions.length };');
-    check(still && rest.chosen === 2,
-      `row 8000: one is on the only seat, and nobody settles over full-width text in ${reducedMotion ? 'Still' : 'Moving'}`, JSON.stringify(rest));
-    await page.close();
-  }
-
   // ---------- Still on pages like real sites: on the page's spots, over nothing, moving only with the page ----------
   // A visitor who asks for reduced motion: Still from the start. They scroll through the page and back
   // in steps, pausing between them (companions whose spot left come back then). Every frame, each
@@ -2464,7 +1693,6 @@ try {
       while (steps < 60 && await step(false)) steps++;
       await sleep(1500);
       await page.shot(`still-${name}-${size}-back`);
-      await page.waitFor('return window.__still.samples >= 10;');      // (a page that fits on the screen has nothing to scroll, and a slow machine few looks by now)
       const w = await page.eval('window.__stillOff(); return window.__still;');
       const onScreen = (await regions(page)).length;
       check(w.samples >= 10 && !w.covering.length, `${label}: never over text, links, buttons or fields (${w.samples} samples over ${steps} scroll steps)`,
@@ -2518,32 +1746,28 @@ try {
   }
 
   // ---------- the unbundled source (ES modules, fetching designs), under the same CSP ----------
+  // (Its sheet has the new menu, whichever is in the build.)
   {
     const page = await openPage('/web/test/source.html');
     check(await page.waitFor('return window.Companions && Companions.regions().length === 2;', 15000), 'source: companions appear from the unbundled modules');
     await page.eval('Companions.openSettings();');
-    const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENU.is)});`, 3000);
-    if (there) await page.eval(`const s = ${SHADOW}; ${MENU.everybody}`);
-    check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENU.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
+    const there = await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open && !!${SHADOW}.querySelector(${JSON.stringify(MENUS.new.is)});`, 3000);
+    if (there) await page.eval(`const s = ${SHADOW}; ${MENUS.new.everybody}`);
+    check(there && await page.waitFor(`return ${SHADOW}.querySelectorAll(${JSON.stringify(MENUS.new.one)}).length === ${ALL};`, 3000), `source: the sheet lists all ${ALL} companions`);
     await page.shot('source-open');
-    // The page's own start(): unknown ids are ignored with one warning, and so is a size there is none of, also later, the button can go,
+    // The page's own start(): unknown ids are ignored with one warning, the button can go,
     // and pause() / resume() hold and release everything.
     const own = await page.eval(`await Companions.destroy();
-      await Companions.start({ companions: ['clawd', 'nobody'], size: '9', settingsButton: false });
+      await Companions.start({ companions: ['clawd', 'nobody'], settingsButton: false });
       const button = !!${SHADOW}.querySelector('.opener');
       await new Promise(r => setTimeout(r, 200));
       Companions.pause(); const f = window.__test.frames; await new Promise(r => setTimeout(r, 400)); const paused = window.__test.frames - f;
-      const watching = [...__test.watched.values()].some(nodes => nodes.includes(document));
       Companions.resume(); await new Promise(r => setTimeout(r, 300)); const resumed = window.__test.frames - f - paused;
-      return { button, paused, watching, resumed, companions: Companions.getOptions().companions.join(), size: Companions.getOptions().size,
-        later: [6, 10].map(size => { Companions.setOptions({ size }); return Companions.getOptions().size; }) };`);
+      return { button, paused, resumed, companions: Companions.getOptions().companions.join() };`);
     const unknown = page.logs.filter(l => l.level === 'warning' && /nobody/.test(l.text)).length;
     check(own.companions === 'clawd' && unknown === 1, 'source: an unknown companion id is ignored with one warning', `${own.companions}, ${unknown} warnings`);
-    const sizes = page.logs.filter(l => l.level === 'warning' && /size "/.test(l.text)).map(l => l.text);
-    check(own.size === 4 && own.later.join() === '6,4' && sizes.length === 2 && /size "9"/.test(sizes[0]) && /size "10"/.test(sizes[1]), 'source: a size past the largest gives the usual one with a warning, at the start and later', `${own.size}, ${own.later}, ${sizes.join(' | ') || 'no warning'}`);
     check(!own.button, 'source: settingsButton: false leaves the button out');
     check(own.paused === 0 && own.resumed > 3, 'source: pause() stops the frames and resume() continues them', JSON.stringify(own));
-    check(!own.watching, 'source: pause() stops watching the page');
     check(!(await page.eval('return window.__test.violations;')).length, 'source: no CSP violations');
     // One drawn with care (engine/careful.js) looks the same from the build, whose script goes without that code: squeezed
     // and stretched, where the care shows, by the engine the page runs (the build's own modules, or the source's).

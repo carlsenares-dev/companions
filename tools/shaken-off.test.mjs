@@ -131,12 +131,9 @@ test('it comes down on what is there: the window again, an edge below, or the fl
   assert.deepEqual(d.world.errors, []);
 });
 
-test('from high up one that has a parachute opens it, once it has turned over', async t => {
-  // (One that a person made: ours go by their own ways only, and come down without one.)
-  const id = 'my-robin0000001', { travel, ...moves } = designs.terminal.moves;
-  designs[id] = { ...designs.terminal, id, moves };
-  t.after(() => { delete designs[id]; });
-  const d = await desk(t, [id], { window: [200, 200, 1100, 420] }), { me } = d;
+test('from high up it opens its parachute, once it has turned over', async t => {
+  const d = await desk(t, ['terminal'], { window: [200, 200, 1100, 420] }), { me } = d;
+  d.world.runtime.setCompanion('terminal', { does: { lettertrain: false, parachute: true } });
   await d.shake(() => flies(me));
   d.close();                                                 // (nothing between it and the floor)
   let open = 0, turned = 0;
@@ -317,11 +314,10 @@ test('the snow on that window hears of it once, as the first of them goes, and n
   t.after(() => { delete hooks.weather; });
   await d.drag(at => ({ x: 2.2 * at }), 200);
   assert.deepEqual(heard, [], 'not as long as they hold on');
-  // Reverse the drag and keep the same two endpoints until all three fly.
-  await d.drag(saw(-300), 3000, { stops: () => went() === 3, each() {
-    assert.deepEqual(heard, went() ? [['app', 0]] : [], 'as the first of them goes');
-  } });
-  assert.equal(went(), 3);
+  let before = 0;
+  await d.shake(() => { if (went()) return true; before = heard.length; return false; });
+  assert.deepEqual([before, heard], [0, [['app', 0]]], 'as the first of them goes');
+  await d.shake(() => went() === 3);
   assert.equal(heard.length, 1);
 });
 

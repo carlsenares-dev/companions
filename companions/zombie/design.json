@@ -522,6 +522,5 @@
         }
       }
     }
-  },
-  "wardrobe": { "suit": true, "hoodie": true, "cape": true, "armor": true, "scarf": true }
+  }
 }

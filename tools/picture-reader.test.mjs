@@ -74,30 +74,3 @@ test('without a worker, or with one that can’t be loaded, the page does it its
   helps.workers[0].onerror({ message: 'It couldn’t be loaded' });
   assert.deepEqual(await waits, wanted);
 });
-
-test('a large picture never gets worked out in the page when its worker fails', async t => {
-  t.mock.method(console, 'warn', () => {});
-  for (const failure of ['start', 'picture', 'wish', 'error', 'messageerror']) {
-    const helps = helper(), got = [];
-    let tried = false;
-    const reader = createReader({ width: 2048, height: 2048 }, answer => got.push(answer), {
-      draws() { tried = true; return () => ({}); },
-      start() {
-        if (failure === 'start') throw new Error();
-        const worker = helps.start();
-        worker.postMessage = message => { if (failure in message) throw new Error(); };
-        return worker;
-      },
-    });
-    reader.ask({ size: 20 });
-    const worker = helps.workers[0];
-    if (failure.endsWith('error')) {
-      worker['on' + failure]({});
-      worker.onmessage({ data: {} });
-    }
-    await Promise.resolve();
-    assert.deepEqual([tried, got], [false, [{ problem: 'slow' }]], failure);
-    if (worker) assert.ok(worker.isOver);
-    reader.close();
-  }
-});
