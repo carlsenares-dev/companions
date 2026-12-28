@@ -54,6 +54,19 @@ test('a list that fails says so, and the next one is asked for again', async () 
   assert.equal((await apps.list()).length, MAC.length);
 });
 
+test('a stalled list expires and a late answer cannot replace the retry', async () => {
+  let release, requests = 0;
+  const first = new Promise(resolve => { release = resolve; });
+  const invoke = async () => ++requests === 1 ? first : MAC;
+  const apps = createInstalled({ invoke, listTimeout: 10 });
+  await assert.rejects(apps.list(), /too long/);
+  assert.deepEqual(await apps.list(), MAC);
+  release(WINDOWS);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await apps.named('Pen.app')).name, 'Pen');
+  assert.equal(requests, 2, 'the second list remained cached');
+});
+
 test("an app's picture is its icon in the size that was asked for", async () => {
   const { apps, asked } = setUp({ installed_app_icon: [({ size }) => new Uint8Array(size * size * 4).fill(7).buffer] });
   const large = await apps.picture('a');

@@ -37,7 +37,7 @@ function joined(group, its, { design }) {
   });
   const attacks = theirs.filter(row => row.as === 'attack');
   const plain = { how: { own: null }, show: own.show, isDone: false };
-  const trips = own.tripsFull ? readyTravel(design) : [];      // (the ways everybody has aren't among the twelve)
+  const trips = own.tripsFull ? readyTravel(design) : [];      // (the general ways aren't among the twelve)
   const rows = group.rows.map(row => {
     if (trips.includes(row.id) && !row.on && !row.locked) return { ...row, locked: t('editor.twelve') };
     if (row.id === 'pointer' && own.isPicked('pointer')) return { ...row, ...plain };

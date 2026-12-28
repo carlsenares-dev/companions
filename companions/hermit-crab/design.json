@@ -204,7 +204,7 @@
           ".CPPCmCmCPPC.",
           "..cCCCmCCCc.."
         ],
-        "head": { "cols": [2, 10], "top": 9 }
+        "head": { "cols": [2, 10], "top": 3 }
       },
       "in": {
         "art": [
@@ -621,7 +621,7 @@
       "legs": [8, 10, 13, 14],
       "splay": { "hip": 11, "reach": [-4, -3, 3, 4] },
       "armCol": 12,
-      "head": { "cols": [0, 9], "top": 6 },
+      "head": { "cols": [0, 4], "top": 6 },
       "back": { "col": 0, "rows": [6, 11] },
       "variants": {
         "cup": {
@@ -650,7 +650,7 @@
               ]
             ]
           ],
-          "head": { "cols": [1, 9], "top": 6 }
+          "head": { "cols": [1, 6], "top": 6 }
         },
         "dice": {
           "art": [
@@ -678,7 +678,7 @@
               ]
             ]
           ],
-          "head": { "cols": [0, 9], "top": 6 }
+          "head": { "cols": [0, 7], "top": 6 }
         },
         "can": {
           "art": [
@@ -706,7 +706,7 @@
               ]
             ]
           ],
-          "head": { "cols": [0, 9], "top": 6 }
+          "head": { "cols": [0, 7], "top": 6 }
         },
         "cottage": {
           "art": [
@@ -734,7 +734,7 @@
               ]
             ]
           ],
-          "head": { "cols": [3, 9], "top": 6 }
+          "head": { "cols": [0, 6], "top": 6 }
         },
         "gold": {
           "art": [
@@ -762,7 +762,7 @@
               ]
             ]
           ],
-          "head": { "cols": [0, 9], "top": 6 }
+          "head": { "cols": [0, 4], "top": 6 }
         },
         "bare": {
           "art": [
@@ -781,7 +781,7 @@
             ".TTTTTDcCCCCCmm."
           ],
           "hanging": false,
-          "head": { "cols": [8, 14], "top": 9 }
+          "head": { "cols": [0, 5], "top": 8 }
         }
       }
     }

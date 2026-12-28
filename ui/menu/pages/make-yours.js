@@ -49,8 +49,8 @@ function thing(row, seen, ctx) {
   const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
   const picture = pictureOf(row, does.runtime.inspect);
   seen.set(key, picture);
-  // (One that can't be colored, or not with this version of the app, leads to its page: a player skin to what can be changed of it.)
-  const toPage = whose && !row.noPage ? () => does.into('one', { id: whose, ...(kind === 'animation' ? { tab: 'moves' } : { looks: kind === 'companion' && !can.open ? 'made' : 'skin' }) }) : null, isOpen = !!can.open && !locked;
+  // (One that can't be colored, or not with this version of the app, leads to its page.)
+  const toPage = whose && !row.noPage ? () => does.into('one', { id: whose, tab: kind === 'animation' ? 'moves' : 'looks' }) : null, isOpen = !!can.open && !locked;
   return hinted({ class: 'tile whole', key },
     h('button', { type: 'button', key: 'pick', class: 'tile-pick', 'data-focus': focus, 'aria-label': `${name}, ${words}`, title: locked, 'aria-disabled': isOpen || toPage ? null : 'true', onclick: () => { if (isOpen) can.open(focus); else toPage?.(); } }, h('span', { class: 'sign' }, picture())),
     can.rename && isNamed(place, key) ? nameField(ctx, { id: key, focus: field, back: focus, name, label: t('moves.own.renameOne', { name }), rename: can.rename })
@@ -67,13 +67,13 @@ function thing(row, seen, ctx) {
 }
 
 // What was deleted lately (`about` in ../../made-deleted.js).
-export function deletedTile({ key, focus, name, label, about, failed, isOver, isBusy, picture, bringBack }) {
-  const drawn = isOver ? null : picture();
-  return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
-    h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), isOver ? null : h('small', {}, about.join(' · ')), failed ? h('small', { key: 'failed' }, failed) : null),
-    isOver ? null : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
-}
 export function bin(place, does) {
   const { mine, maker } = does.around, its = mine.deleted(maker, EVEN.made);
-  return page(place, does, { title: t('make.bin'), kind: 'making bin' }, its ? [h('div', { class: 'tiles five', key: 'bin' }, its.rows.map(deletedTile)), its.days || its.older ? h('p', { class: 'small-print', key: 'days' }, [its.days, its.older].filter(Boolean).join(' ')) : null] : h('p', { key: 'empty' }, t('editor.shape.empty')));
+  const one = ({ key, focus, name, label, about, failed, isOver, isBusy, picture, bringBack }) => {
+    const drawn = isOver ? null : picture();
+    return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
+      h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), isOver ? null : h('small', {}, about.join(' · ')), failed ? h('small', { key: 'failed' }, failed) : null),
+      isOver ? null : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
+  };
+  return page(place, does, { title: t('make.bin'), kind: 'making bin' }, its ? [h('div', { class: 'tiles five', key: 'bin' }, its.rows.map(one)), its.days || its.older ? h('p', { class: 'small-print', key: 'days' }, [its.days, its.older].filter(Boolean).join(' ')) : null] : h('p', { key: 'empty' }, t('editor.shape.empty')));
 }

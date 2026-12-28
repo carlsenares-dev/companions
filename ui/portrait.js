@@ -5,6 +5,7 @@
 import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
 import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/companion.js';
+import { settingsOf } from '../engine/settings.js';
 import { broughtClothes } from '../engine/outfits.js';
 import { hangStill } from './draw-portrait.js';
 import { keeps, shows } from '../engine/lost.js';
@@ -178,6 +179,10 @@ function known(what) {
     return { canvas: document.createElement('canvas'), w: 1, h: 1 };
   }
 }
+// A companion's small picture in its looks. The list of companions shows them in LIST_BOX (by its spacing), and so
+// does a Show me's partner picker, so the two show everyone alike.
+export const LIST_BOX = { comfortable: { w: 36, h: 32 }, compact: { w: 30, h: 26 } };
+export const smallPicture = (me, size) => lazyPicture([me.design, me.look, settingsOf(me).outfit], size);
 
 // A sprite into a canvas made for it, as big as fits at a whole scale, standing on its bottom edge.
 function paintInto(canvas, sp) {
@@ -187,4 +192,42 @@ function paintInto(canvas, sp) {
   ctx.imageSmoothingEnabled = false;
   const w = sp.w * k, h = sp.h * k;
   ctx.drawImage(sp.canvas, Math.round((canvas.width - w) / 2), canvas.height - h, w, h);
+}
+
+// A sprite's own main color: the most common clearly colored pixel, outlines, whites and greys
+// left out (null for a companion that is all black, white or grey). For the touch of its color
+// on its page.
+const colors = new WeakMap();
+export function mainColor(sp) {
+  if (colors.has(sp)) return colors.get(sp);
+  const px = pixelsOf(sp.w, sp.h, ctx => ctx.drawImage(sp.canvas, 0, 0));
+  if (!px) return null;
+  const count = new Map(), hues = new Map();
+  for (let i = 0; i < sp.w * sp.h * 4; i += 4) {
+    if (px[i + 3] < 200) continue;
+    const [hue, light, sat] = hsl(px[i], px[i + 1], px[i + 2]);
+    if (light < 0.18 || light > 0.9 || sat < 0.3) continue;
+    const rgb = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2], bucket = Math.round(hue * 24) % 24;
+    count.set(rgb, (count.get(rgb) || 0) + 1);
+    hues.set(bucket, (hues.get(bucket) || 0) + 1);
+  }
+  let color = null;
+  if (hues.size) {
+    const top = [...hues].sort((a, b) => b[1] - a[1])[0][0];
+    let best = -1;
+    for (const [rgb, n] of count) {
+      const hue = hsl(rgb >> 16, (rgb >> 8) & 255, rgb & 255)[0];
+      if (Math.round(hue * 24) % 24 === top && n > best) { best = n; color = '#' + rgb.toString(16).padStart(6, '0'); }
+    }
+  }
+  colors.set(sp, color);
+  return color;
+}
+function hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), light = (max + min) / 2, d = max - min;
+  if (!d) return [0, light, 0];
+  const sat = light > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const hue = max === r ? ((g - b) / d + (g < b ? 6 : 0)) / 6 : max === g ? ((b - r) / d + 2) / 6 : ((r - g) / d + 4) / 6;
+  return [hue, light, sat];
 }

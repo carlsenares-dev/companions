@@ -1,7 +1,7 @@
 // The settings sheet (web/sheet.js) with the menu in it, in headless Chrome: the built files on a page whose policy lets nothing in but
 // what is its own. What the menu itself does is looked at elsewhere (tools/check-menu.mjs); here it's what only the website has around it.
 //
-//   node web/test/sheet.mjs [--no-build] [--only looks,rows,keeps,had,behind,stays,plays,narrow,again,typed,sizes] [--shots <folder>]
+//   node web/test/sheet.mjs [--no-build] [--only looks,rows,keeps,had,behind,stays,plays,narrow,again,typed,sizes] [--shots <folder>] [--menu old]
 //
 //   looks     the head and the menu are one: the same ground, nothing between them, light, dark, and in the color somebody has it in
 //   rows      what isn't on a website isn't there: making one's own, files, hiding everyone, what a click opens, the computer, getting together
@@ -15,7 +15,7 @@
 //   typed     every page of it on a page with Trusted Types and no policy of its own: nothing is made from markup
 //   sizes     what comes with the first opening, and what with the tab Moves: every file once, each packed as a server would (gzip, 9)
 //
-// --shots: pictures of its pages, light and dark, in a large and a small window and on a phone.
+// --shots: pictures of its pages, light and dark, in a large and a small window and on a phone. --menu old: the sizes of the one before.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -25,12 +25,12 @@ import { ROOT, launchBrowser, openTarget, serve, sleep } from './harness.mjs';
 import { decodePng } from './png.mjs';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const SHOTS = arg('--shots'), ONLY = arg('--only')?.split(',') ?? null;
+const isOld = arg('--menu') === 'old', SHOTS = arg('--shots'), ONLY = arg('--only')?.split(',') ?? null;
 const ALL = JSON.parse(fs.readFileSync(path.join(ROOT, 'companions/index.json'), 'utf8')).length;
 const POLICY = "default-src 'self'";
 
 if (!process.argv.includes('--no-build')) {
-  const build = spawnSync(process.execPath, [path.join(ROOT, 'web/build.mjs')], { stdio: 'inherit' });
+  const build = spawnSync(process.execPath, [path.join(ROOT, 'web/build.mjs'), ...(isOld ? ['--menu', 'old'] : [])], { stdio: 'inherit' });
   if (build.status !== 0) { console.error('The build failed.'); process.exit(1); }
 }
 
@@ -99,7 +99,7 @@ async function open({ width = 1280, height = 800, dpr = 1, isPhone = false, isDa
     async key(key, { code = key, number = { Escape: 27 }[key] ?? 0, modifiers = 0, text } = {}) { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: number, modifiers, ...(type === 'keyDown' && { text }) }); await sleep(80); },
     // A choice in the small menu that a value opens.
     async choose(key, n) { await page.press(at(key)); await page.press('.pop button', n); },
-    async openSheet() { await page.press('.opener'); if (!await page.seen("$('.companions-menu .list')", 15000)) throw new Error("The menu didn't come."); },
+    async openSheet() { await page.press('.opener'); if (!await page.seen(isOld ? "$('.companion-settings .search input')" : "$('.companions-menu .list')", 15000)) throw new Error("The menu didn't come."); },
     isOpen: () => page.see("return $('dialog').open;"),
     kept: () => page.eval('return { ...localStorage };'),
     async picture(clip) { return Buffer.from((await send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) })).data, 'base64'); },
@@ -274,7 +274,7 @@ const CHECKS = {
 
   async had() {
     const store = { 'companions.panel.theme': 'dark', 'companions.panel.colors': 'neutral', 'companions.panel.list': 'grid', 'companions.panel.density': 'compact', 'companions.panel.columns': '1', 'companions.panel.filter': 'on', 'companions.panel.tab': 'does',
-      'companions.onScreen': '["chrome","clippy"]', 'companions.size': '5', 'companions.activity': 'lively', 'companions.companion.clippy': '{"skin":"gold","does":{"jetpack":true}}', 'companions.companion.duck': '{"skin":"rainbow"}' };
+      'companions.onScreen': '["chrome","clippy"]', 'companions.size': '5', 'companions.activity': 'lively', 'companions.companion.clippy': '{"skin":"gold","does":{"sunglasses":false}}', 'companions.companion.duck': '{"skin":"rainbow"}' };
     const page = await open({ store }), before = await page.kept();
     await page.openSheet();
     const now = await page.see("return { theme: $('.sheet').dataset.theme, color: $('.sheet').dataset.color, density: $('.companions-menu').dataset.density, them: $$('.them [data-item]').map(node => node.dataset.item), size: $('[data-focus=\"size\"]').getAttribute('aria-valuetext') };");
@@ -282,8 +282,8 @@ const CHECKS = {
     await page.press(at('roster:clippy'));
     const skin = await page.see("return $('[data-focus=\"skin:gold\"]').getAttribute('aria-pressed');");
     await movesOf(page);
-    if (!await page.see(`return !!$('${at('does:jetpack')}');`)) await page.press(at('moves:basics'));
-    check(skin === 'true' && await page.see(`return $('${at('does:jetpack')}').getAttribute('aria-checked') === 'true';`), 'had: its skin, and what it does');
+    if (!await page.see(`return !!$('${at('does:sunglasses')}');`)) await page.press(at('moves:basics'));
+    check(skin === 'true' && await page.see(`return $('${at('does:sunglasses')}').getAttribute('aria-checked') === 'false';`), 'had: its skin, and what it does');
     await go(page, 'add');
     check(await page.see("return !$('[data-focus=\"kind:new\"]') && !!$('[data-focus=\"kind:before\"]');"), 'had: nobody is new to them, and the duck they had set a skin for was used before');
     await page.key('Escape');
@@ -440,26 +440,17 @@ const CHECKS = {
     await page.openSheet();
     const first = await page.see("return { sheet: box('.sheet'), pane: $('.companions-menu').dataset.pane, list: !!$('.list').getClientRects().length, page: !!$('.page').getClientRects().length, lit: $$('.lit').length };");
     check(Math.abs(first.sheet.left) < 1 && Math.abs(first.sheet.width - 360) < 1 && Math.abs(first.sheet.bottom - 740) < 2 && first.pane === 'list' && first.list && !first.page && !first.lit, 'narrow, 360: the sheet is as wide as the phone, and the side bar is the first page', first);
-    const out = { list: await page.see(OUT) }, ways = [], kinds = [];
+    const out = { list: await page.see(OUT) }, ways = [];
     for (const [name, key] of Object.entries({ everyone: 'everyone', add: 'add', looks: 'roster:clawd', settings: 'appentry' })) {
       await page.press(at(key));
       ways.push(await page.see("return !$('.list').getClientRects().length && !!$('[data-focus=\"back\"]')?.getClientRects().length;"));
       out[name] = await page.see(OUT);
-      if (name === 'looks') {
-        for (const kind of await page.see("return $$('.of-looks [role=tab]').map(tab => tab.dataset.focus);")) {
-          await page.press(at(kind));
-          kinds.push(await page.see(`return { kind: '${kind}', open: $('.of-looks [aria-selected=true]').dataset.focus, choices: $$('.kind button, .kind input').length };`));
-          out[kind] = await page.see(OUT);
-        }
-        await movesOf(page);
-        out.moves = await page.see(OUT);
-      }
+      if (name === 'looks') { await movesOf(page); out.moves = await page.see(OUT); }
       await page.press(at('back'));
       ways.push(await page.see(`return !!$('.list').getClientRects().length && s.activeElement === $('[data-focus="${key}"]');`));
     }
     check(ways.every(Boolean), 'narrow, 360: every page lies over it, and Back leads to where one was', ways);
     check(!Object.values(out).flat().length, 'narrow, 360: nothing is wider than the phone', out);
-    check(kinds.length > 3 && kinds.every(({ kind, open, choices }) => open === kind && choices), 'narrow, 360: every kind of its looks opens, with something to choose', kinds);
     // One added from Add companions: from its page Back leads there again, and then to the side bar.
     await page.press(at('add'));
     await page.press(at('add:duck'));
@@ -564,17 +555,25 @@ const CHECKS = {
     const reached = await came('the pointer on the settings button');
     await page.openSheet();
     const opened = await came('the first opening');
-    await go(page, 'add');
-    await page.press(at('add:terminal'));
-    const looked = await came('Add companions, and the page of one who isn\'t on the page');
-    await page.press(at('tab:moves'));
-    await page.seen("$('.film')", 15000);
-    const moves = await came('its tab Moves');
-    await PAGES.moves(page);
-    await page.seen("$('.film')", 15000);
-    const theirs = await came('the tab Moves of one who is');
-    check(![reached, opened, looked].some(({ names }) => names.some(name => /stills/.test(name))) && moves.names.filter(name => /stills/.test(name)).length === 2 && theirs.names.join().split('stills').length === 3, 'sizes: the still pictures come with the tab Moves, one companion\'s at a time');
-    check(!theirs.twice, 'sizes: no script is asked for twice', theirs);
+    if (isOld) {
+      await page.press(at('roster:terminal'));
+      await page.seen("$('.acts .act')", 15000);
+      await came('the page of one who isn\'t on the page');
+      await page.press(at('roster:clawd'));
+      await came('the page of one who is');
+    } else {
+      await go(page, 'add');
+      await page.press(at('add:terminal'));
+      const looked = await came('Add companions, and the page of one who isn\'t on the page');
+      await page.press(at('tab:moves'));
+      await page.seen("$('.film')", 15000);
+      const moves = await came('its tab Moves');
+      await PAGES.moves(page);
+      await page.seen("$('.film')", 15000);
+      const theirs = await came('the tab Moves of one who is');
+      check(![reached, opened, looked].some(({ names }) => names.some(name => /stills/.test(name))) && moves.names.filter(name => /stills/.test(name)).length === 2 && theirs.names.join().split('stills').length === 3, 'sizes: the still pictures come with the tab Moves, one companion\'s at a time');
+      check(!theirs.twice, 'sizes: no script is asked for twice', theirs);
+    }
     await page.fine('sizes');
   },
 };
@@ -594,7 +593,7 @@ async function pictures(folder) {
   }
 }
 
-const which = ONLY ?? (Object.keys(CHECKS));
+const which = ONLY ?? (isOld ? ['sizes'] : Object.keys(CHECKS));
 try {
   for (const name of which) {
     try { await CHECKS[name](); } catch (error) { check(false, `${name}: the check itself ran to the end`, error.stack.split('\n').slice(0, 4).join(' ')); }

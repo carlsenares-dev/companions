@@ -136,6 +136,8 @@ test('in a duel one blow with a broken animation comes to nothing, and it goes o
     live.runtime.commands.startDuel(dog, duck);
     assert.ok(await live.until(() => duelOn()));
     [duel, gen] = [duelOn(), dog.gen];
+    // Leave room for another exchange even if the dog's first special comes late.
+    for (const fighter of duel.f.values()) fighter.hp = fighter.max = 12;
     await live.until(() => live.errors.length || duelOn() !== duel, 6000);
   }
   assert.ok(live.errors.length, 'it fights in its pictures');
@@ -145,7 +147,7 @@ test('in a duel one blow with a broken animation comes to nothing, and it goes o
   const its = duel.f.get(dog);
   let strikes = 0, was = its.attack;
   for (let i = 0; i < 6000 && duelOn() === duel; i++) { await live.step(); if (its.attack && its.attack !== was) strikes++; was = its.attack; assert.deepEqual(live.seen().filter(mark => mark.startsWith('attack')), []); }
-  assert.ok(duel.over && strikes > 0, `it strikes again: ${strikes}`);
+  assert.ok(duel.over && !duel.result?.off && strikes > 0, `it strikes again: ${strikes}`);
   whole();
   await atLast(live, ['dog', 'duck'], [{ whole() {}, thrown: 1 }], 'after it');
 }, throwing));
@@ -229,7 +231,7 @@ test('one that comes only for a Show me shows it to the end and leaves again, fo
 });
 
 test('another Show me goes on to its own end, whatever becomes of the animations meanwhile', () => forSeeds(async (seed, what) => {
-  for (const key of ['dance.sway', 'chair', 'jetpack', 'near', 'nap', 'pests:glitch', 'think']) await stand(['terminal'], async (live, me) => {
+  for (const key of ['dance.sway', 'chair', 'lettertrain', 'near', 'nap', 'pests:glitch', 'think']) await stand(['terminal'], async (live, me) => {
     const storm = changes(live, 'terminal', seed), random = randomFrom(seedOf(`${key} ${seed}`)), it = live.begin('terminal', 'idle', { key });
     await live.step(2);
     const { gen } = me;

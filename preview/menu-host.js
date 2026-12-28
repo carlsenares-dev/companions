@@ -1,4 +1,4 @@
-// What the desktop app and the website give the menu (ui/menu/README.md), as the preview has it: everyone can be hidden for a while,
+// What the desktop app and the website give the new menu (ui/menu/README.md), as the preview has it: everyone can be hidden for a while,
 // and the rest is made up, in the words of the app on a Mac, so that every page can be looked at and tried here. Nothing of the made-up part is saved. (Whom the menu has
 // known is written at once, as in the app.)
 import { language } from '../engine/i18n.js';

@@ -57,7 +57,7 @@ async function open(store, cast, host = {}) {
     runtime, place, known, around, host: { opens, settings: {}, rows: () => [] }, has: { snow: true },
     ...createChanges({ runtime, around, history, say: text => said.push(text), redraw }),
     get look() { return readLook(runtime); }, onScreen: () => runtime.getOptions().companions,
-    isHidden: () => false, isNarrow: () => false, isWide: () => true, room: () => 700, notices: () => [], isPlaying: () => false, cannotShow: () => false,
+    isHidden: () => false, isNarrow: () => false, room: () => 700, notices: () => [], isPlaying: () => false, cannotShow: () => false,
     play: async (id, move) => { shown.push([id, move]); return { played: true }; }, snow: on => shown.push(on),
     fold: key => place.fold(key), turn: more => place.turn(more), shows() {}, reveal() {}, along() {}, redraw,
   };
@@ -67,20 +67,17 @@ async function open(store, cast, host = {}) {
     } else if (place.page !== draw.name) place.go(draw.name);
     return controls(draw(place, does));
   }
-  // (A hat is there while the hats are open.)
   function press(draw, focus) {
-    if (draw === looks) openKind(focus.split(':')[0]);
     const button = page(draw)[focus];
     assert.ok(button?.onclick, focus);
     return button.onclick(event);
   }
-  function openKind(kind) { page(looks)[`kind:${kind}`].onclick(event); }
   function observe() {
     history.observe();
     known.note(does.onScreen(), null);
   }
   observe();
-  return { runtime, does, page, openKind, press, opens, shown, said, observe, close: world.close,
+  return { runtime, does, page, press, opens, shown, said, observe, close: world.close,
     release: () => history.settle(), undo: () => does.undo(), redo: () => does.redo() };
 }
 
@@ -111,7 +108,7 @@ const onScreen = ({ page }) => Object.entries(page(add)).filter(([name, p]) => n
 const whoOpens = ({ page }) => Object.entries(page(clicks)).filter(([name, p]) => name.startsWith('clicks:') && p['aria-checked'] === 'true').map(([name]) => name.slice(7)).sort();
 const bit = ({ runtime }) => runtime.getCompanion('bit');
 const size = ({ page }) => Number(page(everyone).size['aria-valuetext']);
-const chosen = ({ page, openKind }) => ['skin', 'hat'].flatMap(kind => { openKind(kind); return Object.entries(page(looks)).filter(([name, p]) => name.startsWith(`${kind}:`) && p['aria-pressed'] === 'true').map(([name]) => name); });
+const chosen = ({ page }) => Object.entries(page(looks)).filter(([name, p]) => /^(skin|hat):/.test(name) && p['aria-pressed'] === 'true').map(([name]) => name);
 const initial = () => new Map([['onScreen', '["bit"]'], ['size', '4'], ['panel.moves', 'groups']]);
 
 test('one Undo brings back all thirty click switches except the one already off', async () => {
@@ -158,12 +155,12 @@ function switches(menu) {
     if (!menu.does.place.isOpen(name)) menu.press(moves, name);
     Object.assign(list, menu.page(moves));
   }
-  for (const move of ['jetpack', 'wormhole']) assert.equal(list['does:' + move]?.['aria-checked'], String(!!chosen[move]), Object.keys(list).join(' '));
+  for (const move of ['drip', 'scatter']) assert.equal(list['does:' + move]?.['aria-checked'], String(chosen[move] ?? true), Object.keys(list).join(' '));
   return chosen;
 }
 
 test('one Undo restores a group of moves and keeps a different switch set elsewhere', async () => {
-  const group = { jetpack: true, wormhole: true }, other = { pointer: true };
+  const group = { drip: false, scatter: false }, other = { pointer: true };
   await visit(switches, async ({ does, runtime, undo, redo }, step) => {
     await step(() => does.set('bit', { does: group }, 'Travel'), group);
     await step(() => runtime.setCompanion('bit', { does: { ...group, ...other } }), { ...group, ...other });
@@ -173,7 +170,7 @@ test('one Undo restores a group of moves and keeps a different switch set elsewh
 });
 
 test('changing one move elsewhere makes Undo skip the whole group and take back Size', async () => {
-  const group = { jetpack: true, wormhole: true }, left = { wormhole: true };
+  const group = { drip: false, scatter: false }, left = { scatter: false };
   await visit(menu => [size(menu), switches(menu)], async ({ does, runtime, undo, redo }, step) => {
     await step(() => does.setAll({ size: 6 }, 'Size'), [6, {}]);
     await step(() => does.set('bit', { does: group }, 'Travel'), [6, group]);
@@ -184,7 +181,7 @@ test('changing one move elsewhere makes Undo skip the whole group and take back 
 });
 
 test('turning one move back on elsewhere makes Redo skip the whole group and restore Size', async () => {
-  const group = { jetpack: true, wormhole: true }, outside = { jetpack: true };
+  const group = { drip: false, scatter: false }, outside = { drip: false };
   await visit(menu => [size(menu), switches(menu)], async ({ does, runtime, undo, redo, said }, step) => {
     await step(() => does.set('bit', { does: group }, 'Travel'), [4, group]);
     await step(() => does.setAll({ size: 6 }, 'Size'), [6, group]);
@@ -292,7 +289,7 @@ test('opening pages, filtering, searching, sorting by who is on screen, folding 
 
 test('asking for snow now leaves the last Undo for the size change', async () => {
   await visit(size, async ({ runtime, does, press, shown, undo, redo }, step) => {
-    runtime.setOptions({ alive: true, weather: { kind: 'snow', started: 0 } });   // (paused, nothing snows)
+    runtime.setOptions({ weather: { kind: 'snow', started: 0 } });
     await step(() => does.setAll({ size: 5 }, 'Size'), 5);
     press(everyone, 'weather.fold');
     press(everyone, 'weather.now');
@@ -333,7 +330,7 @@ test('an unsaved hat stays on for this visit and has its own Undo and Redo', asy
 
 // One object per press. Changing any of its choices elsewhere drops the whole step.
 function model() {
-  const now = { size: 4, bit: true, clawd: false, level: null, scale: 0, color: 'sky', jetpack: false, wormhole: false };
+  const now = { size: 4, bit: true, clawd: false, level: null, scale: 0, color: 'sky', drip: true, scatter: true };
   const past = [], future = [];
   let savedColor = now.color;
   const before = change => Object.fromEntries(Object.keys(change).map(field => [field, now[field]]));
@@ -345,7 +342,7 @@ function model() {
       if (change) to.push(before(change));
       else change = {};
     } else {
-      change = field === 'travel' ? { jetpack: !now.jetpack, wormhole: !now.wormhole } : { [field]: value };
+      change = field === 'travel' ? { drip: !now.drip, scatter: !now.scatter } : { [field]: value };
       if (what === 'outside' && now[field] !== value) {
         for (const list of [past, future]) for (let i = list.length - 1; i >= 0; i--) {
           if (Object.hasOwn(list[i], field)) list.splice(i, 1);
@@ -365,7 +362,7 @@ function model() {
 function choices(menu) {
   const companions = onScreen(menu), one = bit(menu);
   return { size: size(menu), bit: companions.includes('bit'), clawd: companions.includes('clawd'),
-    level: one.activity, scale: one.size, color: menu.does.look.color, jetpack: !!one.does.jetpack, wormhole: !!one.does.wormhole };
+    level: one.activity, scale: one.size, color: menu.does.look.color, drip: one.does.drip ?? true, scatter: one.does.scatter ?? true };
 }
 
 function act({ runtime, does, undo, redo }, [what, field, value], store) {
@@ -374,10 +371,10 @@ function act({ runtime, does, undo, redo }, [what, field, value], store) {
   const out = what === 'outside';
   if (what === 'unsaved') return refuseWrite(store, 'panel.color', () => does.setLook('color', value, 'Color'));
   if (field === 'travel') {
-    const { jetpack, wormhole } = runtime.getCompanion('bit').does;
-    return does.set('bit', { does: { jetpack: !jetpack, wormhole: !wormhole } }, 'Travel');
+    const { drip = true, scatter = true } = runtime.getCompanion('bit').does;
+    return does.set('bit', { does: { drip: !drip, scatter: !scatter } }, 'Travel');
   }
-  if (field === 'jetpack' || field === 'wormhole') {
+  if (field === 'drip' || field === 'scatter') {
     return runtime.setCompanion('bit', { does: { ...runtime.getCompanion('bit').does, [field]: value } });
   }
   if (field === 'size') return out ? runtime.setOptions({ size: value }) : does.setAll({ size: value }, 'Size');
@@ -415,7 +412,7 @@ test('random choices, Undo, Redo and changes elsewhere agree with the choices sa
       const what = pick(['press', 'press', 'press', 'travel', 'outside', 'outside', 'switch', 'unsaved', 'undo', 'undo', 'redo']);
       if (what === 'undo' || what === 'redo') return [what];
       if (what === 'travel') return ['press', 'travel'];
-      if (what === 'switch') return ['outside', pick(['jetpack', 'wormhole']), pick([true, false])];
+      if (what === 'switch') return ['outside', pick(['drip', 'scatter']), pick([true, false])];
       if (what === 'unsaved') return [what, 'color', pick(values.color)];
       const field = pick(Object.keys(values));
       return [what, field, pick(values[field])];

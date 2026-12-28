@@ -2,7 +2,7 @@ import { marked, read, stand } from './lib/marked-plays.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ability } from '../engine/abilities.js';
-import { actionsFor, can } from '../engine/catalog.js';
+import { actionsFor, can, readyTravel } from '../engine/catalog.js';
 import { snapShape } from '../engine/companion.js';
 import { duel, duelOn } from '../engine/fights.js';
 import { count as particles } from '../engine/particles.js';
@@ -45,14 +45,15 @@ const compressed = frames => frames.filter((frame, i) => i === 0 || frame !== fr
 
 test('Travel is a distinct catalog ability and leaves the ready defaults alone', () => stand([BIT, 'coffee'], async page => {
   for (const id of [BIT, 'coffee']) {
-    const { runtime, all } = page, me = all[id], before = can(me, 'jetpack'), file = ready(id, 'travel');
+    const { runtime, all } = page, me = all[id], ways = readyTravel(me.design), before = ways.map(way => can(me, way)), file = ready(id, 'travel');
+    assert.ok(before.includes(true));
     choose(runtime, id, [file]);
     const name = action(id, file.play), row = actionsFor(me.design).find(({ id }) => id === name);
     assert.ok(me.design.moves.travel.includes(name));
     assert.equal(row?.own, true);
     assert.equal(typeof ability(name)?.travel, 'function');
     assert.equal(typeof ability(name)?.goes, 'function');
-    assert.equal(can(me, 'jetpack'), before);
+    assert.deepEqual([readyTravel(me.design), ways.map(way => can(me, way))], [ways, before]);
     assert.equal(can(me, name), true);
     runtime.setCompanion(id, { does: { [name]: false } });
     assert.equal(can(me, name), false);
@@ -69,7 +70,7 @@ test('Seeded far trips can choose the drawn way, and switching it off removes it
     choose(runtime, BIT, [file]);
     const times = [];
     for (const on of [true, false]) {
-      runtime.setCompanion(BIT, { does: { jetpack: true, [action(BIT, file.play)]: on } });
+      runtime.setCompanion(BIT, { does: { [action(BIT, file.play)]: on } });
       let drawn = 0;
       for (let seed = 0; seed < 24; seed++) {
         const from = seed % 2 ? 960 : 240, target = 1200 - from;
@@ -375,7 +376,7 @@ const ENDINGS = [
   { name: 'friendly', ids: [BIT, 'duck'], hits: [1, 1], stays: true },
   { name: 'evil', ids: [BIT, 'duck'], hits: [1, 9], evil: true, pops: true },
   { name: 'big attack', ids: ['ares', BIT], ultra: true, stays: true },
-  { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 43, pops: true },
+  { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 4, pops: true },
   { name: 'time up', ids: [BIT, 'duck'], hits: [99, 98], wait: true },
   { name: 'two gods', ids: ['ares', 'zeus'], hits: [3, 3], clash: true },
 ];

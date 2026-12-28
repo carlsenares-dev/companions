@@ -74,7 +74,7 @@ export function createCrop({ width: W, height: H, t, onChange }) {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) element.addEventListener(type, end);
 
   // ---------- the keyboard ----------
-  const longest = Math.max(W, H), step = longest <= 256 ? 1 : Math.round(longest / 50);
+  const step = Math.max(1, Math.round(Math.max(W, H) / 50));
   frame.addEventListener('keydown', e => {
     if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); const { was } = drag; drag = null; set(was ?? [0, 0, W, H]); return; }
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
