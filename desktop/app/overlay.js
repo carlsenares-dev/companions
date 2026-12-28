@@ -5,8 +5,9 @@
 // the settings window shows here at once. A Show me from the settings window plays here when this
 // monitor has the companion (or, for one off screen, on the primary monitor, as a visit).
 // The companions a person made come from the app with their designs, never from the repository's folder;
-// the runtime knows each of them before one is put on screen here.
+// each comes on screen with its chosen skin and animations.
 import { createRuntime } from '../runtime/index.js';
+import { firstFiles } from '../runtime/first-files.js';
 import { bindMade } from '../runtime/made.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { nextStep } from '../runtime/steps.js';
@@ -22,7 +23,7 @@ import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
-import { MENU } from './which-menu.js';
+import { startCast } from './made-host.js';
 import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
@@ -81,7 +82,7 @@ debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixel
 // stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
 // (On a Mac the page is in points, and how many pixels of the canvas one has is a setting: sharp.js.)
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  frozen: config.debug.freeze, hasPause: MENU === 'old', clickOpensByDefault: config.clickOpensByDefault });
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
 const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCanvas, sharp: store.extraSharp(), size: (runtime?.getOptions() ?? store.saved()).size });
 
 // ---------- the world ----------
@@ -90,14 +91,21 @@ const dpr = () => canvasDpr({ pixels: devicePixelRatio, halves: config.halvesCan
 // layer reports nothing yet) it is just the screen.
 // The bottoms of its windows (and of a taskbar at the top) are undersides a companion can hang
 // from (a bat roosting: engine/world.js), with the room below them down to the floor.
-const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
-  room: (world.floor?.y ?? world.viewport.height - 6) - o.b }));
+// A window switched off still covers what is behind it, including on monitors showing only part of it.
+function undersides({ occluders = [], undersides: given, floor, viewport }) {
+  if (given) {
+    const off = new Set(occluders.filter(o => o.walkable === false).map(o => o.id));
+    return given.filter(u => !off.has(u.ownerId));
+  }
+  return occluders.filter(o => o.walkable !== false).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
+    room: (floor?.y ?? viewport.height - 6) - o.b }));
+}
 // Its windows really lie over each other: one in front of what a companion is on covers the companion, too (engine/cover.js).
 // Not the strip of a taskbar or a Dock, which is wider than what can be seen of it: nobody rests under that, but it cuts nobody.
 const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
 const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
 // From a big attack in a duel on, until the duel is over, those it is about are in front of all of them, unless somebody switched that off.
-const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: world.undersides ?? undersides(world) });
+const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: undersides(world) });
 let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
@@ -235,33 +243,26 @@ const madeListeners = new Set();
 const made = bindMade(runtime, {
   list: () => config.made,
   subscribe(fn) { madeListeners.add(fn); return () => madeListeners.delete(fn); },
-});
+}, { first: firstFiles(config.companions, config.made.files, store.storage) });
 const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
-await made.ready;
-for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
 function reportMade(files) {
   if (!config.reportMade || !files.length) return;
   invoke('made_ready', { page: config.page, files: files.map(({ id, rev }) => ({ id, rev, ready: runtime.isReady(id) })) }).catch(report);
 }
-// A retained page can become primary while a save is still loading. Let the host queue
-// carry on, and report only revisions that are still current when the designs settle.
+// A retained page can become primary while a save is still loading, or while its first files are still read. Let the host
+// queue carry on, and report only revisions that are still current when the designs settle.
 function reportWhenSettled(files) {
   if (!config.reportMade) return;
-  Promise.all(files.map(({ id }) => made.settled(id))).then(() => {
+  made.ready.then(() => Promise.all(files.map(({ id }) => made.settled(id)))).then(() => {
     reportMade(files.filter(({ id, rev }) => made.rev(id) === rev));
   }).catch(report);
 }
-reportMade(config.made?.files ?? []);
-runtime.setOptions({ companions: config.companions });         // everyone of this monitor, now that all of them are known
-// One that belongs here and whose design isn't here (its file is still on the way, or couldn't be shown) comes on
-// screen with its next design.
-const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
-const awaited = new Set(config.companions.filter(id => !isHere(id)));
-runtime.on('change', change => {
-  if (change.type !== 'designs' || change.how !== 'added' || !awaited.delete(change.id)) return;
-  runtime.setOnScreen(change.id, true);
-  update();
+made.ready.then(() => {
+  for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }), 'invalid-design');
+  reportMade(config.made?.files ?? []);
 });
+const awaited = startCast(runtime, config.companions, made, update);
+const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
 const created = performance.now();
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, pacer };
@@ -468,16 +469,21 @@ function takeWorld(event) {
   if (!moved && windows() === before) return;
   // Until the next frame a thing that gives way takes presses where it was, and they are meant for what lies there now. And whoever
   // was behind a window, or is from now on, is drawn as it was, and whoever stands on one that moved, beside their place on it.
-  if (moved || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
+  // A wall or an underside can go away while the window and the surface beneath it stay put.
+  const off = new Set(current.occluders.filter(o => o.walkable === false).map(o => o.id));
+  const lostSupport = off.size && previous.occluders.some(o => o.walkable !== false && off.has(o.id));
+  if (moved || lostSupport || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
 }
 
 async function hostEvent(event) {
   // A person's own companion is as the app said last before anything happens to it.
   const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
   if (event.type === 'showMe' && event.with) about.push(event.with);
+  const leaving = ['remove', 'vanish'].includes(event.type);
+  if (leaving) awaited.delete(event.id);
+  else if (about.length) await Promise.all(about.map(id => made.first(id) ?? (!isHere(id) && !made.now(id) ? made.ready : null)));
   await Promise.all(about.filter(isMadeId).map(made.settled));
   if (['arrive', 'appear', 'hold'].includes(event.type) && !isHere(event.id)) awaited.add(event.id);
-  if (['remove', 'vanish'].includes(event.type)) awaited.delete(event.id);
   // Native arrivals need their moves before enter/hold. Show me checks a chosen partner's
   // design before it asks for that partner's moves, including for games and duels.
   if (['arrive', 'appear', 'hold', 'showMe'].includes(event.type)) {

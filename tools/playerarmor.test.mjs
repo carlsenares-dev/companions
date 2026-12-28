@@ -123,7 +123,7 @@ test('it needs room for its helmet, a hat takes the helmet\'s place, and other c
   const stage = makeStage({ s: 3 }), me = stage.add(skins[0], 'floor', 60), plain = heightOf(me);
   me.over = { key: 'moonarmor' };
   assert.equal(heightOf(me), plain + SETS[0].high * me.s);
-  me.outfit = { body: 'none', head: 'nightcap' };
+  applySettings(me, { outfit: { head: 'nightcap' } });
   assert.ok(!wears(me).includes('helmet') && wears(me).includes('chest'));
   assert.deepEqual(settingsOf(me).outfit, { body: 'none', head: 'nightcap' }, 'what it puts on itself is no setting');
   applySettings(me, { outfit: { body: 'suit' } });

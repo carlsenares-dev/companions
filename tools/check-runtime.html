@@ -7,7 +7,7 @@
 <script type="module">
 import { createRuntime } from '../runtime/index.js';
 import { createStorage } from '../runtime/storage.js';
-import { isNew, mountSettings } from '../preview/menu-here.js';   // (?menu=old: the one before)
+import { mountSettings } from '../ui/menu.js';
 import { levelName } from '../ui/content.js';
 import { loadDesigns } from '../engine/designs.js';
 import { animate, tick } from '../engine/core.js';
@@ -216,7 +216,7 @@ try {
   // The settings menu, inside Shadow DOM. What is pressed in it is saved by the runtime, and nothing of it gets out: neither the host's own
   // button nor something with the menu's class names looks any different, and there is nothing on the host's page that wasn't there before.
   const alike = document.createElement('div');
-  alike.className = 'companions-menu companion-settings companions-drawn companions-look companions-theme';
+  alike.className = 'companions-menu companions-drawn companions-look';
   alike.innerHTML = '<h1>Host content</h1><button class="btn primary">With the menu\'s class names</button>';
   document.body.append(alike);
   const LOOKS = ['color', 'background-color', 'font', 'padding', 'margin', 'border', 'border-radius', 'cursor', 'box-sizing', 'display', 'min-height'];
@@ -231,7 +231,7 @@ try {
   // (What waits for the keyboard's focus to arrive is drawn a moment later than the rest.)
   const pressOn = async node => { node.click(); await settle(); await settle(); }, press = key => pressOn(button(key));
   const isPressed = key => button(key).getAttribute('aria-pressed') === 'true', isOn = key => button(key).getAttribute('aria-checked') === 'true';
-  if (isNew) {
+  {
     const choose = async (key, called) => { await press(key); await pressOn([...shadow.querySelectorAll('.pop button')].find(node => node.querySelector('b').textContent === called)); };
     assert(shadow.querySelector('.companions-menu .page h1') && shadow.adoptedStyleSheets.length === 1, 'the menu mounts inside Shadow DOM, with its styles');
     for (const key of ['add', 'add:clippy', 'tab:moves', 'moves:basics', 'back', 'appentry', 'everyone', 'level', 'level', 'roster:duck']) await press(key);
@@ -272,16 +272,6 @@ try {
     assert(data.get('activity') === 'lively' && bugs && !isOn('event:bugs') && its('events').bugs === false, 'what counts for everyone is saved');
     await press('appentry'); await press('look:density');
     assert(isOn('look:density') && data.get('panel.density') === 'compact' && shadow.querySelector('.companions-menu').dataset.density === 'compact', 'and how the menu looks');
-  } else {
-    assert(shadow.querySelector('.companion-settings') && panel.choose('duck'), 'the menu mounts inside Shadow DOM and shows a companion');
-    assert(button('show:think:think') && button('show:pests:pests:bug'), "its Show me buttons come from the runtime's list");
-    data.delete('companion.duck');
-    await pressOn(shadow.querySelector('[data-focus^="does:"]'));
-    assert(data.has('companion.duck'), 'panel switches persist through the runtime');
-    await press('level:calm');
-    assert(its('companion.duck').activity === 'calm' && duck.activity === 'calm', "the page's Behavior choice is saved with the companion's settings");
-    runtime.setCompanion('duck', { skin: 'sparkle' }); await settle();
-    assert([...shadow.querySelectorAll('[data-focus^="swatch:"][data-focus$=":sparkle"]')].some(b => b.classList.contains('on')), 'the panel follows external setting changes');
   }
   assert(outside() === hostLooks, "the menu's styles and elements leave the host's page as it was");
   panel.hide(); panel.show();

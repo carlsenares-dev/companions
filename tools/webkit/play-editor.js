@@ -17,7 +17,7 @@ import { SIZES, WIDER, look } from './look.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
 
-export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows }) {
+export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows, along }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
@@ -45,11 +45,12 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       async moves(ms = 1500) { const all = new Set(), end = performance.now() + ms; while (performance.now() < end) { all.add(companion()?.pose.variant); await pause(16); } return laid() ? laid().steps.filter(([one]) => all.has(one)).length : 0; },
       async begin(way) { await until(() => me.one('.ed-begin')); await me.click(`[data-focus="begin:${way}"]`); await until(() => me.told.length); },
       ready: async () => await until(() => me.one('.ed-cover').hidden, 15000) && until(() => laid()),
-      async drag(from, to) {
+      async drag(from, to, short = false) {
         const row = me.one('.ed-pictures'), at = n => { const b = me.cards()[n].getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 20 }; }, [a, b] = [at(from), at(to)], by = Math.sign(b.x - a.x) * 8;
         const send = (type, x, on = row) => on.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: a.y, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true }));
-        const el = me.cards()[from]; send('pointerdown', a.x, el); send('pointermove', a.x + by); send('pointermove', b.x + by); await frame();
-        const line = !me.one('.ed-drop').hidden; send('pointerup', b.x + by); el.click(); await pause(20); await frame();
+        const el = me.cards()[from], x = short ? a.x + Math.sign(by) * 11 : b.x + by;
+        send('pointerdown', a.x, el); send('pointermove', a.x + by); send('pointermove', x); await frame();
+        const line = !me.one('.ed-drop').hidden; send('pointerup', x); el.click(); await pause(20); await frame();
         return line;
       },
     });
@@ -59,7 +60,42 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
   const count = (me, hex) => { const { out } = me.told.at(-1); return out.play.pictures.map(({ art }) => [...art.join('')].filter(ch => out.colors[ch]?.slice(0, 7).toLowerCase() === hex).length); };
 
   return {
+    async forced() {
+      if (!new URLSearchParams(location.search).has('run')) return;   // Chrome emulates forced colors
+      const force = forced => fetch('/hand', { method: 'POST', body: JSON.stringify({ forced }) });
+      await force('active');
+      const me = await open('bit');
+      try {
+        await me.begin('hop');
+        check('forced colors are on', matchMedia('(forced-colors: active)').matches);
+        await me.click(me.cards()[1]);
+        me.paper().focus();
+        const frames = me.cards().map(el => getComputedStyle(el, '::before').borderTopWidth);
+        check('only the second picture keeps a frame away from focus', frames.every((w, i) => i === 1 ? parseFloat(w) >= 2 : w === '0px'), { frames });
+        const colors = me.all('.ed-color[data-color] i').slice(0, 6).map(el => getComputedStyle(el).backgroundColor);
+        const ring = getComputedStyle(me.one('.ed-color.on i'));
+        check('six different colors and a ring on the chosen one', new Set(colors).size === 6 && parseFloat(ring.outlineWidth) >= 2, { colors, ring: ring.outline });
+        await me.click('.ed-plus');
+        check('both color gradients remain', ['.ed-shades', '.ed-hues'].every(sel => getComputedStyle(me.one(sel)).backgroundImage.includes('linear-gradient')));
+      } finally { me.close(); await force('none'); }
+    },
     async plays() {
+      const media = window.matchMedia;
+      window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: true, addEventListener() {}, removeEventListener() {} } : media(query));
+      try {
+        const still = await open('bit');
+        await frame();
+        const pictures = () => still.all('.ed-begin canvas').map(el => el.toDataURL()).join();
+        const first = pictures();
+        for (const move of [false, true]) {
+          if (move) await still.key('ArrowRight');
+          const end = performance.now() + 4000;
+          let same = !!first;
+          while (same && performance.now() < end) { await pause(80); same = pictures() === first; }
+          check('with reduced motion every beginning stands still', same, { move });
+        }
+        still.close();
+      } finally { window.matchMedia = media; }
       const me = await open('bit');
       await until(() => me.one('.ed-begin'));
       const names = me.all('.ed-begin b').map(el => el.textContent), film = me.canvas(me.one('[data-focus="begin:hop"]')), pictures = new Set();
@@ -111,6 +147,17 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     },
 
     async playRow() {
+      for (const dir of ['ltr', 'rtl']) {
+        const row = await open('bit');
+        row.one('.companion-editor').dir = dir;
+        await row.begin('hop');
+        const first = row.cards()[0];
+        check('a short drag leaves the first picture in place', !await row.drag(0, 1, true) && row.cards()[0] === first, { dir });
+        check('crossing one neighbor moves it one place', await row.drag(0, 1) && row.cards()[1] === first, { dir });
+        await row.click(`[data-focus="row:${dir === 'rtl' ? 'right' : 'left'}"]`);
+        check('the arrow pointing back moves it back', row.cards()[0] === first, { dir });
+        row.close();
+      }
       const me = await open('bit');
       await me.begin('hop'); await me.ready();
       const first = arts(me), key = el => el.dataset.focus;
@@ -199,6 +246,30 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     },
 
     async playKeys() {
+      const choices = await open('bit');
+      await along(choices, '.ed-begin');
+      await along(choices, '.ed-play-start .ed-moments button');
+      await choices.begin('hop');
+      await along(choices, '.ed-picture');
+      choices.close();
+      for (const double of [false, true]) {
+        const small = await open('bit', { size: [360, 600], double }), body = small.one('.ed-body');
+        const visible = el => {
+          const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+          return small.on() === el && el.contains(document.elementFromPoint(x, y));
+        };
+        await frame();
+        check('Hop is in sight when the editor opens', visible(small.one('[data-focus="begin:hop"]')), { double });
+        await small.begin('hop');
+        body.scrollTop = body.scrollHeight;
+        small.one('.ed-name').focus();
+        await small.key('Enter');
+        check('Enter at the name brings the grid into view', visible(small.paper()), { double });
+        body.scrollTop = body.scrollHeight;
+        await small.key('ArrowRight');
+        check('the keyboard never works on a hidden grid', visible(small.paper()), { double });
+        small.close();
+      }
       const me = await open('bit');
       await until(() => me.on()?.dataset?.focus === 'begin:hop');
       await arrows(me, '.ed-begins');
@@ -274,7 +345,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       wider.replaceSync(WIDER);
       for (const [theme, dir, sizes, letters] of [['light', 'ltr', all], ['dark', 'rtl', all], ['light', 'ltr', small, 'wide letters']]) for (const size of sizes) {
         document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
-        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const seeing = (me, when) => bad.push(...look(me, { size, name: `${size.join('x')} ${letters ?? theme} ${when}`, row: '.ed-pictures' }));
         for (const [id, way] of [['bit', 'hop'], ['neko', 'step']]) {
           let me = null;
@@ -291,7 +362,20 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
         }
       }
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
-      applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
+      // Choosing a moment must leave its label and the other buttons on the same lines.
+      const pointer = '.ed-when [data-focus="when:pointer"]';
+      for (const size of [[1040, 752], [360, 640]]) {
+        const me = await open('bit', { size }); await me.begin('hop'); await frame();
+        const places = () => me.all('.ed-when .ed-moments button').map(el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight, el.firstChild.offsetHeight].join()).join('|');
+        const before = places();
+        await me.click(pointer); await frame();
+        const chosen = me.one(pointer), label = chosen.firstChild;
+        if (chosen.getAttribute('aria-checked') !== 'true') bad.push(`${size[0]}: ${label.textContent} isn't chosen`);
+        if (places() !== before) bad.push(`${size[0]}: ${label.textContent} moves the others`);
+        if (label.offsetHeight > Math.ceil(parseFloat(getComputedStyle(label).lineHeight))) bad.push(`${size[0]}: ${label.textContent} takes more than a line (${label.offsetHeight} px high, ${chosen.clientWidth} px wide)`);
+        me.close();
+      }
       const narrow = [];
       for (const size of [[360, 700], [320, 640]]) {
         const me = await open('bit', { size }); await me.begin('hop'); await until(() => me.one('.ed-state svg')); await frame();

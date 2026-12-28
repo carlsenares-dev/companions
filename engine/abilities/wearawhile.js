@@ -33,7 +33,7 @@ const worn = new WeakMap();      // companion -> what it wears for now
 export const wearsHats = o => !!o.design.outfits?.includes('head');
 const bare = o => wearsHats(o) && o.outfit.head === 'none' && !props.has(worn.get(o));
 // Its head is as it is just now, not as a move has it for a while: no nightcap on, nor its own hat gone while it looks like somebody else (hatoff.js).
-export const headFree = o => !('restoreHead' in o);
+export const headFree = o => o.wornForNow?.head === undefined;
 
 // From now on `friend` wears `px` ([col, row, color], row 0 the top of its head) in the middle of its
 // head for `ms`, whatever it does; it's out of sight while it sleeps, tumbles about, has a hat on or looks like somebody else. `look` colors its

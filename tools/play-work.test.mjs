@@ -739,6 +739,36 @@ test('a piece that is moved or copied keeps its letters, also into another pictu
   assert.equal(one.sound(), 'empty'); assert.deepEqual(work.result().at, [3]);
 });
 
+for (const copy of [false, true]) test(`Undo after ${copy ? 'copying onto identical squares' : 'moving an empty selection'} leaves the last stroke alone`, () => {
+  const one = open('bit'), { work } = one;
+  work.begin('still');
+  if (work.state().mirror) work.mirror();
+  work.choose(RED);
+  if (copy) one.press([0, 0]);
+  one.press(copy ? [1, 0] : [3, 0]);
+  const rows = one.rows(), steps = one.kept.length;
+  work.tool('select'); one.press([0, 0]);
+  if (copy) { work.down([0.5, 0.5], null, true); work.move([[1.5, 0.5]]); work.up(); }
+  else work.nudge([1, 0]);
+  assert.deepEqual(work.selected(), [1, 0, 1, 0]);
+  work.undo();
+  assert.deepEqual([one.rows(), work.selected(), one.kept.length], [rows, [0, 0, 0, 0], steps]);
+  work.undo();
+  assert.notDeepEqual(one.rows(), rows);
+});
+
+test('Redo restores the stroke on the first press after moving an empty selection', () => {
+  const one = open('bit'), { work } = one;
+  work.begin('still'); work.choose(RED); one.press([3, 0]);
+  const rows = one.rows();
+  work.undo();
+  work.tool('select'); one.press([0, 0]); work.nudge([1, 0]);
+  assert.deepEqual(work.selected(), [1, 0, 1, 0]);
+  assert.ok(work.can().redo);
+  work.redo();
+  assert.deepEqual([one.rows(), work.selected()], [rows, null]);
+});
+
 test('with the keys, with Alt held, and cut while it floats: what was under it is there again', () => {
   const one = open('bit'), { work } = one, over = (row, under) => [...row].map((ch, c) => (ch === '.' ? under[c] : ch)).join('');
   work.begin('still'); const { art, w } = work.picture();

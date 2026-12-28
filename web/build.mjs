@@ -16,7 +16,6 @@
 //   node web/build.mjs                      every companion
 //   node web/build.mjs --only clawd,chrome  a smaller build with just these
 //   node web/build.mjs --out <file>         write the script somewhere else (its folder next to it)
-//   node web/build.mjs --menu old           with the settings menu there was before (web/sheet-old.js)
 //
 // Prints the gzip size of the script, of the designs and of each companion's part. Fails on any
 // esbuild warning and when the script or designs are over their budgets.
@@ -51,8 +50,6 @@ const only = arg('--only')?.split(',').map(id => id.trim()).filter(Boolean);
 const unknown = only?.filter(id => !index.includes(id)) || [];
 if (unknown.length) { console.error(`Not in companions/index.json: ${unknown.join(', ')}`); process.exit(1); }
 const ids = only ? index.filter(id => only.includes(id)) : index;
-const menuNow = arg('--menu') ?? 'new';
-if (!['new', 'old'].includes(menuNow)) { console.error(`--menu is new or old, not ${menuNow}.`); process.exit(1); }
 const out = path.resolve(arg('--out') || path.join(WEB, 'dist/companions.min.js'));
 const partsDir = path.join(path.dirname(out), PARTS);
 if (path.basename(out).toLowerCase() === LICENSES.toLowerCase()) {
@@ -219,10 +216,10 @@ const shared = new Map();                        // the engine's modules the par
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
   'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
-  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale coversAll discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld standing viewport wallOf windowOf writing',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
   'engine/companion.js': 'LEAN_ROT bodyHere clearsTop fitsHere fitsWearing followRest goesByHand hatAbove ledgesFor letGo middleRow putAt seatX sunkBy',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'FARTHEST answersAsBefore buildToKeep isNear squareAt',
@@ -259,7 +256,6 @@ const partsPlugin = {
     build.onLoad({ filter: /.*/, namespace: 'entry' }, a => ({ contents: entries[a.path], loader: 'js', resolveDir: ROOT }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
-    if (menuNow === 'old') build.onResolve({ filter: /[\\/]sheet-new\.js$/ }, () => ({ path: path.join(WEB, 'sheet-old.js') }));
     build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
     build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {
@@ -473,7 +469,7 @@ const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);
 console.log(`${rel(out)}  minified ${kB(js.contents.length)}  gzip ${kB(scriptGz)}  (budget ${kB(BUDGET).trim()})`);
 console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz).trim()} gzip (budget ${kB(DESIGNS_BUDGET).trim()}), one companion ${kB(each.at(-1)[1]).trim()} to ${kB(each[0][1]).trim()} (${each[0][0]}) with what it shares`);
-console.log(`the settings sheet and its menu${menuNow === 'old' ? ' (the one there was before)' : ''} ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
+console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the still pictures of their moves ${kB([...pictures.values()].reduce((n, file) => n + file.length, 0)).trim()} for all of them, one companion's loaded with its tab Moves`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);

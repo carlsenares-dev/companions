@@ -3,11 +3,11 @@
 //
 // what: a few words for it in the menu's language, as Undo says it ("Rainbow", "Size"); a companion's name comes before it by itself.
 // pull: a key for something that is pulled (a slider): until it's let go of, all of it is one step.
-import { isOwnSkin } from '../../engine/settings.js';
-import { skinsFor } from '../../engine/skins.js';
+import { wornOf } from '../../engine/settings.js';
 import { companionName } from '../content.js';
 import { t } from '../strings.js';
 import { readLook, saveLook } from '../theme.js';
+import { isSame } from './history.js';
 
 const isIn = (all, id) => Object.hasOwn(all, id);
 const pick = (from, like) => Object.fromEntries(Object.keys(like).map(key => [key, from?.[key] ?? null]));
@@ -39,8 +39,12 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     for (const key of WHOLE) if (value[key]) next[key] = { ...now[key], ...value[key] };
     runtime.setCompanion(id, next);
   }
-  // (A skin of somebody's own can have been deleted since.)
-  const isHere = (id, { skin, parachute }) => [skin, parachute?.color].every(key => !isOwnSkin(key) || skinsFor(all[id].design).includes(key));
+  // What of these settings it can't wear: a skin somebody deleted, or whose file can't be read, and a hat, clothes or a pattern that isn't here.
+  function missing(id, { skin, outfit = {}, parachute: { color: chute, pattern } = {} }) {
+    const here = wornOf({ design: all[id].design, chosen: { skin, chute, outfit, pattern } });
+    const isGone = [['skin', skin, here.skin], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, here.outfit[slot]])];
+    return isGone.filter(([, key, worn]) => key != null && key !== worn).map(([what, key]) => `${what} ${key}`);
+  }
 
   // ---------- the screen ----------
   const isOn = id => isIn(all, id) && around.onScreen(all[id]).on;
@@ -58,8 +62,10 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     // there is more to ask than whether the companion and its skin are there.
     set(id, partial, what, { pull = null, canBe = () => true } = {}) {
       if (!isIn(all, id)) return;            // (it went while somebody pressed)
+      // (A skin can have been deleted since, and isn't put on again then. Something that was chosen but not there at the press either is chosen again.)
+      const wasMissing = missing(id, read(id, partial));
       changing(named(id, what), { keys: keysOf(id, partial, PARTLY), read: () => read(id, partial), write: value => write(id, value),
-        canBe: value => isHere(id, value) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
+        canBe: value => missing(id, value).every(key => wasMissing.includes(key)) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
     setAll(partial, what, { pull = null } = {}) {
@@ -91,22 +97,24 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     hide: () => turn('hidden', t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
     // A switch in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when it's gone.
     setRow(now, on) {
-      const { key, label, temporary } = now();
-      return turn(`row ${key}`, label, () => now()?.on, to => now().set(to), on, temporary);
+      const { key, label, temporary, saved, also = [] } = now();
+      return turn(`row ${key}`, label, () => now()?.on, to => now().set(to), on, temporary,
+        saved && { also: also.map(other => `row ${other}`), read: () => now()?.saved(), write: was => now().restore(was) });
     },
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
   };
-  // Something at the host that is on or off.
-  async function turn(key, name, now, set, on, temporary = false) {
-    const to = async next => {
+  // Something at the host that is on or off. all: { also, read, write } when it stands for more than that, which goes back as a whole.
+  async function turn(key, name, now, set, on, temporary = false, all = null) {
+    const by = (sets, reads) => async next => {
       try {
-        const answer = await set(next);
-        return answer !== false && !answer?.refused && now() === next;
+        const answer = await sets(next);
+        return answer !== false && !answer?.refused && isSame(reads(), next);
       } catch (error) { console.error(error); return false; }
     };
-    if (!await history.change(name, { keys: [key], temporary, read: now, write: to }, () => to(on))) say(t('made.no.failed'));
+    const to = by(set, now), { also = [], read = now, write = set } = all ?? {};
+    if (!await history.change(name, { keys: [key, ...also], temporary, read, write: by(write, read) }, () => to(on))) say(t('made.no.failed'));
     redraw();
   }
   async function step(how, done, nothing) {

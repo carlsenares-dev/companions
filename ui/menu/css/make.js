@@ -53,6 +53,7 @@ export default `
 @container deleted (width < 132px) {
   & .gone > .btn.undo > .ic { display: none; }
   & .gone > .btn.undo { width: max-content; padding-inline: 0; }
+  & .gone > .btn:not(.undo) { width: 100%; padding-inline: 0; }
 }
 & .gone .sign .pic { opacity: var(--off-pale); }
 
