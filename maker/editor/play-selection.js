@@ -17,7 +17,7 @@
 // over the picture until it's put down { box, by, piece, pasted, held, had, of }.
 import { flip, move, paint } from '../source.js';
 import { middle } from './hand.js';
-import { pieceAt, placeFor } from './selection.js';
+import { isMoved, pieceAt, placeFor, unchangedMove } from './selection.js';
 import { boxBetween, boxMoved, isInside, within } from './tools.js';
 
 const isFar = by => by.some(v => v !== 0);
@@ -87,7 +87,7 @@ export function createSelection({ hand, art, keep, colorOf, bring, size, clipboa
   // Let go: true when it goes on floating until it's put down.
   function letsGo() {
     const { open } = hand();
-    if (open?.kind !== 'float' || !(isFar(open.by) || open.pasted)) return false;
+    if (!isMoved(open)) return false;
     open.held = null;
     return true;
   }
@@ -133,11 +133,10 @@ export function createSelection({ hand, art, keep, colorOf, bring, size, clipboa
     // The rows with what floats over them, and the letters it brought along: { art, more }.
     shown() { const { open } = hand(); return open?.kind === 'float' ? { art: put(open), more: open.piece?.more } : { art: art() }; },
     // Whether Undo has something to take back of it.
-    isMoved() { const { open } = hand(); return open?.kind === 'float' && (isFar(open.by) || !!open.pasted); },
+    isMoved: () => isMoved(hand().open),
     // Nothing is selected any more, whatever was: when another picture is shown, or with another tool.
     drop() { const was = !!selection; selection = null; return was; },
-    // What was pasted just where it was copied from is no step, but it's what somebody takes back with Undo. True: that was it.
-    unpasted() { const one = hand().ended; if (one?.kind !== 'float' || !one.pasted || one.of !== art()) return false; selection = null; return true; },
+    unpasted() { const one = hand().ended; if (!unchangedMove(one, art())) return false; selection = one.had; return true; },
     canPaste: () => !!clipboard.piece,
     empty() { hand().act(() => { if (selection) keep(leftBehind()); }); },
     // Into the editor's own clipboard, never the system's.
