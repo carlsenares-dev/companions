@@ -49,10 +49,10 @@ import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
 import ultracode from '../../engine/abilities/ultracode.js';
-import ultrathink from '../../engine/abilities/ultrathink.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
 import moonbow from '../../engine/abilities/moonbow.js';
+import greatpaw from '../../engine/abilities/greatpaw.js';
 import { effective } from '../../runtime/own.js';
 import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
@@ -2110,15 +2110,6 @@ const STRIPS = [
   missedStrip(ultracode, 'ultracode', 'Clawd: ultracode', 'clawd', 80, 240, 136,
     'All the little ones jump out at once, and there is nobody there: they bump into each other in the air and come down on a heap.',
     [['ares', 170, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
-  // Clawd's ultrathink (abilities/ultrathink.js), its other last resort: on its opponent, and on everyone.
-  { ...DUEL, id: 'ultrathink', title: 'Clawd: ultrathink', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
-    about: 'It closes its eyes and thinks. It rises, and its little ones come from everywhere, ring after ring round it, and each of them sends a ray into it. Think, think hard, think harder: with every ray it is larger and hotter, and the wheel of rays turns quicker. Ultrathink: they all go into it, it opens its eyes, and all of it goes out of it in one beam of every color, through its opponent (or now and then through everyone on screen). Then nothing is left in it, and it sinks down as small as one of them. The last one comes running and gives it its ray.',
-    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
-      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
-    run: (g, w, others) => ultrathink.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  missedStrip(ultrathink, 'ultrathink', 'Clawd: ultrathink', 'clawd', 80, 240, 136,
-    'The beam pours down where the other one stood. Clawd has spent its last ray and floats down like a leaf.',
-    [['ares', 160, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
   // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
   { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
     about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
@@ -2171,6 +2162,15 @@ const STRIPS = [
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
+  // Bastet's last resort (abilities/greatpaw.js): on her opponent, and on everyone.
+  { ...DUEL, id: 'greatpaw', title: 'Paw of Bastet', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'],
+    about: 'When Bastet is losing a fight she yawns, stretches, sits down and lifts one small paw. And out of the top of the screen comes a cat\'s paw as high as the screen, which does whatever her small one does. She bats her opponent away and pulls it back like a toy (or now and then everyone on screen, one into the other), draws her paw far back, and slaps: once, flat, from the side, and it flies off the other side of the screen in one line, the colors of her bracelet behind it. A little later it looks round the edge and hops back in, dizzy.',
+    rows: ds => [{ design: ds.bastet, label: 'Bastet\nvs one', with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.bastet, label: 'Bastet\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }],
+    run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
+  missedStrip(greatpaw, 'greatpaw', 'Paw of Bastet', 'bastet', 84, 240, 136,
+    'The other god leaps away. Bastet bats at thin air, turns her paw over and looks at it.',
+    [['zeus', 160, 'vs Zeus'], ['ares', 38, 'vs Ares']]),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
