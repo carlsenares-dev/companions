@@ -2396,7 +2396,8 @@ const STRIPS = [
       with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.ares, start: ['floor', 44] }] }] },
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
-    design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),
+    // (An attack made for the tests, which has no file: it is registered before stripSheet brings the moves.)
+    design: ds => { registerAbilities({ [hopWithFriendName]: hopWithFriend() }); return withAttack(ds.bit, 'byte'); } }),
   togetherStrip({ id: 'eclipse', title: 'Eclipse', pair: ['apollo', 'artemis'], stand: 'across', foe: 'terminal',
     S: 2, w: 208, h: 116, frames: 30,
     about: 'Apollo raises the sun and Artemis draws the moon across it. Their arrows meet inside the ring and bring it down. Their opponent turns a somersault. Apollo catches the moon and Artemis catches the sun.' }),
@@ -4074,7 +4075,7 @@ const duelists = (ds, a, b, fan = null, at = 74) => ({ design: ds[a], label: `${
 const pictureOf = world => ({ x1: 6 * world.S, x2: world.w - 6 * world.S });
 
 // Each pair has its own strip. The ability's stand determines the third mark.
-export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', design, prepare, ...options }) {
+export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', design, ...options }) {
   return {
     ...DUEL, id, title, S: 3, w: 168, h: 82, frames: 18, whole: true,
     start: ['floor', 66], cast: [a, b, foe], ...options,
@@ -4082,7 +4083,6 @@ export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', 
       { design: ds[b], start: ['floor', stand === 'across' ? 141 : 24] }, { design: ds[foe], start: ['floor', 104] },
     ] }],
     run: async (g, w, [friend, opponent]) => {
-      prepare?.();
       if (!await fights.togetherOnce(g, friend, opponent, { area: pictureOf(w), ledges: () => [FLOOR] })) {
         throw new Error('The pair could not start its attack');
       }

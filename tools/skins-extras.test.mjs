@@ -659,7 +659,7 @@ async function breaks(q, most = 60000) {
   return { broke: tell.used, down, bursts, A };
 }
 test('the charm: at its neck from the start, and the last hit of a plain blow or of a weapon breaks it, with one hit left', async () => {
-  for (const [k, [other, its]] of [['clawd', null], ['dino', null], [keeper.id, null], ['duck', null], [knight.id, null]].entries()) await fight('charm', { seed: `last:${k}`, with: [other, its] }, async q => {
+  for (const [k, [other, its]] of [['clawd', null], ['dino', null], [keeper.id, null], ['duck', null], [knight.id, null]].entries()) await fight('charm', { seed: `blow:${k}`, with: [other, its] }, async q => {
     const { world, A, B, D, f, o } = q;
     assert.ok([...props].some(p => p.kind === 'charm' && p.me === A), 'at its neck');
     f.hp = 0.25; still(f); o.hp = o.max = 5;
