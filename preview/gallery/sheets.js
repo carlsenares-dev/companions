@@ -1896,9 +1896,6 @@ function music() {
 }
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
-const MISSES = [['skin', 'sword'], ['clawd', 'own'], ['lag', 'own'], ['hamster', 'own'], ['raccoon', 'munch'], ['raccoon', 'scratch'], ['capybara', 'own'], ['sloth', 'swipe'], ['cow', 'own'], ['snail', 'own'], ['bat', 'capeswirl'], ['bat', 'nibble'],
-  ['ghost', 'boo'], ['cactus', 'own'], ['odd-sock', 'own'], ['krampus', 'switchswat'], ['leprechaun', 'bonk'], ['discord', 'own'], ['duo', 'own'], ['ferris', 'own'], ['tux', 'own'], ['ziggy', 'own'], ['hannah', 'own'], ['frankenstein', 'own'],
-  ['ares', 'thrust'], ['ares', 'warcry'], ['athena', 'counter'], ['medusa', 'tailslam'], ['jiangshi', 'own'], ['clawd', 'shove'], ['raccoon', 'charge'], ['duck', 'jump']];
 
 // One attack with a weapon of the player skins, on another companion that far off: options are attackOnce's (engine/fights.js), and odds how
 // likely the mace's second and third landing hit.
@@ -2173,39 +2170,6 @@ const STRIPS = [
     about: 'An evil one with no hits left (or one struck by the biggest move of a god) reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
     rows: ds => ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'].map(id => ({ design: ds[id], label: ds[id].name })),
     run: async g => { const fall = ability(g.me.design.fight?.fall)?.fall; await (fall ? fall(g) : fights.goDown(g)); await wait(350, g); } },
-  ...[0, 1].map(part => ({ id: `near-misses-${part + 1}`, title: 'Duel: goes past', S: 3, w: 64, h: 40, frames: 13, start: ['floor', 20], longest: 20000, cast: 'all',
-    about: 'Each of these goes past in front of the other one, who gets back out of its way.',
-    rows: ds => MISSES.map(([id, move]) => ({ design: id === 'skin' ? testDesign('gardener') : ds[id], label: `${id}\n${move}`, with: [{ design: id === 'clawd' ? ds.duck : ds.clawd, start: ['floor', 46] }],
-      setup: me => { if (id === 'skin') registerAbilities({ playerfight }); me.stripMove = move; } })).filter((_, i) => i % 2 === part),
-    async run(g, w, [foe]) {
-      let over = false;
-      const fight = fights.attackOnce(g, foe, { move: g.me.stripMove, fate: 'out', way: 'back', area: pictureOf(w), ledges: () => [FLOOR] }).finally(() => { over = true; });
-      fight.catch(() => {});
-      while (!over && foe.me.jump < 1) await tick(g);
-      w.begins();
-      const from = clock.now();
-      while (!over && clock.now() - from < 780) await tick(g);
-    } })),
-  { id: 'sword-steps', title: 'Duel: one who moves on', S: 3, w: 104, h: 40, frames: 24, wrap: 8, start: ['floor', 24], longest: 90000, cast: 'all',
-    about: 'The other one moves on while the sword is drawn: a little, and it is followed; far, and nobody strikes; not at all; and out of its way.',
-    rows: ds => [['a little further', 13, 'hit'], ['far away', 44, 'hit'], ['stays', 0, 'hit'], ['back', 0, 'out']].map(([label, by, fate]) => ({ design: testDesign('gardener'), label, with: [{ design: testDesign('knight'), start: ['floor', 60] }],
-      setup: me => { registerAbilities({ playerfight }); me.stripBy = by; me.stripFate = fate; } })),
-    async run(g, w, [foe]) {
-      const fight = fights.duel(g, foe, { hits: [9, 9], area: pictureOf(w), ledges: () => [FLOOR] }), D = fights.duelOn(), f = D.f.get(g.me), o = foe.me, by = g.me.stripBy;
-      fight.catch(() => {});
-      let S = null, left = by * o.s;
-      const near = q => q.x < (by > 20 ? 0.42 : 0.6) * w.w;
-      while (!(S = f.attack?.id === 'sword' && f.attack.fate === g.me.stripFate && (g.me.stripFate === 'hit' || f.attack.way === 'back') && near(o) && o.x > g.me.x ? f.attack : null)) { if (!D.live()) throw new Error('No such attack'); await tick(g); }
-      w.begins();
-      for (const from = clock.now(); clock.now() - from < 1750;) {
-        if (left > 0 && clock.now() - from > 120) { const dx = Math.min(left, 3 * o.s); left -= dx; o.x += dx; if (o.anchor) o.anchor = { ...o.anchor, dx: o.anchor.dx + dx }; }
-        await tick(g);
-      }
-      D.over = true;
-    } },
-  { ...DUEL, id: 'skins-duel', title: 'Duel of two skins', S: 3, w: 110, h: 44, frames: 72, wrap: 9, cast: 'all', about: 'Two player skins in a duel.',
-    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\nvs Knight', with: [{ design: testDesign('knight'), start: ['floor', 74] }], setup: () => { registerAbilities({ playerfight }); } }],
-    run: (g, w, [foe]) => duelIn(g, foe, null, w) },
   // Every attack in a duel, landing on Clawd (on Termi for Clawd's own): one row per attack.
   { id: 'duel-attacks', title: 'Duel: every attack', S: 2, w: 90, h: 46, frames: 8, start: ['floor', 18], longest: 20000,
     cast: 'all',
