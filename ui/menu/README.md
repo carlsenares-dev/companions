@@ -241,7 +241,8 @@ Where the runtime was told of less motion (`reducedMotion`), Everyone has one mo
 
 Each but the last can have `hint` (a few words under it), `off` (locked, and why) and `icon` (the name of one in `icons.js`, or an element
 the host made: an app's own picture). `versionRow({ version, look })` gives the row with the version and "Check for updates"; `look()`
-resolves to `'newest'` (there is no newer one), `'newer'` (there is one) or anything else (it couldn't find out). Where the code is
+resolves to `'newest'` (up to date), `'newer'` (there is an update), `'system'` (a newer version needs a newer system),
+`'computer'` (a newer version has no file for this kind of computer) or anything else (it couldn't find out). Where the code is
 ("Source code") stands at the end of About by itself, for every host; `openSource()` is for one whose page can't open another.
 Every row has `data-section: key`, and the groups have `app`, `system`, `places` and `about`: `openApp(key)` leads there, opens it if it
 opens, and gives it the focus. A switch of theirs is `does.setRow(() => <that row, asked for again>, on)`: a row is only what was so when it was asked for.

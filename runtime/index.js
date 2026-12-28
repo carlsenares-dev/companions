@@ -355,13 +355,27 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       finally { clearTimeout(timer); }
     }
 
+    // Where the last picture shows one that a jump of its own (me.jump) has well up in the air: how high its feet are (y), what it
+    // jumped from (on), and how fast it falls already (pace). From there it falls (comesDown, goOn), whatever ends or begins before
+    // the next picture: many a move puts it down while it cleans up. It is noted with every picture, and over in the first one that
+    // shows it down again, in the hand or out of sight. A small hop just ends.
+    const HOP = 6.5;                                           // its pixels: a little more than somebody's ordinary hop (the dino's is 6)
+    function noteLeap(me, now) {
+      const y = me.y - me.jump, was = me.inLeap, shows = !me.held && !me.atHome && !me.riding && me.alpha > 0 && me.anchor?.rest !== 'hang';
+      // (Falling out of it, or between a fall that has been cut short and the next run, which hasn't settled it yet.)
+      const falls = shows && was && (me.fall ? me.fall.inLeap : me.gen !== runs.get(me).acting?.n && inTheAir(me));
+      if (falls) me.inLeap = { ...was, y, at: now, pace: Math.max(0, (y - was.y) * 1000 / (now - was.at || 1)) };
+      else if (shows && me.jump > HOP * me.s) me.inLeap = { y, at: now, pace: 0, on: me.along?.pieceAt?.(me.x) ?? me.along ?? (me.anchor && baseOf(me.anchor)) };
+      else me.inLeap = null;
+    }
+
     // Settles it for what it does next. One that is up in the air comes down first, the way it falls: nobody is somewhere else
-    // from one moment to the next. Says whether it has to (fallDown).
+    // from one moment to the next. Gives how it has to fall (fallDown), or null.
     function comesDown(me, snap = true) {
-      const down = snap && (mounted(me) || inTheAir(me));      // (not when it's picked up: it's in the hand at once)
-      if (down) { me.anchor = null; me.y -= me.jump; }
+      const inLeap = mounted(me) ? null : me.inLeap, down = snap && (inLeap || mounted(me) || inTheAir(me));   // (not when it's picked up: it's in the hand at once)
+      if (down) { me.anchor = null; me.y = Math.min(me.y - me.jump, inLeap?.y ?? Infinity); }
       settle(me, snap && !down);
-      return down;
+      return down ? { inLeap } : null;
     }
 
     // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
@@ -376,7 +390,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         runs.get(me).acting = g;
         try {
           strikes.putBack(me, g.n);
-          if ((!settling || settling() === false) && comesDown(me, snap)) await fallDown(g);
+          const falls = !settling || settling() === false ? comesDown(me, snap) : null;
+          if (falls) await fallDown(g, falls);
           if (g.n === me.gen) await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
@@ -392,13 +407,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!me.idle && runs.get(me).stopping === me.gen) return;
       releaseDuelFeet(me);
       const pt = me.anchor && spotPoint(me, me.anchor);
-      const feet = me.y - me.jump, below = under(me, { feet });
-      const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
+      const { inLeap } = me, feet = Math.min(me.y - me.jump, inLeap?.y ?? Infinity), below = under(me, { feet });
+      const up = (!me.anchor || inLeap) && !me.atHome && !me.riding && below.g.y - feet > 2;
       const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
       if (!away) { run(me); return; }
       const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
-      me.y -= me.jump; me.jump = 0; me.anchor = null;
-      run(me, g => stopHere(g, ledges), { snap: false });
+      me.y = feet; me.jump = 0; me.anchor = null;
+      run(me, g => stopHere(g, ledges, { inLeap }), { snap: false });
       runs.get(me).stopping = me.gen;
     }
 
@@ -420,8 +435,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           // (Whoever is up in the air comes down before it begins, and the others wait for it.)
           for (const g of gs) runs.get(g.me).acting = g;
           await asOne(tokens => {
-            const falling = tokens.filter(({ me }) => { strikes.putBack(me, me.gen); return theirs(comesDown)(me); });
-            return Promise.all(falling.map(g => theirs(() => fallDown(g))(g.me)));
+            const falls = tokens.map(({ me }) => { strikes.putBack(me, me.gen); return theirs(comesDown)(me); });
+            return Promise.all(tokens.map((g, k) => falls[k] && theirs(() => fallDown(g, falls[k]))(g.me)));
           })(gs);
           for (const me of members) me.ranAt = null;
           if (!left()) await script(gs);
@@ -906,6 +921,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       try { moveApart(now); director(now); showMe.frame(now); duelApart(now); } catch (e) { report(e); }
       lookBehind();
+      for (const me of cast) noteLeap(me, now);
       const letUp = shake.braces();                            // (for as long as all of this is drawn)
       emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
@@ -1278,7 +1294,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
-        me.placedIn = me.gen;                                  // (when it comes back it has a new place: putSince in core.js)
+        me.placedIn = me.gen; me.inLeap = null;                // (when it comes back it has a new place: putSince in core.js)
         if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me);
         endGroup(me);
@@ -1693,7 +1709,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take(); leavesAll(me);
-      me.anchor = me.dest = me.along = me.landing = null; me.moving = false; me.jump = me.bob = 0;   // (nor is it on its way anywhere any more)
+      me.anchor = me.dest = me.along = me.landing = null; me.inLeap = null; me.moving = false; me.jump = me.bob = 0;   // (nor is it on its way anywhere any more)
       restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
       me.placedIn = me.gen;                                    // (it goes on from here, whatever it did until now: putSince in core.js)
       return me;

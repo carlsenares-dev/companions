@@ -336,19 +336,21 @@ const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' 
 // body, between its head and its feet, if that is nearer than the next one below. Then it gets up onto it.
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
 // `pace`: how fast it goes down as this begins (screen pixels a second). `thrown`: it is thrown off what it was on
-// ({ away, up, turns }: tumble), turned as it is just then around its middle.
-export async function fallDown(g, { dropped = false, byHand = false, pace = 0, thrown = null } = {}) {
+// ({ away, up, turns }: tumble), turned as it is just then around its middle. `inLeap`: out of a jump of its own ({ on, pace }: noteLeap in the
+// runtime), straight back onto its feet, with no way down of its own and no parachute, and onto what it jumped from (homeOf).
+export async function fallDown(g, { dropped = false, byHand = false, inLeap = null, pace = inLeap?.pace ?? 0, thrown = null } = {}) {
   const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
   // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
   const aimedAt = l => l.near === undefined || Math.abs(l.geom().y - me.y) <= l.near;
   const lands = l => aimedAt(l) && (byHand ? goesByHand : landsOn)(me, l) && (takes(me, l, me.x) || (!byHand && Math.abs(l.geom().y - me.y) <= 3));
-  me.put = null;
-  let to = surfaceBelow(me.x, me.y + 1, ledges, undefined, lands);
+  const home = homeOf(inLeap?.on, me.x, me.y);
+  if (!home) me.put = null;
+  let to = home ?? surfaceBelow(me.x, me.y + 1, ledges, undefined, lands);
   const across = dropped && surfaceAcross(me.x, me.y - (me.shape.bh + me.shape.leg) * s, me.y, ledges, undefined, lands);
   if (across && me.y - across.g.y < Math.abs(to.g.y - me.y)) to = across;
   if (byHand && (to.ledge.byHand || !landsOn(me, to.ledge))) me.put = to.ledge;
-  let spot = spotUnder(me, to, restOn(me, to.ledge));
+  let spot = spotUnder(me, to, inLeap ? 'stand' : restOn(me, to.ledge));
   const gg = to.g, x = gg.x1 + spot.dx;
   me.moving = true; me.dest = spot; me.anchor = null;
   const h = gg.y - me.y;
@@ -358,14 +360,21 @@ export async function fallDown(g, { dropped = false, byHand = false, pace = 0, t
   const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  const way = thrown ? 'thrown' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
+  const way = thrown ? 'thrown' : inLeap ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
-  if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown }); if (!spot) return; }
+  if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it
     const x0 = me.x, y0 = me.y;
     await animate(120, g, t => { const end = spotPoint(me, spot) || { x, y: gg.y }; me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t); });
   }
   arrive(me, spot);
+}
+
+// What somebody jumped from, as long as it is there and under it: it comes down on that again, whatever that is (a line of text catches nobody
+// else, a place may be one that a person chose for it), and past everything in between.
+function homeOf(on, x, feet) {
+  const g = on && on.kind !== 'top' ? on.geom() : null;
+  return g && x >= g.x1 && x <= g.x2 && g.y >= feet - 1 ? { ledge: on, g } : null;
 }
 
 // ---------- landing on what is there ----------
@@ -378,14 +387,14 @@ export async function fallDown(g, { dropped = false, byHand = false, pace = 0, t
 //          So it is when a way laid out once, as it began, leaps to where that is now, or is `down` on it and goes on past it
 //   from   on a trip that it set out on itself, the surface it left (null: none); undefined when it just fell
 //   first, seen   the surfaces as it began and at the last look (surface -> geometry); feet, side, last: how high its feet were at that look, how far right, and when
-//   pace, thrown  how fast it goes down as it begins, and how it was thrown off (fallDown). `on`: a throw that is over in the air: it falls on from there at that pace
+//   pace, thrown, inLeap  how fast it goes down as it begins, how it was thrown off, and the jump it falls out of (fallDown). `on`: a throw that is over in the air: it falls on from there at that pace
 const GLIDE = 60, LEAP = 1000, ASIDE = 400;                    // its pixels per second
 
 // Comes down to a place that was at `last` ({ x, y }) a moment ago, and may be gone since: it falls on from there then. Gives where the caller lets it
 // rest (the same object when nothing came in between), or null when it rests somewhere else already.
-async function comeDown(way, goal, g, from, last, { pace = 0, thrown = null } = {}) {
+async function comeDown(way, goal, g, from, last, { pace = 0, thrown = null, inLeap = null } = {}) {
   const me = g.me, spot = me.dest = { ...goal }, own = !FALLS[way], at = spotPoint(me, spot) ?? last, seen = edgesNow(me);
-  const fall = me.fall = { g, own, spot, x: at.x, at, from, first: seen, seen, feet: me.y - me.jump, side: me.x, last: clockNow(), down: false, cut: false, pace, thrown, on: null };
+  const fall = me.fall = { g, own, spot, x: at.x, at, from, first: seen, seen, feet: me.y - me.jump, side: me.x, last: clockNow(), down: false, cut: false, pace, thrown, inLeap, on: null };
   try {
     if (own) await ownTrip(way, spot, stoppable(g, () => fall.cut), from);
     else await FALLS[way](spot, g);
@@ -445,10 +454,14 @@ export function fallOn(me, now, trips = true) {
   // (Where a trip was going is gone, or too high up now: from here on it just falls.)
   if (fall.from !== undefined && ((shows && placeGone(me, me.dest)) || tooHighUp(me, baseOf(me.dest)))) { fall.from = undefined; fall.x = me.x; }
   const trip = fall.from !== undefined, target = baseOf(me.dest), moved = (a, b) => !b || a.x1 !== b.x1 || a.y !== b.y;
-  const to = surfaceBelow(trip ? me.x : fall.x, 0, [...seen.keys()], windowList(), l => {
+  // (Out of a jump it is on its way home. Only what comes in between meanwhile catches it, as on a trip.)
+  const home = homeOf(fall.inLeap?.on, fall.x, Math.min(feet, was.get(fall.inLeap?.on)?.y ?? Infinity));
+  let to = surfaceBelow(trip ? me.x : fall.x, 0, [...seen.keys()], windowList(), l => {
     const g = seen.get(l);
-    return (g.y >= feet - 1 || was.get(l)?.y >= fall.feet - 1) && (!trip || (l.ownerId !== fall.from?.ownerId && l !== target && moved(g, first.get(l)))) && catches(me, l, trip ? me.x : fall.x);
+    return (g.y >= feet - 1 || was.get(l)?.y >= fall.feet - 1) && (!trip || (l.ownerId !== fall.from?.ownerId && l !== target && moved(g, first.get(l))))
+      && (!home || moved(g, first.get(l))) && catches(me, l, trip ? me.x : fall.x);
   });
+  if (home && home.g.y <= to.g.y) to = home;
   const { y } = to.g, meets = shows && y <= feet;
   Object.assign(fall, { seen, last: now, feet: shows ? feet : Infinity, side: shows ? me.x : NaN });   // (while it is out of sight it goes through things)
   if (trip && !(meets && to.ledge !== FLOOR)) return;
