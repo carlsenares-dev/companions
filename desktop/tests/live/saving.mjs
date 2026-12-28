@@ -5,7 +5,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { NotTested } from './driving.mjs';
 
-const SAVE = { do: 'press', on: 'made:save' };
+// (The button is on its companion's card, one of the kinds in the list on its page.)
+const CARD = { do: 'press', on: 'kind:made' }, SAVE = { do: 'press', on: 'made:save' };
 const LOOKS_EVERY = 200;
 
 // clock: { now(), sleep(ms) }; running(): the app that runs now (app.mjs); until: driving.mjs; windows: windows.mjs;
@@ -56,9 +57,9 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
   // system's window comes. Returns the name the app has `proposed`, the folder the window says it is `at`, and the place in
   // the log `from` which on something comes of it.
   async function asksWhere(times = 1) {
-    const app = running(), from = app.log.read(), presses = () => app.log.since(from).filter(e => e.kind === 'settings_did' && e.does === 'press');
+    const app = running(), from = app.log.read(), presses = () => app.log.since(from).filter(e => e.kind === 'settings_did' && e.does === 'press' && e.on !== CARD.on);
     const asked = () => app.log.find(e => e.kind === 'save_as' && 'proposed' in e, from), what = '"Save as a file"';
-    app.command(...Array(times).fill(SAVE));
+    app.command(CARD, ...Array(times).fill(SAVE));
     await until(what, () => (presses().length < times ? 'the page of the settings window did not answer' : null), 10000);
     const refused = presses().find(e => !e.done);
     if (refused) throw new Error(`${what}: ${refused.why}`);

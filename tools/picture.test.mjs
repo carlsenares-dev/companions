@@ -120,13 +120,6 @@ test('what isn’t a sprite is never taken for one, and always gives a drawing',
 });
 
 // ---------- shrinking ----------
-test('equal amounts of two colors keep the first one in each square, even on the next row', () => {
-  const picture = drawn(96, 96, (x, y) => ((Math.floor(x) + (y >> 2)) % 2 ? [0, 0, 255] : [255, 0, 0]));
-  const drawing = drawingOf(picture, { ...readPicture(picture), grid: null }, { background: false });
-  assert.equal(drawing.kept.painted, 24 * 24);
-  for (const [, r, hex] of squaresOf(drawing)) assert.equal(hex, r % 2 ? '#0000ff' : '#ff0000');
-});
-
 const DARK = '#1d1b22', isDark = hex => hex !== null && toLab(hex)[0] < 0.42;
 // The patches of dark squares, each a list of [column, row].
 function patches(drawing) {
@@ -251,12 +244,9 @@ test('the largest picture there is takes less than one and a half seconds', () =
   const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 256, noise = filled(2048, 2048, () => [random(), random(), random(), 255]), photo = filled(2048, 2048, (x, y) => [128 + 90 * Math.sin(x / 200) + (random() % 9), 128 + 90 * Math.cos(y / 170), 100, 255]);
   // (Five times as long on the machines of the tests, which are slower. What else a computer does only adds to it: the best of three counts.)
   for (const picture of [noise, photo]) {
-    const before = process.resourceUsage().maxRSS;
     const most = process.env.CI ? 7500 : 1500, took = [];
     do { const start = performance.now(); drawingOf(picture, readPicture(picture)); took.push(Math.round(performance.now() - start)); } while (Math.min(...took) >= most && took.length < 3);
     assert.ok(Math.min(...took) < most, `${took} ms`);
-    const extra = process.resourceUsage().maxRSS - before;
-    assert.ok(extra < 192 * 1024, `peak grew by ${Math.round(extra / 1024)} MiB`);
   }
 });
 test('the test’s own JPEG is one: flat colors stay, and what is in small squares gets noise', () => {

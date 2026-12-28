@@ -8,6 +8,7 @@ import { SKINS, choicesOf, lookFor, usualIn } from '../engine/skins.js';
 import { ownLook } from '../engine/look-over.js';
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
+import { svgFrom } from './svg.js';
 import { sprites, picture, pixelsOf } from './portrait.js';
 
 const known = new WeakMap();                              // (a companion a person changes gets a new design)
@@ -89,7 +90,7 @@ const DOES = { all: ['recolor.takes', 'recolor.partTakes'], some: ['recolor.part
 const wordsFor = ({ part }, takes) => (part ? t(DOES[takes][1], { part: t(PARTS[part]) }) : t(DOES[takes][0]));
 
 // Its pictures side by side, as big as fits (px): a player skin in the smallest window has 10 for each square. PAD: the
-// space around them (css.js: .recolor-pick). They fit beside scroll bars that take room, too.
+// space around them (menu/css/looks.js: .recolor-pick). They fit beside scroll bars that take room, too.
 const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
 
 function picker(ctx, me) {
@@ -121,7 +122,7 @@ function picker(ctx, me) {
     pick.classList.toggle('on', !!g);
     if (g === marked) return;
     marked = g;
-    for (const { its, sprite, line } of shown) line.innerHTML = g ? outline(its.squares[groups.indexOf(g)], sprite) : '';
+    for (const { its, sprite, line } of shown) line.replaceChildren(...g ? [outline(its.squares[groups.indexOf(g)], sprite)] : []);
     says.textContent = g ? wordsFor(g, takesOf(g)) : '';
   }
   function under(e) {
@@ -176,5 +177,5 @@ function outline(squares, { x, y, w, h }) {
   const its = new Set(squares.map(String));
   const path = squares.map(([c, r]) => [[c, r - 1, `M${c} ${r}h1`], [c, r + 1, `M${c} ${r + 1}h1`], [c - 1, r, `M${c} ${r}v1`], [c + 1, r, `M${c + 1} ${r}v1`]]
     .map(([a, b, side]) => (its.has(`${a},${b}`) ? '' : side)).join('')).join('');
-  return `<svg viewBox="${x} ${y} ${w} ${h}" aria-hidden="true" focusable="false"><path d="${path}"/><path d="${path}"/></svg>`;
+  return svgFrom(`<svg viewBox="${x} ${y} ${w} ${h}" aria-hidden="true" focusable="false"><path d="${path}"/><path d="${path}"/></svg>`);
 }

@@ -15,7 +15,8 @@
 // are choices (choices.js): what somebody chose last counts, for each moment by itself, and a choice that couldn't be saved is taken back.
 // The moment of an animation can change in the editor. "Use it" picks it for the new one then, and where it was picked before the companion does
 // what it does by itself again. All of that is one choice.
-// One that is picked and deleted stays picked, so it plays again as soon as it's back. The same with a switch that is off.
+// One that is picked and deleted stays picked, so it plays again as soon as it's back. The same with a switch that is off. Only a trip whose
+// place among the twelve is taken by then comes back switched off, and the answer says "twelve", as that of `use`.
 //
 // Being picked isn't yet playing. The runtime lets one rest that can't play now, and says why (runtime/own.js): "redrawn" (we have drawn the companion
 // anew), "kind", "size", "empty", "room" (there is only room for so many pictures) or "wrong" (it threw). One that rests is kept, picked,
@@ -122,6 +123,15 @@ export function createAnimations({ runtime, made, drafts, host }) {
     const own = place.all(id).filter(({ thing }) => thing.play.as === 'travel' && thing.play.id !== one && isOn(id, thing));
     return ready.length + own.length >= MOST.idle;
   }
+  // One that was deleted has its switch as it was, and another trip can have its place by now: it comes back switched off then.
+  async function whenBack(id, one) {
+    if (get(id, one)?.thing.play.as !== 'travel') return null;
+    await place.prepare(id);
+    const its = all[id] && get(id, one)?.thing, slot = switchOf(id, one);
+    if (!its || !isOn(id, its) || !fullTrip(id, one)) return null;
+    const how = await choices.choose(id, choices.press(id), [[slot, false]]);
+    return how?.[slot] === 'refused' ? null : { says: 'twelve' };
+  }
   // What turns this one on: picked for its moment and for no other one, or switched on.
   function turnsOn(id, { play }, one) {
     const slot = slotOf(id, { play: { ...play, id: one } });
@@ -129,7 +139,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
   }
 
   const kept = keepThings({ runtime, made, drafts, host, places: [place], kind: {
-    ...ANIMATION, canHave, whenUsed: turnsOn,
+    ...ANIMATION, canHave, whenUsed: turnsOn, whenBack,
     asUsed: today,
     refuses(id, by, old) {
       if (by.play.as !== old.play.as) return say('moment', 'made.play.no.otherMoment', { name: nameOf(old) });

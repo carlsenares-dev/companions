@@ -6,12 +6,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Node, nodesIn as nodes, tick } from './lib/remembered-page.mjs';   // (first: the menu needs a page while it loads)
 const { createMadeMenu } = await import('../ui/made.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
+const { answersOn } = await import('./lib/menu-on.mjs');
 const { createHistory } = await import('../ui/menu/history.js');
 
 const words = (key, vars) => STRINGS[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 const file = (name = 'skin.png') => new File([Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)], name);
 
-// `made`: what differs from one with which everything works. on(id, name): it's there and on screen.
+// `made`: what differs from one with which everything works. on(id, name): it's there and on screen. rename(id, name): it has that name
+// from now on; gives what `change` answers for it, with what was there and what it wrote.
 function start(t, made = {}, more = {}) {
   let drawn = 0;
   const all = Object.create(null), companions = [], shown = [], container = new Node('div'), listeners = [];
@@ -21,11 +23,16 @@ function start(t, made = {}, more = {}) {
     runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), on: (type, fn) => { listeners.push(fn); return () => {}; } },
     made: { on: () => () => {}, maxBytes: 9, maxFile: 40, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
       addSkin: async () => ({ refused: { code: 'size', text: 'No.' } }), change: async id => ({ id }), useFile: async id => ({ id }), remove: async id => { gone(id); return { id }; }, ...made },
-    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'), ...more,
+    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, seesCard: () => true, show: id => shown.push(id), showMake: () => shown.push('make'), ...more,
   });
   t.after(() => { menu.destroy(); undo.destroy(); });
   function on(id, name = id, plan = 'player') { all[id] = { design: { id, name, group: 'Yours', ...(plan && { plan }) } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
-  function rename(id, name) { all[id].design.name = name; tell({ type: 'designs', id }); }
+  function rename(id, name) {
+    const was = { design: { name: all[id].design.name } };
+    all[id].design.name = name;
+    tell({ type: 'designs', id });
+    return { id, was, now: { design: { name } } };
+  }
   function gone(id) { delete all[id]; if (companions.includes(id)) companions.splice(companions.indexOf(id), 1); tell({ type: 'designs', id }); }
   const find = (root, key) => [...nodes(root)].find(node => node.attributes?.['data-focus'] === key);
   return {
@@ -43,7 +50,7 @@ function start(t, made = {}, more = {}) {
       input.dispatchEvent(new Event('change'));
     },
     chooseOther(id, ...files) { this.openOther(id); this.choose(...files); },
-    page: () => menu.page().map(node => node.textContent).join('\n'),
+    page: () => answersOn(menu.files()).textContent,
   };
 }
 
@@ -90,6 +97,17 @@ test('one of several files is deleted again before the last is open: the others 
   assert.deepEqual(m.shown, ['c3', 'c4']);
 });
 
+test('its page opens where there is something to look at: at its card when its eyes weren’t found for sure or it was there already, else as it is', async t => {
+  let eyes = 'found', same = false;
+  const pages = [], m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...(same && { same }) }), get: () => ({ source: null, notes: { eyes }, locked: false }) }, { show: (...to) => pages.push(to) });
+  await m.menu.takeFiles([file()]);
+  eyes = 'unsure';
+  await m.menu.takeFiles([file()]);
+  eyes = 'found'; same = true;
+  await m.menu.takeFiles([file()]);
+  assert.deepEqual(pages, [['a', undefined], ['a', 'made'], ['a', 'made']]);
+});
+
 test('when none of them is left, no page opens', async t => {
   const m = start(t, { addSkin: async () => { m.on('a'); m.gone('a'); return { id: 'a', onScreen: true }; } });
   await m.menu.takeFiles([file()]);
@@ -107,7 +125,7 @@ test('one that goes while another file\'s question is open leaves the page', asy
 });
 
 test('on screen but not saved, or not on screen: said as it is, and under the switch until it changes', async t => {
-  const under = id => m.menu.underSwitch({ design: { id } })?.textContent;
+  const under = id => m.menu.aboutScreen({ design: { id } })?.text;
   let answer = { onScreen: true, unsaved: true };
   const m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...answer }) });
   await m.menu.takeFiles([file()]);
@@ -133,7 +151,7 @@ test('that one could not be put on screen is drawn also when it comes late, with
   m.companions.length = 0;
   const before = m.drawn();
   m.menu.tellScreen('a', { onScreen: false });
-  assert.deepEqual([m.drawn(), m.menu.underSwitch(m.of('a')).textContent], [before + 1, STRINGS['made.no.not-on-screen']]);
+  assert.deepEqual([m.drawn(), m.menu.aboutScreen(m.of('a')).text], [before + 1, STRINGS['made.no.not-on-screen']]);
   m.on('b');
   m.menu.tellScreen('b', { onScreen: true });
   assert.equal(m.drawn(), before + 1, 'nothing to say, nothing to draw');
@@ -143,7 +161,7 @@ test('a warning that is settled while other files are still opening does not com
   const second = Promise.withResolvers();
   let n = 0;
   const m = start(t, { addSkin: async () => { if (++n === 2) await second.promise; return { ...m.on(`c${n}`, `Kim ${n}`), unsaved: n === 1 }; }, setOnScreen: async id => ({ id, onScreen: true }) });
-  const done = m.menu.takeFiles([file(), file()]), under = () => m.menu.underSwitch({ design: { id: 'c1' } })?.textContent;
+  const done = m.menu.takeFiles([file(), file()]), under = () => m.menu.aboutScreen({ design: { id: 'c1' } })?.text;
   while (n < 2) await tick();
   assert.equal(under(), STRINGS['made.no.on-not-saved'], 'said before the others are open');
   await m.menu.putOnScreen('c1', true);
@@ -255,6 +273,23 @@ test('an Undo brings back what its own delete took away, also when it is tried a
   await m.remove('a');
   await m.undo('a');
   assert.deepEqual(asked.at(-1), ['a', 12]);
+});
+
+test('no room for Undo: Cancel keeps the companion and a confirmed deletion offers no way back', async t => {
+  const id = 'my-000000000001', questions = [], history = createHistory();
+  globalThis.confirm = question => questions.push(question) === 2;
+  t.after(() => { delete globalThis.confirm; });
+  const m = start(t, { remove: async () => ({ refused: { code: 'not-deleted', text: 'No.' },
+    forGood: async () => { m.gone(id); return { id, permanent: true }; } }) }, { did: history.add, sees: () => true });
+  m.on(id, 'Nova');
+  await m.remove(id);
+  assert.deepEqual(questions, [words('made.skin.forGood.ask', { name: 'Nova' })]);
+  assert.ok(m.of(id));
+  await m.menu.theirs().rows[0].does.remove();
+  assert.equal(questions.length, 2);
+  assert.equal(m.of(id), undefined);
+  assert.equal(m.menu.theirs().rows[0].gone.undo, null);
+  assert.equal(await history.undo(), null);
 });
 
 test('a menu whose Undo has a list hears of a deletion, and takes it back there, each time its own; Redo never deletes it again', async t => {
@@ -471,6 +506,32 @@ test('a name that was refused stays in the field, and can be sent again', async 
   assert.deepEqual([field.value, m.menu.unsaved()], ['Ada', false], 'Escape gives it up');
 });
 
+test('a name that was refused after its page was left stands above the menu, once and until it is closed; nothing of it is in its card', async t => {
+  let sees = true;
+  const m = start(t, { change: async () => { await tick(); return { refused: { code: 'write-failed', text: 'No room.' } }; } }, { seesCard: () => sees });
+  const says = () => m.menu.notices([]).map(({ text }) => text), card = () => m.menu.card(m.of('a')).textContent;
+  m.on('a', 'Nova');
+  // Another page is opened right after typing, or another kind of its looks.
+  for (const leaves of [() => m.menu.left(), () => m.menu.moved()]) {
+    for (let i = 0; i < 2; i++) {
+      sees = true;
+      const field = m.control('a', 'made:name');
+      type(field, `Ada ${i}`);
+      leaves();
+      sees = false;
+      await m.menu.finish();
+      assert.deepEqual([says(), card().includes('No room.')], [['Nova: No room.'], false]);
+    }
+    m.menu.notices([])[0].close();
+    assert.deepEqual(says(), []);
+  }
+  // Still there it's in its card, and nowhere else.
+  sees = true;
+  type(m.control('a', 'made:name'), 'Ida');
+  await m.menu.finish();
+  assert.deepEqual([says(), m.said(), card().includes('No room.')], [[], 'No room.', true]);
+});
+
 // ---------- another skin file ----------
 test('"Save as a file" waits for the name that is typed or on its way; when that is not kept there is no file, and it stays said', async t => {
   let answer;
@@ -525,12 +586,12 @@ test('another file is for the picture that was there when they set out to choose
   answer = { refused: { code: 'changed', text: 'Try again.' } };
   m.control('a', 'made:yes').dispatchEvent(new Event('click'));
   await tick();
-  assert.deepEqual(asked, [['a', { confirmed: false, on: seen }], ['a', { confirmed: true, on: seen }]]);
+  assert.deepEqual(asked, [['a', { confirmed: false, on: seen, history: true }], ['a', { confirmed: true, on: seen, history: true }]]);
   assert.ok(m.menu.card(m.of('a')).textContent.includes('Try again.'));
   // The next try is for what is there now.
   m.chooseOther('a', file());
   await tick();
-  assert.deepEqual(asked[2], ['a', { confirmed: false, on: { source: { skin: 'three' }, rev: 5 } }]);
+  assert.deepEqual(asked[2], ['a', { confirmed: false, on: { source: { skin: 'three' }, rev: 5 }, history: true }]);
 });
 
 test('a change that made a companion of its own opens that one', async t => {
@@ -593,7 +654,7 @@ test('finish takes over a typed name before it returns and waits for all that is
   field.value = 'Ada';
   field.dispatchEvent(new Event('input'));
   const named = finish();
-  assert.deepEqual(sent, [['change', 'a', { name: 'Ada' }]], 'at once');
+  assert.deepEqual(sent, [['change', 'a', { name: 'Ada' }, { history: true }]], 'at once');
   await tick();
   assert.equal(done, false);
   wait.change.resolve();
@@ -636,8 +697,10 @@ function onYours(t, made = {}) {
 test('Looks and Yours keep the saved name, arms and eyes one step each, before going back to size', async t => {
   const id = 'my-000000000001', source = { arms: 'auto', eyes: 'auto' };
   const m = onYours(t, { get: () => ({ source }), change: async (who, what) => {
-    if (what.name) m.rename(who, what.name.trim()); else Object.assign(source, what);
-    return { id: who };
+    if (what.name) return m.rename(who, what.name.trim());
+    const was = { source: { ...source } };
+    Object.assign(source, what);
+    return { id: who, was, now: { source: { ...source } } };
   } });
   m.on(id, 'Nova');
   m.of(id).design.body = { art: [], palette: {} };
@@ -673,8 +736,7 @@ test('Undo waits for the name on Looks and takes back just the last of two quick
   const id = 'my-000000000001', first = Promise.withResolvers(), second = Promise.withResolvers(), answers = [first, second];
   const m = onYours(t, { change: async (who, { name }) => {
     await answers.shift()?.promise;
-    m.rename(who, name.trim());
-    return { id: who };
+    return m.rename(who, name.trim());
   } });
   m.on(id, 'Nova');
   const field = m.control(id, 'made:name');
@@ -692,7 +754,7 @@ test('Undo waits for the name on Looks and takes back just the last of two quick
 });
 
 test('another name on “Yours”: kept at once and taken back with Undo; none, the same or one that is refused changes nothing, and that is said', async t => {
-  const sent = [], m = onYours(t, { change: async (id, { name }) => { sent.push(name); if (name === 'No') return { refused: { code: 'failed', text: 'That didn’t work.' } }; m.rename(id, name.trim()); return { id }; } });
+  const sent = [], m = onYours(t, { change: async (id, { name }) => { sent.push(name); if (name === 'No') return { refused: { code: 'failed', text: 'That didn’t work.' } }; return m.rename(id, name.trim()); } });
   m.on('my-000000000001', 'Nova');
   const rename = async name => { m.row('my-000000000001').does.rename(name); await tick(); return m.names(); };
   assert.deepEqual([await rename('  '), await rename(' Nova '), sent], [['Nova'], ['Nova'], []]);

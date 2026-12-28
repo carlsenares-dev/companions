@@ -29,7 +29,7 @@ const lastSide = new WeakMap();  // her -> the side the pointer was on
 // Where she looks: [aside (-1 left, 1 right), up or down (-1, 0, 1)]. At the pointer; while that has been still for a moment, where
 // a move of hers has her look.
 export function looksAt(me) {
-  const own = me.pose.eyes, side = { left: -1, right: 1 }[own], level = { up: -1, down: 1 }[own], to = cast.includes(me) ? pointerAt() : null;
+  const own = me.pose.eyes, side = { left: -1, right: 1 }[own], level = { up: -1, down: 1 }[own], to = !me.frozenPose && cast.includes(me) ? pointerAt() : null;
   if (to && (restingFor() < LOOKS || (!side && !level))) {
     const dx = to.x - me.x, dy = to.y - (me.y - me.jump - 10 * me.s), wide = Math.abs(dx);
     if (wide > 3 * me.s) lastSide.set(me, Math.sign(dx));    // (right under it, or over it, they stay as they are)
@@ -52,8 +52,8 @@ export const frameless = me => !!me.frameAt && props.has(me.frameAt);
 
 // The letters of her drawing just now. `loose`: without her frame.
 export function faceOf(me, { loose = frameless(me), hung = !!me.hungOn && props.has(me.hungOn), variant = me.pose.variant, eyes = me.pose.eyes } = {}) {
-  const mouth = MOUTHS[variant] || (watched(me) && cast.includes(me) ? MOUTHS.straight : MOUTHS.smile), out = { ...mouth, ...(loose && HOLDS), ...(hung && HANGS) };
-  if (me.pose.blink || eyes === 'closed' || eyes === 'sleep') return out;
+  const mouth = MOUTHS[variant] || (!me.frozenPose && watched(me) && cast.includes(me) ? MOUTHS.straight : MOUTHS.smile), out = { ...mouth, ...(loose && HOLDS), ...(hung && HANGS) };
+  if ((!me.frozenPose && me.pose.blink) || eyes === 'closed' || eyes === 'sleep') return out;
   const [side, level] = looksAt(me), ahead = me.view === 'side' ? side === me.face : side > 0;
   EYES.forEach((cells, i) => {
     if (variant === 'doze' && me.peeks !== i) for (const [k, ch] of [...cells].entries()) out[ch] = k === 2 || k === 3 ? LASH : SKIN;

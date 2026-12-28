@@ -99,7 +99,7 @@ export function heaviest() {
       return art.map((_, row) => art[row + i % 3] ?? '.'.repeat(w)).map((row, y) => (y === r ? row.slice(0, c) + letters[at % letters.length] + row.slice(c + 1) : row));
     }), { n: plays.length + 1, view }));
   }
-  const idle = plays.map(({ id }) => id), of = all => ({ ...start, plays: all, follows, picks: { idle } }), sizeOf = source => bytesIn(writeMade({ design: { id: playId(0), ...build(source, { name: 'Pebble' }).design }, source }));
+  const idle = plays.map(({ id }) => id), of = all => ({ ...start, plays: all, follows, picks: { idle } }), sizeOf = source => bytesIn(writeMade({ design: { id: playId(0), ...build(source, { name: 'Pebble' }).design }, source, built: true }));
   for (const count of [24, 24, 1, 1, 1]) {
     const left = LIMITS.file - sizeOf(of(plays)), more = (w, h) => flat('sleep', Array(count).fill(Array(h).fill('B'.repeat(w))), { n: plays.length + 1 }), least = JSON.stringify(more(1, 1)).length + 1;
     let best = [0];

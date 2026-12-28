@@ -97,7 +97,7 @@ class Element extends Target {
   }
   get textContent() { return this.childNodes.map(one => one.textContent).join(''); }
   set textContent(text) { this.replaceChildren(...text === '' ? [] : [new Text(String(text))]); }
-  set innerHTML(html) { this.replaceChildren(); }              // (only the icons' own drawings)
+  set innerHTML(html) { throw new TypeError('This page takes no markup, like one with Trusted Types'); }   // (ui/svg.js draws the icons)
   #take(nodes) { return nodes.map(one => { const node = typeof one === 'object' ? one : new Text(String(one)); if (node.parentNode) leave(node); node.parentNode = this; return node; }); }
   append(...nodes) { this.childNodes.push(...this.#take(nodes)); }
   prepend(...nodes) { this.childNodes.unshift(...this.#take(nodes)); }
