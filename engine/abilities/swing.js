@@ -4,7 +4,6 @@
 // then raises the sword over its head and brings it down in one quick chop, leaning into it, the
 // blade leaving a white sweep behind. The arm stays one rigid block that turns at the shoulder and
 // the sword turns with it (pose.grip). The first chop knocks the pest back, the second finishes it.
-// In a duel it is one chop.
 //
 // Turning the sword with the arm takes block arms: the plain sword, or the design's "weapon", drawn
 // pointing up from its handle. With any other arms it fights with the plain sword the way everyone
@@ -48,8 +47,7 @@ export default {
       Object.assign(p, { holdArm: 'R', grip: sword, wrist: WRIST });
       await armTo(g, [0, 0], ready, 160, easeOut);
       await miteTo(g, mite, close, 650);
-      // (In a duel once: the other one is knocked away by it or has got out of its way, and nobody is there for a second one.)
-      for (let k = 0; k < (mite.foe ? 1 : 2) && mite.alive; k++) {
+      for (let k = 0; k < 2 && mite.alive; k++) {
         await armTo(g, ready, raised, 170, easeOut);                       // up over its head...
         await wait(70, g);
         let last = tip();
@@ -69,7 +67,6 @@ export default {
           await miteTo(g, mite, mite.x + dir * 5 * s, 160);                // knocked back
           mite.hit = 0;
           await armTo(g, strike, ready, 180, easeOut);
-          if (mite.foe) break;
           await wait(140, g);
           await miteTo(g, mite, close, 300);                                // and it comes back for more
         } else {
@@ -78,7 +75,7 @@ export default {
           await armTo(g, strike, ready, 220, easeOut);
         }
       }
-      await wait(mite.foe ? 60 : 200, g);
+      await wait(200, g);
     } finally {
       Object.assign(p, { grip: null, wrist: 0, armR: 'side' });            // the sword goes away
       me.rot = 0;

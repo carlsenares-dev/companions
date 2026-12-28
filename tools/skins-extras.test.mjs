@@ -17,6 +17,7 @@ const { wornNow } = await import('../engine/outfits.js'), { SETS } = await impor
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
+(await import('../engine/abilities/playerfight.js')).DRAWN.beds = false;     // (a duel with their beds has none of it: skins-bedfight.test.mjs)
 
 const BIG = { width: 1920, height: 1080, size: 6, surfaces: [{ id: 'window', kind: 'edge', x1: 300, x2: 1700, y: 620 }] };
 const SMALL = { width: 760, height: 480, size: 3, surfaces: [{ id: 'window', kind: 'edge', x1: 90, x2: 660, y: 300 }] };

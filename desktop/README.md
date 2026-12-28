@@ -1523,7 +1523,7 @@ location, Apple events to other apps).
   to uninstall the newer version first. Only after removal can the older version be installed.
   The setting belongs to each installer and can't change an installer already distributed.
 - **A release that needs a newer system** than the computer has isn't one for it (`updater/needs.rs`): it is neither
-  downloaded nor offered, and the settings say that there is one, but that it needs a newer system. `latest.json` names the oldest macOS and
+  downloaded nor offered, and the settings say that there is nothing newer. `latest.json` names the oldest macOS and
   Windows (`minimum_system`), which `scripts/latest-json.mjs` reads from `minimumSystemVersion` in
   `tauri.macos.conf.json` and from the installer's own check in `windows/hooks.nsh`. If it names none, or something that
   isn't a version, the update goes on. On a Mac the unpacked bundle's `LSMinimumSystemVersion` is compared once more
@@ -1531,13 +1531,10 @@ location, Apple events to other apps).
   update isn't tried again until the app starts anew. On Windows the installer refuses by itself, but only after the app
   has closed for it, and doesn't open it again.
 - **Asking for a newer version** (`check_for_updates`, the settings window's alone, `Updates::check`). It asks `latest.json` and
-  answers with one word. `newest` means there is no newer offer or this copy already refused it for good.
-  `newer` means an update is offered. `system` means the release needs a newer system. `computer` means
-  it has no file for this kind of computer. `unknown` means there was no usable answer within 20 seconds
-  or a newer version cannot replace this copy because it isn't installed. The check starts no download.
-  If the feed withdraws the offer, names an incompatible release or changes the version or signature,
-  the app discards the old download, even if it is still coming in or you quit immediately. A failed
-  check leaves it alone. Settings shares one
+  answers with one word: `newest`, `newer` or `unknown` (no answer within 20 seconds, or a newer one that never comes to
+  this copy, since it isn't an installed one). The check starts no download. If the feed withdraws
+  the offer or changes its version or signature, the app discards the old download, even if it is
+  still coming in or you quit immediately. A failed check leaves it alone. Settings shares one
   answer for ten seconds unless a later check supersedes it. When checks overlap, the last
   question with a definite answer counts, even if an earlier answer arrives later. If a
   Settings check is still in progress at Quit, the app exits without installing.

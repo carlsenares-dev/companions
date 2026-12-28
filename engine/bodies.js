@@ -64,8 +64,7 @@ export function keeper(A, B, { weigh = () => 1, room = () => Infinity, free = ()
   // To the side, for good: what it stands on carries it from there.
   function shift(me, dx) {
     me.x += dx;
-    // (With what it has slid off so far.)
-    if (me.anchor?.dx !== undefined && !me.moving) { const q = at.get(me); me.anchor = { ...me.anchor, dx: me.anchor.dx + dx + q.off }; q.wx = me.x; q.off = 0; }
+    if (me.anchor?.dx !== undefined && !me.moving) { me.anchor = { ...me.anchor, dx: me.anchor.dx + dx }; at.get(me).wx = me.x; }
   }
   function forget() { side = 0; for (const q of at.values()) Object.assign(q, { x: null, jump: null, off: 0, held: false, since: null, over: null }); }
   // Where a way past the other goes on, beyond its far side, or null: it isn't on one.

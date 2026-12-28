@@ -29,10 +29,9 @@ export function menuHost({ runtime, canvas }) {
   const app = name => choice('window', name, name, now.outside, () => now.inside ? [
     choice('app', name, t('insideApp', { name }), now.off, () => name === 'Browser' ? [row('pages', t('itsPages'), { hint: t('costBrowser') })] : []),
   ] : []);
-  // (Each time another of the answers there are, after a moment.)
-  const ANSWERS = ['newest', 'newer', 'system', 'computer', 'unknown'];
+  // (Each time another of the three answers there are, after a moment.)
   let looks = 0;
-  const look = () => new Promise(done => setTimeout(done, 700, ANSWERS[looks++ % ANSWERS.length]));
+  const look = () => new Promise(done => setTimeout(done, 700, ['newest', 'newer', 'unknown'][looks++ % 3]));
   const APPS = ['Browser', 'Mail', 'Notes', 'Calendar'];
   function summary() {
     const out = APPS.filter(name => now.outside.has(name) || (now.inside && now.off.has(name)));

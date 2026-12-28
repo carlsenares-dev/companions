@@ -219,8 +219,7 @@ test('Check for updates asks the app, one question at a time, and says each of i
   await hand.press('appentry');
   assert.match(await hand.text('[data-section="version"]'), /0\.9\.0/, 'the version the app has');
   assert.deepEqual([questions(), await hand.text(status)], [0, ''], 'nobody asks by themselves');
-  const answers = { newest: 'settings.newest', newer: 'settings.newer', system: 'settings.newerSystem', computer: 'settings.newerComputer', unknown: 'settings.unknown' };
-  for (const [i, [answer, text]] of Object.entries(answers).entries()) {
+  for (const [i, [answer, text]] of Object.entries({ newest: 'settings.newest', newer: 'settings.newer', unknown: 'settings.unknown' }).entries()) {
     let release;
     app.newer = answer;
     app.gates.check_for_updates = new Promise(resolve => { release = resolve; });

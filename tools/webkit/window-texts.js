@@ -164,7 +164,7 @@ const PARTS = {
     for (const key of ['language', 'look:theme', 'look:color', 'look:moves', 'look:dots']) await small(key, `Settings, the choice ${key}`);
     // The version's button and its answers.
     const row = () => focusOn('version').closest('.line');
-    for (const [found, key] of [['newest', 'settings.newest'], ['newer', 'settings.newer'], ['system', 'settings.newerSystem'], ['computer', 'settings.newerComputer'], ['unknown', 'settings.unknown']]) {
+    for (const [found, key] of [['newest', 'settings.newest'], ['newer', 'settings.newer'], ['unknown', 'settings.unknown']]) {
       const comes = late('check_for_updates');
       app.newer = found;
       await go('version', says1('settings.looking'));
