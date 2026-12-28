@@ -17,10 +17,11 @@ const { wornNow } = await import('../engine/outfits.js'), { SETS } = await impor
 const [gardener, keeper, knight] = ['gardener', 'keeper', 'knight'].map(testDesign);
 for (const design of [gardener, keeper, knight]) designs[design.id] = design;
 await loadAbilities(designs);
+(await import('../engine/abilities/playerfight.js')).DRAWN.beds = false;     // (a duel with their beds has none of it: skins-bedfight.test.mjs)
 
 const BIG = { width: 1920, height: 1080, size: 6, surfaces: [{ id: 'window', kind: 'edge', x1: 300, x2: 1700, y: 620 }] };
 const SMALL = { width: 760, height: 480, size: 3, surfaces: [{ id: 'window', kind: 'edge', x1: 90, x2: 660, y: 300 }] };
-const OWN = ['weapon', 'cup', 'charm', 'charmrays', 'charmburst', 'extras', 'armorpiece'];
+const OWN = ['weapon', 'cup', 'charm', 'charmrays', 'charmburst', 'parts', 'armorpiece'];
 
 // A duel of a skin with that beside its weapons, and of another one (`with`: [who, what that one has]), up to where it has begun. go(q) then
 // plays on; q: { world, A, B, D, f, o, tell, over() }. hits: how many are left of each of them.
@@ -559,7 +560,7 @@ test('up in the air over the other one and put somewhere else: there it stays', 
 });
 
 test('whoever is taken away from a duel, and whoever stays, is itself again in the same moment, before the next picture', async () => {
-  const has = q => [q.A.veil ?? null, q.A.leap ?? 1, q.A.tint ?? null, q.A.over ?? null, q.f.pace, [...props].filter(p => ['charm', 'extras'].includes(p.kind)).length];
+  const has = q => [q.A.veil ?? null, q.A.leap ?? 1, q.A.tint ?? null, q.A.over ?? null, q.f.pace, [...props].filter(p => ['charm', 'parts'].includes(p.kind)).length];
   for (const kind of ['armor', 'quick', 'high', 'unseen', 'charm']) for (const how of ['in the hand', 'off', 'the other one']) await fight(kind, { seed: `at once:${kind}`, hits: kind === 'charm' ? [0.25, 5] : [5, 5] }, async q => {
     const { world, A, B, f } = q;
     if (kind === 'charm') still(f);
@@ -659,7 +660,7 @@ async function breaks(q, most = 60000) {
   return { broke: tell.used, down, bursts, A };
 }
 test('the charm: at its neck from the start, and the last hit of a plain blow or of a weapon breaks it, with one hit left', async () => {
-  for (const [k, [other, its]] of [['clawd', null], ['dino', null], [keeper.id, null], ['duck', null], [knight.id, null]].entries()) await fight('charm', { seed: `last:${k}`, with: [other, its] }, async q => {
+  for (const [k, [other, its]] of [['clawd', null], ['dino', null], [keeper.id, null], ['duck', null], [knight.id, null]].entries()) await fight('charm', { seed: `blow:${k}`, with: [other, its] }, async q => {
     const { world, A, B, D, f, o } = q;
     assert.ok([...props].some(p => p.kind === 'charm' && p.me === A), 'at its neck');
     f.hp = 0.25; still(f); o.hp = o.max = 5;
@@ -866,7 +867,7 @@ for (const extra of ['quick', 'high', 'unseen', 'charm']) test(`${extra}: either
     let drop = null;
     for (let n = 0; !drop && n < 80; n++) try { drop = world.pickUp((k % 2 ? A : B).design.id); } catch { await world.frame(); }
     await world.play(350);
-    assert.deepEqual([A.veil ?? null, A.leap ?? 1, [...props].filter(p => ['weapon', 'charm', 'extras'].includes(p.kind)).length], [null, 1, 0], `${extra}, ${k}`);
+    assert.deepEqual([A.veil ?? null, A.leap ?? 1, [...props].filter(p => ['weapon', 'charm', 'parts'].includes(p.kind)).length], [null, 1, 0], `${extra}, ${k}`);
     drop();
     await settled(q, `${extra}, ${k}`);
   });
@@ -879,7 +880,7 @@ test('the end of a duel takes it all away at once, before anybody is knocked out
     await world.play(500);
     f.hp = 5; o.hp = 0.25; still(o);
     await world.until(() => D.result || q.over(), 60000);
-    assert.deepEqual([A.veil ?? null, A.leap ?? 1, f.pace, A.over ?? null, [...props].some(p => ['charm', 'extras'].includes(p.kind))], [null, 1, 1, null, false], extra);
+    assert.deepEqual([A.veil ?? null, A.leap ?? 1, f.pace, A.over ?? null, [...props].some(p => ['charm', 'parts'].includes(p.kind))], [null, 1, 1, null, false], extra);
     await world.until(q.over, 30000);
     await settled(q, extra);
   });

@@ -168,7 +168,7 @@ test('its looks: the lion\'s one open eye, and flowers that shut at night and gr
 });
 
 test('a duel knocks it off, and the winner gets it back', async () => {
-  const stage = makeStage({ s: 3, seed: 'duel' }), a = stage.add(skins[0], 'floor', 100), b = stage.add(skins[1], 'floor', 140);
+  const stage = makeStage({ s: 3, seed: 'duel 1' }), a = stage.add(skins[0], 'floor', 100), b = stage.add(skins[1], 'floor', 140);
   let least = 9;
   a.over = { key: 'moonarmor' }; b.over = { key: 'lionarmor' };
   await Promise.all([stage.run(a, async () => {}), stage.run(b, async () => {})]);
