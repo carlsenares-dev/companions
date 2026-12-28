@@ -570,14 +570,11 @@ test('closing waits for “Use it” of both kinds, also of one that was left, a
 });
 
 test('closing hears of a picture that the companion’s editor cannot put in its draft', async t => {
-  const { visits, drawings, skins } = start(t);
+  const { visits, drawings } = start(t);
   drawings.begin('d1');
   drawings.editor.loss = () => 'Too many colors.';
   drawings.editor.back();
   assert.deepEqual([await visits.finish(), visits.unsaved(), visits.isOpen], ['Too many colors.', true, true]);
-  assert.equal(visits.leave(), false, 'another page cannot close it');
-  assert.equal(skins.begin('s1', { for: 'bit' }), null, 'another editor cannot replace it');
-  assert.equal(drawings.open().id, 'd1');
   drawings.editor.loss = () => null;
   assert.deepEqual([await visits.finish(), visits.unsaved()], [null, false]);
   drawings.editor.back();

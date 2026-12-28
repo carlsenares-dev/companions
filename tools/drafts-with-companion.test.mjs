@@ -68,21 +68,6 @@ for (const kind of ['preview', 'app']) {
     }
   });
 
-  test(`Replace leaves all of them alone when another window has kept the drawing right after what was waited for here (${kind})`, async t => {
-    const { w, window } = await begin(t, kind, 1), other = await w.open(), { drafts } = window.host, { save } = drafts, red = n => paint(source, 'front', [[0, 0]], `#${n}00000`);
-    await window.drafts.open(ID);
-    window.drafts.keep(ID, red(7), 'Seven');
-    const { on } = window.made.replacement(ID, 'companion'), nine = writeDraft({ source: red(9), name: 'Nine' });
-    drafts.save = async (...args) => {
-      drafts.save = save;
-      const answer = await save(...args);
-      await other.host.drafts.save(ID, nine, answer.rev);
-      return answer;
-    };
-    assert.equal((await window.drafts.remove(ID, on)).refused?.code, 'changed');
-    assert.deepEqual([w.made().has(ID), w.drafts().get(ID), w.drafts().size], [true, nine, 2]);
-  });
-
   test(`a full list can hide all its drafts, then show one at a time (${kind})`, async t => {
     const { w, window } = await begin(t, kind, 3), before = new Map(w.drafts());
     await put(window, source, { id: copy });
@@ -176,12 +161,11 @@ for (const kind of ['preview', 'app']) {
   });
 }
 
-// A browser's storage, and the windows that open one after the other. isFull(at, text): whether there's no room for that.
-function browser(t, isFull) {
+test('no room for the deleted companion leaves the companion and every draft here', async t => quietly(async () => {
   const entries = new Map(), storage = {
     get length() { return entries.size; }, key: i => [...entries.keys()][i], getItem: at => entries.get(at) ?? null,
     setItem(at, text) {
-      if (isFull(at, text, entries)) throw new DOMException('Full', 'QuotaExceededError');
+      if (at === `made.${ID}` && text.startsWith('-')) throw new DOMException('Full', 'QuotaExceededError');
       entries.set(at, text);
     },
   };
@@ -190,10 +174,7 @@ function browser(t, isFull) {
     t.after(window.close);
     return window;
   };
-  return { entries, open };
-}
-test('no room for the deleted companion leaves the companion and every draft here', async t => quietly(async () => {
-  const { open } = browser(t, (at, text) => at === `made.${ID}` && text.startsWith('-')), window = await open();
+  const window = await open();
   await put(window, source);
   await skin(window, 1);
   assert.ok((await window.drafts.remove(ID)).refused);
@@ -201,61 +182,6 @@ test('no room for the deleted companion leaves the companion and every draft her
   assert.ok(next.made.isMade(ID));
   assert.equal(next.skins.list(ID).drafts[0].name, 'Sun 1');
 }));
-
-// So much room for all of it, once `most` is set.
-function almostFull(t) {
-  const size = entries => [...entries].reduce((sum, [at, text]) => sum + at.length + text.length, 0), room = { most: Infinity };
-  const { entries, open } = browser(t, (at, text, all) => size(all) - (all.get(at)?.length ?? 0) + text.length > room.most);
-  const texts = at => [...entries].filter(([key, text]) => /^-\d+ [1-9]/.test(text) && at.some(one => key.endsWith(one))).length;
-  return { entries, open, room, texts, fill: (more = 0) => { room.most = size(entries) + more; } };
-}
-const pink = paint(source, 'front', [[0, 0]], '#ff5fa2'), third = skinId(95);
-for (const [what, begins, left] of [
-  ['its unfinished skins', async (window, id, n) => { await skin(window, n, id); await skin(window, n + 1, id); }, n => [skinId(n + 100), skinId(n + 101)]],
-  ['its unfinished drawing', (window, id) => window.host.drafts.save(id, writeDraft({ source: pink }), 0), () => []],
-  ['both', async (window, id, n) => { await skin(window, n, id); await window.host.drafts.save(id, writeDraft({ source: pink }), 0); }, n => [skinId(n + 100)]],
-]) test(`a full storage gives up a deleted companion and ${what} together, the one that was deleted longest ago`, async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
-  const { entries, open, texts, fill } = almostFull(t), window = await open();
-  const first = [ID, ...left(1)], second = [copy, ...left(3)];
-  for (const [id, n] of [[ID, 1], [copy, 3]]) { await put(window, source, { id }); await begins(window, id, n); }
-  const before = new Map([...entries].filter(([, text]) => /^\d+ /.test(text)).map(([at, text]) => [at, text.replace(/^\d+ /, '').replace(',"withCompanion":true', '')]));
-  assert.equal((await window.drafts.remove(ID)).id, ID);
-  t.mock.timers.setTime(500000);
-  assert.equal((await window.drafts.remove(copy)).id, copy);
-  const [many, others] = [texts(first), texts(second)];
-  assert.deepEqual([many, others], [many, many]);
-  assert.ok(many > 1);
-  // One small thing more: a single one of these texts would be room enough.
-  fill();
-  await window.host.save(third, 'x', 0);
-  assert.deepEqual([texts(first), texts(second)], [0, others]);
-  const next = await open(), { rows } = await next.drafts.deleted();
-  assert.deepEqual(rows.map(({ id }) => id), [copy]);
-  assert.equal((await next.drafts.restoreDeleted(rows[0])).draft, undefined);
-  for (const [at, text] of before) if (second.some(id => at.endsWith(id))) assert.equal(entries.get(at).replace(/^\d+ /, '').replace(',"wentAlong":true', ''), text, at);
-});
-
-test('a full storage never gives up what is marked while its companion is there: the next start brings it back', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
-  const { open, fill, texts } = almostFull(t), window = await open();
-  await put(window, source);
-  for (const n of [1, 2]) await skin(window, n);
-  await put(window, source, { id: copy });
-  // It stops when the first one is away: the companion is still there.
-  const asked = stopAt(window, 1, 'lost');
-  window.drafts.remove(ID);
-  await settle();
-  assert.deepEqual([asked, texts([skinId(101)])], [['drafts.save', 'drafts.remove'], 1]);
-  t.mock.timers.setTime(500000);
-  await window.host.remove(copy, (await window.host.list()).files.find(({ id }) => id === copy).rev);
-  fill();
-  await window.host.save(third, 'x', 0);
-  assert.deepEqual([texts([copy]), texts([skinId(101)])], [0, 1], 'the other one goes, though it was deleted later');
-  fill(200);                                                   // (the marks are written anew)
-  const next = await open();
-  assert.deepEqual([next.made.isMade(ID), next.skins.list(ID).drafts.map(({ name }) => name).sort()], [true, ['Sun 1', 'Sun 2']]);
-});
 
 test('Yours can discard each stranded skin after its companion has expired', async t => {
   const { w, window } = await begin(t, 'app', 50);

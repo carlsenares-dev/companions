@@ -75,11 +75,22 @@ test('the script knows every companion by name and group, in the order of the li
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
   for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  // What the player skins fight with is one file, loaded with their first duel.
+  assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
+  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);
   // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
   const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
   assert.equal(scenes.length, 1);
   assert.ok((await readFile(path.join(folder, 'companions', FILES.directed), 'utf8')).includes(`import("./${scenes[0]}")`));
   assert.deepEqual(sources.filter(name => /engine\/weather\//.test(name)), []);
+});
+
+test('the table of the attacks\' times says the same once it is packed', async () => {
+  const { TIMES } = await import('../engine/fight-times.js'), { packedTimes } = await import('../web/packed-times.mjs');
+  const packed = await import('data:text/javascript,' + encodeURIComponent(packedTimes(TIMES)));
+  assert.deepEqual(packed.TIMES, Object.fromEntries(Object.entries(TIMES).map(([name, [first, all, how = '']]) => [name, [first, all, how]])));
+  assert.throws(() => packedTimes({ odd: [905, 1000] }), /odd|10 ms/);
+  assert.throws(() => packedTimes({ long: [10, 90000] }), /too long/);
 });
 
 // (Everything a visitor's page gets when a duel is due. It may grow, but not unnoticed.)
@@ -91,6 +102,12 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
   assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$/.test(name)), [], 'the script has none of it');
   const parts = path.join(folder, 'companions'), [file] = (await readdir(parts)).filter(name => /^fights-.*\.js$/.test(name));
   const text = await readFile(path.join(parts, file)), size = gzipSync(text).length;
+  t.diagnostic(`Fights: ${size} bytes gzip`);
+  const rescue = String(text).match(/import\("\.\/([^"]+\.js)"\)/);
+  assert.ok(rescue, 'a rescue can load separately');
+  const extra = await readFile(path.join(parts, rescue[1]));
+  assert.match(String(extra), /aphrodite/);
+  t.diagnostic(`Optional rescue: ${gzipSync(extra).length} bytes gzip`);
   assert.match(String(text), /Shoves it/);
   assert.ok(size < FIGHTS_MOST, `${size} bytes gzip, ${FIGHTS_MOST} at the most`);
 });
@@ -137,14 +154,21 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
   // (The menu has pages for that in other hosts. Of the first modules there are only a few words in their place, and none of what those bring.)
-  const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/app-list.js'];
+  const itsPages = ['ui/made-page.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/app-list.js'];
   for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
   assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
 });
-test('the settings sheet brings the menu without the editor styles', t => {
-  const { files, sources } = buildWith(t, [], ['bit']);
-  const names = new Set(['c.js', ...files].flatMap(sources));
-  for (const file of ['web/sheet-head.js', 'ui/menu/menu.js', 'ui/menu/css/look.js']) assert.ok(names.has(file), file);
+test('the website has one menu: the one its sheet names, by a single word, and nothing of the other one', t => {
+  const theirs = { new: ['web/sheet-new.js', 'ui/menu/menu.js', 'ui/menu/css/look.js'], old: ['web/sheet-old.js', 'ui/panel.js', 'ui/css.js'] };
+  const names = change => { const { files, sources } = buildWith(t, [], ['bit'], change); return new Set(['c.js', ...files].flatMap(sources)); };
+  const word = tree => {
+    const file = path.join(tree, 'web/sheet.js'), code = readFileSync(file, 'utf8').split("from './sheet-new.js'");
+    assert.equal(code.length, 2, 'it stands there once');
+    writeFileSync(file, code.join("from './sheet-old.js'"));
+  };
+  const now = names(null), before = names(word);
+  assert.deepEqual([theirs.new.filter(file => !now.has(file)), theirs.old.filter(file => now.has(file))], [[], []]);
+  assert.deepEqual([theirs.old.filter(file => !before.has(file)), theirs.new.filter(file => before.has(file))], [[], []]);
 });
 
 test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {

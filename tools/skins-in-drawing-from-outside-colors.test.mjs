@@ -162,10 +162,13 @@ both('A new color is undone after a skin was colored on it, and another one come
   }
 });
 
-both('A skin that came with one that was never used looks the same once it’s used, whatever has changed until then', async kind => {
+both('A skin of one that was never used comes back after a new color has come, and looks the same once it’s used', async kind => {
   for (const [what, change] of Object.entries(CHANGES)) {
-    const { w, one } = await worldWith(kind, withRich(), { isNew: true }), there = await never(kind, change), next = change(ok(await one.drafts.open(ID)).source);
+    const { w, one } = await worldWith(kind, withRich(), { isNew: true }), there = await never(kind, change);
+    ok(await one.skins.remove(ID, ONE));
+    const next = change(ok(await one.drafts.open(ID)).source);
     await keeps(one, next);
+    ok(await brings(one, ONE));
     assert.equal(ok(await uses(one, next)).became, 'kept');
     assert.deepEqual(looks(w), looks(there.w), what);
   }
@@ -234,7 +237,6 @@ async function sameLooks(seed) {
     for (let i = 0, most = q.whole(5, 11); i < most; i++) {
       const what = q.one(['change', 'change', 'change', 'undo', 'skin', 'skin', 'keep', 'use', 'start']);
       if (what === 'skin') {
-        if (!mine.w.made().has(ID)) continue;                  // (one that was never used has no skins to delete yet)
         if (away) ok(await brings(mine.one, ONE)); else if (!wasAway || q.chance(0.5)) ok(await mine.one.skins.remove(ID, ONE)); else continue;
         away = !away; wasAway = true; said.push(away ? 'the skin goes' : 'the skin is back');
         continue;
@@ -268,13 +270,13 @@ test('A skin that was away looks as if it had been there all the time, after cha
 // Two windows in which everything is asked for without waiting for an answer, and every request takes its time, each another one.
 const LATE = [[ONE, 10], [TWO, 20], [THREE, 30], [FOUR, 40]];
 async function atOnce(seed) {
-  const q = chanceOf(`at once ${seed}`), kind = HOSTS[seed % 2], w = world(kind), one = await w.open(), two = await w.open(), said = [], failed = [], turns = async n => { while (n--) await new Promise(resolve => { setImmediate(resolve); }); };
-  await put(one, LATE.reduce((now, [id, n]) => addSkin(now, tinted(now, n, id, { name: `Skin ${n}` })), small()));
+  const q = chanceOf(`at once ${seed}`), kind = HOSTS[seed % 2], w = world(kind), one = await w.open(), two = await w.open(), isNew = q.chance(0.2), said = [isNew ? 'never used before' : 'used before'], failed = [], turns = async n => { while (n--) await new Promise(resolve => { setImmediate(resolve); }); };
+  await put(one, LATE.reduce((now, [id, n]) => addSkin(now, tinted(now, n, id, { name: `Skin ${n}` })), small()), { isNew });
   const other = what => { const window = q.one([one, two]); said.push(`${what} in window ${window === one ? 1 : 2}`); return window; }, skins = () => new Map((sourceIn(w).skins ?? []).map(skin => [skin.id, skin])), list = async () => new Map((await rowsOf(two)).map(row => [row.id, shade(row.source.skin)]));
   const drawing = createHistory(ok(await one.drafts.open(ID)).source), drew = n => paint(drawing.now(), 'front', [[n, 4]], '#ff5722');
   for (const window of [one, two]) window.hook = async (go, name) => { if (name.endsWith('.list')) return go(); await turns(q.whole(0, 7)); const answer = await go(); await turns(q.whole(0, 7)); return answer; };
   // Asks for all of them, each a little later than the one before, and waits for all.
-  const all = async asked => {
+  const all = async (asked, mayRefuse = false) => {
     const answers = {};
     await Promise.all(asked.map(async ([what, does]) => {
       await turns(q.whole(0, 12));
@@ -286,7 +288,7 @@ async function atOnce(seed) {
     for (const window of [one, two]) await window.drafts.flush();
     await settle(40);
     assert.deepEqual(failed, []);
-    for (const [what, answer] of Object.entries(answers)) assert.equal(answer.refused, undefined, `${what} is done`);
+    for (const [what, answer] of Object.entries(answers)) if (mayRefuse && what.startsWith('bring back')) { if (answer.refused) delete answers[what]; } else assert.equal(answer.refused, undefined, `${what} is done`);
     return answers;
   };
   const shuffled = some => some.map(it => [q.whole(0, 1e6), it]).toSorted(([a], [b]) => a - b).map(([, it]) => it).slice(0, q.whole(3, some.length));
@@ -295,6 +297,10 @@ async function atOnce(seed) {
     const first = shuffled([['delete 1', () => other('delete 1').skins.remove(ID, ONE)], ['delete 2', () => other('delete 2').skins.remove(ID, TWO)], ['name 3', () => other('name 3').skins.rename(ID, THREE, 'Moss')], ['color 4', () => use(recolors, works[0], 41, 'Skin 40')],
       ['make 5', () => use(makes1, works[1], 50, 'Five')], ['make 6', () => use(makes2, works[2], 60, 'Six')], ['draw', async () => { const next = drawing.push(drew(1)); void one.drafts.keep(ID, next, NAME); return uses(one, next); }]]);
     const did = await all(first), now = skins(), gone = await list();
+    // The very first use at the same moment: nothing may be gone, but a skin can be there as it was and as it is now (the test below).
+    const isThere = async wanted => { const has = [...skins().values()].map(skin => `${skin.name} ${shade(skin)}`), away = [...(await list()).values()]; for (const [name, n] of wanted) assert.ok(has.includes(`${name} ${n}`) || (name === null && (away.includes(n) || has.some(one => one.endsWith(` ${n}`)))), `${name} ${n} is in ${has}, or deleted: ${away}`); };
+    const wanted = answers => [[answers['delete 1'] ? null : 'Skin 10', 10], [answers['delete 2'] ? null : 'Skin 20', 20], [answers['name 3'] ? 'Moss' : 'Skin 30', 30], ['Skin 40', answers['color 4'] ? 41 : 40], ...(answers['make 5'] ? [['Five', 50]] : []), ...(answers['make 6'] ? [['Six', 60]] : [])];
+    if (isNew && did.draw) { await isThere(wanted(did)); return; }
     for (const [what, id, n] of [['delete 1', ONE, 10], ['delete 2', TWO, 20]]) assert.deepEqual([now.has(id) && shade(now.get(id)), gone.get(id)], did[what] ? [false, n] : [n, undefined], what);
     assert.deepEqual([now.get(THREE).name, shade(now.get(THREE)), shade(now.get(FOUR))], [did['name 3'] ? 'Moss' : 'Skin 30', 30, did['color 4'] ? 41 : 40]);
     for (const [what, n] of [['color 4', 41], ['make 5', 50], ['make 6', 60]]) if (did[what]) { assert.equal(did[what].became, 'kept', what); assert.equal(shade(now.get(did[what].id)), n, what); }
@@ -302,7 +308,12 @@ async function atOnce(seed) {
     const isDrawn = n => { const { colors, front } = sourceIn(w); return colors[front.art[4][n]] === '#ff5722'; };
     assert.equal(isDrawn(1), !!did.draw);
     // And back again, all at once.
-    const back = await all(shuffled([...[ONE, TWO].filter(id => gone.has(id)).map(id => [`bring back ${id}`, () => brings(other(`bring back ${id}`), id)]), ['delete 3', () => other('delete 3').skins.remove(ID, THREE)], ['name 4', () => other('name 4').skins.rename(ID, FOUR, 'Fern')], ['draw 2', async () => uses(one, drawing.push(drew(2)))]])), then = skins(), left = await list();
+    const back = await all(shuffled([...[ONE, TWO].filter(id => gone.has(id)).map(id => [`bring back ${id}`, () => brings(other(`bring back ${id}`), id)]), ['delete 3', () => other('delete 3').skins.remove(ID, THREE)], ['name 4', () => other('name 4').skins.rename(ID, FOUR, 'Fern')], ['draw 2', async () => uses(one, drawing.push(drew(2)))]]), isNew && !did.draw), then = skins(), left = await list();
+    if (isNew && back['draw 2']) {
+      const [first2, second, third, fourth, ...more] = wanted(did);
+      await isThere([first2[0] === null && back[`bring back ${ONE}`] ? ['Skin 10', 10] : first2, second[0] === null && back[`bring back ${TWO}`] ? ['Skin 20', 20] : second, back['delete 3'] ? [null, 30] : third, back['name 4'] ? ['Fern', fourth[1]] : fourth, ...more]);
+      return;
+    }
     for (const [id, n] of [[ONE, 10], [TWO, 20]]) if (gone.has(id)) assert.deepEqual([then.has(id) && shade(then.get(id)), left.get(id)], back[`bring back ${id}`] ? [n, undefined] : [false, n], id);
     assert.deepEqual([then.has(THREE), left.get(THREE), then.get(FOUR).name], [!back['delete 3'], back['delete 3'] ? 30 : undefined, back['name 4'] ? 'Fern' : 'Skin 40']);
     assert.deepEqual([isDrawn(1), isDrawn(2)], [!!did.draw, !!back['draw 2']]);
@@ -318,6 +329,35 @@ test('All at once in two windows, with answers that take their time: each thing 
   const wrong = [];
   for (let seed = FROM, end = FROM + number('SKIN_AT_ONCE', 60); seed < end; seed++) try { await atOnce(seed); } catch (error) { wrong.push(error.message.slice(0, 1500)); }
   assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} are wrong`);
+});
+
+// (All of it is held up at the very worst moment: the first window has begun to make the companion of the drawing it uses, with the skins
+// as they were before, and is slow to bring it what has changed. By hand nobody is that fast, and nothing is gone after it.)
+both('A drawing is used for the first time while a skin of it is changed in another window: each change is done, and no skin is there twice', async kind => {
+  const until = () => { let open; const its = new Promise(resolve => { open = resolve; }); return Object.assign(its, { open }); }, wrong = {}, as = w => (sourceIn(w).skins ?? []).map(skin => `${skin.name} ${shade(skin)}`);
+  const changes = {
+    renamed: [window => window.skins.rename(ID, TWO, 'Moss'), ['Skin 10 10', 'Moss 20', 'Five 50']],
+    deleted: [window => window.skins.remove(ID, TWO), ['Skin 10 10', 'Five 50']],
+    'brought back': [async window => window.skins.restore(ID, THREE, window.rev), ['Skin 10 10', 'Skin 20 20', 'Skin 30 30', 'Five 50']],
+  };
+  for (const [what, [change, then]] of Object.entries(changes)) {
+    const { w, one } = await worldWith(kind, [[ONE, 10], [TWO, 20], [THREE, 30]].reduce((now, [id, n]) => addSkin(now, tinted(now, n, id, { name: `Skin ${n}` })), small()), { isNew: true }), two = await w.open(), begun = until(), changed = until(), made = until();
+    ({ rev: two.rev } = ok(await two.skins.remove(ID, THREE)));
+    await settle();
+    let saves = 0;
+    one.hook = async (go, name) => { if (name === 'made.save' && !saves++) { begun.open(); await changed; } else if (name === 'made.save') await made; return go(); };
+    const drawing = uses(one, paint(ok(await one.drafts.open(ID)).source, 'front', [[1, 4]], '#ff5722'));
+    await begun;
+    ok(await change(two));
+    changed.open();
+    await settle();
+    await makes(two, 50, { name: 'Five' });
+    made.open();
+    assert.equal(ok(await drawing).became, 'kept');
+    await settle();
+    if (as(w).toSorted().join() !== then.toSorted().join()) wrong[what] = as(w);
+  }
+  assert.deepEqual(wrong, {});
 });
 
 // ---------- orders by chance ----------
@@ -339,7 +379,7 @@ async function anyOrder(seed) {
   const has = id => w.made().has(id) || w.drafts().has(id);
   // What is on the disk of one of them.
   const inside = id => sourceIn(w, id), skinsOf = id => new Map((inside(id).skins ?? []).map(skin => [skin.id, bodyOf(skin)]));
-  const live = () => [...all.values()].filter(one => !one.deleted), withSkins = () => live().filter(one => w.made().has(one.id)), wanted = one => new Map([...one.skins].map(([id, { n }]) => [id, hexOf(n)]));
+  const live = () => [...all.values()].filter(one => !one.deleted), wanted = one => new Map([...one.skins].map(([id, { n }]) => [id, hexOf(n)]));
   const rowsNow = async window => (await window.drafts.deleted()).rows;
 
   async function check(window) {
@@ -397,9 +437,7 @@ async function anyOrder(seed) {
   // ---------- what somebody can do ----------
   const can = {
     async 'open a skin'(window) {
-      const one = q.one(withSkins());                          // (a drawing that was never used can have none made for it yet)
-      if (!one) return null;
-      const ids = [...one.skins.keys()], skin = ids.length && q.chance(0.6) ? q.one(ids) : undefined, work = await editing(window, { id: one.id, skin });
+      const one = q.one(live()), ids = [...one.skins.keys()], skin = ids.length && q.chance(0.6) ? q.one(ids) : undefined, work = await editing(window, { id: one.id, skin });
       window.skinWork = { ...work, for: one.id, base: skin ? one.skins.get(skin).n : null, isNew: !skin, was: skin ? { ...one.skins.get(skin) } : { belly: null } };
       return `${one.id} ${work.id} ${work.from}`;
     },
@@ -425,7 +463,7 @@ async function anyOrder(seed) {
       return `${work.for} ${answer.id} ${n}: ${answer.became}`;
     },
     async 'delete a skin'(window) {
-      const one = q.one(withSkins().filter(one => one.skins.size));
+      const one = q.one(live().filter(one => one.skins.size));
       if (!one) return null;
       const id = q.one([...one.skins.keys()]);
       // (When that stops, it can be there all the same and be in the list later, as it was then.)
@@ -451,7 +489,7 @@ async function anyOrder(seed) {
       return `${row.for} ${row.id}: ${answer.refused?.code}`;
     },
     async 'another name for a skin'(window) {
-      const one = q.one(withSkins().filter(one => one.skins.size));
+      const one = q.one(live().filter(one => one.skins.size));
       if (!one) return null;
       const id = q.one([...one.skins.keys()]);
       const answer = await window.skins.rename(one.id, id, `Name ${next()}`);

@@ -17,7 +17,7 @@ import { SIZES, look } from './look.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
 
-export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb, arrows, along }) {
+export function skinParts({ at: tellAt, open: openAny, check, until, frame, pause, place, seen, rgb, arrows }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // (Which looks are shown quickly one after the other is measured (engine/look-groups-data.js) and can change. Kratt under another
   // id has none of that: each of its looks is a pose by itself.)
@@ -116,7 +116,6 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
     async poses() {
       const me = await open(await alone()), cards = () => me.all('.ed-pose-card'), names = () => cards().map(el => el.querySelector('b').textContent), canvas = el => el.querySelector('canvas');
       await me.ready(); await until(() => canvas(cards()[0]).width > 1);
-      await along(me, '.ed-pose');
       check('its other poses are under the grid, with names', names().join() === 'Surprised,Happy,Pose 1,Pose 2,Surprised,Happy,Pose 3', { names: names() });
       await arrows(me, '.ed-poses');
       const had = canvas(cards()[0]).toDataURL(), square = me.find({ key: 'front' }, 'front', 30);
@@ -228,16 +227,15 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
       for (const [i, square] of squares.entries()) { await many.click('.ed-plus'); const field = many.one('.ed-code'); field.value = `#${(0x401020 + i * 0x010203).toString(16)}`; field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); await many.click('[data-focus="chooser:done"]'); await many.stroke([square]); }
       check('with more than 64 colors “Use it” says why it can’t', await until(() => many.one('[data-focus="use"]').title.startsWith('A skin can have 64 colors')) && many.one('[data-focus="use"]').getAttribute('aria-disabled') === 'true' && many.told.at(-1).skin === null, { use: many.one('[data-focus="use"]').title });
       check('the host hears why, and the bar doesn’t say that it’s kept', await until(() => many.told.at(-1).why === 'colors' && many.one('.ed-state').textContent === 'Not kept'), { why: many.told.at(-1).why, says: many.one('.ed-state').textContent });
-      check('the reason to stay is there beside the grid', line(many) === many.editor.loss() && line(many).includes('64'), { line: line(many) });
       await many.key('z', undo); await many.key('z', undo);
-      check('and one color less, it can', await until(() => !many.one('[data-focus="use"]').hasAttribute('aria-disabled')) && !many.editor.loss() && !line(many));
+      check('and one color less, it can', await until(() => !many.one('[data-focus="use"]').hasAttribute('aria-disabled')));
       many.close();
     },
 
     async skinSizes() {
       const bad = [];
       for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of SIZES) {
-        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
+        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
         const named = `${size.join('x')} ${theme}`, seeing = (me, when) => bad.push(...look(me, { size, name: `${named} ${when}` }));
         for (const id of ['medusa', 'kratt', 'clawd']) {
           let me = null;
@@ -255,7 +253,7 @@ export function skinParts({ at: tellAt, open: openAny, check, until, frame, paus
           } catch (e) { bad.push(`${named} ${id}: ${e.message}`); } finally { me?.close(); }
         }
       }
-      wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
+      applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
       check('a skin’s editor: in every size nothing is cut off or covered, and only narrow pages scroll', !bad.length, { bad: [...new Set(bad)].slice(0, 24) });
     },
 

@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import { ids, live } from './lib/live.mjs';
 import { findSpots, shuffle, standHere } from '../engine/acts.js';
 import { ownIdle } from '../engine/catalog.js';
-import { discoverLedges, discoverWalls } from '../engine/world.js';
-import { boxOf, wallUp } from '../engine/abilities/climb.js';
-import { arrive, travelTo } from '../engine/travel.js';
+import { discoverLedges } from '../engine/world.js';
+import { wallUp } from '../engine/abilities/climb.js';
+import { arrive } from '../engine/travel.js';
 import { createStill } from '../web/still.js';
 
 const LOW = { id: 'low', kind: 'edge', ownerId: 'low', x1: 200, x2: 900, y: 600 }, HIGH = { id: 'high', l: 900, r: 1300, t: 200, b: 870, z: 2 };
@@ -29,24 +29,6 @@ for (const some of groups) test(`a place at every wall: ${some.join(', ')}`, asy
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }
-});
-
-test('a window that stops offering its sides loses even an existing wall and climbing hold', async () => {
-  const world = await live(['clawd'], screen([HIGH]));
-  try {
-    const wall = () => discoverWalls().find(w => w.id === 'low|high:R'), held = wall(), top = { ownerId: HIGH.id };
-    assert.ok(held.geom() && boxOf(top));
-    const me = world.me('clawd');
-    arrive(me, places(world, ['clawd'], 'clawd').find(s => s.ledge.id === held.id));
-    await world.play(300);
-    assert.equal(me.anchor.ledge.id, held.id);
-    world.screen.occluders = screen([{ ...HIGH, walkable: false }]).occluders;
-    assert.deepEqual([wall()?.id, held.geom(), boxOf(top)], [undefined, null, null]);
-    await world.until(() => !me.moving && me.anchor && me.anchor.ledge.id !== held.id);
-    assert.deepEqual(world.errors, []);
-    world.screen.occluders = screen([HIGH]).occluders;
-    assert.ok(wall() && held.geom() && boxOf(top));
-  } finally { await world.close(); }
 });
 
 test('and stays there, also stood up from it, until a window comes over it', async () => {
@@ -147,23 +129,6 @@ test('a page told to hold still leaves those who lean where they are, and in sig
       on = true; still.enter();
       for (let k = 0; k < 120; k++) { await world.frame(); still.frame(world.now); assert.deepEqual([me.anchor?.ledge.id, me.alpha], [wall, 1], `${id}, frame ${k}`); }
     }
-    assert.deepEqual(world.errors, []);
-  } finally { await world.close(); }
-});
-
-for (const [id, how] of [['snail', 'wallclimb'], ['sticky-note', 'stickclimb']]) test(`${id} loses its grip partway up a switched-off window`, async () => {
-  const box = { id: 'high', l: 600, r: 1000, t: 500, b: 880, z: 1 };
-  const world = await live([id], { surfaces: [{ id: 'high', kind: 'edge', ownerId: box.id, x1: 600, x2: 1000, y: 500 }], occluders: [box] });
-  try {
-    const me = world.me(id), top = discoverLedges().find(l => l.id === box.id);
-    await world.until(() => me.idle && !me.moving);
-    world.place(id, 'floor', 500);
-    world.runtime.commands.run(me, g => travelTo({ ledge: top, dx: 120, rest: 'stand' }, g, how));
-    await world.until(() => me.moving && me.y < 720 && (me.climbs || me.sticks));
-    world.screen.occluders = [{ ...box, walkable: false }];
-    world.screen.surfaces = [];
-    await world.until(() => me.idle && !me.moving && me.anchor?.ledge.id === 'floor');
-    assert.ok(!me.rot && !me.dest && !boxOf(top));
     assert.deepEqual(world.errors, []);
   } finally { await world.close(); }
 });

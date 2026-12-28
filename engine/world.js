@@ -241,7 +241,7 @@ export function discoverWalls(ledges = discoverLedges(), wins = windowList()) {
   }
   return walls;
 }
-const rises = (w, g, z) => w.walkable !== false && w.z > z && w.t < g.y - 9 * env.S && w.b > g.y;
+const rises = (w, g, z) => w.z > z && w.t < g.y - 9 * env.S && w.b > g.y;
 // A wall on the crab's right is the higher window's left side, and the other way round.
 function wall(g, b, side) {
   const room = 12 * env.S;

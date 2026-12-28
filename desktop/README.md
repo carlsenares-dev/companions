@@ -81,10 +81,10 @@ One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
 (`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
-those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread, as do
-`gatherings` and `panel.tab`) and the desktop's
+those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` are the menu's before it, and an old
+`gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (a saved pause, left unread), `desktop.hinted`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (`false`: paused in the menu there was before, which alone reads and writes it), `desktop.hinted`,
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
@@ -631,14 +631,14 @@ Known limits of what is kept:
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
   without it and never asks at start; saying no changes nothing. Until it is given, Where
-  they walk in Settings shows the switch for desktop icons and widgets, Windows, its app choices and a row "Icons and text": "macOS asks you to allow
+  they walk (Settings in the settings window) is only the desktop's widgets and a row "Icons and text": "macOS asks you to allow
   this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they
   ask you first." Its
   Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
   doesn't show it (on macOS 26 it comes once per run of the app), System Settings opens at the
   Accessibility list instead, where Companions is listed. After a press the row
   says where to switch it on and its button opens System Settings there. Once allowed, the
-  section also shows the choices for the Dock and app contents (What companions stand on, below), and the row under them
+  section shows its switches and apps (What companions stand on, below), and the row under them
   says On, with a link to change it in System Settings. It follows the permission within a second
   or two, no restart.
 - **A permission that is lost.** macOS ties the permission to how the app was signed when it was given. Of a copy signed
@@ -1115,16 +1115,11 @@ window goes along with it all the same, also under the notch, where it moves on 
 and out over the side of the screen, until its place isn't on the screen any more (`from` and `edge` in
 `runtime/README.md`, World provider).
 
-**Where they walk** in Settings has **Desktop icons** (on a Mac **Desktop icons and widgets**),
-**The taskbar's search box** (on a Mac **The Dock's icons**), **Windows**, **Inside apps** and **Wherever
-you put them** (the lines by hand, above). All start on. Windows off hides Inside apps and Choose apps
-and keeps their choices. Inside apps off leaves the windows available.
-
-**Choose apps** lists each app with a window by name and icon, most recent first, even if it has no
-places inside. Its check allows the window. Under each checked app, when Inside apps is on, a second
-check allows its contents. A browser can also have a check for its pages. Each choice is remembered
-when the one above it is off. The closed list says which apps are left out: those whose windows are off and, while
-Inside apps is on, those whose contents are. The list remembers apps after they close, so an app can be switched off before it opens
+**Where companions go** (in the settings window, all on until switched off): **Desktop icons** (on a Mac **Desktop
+icons and widgets**), **The taskbar's search box** (on a Mac **The Dock's icons**), **Inside apps** and **Wherever
+you put them** (the lines by hand, above), and under them a
+switch for every app that had a window on screen, by its name and with its icon, most recently seen
+first, also for one with no place inside. The list remembers apps after they close, so an app can be switched off before it opens
 again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off (its inside or its windows)
 and every app whose page somebody switched on or off. An app is told by its program (`notepad.exe`, without case;
 on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
@@ -1134,17 +1129,16 @@ over before any accessibility call, the desktop's icons and the taskbar likewise
 everything off nothing inside any app is read. A switch applies at once on every monitor: spots that were
 switched off are gone from the next look (about 10 to 80 ms; companions standing there fall or hop
 off), and what was switched on is looked at again within a fraction of a second (`places.rs`,
-`system/spots.rs` `SpotRules`). On a Mac the window choices and the switch for icons and widgets are available
-before the Accessibility permission is given. The choices for the Dock, contents and places by hand
-appear when it is given (On macOS, Icons and text, above).
+`system/spots.rs` `SpotRules`). On a Mac every one of these places but the widgets needs the Accessibility
+permission, so until it is given the section is only the switch for icons and widgets and the row that asks for
+the permission (On macOS, Icons and text, above); the other switches and the apps show once it is given. The list itself is
+kept without it.
 
 **Whole windows** have rules of their own beside those for their inside: `desktop.places.windows` for all of them (on unless it is
-exactly `false`) and `desktop.apps.windowsOff` for individual apps (empty by default). A window that is off by either still hides what is behind it, but
+exactly `false`) and `desktop.apps.windowsOff` for the apps in it. A window that is off by either still hides what is behind it, but
 nothing about it is a place: its top and every spot in it, those by hand too, are left out of the world, and its occluder says
 `walkable: false` (`runtime/README.md`, World provider). The desktop's icons and widgets, the taskbar and the Dock aren't windows here
-and follow their own switches. The settings window itself stays available. A lost place has the same
-effect as closing the window, including for snow. Older settings in `desktop.apps.off` apply only
-to the inside of apps.
+and follow their own switches, and what was chosen for an app's inside is kept and counts again once its windows are on.
 The watcher asks for the program of every window (`system/programs.rs`): on a Mac its bundle id, or the executable's name where it has
 none, on Windows the executable's name, for a store app that of the program inside its frame. That needs no permission, and a
 window's title plays no part in it. A process is asked once, for as long as it has a window on screen; one that can't be named is asked
@@ -1154,7 +1148,7 @@ be that app. A changed rule has the watcher look again at once, also when nothin
 **Pages, app by app.** An app that shows web content has, from when its window was looked into, also
 a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
 chose for an app stays, on or off), and the line "Reading its page makes it use more memory and processor time until you restart it: a little,
-or a lot if the page is huge." An app that is only its page (Discord, Teams) has one check for its contents. A browser keeps its own
+or a lot if the page is huge." An app that is only its page (Discord, Teams) has that one switch; a browser keeps its own
 switch for its toolbar (its address bar works as before with its pages off) and gets a second one,
 "Its pages". The first call into a page makes the app build its accessibility tree, which it keeps
 until it quits; that is the cost the line states (What a page costs, below). With the switch off
@@ -2445,13 +2439,16 @@ over after a minute and a half ends the test with its name.
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
-- `app/settings.html`, `settings.js`, `settings.css` mount `ui/menu.js`. `app/window-look.js` gives the window the menu's look.
+- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page. `app/which-menu.js`: the one word that says which
+  settings menu it shows, `new` or `old`, the one there was before; `scripts/stage.mjs` leaves the other one's files out of the app.
+  `app/old-menu.js`, `old-menu.css`, `sharp-row.js`: what only the old one has from the app. `app/window-look.js`: the window around it
+  in the menu's look.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);
   `app/pictures.js`: the one for the pictures on the desktop below it (tested in `tests/pictures.test.mjs`).
 - `app/menu-rows.js`: what only the app can set, as plain data for a menu that draws it (tested in `tests/menu-rows.test.mjs`, and
   on the real page, pressed where it's drawn, in `tests/menu-host.test.mjs` and `tests/settings-rows.test.mjs`; the mouse and the keyboard for that are
-  `tests/window-hands.mjs`). `tests/saved-settings.test.mjs` checks earlier settings after a restart.
+  `tests/window-hands.mjs`). What somebody saved in either of the two menus counts in the other, too: `tests/both-menus.test.mjs`.
 - `app/store.js`: every page's view of the settings store (tested in `tests/store.test.mjs`; whose click opens the settings in
   `tests/clicks.test.mjs`).
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);

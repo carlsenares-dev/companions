@@ -75,9 +75,7 @@ export async function putAt(page, id, place, newest, order = {}) {
       } catch (e) { done(false, e); }
     }
     order.cancel = () => done(false);
-    // (Sent off before that, in Hidden or a pause: whoever has it come back since wants it wherever it is then.)
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel),
-      runtime.on('change', c => { if ((c.type === 'onScreen' || c.type === 'visit') && c.id === id && !c.on) done(false); })];
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
   });
 }
 
@@ -109,7 +107,7 @@ export async function goTo(page, id, way, request, was = false) {
         const isOwn = !isAny && isPlayName(way), spot = spotAt(page, me, isOwn ? { ...there, rest: 'stand' } : there);
         if (!spot || (way === 'parachute' && spotPoint(me, spot).y < me.y + 4 * me.s)) return;   // (one of those only goes down)
         if (isOwn && !ability(way)?.goes?.(me, spot)) return;
-        await travelTo(spot, g, isAny ? undefined : way, isAny || way === 'hop');   // (with the hop somebody drew for it, as in a Show me)
+        await travelTo(spot, g, isAny ? undefined : way, way === 'hop');
         arrived = isAt(page, me, there);                       // (whatever has become of `spot`: a surface can be given anew while it lands)
       } finally { if (!arrived) ends(); }
     } }).then(ends, e => over(reject, e));
