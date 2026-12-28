@@ -12,7 +12,7 @@ import { servePages, startApp } from './fake-app.mjs';
 import { allDesigns, madeIn, writeSkin } from './live/cast.mjs';
 import { PICK } from './live/checks.mjs';
 import { dayOf } from './live/day.mjs';
-import { notAsMade, notPlayed, settled, showMeResult } from './live/log.mjs';
+import { notAsDrawn, notPlayed, settled, showMeResult } from './live/log.mjs';
 
 const server = await servePages(), browser = await launchBrowser();
 test.after(async () => { await browser.close(); server.close(); });
@@ -39,8 +39,12 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   const dropped = await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
   assert.deepEqual([dropped.done, dropped.on], [true, 'Nova.png'], dropped.why);
   await settings.until(`document.querySelector('.page h1').textContent === 'Nova'`, 'its page');
-  const [id] = app.kept.files.keys(), there = as => e => e.kind === 'where' && !notAsMade(e.companions.find(c => c.id === id), as);
-  await line(app, there(skin));
+  const [id] = app.kept.files.keys();
+  async function onScreen(name, from) {
+    const { overlay } = await line(app, e => e.kind === 'where' && !notAsDrawn(e.companions.find(c => c.id === id), skin), from);
+    await app.windows[overlay].until(`__companions.runtime.inspect.all['${id}']?.design.name === ${JSON.stringify(name)}`, 'the name on the overlay');
+  }
+  await onScreen(skin.name);
 
   // What can't be clicked: nothing by that name, and what something else covers.
   assert.deepEqual((({ done, why }) => [done, why])(await byHand(app, { does: 'press', on: 'made:nothing' })), [false, 'there is no made:nothing']);
@@ -55,7 +59,7 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   assert.match(app.kept.files.get(id), /"name":"Nova"/);
   assert.equal(await app.closeSettings(), true);
   assert.match(app.kept.files.get(id), /"name":"Ada"/);
-  await line(app, there({ ...skin, name: 'Ada' }));
+  await onScreen('Ada');
 
   await app.openSettings();
   app.windows.settings.send({ type: 'paused', on: true });
@@ -76,7 +80,7 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   await line(app, e => e.kind === 'where' && e.overlay === 'overlay-0' && !e.companions.some(c => c.id === id), from);
   const undone = await byHand(app, { does: 'press', on: `undo:${id}` });
   assert.equal(undone.done, true, undone.why);
-  await line(app, there({ ...skin, name: 'Ada' }), app.logged.length);
+  await onScreen('Ada', app.logged.length);
   assert.ok(app.kept.files.has(id));
   assert.deepEqual(app.errors, []);
   await app.close();
@@ -234,7 +238,7 @@ test('an animation picked in the editor is in the file after "Use it", and the c
   fs.writeFileSync(path.join(folder, `${id}.json`), text);
   const [file] = madeIn(folder);
   for (const list of [file.moves, file.picks]) assert.deepEqual(list[as], [...MADE_DEFAULTS.legs[as], move]);
-  await line(app, e => e.kind === 'where' && e.companions.some(c => c.id === id && settled(c) && !notAsMade(c, file)));
+  await line(app, e => e.kind === 'where' && e.companions.some(c => c.id === id && settled(c) && !notAsDrawn(c, file)));
 
   const from = app.logged.length;
   app.showMe(id, move);

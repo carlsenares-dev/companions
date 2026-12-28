@@ -7,7 +7,7 @@ const { LANGUAGES } = await import('/engine/i18n.js'), { STRINGS, t } = await im
 const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf } = await import('/engine/skins.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { openColoring } = await import('/maker/coloring.js'), { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
-const { WAYS, area, check, createTexts, pressed, results, says, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
+const { WAYS, area, check, createTexts, expectRefusal, pressed, results, says, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
 const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { config, made } = window.__companions, app = window.app, companions = runtime.inspect.all;
 
@@ -312,10 +312,12 @@ async function tour([nova, zuzu]) {
   // everyone paused, and what the window has to say above the page
   runtime.setOptions({ alive: false });
   app.tell({ type: 'paused', on: true });
+  const listRefused = expectRefusal('list-not-saved');
   app.fail.set_on_screen = 'list-not-saved';
   await until(() => focusOn('made:resume') && one('.notice'), 'the pause');
   focusOn('onscreen:bit').click();
   await until(() => all('.notice').length === 2, 'the list not being saved');
+  listRefused();
   delete app.fail.set_on_screen;
   // (Here the list has the least room. There will be more companions one day than there are now.)
   for (const [key, many] of [['on', 125], ['all', 1250]]) { const button = focusOn(`filter:${key}`); button.textContent = button.textContent.replace(/\d+/, many); }
@@ -345,9 +347,11 @@ async function tour([nova, zuzu]) {
     }
     await until(() => !one('.notice'), 'the end of that message');
   };
+  const writeRefused = expectRefusal('write-failed');
   app.fail.store_set = 'write-failed';
   runtime.setCompanion('bit', { size: 1 });
   await closing('a setting couldn’t be saved', () => focusOn('notice:0').click());
+  writeRefused();
   delete app.fail.store_set;
   const settingsCome = late('store_set');
   runtime.setCompanion('bit', { size: 0 });

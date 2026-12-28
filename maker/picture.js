@@ -211,19 +211,21 @@ const LEFT = 1 / 8;                                            // how much of it
 // { kind, color: [red, green, blue], gone: 1 for each pixel that goes, box: around what stays, or null when nothing does }
 // kind: "clear"  there is nothing behind it already      "gone"  one color, joined to the edge: it goes
 //       "mixed"  more than one color at the edge         "kept"  one color, but too little would be left
-// grid: each pixel is one of its squares. Only the very color goes unless a JPEG left noise in it.
-// wanted: true when a person says it has to go.
+// sprite: true when each pixel is one of its squares, then only the very color goes. wanted: true when a person says it has to go.
 // known: what knownIn says, or null.
-function groundOf(picture, { grid, wanted = false, known = null } = {}) {
+function groundOf(picture, { sprite = false, wanted = false, known = null } = {}) {
   const { width: w, height: h, data } = picture, gone = new Uint8Array(w * h), edge = [];
   const all = kind => ({ kind, color: null, gone, box: boxOf(picture, gone) });
   for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
   for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
   if (edge.filter(i => data[i * 4 + 3] < CLEAR).length > edge.length / 100) return all('clear');
   // Its color is the one it has most of. With noise that can be any: then the one half of the edge is below in each channel.
-  let color = commonColor(data, edge), near = grid && !grid.noisy ? 0 : PAPER[0];
+  let color = commonColor(data, edge), near = 0;
   const share = () => edge.filter(likeColor(data, color, near)).length / edge.length;
-  if (!grid && share() < EDGE) { near = PAPER[1]; color = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]); }
+  if (!sprite) {
+    near = PAPER[0];
+    if (share() < EDGE) { near = PAPER[1]; color = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]); }
+  }
   if (share() < EDGE) {
     if (!known && !wanted) return all('mixed');
     color = known ? closest(data, edge, known) ?? known.color : commonColor(data, edge);
@@ -298,43 +300,37 @@ function cellsOf({ width: W, data }, gone, [x0, y0, x1, y1], size) {
   // (In the middle, so that what is alike left and right stays it.)
   const axis = (start, n) => { const count = Math.max(1, Math.ceil(n / pitch - 1e-6)); return { count, from: start + n / 2 - (count * pitch) / 2 }; };
   const across = axis(x0, w), down = axis(y0, h), width = across.count, height = down.count;
-  // For each square, its pixels in order and how much of each. One on a line belongs to both sides.
-  const parts = ({ from, count }, start, n) => {
-    const all = range(count).map(() => []);
-    for (let at = start; at < start + n; at++) {
-      const k = clamp(Math.floor((at - from) / pitch), 0, count - 1), end = from + (k + 1) * pitch;
-      all[k].push([at, Math.min(1, end - at)]);
-      if (at + 1 > end && k + 1 < count) all[k + 1].push([at, at + 1 - end]);
-    }
-    return all;
+  // Which squares a pixel is in, and with how much of it: [the first, its part, the part of the next one].
+  const parts = ({ from, count }, start, n) => range(n).map(i => {
+    const at = start + i, k = clamp(Math.floor((at - from) / pitch), 0, count - 1), end = from + (k + 1) * pitch;
+    return [k, Math.min(1, end - at), Math.max(0, at + 1 - end)];
+  });
+  const columns = parts(across, x0, w), rows = parts(down, y0, h), cells = range(width * height).map(() => ({ bins: new Map(), covered: 0, cut: 0, groups: [] }));
+  const add = (k, part, i) => {
+    const cell = cells[k];
+    if (gone[i >> 2]) { cell.cut += part; return; }
+    const weight = (part * data[i + 3]) / 255, r = data[i], g = data[i + 1], b = data[i + 2], key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    if (!weight) return;
+    let bin = cell.bins.get(key);
+    if (!bin) cell.bins.set(key, (bin = { sum: 0, light: [0, 0, 0] }));
+    bin.sum += weight; bin.light[0] += LIGHT[r] * weight; bin.light[1] += LIGHT[g] * weight; bin.light[2] += LIGHT[b] * weight;
+    cell.covered += weight;
   };
-  const columns = parts(across, x0, w), rows = parts(down, y0, h), cells = [];
-  // One square's counters for all of them. For equal sums the color seen first still comes first.
-  const bins = new Float64Array(4096 * 4), used = [];
-  for (const row of rows) for (const column of columns) {
-    const cell = { covered: 0, cut: 0, groups: [] };
-    for (const [y, high] of row) for (const [x, wide] of column) {
-      const i = (y * W + x) * 4, part = wide * high;
-      if (gone[i >> 2]) { cell.cut += part; continue; }
-      const weight = (part * data[i + 3]) / 255;
-      if (!weight) continue;
-      const r = data[i], g = data[i + 1], b = data[i + 2], at = 4 * (((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
-      if (!bins[at]) used.push(at);
-      bins[at] += weight; bins[at + 1] += LIGHT[r] * weight; bins[at + 2] += LIGHT[g] * weight; bins[at + 3] += LIGHT[b] * weight;
-      cell.covered += weight;
-    }
-    used.sort((a, b) => bins[b] - bins[a]);
-    for (const at of used.slice(0, SHADES)) {
-      const sum = bins[at], light = [bins[at + 1], bins[at + 2], bins[at + 3]];
+  rows.forEach(([r, high, higher], y) => columns.forEach(([c, wide, wider], x) => {
+    const i = ((y0 + y) * W + x0 + x) * 4, k = r * width + c;
+    add(k, wide * high, i);
+    if (wider > 0 && c + 1 < width) add(k + 1, wider * high, i);
+    if (higher > 0 && r + 1 < height) { add(k + width, wide * higher, i); if (wider > 0 && c + 1 < width) add(k + width + 1, wider * higher, i); }
+  }));
+  for (const cell of cells) {
+    for (const { sum, light } of [...cell.bins.values()].sort((a, b) => b.sum - a.sum).slice(0, SHADES)) {
       const lab = labOf(...light.map(v => v / sum)), group = cell.groups.find(one => apart(one.lab, lab) < JOIN);
-      if (group) { group.sum += sum; light.forEach((v, c) => { group.light[c] += v; }); } else cell.groups.push({ sum, light, lab });
+      if (group) { group.sum += sum; light.forEach((v, c) => { group.light[c] += v; }); } else cell.groups.push({ sum, light: [...light], lab });
     }
-    bins.fill(0);
-    used.length = 0;
+    cell.bins = null;
     for (const group of cell.groups) { group.share = group.sum / pitch ** 2; group.light = group.light.map(v => v / group.sum); group.lab = labOf(...group.light); }
     cell.groups.sort((a, b) => b.sum - a.sum);
     cell.covered /= pitch ** 2; cell.cut /= pitch ** 2;
-    cells.push(cell);
   }
   return { width, height, cells, pitch, from: [across.from, down.from] };
 }
@@ -478,6 +474,16 @@ function withoutStrays({ width: w, height: h, of, groups }, eyes) {
 // A JPEG's noise makes many colors of one: those that are closer than it can be are joined.
 const quiet = (drawing, pitch) => withGroups(drawing, joined(drawing.groups, (a, b) => apart(a.lab, b.lab), (_, cost) => cost > clamp(2.2 / pitch ** 2, 0.02, 0.06)));
 
+// Beside a strong color a JPEG can tint a square of the paper by more than that. A color that only one square has and that is as close
+// to the paper as its pixels may be is the paper's. (One that more squares have can be the figure's own.)
+function untinted(drawing, ground) {
+  if (ground.kind !== 'gone') return drawing;
+  const { groups } = drawing, paper = labOf(...ground.color.map(v => LIGHT[v])), off = groups.map(({ lab }) => apart(lab, paper));
+  const to = off.reduce((best, far, c) => (groups[c].n > 1 && far <= PAPER[0] && (best < 0 || far < off[best]) ? c : best), -1);
+  if (to < 0) return drawing;
+  return { ...drawing, of: drawing.of.map(c => (c >= 0 && groups[c].n === 1 && off[c] <= PAPER[0] ? to : c)) };
+}
+
 // ---------- both together ----------
 // What was seen in a picture: { problem: null or why there's nothing to draw, background: groundOf's kind, ground,
 // grid: null or { across, down: { pitch, from }, exact, others } }. others: the same with squares half, a third or a quarter as large,
@@ -491,7 +497,7 @@ export function readPicture(picture) {
   const ground = groundOf(picture);
   if (!ground.box) return no('empty');
   if (ground.nothing) return no('one-color');
-  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid), { grid, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
+  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid, ground), { sprite: true, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
   const count = Math.max(c - a, d - b) + 1;
   if (count > LARGEST) return { problem: null, grid: null, background: ground.kind, ground };
   const part = ({ pitch, from }, n) => ({ pitch: pitch / n, from }), finer = n => ({ ...grid, across: part(grid.across, n), down: part(grid.down, n), others: [] });
@@ -499,10 +505,10 @@ export function readPicture(picture) {
   const fine = n => [grid.across.pitch, grid.down.pitch].every(pitch => pitch / n >= least || (grid.exact && Number.isInteger(pitch / n)));
   return { problem: null, grid: { ...grid, others: [2, 3, 4].filter(n => n * count <= LARGEST && fine(n)).map(finer) }, background: seen.kind, ground };
 }
-function spriteOf(picture, grid) {
+function spriteOf(picture, grid, ground) {
   const small = squaresOf(picture, grid);
   if (!grid.noisy) return small;
-  const { of, groups } = quiet(colorsIn(small), Math.min(grid.across.pitch, grid.down.pitch));
+  const { of, groups } = untinted(quiet(colorsIn(small), Math.min(grid.across.pitch, grid.down.pitch)), ground);
   of.forEach((c, k) => small.data.set(c < 0 ? [0, 0, 0, 0] : [...rgbOf(groups[c].hex), 255], k * 4));
   return small;
 }
@@ -526,8 +532,8 @@ function knownIn({ width, height }, { across, down, noisy }, ground) {
 //               at a white edge can be painted back
 export function drawingOf(picture, read, { size, colors, background } = {}) {
   if (!read || read.problem) return null;
-  const sprite = read.grid ? spriteOf(picture, read.grid) : null, from = sprite ?? picture, wanted = background === true;
-  let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { grid: read.grid, wanted, known: sprite && knownIn(picture, read.grid, read.ground) }) : read.ground;
+  const sprite = read.grid ? spriteOf(picture, read.grid, read.ground) : null, from = sprite ?? picture, wanted = background === true;
+  let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { sprite: sprite !== null, wanted, known: sprite && knownIn(picture, read.grid, read.ground) }) : read.ground;
   const figure = ground.box;                                   // (before the background is given back)
   if (!figure) return null;
   if (background === false && ground.kind === 'gone') { const gone = new Uint8Array(ground.gone.length); ground = { kind: 'back', color: null, gone, box: boxOf(from, gone) }; }

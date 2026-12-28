@@ -6,6 +6,7 @@
 // snows when that is switched on, for as long as in the app, and `begins` is the wall clock's time at the start.
 // `versions`: { its name: what is different in that version of the app }, for a run with two (`work`: it takes so many times
 // the usual; `older`: its page doesn't note everything yet; `wrong`: more that only it does).
+import { shaken } from '../../engine/shake.js';
 import { showerAt } from '../../engine/weather/showers.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
@@ -91,6 +92,20 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   };
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
+  // Windows' scale; whether its taskbar hides itself, and is out then; the window somebody has by its title bar: { w, x, y: where, is: how it goes }.
+  let scaled = 1, hides = false, isOut = false, turned = 0, grabbed = null;   // (turned: when it came out or went)
+  function dragged() {
+    const out = hides && pointer.y >= (isOut ? 780 : H - 1) && !is('the taskbar does not come out');
+    if (out !== isOut) { isOut = out; turned = time; changed(); }
+    if (!grabbed) return;
+    const { w, x, y } = grabbed, far = Math.abs(pointer.x - pointer.from), to = { ...w.frame, x: pointer.x - x, y: pointer.y - y };
+    const goes = () => { open.set(w.key, to); changed(); };
+    grabbed.is = shaken(grabbed.is, { at: time, x: to.x, y: to.y, w: to.width, h: to.height });
+    if (is('a dragged window comes along a moment later')) at(200, goes); else goes();
+    if ((grabbed.is.thrown && !is('nobody is shaken off')) || (is('any drag throws them off') && far > 100)) at(30, () => app.throwsOff(w.key));
+  }
+  // How far above its edge the picture shows a companion.
+  const underFeet = ({ body, edge }) => (is('the picture can not tell') ? { why: 'made up' } : { rows: edge - body.b + (is('a gap at a larger scale') && scaled > 1 ? 2 : is('a gap above the taskbar') && edge >= 780 ? 3 : 0) });
   const windows = {
     pid: 9,
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); openedAt.set(w.key, time); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
@@ -100,7 +115,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     async who() {
       const ids = stack.filter(key => open.has(key) && onScreen(key)).map(key => ({ key, id: parseInt(key.slice(4), 16), pid: windows.pid, layer: 0 })), its = app.onScreen();
       const order = [...ids, ...its.filter(w => w.layer === 0)].sort((a, b) => stack.indexOf(b.key) - stack.indexOf(a.key));
-      return { front: keyboard === OWN.key ? app.pid : windows.pid, name: '', order: [...its.filter(w => w.layer), ...order] };
+      return { front: keyboard === OWN.key ? app.pid : keyboard === 'finder' ? 100 : windows.pid, name: keyboard === 'finder' ? 'Finder' : '', order: [...its.filter(w => w.layer), ...order] };
     },
     async hide() { app.hidden(); },
     async reopen() { app.command({ do: 'openSettings' }); },
@@ -117,14 +132,33 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return null;
     },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
-    async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); app.pointed(); } },
+    async point({ x, y, moves }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y: y + (moves ? 1 : 0) }); dragged(); app.pointed(); } },
     async pointer() { return { ...pointer, ...((is('the pointer can not be moved') || is('its button can not be pressed')) && { why: 'made up' }) }; },
     async button(down) {
       if (is('its button can not be pressed')) return;
-      pointer.down = down;
+      Object.assign(pointer, { down, from: pointer.x });
       const mine = [...held].findLast(w => stack.includes(w.key) && inside(open.get(w.key), pointer)), over = app.pressed(down);
       if (mine && over !== true && !covered(pointer)) got(mine)[down ? 'down' : 'up']++;
+      const f = mine && open.get(mine.key);
+      grabbed = down && f && pointer.y < f.y + 30 && !is('a title bar can not be taken') ? { w: mine, x: pointer.x - f.x, y: pointer.y - f.y, is: null } : null;
+      if (!down && is('they come along only once the window is let go')) changed();
     },
+    async frame(w) { w.frame = open.get(w.key) ?? w.frame; return { ...w.frame, dpi: 96 * scaled }; },
+    async screen() { return { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: (hides ? H : 780) - 25 } }; },
+    async scale(steps) {
+      if (is('the scale can not be changed')) return 'made up';
+      scaled = 1 + Math.min(steps, is('the scale stays as it is') ? 0 : is('only two larger scales') ? 2 : 3) / 4;
+      if (!is('the app misses another scale')) at(500, () => app?.scaled());
+      return null;
+    },
+    async hideTaskbar(on) {
+      if (is('the taskbar can not be hidden')) return 'made up';
+      hides = on;
+      changed();
+      return null;
+    },
+    // (It is on its way for a moment.)
+    async taskbar() { return hides && !isOut ? H - 2 : hides && time - turned < 150 ? 786 : 780; },
     async clicks(w) { return { ...got(w) }; },
     async got(w) { return { down: got(w).down }; },
     async over(w, at) { return covered(at) ? 'a window of somebody' : inside(open.get(w.key), at) ? null : NOTHING_OF_IT; },
@@ -165,7 +199,16 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return { from: watched.from, to: ticks(), late };
     },
     async minimize(w) { open.delete(w.key); changed(); },
-    async restore(w) { open.set(w.key, w.frame); front(w.key); changed(); return w; },
+    async restore(w) {
+      open.set(w.key, w.frame);
+      front(w.key);
+      if (system === 'macOS' && !is("the test's window never gets the keyboard")) {
+        if (is('Finder comes forward on Hide')) at(100, () => { keyboard = w.key; });
+        else keyboard = w.key;
+      }
+      changed();
+      return w;
+    },
     async savers(pid, own) {
       if (is('other programs can not be looked at')) return { open: [], saw: '', why: 'made up' };
       const behind = own !== OWN.key || is('the window for saving opens behind'), shown = system === 'macOS' ? savers.slice(0, 1) : savers;   // (there the second waits for the first)
@@ -239,6 +282,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const awake = flags.split(',').includes('awake'), rests = measures && !awake;   // (then all of them nap)
     const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'))
       .filter(id => !id.startsWith('my-') || disk.made.has(id) || made.some(m => m.id === id));
+    if (is('a different companion comes')) ids[ids.indexOf('robot')] = 'byte';
     const spot = id => SHAPES[id]?.x ?? (part === 'snow' ? IN_SNOW[id] : undefined);
     const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : spot(id) ?? 200 + i * 60);
     const placed = (id, i) => ({ id, on: 'floor', dx: startsAt(id, i), x: startsAt(id, i), y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
@@ -285,11 +329,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       // (Windows' own count misses four fifths of it.)
       const counted = seconds => (system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: seconds * HZ } : { seconds, exact: seconds });
       const of = (kind, memory, seconds, key = kind) => ({ pid: 1, key, kind, ...counted(seconds), memory: Math.round(memory * MB), resident: 0, handles: system === 'Windows' ? 300 : null });
-      const saw = (t / 47000 % 5) * 2 + Math.sin(t / 97000) * 3, more = is('memory grows') ? 20 * hour : is('memory grows in the second hour') ? Math.max(0, hour - 1) * 60 : is('each line leaves something behind') ? 0.02 * named.size : 0;
+      const saw = (t / 47000 % 5) * 2 + Math.sin(t / 97000) * 3, more = is('each settings window leaves something behind') ? 10 * pages.filter(p => p.closed !== null).length : is('memory grows') ? 20 * hour : is('memory grows in the second hour') ? Math.max(0, hour - 1) * 60 : is('each line leaves something behind') ? 0.02 * named.size : 0;
       const crashed = is('its page crashes') && hour > 1;
       return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
         of('page', 130 + saw + more + (measures ? cast.length : 0) + inMemory(), crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : measures ? slow * (rests ? 0.004 : 0.02) * cast.length : 0.1) + forSnow() + 2, crashed ? 'page again' : 'page'),
-        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < (hours || measures ? HOUR / 2 : 1500))).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
+        ...pages.filter(p => p.closed === null || is('closed windows stay') || (is('closed windows go late') && time - p.closed < 60000) || (system === 'macOS' && time - p.closed < (hours || measures ? HOUR / 2 : 1500))).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
     }
     const the = { log, exit: null, pid: 1, processes, async end() { savers.length = 0; }, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
@@ -314,8 +358,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       ...(own && !minimized && !hidden && onScreen(own) ? [{ key: own, id: parseInt(own.slice(4), 16), layer: 0 }] : []),
       ...(left && own && is('the old settings window stays there') ? [{ key: 'old', id: 2, layer: 0 }] : []),
     ].map(w => ({ ...w, pid: the.pid }));
-    const givesBack = () => { if (keyboard === OWN.key) keyboard = [...held].at(-1)?.key ?? null; };
-    the.hidden = () => { hidden = true; givesBack(); the.changed(); };
+    let previous;
+    const givesBack = () => { if (keyboard === OWN.key) keyboard = previous ?? [...held].at(-1)?.key ?? null; };
+    the.hidden = () => { hidden = true; givesBack(); if (is('Finder comes forward on Hide')) keyboard = 'finder'; the.changed(); };
     the.icon = what => {
       if (what === 'click' && !is('a click on its icon does nothing')) comeForward();
       if (what === 'quit' && is('Quit in the Dock asks nobody')) end();
@@ -328,6 +373,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     function leavesDock() {
       const leaves = () => { if (own || is('it stays in the Dock')) return; inDock = false; left++; };
       if (is('it leaves the Dock with the keyboard')) { leaves(); at(300, () => { if (!own) givesBack(); }); } else { givesBack(); at(100, leaves); }
+      if (is('it gives the keyboard to Finder on close')) keyboard = 'finder';
     }
     the.refuseCompanions = on => { refuses = on; };
     the.refuseDrafts = on => { refusesDrafts = on; };
@@ -339,8 +385,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
         const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
-          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held), asleep: rests,
-          ...(c.looks && { name: c.name, looks: c.looks }) };
+          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
+          ...(c.looks && { looks: c.looks }) };
       }) });
     }
     // It sets off, is in the air half-way, and lands (a newer trip or a fall ends it).
@@ -380,11 +426,18 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       all.splice(0, all.length, ...all.filter(({ key }) => onScreen(key)));
       world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height, z: stack.indexOf(key) + 1 })),
         surfaces: all.filter(({ f }) => f.y >= (is('no room above') ? 27 : 45)).map(({ key, f }) => ({ id: `${key}:top`, ownerId: key, kind: 'edge', x1: f.x + 4, x2: f.x + f.width - 4, y: f.y })) };
+      // Windows' taskbar: the floor is on top of it, or at the bottom of the screen when it hides itself. While it is out it is a place then, for whoever was on the floor.
+      const BAR = { id: 'taskbar:9:top', ownerId: 'taskbar:9', kind: 'bar', x1: 0, x2: W, y: is('its place is above the taskbar that comes out') ? 777 : 780 };
+      FLOOR.y = hides && !is('the floor stays where the taskbar was') ? H : 780;
+      if (isOut && !is('a taskbar that comes out is no place')) {
+        world.surfaces.push(BAR);
+        for (const c of cast) if (c.on === 'floor') c.on = BAR.id;
+      }
       say({ kind: 'world', world: { ...world, surfaces: [...world.surfaces, ...linesIn(world.occluders)] } });
       heard('worlds', [++sent]);
       for (const c of cast) {
         const s = c.on && surface(c.on);
-        if (s) { if (!is('left behind')) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
+        if (s) { if (!is('left behind') && !(grabbed && is('they come along only once the window is let go'))) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
       }
       where();
       dark = Boolean(own) && (dark || (is('never drawn again') && !inView()));
@@ -586,6 +639,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       };
       say({ kind: 'show_me', ticket, id, key });
       if (!c) return at(100, () => over(false));
+      if (is('one gets stuck') && c === cast[0] && time - t0 > HOUR) return at(100, () => over(false, 'room'));
       // A thing of its own that it does where it is.
       if (c.moves && key !== 'far') {
         if (!c.moves.idle.includes(key) || is('nothing plays')) return at(100, () => over(false, 'unknown'));
@@ -606,6 +660,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const drawn = () => (inView() && !dark) || is('the system goes on drawing it');
     // Asked for from the tray, with the keyboard.
     function comeForward() {
+      if (keyboard !== own) previous = keyboard;
       minimized = hidden = false;
       getsIntoDock();
       front(own);
@@ -669,12 +724,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     // "Save as a file": the system's window comes, one at most, and whatever is chosen there is written, or can't be.
     let asking = 0, stuck = false;           // how many wait for an answer; the answer never comes
     function saveAs(id) {
-      const tell = came => say({ kind: 'save_as', done: null, code: null, error: null, ...came });
+      const tell = came => say({ kind: 'save_as', done: null, code: null, ...came });
       if (stuck) { tell({ done: 'closed' }); return; }
       if (asking && !is('a second press opens a second window')) return;
       asking++;
       const name = `${is('it proposes another name') ? 'companion' : disk.made.get(id).name}.companion.json`;
-      say({ kind: 'save_as', proposed: name, asks: true });
+      say({ kind: 'save_as', asks: true });
       if (is('the window for saving never comes')) return;
       const one = { name, place: null, asks: null, chosen(place) {
         asking--;
@@ -693,7 +748,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         shown.said = STRINGS[no ? 'made.save.no.no-rights' : 'made.fileSaved'];
         if (!no && is('the page does not say that it is saved')) shown.said = '';
         if (no && !is('the page does not say why it is not saved')) shown.notes = [shown.said];
-        tell(no ? { code: 'no-rights', error: 'made up' } : { done: 'saved' });
+        tell(no ? { code: 'no-rights' } : { done: 'saved' });
       } };
       at(300, () => savers.push(one));
     }
@@ -881,6 +936,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
+        previous = keyboard;
         own = OWN.key;
         if (!is('its window opens without the keyboard')) keyboard = own;
         getsIntoDock();
@@ -889,8 +945,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
         the.changed();
-        at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
-        if (hours || measures) at(600, () => say({ kind: 'started', companions: ids, overlay: 'settings' }));
+        at(500, () => say({ kind: 'panel', cast: is('the panel logs its list') ? ids : cast.length, overlay: 'settings' }));
+        if (hours || measures) at(600, () => say({ kind: 'started', companions: cast.length, overlay: 'settings' }));
       }
       if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit' && savers.length && is('Quit waits for the window for saving') && !what.late) at(6000, () => the.command({ do: 'quit', late: true }));
@@ -956,12 +1012,18 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       at(2000, tells);
     }
 
-    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H }, native: { number: 1, window: { left: 0, top: 0, right: W, bottom: H } } });
+    const says = () => say({ kind: 'overlay', primary: true, scale: scaled, bounds: { left: 0, top: 0, right: W, bottom: H }, native: { number: 1, window: { left: 0, top: 0, right: W, bottom: H } } });
+    the.scaled = () => { says(); the.changed(); };
+    the.throwsOff = key => {
+      for (const c of cast) if (c.on === `${key}:top`) { c.thrown = !is('a quick drag takes the place from under them'); trip(c, FLOOR, { up: 60, then: () => { c.thrown = false; } }); }
+    };
+    says();
     say({ kind: 'page', config: { unit: 1, debug: { fps: Number.isFinite(CAP) ? CAP : null } } });
     say({ kind: 'attach' });
     app = the;
     the.changed();
-    say({ kind: 'started', companions: ids });
+    say({ kind: 'started', companions: ids.length + (is('wrong starting count') ? 1 : 0) });
+    if (is('an error without a message')) say({ kind: 'error', source: 'overlay' });
     const beat = () => { if (!the.exit) { where(); decide(); at(1000, beat); } };
     at(1000, beat);
     if (is('the window flickers')) (function swing() { if (the.exit) return; flickers = Boolean(under(RIBBONS.id)) && !flickers; decide(); at(600, swing); })();
@@ -973,7 +1035,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (ids.length === (env.COMPANIONS_DEBUG_COMPANIONS?.split(',').length ?? 0)) at(1000 + 10 * ids.length, () => say({ kind: 'everyone' }));
       if (ids.length > 3) at(100000, () => {
         if (is('it is gone with many')) the.exit = { code: null, why: 'signal SIGSEGV' };
-        if (is('its page starts again with many')) say({ kind: 'started', companions: ids });
+        if (is('its page starts again with many')) say({ kind: 'started', companions: ids.length });
         if (is('one fails with many')) say({ kind: 'failed', id: ids[1], text: 'TypeError: oops' });
       });
     }
@@ -996,7 +1058,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('it is paused for a moment')) at(27.5 * 60000, () => { paused = true; where(); at(2500, () => { paused = false; where(); }); });
       at(HOUR, () => {
         if (is('an error after an hour')) say({ kind: 'error', message: 'Error: oops\n  at somewhere' });
-        if (is('its page crashes')) say({ kind: 'started', companions: ids });
+        if (is('its page crashes')) say({ kind: 'started', companions: ids.length });
         if (is('one is lost')) { cast.splice(2, 1); where(); }
         if (is('it falls silent')) silent = true;
         if (is('it is gone')) the.exit = { code: null, why: 'signal SIGSEGV' };
@@ -1013,5 +1075,5 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
   return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
-    picture: () => {}, tryPicture: () => 'made up' };
+    picture: () => {}, tryPicture: () => 'made up', underFeet };
 }

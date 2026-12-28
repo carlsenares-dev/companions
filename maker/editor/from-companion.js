@@ -7,7 +7,7 @@ import { makeCompanion } from '../../engine/companion.js';
 import { companionName, groupName, groupOf, inListOrder } from '../../ui/content.js';
 import { afterPaint, nextIn } from '../../ui/dom.js';
 import { fitScale, lazyPicture, picture, sprites } from '../../ui/portrait.js';
-import { afterTyping, foundWords, search } from '../../ui/search.js';
+import { search } from '../../ui/search.js';
 import { t as menuText } from '../../ui/strings.js';
 import { copyOf } from '../copy.js';
 import { build } from '../plans/free.js';
@@ -35,7 +35,7 @@ export function createFromCompanion({ t, onStart, state = null, copy: copied = c
   const copies = state?.copies ?? new Map();                   // id -> { source, lost, design } or null; what isn't in it wasn't tried
   const nameOf = id => companionName(everyone.find(one => one.design.id === id).design);
 
-  const find = h('input', { type: 'text', 'data-focus': 'ours:find', placeholder: menuText('find'), 'aria-label': menuText('find'), autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: () => { query = find.value; list.scrollTop = 0; draw(); typing.show(query, () => foundWords(found, nobody.textContent)); } });
+  const find = h('input', { type: 'text', 'data-focus': 'ours:find', placeholder: menuText('find'), 'aria-label': menuText('find'), autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: () => { query = find.value; list.scrollTop = 0; draw(); tell(); } });
   find.value = query;
   const list = h('div', { class: 'list grid', role: 'listbox', 'aria-label': t('ours.which') }), nobody = h('div', { class: 'empty', hidden: true }, h('p'));
   const beside = h('div', { class: 'ed-picked' }), said = h('div', { class: 'said', role: 'status' });
@@ -61,7 +61,9 @@ export function createFromCompanion({ t, onStart, state = null, copy: copied = c
     const all = picks(), on = pickOf(chosen);
     for (const one of all) { const isOn = one === on; one.parentNode.classList.toggle('chosen', isOn); one.setAttribute('aria-selected', String(isOn)); one.tabIndex = one === (on ?? all[0]) ? 0 : -1; }
   }
-  const typing = afterTyping(say, query);
+  // (Once somebody stops typing.)
+  let pause = 0;
+  function tell() { clearTimeout(pause); pause = setTimeout(() => say(found ? t('ours.found', { n: found }) : nobody.textContent), 600); }
 
   // ---------- the one that is picked ----------
   function pick(id) {
@@ -91,7 +93,7 @@ export function createFromCompanion({ t, onStart, state = null, copy: copied = c
     const copy = copies.get(id);
     if (copy && goes === id) { onStart(copy.source, { name: t('myCopy', { name: nameOf(id) }) }); return; }
     goes = null;
-    typing.end();
+    clearTimeout(pause);
     say(copy ? [nameOf(id), t('ours.yours'), lostWords(t, copy.lost, nameOf(id))].filter(Boolean).join('. ') : t('ours.cant'));
   }
   // Picks it and begins, as soon as its copy is there.
@@ -145,6 +147,6 @@ export function createFromCompanion({ t, onStart, state = null, copy: copied = c
   return {
     element, focus: () => find.focus(),
     state: () => ({ query, chosen, copies }),
-    destroy() { gone = true; call?.(); typing.end(); },
+    destroy() { gone = true; call?.(); clearTimeout(pause); },
   };
 }

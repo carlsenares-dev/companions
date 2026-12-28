@@ -14,6 +14,7 @@
 //! - `press.rs`: whose the pressed button is, and what is in the person's hand.
 //! - `transfer.rs`: companions moving between overlays (wandering, dragging across monitors).
 //! - `lease.rs`: where a page takes clicks, and for how long that counts.
+//! - `watch.rs`: releases the mouse if the main thread stops answering.
 //! - `reloads.rs`: how often a page whose process ended loads again.
 //! - `work.rs`: when the person last worked.
 //! - `windows.rs` / `macos.rs`: the per-system window code.
@@ -28,6 +29,7 @@ mod lease;
 mod press;
 mod reloads;
 mod transfer;
+mod watch;
 mod work;
 
 #[cfg(target_os = "macos")]
@@ -41,8 +43,11 @@ use self::macos as platform;
 use self::windows as platform;
 
 pub use desktop::{open, Running};
+pub(crate) use watch::start as watch_input_windows;
+#[cfg(windows)]
+pub(crate) use self::windows::watch_page;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,7 +56,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
@@ -59,11 +64,6 @@ use crate::geometry::Rect;
 use crate::made;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
-
-/// Extra room around each part of a companion that takes clicks, in logical pixels, so one that moved
-/// since its parts were reported can still be grabbed. They already include the runtime's own 4 px
-/// grab margin; clicks inside this extra band reach the overlay but hit nothing.
-const MARGIN: f64 = 2.0;
 
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
 /// exactly makes Windows report a full-screen app (`SHQueryUserNotificationState` says busy,
@@ -84,6 +84,8 @@ const AWAY_MS: u64 = 3_600_000;
 /// hidden nor paused (on macOS it also joins full-screen Spaces). Off, full screen hides and
 /// pauses them.
 pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
+/// A primary page has drawn the first-start hint.
+pub(crate) const HINTED: &str = "desktop.hinted";
 /// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
 const WEATHER: &str = "weather";
 const WEATHER_BALLS: &str = "weather.balls";
@@ -301,7 +303,7 @@ pub struct Moment {
     pub over_full_screen: bool,
     /// Everyone is hidden (`tray::set_hidden`).
     pub paused: bool,
-    /// The session is locked (an app started now wouldn't know).
+    /// The session is locked or disconnected.
     pub locked: bool,
     /// The computer is going to sleep or waking up.
     pub asleep: bool,
@@ -313,10 +315,9 @@ fn pressed_somewhere(idle: u64, still: Duration) -> bool {
     idle < 1000 && still > Duration::from_millis(1100)
 }
 
-/// How often spots inside apps are looked for: never while nobody is on screen or everything
-/// is paused (the tray, a locked screen, sleep, the display off), less often on battery.
-fn apps_pace(nobody: bool, paused: bool, mode: PowerMode) -> AppsPace {
-    if nobody || paused {
+/// How often spots inside apps are looked for while somebody can use them.
+fn apps_pace(watching: bool, mode: PowerMode) -> AppsPace {
+    if !watching {
         return AppsPace::Off;
     }
     match mode {
@@ -364,7 +365,7 @@ impl Config {
                 Some(path) => match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                     Ok(file) => Box::new(file),
                     Err(e) => {
-                        crate::complain(std::io::stderr(), format_args!("cannot open debug log {path}: {e}; logging to stdout"));
+                        crate::complain(std::io::stderr(), format_args!("cannot open debug log: {e}; logging to stdout"));
                         Box::new(std::io::stdout())
                     }
                 },
@@ -498,10 +499,13 @@ pub struct Look {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum HostEvent {
     Pause,
+    /// An attached page became primary. It takes over pending messages and design validation.
+    FirstStart { hint: Option<Hint>, offer: Option<Offer>, revisions: Option<BTreeMap<String, u64>> },
     /// With the number of this stretch, for the lists of where clicks are taken (`lease.rs`).
     Resume { stretch: u64 },
     /// What is on this monitor now (only sent when it changed), and the window a person drags just now.
     World {
+        serial: u64,
         world: World,
         #[serde(skip_serializing_if = "Option::is_none")]
         look: Option<Look>,
@@ -557,6 +561,7 @@ pub enum HostEvent {
 #[serde(rename_all = "camelCase")]
 pub struct OverlayConfig {
     label: String,
+    report_first_frame: bool,
     /// This loading of the page, and the stretch between two pauses it begins in (`lease.rs`).
     page: u64,
     stretch: u64,
@@ -579,6 +584,8 @@ pub struct OverlayConfig {
     store: BTreeMap<String, String>,
     /// Every made companion's design (changes come as `MadeSaved` and `MadeRemoved`).
     made: made::Listing,
+    /// The primary overlay reports which designs it could load.
+    report_made: bool,
     /// Said once by a companion on the primary monitor at the app's first start.
     hint: Option<Hint>,
     /// Offered once by a companion on the primary monitor, a while after it appears.
@@ -603,7 +610,7 @@ pub struct Hint {
 /// What a companion on the primary monitor offers once in a run, `after_ms` after the companions appear
 /// (macOS: the Accessibility permission, `macos/accessibility.rs`; none elsewhere). A click on it
 /// while it says so opens the settings window at `part`. The page asks the app again when the
-/// moment comes (`offer_accessibility`), so it is never said once it's no longer wanted.
+/// moment comes (`first_start`), so it is never said once it's no longer wanted.
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -611,6 +618,13 @@ pub struct Offer {
     pub text: &'static str,
     pub after_ms: u64,
     pub part: &'static str,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FirstStart {
+    Hint,
+    Accessibility,
 }
 
 #[derive(Serialize)]
@@ -623,6 +637,19 @@ pub struct DebugFlags {
 
 // ---------- state ----------
 
+/// Shared by the Tauri channel and the macOS script queue. Only the newest unsent
+/// world is kept (in Overlay::world). Control events use their normal ordered line.
+#[derive(Default)]
+struct Delivery {
+    serial: u64,
+    sent: Option<Instant>,
+    pending: bool,
+    look: Option<Look>,
+    resume: bool,
+    /// New members of a silent page. Reattachment gets them from the cast instead.
+    appearances: Vec<String>,
+}
+
 struct Overlay {
     label: String,
     /// The monitor it covers.
@@ -630,9 +657,16 @@ struct Overlay {
     /// The window: the monitor without its uncovered bottom rows.
     area: Rect,
     native: Option<platform::Native>,
+    opening: desktop::Opening,
     /// Its webview was asked to use little memory (paused, hidden or nobody on it).
     memory_low: bool,
     events: Option<Channel<HostEvent>>,
+    drew: bool,
+    /// Revisions sent to the page for validation. A save that leaves the shown text alone
+    /// doesn't send a new revision.
+    made_revs: BTreeMap<String, u64>,
+    /// Its runtime answers even with no companions or hit regions.
+    answered: Option<Instant>,
     /// Its companions' parts that take clicks, for as long as its page lives.
     lease: lease::Lease,
     /// The last grab its pages spoke of (`press.rs`): their numbers count up.
@@ -644,8 +678,9 @@ struct Overlay {
     device_pixels: bool,
     /// Paused for any reason, as the page was last told.
     paused: bool,
-    /// The last world sent.
+    /// The latest desktop, including changes while the page was busy.
     world: Option<World>,
+    delivery: Delivery,
     /// The cursor feed: when it last sent, where the page last saw the cursor (and whether a
     /// button was down), and whether it was told the cursor is on another monitor.
     feed_at: Option<Instant>,
@@ -662,8 +697,12 @@ impl Overlay {
             monitor,
             area,
             native: None,
+            opening: desktop::Opening::default(),
             memory_low: false,
             events: None,
+            drew: false,
+            made_revs: BTreeMap::new(),
+            answered: None,
             lease: lease::Lease::default(),
             grabs: 0,
             accepting: false,
@@ -671,6 +710,7 @@ impl Overlay {
             device_pixels: false,
             paused: false,
             world: None,
+            delivery: Delivery::default(),
             feed_at: None,
             feed_seen: None,
             feed_out: false,
@@ -724,9 +764,68 @@ impl Overlay {
     }
 
     /// Full screen on its monitor hides and pauses it, unless the overlays stay over full-screen
-    /// apps (`over`, the setting `OVER_FULL_SCREEN`).
-    fn hidden(&self, over: bool) -> bool {
-        self.fullscreen && !over
+    /// apps (`over`, the setting `OVER_FULL_SCREEN`). The tray hides the window in either case.
+    fn hidden(&self, over: bool, tray: bool) -> bool {
+        tray || (self.fullscreen && !over)
+    }
+
+    fn responsive(&self) -> bool {
+        self.events.is_some() && self.answered.is_some_and(|at| at.elapsed() < lease::HOLDS)
+    }
+
+    fn ready(&self) -> bool {
+        self.responsive() && !self.delivery.resume && self.delivery.sent.is_none_or(|at| at.elapsed() < lease::HOLDS)
+    }
+
+    /// Whether its companions count as on screen. A paused page may answer late: a hidden window's timers are slow.
+    fn present(&self) -> bool {
+        self.ready() || (self.paused && self.events.is_some())
+    }
+
+    fn new_world(&mut self, world: World, look: Option<Look>) {
+        self.world = Some(world);
+        self.delivery.pending = true;
+        self.delivery.look = look;
+        self.flush_world();
+    }
+
+    fn flush_world(&mut self) {
+        if self.delivery.pending {
+            if self.delivery.sent.is_some() || !self.responsive() {
+                return;
+            }
+            let Some(world) = self.world.clone() else { return };
+            self.delivery.serial += 1;
+            self.delivery.sent = Some(Instant::now());
+            self.delivery.pending = false;
+            let look = self.delivery.look.take();
+            self.send(HostEvent::World { serial: self.delivery.serial, world, look });
+        }
+        // Both transports keep send order. A wake must follow even a coalesced world.
+        if std::mem::take(&mut self.delivery.resume) {
+            self.send(HostEvent::Resume { stretch: self.lease.stretch() });
+        }
+    }
+
+    fn appear(&mut self, id: &str) {
+        if self.ready() {
+            self.send(HostEvent::Appear { id: id.into() });
+        } else if self.events.is_some() && !self.delivery.appearances.iter().any(|waiting| waiting == id) {
+            self.delivery.appearances.push(id.into());
+        }
+    }
+
+    fn answer(&mut self, world: Option<u64>, now: Instant) {
+        self.answered = Some(now);
+        if world == Some(self.delivery.serial) {
+            self.delivery.sent = None;
+        }
+        self.flush_world();
+        if self.ready() {
+            for id in std::mem::take(&mut self.delivery.appearances) {
+                self.send(HostEvent::Appear { id });
+            }
+        }
     }
 
     fn send(&self, event: HostEvent) {
@@ -741,23 +840,16 @@ impl Overlay {
             return None;
         }
         let s = self.unit();
-        if r.exact {
-            // Never larger than the page has it: what is taken here and not there is a click lost to
-            // the app underneath. (Empty when no whole pixel is in it.)
-            let inner = Rect::new(
-                self.area.left + (r.x * s).ceil() as i32,
-                self.area.top + (r.y * s).ceil() as i32,
-                self.area.left + ((r.x + r.width) * s).floor() as i32,
-                self.area.top + ((r.y + r.height) * s).floor() as i32,
-            );
-            return inner.intersect(&self.area);
-        }
-        let margin = MARGIN * self.pixel_scale();
+        // The page includes the room to catch a moving companion. The desktop cursor has integer
+        // coordinates: [left, right) contains exactly the integers in [ceil(left), ceil(right)).
+        // At 125% both parts thus put a shared edge of 126.25 at 127. Things and clipped parts
+        // (exact) keep only whole pixels strictly within their bounds.
+        let end = |v: f64| if r.exact { (v * s).floor() as i32 } else { (v * s).ceil() as i32 };
         let rect = Rect::new(
-            self.area.left + ((r.x - margin) * s).floor() as i32,
-            self.area.top + ((r.y - margin) * s).floor() as i32,
-            self.area.left + ((r.x + r.width + margin) * s).ceil() as i32,
-            self.area.top + ((r.y + r.height + margin) * s).ceil() as i32,
+            self.area.left + (r.x * s).ceil() as i32,
+            self.area.top + (r.y * s).ceil() as i32,
+            self.area.left + end(r.x + r.width),
+            self.area.top + end(r.y + r.height),
         );
         // Clipped to the overlay: the cursor beyond it belongs to the next one.
         rect.intersect(&self.area)
@@ -770,6 +862,7 @@ impl Overlay {
 struct Pause {
     tray: bool,
     locked: bool,
+    inactive: bool,
     asleep: bool,
     /// The display is off (or `COMPANIONS_DEBUG_POWER` pretends so).
     display: bool,
@@ -779,7 +872,7 @@ struct Pause {
 
 impl Pause {
     fn any(&self) -> bool {
-        self.tray || self.locked || self.asleep || self.display || self.quitting
+        self.tray || self.locked || self.inactive || self.asleep || self.display || self.quitting
     }
 }
 
@@ -841,6 +934,7 @@ impl Sizes {
 struct State {
     overlays: Vec<Overlay>,
     pause: Pause,
+    waiting_for_desktop: bool,
     /// Where the cursor was last seen, and whether the system doesn't say it any more.
     pointer: Option<Pointer>,
     unseen: bool,
@@ -852,6 +946,10 @@ struct State {
     snowballs: Snowballs,
     sizes: Sizes,
     cast: Cast,
+    /// Chosen companions whose files the page couldn't use.
+    unavailable: BTreeSet<String>,
+    /// The default cast is on screen while the chosen companions are unavailable.
+    fallback: bool,
     rng: Rng,
     /// The press that is down, and what is in the hand.
     hand: press::Hand,
@@ -867,9 +965,9 @@ struct State {
     rebuild: bool,
     next_label: u32,
     on_top: desktop::OnTop,
-    /// The first-start hint, until the primary overlay's page takes it.
+    /// The first-start hint, until the primary overlay's page says it showed.
     hint: Option<Hint>,
-    /// The offer, until the primary overlay's page takes it.
+    /// The offer, until the primary overlay's page says it showed.
     offer: Option<Offer>,
     power: PowerState,
     /// The setting "Show over full-screen apps" (`OVER_FULL_SCREEN`).
@@ -880,9 +978,19 @@ struct State {
     show_tickets: u64,
 }
 
+impl State {
+    /// Settings reports who has a live page. A temporary outage never edits the saved cast.
+    fn present(&self) -> Vec<String> {
+        self.cast.members.iter().filter(|m| self.overlays.iter().any(|o| o.monitor.id == m.monitor && o.present()))
+            .map(|m| m.id.clone()).collect()
+    }
+}
+
 pub struct Overlays {
     shared: Arc<Shared>,
     reloads: Mutex<reloads::Reloads>,
+    /// Whoever puts the user's switches in place (`set_places`).
+    turn: Mutex<()>,
 }
 
 struct Shared {
@@ -912,6 +1020,7 @@ impl Overlays {
         let state = State {
             overlays: Vec::new(),
             pause: Pause { display: pretend == Some(Pretend::DisplayOff), ..Pause::default() },
+            waiting_for_desktop: false,
             pointer: None,
             unseen: false,
             drag: None,
@@ -922,6 +1031,8 @@ impl Overlays {
             hand: press::Hand::default(),
             pages: 0,
             cast,
+            unavailable: BTreeSet::new(),
+            fallback: false,
             rng,
             snapshot: None,
             monitors: Vec::new(),
@@ -936,14 +1047,16 @@ impl Overlays {
             shows: BTreeMap::new(),
             show_tickets: 0,
         };
+        let apps = AppsControl::default();
+        apps.set_pace(AppsPace::Off); // No page has attached yet.
         let shared = Shared {
             config,
             started: Instant::now(),
             state: Mutex::new(state),
-            apps: AppsControl::default(),
+            apps,
             stopping: AtomicBool::new(false),
         };
-        Overlays { shared: Arc::new(shared), reloads: Mutex::default() }
+        Overlays { shared: Arc::new(shared), reloads: Mutex::default(), turn: Mutex::default() }
     }
 
     /// A line for a companion on the primary monitor to say once, when its page starts.
@@ -963,9 +1076,40 @@ impl Overlays {
         self.shared.lock().overlays.iter().any(|o| o.label == label)
     }
 
-    /// Who is on screen, on any monitor.
+    /// The whole cast, including companions waiting for their page.
+    #[cfg(test)]
     pub fn cast(&self) -> Vec<String> {
         self.shared.lock().cast.ids()
+    }
+
+    /// A move can finish once each occupied monitor's current page has drawn.
+    /// An intentionally empty cast needs no frame.
+    #[cfg(any(target_os = "macos", test))]
+    pub fn ready_after_move(&self) -> bool {
+        let st = self.shared.lock();
+        !self.shared.stopping.load(Ordering::SeqCst) && st.cast.members.iter().all(|member| {
+            st.overlays.iter().any(|o| o.monitor.id == member.monitor && o.drew)
+        })
+    }
+
+    #[cfg(any(target_os = "macos", test))]
+    fn drew(&self, label: &str, page: u64) -> Result<(), String> {
+        let mut st = self.shared.lock();
+        let i = overlay_index(&st, label)?;
+        let o = &mut st.overlays[i];
+        if o.lease.is_from(page) {
+            o.drew = true;
+        }
+        Ok(())
+    }
+
+    pub fn is_chosen(&self, id: &str) -> bool {
+        let st = self.shared.lock();
+        st.cast.get(id).is_some() || st.unavailable.contains(id)
+    }
+
+    pub fn present(&self) -> Vec<String> {
+        self.shared.lock().present()
     }
 
     /// Whether there is a monitor on which "Extra sharp" changes anything.
@@ -994,10 +1138,14 @@ impl Overlays {
     /// One that had stopped with an error gets another try with its new design.
     pub fn made_saved(&self, id: &str, rev: u64, text: &str) {
         let mut st = self.shared.lock();
-        for o in &st.overlays {
+        for o in &mut st.overlays {
+            if o.events.is_some() && self.shared.config.companions.is_none() {
+                o.made_revs.insert(id.to_string(), rev);
+            }
             o.send(HostEvent::MadeSaved { id: id.to_string(), rev, text: text.to_string() });
         }
         try_again(&self.shared, &mut st, id);
+        self.shared.sync_apps(&st);
     }
 
     /// Who stopped with an error and wasn't tried again since, for the settings window.
@@ -1008,7 +1156,8 @@ impl Overlays {
 
     /// A made companion is gone for every overlay's page. It has left the screen before.
     pub fn made_removed(&self, id: &str, rev: u64) {
-        for o in &self.shared.lock().overlays {
+        for o in &mut self.shared.lock().overlays {
+            o.made_revs.remove(id);
             o.send(HostEvent::MadeRemoved { id: id.to_string(), rev });
         }
     }
@@ -1036,33 +1185,25 @@ impl Overlays {
         desktop::show(shows);
     }
 
-    /// Turned on or off in the settings. On: it appears on the primary monitor the runtime's usual
+    /// Turned on or off in the settings. On: it appears on the first ready monitor the runtime's usual
     /// way (an overlay that isn't up yet gets it when its page starts). Off: it goes with a puff
     /// from whichever monitor it is on, even on its way to another. On for one that is in the cast but
-    /// stopped with an error: it appears again where it was. `then` gets who is on screen
-    /// now, still under the lock, so changes made at the same time are saved and announced in the
-    /// order they happened.
-    pub fn set_on_screen(&self, id: &str, on: bool, then: impl FnOnce(&[String])) {
+    /// stopped with an error: it appears again where it was. Save the whole choice under the lock
+    /// and return only the live list for Settings.
+    pub fn set_on_screen(&self, id: &str, on: bool, save: impl FnOnce(&[String], &BTreeSet<String>)) -> Vec<String> {
         let mut st = self.shared.lock();
-        let State { cast, overlays, monitors, rng, hand, .. } = &mut *st;
+        st.unavailable.remove(id);
+        st.fallback = false;
         if on {
-            let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
-            if cast.add(id, &primary, Instant::now(), rng) {
-                if let Some(o) = overlays.iter().find(|o| o.monitor.id == primary) {
-                    o.send(HostEvent::Appear { id: id.to_string() });
-                }
-                self.shared.log(json!({ "kind": "membership", "id": id, "on": true, "monitor": primary }));
-            } else {
+            if !appear(&self.shared, &mut st, id) {
                 try_again(&self.shared, &mut st, id);
             }
-        } else if let Some(m) = cast.remove(id) {
-            hand.forget(id);
-            if let Some(o) = overlays.iter().find(|o| o.monitor.id == m.monitor) {
-                o.send(HostEvent::Vanish { id: id.to_string() });
-            }
-            self.shared.log(json!({ "kind": "membership", "id": id, "on": false, "monitor": m.monitor }));
+        } else {
+            vanish(&self.shared, &mut st, id);
         }
-        then(&st.cast.ids());
+        self.shared.sync_apps(&st);
+        save(&st.cast.ids(), &st.unavailable);
+        st.present()
     }
 
     /// Show me from the settings window: `id` does `key` now on the overlay that has it (or its
@@ -1090,6 +1231,7 @@ impl Overlays {
         o.send(HostEvent::ShowMe { ticket, id: id.to_string(), key: key.to_string(), with: with.map(String::from), elsewhere });
         self.shared.log(json!({ "kind": "show_me", "id": id, "key": key, "with": with, "overlay": o.label, "ticket": ticket,
             "partner_from": place.partner_from }));
+        self.shared.sync_apps(&st);
         Ok(receiver)
     }
 
@@ -1098,16 +1240,22 @@ impl Overlays {
     pub fn go(&self, id: &str, to: &str) -> Result<(), String> {
         let st = self.shared.lock();
         let monitor = &st.cast.get(id).ok_or_else(|| format!("{id} is not on screen"))?.monitor;
-        let overlay = st.overlays.iter().find(|o| &o.monitor.id == monitor && o.events.is_some()).ok_or("no overlay is ready for it")?;
+        let overlay = st.overlays.iter().find(|o| &o.monitor.id == monitor && o.ready()).ok_or("no overlay is ready for it")?;
         overlay.send(HostEvent::Go { id: id.to_string(), to: to.to_string() });
         Ok(())
     }
 
-    /// The user's switches for where companions go (`places::rules`): the finder follows them at
-    /// once, and every snapshot from then on (so every overlay's world) keeps only what they
-    /// allow. Set at start, before the watcher, and whenever one of them changes.
-    pub fn set_places(&self, rules: SpotRules) {
-        let logged = json!({ "kind": "places", "rules": rules });
+    /// The user's switches for where companions go (`places::rules`): the finder and the watcher
+    /// follow them at once, and every snapshot from then on (so every overlay's world) keeps only
+    /// what they allow. Set at start, before the watcher, and whenever one of them changes. `rules` reads what is saved now. Two
+    /// changes at once take turns at that: else the first one's rules could be put in place last, and stay.
+    pub fn set_places(&self, rules: impl FnOnce() -> SpotRules) {
+        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let rules = rules();
+        let logged = json!({
+            "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
+            "by_hand": rules.by_hand,
+        });
         if self.shared.apps.set_rules(rules) {
             self.shared.log(logged);
         }
@@ -1152,18 +1300,76 @@ impl Overlays {
             if !page_gone(&self.shared, &mut st, label, why) {
                 return;
             }
+            self.shared.sync_apps(&st);
             self.shared.reevaluate(&mut st)
         };
         apply(switches);
     }
 
-    /// The process of the page in the window `label` ended (any window's). Whether it is to load again: not when it has
-    /// ended too often just now (`reloads.rs`); then it stays away until the app starts anew.
-    pub fn page_ended(&self, label: &str) -> bool {
-        self.page_lost(label, "its process ended");
-        let again = self.reloads.lock().unwrap_or_else(|e| e.into_inner()).may(label, Instant::now());
-        self.shared.log(json!({ "kind": "page", "window": label, "ended": true, "again": again }));
-        again
+    fn reloads(&self) -> MutexGuard<'_, reloads::Reloads> {
+        self.reloads.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn page_attached(&self, label: &str, page: u64) {
+        self.reloads().attached(label, page);
+    }
+
+    pub fn window_closed(&self, label: &str) {
+        self.reloads().forget(label);
+    }
+
+    /// The renderer ended. Losing the page is immediate, loading it again waits for the tick.
+    pub fn page_ended(&self, panel: &crate::panel::Panel, label: &str, renderer: bool) {
+        if label == crate::panel::LABEL {
+            if !panel.page_ended() {
+                return;
+            }
+        } else if self.is_overlay(label) {
+            self.page_lost(label, "its process ended");
+        } else {
+            return;
+        }
+        if renderer {
+            self.reloads().ended(label, Instant::now());
+        } else {
+            // Losing WebView2 itself requires restarting the app.
+            self.window_closed(label);
+        }
+        self.shared.log(json!({ "kind": "page", "window": label, "ended": true, "renderer": renderer }));
+    }
+
+    pub fn retry_pages(&self) {
+        self.reloads().retry(Instant::now());
+    }
+
+    fn reload_pages(&self, app: &AppHandle) {
+        let (due, stopped) = {
+            let pages = self.reloads();
+            (pages.due(Instant::now()), pages.stopped())
+        };
+        if !due && stopped == crate::tray::offers_retry(app) {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let host = handle.state::<Overlays>();
+            let labels = host.reloads().take_due(Instant::now());
+            for label in labels {
+                let Some(window) = handle.get_webview_window(&label) else {
+                    host.window_closed(&label);
+                    continue;
+                };
+                if label == crate::panel::LABEL && handle.state::<crate::panel::Panel>().going() {
+                    host.window_closed(&label);
+                    continue;
+                }
+                if window.reload().is_err() {
+                    host.reloads().ended(&label, Instant::now());
+                }
+            }
+            let stopped = host.reloads().stopped();
+            crate::tray::offer_retry(&handle, stopped);
+        });
     }
 
     /// The debug log (when `COMPANIONS_DEBUG=log`), for the rest of the app.
@@ -1211,24 +1417,23 @@ impl Overlays {
             full_screen: st.overlays.iter().any(|o| o.fullscreen),
             over_full_screen: st.over_full_screen,
             paused: st.pause.tray,
-            locked: st.pause.locked,
+            locked: st.pause.locked || st.pause.inactive,
             asleep: st.pause.asleep,
         }
     }
 
     /// The session was locked or unlocked, or the computer sleeps or woke. Coming back, the
     /// overlays first get a fresh look at the desktop, then resume (unless everyone is hidden).
-    pub fn session(&self, app: &AppHandle, event: SessionEvent) {
+    pub fn session(&self, event: SessionEvent) {
         self.shared.log(json!({ "kind": "session", "event": event }));
-        let resuming = matches!(event, SessionEvent::Unlocked | SessionEvent::Resumed | SessionEvent::DisplayOn);
-        if resuming {
-            self.snapshot(app, crate::system::snapshot());
-        }
         let (switches, shows) = {
             let mut st = self.shared.lock();
+            let before = st.pause;
             match event {
                 SessionEvent::Locked => st.pause.locked = true,
                 SessionEvent::Unlocked => st.pause.locked = false,
+                SessionEvent::Inactive => st.pause.inactive = true,
+                SessionEvent::Active => st.pause.inactive = false,
                 SessionEvent::Suspended => st.pause.asleep = true,
                 SessionEvent::Resumed => st.pause.asleep = false,
                 SessionEvent::Power(power) => st.power.real = power,
@@ -1236,6 +1441,12 @@ impl Overlays {
                 SessionEvent::DisplayOn => st.power.display_off = false,
             }
             self.shared.sync_power(&mut st);
+            if (before.locked && !st.pause.locked) || (before.inactive && !st.pause.inactive)
+                || (before.asleep && !st.pause.asleep) || (before.display && !st.pause.display)
+            {
+                st.waiting_for_desktop = true;
+                self.shared.apps.refresh();
+            }
             let shows = self.shared.sync_pause(&mut st);
             (self.shared.reevaluate(&mut st), shows)
         };
@@ -1254,6 +1465,8 @@ impl Overlays {
         if let Some(stats) = crate::system::take_apps_stats() {
             self.shared.log(stats);
         }
+        self.reload_pages(app);
+        crate::panel::refresh_presence(&Parts::of(app));
         let ms = self.shared.idle_ms();
         let (typed, presses) = (crate::system::typed_ms(), crate::system::presses());
         let split = self.shared.config.split_now();
@@ -1268,7 +1481,7 @@ impl Overlays {
                 st.work.presses(count, Duration::from_millis(age), now);
             }
             let worked = if self.shared.config.away { AWAY_MS } else { st.work.since(now).as_millis() as u64 };
-            for o in st.overlays.iter().filter(|o| !o.paused) {
+            for o in st.overlays.iter().filter(|o| !o.paused && o.ready()) {
                 o.send(HostEvent::Idle { ms, active, worked });
             }
             transfer::wander(&self.shared, &mut st);
@@ -1299,7 +1512,7 @@ impl Overlays {
         }
         if split_changed {
             self.shared.log(json!({ "kind": "split", "halves": split }));
-            self.snapshot(app, crate::system::snapshot());
+            self.shared.apps.refresh();
         }
     }
 }
@@ -1330,6 +1543,20 @@ impl Shared {
             map.insert("qpc".into(), json!(platform::timestamp()));
         }
         let _ = log.send(Logged::Line(entry.to_string()));
+    }
+
+    fn log_world(&self, label: &str, world: &World) {
+        if self.logging() {
+            let Ok(mut world) = serde_json::to_value(world) else { return };
+            if let Some(surfaces) = world["surfaces"].as_array_mut() {
+                for surface in surfaces {
+                    if let Some(surface) = surface.as_object_mut() {
+                        surface.remove("app");
+                    }
+                }
+            }
+            self.log(json!({ "kind": "world", "overlay": label, "world": world }));
+        }
     }
 
     /// Webviews with nothing to show (paused, hidden by full screen, nobody on the monitor) are
@@ -1365,27 +1592,38 @@ impl Shared {
         self.log(json!({ "kind": "power", "mode": mode, "real": p.real, "pretend": p.pretend, "display_off": p.display_off }));
     }
 
-    /// Spots inside apps are looked for only while someone is on screen and nothing pauses
-    /// them, less often on battery, and measured for the smallest of them: the finder hears it at once.
+    /// Only an answering page with somebody on it can use places. A Show me can bring a visitor
+    /// to an otherwise empty page. Keep the same measurements across pauses and monitor changes.
     fn sync_apps(&self, st: &State) {
-        let on_screen = st.cast.ids();
-        self.apps.set_size(st.sizes.smallest(&on_screen));
-        let pace = apps_pace(on_screen.is_empty(), st.pause.any(), st.power.mode);
+        let watching = st.overlays.iter().any(|o| {
+            !o.paused && o.ready()
+                && (st.cast.members.iter().any(|m| m.monitor == o.monitor.id && m.failed.is_none())
+                    || st.shows.values().any(|(label, _)| label == &o.label))
+        });
+        if watching {
+            self.apps.set_size(st.sizes.smallest(&st.cast.ids()));
+        }
+        let pace = apps_pace(watching, st.power.mode);
         if self.apps.set_pace(pace) {
             self.log(json!({ "kind": "apps", "pace": pace }));
         }
     }
 
+    fn refreshed(&self, st: &mut State) {
+        if !self.apps.pending() {
+            st.waiting_for_desktop = false;
+        }
+    }
+
     /// Tells every page whether it is paused now (the tray, the session, the display, full
     /// screen on its monitor unless the overlays stay over it); returns the windows to hide or
-    /// show (full screen hides the window itself).
+    /// show (full screen and Hide everyone hide the window itself).
     fn sync_pause(&self, st: &mut State) -> Vec<desktop::Show> {
-        self.sync_apps(st);
-        let any = st.pause.any();
+        let any = st.pause.any() || st.waiting_for_desktop;
         let over = st.over_full_screen;
         let (mut shows, mut pausing) = (Vec::new(), Vec::new());
         for o in st.overlays.iter_mut() {
-            let hidden = o.hidden(over);
+            let hidden = o.hidden(over, st.pause.tray);
             let paused = any || hidden;
             if paused != o.paused {
                 o.paused = paused;
@@ -1393,20 +1631,26 @@ impl Shared {
                     o.lease.pause();
                     pausing.push(o.label.clone());
                 }
-                o.send(if paused { HostEvent::Pause } else { HostEvent::Resume { stretch: o.lease.stretch() } });
+                o.delivery.resume = !paused;
+                if paused {
+                    o.send(HostEvent::Pause);
+                } else {
+                    o.flush_world();
+                }
                 o.feed_at = None;
                 o.feed_seen = None;
                 o.feed_out = false;
             }
             if let Some(native) = &o.native {
                 if platform::want_shown(native, !hidden) {
-                    shows.push(desktop::Show { native: native.clone(), shown: !hidden });
+                    shows.push(native.clone());
                 }
             }
         }
         for label in pausing {
             press::leaves(self, st, &label, "paused");
         }
+        self.sync_apps(st);
         shows
     }
 
@@ -1444,9 +1688,21 @@ impl Shared {
             watch_input(&mut st, now, || Duration::from_millis(crate::system::idle_ms()));
         }
         press::tick(&mut st, now);
-        let switches = self.expire(&mut st, now);
+        let mut switches = self.expire(&mut st, now);
+        switches.extend(self.released(&mut st, |o| o.native.as_ref().is_some_and(platform::lets_through)));
         self.feed(&mut st);
         switches
+    }
+
+    /// The watch let the mouse through (`watch.rs`) while the main thread was silent. It answers again, so whoever is under the
+    /// mouse takes it again.
+    fn released(&self, st: &mut State, lets_through: impl Fn(&Overlay) -> bool) -> Vec<Switch> {
+        let mut any = false;
+        for o in st.overlays.iter_mut().filter(|o| o.accepting && lets_through(o)) {
+            o.accepts(false);
+            any = true;
+        }
+        if any { self.reevaluate(st) } else { Vec::new() }
     }
 
     /// The boxes of pages that said nothing for too long are gone.
@@ -1470,7 +1726,7 @@ impl Shared {
         let host = st.hand.guest_of().map(String::from);
         let now = Instant::now();
         for o in st.overlays.iter_mut() {
-            if o.paused || o.events.is_none() {
+            if o.paused || !o.ready() {
                 continue;
             }
             let hosting = host.as_deref() == Some(o.label.as_str());
@@ -1566,20 +1822,45 @@ fn start_tracker(shared: Arc<Shared>) {
 
 // ---------- commands (the overlay page calls these) ----------
 
-/// One that stopped with an error appears again on the overlay that has it, and that is forgotten.
-/// Nothing for one that didn't stop.
+/// Prefer the primary, then another ready page. If none answers, wait on the primary.
+fn appear(shared: &Shared, st: &mut State, id: &str) -> bool {
+    let monitor = st.overlays.iter().find(|o| o.ready()).map(|o| &o.monitor).or_else(|| st.monitors.first())
+        .map(|m| m.id.clone()).unwrap_or_default();
+    if !st.cast.add(id, &monitor, Instant::now(), &mut st.rng) {
+        return false;
+    }
+    if let Some(o) = st.overlays.iter_mut().find(|o| o.monitor.id == monitor) {
+        o.appear(id);
+    }
+    shared.log(json!({ "kind": "membership", "id": id, "on": true, "monitor": monitor }));
+    true
+}
+
+fn vanish(shared: &Shared, st: &mut State, id: &str) -> bool {
+    let Some(m) = st.cast.remove(id) else { return false };
+    st.hand.forget(id);
+    if let Some(o) = st.overlays.iter_mut().find(|o| o.monitor.id == m.monitor) {
+        o.delivery.appearances.retain(|waiting| waiting != id);
+        o.send(HostEvent::Vanish { id: id.to_string() });
+    }
+    shared.log(json!({ "kind": "membership", "id": id, "on": false, "monitor": m.monitor }));
+    true
+}
+
+/// One that stopped with an error appears again on the overlay that has it.
 fn try_again(shared: &Shared, st: &mut State, id: &str) {
     let State { cast, overlays, .. } = &mut *st;
     let Some(m) = cast.get_mut(id) else { return };
     if m.failed.take().is_none() {
         return;
     }
-    if let Some(o) = overlays.iter().find(|o| o.monitor.id == m.monitor) {
-        o.send(HostEvent::Appear { id: id.to_string() });
+    if let Some(o) = overlays.iter_mut().find(|o| o.monitor.id == m.monitor) {
+        o.appear(id);
     }
     shared.log(json!({ "kind": "membership", "id": id, "again": true, "monitor": m.monitor }));
 }
 
+/// (The page of `label` knows this answer: `report` in app/overlay.js.)
 fn overlay_index(st: &State, label: &str) -> Result<usize, String> {
     st.overlays.iter().position(|o| o.label == label).ok_or_else(|| format!("{label} is not an overlay"))
 }
@@ -1597,7 +1878,11 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
         if o.events.take().is_some() {
             shared.log(json!({ "kind": "page_gone", "overlay": label, "why": why }));
         }
+        o.answered = None;
+        o.delivery = Delivery::default();
         o.lease.lost();
+        o.drew = false;
+        o.made_revs.clear();
     }
     true
 }
@@ -1624,24 +1909,68 @@ fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
 /// No made companion comes or goes meanwhile, so the page knows everyone who is on its monitor.
 #[tauri::command]
 pub async fn attach(window: WebviewWindow, events: Channel<HostEvent>) -> Result<OverlayConfig, String> {
-    attach_page(&Parts::of(window.app_handle()), window.label(), events)
+    let view = window.clone();
+    attach_window(&Parts::of(window.app_handle()), window.label(), events, move |script| view.eval(script))
+}
+
+fn attach_window(
+    parts: &Parts<'_>,
+    label: &str,
+    events: Channel<HostEvent>,
+    run: impl Fn(String) -> tauri::Result<()> + Send + 'static,
+) -> Result<OverlayConfig, String> {
+    attach_page(parts, label, |page| if cfg!(target_os = "macos") { as_data(page, run) } else { Ok(events) })
+}
+
+/// A page's events on macOS: `run` gets each of them as a script that is one call with one argument, all of it JSON
+/// (`fromApp` in app/overlay.js). WebKit reads such a script as data. Any other it compiles and keeps for a while, up to
+/// 2000 of them, and Tauri's channel makes every event a script like no other, with a number in it. A played day of four
+/// hours made the page 10 to 20 MB larger that way, and nothing larger like this. (On Windows the page didn't grow in
+/// hours, so there the channel stays.)
+///
+/// `run` is only ever called on a thread of the page's own, one event after the other. A script that is asked for on the main
+/// thread runs at once, and one asked for on any other waits until the main thread gets to it. So with events sent from both,
+/// a later one could overtake an earlier one: the `Cancel` of a grab the `Hold` it ends, and the page would hold a companion
+/// that nobody lets go. (Tauri's channel numbers its events for that.) From one other thread all of them wait in one line, in
+/// the order they were sent under the overlays' lock. One that can't be run costs only itself: the next ones don't wait
+/// for it. The thread ends with the page's channel, but a script can still be waiting when the same window loads anew.
+/// The page takes only events with the number it got from `attach`.
+fn as_data(page: u64, run: impl Fn(String) -> tauri::Result<()> + Send + 'static) -> Result<Channel<HostEvent>, String> {
+    let (line, scripts) = mpsc::channel::<String>();
+    std::thread::Builder::new()
+        .name("companions-page".into())
+        .spawn(move || {
+            for script in scripts {
+                let _ = run(script);
+            }
+        })
+        .map_err(|e| format!("the page can't be sent events: {e}"))?;
+    Ok(Channel::new(move |body| {
+        // (No event is anything but JSON.)
+        if let InvokeResponseBody::Json(event) = body {
+            let _ = line.send(format!("fromApp([{page},{event}])"));
+        }
+        Ok(())
+    }))
 }
 
 /// `attach` for the page of the overlay `label`.
-fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Result<OverlayConfig, String> {
+fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Result<Channel<HostEvent>, String>) -> Result<OverlayConfig, String> {
     let _still = parts.made.hold(); // before the overlays' lock (`made.rs`)
     let shared = &parts.overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, label)?;
+    let page = st.pages + 1;
+    let events = events(page)?;
     page_gone(shared, &mut st, label, "attached anew");
     let snapshot = st.snapshot.clone();
     let State { overlays: list, cast, hint, offer, power, pages, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
-    *pages += 1;
-    let page = *pages;
+    *pages = page;
     o.lease.begin(page);
+    parts.overlays.page_attached(label, page);
     o.events = Some(events);
     o.feed_at = None;
     o.feed_seen = None;
@@ -1653,8 +1982,15 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
         m.failed = None; // the page tries it anew, and says so if it stops again
     }
     let s = o.unit();
+    let made = parts.made.shown();
+    // A secondary can become primary without loading a new page.
+    let validate = shared.config.companions.is_none();
+    if validate {
+        o.made_revs = made.files.iter().map(|file| (file.id.clone(), file.rev)).collect();
+    }
     let config = OverlayConfig {
         label: o.label.clone(),
+        report_first_frame: cfg!(target_os = "macos"),
         page,
         stretch: o.lease.stretch(),
         primary: o.monitor.primary,
@@ -1666,27 +2002,177 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
         world: o.world.clone(),
         companions,
         store: parts.settings.values(),
-        made: parts.made.shown(),
-        hint: if o.monitor.primary { hint.take() } else { None },
-        offer: if o.monitor.primary { offer.take() } else { None },
+        made,
+        report_made: o.monitor.primary && validate,
+        hint: if o.monitor.primary { *hint } else { None },
+        offer: if o.monitor.primary { *offer } else { None },
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         paused: o.paused,
         power: power.mode,
         debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, measure: shared.config.measure, fps: shared.config.fps },
     };
     shared.log(json!({
-        "kind": "attach", "overlay": config.label, "companions": config.companions, "paused": config.paused,
+        "kind": "attach", "overlay": config.label, "companions": config.companions.len(), "paused": config.paused,
         "settings": config.store.len(), "hint": config.hint.is_some(), "offer": config.offer,
     }));
     // The world the page starts with (later ones are logged as they are sent).
     if let Some(world) = &config.world {
-        shared.log(json!({ "kind": "world", "overlay": config.label, "world": world }));
+        shared.log_world(&config.label, world);
     }
+    shared.sync_apps(&st);
     Ok(config)
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn first_frame(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, page: u64) -> Result<(), String> {
+    overlays.drew(window.label(), page)
+}
+
+#[derive(Deserialize)]
+pub struct MadeReady {
+    id: String,
+    rev: u64,
+    ready: bool,
+}
+
+/// The primary page has finished loading these designs, including their moves.
+#[tauri::command]
+pub async fn made_ready(window: WebviewWindow, page: u64, files: Vec<MadeReady>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        page_made_ready(&Parts::of(window.app_handle()), window.label(), page, &files)
+    }).await.map_err(|e| e.to_string())?
+}
+
+fn page_made_ready(parts: &Parts<'_>, label: &str, page: u64, files: &[MadeReady]) -> Result<(), String> {
+    let _still = parts.made.hold();
+    let shared = &parts.overlays.shared;
+    let mut st = shared.lock();
+    let i = overlay_index(&st, label)?;
+    let o = &st.overlays[i];
+    if shared.config.companions.is_some() || !o.monitor.primary || !o.lease.is_from(page) {
+        return Ok(());
+    }
+    let mut changed = false;
+    for MadeReady { id, rev, ready } in files {
+        if st.overlays[i].made_revs.get(id) != Some(rev) || !parts.made.is_companion(id) {
+            continue;
+        }
+        if *ready {
+            if st.unavailable.remove(id) {
+                if std::mem::take(&mut st.fallback) {
+                    for id in crate::cast::DEFAULT_CAST {
+                        vanish(shared, &mut st, id);
+                    }
+                }
+                changed |= appear(shared, &mut st, id);
+            }
+        } else if vanish(shared, &mut st, id) {
+            st.unavailable.insert(id.clone());
+            changed = true;
+        }
+    }
+    if changed {
+        let saved = parts.settings.get(crate::cast::SAVED_KEY);
+        if st.cast.members.is_empty() && !crate::cast::restore(saved.as_deref(), |_| false).is_empty() {
+            for id in crate::cast::DEFAULT_CAST {
+                appear(shared, &mut st, id);
+            }
+            st.fallback = true;
+        }
+        shared.sync_apps(&st);
+        parts.panel.cast_changed(crate::panel::OnScreen { rev: parts.made.next_rev(), companions: st.present() });
+    }
+    Ok(())
+}
+
+/// A live overlay answers even on an empty monitor. An old document cannot renew its replacement.
+#[tauri::command]
+pub async fn page_alive(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, page: u64, world: Option<u64>) -> Result<(), String> {
+    let now = Instant::now();
+    if window.label() == crate::panel::LABEL || answered(&overlays.shared, window.label(), page, world, now)? {
+        overlays.reloads().alive(window.label(), page, now);
+    }
+    Ok(())
+}
+
+/// The current primary page asks if a message is still due, then acknowledges a drawn bubble.
+#[tauri::command]
+pub async fn first_start(
+    window: WebviewWindow,
+    overlays: tauri::State<'_, Overlays>,
+    settings: tauri::State<'_, crate::settings::Settings>,
+    page: u64,
+    kind: FirstStart,
+    shown: bool,
+) -> Result<bool, String> {
+    let accepted = first_start_from(&overlays.shared, window.label(), page, kind, shown, |offer| {
+        if let Some(offer) = offer {
+            #[cfg(target_os = "macos")]
+            return crate::macos::accessibility::first_start(&settings, offer.text, shown);
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = offer;
+                return Ok(false);
+            }
+        }
+        if shown {
+            settings.set(HINTED, "1").map_err(|e| e.to_string())?;
+        }
+        Ok(true)
+    })?;
+    if matches!(kind, FirstStart::Accessibility) && !shown {
+        overlays.logger()(json!({ "kind": "accessibility", "event": "offer", "offer": accepted, "overlay": window.label() }));
+    }
+    Ok(accepted)
+}
+
+fn first_start_from(
+    shared: &Shared,
+    label: &str,
+    page: u64,
+    kind: FirstStart,
+    shown: bool,
+    accept: impl FnOnce(Option<Offer>) -> Result<bool, String>,
+) -> Result<bool, String> {
+    let mut st = shared.lock();
+    if !st.overlays.iter().any(|o| o.label == label && o.monitor.primary && o.lease.is_from(page)) {
+        return Ok(false);
+    }
+    let offer = match kind {
+        FirstStart::Hint if st.hint.is_some() => None,
+        FirstStart::Accessibility if st.offer.is_some() => st.offer,
+        _ => return Ok(false),
+    };
+    let accepted = accept(offer)?;
+    if accepted && shown {
+        match kind {
+            FirstStart::Hint => st.hint = None,
+            FirstStart::Accessibility => st.offer = None,
+        }
+    }
+    Ok(accepted)
+}
+
+fn answered(shared: &Shared, label: &str, page: u64, world: Option<u64>, now: Instant) -> Result<bool, String> {
+    let mut st = shared.lock();
+    let i = overlay_index(&st, label)?;
+    let o = &mut st.overlays[i];
+    if !o.lease.is_from(page) {
+        return Ok(false);
+    }
+    let before = o.ready();
+    o.answer(world, now);
+    let ready = o.ready();
+    // The tick notices silence. The first answer starts the finder again immediately.
+    if ready != before {
+        shared.sync_apps(&st);
+    }
+    Ok(ready)
+}
+
 /// Where the page takes clicks now: parts of its companions and things, in its pixels. Sent when it changed, and again
-/// before a second is over while there is any (`lease.rs`: with the page, the stretch between two pauses, and a number).
+/// as frames are drawn (`lease.rs`: with the page, the stretch between two pauses, and a number).
 #[tauri::command]
 pub async fn set_hit_regions(
     window: WebviewWindow,
@@ -1768,6 +2254,7 @@ pub async fn wandered(
     let mut st = shared.lock();
     let i = overlay_index(&st, window.label())?;
     transfer::wandered(shared, &mut st, i, &id, transfer::Wandered { side, gone, x, stay });
+    shared.sync_apps(&st);
     Ok(())
 }
 
@@ -1798,11 +2285,12 @@ fn page_failed(parts: &Parts<'_>, label: &str, id: &str, text: &str, last: bool)
     let i = overlay_index(&st, label)?;
     let State { overlays, cast, hand, .. } = &mut *st;
     let member = cast.get_mut(id).filter(|m| m.monitor == overlays[i].monitor.id);
-    shared.log(json!({ "kind": "failed", "overlay": label, "id": id, "text": text, "last": last, "counts": member.is_some() }));
+    shared.log(json!({ "kind": "failed", "overlay": label, "id": id, "last": last, "counts": member.is_some() }));
     let Some(m) = member else { return Ok(()) };
     let failure = Failure { text: text.chars().take(MOST_TEXT).collect(), last };
     m.failed = Some(failure.clone());
     hand.forget(id);
+    shared.sync_apps(&st);
     // Under the lock, so a window that attaches now hears it or finds it in its list, or both.
     parts.panel.failed(Failed { id: id.to_string(), failure });
     Ok(())
@@ -1818,13 +2306,16 @@ fn stage<'a>(
     place: &ShowPlace,
     with: Option<&str>,
 ) -> Result<Option<&'a Overlay>, String> {
-    let Some(o) = overlays.iter().find(|o| o.monitor.id == place.monitor && o.events.is_some()) else {
+    let Some(o) = overlays.iter().find(|o| o.monitor.id == place.monitor && o.ready()) else {
         return Err("no overlay is ready for it".into());
     };
     if o.paused {
         return Ok(None);
     }
     if let (Some(w), Some(from)) = (with, &place.partner_from) {
+        if !overlays.iter().any(|left| &left.monitor.id == from && left.ready()) {
+            return Err("the partner's overlay isn't ready".into());
+        }
         if cast.get(w).is_some_and(|m| m.leaving.is_some()) || dragged == Some(w) {
             return Err(format!("{w} is on its way to another monitor"));
         }
@@ -1866,6 +2357,7 @@ pub async fn shown(
     if let Some((_, answer)) = st.shows.remove(&ticket) {
         let _ = answer.send(Shown { played, reason: reason.clone() });
     }
+    shared.sync_apps(&st);
     shared.log(json!({ "kind": "shown", "ticket": ticket, "played": played, "reason": reason, "overlay": window.label() }));
     Ok(())
 }
@@ -1939,6 +2431,64 @@ mod tests {
     }
 
     #[test]
+    fn of_two_changes_at_once_the_rules_read_last_are_put_in_place_last() {
+        let mut config = Config::from_env();
+        config.log = None;
+        let overlays = Overlays::new(config);
+        let (first, second) = (SpotRules::new(true, true, true, ["one"]), SpotRules::new(true, true, true, ["one", "two"]));
+        std::thread::scope(|both| {
+            let (reads, read) = mpsc::channel();
+            let (goes_on, go_on) = mpsc::channel::<()>();
+            let (of, rules) = (&overlays, first.clone());
+            both.spawn(move || {
+                of.set_places(move || {
+                    reads.send(()).unwrap();
+                    // (Without turns the second one is through long before this.)
+                    let _ = go_on.recv_timeout(Duration::from_millis(300));
+                    rules
+                })
+            });
+            read.recv().unwrap();
+            overlays.set_places(|| second.clone());
+            drop(goes_on);
+        });
+        assert!(overlays.shared.apps.rules() == second);
+    }
+
+    #[test]
+    fn place_and_world_logs_omit_program_identifiers() {
+        let (log, received) = mpsc::channel();
+        let mut config = Config::from_env();
+        config.log = Some(log);
+        let overlays = Overlays::new(config);
+        let app = "example-private-editor";
+        overlays.set_places(|| SpotRules::new(true, true, true, [app]).with_windows_off([app]));
+        let world = World {
+            viewport: crate::system::Viewport { width: 1000.0, height: 800.0, dpr: 1.0 },
+            ceiling: 0.0,
+            floor: crate::system::Floor { x1: 0.0, x2: 1000.0, y: 800.0, z: 1, weight: 0.4 },
+            surfaces: vec![crate::system::Surface {
+                id: "win:1:spot".into(), owner_id: "win:1".into(), kind: "edge", x1: 100.0, x2: 500.0, y: 300.0,
+                weight: 2.0, from: None, to: None, edge: None, scale: None, room: None, clearance: None, sit: None, inside: None,
+                at: None, pill: None, wall_side: None, by_hand: false, near: None, app: Some(app.into()), slide: None,
+            }],
+            occluders: Vec::new(), over: Vec::new(), by_hand: false,
+        };
+        overlays.shared.log_world("overlay-0", &world);
+        let lines: Vec<Value> = received.try_iter().filter_map(|line| match line {
+            Logged::Line(line) => {
+                assert!(!line.contains(app));
+                Some(serde_json::from_str(&line).unwrap())
+            }
+            Logged::Finish(_) => None,
+        }).collect();
+        assert!(lines.iter().any(|e| e["kind"] == "places"));
+        let line = lines.iter().find(|e| e["kind"] == "world").unwrap();
+        assert_eq!(line["world"]["surfaces"][0]["id"], "win:1:spot");
+        assert!(line["world"]["surfaces"][0].get("app").is_none());
+    }
+
+    #[test]
     fn over_full_screen_follows_the_saved_value_where_the_system_has_the_switch() {
         // macOS: on until switched.
         assert!(over_full_screen_with(Some(true), None));
@@ -1963,6 +2513,28 @@ mod tests {
     }
 
     #[test]
+    fn a_move_waits_for_the_current_page_to_draw_unless_the_cast_is_empty() {
+        with_two_overlays("move", |parts| {
+            let overlays = parts.overlays;
+            assert!(overlays.ready_after_move());
+            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            assert!(!overlays.ready_after_move(), "the native windows alone aren't enough");
+            let (empty, _) = attached(parts, "overlay-1");
+            overlays.drew("overlay-1", empty.page).unwrap();
+            let (old, _) = attached(parts, "overlay-0");
+            assert_eq!(old.companions, ["bit"]);
+            assert!(!overlays.ready_after_move(), "the catalog may still fail after attach");
+            let (new, _) = attached(parts, "overlay-0");
+            overlays.drew("overlay-0", old.page).unwrap();
+            assert!(!overlays.ready_after_move());
+            overlays.drew("overlay-0", new.page).unwrap();
+            assert!(overlays.ready_after_move());
+            overlays.page_lost("overlay-0", "reload");
+            assert!(!overlays.ready_after_move());
+        });
+    }
+
+    #[test]
     fn the_settings_window_knows_whether_there_is_such_a_screen() {
         with_two_overlays("fine-screen", |parts| {
             assert!(!parts.overlays.fine_screen());
@@ -1970,6 +2542,179 @@ mod tests {
             assert_eq!(parts.overlays.fine_screen(), HALVES_CANVAS, "plugged in later, where the overlays go by it");
             let (config, _) = attached(parts, "overlay-0");
             assert_eq!(serde_json::to_value(&config).unwrap()["halvesCanvas"], json!(HALVES_CANVAS));
+        });
+    }
+
+    #[test]
+    fn settings_loses_its_dead_channel_and_gets_a_bounded_set_of_reloads() {
+        with_two_overlays("settings-renderer", |parts| {
+            let label = crate::panel::LABEL;
+            let host = parts.overlays;
+            let later = || Instant::now() + Duration::from_secs(60);
+            for page in 1..=6 {
+                let heard = parts.panel.listen();
+                host.page_attached(label, page);
+                host.page_ended(parts.panel, label, true);
+                parts.panel.paused(true);
+                assert!(heard.lock().unwrap().is_empty());
+                let due = host.reloads().take_due(later());
+                assert_eq!(due.len(), usize::from(page < 6));
+            }
+            assert!(host.reloads().stopped());
+            host.window_closed(label);
+            assert!(!host.reloads().stopped());
+        });
+    }
+
+    #[test]
+    fn one_missing_window_retries_on_its_own_without_a_monitor_change() {
+        with_two_overlays("opening", |parts| {
+            let shared = &parts.overlays.shared;
+            shared.lock().next_label = 2;
+            let start = Instant::now();
+            let mut tried = Vec::new();
+            for sec in 0..20 {
+                desktop::open_due(shared, || start + Duration::from_secs(sec), |label, area, _| {
+                    tried.push((sec, label.to_owned()));
+                    if area.left == 0 { Err(tauri::Error::WebviewNotFound) } else { Ok(()) }
+                });
+            }
+            assert_eq!(tried, [(0, 0), (0, 1), (1, 2), (3, 3), (7, 4)].map(|(s, n)| (s, format!("overlay-{n}"))));
+        });
+    }
+
+    #[test]
+    fn returning_to_the_session_and_unlocking_each_clear_only_their_own_pause() {
+        use SessionEvent::{Active, Inactive, Locked, Unlocked};
+        with_two_overlays("switch-user", |parts| {
+            let host = parts.overlays;
+            let shared = &host.shared;
+            let (_, heard) = attached(parts, "overlay-0");
+            for (first, last) in [(Active, Unlocked), (Unlocked, Active)] {
+                host.session(Locked);
+                host.session(Inactive);
+                host.session(first);
+                host.session(first);
+                assert!(shared.apps.take_refresh());
+                {
+                    let mut st = shared.lock();
+                    shared.refreshed(&mut st);
+                    shared.sync_pause(&mut st);
+                    assert!(st.pause.any() && st.overlays[0].paused);
+                }
+                assert!(only(&heard, &["resume"]).is_empty());
+                host.session(last);
+                assert!(shared.apps.take_refresh());
+                let mut st = shared.lock();
+                shared.refreshed(&mut st);
+                shared.sync_pause(&mut st);
+                assert!(!st.pause.any() && !st.overlays[0].paused);
+                heard.lock().unwrap().clear();
+            }
+        });
+    }
+
+    #[test]
+    fn a_wake_refits_settings_even_when_the_overlays_can_stay() {
+        with_two_overlays("wake-fit", |parts| {
+            let host = parts.overlays;
+            let shared = &host.shared;
+            let mut snapshot = Snapshot { monitors: shared.lock().monitors.clone(), ..Snapshot::default() };
+            desktop::update(shared, snapshot.clone());
+            assert!(!desktop::update(shared, snapshot.clone()).fit_settings);
+            host.session(SessionEvent::Suspended);
+            host.session(SessionEvent::Resumed);
+            assert!(shared.apps.take_refresh());
+            snapshot.monitors[0].work.bottom -= 50;
+            let changes = desktop::update(shared, snapshot.clone());
+            assert!(changes.fit_settings && !changes.rebuild);
+            assert!(!shared.lock().overlays[0].paused);
+            snapshot.monitors[0].scale = 1.5;
+            let changes = desktop::update(shared, snapshot);
+            assert!(changes.fit_settings && changes.rebuild);
+        });
+    }
+
+    #[test]
+    fn waking_waits_for_the_watcher_even_when_nothing_changed() {
+        with_two_overlays("wake", |parts| {
+            use crate::system::{AppWindow, On, Spot, SpotKind};
+            let host = parts.overlays;
+            let shared = &host.shared;
+            let icon = Spot {
+                id: "icon".into(), on: On::Desktop, kind: SpotKind::Edge, x1: 100, x2: 200, y: 200,
+                room: None, bar: None, line: None, at_left: false, stand_only: false, by_hand: false, hold: Default::default(),
+                weight: 1.0, app: String::new(), app_name: String::new(),
+            };
+            let text = Spot {
+                id: "seat".into(), on: On::Window(1), kind: SpotKind::Line,
+                x1: 500, x2: 600, line: Some(20), ..icon.clone()
+            };
+            let snapshot = Snapshot {
+                monitors: shared.lock().monitors.clone(),
+                windows: vec![AppWindow {
+                    id: 1, pid: 1, owner: String::new(), class: String::new(),
+                    bounds: Rect::new(300, 100, 800, 600), z: 1, in_parts: None,
+                }],
+                spots: vec![icon, text],
+                ..Snapshot::default()
+            };
+            let publish = || assert!(!desktop::update(shared, snapshot.clone()).rebuild);
+            publish();
+            let (config, heard) = attached(parts, "overlay-0");
+            let surfaces = &config.world.as_ref().unwrap().surfaces;
+            assert!(surfaces.iter().any(|s| s.id.ends_with(":icon:top")));
+            assert!(surfaces.iter().any(|s| s.id.ends_with(":seat:t")));
+            for (off, on) in [
+                (SessionEvent::Suspended, SessionEvent::Resumed),
+                (SessionEvent::Locked, SessionEvent::Unlocked),
+                (SessionEvent::Inactive, SessionEvent::Active),
+                (SessionEvent::DisplayOff, SessionEvent::DisplayOn),
+            ] {
+                heard.lock().unwrap().clear();
+                host.session(off);
+                host.session(on);
+                publish(); // a look already in progress before wake
+                assert!(shared.lock().overlays[0].paused);
+                assert!(shared.apps.take_refresh(), "even an identical picture must be published");
+                assert!(!desktop::update(shared, Snapshot::default()).rebuild);
+                assert!(shared.lock().overlays[0].paused, "the displays are still coming back");
+                publish();
+                assert_eq!(shared.lock().overlays[0].world, config.world);
+                assert_eq!(only(&heard, &["pause", "resume", "world"]).iter().map(|e| e["type"].clone()).collect::<Vec<_>>(),
+                    [json!("pause"), json!("resume")]);
+            }
+        });
+    }
+
+    #[test]
+    fn every_page_hears_at_once_that_a_window_is_switched_off_though_nothing_moved() {
+        with_two_overlays("barred", |parts| {
+            use crate::system::AppWindow;
+            let shared = &parts.overlays.shared;
+            // Across both monitors.
+            let window = AppWindow {
+                id: 1, pid: 1, owner: String::new(), class: String::new(),
+                bounds: Rect::new(1500, 100, 2500, 600), z: 1, in_parts: None,
+            };
+            let on = Snapshot { monitors: shared.lock().monitors.clone(), windows: vec![window], ..Snapshot::default() };
+            let off = Snapshot { barred: vec![1], ..on.clone() };
+            let publish = |snapshot: &Snapshot| assert!(!desktop::update(shared, snapshot.clone()).rebuild);
+            publish(&on);
+            let pages = ["overlay-0", "overlay-1"].map(|label| (label, attached(parts, label)));
+            for (n, (snapshot, tops)) in [(&off, 0), (&on, 1)].into_iter().enumerate() {
+                publish(snapshot);
+                publish(snapshot); // the next look, with nothing new in it
+                for (label, (config, heard)) in &pages {
+                    let worlds = only(heard, &["world"]);
+                    assert_eq!(worlds.len(), n + 1, "{label}");
+                    let world = &worlds[n]["world"];
+                    assert_eq!(world["surfaces"].as_array().unwrap().len(), tops);
+                    assert_eq!(world["occluders"].as_array().unwrap().len(), 1, "it hides what is behind it either way");
+                    assert_eq!(world["occluders"][0]["walkable"], if tops == 0 { json!(false) } else { Value::Null });
+                    answered(shared, label, config.page, Some(n as u64 + 1), Instant::now()).unwrap();
+                }
+            }
         });
     }
 
@@ -1983,7 +2728,179 @@ mod tests {
             }
             Ok(())
         });
-        (attach_page(parts, label, events).unwrap(), heard)
+        let config = attach_page(parts, label, |_| Ok(events)).unwrap();
+        answered(&parts.overlays.shared, label, config.page, None, Instant::now()).unwrap();
+        (config, heard)
+    }
+
+    /// A window whose page runs scripts as on macOS: one asked for on the main thread (the test's) at once, one asked for on
+    /// any other when the main thread gets to it (`turn`).
+    struct Scripts {
+        main: std::thread::ThreadId,
+        ran: Mutex<Vec<String>>,
+        waiting: Mutex<Vec<String>>,
+    }
+
+    impl Scripts {
+        fn new() -> Arc<Scripts> {
+            Arc::new(Scripts { main: std::thread::current().id(), ran: Mutex::default(), waiting: Mutex::default() })
+        }
+        fn evaluator(self: &Arc<Self>) -> impl Fn(String) -> tauri::Result<()> + Send + 'static {
+            let window = Arc::clone(self);
+            move |script: String| {
+                if script.contains("can't be run") {
+                    return Err(tauri::Error::WebviewNotFound);
+                }
+                let at_once = std::thread::current().id() == window.main;
+                if at_once { &window.ran } else { &window.waiting }.lock().unwrap().push(script);
+                Ok(())
+            }
+        }
+        /// On macOS only the window's evaluator stands in. Elsewhere exercise the same scripts directly.
+        fn attach(self: &Arc<Self>, parts: &Parts<'_>, label: &str) -> OverlayConfig {
+            let config = if cfg!(target_os = "macos") {
+                let events = Channel::new(|_| panic!("macOS sent the event through the page's channel"));
+                attach_window(parts, label, events, self.evaluator()).unwrap()
+            } else {
+                attach_page(parts, label, |page| as_data(page, self.evaluator())).unwrap()
+            };
+            answered(&parts.overlays.shared, label, config.page, None, Instant::now()).unwrap();
+            config
+        }
+        /// The main thread gets to what waits, once `count` scripts have been asked for in all. What the page heard until then.
+        fn turn(&self, page: u64, count: usize) -> Vec<Value> {
+            self.turn_of(page, count, |_| true)
+        }
+        /// The same, but only those that are `about` something count, and only they are answered: others come between them.
+        fn turn_of(&self, page: u64, count: usize, about: impl Fn(&Value) -> bool) -> Vec<Value> {
+            let end = Instant::now() + Duration::from_secs(20);
+            // (Anything beside the one argument, or one that isn't JSON, and WebKit compiles it.)
+            let data = |script: &String| serde_json::from_str::<(u64, Value)>(script.strip_prefix("fromApp(")?.strip_suffix(')')?).ok();
+            let heard = |scripts: &[String]| -> Vec<Value> {
+                let all = scripts.iter().map(|script| {
+                    let (number, event) = data(script).unwrap_or_else(|| panic!("not one call with plain data: {script}"));
+                    assert_eq!(number, page);
+                    event
+                });
+                all.filter(|event| about(event)).collect()
+            };
+            loop {
+                let (mut ran, mut waiting) = (self.ran.lock().unwrap(), self.waiting.lock().unwrap());
+                if heard(&ran).len() + heard(&waiting).len() >= count {
+                    ran.append(&mut waiting);
+                    return heard(&ran);
+                }
+                assert!(Instant::now() < end, "asked for: {ran:?} and {waiting:?}, not {count}");
+                drop((ran, waiting));
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+
+    #[test]
+    fn one_world_in_flight_on_either_transport_and_the_newest_before_resume() {
+        with_two_overlays("worlds", |parts| {
+            let shared = &parts.overlays.shared;
+            let (first, channel) = attached(parts, "overlay-0");
+            let scripts = Scripts::new();
+            let second = scripts.attach(parts, "overlay-1");
+            let snapshot = Snapshot { monitors: shared.lock().monitors.clone(), ..Snapshot::default() };
+            for (i, config) in [first, second].iter().enumerate() {
+                let read = |count| if i == 0 { channel.lock().unwrap().clone() } else { scripts.turn(config.page, count) };
+                let send = |n: u32| {
+                    let mut st = shared.lock();
+                    let o = &mut st.overlays[i];
+                    let mut world = desktop::world_for(o, &snapshot).unwrap();
+                    world.over = vec![crate::system::Bounds { l: 0.0, t: 0.0, r: 100.0, b: 100.0 }; 500];
+                    world.ceiling = f64::from(n);
+                    o.new_world(world, None);
+                };
+                let ack = |page, serial| answered(shared, &config.label, page, Some(serial), Instant::now()).unwrap();
+                send(1);
+                for n in 2..=100 {
+                    send(n);
+                }
+                ack(config.page + 10, 1);
+                {
+                    let st = shared.lock();
+                    let o = &st.overlays[i];
+                    o.send(HostEvent::Hold { id: "bit".into(), x: 0.0, y: 0.0, grab: 7, turn: 1 });
+                    o.send(HostEvent::Cancel { grab: 7 });
+                }
+                let events = read(3);
+                assert_eq!(events.iter().map(|e| e["type"].as_str().unwrap()).collect::<Vec<_>>(), ["world", "hold", "cancel"]);
+                assert_eq!(events[0]["world"]["ceiling"], 1.0);
+                ack(config.page, 1);
+                send(101);
+                ack(config.page, 1); // duplicate
+                let mut st = shared.lock();
+                st.overlays[i].fullscreen = true;
+                st.over_full_screen = false;
+                shared.sync_pause(&mut st);
+                st.overlays[i].fullscreen = false;
+                shared.sync_pause(&mut st);
+                drop(st);
+                let events = read(5);
+                assert_eq!(events.len(), 5);
+                assert_eq!(events[3]["world"]["ceiling"], 100.0);
+                assert_eq!(events[4]["type"], "pause");
+                ack(config.page, 2);
+                let events = read(7);
+                assert_eq!(events[5]["world"]["ceiling"], 101.0);
+                assert_eq!(events[6]["type"], "resume");
+            }
+        });
+    }
+
+    #[test]
+    fn on_macos_a_page_gets_each_event_as_one_call_with_plain_data() {
+        let window = Scripts::new();
+        let events = as_data(3, window.evaluator()).unwrap();
+        let said = [
+            HostEvent::Pause,
+            HostEvent::Idle { ms: 1000, active: true, worked: 2000 },
+            HostEvent::Stored { key: "a \"key\"".into(), value: "one)\ntwo\u{2028}('three')".into() },
+        ];
+        for event in &said {
+            events.send(event.clone()).unwrap();
+        }
+        assert_eq!(window.turn(3, said.len()), said.map(|event| serde_json::to_value(event).unwrap()));
+    }
+
+    #[test]
+    fn a_pause_still_waiting_when_the_window_loads_anew_bears_the_old_page_number() {
+        with_two_overlays("late-pause", |parts| {
+            let _ = attached(parts, "overlay-0");
+            let window = Scripts::new();
+            let old = window.attach(parts, "overlay-1");
+            parts.overlays.set_paused(true, || {});
+            parts.overlays.page_lost("overlay-1", "test");
+            parts.overlays.set_paused(false, || {});
+            let new = window.attach(parts, "overlay-1");
+            assert_eq!((old.page, new.page, new.paused), (2, 3, false));
+            assert!(window.ran.lock().unwrap().is_empty(), "the pause should wait for the main thread");
+            assert_eq!(window.turn(old.page, 1), [json!({ "type": "pause" })]);
+            // The very call the new page gets in overlay.test.mjs.
+            assert_eq!(window.ran.lock().unwrap()[0], include_str!("../../../tests/overlay-pause.js").trim());
+        });
+    }
+
+    #[test]
+    fn on_macos_an_event_that_cant_be_run_keeps_no_other_waiting() {
+        let window = Scripts::new();
+        let events = as_data(3, window.evaluator()).unwrap();
+        for key in ["first", "can't be run", "last"] {
+            events.send(HostEvent::Stored { key: key.into(), value: String::new() }).unwrap();
+        }
+        let keys: Vec<Value> = window.turn(3, 2).iter().map(|event| event["key"].clone()).collect();
+        assert_eq!(keys, ["first", "last"]);
+        // Its page is gone: nothing holds the window any more.
+        drop(events);
+        let end = Instant::now() + Duration::from_secs(20);
+        while Arc::strong_count(&window) > 1 {
+            assert!(Instant::now() < end, "the page's thread is still there");
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     /// The app's parts with two monitors side by side, their overlays without pages yet, and a folder of
@@ -2006,6 +2923,42 @@ mod tests {
         test(&parts);
         settings.close();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn both_first_start_messages_survive_replacing_the_page_until_acknowledged() {
+        with_two_overlays("first-start", |parts| {
+            parts.overlays.offer_hint(Hint { click: "Click me", tray: "Look there" });
+            let shared = &parts.overlays.shared;
+            shared.lock().offer = Some(Offer { text: "Click for icons", after_ms: 1000, part: "accessibility" });
+            let label = "overlay-0";
+            let attach = |label| attach_page(parts, label, |_| Ok(Channel::new(|_| Ok(())))).unwrap();
+            let first = attach(label);
+            assert!(first.hint.is_some() && first.offer.is_some());
+            for kind in [FirstStart::Hint, FirstStart::Accessibility] {
+                assert!(first_start_from(shared, label, first.page, kind, false, |_| Ok(true)).unwrap());
+            }
+            parts.overlays.page_lost(label, "reload");
+            let other = attach("overlay-1");
+            assert!(other.hint.is_none() && other.offer.is_none());
+            // The other display becomes primary and a new page attaches.
+            {
+                let mut st = shared.lock();
+                st.overlays[0].monitor.primary = false;
+                st.overlays[1].monitor.primary = true;
+            }
+            let replacement = attach("overlay-1");
+            assert!(replacement.hint.is_some() && replacement.offer.is_some());
+            for kind in [FirstStart::Hint, FirstStart::Accessibility] {
+                let say = |label, page| first_start_from(shared, label, page, kind, true, |_| Ok(true)).unwrap();
+                assert!(!say(label, first.page));
+                assert!(!say("overlay-1", other.page));
+                assert!(say("overlay-1", replacement.page));
+                assert!(!say("overlay-1", replacement.page));
+            }
+            let after = attach("overlay-1");
+            assert!(after.hint.is_none() && after.offer.is_none());
+        });
     }
 
     /// A made companion's id, its whole file, and what the overlays get of it.
@@ -2032,6 +2985,148 @@ mod tests {
     /// The events of these types among what a page heard.
     fn only(heard: &Mutex<Vec<Value>>, types: &[&str]) -> Vec<Value> {
         heard.lock().unwrap().iter().filter(|e| types.iter().any(|t| e["type"] == *t)).cloned().collect()
+    }
+
+    #[test]
+    fn a_new_primary_validates_the_designs_its_page_already_has() {
+        with_two_overlays("promoted", |parts| {
+            save(parts, &whole(BLUE, ""));
+            let (page, heard) = attached(parts, "overlay-1");
+            assert!(!page.report_made);
+            save(parts, &whole(GREEN, ""));
+            let rev = parts.made.now(MADE).rev;
+            let shared = &parts.overlays.shared;
+            {
+                let mut st = shared.lock();
+                st.overlays[0].monitor.primary = false;
+                st.overlays[1].monitor.primary = true;
+                desktop::primary_changed(shared, &st, Some("overlay-0"));
+            }
+            assert_eq!(only(&heard, &["firstStart"])[0]["revisions"][MADE], rev);
+            let now = crate::panel::put_on_screen(parts, MADE, true, None).unwrap();
+            assert_eq!(now.companions, [MADE]);
+            assert_eq!(only(&heard, &["appear"]).len(), 1, "the only answering monitor");
+            let rejected = MadeReady { id: MADE.into(), rev, ready: false };
+            page_made_ready(parts, &page.label, page.page, &[rejected]).unwrap();
+            assert_eq!(parts.overlays.present(), ["bit"]);
+        });
+    }
+
+    #[test]
+    fn repairing_a_design_before_the_page_answers_cancels_the_queued_fallback() {
+        with_two_overlays("deferred-repair", |parts| {
+            let host = parts.overlays;
+            save(parts, &whole(BLUE, ""));
+            crate::panel::put_on_screen(parts, MADE, true, None).unwrap();
+            let (page, heard) = attached(parts, "overlay-0");
+            let menu = parts.panel.listen();
+            let answer = |at| answered(&host.shared, &page.label, page.page, None, at).unwrap();
+            assert!(!answer(Instant::now() - lease::HOLDS));
+            let report = |ready| {
+                let file = MadeReady { id: MADE.into(), rev: parts.made.now(MADE).rev, ready };
+                page_made_ready(parts, &page.label, page.page, &[file]).unwrap();
+            };
+            report(false);
+            assert!(host.is_chosen(MADE));
+            assert_eq!(host.cast(), ["bit"]);
+            assert_eq!(host.shared.lock().overlays[0].delivery.appearances, ["bit"]);
+            save(parts, &whole(GREEN, ""));
+            report(true);
+            assert_eq!(host.cast(), [MADE]);
+            assert_eq!(parts.settings.get(crate::cast::SAVED_KEY), Some(format!(r#"["{MADE}"]"#)));
+            assert!(only(&heard, &["appear"]).is_empty());
+            assert_eq!(only(&menu, &["cast"]).iter().map(|e| e["companions"].clone()).collect::<Vec<_>>(), [json!([]), json!([])]);
+            assert!(answer(Instant::now()));
+            assert!(answer(Instant::now()));
+            assert_eq!(only(&heard, &["appear"]), [json!({"type": "appear", "id": MADE})]);
+        });
+    }
+
+    #[test]
+    fn a_lost_page_leaves_no_drawing_validation_or_pending_delivery() {
+        with_two_overlays("lost-page", |parts| {
+            let host = parts.overlays;
+            let label = "overlay-0";
+            save(parts, &whole(BLUE, ""));
+            let (page, _) = attached(parts, label);
+            host.drew(label, page.page).unwrap();
+            answered(&host.shared, label, page.page, None, Instant::now() - lease::HOLDS).unwrap();
+            host.set_on_screen(MADE, true, |_, _| {});
+            {
+                let st = host.shared.lock();
+                let o = &st.overlays[0];
+                assert!(o.drew && o.answered.is_some() && o.made_revs.contains_key(MADE));
+                assert_eq!(o.delivery.appearances, [MADE]);
+            }
+            host.page_ended(parts.panel, label, true);
+            {
+                let st = host.shared.lock();
+                let o = &st.overlays[0];
+                assert!(!o.drew && o.answered.is_none() && o.made_revs.is_empty());
+                assert!(o.delivery.appearances.is_empty());
+            }
+            let (new, heard) = attached(parts, label);
+            assert_eq!(new.companions, [MADE]);
+            assert!(only(&heard, &["appear"]).is_empty(), "already in the initial cast");
+            host.drew(label, page.page).unwrap();
+            let rejected = MadeReady { id: MADE.into(), rev: page.made.files[0].rev, ready: false };
+            page_made_ready(parts, label, page.page, &[rejected]).unwrap();
+            assert!(!host.ready_after_move());
+            assert_eq!(host.present(), [MADE]);
+        });
+    }
+
+    #[test]
+    fn unusable_startup_designs_leave_the_cast_without_losing_the_saved_choice() {
+        let selected = format!(r#"["{MADE}"]"#);
+        let mixed = format!(r#"["bit","{MADE}"]"#);
+        let emptied = format!(r#"["{MADE}",null]"#);
+        for (name, list, expected, fallback) in [
+            ("only-choice", selected.as_str(), &["bit"][..], true),
+            ("mixed", mixed.as_str(), &["bit"][..], false),
+            ("empty", "[]", &[][..], false),
+            ("emptied", emptied.as_str(), &[][..], false),
+        ] {
+            with_two_overlays(name, |parts| {
+                let Parts { settings, overlays, panel, made, .. } = parts;
+                let menu = panel.listen();
+                save(parts, r#"{"format":"companion","version":1}"#);
+                settings.set(crate::cast::SAVED_KEY, list).unwrap();
+                let restored = crate::cast::restore(Some(list), |id| parts.is_companion(id));
+                {
+                    let mut st = overlays.shared.lock();
+                    let State { cast, monitors, rng, .. } = &mut *st;
+                    *cast = Cast::new(&[restored.clone()], monitors, WANDER_EVERY, Instant::now(), rng);
+                }
+                let (start, _) = attached(parts, "overlay-0");
+                let (other, _) = attached(parts, "overlay-1");
+                assert_eq!(start.companions, restored);
+                let rejected = MadeReady { id: MADE.into(), rev: start.made.files[0].rev, ready: false };
+                page_made_ready(parts, "overlay-1", other.page, std::slice::from_ref(&rejected)).unwrap();
+                assert_eq!(overlays.cast(), restored, "wait for the primary page");
+                page_made_ready(parts, "overlay-0", start.page, std::slice::from_ref(&rejected)).unwrap();
+                assert_eq!(overlays.cast(), expected);
+                assert_eq!(overlays.shared.apps.pace() == AppsPace::Off, expected.is_empty(),
+                    "the finder follows the validated cast immediately");
+                assert_eq!(settings.get(crate::cast::SAVED_KEY).as_deref(), Some(list));
+                let seen = only(&menu, &["cast"]);
+                if restored.iter().any(|id| id == MADE) {
+                    assert_eq!(seen.len(), 1);
+                    assert_eq!(seen[0]["companions"], json!(expected));
+                } else {
+                    assert!(seen.is_empty());
+                }
+
+                if fallback {
+                    save(parts, &whole(BLUE, ""));
+                    let fixed = MadeReady { id: MADE.into(), rev: made.now(MADE).rev, ready: true };
+                    page_made_ready(parts, "overlay-0", start.page, &[fixed]).unwrap();
+                    page_made_ready(parts, "overlay-0", start.page, &[rejected]).unwrap();
+                    assert_eq!(overlays.cast(), [MADE]);
+                    assert_eq!(settings.get(crate::cast::SAVED_KEY).as_deref(), Some(list));
+                }
+            });
+        }
     }
 
     #[test]
@@ -2285,6 +3380,23 @@ mod tests {
     }
 
     #[test]
+    fn an_overlay_the_watch_let_the_mouse_through_takes_it_again() {
+        at_a_desk("released", |d| {
+            d.mouse(ON_IT, 0);
+            d.accepts(0, true);
+            let accepting = |released: &str| {
+                let mut st = d.shared.lock();
+                d.shared.released(&mut st, |o| o.label == released);
+                st.overlays[0].accepting
+            };
+            assert!(accepting("overlay-1"), "another monitor's window");
+            // (No window here that could be switched on again at once: it only counts as let go.)
+            assert!(!accepting("overlay-0"));
+            assert_eq!(d.taken(), [true, false], "and it is to have the mouse");
+        });
+    }
+
+    #[test]
     fn a_page_hears_where_the_mouse_went_that_left_a_companion_at_one_go() {
         at_a_desk("left", |d| {
             d.mouse(ON_IT, 0);
@@ -2432,6 +3544,35 @@ mod tests {
             d.mouse(THERE, 0);
             assert!(d.told(0).is_empty() && d.told(1).is_empty());
             d.the_next_press_works("after it", 1, 1);
+        });
+    }
+
+    #[test]
+    fn on_macos_a_page_hears_of_a_grab_before_it_hears_that_it_is_over() {
+        at_a_desk("in-order", |d| {
+            let window = Scripts::new();
+            let page = window.attach(d.parts, "overlay-1").page;
+            let g = d.grab(0, 1);
+            let (on_it, there) = (Pointer { x: ON_IT.0, y: ON_IT.1, buttons: LEFT }, Pointer { x: THERE.0, y: THERE.1, buttons: LEFT });
+            let said = press::Said { page: d.pages[0], grab: g, turn: 0, active: true, companion: Some("bit".into()) };
+            // The cursor's thread sees it carried to the second monitor, and before the main thread got to that, the page it came
+            // from begins to load anew, which the main thread hears itself.
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    d.shared.track(on_it);
+                    page_grabs(d.shared, "overlay-0", said, Instant::now()).unwrap();
+                    d.shared.track(there);
+                });
+            });
+            d.parts.overlays.page_lost("overlay-0", "test");
+            let hold = json!({ "type": "hold", "id": "bit", "x": 80.0, "y": 300.0, "grab": g, "turn": 1 });
+            assert_eq!(window.turn_of(page, 2, |e| e.get("grab").is_some()), [hold, json!({ "type": "cancel", "grab": g })]);
+            // Another page there, with a line of its own: it hears only what is for it.
+            let window = Scripts::new();
+            let next = window.attach(d.parts, "overlay-1").page;
+            assert!(next > page);
+            d.shared.lock().overlays[1].send(HostEvent::PointerOut);
+            assert_eq!(window.turn(next, 1), [json!({ "type": "pointerOut" })]);
         });
     }
 
@@ -2682,7 +3823,8 @@ mod tests {
             page_regions(d.shared, "overlay-0", (d.pages[0], stretch, 100), &same, later(2500)).unwrap();
             d.shared.expire(&mut d.shared.lock(), later(5000));
             assert_eq!(d.taken(), [true, false]);
-            // It hangs.
+            // The page still answers, but has stopped drawing.
+            assert!(answered(d.shared, "overlay-0", d.pages[0], None, later(5500)).unwrap());
             d.shared.expire(&mut d.shared.lock(), later(5600));
             assert_eq!(d.taken(), [false; 2]);
             d.lists.set(100);
@@ -2769,6 +3911,88 @@ mod tests {
     }
 
     #[test]
+    fn wandering_rechecks_the_destination_when_the_departure_finishes() {
+        at_a_desk("wander-silent", |d| {
+            let mut st = d.shared.lock();
+            st.cast.get_mut("bit").unwrap().next_wander = Instant::now();
+            transfer::wander(d.shared, &mut st);
+            let member = st.cast.get("bit").unwrap();
+            assert!(member.leaving.is_some());
+            let gone = transfer::Wandered { side: Side::Right, gone: true, x: 1920.0, stay: member.stay };
+            st.overlays[1].answered = Some(Instant::now() - lease::HOLDS);
+            transfer::wandered(d.shared, &mut st, 0, "bit", gone);
+            assert_eq!(st.cast.get("bit").unwrap().monitor, "display:0");
+            assert!(only(&d.heard[1], &["arrive"]).is_empty());
+            assert_eq!(only(&d.heard[0], &["arrive"]).len(), 1);
+            st.cast.get_mut("bit").unwrap().next_wander = Instant::now();
+            transfer::wander(d.shared, &mut st);
+            assert!(st.cast.get("bit").unwrap().leaving.is_none());
+        });
+    }
+
+    #[test]
+    fn new_members_wait_for_an_answer_and_the_settings_list_recovers() {
+        with_two_overlays("deferred", |parts| {
+            let shared = &parts.overlays.shared;
+            let (page, heard) = attached(parts, "overlay-0");
+            let menu = parts.panel.listen();
+            answered(shared, &page.label, page.page, None, Instant::now() - lease::HOLDS).unwrap();
+            let now = crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            assert!(now.companions.is_empty());
+            assert_eq!(parts.settings.get(crate::cast::SAVED_KEY).as_deref(), Some(r#"["bit"]"#));
+            assert_eq!(only(&menu, &["cast"])[0]["companions"], json!([]));
+            menu.lock().unwrap().clear();
+            assert!(only(&heard, &["appear"]).is_empty());
+            assert!(parts.overlays.present().is_empty());
+            answered(shared, &page.label, page.page, None, Instant::now()).unwrap();
+            crate::panel::refresh_presence(parts);
+            assert_eq!(only(&heard, &["appear"]), [json!({"type": "appear", "id": "bit"})]);
+            assert_eq!(only(&menu, &["cast"])[0]["companions"], json!(["bit"]));
+            answered(shared, &page.label, page.page, None, Instant::now() - lease::HOLDS).unwrap();
+            crate::panel::refresh_presence(parts);
+            assert_eq!(only(&menu, &["cast"])[1]["companions"], json!([]));
+            assert_eq!(parts.overlays.cast(), ["bit"]);
+        });
+    }
+
+    #[test]
+    fn a_silent_page_is_absent_and_cannot_take_a_handoff_until_it_answers() {
+        at_a_desk("silent", |d| {
+            let host = d.parts.overlays;
+            let old = Instant::now() - lease::HOLDS;
+            answered(d.shared, "overlay-0", d.pages[0], None, old).unwrap();
+            assert!(host.present().is_empty());
+            assert_eq!(host.cast(), ["bit"]);
+            answered(d.shared, "overlay-0", d.pages[0], None, Instant::now()).unwrap();
+            assert_eq!(host.present(), ["bit"]);
+            answered(d.shared, "overlay-1", d.pages[1], None, old).unwrap();
+            answered(d.shared, "overlay-1", d.pages[0], None, Instant::now()).unwrap();
+            d.mouse(ON_IT, LEFT);
+            d.says(0, d.grab(0, 1), 0, true, Some("bit"));
+            d.mouse(THERE, LEFT);
+            assert!(d.told(1).is_empty());
+            assert_eq!(d.hand().unwrap().2, "overlay-0");
+            answered(d.shared, "overlay-1", d.pages[1], None, Instant::now()).unwrap();
+            d.mouse((2010, 300), LEFT);
+            assert_eq!(d.hand().unwrap().2, "overlay-1");
+        });
+    }
+
+    #[test]
+    fn a_page_that_is_paused_is_there_however_late_it_answers_and_one_that_is_gone_is_not() {
+        at_a_desk("paused-late", |d| {
+            let host = d.parts.overlays;
+            let late = || answered(d.shared, "overlay-0", d.pages[0], None, Instant::now() - lease::HOLDS).unwrap();
+            d.pause(|st| st.pause.tray = true);
+            late();
+            assert_eq!(host.present(), ["bit"]);
+            host.page_lost("overlay-0", "a test");
+            assert!(host.present().is_empty());
+            assert_eq!(host.cast(), ["bit"]);
+        });
+    }
+
+    #[test]
     fn a_thing_in_the_hand_is_never_carried_to_another_monitor() {
         at_a_desk("a-thing", |d| {
             d.mouse(ON_IT, LEFT);
@@ -2786,10 +4010,11 @@ mod tests {
         let bounds = Rect::new(0, 0, 1512, 982);
         let monitor = Monitor { id: "display:1".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 2.0, cutouts: Vec::new() };
         let mut o = Overlay::new("overlay-0".into(), monitor, 1);
-        assert!(!o.hidden(false) && !o.hidden(true));
+        assert!(!o.hidden(false, false) && !o.hidden(true, false));
+        assert!(o.hidden(true, true), "Hide everyone hides even a frozen window");
         o.fullscreen = true;
-        assert!(o.hidden(false));
-        assert!(!o.hidden(true));
+        assert!(o.hidden(false, false));
+        assert!(!o.hidden(true, false));
     }
 
     #[test]
@@ -2805,6 +4030,7 @@ mod tests {
             .map(|i| {
                 let mut o = Overlay::new(format!("overlay-{i}"), monitors[i].clone(), 1);
                 let told = Arc::clone(&told);
+                o.answered = Some(Instant::now());
                 o.events = Some(Channel::new(move |_| {
                     told.lock().unwrap().push(i);
                     Ok(())
@@ -2836,12 +4062,88 @@ mod tests {
 
     #[test]
     fn apps_are_looked_into_only_while_someone_watches() {
-        assert_eq!(apps_pace(false, false, PowerMode::Mains), AppsPace::Mains);
-        assert_eq!(apps_pace(false, false, PowerMode::Battery), AppsPace::Battery);
-        assert_eq!(apps_pace(false, false, PowerMode::Saver), AppsPace::Saver);
-        // Nobody on screen, or paused (the tray, locked, asleep, the display off).
-        assert_eq!(apps_pace(true, false, PowerMode::Mains), AppsPace::Off);
-        assert_eq!(apps_pace(false, true, PowerMode::Mains), AppsPace::Off);
+        assert_eq!(apps_pace(true, PowerMode::Mains), AppsPace::Mains);
+        assert_eq!(apps_pace(true, PowerMode::Battery), AppsPace::Battery);
+        assert_eq!(apps_pace(true, PowerMode::Saver), AppsPace::Saver);
+        assert_eq!(apps_pace(false, PowerMode::Mains), AppsPace::Off);
+    }
+
+    #[test]
+    fn the_finder_starts_off_before_the_first_monitor_is_known() {
+        let overlays = Overlays::new(Config::from_env());
+        assert_eq!(overlays.shared.apps.pace(), AppsPace::Off);
+    }
+
+    #[test]
+    fn the_finder_rests_with_a_hidden_primary_and_an_empty_second_screen() {
+        at_a_desk("finder", |d| {
+            let apps = &d.shared.apps;
+            let pace = apps.pace();
+            assert_ne!(pace, AppsPace::Off);
+            let (wake, wakes) = mpsc::channel();
+            apps.set_waker(Some(Box::new(move || wake.send(()).unwrap())));
+            d.pause(|st| st.overlays[0].fullscreen = true);
+            assert_eq!(apps.pace(), AppsPace::Off);
+            assert!(wakes.try_recv().is_ok());
+            d.pause(|st| st.overlays[1].fullscreen = true);
+            assert_eq!(apps.pace(), AppsPace::Off);
+            assert!(wakes.try_recv().is_err());
+            d.pause(|st| st.overlays[0].fullscreen = false);
+            assert_eq!(apps.pace(), pace);
+            assert!(wakes.try_recv().is_ok(), "resume without waiting for the next poll");
+            d.pause(|st| st.overlays[0].fullscreen = true);
+            d.parts.overlays.set_over_full_screen(true);
+            assert_eq!(apps.pace(), pace);
+            d.parts.overlays.set_paused(true, || {});
+            assert_eq!(apps.pace(), AppsPace::Off);
+            apps.set_waker(None);
+        });
+    }
+
+    #[test]
+    fn the_finder_rests_until_the_current_page_answers_again() {
+        at_a_desk("finder-recovery", |d| {
+            let pace = || d.shared.apps.pace();
+            let active = pace();
+            assert_ne!(active, AppsPace::Off);
+            let label = "overlay-0";
+            let old = d.pages[0];
+            answered(d.shared, label, old, None, Instant::now() - lease::HOLDS).unwrap();
+            assert_eq!(pace(), AppsPace::Off);
+            let new = attach_page(d.parts, label, |_| Ok(Channel::new(|_| Ok(())))).unwrap();
+            assert!(!answered(d.shared, label, old, None, Instant::now()).unwrap());
+            assert_eq!(pace(), AppsPace::Off);
+            assert!(answered(d.shared, label, new.page, None, Instant::now()).unwrap());
+            assert_eq!(pace(), active);
+            assert!(!answered(d.shared, label, old, None, Instant::now()).unwrap());
+        });
+    }
+
+    #[test]
+    fn the_finder_follows_the_last_companion_and_its_page() {
+        with_two_overlays("finder-page", |parts| {
+            let overlays = parts.overlays;
+            let apps = &overlays.shared.apps;
+            overlays.set_on_screen("bit", true, |_, _| {});
+            attached(parts, "overlay-1");
+            assert_eq!(apps.pace(), AppsPace::Off);
+            attached(parts, "overlay-0");
+            assert_ne!(apps.pace(), AppsPace::Off);
+            overlays.page_lost("overlay-0", "gone");
+            assert_eq!(apps.pace(), AppsPace::Off);
+            attached(parts, "overlay-0");
+            assert_ne!(apps.pace(), AppsPace::Off);
+            page_failed(parts, "overlay-0", "bit", "stopped", false).unwrap();
+            assert_eq!(apps.pace(), AppsPace::Off);
+            overlays.set_on_screen("bit", true, |_, _| {});
+            assert_ne!(apps.pace(), AppsPace::Off);
+            overlays.set_on_screen("bit", false, |_, _| {});
+            assert_eq!(apps.pace(), AppsPace::Off);
+            let _answer = overlays.show_me("bit", "walk", None).unwrap();
+            assert_ne!(apps.pace(), AppsPace::Off, "visiting");
+            overlays.page_lost("overlay-0", "gone");
+            assert_eq!(apps.pace(), AppsPace::Off);
+        });
     }
 
     #[test]

@@ -33,7 +33,7 @@ const NAMES = ['id', 'style', 'tagName', 'childNodes', 'children', 'ownerDocumen
 
 test('dom.js gives what the DOM says of a form, whatever its fields are called', () => {
   const { form, dom } = booking('guests'), names = Object.keys(dom).filter(name => !['body', 'documentElement'].includes(name));
-  const ask = name => { const said = dom[name](form, name === 'contains' ? form.childNodes[1] : 'role'); return name === 'style' ? said.display : name === 'attributes' ? said.length : said; };
+  const ask = name => { const said = dom[name](form, name === 'contains' ? form.childNodes[1] : 'role'); return name === 'style' ? said.display : name === 'attributes' ? said.length : name === 'children' ? said[0] : said; };
   const before = names.map(ask);
   for (const name of names) field(form, name);
   assert.ok(form.nodeType.nodeName === 'input' && form.getAttribute.nodeName === 'input', 'the form itself gives its fields');

@@ -102,12 +102,10 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     return now(id);
   }
   // was: { text, at } of one that is deleted. Without room for that it's only here until the page is loaded again.
-  function keep(id, text, was = null, together = false) {
+  function keep(id, text, was = null) {
     const file = { rev: last + 1, text, was };
     if (storage) try {
-      // A group must keep every text, including those just deleted by the same step.
-      if (together) storage.setItem(KEY + id, write(file));
-      else try { put(storage, KEY + id, write(file)); } catch (error) { if (!was) throw error; storage.setItem(KEY + id, write({ ...file, was: null })); }
+      try { put(storage, KEY + id, write(file)); } catch (error) { if (!was) throw error; storage.setItem(KEY + id, write({ ...file, was: null })); }
     } catch (error) { throw no('write-failed', String(error), id); }   // (it's full)
     last = file.rev;                                           // (only now: a number that was never kept isn't one)
     unwritten.delete(id);
@@ -183,39 +181,31 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
   }
   return {
     list: () => inTurn(() => ({ rev: last, files: there(), ...(wrongIn && { problems: [...damaged].map(([file, id]) => ({ id, problem: 'damaged', file })) }) })),
-    save: (id, text, on, together) => inTurn(() => {
+    save: (id, text, on) => inTurn(() => {
       if (bytesIn(text) > limits.file) throw no('too-big', `It is longer than ${limits.file} bytes.`);
       const wrong = wrongIn?.(text);
       if (wrong) throw no(wrong === 'newer' ? 'newer' : 'not-a-draft', 'This text isn\'t one that this version writes.');
       mayChange(id);
       buildsOn(id, on);
       roomFor(id, text);
-      return keep(id, text, null, together);
+      return keep(id, text);
     }),
-    // used: what is in it was kept elsewhere, so its text goes.
-    remove: (id, on, used = false, together) => inTurn(() => {
+    // used: what is in it was kept elsewhere, so its text goes. (The app keeps the last one of an id beside the deleted
+    // ones, and lists it as little: there's room for one text in an entry here.)
+    remove: (id, on, used = false) => inTurn(() => {
       mayChange(id);
       buildsOnAny(id, on);
-      // Check under the lock, too: a tab that just opened can have put a draft back.
-      if (together && storage && KEY === KEYS.made) for (let i = 0; i < storage.length; i++) {
-        const key = storage.key(i);
-        if (!key?.startsWith(KEYS.drafts) || !isMadeId(key.slice(KEYS.drafts.length))) continue;
-        const draft = readDraft(read(storage.getItem(key) ?? '0').text);
-        if (draft.source?.for === id || (key === KEYS.drafts + id && draft.withCompanion)) throw no('changed', 'A draft is back.', id);
-      }
       const { text } = now(id);
       if (text === null) throw no('not-found', `There is no ${id}.`, id);
       if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
-      const gone = keep(id, null, used ? null : { text, at: Date.now() }, together);
+      const gone = keep(id, null, used ? null : { text, at: Date.now() });
       if (storage) for (const key of goneIn(storage, [KEY]).slice(0, -MOST_LISTED.count)) withoutText(storage, key);
       return gone;
     }),
     // on: the number of the deletion.
-    restore: (id, on, which, owner) => inTurn(() => {
+    restore: (id, on) => inTurn(() => {
       mayChange(id);
       buildsOnAny(id, on);
-      // Another tab may have finished deleting the group while this one was opening.
-      if (owner && storage && read(storage.getItem(KEYS.made + owner) ?? '0').text === null) throw no('changed', 'Its companion is gone.', id);
       const { was } = files.get(id) ?? {};
       if (!was) throw no('not-found', `Nothing that was deleted as ${id} is here any more.`, id);
       roomFor(id, was.text);

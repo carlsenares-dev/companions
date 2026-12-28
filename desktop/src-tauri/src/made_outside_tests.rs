@@ -437,8 +437,7 @@ fn a_blocked_save_leaves_the_last_draft_readable() {
     let folder = Folder::new();
     let made = folder.open();
     save(&made, FIRST, ORIGINAL, |_| {}).unwrap();
-    fs::create_dir(folder.path("config/made/saving.tmp")).unwrap();
-    folder.write("config/made/saving.tmp/keep", b"cannot use this for a save");
+    crate::settings::block_writes(&folder.path("config/made"), true);
     let before = folder.snapshot();
 
     refused(save(&made, FIRST, EDITED, no_change), "write-failed");
@@ -472,8 +471,6 @@ fn startup_keeps_foreign_files_and_saves_the_bytes_of_broken_drafts() {
         folder.write(&active(id), bytes);
     }
     let mut expected = folder.snapshot();
-    // Half of a save goes.
-    expected.remove(Path::new("config/made/saving.tmp")).unwrap();
     // The folder with a companion's name is reported and left alone.
     let mut expected_problems = vec![problem(
         MISSING,
@@ -588,7 +585,8 @@ fn a_link_in_the_place_of_the_temporary_file_is_never_written_through() {
             .is_file());
         assert_file(&folder, "neighbor.json", EDITED);
         assert_absent(&folder, "absent.json");
-        assert_absent(&folder, "config/made/saving.tmp");
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        fs::remove_file(&link).unwrap();
     }
 }
 

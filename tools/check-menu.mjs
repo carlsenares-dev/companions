@@ -25,34 +25,22 @@
 //   node tools/check-menu.mjs --menu old [scroll] [nav] [steps] [work] [colors] [lost] [made] [drawing] [skins] [apps] [texts] [--engine webkit|chrome]
 //     [--root <another checkout, whose menu is checked instead>]
 //   node tools/check-menu.mjs --pictures <folder>
-//     only saves "Make your own" of the menu before in every language, at the settings window's smallest width (Chrome).
-//     Passing check names with --pictures is an error (exit 1).
-// --languages de,ja: texts (of the new menu) in only these, for whoever mends something there. Use known codes once each.
-// With only some of the languages, some checks are missing and texts cannot pass.
+//     only saves "Make your own" of the menu before in every language, at the settings window's smallest width (Chrome)
+// --languages de,ja: texts (of the new menu) in only these, for whoever mends something there. Not all of its checks run then, so it never passes.
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
 const run = promisify(execFile), LIMIT = 600000;                         // ms: a slow one takes more than three minutes for `drawing`
 const here = resolve(fileURLToPath(import.meta.url), '../..');
 const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' }, menu: { type: 'string' }, languages: { type: 'string' } }, allowPositionals: true });
-if (values.pictures !== undefined && positionals.length) { console.error('Use --pictures without check names.'); process.exit(1); }
 const root = values.root ? resolve(values.root) : here, menu = values.menu ?? 'new';
 if (!['new', 'old'].includes(menu)) { console.error(`There is no menu called ${menu}: new or old.`); process.exit(2); }
-if (values.languages !== undefined) {
-  const { LANGUAGES } = await import(pathToFileURL(join(root, 'engine/i18n.js')));
-  const seen = new Set();
-  for (const code of values.languages.split(',')) {
-    if (!Object.hasOwn(LANGUAGES, code)) { console.error(`Unknown language ${JSON.stringify(code)}.`); process.exit(2); }
-    if (seen.has(code)) { console.error(`Language ${code} was requested twice.`); process.exit(2); }
-    seen.add(code);
-  }
-}
 // `old`, `new`: how many checks each one makes on that menu (the new one has no search in its list, no filters over those that aren't
 // finished, and pauses nobody); without a number it's nothing for it. Fewer mean that a loop found nothing to look at or a part ended
 // early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says; the preview in
@@ -63,7 +51,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   nav: { file: '/tools/webkit/menu-nav.js', old: 82 },
   steps: { file: '/tools/webkit/menu-steps.js', old: 14 },
   work: { file: '/tools/webkit/menu-work.js', old: 18 },
-  colors: { file: '/tools/webkit/menu-colors.js', old: 48, new: 48 },
+  colors: { file: '/tools/webkit/menu-colors.js', old: 46, new: 46 },
   lost: { file: '/tools/webkit/menu-lost.js', old: 6, page: IN_ENGLISH },
   made: { file: '/tools/webkit/menu-made.js', old: 74, new: 71, page: IN_ENGLISH },
   drawing: { file: '/tools/webkit/menu-drawing.js', old: 81, new: 75, page: IN_ENGLISH },

@@ -24,7 +24,7 @@
 //             swinging), "hop", "fly", "roll" or "none" (can't walk: it uses its own travel instead), or
 //             an ability with a walk of its own ("waddle": a penguin rocking from side to side)
 //   "travel": its own ways to get somewhere far (abilities: "foxfirewarp", "burrow", ...). They
-//             replace the general ways, which then start switched off.
+//             replace the general ways. One that somebody made keeps those as switches, which then start off.
 //   "no":     things it never does at all, never offered: ways it can't travel (a ghost has no
 //             jetpack), things that don't suit it (animals don't lean on walls)
 //   "attack": how it fights a pest (a bug or a glitch): "sword" or an ability
@@ -37,11 +37,10 @@
 import { ability, BUILT_IN } from './abilities.js';
 import { forAll } from './activity.js';
 import { armsSeen } from './arms.js';
-import { isPlayName } from './plays-here.js';
+import { isMadeId } from './made-name.js';
 
 export const walkStyle = design => design.moves?.walk || 'walk';
 export const ownTravel = design => design.moves?.travel || [];
-export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
 export const ownIdle = design => design.moves?.idle || [];
 export const ownDance = design => design.moves?.dance || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
@@ -62,8 +61,8 @@ export const GROUPS = {
 };
 
 const canOpen = design => !!design.body.variants?.open;
-// A general way to travel, for everyone: what a companion's own ways replace.
-const general = (id, label) => ({ id, group: 'travel', label, general: true });
+// A general way to travel: for a companion without a way of its own, and for one that somebody made, whatever it has.
+const general = (id, label) => ({ id, group: 'travel', label, general: true, needs: design => isMadeId(design.id) || !ownTravel(design).length });
 
 export const ACTIONS = [
   general('jetpack', 'Jetpack'),
@@ -123,7 +122,7 @@ const NO_SWITCH = new Set([...IS_ALWAYS, 'nap', ...ACTIONS.filter(a => a.group =
 export const hasSwitch = id => !NO_SWITCH.has(id);
 
 // What can be switched for everyone at once, and which actions each of them is.
-export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'], pointer: ['pointer'] };
+export const EVENTS = { parties: ['party.host', 'party.join'], fights: ['fight.duel'], bugs: ['pests'], evil: ['fight.evil'] };
 const EVENT_OF = new Map(Object.entries(EVENTS).flatMap(([event, ids]) => ids.map(id => [id, event])));
 export const eventOf = id => EVENT_OF.get(id) ?? null;
 // Of what was saved or a host gave: the events there are, each true or false.
@@ -171,8 +170,8 @@ export function possible(design, id) {
 export const actionsFor = design => [...ownTravel(design).map(id => actionOf(design, id)), ...ACTIONS.filter(a => possible(design, a.id)),
   ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
 
-// On unless set otherwise: a general way to travel starts off for a companion with its own ways.
-const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
+// On unless set otherwise: a general way to travel starts off for one with ways of its own.
+const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
 
 // Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
 // all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs

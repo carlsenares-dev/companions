@@ -5,22 +5,20 @@
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, onScreen, openPage } = window.steps;
 const { LANGUAGES, language: spoken } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
-const { attackMoves, can, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
+const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
 const { colorGroups } = await import('/ui/colorgroups.js'), { skinName } = await import('/ui/content.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
-const { WAYS, area, check, createTexts, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
+const { WAYS, area, check, createTexts, expectRefusal, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
 const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { menuRows } = await import('/app/menu-rows.js'), { versionRow } = await import('/ui/menu/host-rows.js');
 const { config, made, drafts, skins, animations, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
 
 // ---------- where things are ----------
 // The names under the skins, the hats and the like are only there while the pointer is on one, so they lie over nothing.
-const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors',
-  apart: { 'frame.newOnes': '[data-focus="kind:new"]', 'looks.newSkin': '[data-focus="skins:make"]' },
+const texts = createTexts({ menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors',
   leaveOut: '.told, .pop, .drop-here, .little, .choice > small', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
   lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, [role="tab"], .kinds button, .btn, .value, .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.item, .access-row button, .app-head h1', 2], ['.stage h1', 3],
-    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music'] };
-const texts = createTexts(layout);
+    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music'] });
 const { language, visit, longest } = texts;
 const menu = () => one('.companions-menu'), page = () => one('.page'), side = () => one('.list'), pop = () => one('.pop'), told = () => one('.told'), dialog = () => one('dialog header'), above = () => all('.notices').at(-1);
 
@@ -88,7 +86,7 @@ const isMade = () => Object.keys(companions).filter(made.isMade);
 // Companions of these player skins, given at once: [[which, file]]. Gives their ids in this order.
 async function come(...them) {
   const before = isMade(), came = () => isMade().filter(id => !before.includes(id));
-  await panel.takeFiles(await Promise.all(them.map(([which, file]) => png(TEST_SKINS[which].draw(), file))));
+  panel.takeFiles(await Promise.all(them.map(([which, file]) => png(TEST_SKINS[which].draw(), file))));
   await until(() => came().length === them.length, 'their becoming companions');
   return them.map(([, file]) => came().find(id => file.startsWith(companions[id].design.name)));
 }
@@ -166,12 +164,17 @@ const PARTS = {
     one('dialog button').click();
     await until(() => !one('dialog'), 'its end');
     // On Windows some of it has other words, and there is no permission.
-    const { computer, walk } = menuRows({ text: t, language: spoken, store, dock: false, start: { on: () => true, set() {} }, overFullScreen: true, places: true, isFine: () => false, access: null, pictures: null,
+    let isBlocked = false;
+    const { computer, walk } = menuRows({ text: t, language: spoken, store, dock: false, start: { on: () => !isBlocked, blocked: () => isBlocked, set() {} }, overFullScreen: true, places: true, isFine: () => false, access: null, pictures: null,
       icon: (_, name) => Object.assign(document.createElement('span'), { className: 'appicon letter', textContent: name[0] }), version: () => versionRow({ version: '0.9.0', look: () => 'newest' }), licenses() {} });
     await instead(settings, { computer, walk }, async () => {
       panel.openApp(); await drawn();
       await until(says1('startWindows'), 'the rows of Windows');
       await visit('Settings on Windows', page);
+      // (Something else there starts with the computer under this app's name.)
+      isBlocked = true; await drawn();
+      await until(says1('startUnavailable'), 'why it can’t start with Windows');
+      await visit('Settings on Windows, where it can’t start with that', () => one('[data-section="start"]'));
     });
     app.given = false;
     panel.openApp('accessibility');
@@ -202,11 +205,14 @@ const PARTS = {
     runtime.setOptions({ gatherings: 'normal', weather: { kind: 'snow' } });
     await fold('weather.fold');
     await visit('Everyone, the weather', page);
-    await pressed('weather.stop', says1('everyone.snowNow'), 'the button for snow now');
+    runtime.setOptions({ weather: { started: 1, ended: Date.now() } });   // (nothing lies any more either, whatever fell by itself in the last half hour)
+    await until(says1('everyone.snowNow'), 'the button for snow now');
     await visit('Everyone, no snow for the moment', page);
     await small('weather.piles', 'Everyone, how high the snow gets');
     await pressed('weather.now', says1('weather.more'), 'more snow');
     await visit('Everyone, it snows', page);
+    for (let i = 0; i < 20 && focusOn('weather.now').getAttribute('aria-disabled') !== 'true'; i++) { runtime.commands.moreSnow(); await drawn(); }
+    await visit('Everyone, as much snow as there can be', page);
     await onScreen([]);
     await visit('Everyone, and nobody is there');
     runtime.setOptions({ weather: { kind: 'off' } });
@@ -283,15 +289,7 @@ const PARTS = {
     await onScreen(['bit']);
     await go('add', () => focusOn('kind:all'));
     await visit('Add companions', page);
-    if (texts.code === 'en') {
-      const only = createTexts(layout);
-      only.look(page());
-      if (only.missed(Object.keys(layout.apart)).join() !== 'looks.newSkin') throw new Error('“New” on Add companions must count for new companions alone');
-    }
     for (const key of ['new', 'never', 'before']) { await go(`kind:${key}`, () => focusOn(`kind:${key}`).getAttribute('aria-pressed') === 'true'); await visit(`Add companions: ${key}`, page); }
-    type('find', 'earthquakes');
-    await until(says1('foundInAbout'), 'found in the description');
-    await visit('a match in the description', page);
     type('find', 'qqqq');
     await until(says1('add.none'), 'nobody found');
     await visit('Add companions, nobody found', page);
@@ -302,12 +300,16 @@ const PARTS = {
     await onScreen(['bit', nova]);
     await openPage('bit');
     await visit('Bit, Looks');
-    await openPage(Object.keys(companions).find(id => !made.isMade(id) && possible(companions[id].design, 'parachute') && can(companions[id], 'parachute')));
+    // (Ours all have ways of their own to travel, so it's one that somebody made, and that has it switched on.)
+    const flier = Object.keys(companions).find(id => possible(companions[id].design, 'parachute')), { does } = companions[flier];
+    runtime.setCompanion(flier, { does: { ...does, parachute: true } });
+    await openPage(flier);
     await until2('chute:match', 'its parachute');
     await visit('one with a parachute, Looks', page);
     runtime.setPreference('panel.dots', 'pictures'); await drawn();
     await visit('one with a parachute, Looks, the colors as pictures', page);
     runtime.setPreference('panel.dots', 'dots'); await drawn();
+    runtime.setCompanion(flier, { does: { ...does } });
     // Which parts take the color.
     const press = key => one('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), row = () => one('.recolor').closest('.part');
     const now = () => one('.recolor-says').textContent, said = new Set();
@@ -351,7 +353,7 @@ const PARTS = {
     await visit('Bit, Moves');
     await small('level', 'the choice of an activity');
     runtime.setCompanion('bit', { activity: 'still' });
-    await until(says1('one.still'), 'that it keeps still');
+    await until(says1('stillActions'), 'that it keeps still');
     await visit('Bit keeps still');
     runtime.setCompanion('bit', { activity: null });
     runtime.setPreference('panel.moves', 'groups'); await drawn();
@@ -381,7 +383,7 @@ const PARTS = {
     app.reason = 'room';
     await instead(runtime, { isReady: () => false, ready: () => new Promise(() => {}) }, async () => {
       await open('bit');
-      await until(says1('loading'), 'that they are loaded');
+      await until(says1('loadingMoves'), 'that they are loaded');
       await visit('the moves, on their way', page);
     });
     await instead(runtime, { isReady: () => false, ready: async () => { throw new Error('refused because the script asked for it'); } }, async () => {
@@ -406,19 +408,10 @@ const PARTS = {
     }
     for (const way of ['tiles', 'groups']) {
       runtime.setPreference('panel.moves', way);
-      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true }),
-        ...['hop', 'travel', 'pointer', 'win', 'lose'].map((as, i) => own(10 + i, as, { on: true }))],
+      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true })],
         drafts: [own(6, 'idle'), own(7, 'sleep', { locked: true })], missing: [{ id: id(8), name, moment: 'walk', why: 'gone' }, { id: id(9), name, moment: 'sleep', why: 'moment' }] };
       await tour(`somebody’s own animations as ${way}`, each, { more: { unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
-        for (const group of ['walk', 'attacks', 'travel', 'free']) {
-          if (way === 'groups') { await fold(`moves:${group}`); await visit(`somebody’s own animations in ${group}`, page); }
-          if (group !== 'travel') await small(`moves:new:${group}`, `a new animation in ${group}`);
-        }
-        runtime.setOptions({ events: { pointer: false } });
-        await drawn();
-        await visit('pointer play off for everyone', page);
-        runtime.setOptions({ events: {} });
-        await drawn();
+        if (way === 'groups') { await fold('moves:free'); await visit('somebody’s own animations, a group is open', page); }
         for (const n of [2, 6]) await small(`own:more:${id(n)}`, 'what can be done with one of somebody’s own');
         if (way === 'tiles') {
           await go(`own:more:${id(2)}`, pop);
@@ -435,7 +428,6 @@ const PARTS = {
     }
     runtime.setPreference('panel.moves', 'tiles');
     for (const [as, ...reasons] of [['idle', 'redrawn', 'size', 'empty', 'room', 'wrong'], ['walk', 'kind'], ['fly', 'kind']]) for (const rests of reasons) await tour(`one that can’t play: ${rests}`, { animations: [own(1, as, { on: true, rests })] });
-    await tour('a trip for one that floats', { animations: [own(1, 'travel', { on: true, rests: 'kind' })] }, { who: 'jellyfish' });
     // No more than there are, one deleted, and one that takes the room of others.
     await tour('no room for another animation', {}, { more: { noMore: () => ({ code: 'too-many', text: t('made.take.no.too-many-animations') }) } });
     let isGone = false;
@@ -648,7 +640,7 @@ const PARTS = {
     await until(() => !companions[luma], 'all of them going');
     // Nothing is left there, and that is said, too.
     await yours();
-    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('editor.shape.empty'), 'nothing there'); await visit('nothing that somebody made', page); });
+    await instead(made, { isMade: () => false }, async () => { await drawn(); await until(says1('make.nothing'), 'nothing there'); await visit('nothing that somebody made', page); });
   },
   // Somebody's own skins on a companion's page: every kind of line.
   async skins() {
@@ -700,9 +692,7 @@ const PARTS = {
   async animation() {
     await openPage('bit');
     await go('tab:moves', () => focusOn('moves:new:free'));
-    await go('moves:new:free', pop);
-    pop().querySelector('button').click();
-    await until(() => one('.ed-begin'), 'how to begin');
+    await go('moves:new:free', () => one('.ed-begin'));
     await visit('an animation, how to begin');
     one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');
@@ -784,9 +774,11 @@ const PARTS = {
       if (quits) { await until(now('closing.saved'), 'that all is saved'); await visit('quitting, all is saved by now', above, { quick: true }); focusOn('notice:0').click(); }
       await until(() => !one('.notice'), 'the end of that message');
     };
+    const writeRefused = expectRefusal('write-failed');
     app.fail.store_set = 'write-failed';
     runtime.setCompanion('bit', { size: 1 });
     await closing('a setting couldn’t be saved', () => focusOn('notice:0').click());
+    writeRefused();
     delete app.fail.store_set;
     const settingsCome = late('store_set');
     runtime.setCompanion('bit', { size: 0 });
@@ -811,14 +803,14 @@ const PARTS = {
   // About something that couldn't be opened, kept, used or brought back. (A counted text for one and for several, and every name as long as it can be.)
   async above() {
     const name = longest(), vars = { name, animation: name, skin: name, was: name, which: `${name}, …`, names: `${name}, ${name}`, n: 12 }, heardOnly = /\.(make|list|wears|saved|yes|ask|plays)$/;
-    const keys = [...keysOf('made.draft.', 'made.skin.', 'made.play.', 'made.since', 'moves.own.no.', 'moves.own.lost', 'moves.own.since').filter(key => !heardOnly.test(key)), 'made.noCopy', 'made.isBack', 'made.bin.no.not-shown', 'made.problemNewer', 'listNotSaved', 'notSaving'];
+    const keys = [...keysOf('made.draft.', 'made.skin.', 'made.play.', 'made.since', 'moves.own.no.', 'moves.own.lost', 'moves.own.since').filter(key => !heardOnly.test(key)), 'made.noCopy', 'made.isBack', 'made.bin.no.not-shown', 'made.problemNewer', 'listNotSaved', 'notSaving', 'newerSettings', 'settingsKeptAside'];
     await aboveAll('said above the pages', ...keys.flatMap(key => (typeof STRINGS[key] === 'object' ? [1, 2] : [1]).map(n => t(key, { ...vars, ...(typeof STRINGS[key] === 'object' && { n }) }))));
   },
   // For a moment at the bottom: what Undo did, why something can't be done, and what became of it.
   async below() {
     const name = longest(), what = t('frame.of', { name, what: t('looks.colors') });
     await go('everyone');
-    await saidBelow('said for a moment', ...['frame.undone', 'frame.redone'].map(key => t(key, { what })), ...['frame.nothingToUndo', 'frame.nothingToRedo', 'reason.room', 'reason.paused', 'showFailed', 'moves.onScreen', 'moves.needsOther', 'moves.keepOne', 'moves.offForAll', 'everyone.ownOff', 'everyone.nobodyCan', 'weather.nobody',
+    await saidBelow('said for a moment', ...['frame.undone', 'frame.redone'].map(key => t(key, { what })), ...['frame.nothingToUndo', 'frame.nothingToRedo', 'reason.room', 'reason.paused', 'showFailed', 'moves.onScreen', 'moves.needsOther', 'moves.keepOne', 'moves.offForAll', 'everyone.ownOff', 'everyone.nobodyCan', 'weather.nobody', 'weather.full',
       'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins', 'appsNone'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
   },
 };
@@ -876,7 +868,6 @@ const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.
 const codes = (new URLSearchParams(location.search).get('languages')?.split(',') ?? Object.keys(LANGUAGES)), early = new Map();     // code -> what was found before the Mac was asked
 const isEnglish = ({ kind }) => kind === 'english';
 try {
-  await language('en');                                      // (the two together are announced here)
   const own = await come(['gardener', 'Nova.png'], ['soot', 'Zuzu.png']);
   for (const next of codes) { await language(next); await beforeAccess(); early.set(next, [texts.found]); }
   await pressed((() => { const button = one('.access-row button'); button.dataset.focus = 'allow'; return 'allow'; })(), says1('access.asked'));

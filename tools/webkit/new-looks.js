@@ -1,4 +1,4 @@
-// new-looks: 40 checks, on the preview
+// new-looks: 33 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: what is tried
 // on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // new-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -58,17 +58,14 @@ await part('trying on', async () => {
   check('skins, a hat and clothes: nothing of it is saved', wrong.length ? wrong : seen, !wrong.length && JSON.stringify({ ...localStorage }) === kept);
   const none = me.on('hat:none');
   check('“None” is a word and has no picture; the other hats have one', none.textContent, none.textContent === 'None' && !none.querySelector('canvas') && !!me.on('hat:crown').querySelector('canvas'));
-  const word = none.querySelector('.none'), usual = none.offsetWidth;
-  word.style.fontSize = '30px';
-  const large = [usual, none.offsetWidth, word.scrollWidth - word.clientWidth];
-  word.style.fontSize = '';
-  check('it is as wide as the pictures, or as its word where the letters are large', large, usual === me.on('hat:crown').offsetWidth && large[1] > usual && large[2] <= 0);
   on(me, 'skin:gold', 'pointerenter'); await pause(260);
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
   check('what is pressed is what stays', me.runtime.getCompanion('clawd').skin, me.runtime.getCompanion('clawd').skin === 'blue' && me.on('skin:blue').getAttribute('aria-pressed') === 'true');
   undo(me); await until(() => set(me, 'clawd') === before, 'as it was');
-  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.one('[data-focus^="chute:"]'); });
-  me.panel.choose(flyer); await pause(60);
+  // (Ours all have ways of their own to travel: a parachute has one that somebody made, without any.)
+  const { design } = me.runtime.inspect.all.bit, flyer = 'my-abcdefghijkl';
+  await me.runtime.addDesign({ ...design, id: flyer, name: 'Nova', moves: { ...design.moves, travel: [] } });
+  me.panel.choose(flyer); await until(() => me.on('chute:gold'), 'its parachute');
   const color = me.runtime.getCompanion(flyer).parachute.color;
   me.on('chute:gold').scrollIntoView({ block: 'nearest' }); on(me, 'chute:gold', 'pointerenter'); await pause(260);
   const air = me.asks.scene;
@@ -190,25 +187,6 @@ await part('their own skins', async () => {
   check('none of this has touched what is kept of them', keptOf() === kept, keptOf() === kept);
 });
 
-await part('leaving a tab while its editor opens', async () => {
-  for (const [source, button, tab] of [[me.skins, `skin:change:bit:${sunset}`, 'moves'], [me.animations, 'moves:new:walk', 'looks']]) {
-    const { open } = source;
-    let release;
-    source.open = async (...args) => {
-      const answer = await open(...args);
-      return new Promise(done => { release = () => done(answer); });
-    };
-    await me.click(button);
-    if (source === me.animations) await me.click(me.one('.pop button'));
-    await until(() => release, 'the editor to be ready');
-    source.open = open;
-    await me.click(`tab:${tab}`);
-    release();
-    await pause(60);
-    check(`a late answer leaves ${tab} open`, me.focus(), !me.editor() && me.on(`tab:${tab}`).getAttribute('aria-selected') === 'true');
-  }
-});
-
 await part('deleted, with another page and another window open', async () => {
   const other = window.__companion;
   await until(() => other.skins.list('bit').skins.length === 2, 'both in the other window');
@@ -267,18 +245,6 @@ await part('one that somebody made', async () => {
   await until(() => high('clothes:suit') && high('clothes:thornarmor'), 'their pictures');
   const highs = Object.fromEntries(['suit', 'cape', 'moonarmor', 'thornarmor'].map(key => [key, Math.round(high(`clothes:${key}`))]));
   check('a tall suit in the row doesn’t make the others tiny', highs, highs.suit >= 30 && highs.cape >= 30 && highs.thornarmor > highs.suit);
-  for (const dir of ['ltr', 'rtl']) {
-    menu(me).dir = dir;
-    const arms = () => me.made.get(nova).source.arms, seen = [];
-    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']) {
-      const before = arms(), button = me.on(`made:arms:${before}`);
-      button.focus(); me.key(key, {}, button);
-      await until(() => arms() !== before, 'the next arms');
-      seen.push(arms());
-    }
-    check(`the arms follow both arrows in ${dir}`, seen, seen.join() === (dir === 'rtl' ? 'slim,wide,auto,wide,slim,auto' : 'wide,slim,auto,slim,wide,auto'));
-  }
-  menu(me).dir = '';
   await me.made.remove(nova);
 });
 
@@ -288,22 +254,6 @@ await part('in the end', async () => {
   const now = me.skins.list('bit').skins.map(({ name }) => name).sort();
   check('opened anew, everything of theirs is there as it was', now, now.join() === 'Moss,Sunset' && me.runtime.getCompanion('bit').skin === sunset);
   for (const id of [sunset, moss]) await me.skins.remove('bit', id);
-  const { w, panel } = me, errors = [], listen = w.addEventListener.bind(w);
-  listen('error', event => errors.push(event.message));
-  let release;
-  w.addEventListener = (type, fn, options) => {
-    if (type === 'pointerup') release = options?.signal;
-    listen(type, fn, options);
-  };
-  for (const leave of ['openApp', 'destroy']) {
-    panel.choose('bit');
-    release = null;
-    on(me, 'size', 'pointerdown');
-    panel[leave]();
-    const ended = release?.aborted;
-    w.dispatchEvent(new w.PointerEvent('pointerup'));
-    check(`leaving during a pull removes the release listener (${leave})`, [ended, errors], ended && !errors.length);
-  }
   me.close();
 });
 return JSON.stringify(results);

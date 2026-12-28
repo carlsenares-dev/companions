@@ -22,7 +22,7 @@ import { FLOOR } from '../engine/world.js';
 // Its own things that are done with a friend, whoever that is. (Those that name theirs have `partners`.) One that isn't in here
 // and comes to nothing alone is tried once more with a friend, too.
 export const WITH_A_FRIEND = new Set(['aroma', 'bighug', 'clickfriend', 'company', 'courier', 'filefriend', 'foxscarf', 'headbunt', 'healinglight', 'hitchhike', 'hornmagic', 'insultpost',
-  'landahoy', 'lovematch', 'mimic', 'needapush', 'newrole', 'paintover', 'pickpocket', 'piggyback', 'pingpong', 'playerswap', 'reminder', 'remotecontrol',
+  'landahoy', 'lovematch', 'mimic', 'needapush', 'newrole', 'paintover', 'pickpocket', 'piggyback', 'pingpong', 'playercake', 'playerswap', 'reminder', 'remotecontrol',
   'savepoint', 'spellword', 'tailtap', 'voxelstack', 'walkthedog', 'waxportrait']);
 // Who comes for a game that needs another, someone who can take the other part.
 const PARTNERS = { 'party.join': 'bit', 'basketball.catch': 'clawd', 'basketball.throw': 'recycle-bin' };

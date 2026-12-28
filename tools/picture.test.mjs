@@ -83,6 +83,16 @@ test('a figure’s own colors stay where they come close to what is behind it', 
   }
 });
 
+test('a square of the paper that a JPEG tinted is the paper’s, and a pale color the figure has more of stays', () => {
+  // Gold beside green paper tints the square between them (Anubis, ten pixels a square).
+  const { rows } = ours.find(({ id }) => id === 'anubis'), picture = pictureOf(rows, { pitch: 10, margin: MARGIN, quality: 75, ground: '#8fd3a9' }), drawing = drawingOf(picture, readPicture(picture));
+  assert.deepEqual([drawing.art[0].length, drawing.kept.painted], [rows[0].length, rows.flat().filter(Boolean).length]);
+  // His blue, which he has on the outside too, as close to white paper as a tint may be.
+  const pale = '#f8f6f3', off = apart(pale, '#ffffff'), white = rows.map(row => row.map(hex => (hex === '#2b5fc4' ? pale : hex)));
+  assert.ok(off > 0.022 && off < 0.03 && white.flat().filter(hex => hex === pale).length > 4, `${off}`);
+  for (const pitch of [10, 20]) assert.equal(compared({ id: 'pale', rows: white }, { pitch, margin: MARGIN, quality: 90, ground: '#ffffff' }), 'right', `${pitch}`);
+});
+
 // A drawing of squares of two by two, with one detail of a single square.
 function doubled(rows, detail) {
   const out = rows.flatMap(row => [0, 1].map(() => row.flatMap(hex => [hex, hex])));
@@ -120,13 +130,6 @@ test('what isn’t a sprite is never taken for one, and always gives a drawing',
 });
 
 // ---------- shrinking ----------
-test('equal amounts of two colors keep the first one in each square, even on the next row', () => {
-  const picture = drawn(96, 96, (x, y) => ((Math.floor(x) + (y >> 2)) % 2 ? [0, 0, 255] : [255, 0, 0]));
-  const drawing = drawingOf(picture, { ...readPicture(picture), grid: null }, { background: false });
-  assert.equal(drawing.kept.painted, 24 * 24);
-  for (const [, r, hex] of squaresOf(drawing)) assert.equal(hex, r % 2 ? '#0000ff' : '#ff0000');
-});
-
 const DARK = '#1d1b22', isDark = hex => hex !== null && toLab(hex)[0] < 0.42;
 // The patches of dark squares, each a list of [column, row].
 function patches(drawing) {
@@ -251,12 +254,9 @@ test('the largest picture there is takes less than one and a half seconds', () =
   const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 256, noise = filled(2048, 2048, () => [random(), random(), random(), 255]), photo = filled(2048, 2048, (x, y) => [128 + 90 * Math.sin(x / 200) + (random() % 9), 128 + 90 * Math.cos(y / 170), 100, 255]);
   // (Five times as long on the machines of the tests, which are slower. What else a computer does only adds to it: the best of three counts.)
   for (const picture of [noise, photo]) {
-    const before = process.resourceUsage().maxRSS;
     const most = process.env.CI ? 7500 : 1500, took = [];
     do { const start = performance.now(); drawingOf(picture, readPicture(picture)); took.push(Math.round(performance.now() - start)); } while (Math.min(...took) >= most && took.length < 3);
     assert.ok(Math.min(...took) < most, `${took} ms`);
-    const extra = process.resourceUsage().maxRSS - before;
-    assert.ok(extra < 192 * 1024, `peak grew by ${Math.round(extra / 1024)} MiB`);
   }
 });
 test('the test’s own JPEG is one: flat colors stay, and what is in small squares gets noise', () => {

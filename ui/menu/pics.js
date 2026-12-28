@@ -7,7 +7,6 @@
 import { env } from '../../engine/core.js';
 import { clockNow } from '../../engine/clock.js';
 import { drawCompanion, makeCompanion, morph, setShape, snapShape } from '../../engine/companion.js';
-import { ownLook } from '../../engine/look-over.js';
 import { shows } from '../../engine/lost.js';
 import { settingsOf } from '../../engine/settings.js';
 import { lookFor } from '../../engine/skins.js';
@@ -16,7 +15,7 @@ import { canopy, sprites } from '../portrait.js';
 import { h } from './tree.js';
 
 // Where many of them stand beside each other, every one is drawn at the same scale (`even`: points for each of its pixels), so that a
-// small one is small and a large one large, as on the screen. They are 8 to 21 pixels high and 9 to 25 wide, most of them 11 to 16. The
+// small one is small and a large one large, as on the screen. They are 8 to 21 pixels high and 9 to 24 wide, most of them 11 to 16. The
 // highest reach a little over their row (`over`), and the widest over its sides (`side`): both take no room on the page. hat: more such room
 // for one of up to 5 pixels on the highest; it makes nobody larger. above: spare room over it that does count, for a hop. under: it stands in
 // the middle of its height, beside a name, and not on its lower edge; a large one reaches this much below it.
@@ -27,7 +26,6 @@ export const EVEN = {
   small: { w: 84, h: 64, even: 3, above: 6 },
   made: { w: 80, h: 54, even: 2.5 },
   who: { w: 48, h: 43, even: 2 },
-  pick: { w: 64, h: 54, even: 3, over: 10, hat: 15, side: 8 },
 };
 // (A browser can be zoomed to a broken number of pixels a point: then they are a little larger or smaller, but sharp.)
 export const dots = () => Math.max(1, Math.round(globalThis.devicePixelRatio || 1));
@@ -39,32 +37,36 @@ const numberOf = design => { if (!numbers.has(design)) numbers.set(design, ++des
 shows(() => { losses++; });                  // (what was drawn is gone, and the menu draws again: every picture is another one then)
 
 // A picture w by h of a companion ({ design, look }).
-//   look, outfit   as they were chosen, when they aren't given: not what it has on for a moment (another color, a disguise)
-//   chute          { color, pattern }, with a parachute. top: only that
+//   look, outfit   as it is, when they aren't given. chute: { color, pattern }, with a parachute; top: only that
 //   most           how many points a pixel gets at most. scale: just so many. even: so many, as all the others beside it
-export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = ownLook(me), chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
+export function pic(me, { w, h: high, outfit = settingsOf(me).outfit, look = me.look, chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
   const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, hat, under, most, scale, even, top };
   const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
-  return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); }, forget });
+  return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: (canvas, pictures) => { stop(canvas); wants.set(canvas, how); pictures.watch(canvas); } });
 }
 
 const wants = new WeakMap();
-let seen = null;
-function watch(canvas) {
-  seen ??= new IntersectionObserver(all => paintAll(all.filter(entry => entry.isIntersecting && wants.has(entry.target)).map(entry => entry.target)), { rootMargin: '250px' });
-  seen.unobserve(canvas);                    // (one that is there already is told again where it is)
-  seen.observe(canvas);
-}
-function forget(canvas) {
-  seen.unobserve(canvas);
-  wants.delete(canvas);                      // (it may still be in the next answer)
+export function createPictures(container) {
+  const pending = new Set();
+  const seen = new IntersectionObserver(all => paintAll(all.filter(e => e.isIntersecting && pending.has(e.target)).map(e => e.target), forget), { rootMargin: '250px' });
+  function forget(canvas) { seen.unobserve(canvas); pending.delete(canvas); }
+  return {
+    watch(canvas) {
+      if (pending.has(canvas)) forget(canvas);
+      pending.add(canvas);
+      seen.observe(canvas);
+    },
+    trim() { for (const canvas of pending) if (!container.contains(canvas)) forget(canvas); },
+    destroy() { seen.disconnect(); pending.clear(); },
+  };
 }
 // (One that couldn't be read stays watched: it's tried again with the next drawing.)
-function paintAll(canvases) {
+function paintAll(canvases, forget) {
+  if (!canvases.length) return;
   const drawn = sprites(canvases.flatMap(canvas => [wants.get(canvas).what, wants.get(canvas).body]));
   canvases.forEach((canvas, i) => {
     if (drawn[2 * i].missed || drawn[2 * i + 1].missed) return;
-    seen.unobserve(canvas);
+    forget?.(canvas);
     paint(canvas, drawn[2 * i], drawn[2 * i + 1]);
   });
 }
@@ -100,8 +102,8 @@ function drawInto(ctx, c, now) {
 const stands = new WeakMap();                // where one stands in its canvas, and how large
 const AROUND = 6.4, HOP = 0.45;              // seconds: all of it once, and one hop
 let going = null;
-export function stop(root = null) {
-  if (!going || (root && !root.contains(going.canvas))) return;
+export function stop(canvas = null) {
+  if (!going || (canvas && going.canvas !== canvas)) return;
   cancelAnimationFrame(going.frame);
   const { canvas: old } = going;
   going = null;
@@ -111,7 +113,7 @@ export function moves(canvas, me) {
   if (!stands.has(canvas) || going?.canvas === canvas || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   stop();
   const { k, x, y } = stands.get(canvas), c = makeCompanion(me.design, k), began = performance.now(), mine = going = { canvas, frame: 0 };
-  Object.assign(c, { look: ownLook(me), outfit: { ...settingsOf(me).outfit }, x, y });
+  Object.assign(c, { look: me.look, outfit: { ...settingsOf(me).outfit }, x, y });
   const hop = at => Math.abs(Math.sin(at / HOP * Math.PI)) * 3 * k;
   function step(now) {
     if (mine !== going) return;
