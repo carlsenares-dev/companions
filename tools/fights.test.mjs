@@ -104,19 +104,6 @@ test('a hit shows on everyone at once, and never as a red body', async () => {
   }
 });
 
-test('a host that stages a fight of its own has somebody beaten with nothing but who did it', async () => {
-  for (const [id, up] of [['clawd', 0], ['ares', 0], ['ares', 40]]) {
-    let end = null;
-    await play([id, 'zeus'], [60, 90], async ([g, by]) => {
-      const me = g.me;
-      if (up) Object.assign(me, { anchor: null, moving: true, y: me.y - up * me.s });
-      await fights.defeat(g, {}, by.me);
-      end = [me.alpha, me.rot, me.jump, me.tint ?? null, me.y];
-    });
-    assert.deepEqual(end, [0, 0, 0, null, FLOOR.geom().y], `${id}, ${up} pixels up`);
-  }
-});
-
 test('a defeat cut short on the way down leaves no glow', async () => {
   let lit = false, after = null;
   await play(['glyph'], [60], async ([g]) => {

@@ -4,7 +4,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designs } from './lib/live.mjs';
 import { lookFor, skinsFor } from '../engine/skins.js';
-import { colorsOf } from '../ui/swatches.js';
+import { colorsOf, swatchBackground } from '../ui/swatches.js';
+
+test('the website shows a moving skin’s picture, otherwise its color or a pie of its colors', () => {
+  const shares = [['red', 1], ['blue', 3]];
+  const pictures = {
+    rainbow: 'conic-gradient(#ff5a5a, #ffb03b, #f7e24a, #5ad66a, #4ab3f7, #8a6af7, #f25ad0, #ff5a5a)',
+    sparkle: 'radial-gradient(circle at 30% 32%, #fff 0 2px, transparent 3px), radial-gradient(circle at 68% 62%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 60% 24%, #fff 0 1px, transparent 2px), #c7b6f2',
+    gold: 'linear-gradient(135deg, #a97d18, #f7e08a 45%, #d9a92e 62%, #a97d18)',
+    diamond: 'linear-gradient(135deg, #4C98C9, #D2F0FF 45%, #8FD3F7 62%, #4C98C9)',
+    lava: 'radial-gradient(circle at 34% 38%, #FFE680 0 2px, transparent 3px), linear-gradient(155deg, #3A160C 18%, #E04A14 42%, #FFA024 52%, #E04A14 62%, #3A160C 85%)',
+    galaxy: 'radial-gradient(circle at 30% 30%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 70% 64%, #CFD6FF 0 1px, transparent 2px), radial-gradient(circle at 58% 42%, #B65BD6, transparent 62%), #211A55',
+    aurora: 'linear-gradient(160deg, #2FD39A, #2FB8D3 40%, #6A5BE0 70%, #B05BD6)',
+    matrix: 'linear-gradient(#0f6128, #d8ffe0) 28% 15% / 3px 45% no-repeat, linear-gradient(#0f6128, #6bff95) 52% 80% / 3px 50% no-repeat, linear-gradient(#0f6128, #d8ffe0) 74% 30% / 3px 35% no-repeat, #050805',
+  };
+  for (const [fx, picture] of Object.entries(pictures)) assert.equal(swatchBackground({ fx, skinColor: 'red', shares }), picture, fx);
+  assert.equal(swatchBackground({ skinColor: 'red', shares }), 'red');
+  assert.equal(swatchBackground({ fx: 'unknown', shares }), 'conic-gradient(red 0deg 90deg, blue 90deg 360deg)');
+});
 
 test('a companion has the colors somebody sees on it, the largest first, each once', () => {
   assert.deepEqual(colorsOf(designs.bit, lookFor(designs.bit)), ['#3db4f5', '#2a95de', '#8fdcff', '#1f78c2', '#eaf9ff', '#ff8fb0', '#1b2a40']);

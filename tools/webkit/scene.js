@@ -274,13 +274,16 @@ const PARTS = {
   },
 
   async rest() {
+    const timers = running.timers.size;
     const view = open(), { picture } = view, line = wants('line', ['clawd', 'bit', 'fox']);
     await view.shows(line); await pause(300);
     const { seen } = view.win(), counted = async ms => { const from = seen.frames; await pause(ms); return seen.frames - from; };
     picture.rest(true); await pause(300);
     const covered = await counted(1000);
+    check('neither end checks for life while covered', running.timers.size === timers && !seen.intervals.size);
     picture.rest(false);
     check('covered it draws nothing, uncovered it goes on', covered === 0 && await counted(800) > 5, { covered });
+    check('both ends check for life again, once each', running.timers.size === timers + 1 && seen.intervals.size === 1);
     picture.put(null, null); await pause(300);
     check('on a page without a picture it draws nothing, and isn\'t seen', await counted(1000) === 0 && getComputedStyle(view.host).visibility === 'hidden');
     check('... and is there again on the next one, without being loaded anew', await view.shows(wants('close', ['fox'])) && view.states.filter(({ state }) => state === 'loading').length === 1, { said: said(view) });
