@@ -37,7 +37,7 @@
 import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
-import { actionsFor, canByDefault, eventOf, hasSwitch, possible } from './catalog.js';
+import { actionsFor, attackMoves, canByDefault, eventOf, hasSwitch, possible } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
 
@@ -114,7 +114,8 @@ export function applySettings(me, s = {}) {
     if (typeof on !== 'boolean') return false;
     if (!hasSwitch(id)) return true;
     if (actions.has(id)) return on !== canByDefault(design, id) || (!on && !!eventOf(id));
-    if (id.startsWith('attack.')) return possible(design, id) && on !== canByDefault(design, id);
+    // (One that came later is kept on, too: catalog.js. Before its abilities are loaded each may be one.)
+    if (id.startsWith('attack.')) return possible(design, id) && (on !== canByDefault(design, id) || attackMoves(design).every(one => one.id !== id || one.move.later));
     return !on && id.startsWith(own) && isOwnSkin(id.slice(own.length)) && room-- > 0;
   };
   me.chosen.does = Object.fromEntries(Object.entries(s.does || {}).reverse().filter(isKept).reverse());
