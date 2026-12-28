@@ -1,0 +1,2 @@
+[{ "title": "the pan falls in front", "files": { "first.txt": "engine/abilities/heartscale.js" }, "test": "tools/ultra-anubis.test.mjs", "only": "is never behind the falling pan" },
+ { "title": "the pan is gone at once", "files": { "second.txt": "engine/abilities/heartscale.js" }, "test": "tools/ultra-anubis.test.mjs", "only": "springs the pan off" }]
