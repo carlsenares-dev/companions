@@ -191,6 +191,7 @@ test('its card says so in the place of the button; where the page can save no fi
   await page.made.addDrawn(B, made(PLAIN));
   const says = card => [...nodesIn(card)].filter(({ tag, textContent }) => tag === 'p' && textContent === words('made.saveIcon')).length;
   const seen = card => [says(card), !!control(card, 'made:save'), !!control(card, 'made:delete')];
+  assert.deepEqual([m.card(A), m.card(B), without.card(A), without.card(B)].map(card => card.textContent.includes(words('made.saveHolds'))), [false, true, false, false]);
   assert.deepEqual([m.card(A), m.card(B), without.card(A), without.card(B)].map(seen), [[1, false, true], [0, true, true], [0, false, true], [0, false, true]]);
 });
 

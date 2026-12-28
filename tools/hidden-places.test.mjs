@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { design, startLive } from './live-runtime.mjs';
-import { arrive, bodyAt, bodyHere } from '../engine/companion.js';
+import { arrive, bodyAt, bodyHere, heightOf } from '../engine/companion.js';
 import { hiddenOn, unseen, without } from '../engine/cover.js';
-import { discoverLedges, visibleOn } from '../engine/world.js';
-import { fallDown } from '../engine/travel.js';
+import { discoverLedges, visibleOn, planRoute, inHops } from '../engine/world.js';
+import { fallDown, hopStop } from '../engine/travel.js';
 import { findSpots } from '../engine/acts.js';
 import { spotBeside } from '../engine/pointer.js';
 
@@ -49,6 +49,19 @@ async function scene(ids, { windows, lines = [], ceiling = CEILING }, job) {
     assert.deepEqual(live.errors, []);
   } finally { await live.stop(); }
 }
+test('a short route needs enough room on the middle ledge', () => {
+  const lines = [500, 450, 400].map(y => line({ id: 'app' }, y, 100, 800));
+  return scene(['clawd'], { windows: [], lines }, async ({ me }) => {
+    const [from, , to] = discoverLedges();
+    for (const room of [200, 1]) {
+      lines[1].room = room;
+      const route = planRoute(from, to, 5, 3, hopStop(me));
+      assert.equal(route?.length ?? 0, room === 1 ? 0 : 2);
+      assert.equal(inHops(from, [to], 5, 3, hopStop(me)).has(to.id), room !== 1);
+    }
+  });
+});
+
 // How much of its body shows where it is, 0 to 1.
 const showing = (who, windows) => {
   const area = q => (q.r - q.l) * (q.b - q.t), body = bodyHere(who), z = windows.find(w => w.id === who.anchor.ledge.ownerId)?.z ?? Infinity;
@@ -156,6 +169,19 @@ test('who gets covered where it is stays there, also when it lands on it again f
     assert.equal(on(), 'own:400:top');
     // Taken up and let go there it isn't the same: a person puts nobody where most of it is hidden.
     assert.equal((await letGo(me, 640, 400, 1)).on, 'floor');
+  });
+});
+
+test('hand placement can ignore ordinary room but must clear the camera', () => {
+  const app = { id: 'app', z: 1, l: 0, t: 200, r: 1200, b: 790 };
+  const edge = { ...line(app, 500, 300, 900), room: 0, byHand: true };
+  return scene(['clawd'], { windows: [app], lines: [edge] }, async ({ me, screen, put, letGo }) => {
+    screen.byHand = true;
+    for (const fits of [false, true]) {
+      await put(me, 'app:200:top', 300);
+      edge.clearance = heightOf(me) - (fits ? 0 : 1);
+      assert.equal((await letGo(me, 600, 500)).on, fits ? edge.id : 'floor');
+    }
   });
 });
 

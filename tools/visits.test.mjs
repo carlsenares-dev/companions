@@ -569,6 +569,21 @@ test('closing waits for “Use it” of both kinds, also of one that was left, a
   assert.deepEqual([m.did().at(-1), m.visits.unsaved()], ['flush', false]);
 });
 
+test('closing hears of a picture that the companion’s editor cannot put in its draft', async t => {
+  const { visits, drawings, skins } = start(t);
+  drawings.begin('d1');
+  drawings.editor.loss = () => 'Too many colors.';
+  drawings.editor.back();
+  assert.deepEqual([await visits.finish(), visits.unsaved(), visits.isOpen], ['Too many colors.', true, true]);
+  assert.equal(visits.leave(), false, 'another page cannot close it');
+  assert.equal(skins.begin('s1', { for: 'bit' }), null, 'another editor cannot replace it');
+  assert.equal(drawings.open().id, 'd1');
+  drawings.editor.loss = () => null;
+  assert.deepEqual([await visits.finish(), visits.unsaved()], [null, false]);
+  drawings.editor.back();
+  assert.equal(visits.isOpen, false);
+});
+
 test('closing with a step that couldn’t be kept: why the window should stay, if nobody tries again', async t => {
   // Refused and tried again: the host hears of it from the drafts, and it stands above the menu.
   let m = start(t);

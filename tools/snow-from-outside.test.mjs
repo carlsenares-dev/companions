@@ -47,10 +47,24 @@ test('no ball lies about that the person never had, but one that was thrown back
       assert.deepEqual(page.errors, [], `seed ${seed}`);
     } finally { await page.close(); }
   });
+  // A page may see just one return. Also exercise taking one with a clear place to put it down.
+  await withReturn(async ({ desk, mouse, play }, back) => {
+    await desk.grab();
+    assert.equal(desk.ball(), back);
+    assert.equal(back.state, 'inHand');
+    assert.equal(back.from, null);
+    mouse.up();
+    await play(SECOND);
+    const mine = desk.one();
+    assert.equal(mine?.state, 'lying');
+    await play(19 * SECOND);
+    assert.equal(desk.one(), mine, 'the person can still take it after the return would have crumbled');
+    total(sum, { 'taken up': 1 });
+  });
   some(sum, 'thrown back', 'whole', 'taken up');
 });
 
-test('nor does one that was thrown back at the person lie about any longer when the window under it is closed', async () => {
+async function withReturn(check) {
   const page = await open(['fox'], { numbers: NEVER, windows: [[200, 1400, 620], [600, 1300, 400, 480]] }), { desk, mouse } = page;
   try {
     page.stand('fox', 0, 420); await page.play(500);
@@ -59,12 +73,19 @@ test('nor does one that was thrown back at the person lie about any longer when 
     // (The pointer rests above the second window, so the ball comes to lie on that.)
     for (let n = 0; n < 4 && !back; n++) { await desk.aBall(); await desk.grab(); await desk.throwsAt('fox', { r: 5, from: 700 }); mouse.to({ x: 950, y: 380 }); await page.until(() => back, 9 * SECOND); }
     assert.ok(back && await page.until(() => from !== null, 9 * SECOND), 'one is thrown back and comes to lie there');
+    await check(page, back, from);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); }
+}
+
+test('nor does one that was thrown back at the person lie about any longer when the window under it is closed', () =>
+  withReturn(async (page, back, from) => {
+    const { desk } = page;
     await page.play(4 * SECOND);
     desk.let([[200, 1400, 620], []]);
     assert.ok(await page.until(() => desk.ball() !== back, 30 * SECOND), `it still lies there ${(page.t - from).toFixed(1)} s after it came`);
     assert.ok(page.t - from <= 13.2, `it lay there for ${(page.t - from).toFixed(1)} s`);
-  } finally { await page.close(); }
-});
+  }));
 
 // (Three quarters of a unit: so much was drawn as a whole one for as long as the snow was drawn in halves, and it can be seen just as well.)
 test('a ball is made only where at least three quarters of a unit of snow are drawn, and at the bottom of the screen only while snow is switched on there', async () => {

@@ -41,21 +41,25 @@ export function placesIn(base, { documents = null, usual = [] } = {}) {
     names: folder => fs.readdirSync(folder).sort(),
     read: (folder, name) => bytesOf(path.join(folder, name)),
     write: (folder, name, text) => fs.writeFileSync(path.join(folder, name), text, 'latin1'),
-    // From here on nothing new can be written into that folder. The files in it can still be written to. Returns
-    // whether it is so: the system's administrator may write anywhere on a Mac. (On Windows another program tries it. Node opens
-    // every file as a backup program does, and one that was started from Git's shell by an administrator may do that
-    // anywhere. The app opens its files as any program does.)
-    lock(folder) {
-      locked.add(folder);
-      if (process.platform === 'win32') execFileSync('icacls', [folder, '/deny', `${EVERYBODY}:${NEW_FILES}`], { stdio: 'ignore' });
-      else fs.chmodSync(folder, 0o555);
+    // Whether a new file can be put into that folder, tried with one that is gone afterwards. (On Windows another program tries
+    // it. Node opens every file as a backup program does, and one that was started from Git's shell by an administrator may do
+    // that anywhere. The app opens its files as any program does.)
+    takesNew(folder) {
       const probe = path.join(folder, 'probe');
       try {
         if (process.platform === 'win32') execFileSync('cmd.exe', ['/d', '/c', `type nul > "${probe}"`], { stdio: 'ignore', windowsVerbatimArguments: true });
         else fs.writeFileSync(probe, '');
-      } catch { return true; }
+      } catch { return false; }
       fs.rmSync(probe);
-      return false;
+      return true;
+    },
+    // From here on nothing new can be written into that folder. The files in it can still be written to. Returns
+    // whether it is so: the system's administrator may write anywhere on a Mac.
+    lock(folder) {
+      locked.add(folder);
+      if (process.platform === 'win32') execFileSync('icacls', [folder, '/deny', `${EVERYBODY}:${NEW_FILES}`], { stdio: 'ignore' });
+      else fs.chmodSync(folder, 0o555);
+      return !places.takesNew(folder);
     },
     unlock(folder) { if (locked.delete(folder)) allow(folder); },
     // The system's window shows that folder. It counts as one of the usual ones from then on, when it is a whole path (it can
