@@ -94,7 +94,6 @@ fn native_full_screen_on_the_notched_display() {
     assert_eq!(s.windows[0].owner, "Reader");
     assert_eq!(s.windows[0].class, "");
     assert_eq!(s.fullscreen, ["display:1"]);
-    assert_eq!(s.fullscreen_owners, [FullScreenOwner { monitor: "display:1".into(), window: 303, pid: READER }]);
     assert_eq!((s.foreground, s.active), (Some(303), Some(303)));
 }
 
@@ -439,7 +438,6 @@ fn a_game_above_the_windows_clears_only_its_display_while_in_front() {
     for layer in [3, 100] {
         let s = see(Listed { layer, ..game.clone() }, front);
         assert_eq!(s.fullscreen, ["display:2"]);
-        assert_eq!(s.fullscreen_owners, [FullScreenOwner { monitor: "display:2".into(), window: 10, pid: game.pid }]);
         assert!(s.windows.is_empty());
     }
     assert!(see(game.clone(), Some(NOTES)).fullscreen.is_empty());
@@ -660,7 +658,6 @@ fn a_full_screen_space_on_a_second_display() {
     ];
     let s = build(&[built_in(BELOW_MENU_BAR), side], &list, &auto_hide(), Some(READER), &mut Held::default());
     assert_eq!(s.fullscreen, ["display:3"]);
-    assert_eq!(s.fullscreen_owners, [FullScreenOwner { monitor: "display:3".into(), window: 600, pid: 81 }], "not whoever has the focus");
 }
 
 #[test]

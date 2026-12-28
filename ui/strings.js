@@ -284,6 +284,7 @@ export const STRINGS = {
   'apps.pickThis': 'Pick this app',
 
   // its actions
+  countOn: '{n} of {m} on',
   allOn: 'All on',
   allOff: 'All off',
   playsBasketball: 'Plays file basketball',
@@ -312,19 +313,16 @@ export const STRINGS = {
   placeDock: 'The Dock’s icons',
   placeWindows: 'Windows',
   placeApps: 'Inside apps',
+  insideApp: 'Inside {name}',
   windowAppsNone: 'Open an app to see it here.',
   placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
   placeByHandIs: 'Also where they cover something',
-  chooseApps: 'Choose apps',                             // where companions go with each app: opens the list, each with one of the next four
+  chooseApps: 'Choose apps',                             // the apps companions go into: opens the list, each with a switch
   chooseAppsNot: 'Not in {names}',                       // names: of the few apps they don't go into
-  chooseAppsNotMany: { one: 'Not in {n} app', other: 'Not in {n} apps' },
-  appEverywhere: 'Everywhere',                           // on the app's windows and inside them
-  appWindows: 'Only its windows',                        // on them, never inside
-  appItsWindows: 'Its windows',                          // the same where there is no Everywhere to choose
-  appNever: 'Never',                                     // nor over the app while it's in full screen
+  appsNone: 'Apps show up here once companions have been in them.',
   itsPages: 'Its pages',
-  costPage: 'More memory and power until the app restarts, a lot if its page is huge',   // beside “Everywhere”, for an app that shows a web page
-  costBrowser: 'More memory and power until the browser restarts, a lot with many huge pages',
+  costPage: 'Makes that app use more memory and power until it’s restarted: a little, or a lot if its page is huge.',
+  costBrowser: 'Makes the browser use more memory and power until it’s restarted: a little, or a lot with many huge pages open.',
   extraSharp: 'Extra sharp',
   extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
   startWindows: 'Start with Windows',
@@ -342,7 +340,7 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
-  overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
+  overFullScreen: 'Show over full-screen apps',
   'weather.title': 'Weather',
   'weather.about': 'Snow falls for a few minutes and settles on your windows and on companions that keep still. After a while it melts.',
   'weather.rarely': 'Rarely',
@@ -373,18 +371,19 @@ export const STRINGS = {
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
-  'access.on': 'Allowed',
-  'access.off': 'Not allowed',
-  'access.ask': 'Companions can sit on them and only see where things are, never what they say.',   // them: icons and text
-  'access.asked': 'Switch on Companions under Accessibility.',                                      // (the button beside it opens System Settings there)
-  'access.again': 'Switch on Companions under Accessibility, or if it’s on already, remove it with − and add it again with +.',
+  'access.on': 'On',
+  'access.ask': 'macOS asks you to allow this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they ask you first.',
+  'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
+  'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
+  'access.given': 'Companions sit on icons, boxes and the ends of lines. They look at where things are on screen, never at what they say. Which files are on your desktop they ask only if you allow that too.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',
-  'access.change': 'Change…',                                                                       // opens System Settings, too
+  'access.change': 'Change in System Settings…',
   'pictures.title': 'Pictures on the desktop',
-  'pictures.ask': 'Companions can stand right on them: macOS asks about all files on your desktop, and nothing leaves your Mac.',
+  'pictures.ask': 'So that companions stand right on them, not just above. macOS asks you to allow all files on your desktop. The app only looks at how wide and high the pictures are, and nothing leaves your Mac.',
   'pictures.asking': 'macOS is asking you now.',
-  'pictures.refused': 'Switch it on for Companions under Files & Folders.',                         // (the same)
+  'pictures.given': 'Companions stand right on them. macOS allows the app all files on your desktop, but it only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.refused': 'macOS keeps the app away from the files on your desktop, so companions may stand just above a picture. You can allow it in System Settings, under Privacy & Security > Files & Folders.',
 
   // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu

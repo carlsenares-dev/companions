@@ -1,5 +1,5 @@
 // Every page's view of the settings store (app/store.js): the size it starts at, whose click opens
-// the settings window, "Also in full screen", and where companions go.
+// the settings window, "Show over full-screen apps", and where companions go.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from '../app/store.js';
@@ -351,7 +351,7 @@ test('saved values win over the default, and a change from another page applies 
   assert.deepEqual(sent, [], 'what another page changed is never sent back');
 });
 
-test('"Also in full screen" follows the system\'s default until switched, then the saved value', async () => {
+test('"Show over full-screen apps" follows the system\'s default until switched, then the saved value', async () => {
   const sent = [];
   const send = async (key, value) => { sent.push([key, value]); };
   assert.equal(createStore({ send, overFullScreenDefault: true }).overFullScreen(), true, 'macOS: on until switched');

@@ -71,43 +71,41 @@ test('a host that has nothing to set: the app and where its code is, no empty gr
   assert.equal(wrong.mock.callCount(), 0, 'and nothing went wrong there');
 });
 
-test('a host’s row with a choice says what is chosen, offers the rest, and each one chosen is an Undo step', async () => {
+test('the preview remembers each level of Choose apps through Undo', async () => {
   const { menuHost } = await import('../preview/menu-host.js');
-  const { on, press, does, row, choose, menu } = begin({ rows: menuHost({}).settings }), says = () => on('window:Browser')['aria-label'];
+  const { on, press, does, row } = begin({ rows: menuHost({}).settings });
+  assert.ok(on('windows'));
   press('apps');
-  assert.deepEqual([says(), textOf(row('window:Browser')), on('pages')['aria-checked']], ['Browser: Everywhere', 'Browser Everywhere', 'true']);
-  assert.deepEqual(menu('window:Browser').map(item => [textOf(item.children[1]), item.props['aria-checked']]), [['Everywhere', 'true'], ['Only its windows', 'false'], ['Never', 'false']]);
-  assert.equal(textOf(menu('window:Notes')[0]), `Everywhere ${STRINGS.costPage}`, 'what it costs stands beside it');
-  for (const name of ['Only its windows', 'Never']) {
-    choose('window:Browser', name); await settled();
-    assert.deepEqual([says(), on('pages')], [`Browser: ${name}`, undefined]);
+  const levels = ['pages', 'app:Browser', 'window:Browser', 'inside', 'windows'];
+  assert.equal(textOf(row('app:Browser')), 'Inside Browser');
+  for (const name of levels) {
+    await press(name);
+    await settled();
+    assert.equal(on(name)['aria-checked'], 'false', name);
   }
-  for (const [name, item] of [['inside', 'Never'], ['windows', 'Never']]) {
-    press(name); await settled();
-    assert.deepEqual([on(name)['aria-checked'], says(), menu('window:Browser').length], ['false', `Browser: ${item}`, 2], 'less to choose, the same choice');
+  assert.equal(on('apps'), undefined);
+  for (const name of levels.reverse()) {
+    await does.undo();
+    assert.equal(on(name)['aria-checked'], 'true', name);
   }
-  for (const name of ['windows', 'inside']) { await does.undo(); assert.equal(on(name)['aria-checked'], 'true', name); }
-  for (const name of ['Only its windows', 'Everywhere']) { await does.undo(); assert.equal(says(), `Browser: ${name}`); }
-  assert.equal(on('pages')['aria-checked'], 'true');
-  for (const name of ['Only its windows', 'Never']) { await does.redo(); assert.equal(says(), `Browser: ${name}`); }
 });
 
-test('the preview’s closed line names each app for which less is chosen than there is', async () => {
-  const { menuHost } = await import('../preview/menu-host.js'), { press, row, choose } = begin({ rows: menuHost({}).settings });
-  async function pick(name, what) {                            // what the line says once this is chosen in it, too
-    press('apps'); choose(`window:${name}`, what); await settled(); press('apps');
+test('the preview’s closed line names each app whose windows are off or, while they go inside apps, what is in them', async () => {
+  const { menuHost } = await import('../preview/menu-host.js'), { press, row } = begin({ rows: menuHost({}).settings });
+  async function off(name) {                                   // what the line says once this is switched off in it, too
+    press('apps'); await press(name); await settled(); press('apps');
     return textOf(row('apps'));
   }
   assert.equal(textOf(row('apps')), 'Choose apps Not in Mail');
-  assert.equal(await pick('Browser', 'Only its windows'), 'Choose apps Not in Browser and Mail');
-  assert.equal(await pick('Browser', 'Never'), 'Choose apps Not in Browser and Mail');
-  press('inside'); await settled();
+  assert.equal(await off('app:Browser'), 'Choose apps Not in Browser and Mail');
+  assert.equal(await off('window:Browser'), 'Choose apps Not in Browser and Mail');
+  await press('inside'); await settled();
   assert.equal(textOf(row('apps')), 'Choose apps Not in Browser');
 });
 
 test('every group and every row can be found by its key, and a row in a list also by the line that opens it', () => {
   const list = key => () => [{ key, label: key, on: true, set() {} }], { row, press } = begin({ rows: { app: list('a'), computer: list('b'), walk: () => [{ key: 'apps', label: 'Apps', rows: list('c') }], about: list('d') } });
-  for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where companions go'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);
+  for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where they walk'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);
   press('apps');
   assert.deepEqual(['a', 'b', 'c', 'd', 'apps'].map(key => row(key).props['data-in'] ?? null), [null, null, 'apps', null, null]);
 });

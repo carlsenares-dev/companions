@@ -137,19 +137,11 @@ const PARTS = {
     opens.all(true); await drawn();
     await visit('Settings on a Mac');
     await fold('apps');
-    await until2('window:notes');
+    await until2('app:notes');
     await visit('Settings, the apps', page);
-    const reads = (key, app = 'notes') => () => focusOn(`window:${app}`)?.textContent === t(key);
-    await small('window:chat', 'Settings, the choice for an app, and what its page costs');
-    store.setAppOn('notes', false); await drawn(); await until(reads('appWindows'), 'only its windows');
-    await visit('Settings, only the windows of an app', page);
-    store.setAppOn('notes', true);
-    await pressed('place:apps', reads('appItsWindows'));
+    await pressed('place:apps', () => !focusOn('app:notes'));
     await visit('Settings, only windows', page);
-    await small('window:notes', 'Settings, the choice for an app while they go inside none');
-    store.setWindowOn('notes', false); await drawn(); await until(reads('appNever'), 'never');
-    store.setWindowOn('notes', true); await drawn();
-    await pressed('place:apps', reads('appEverywhere'));
+    await pressed('place:apps', () => focusOn('app:notes'));
     await fold('apps', false);
     store.setWindowOn('notes', false); await drawn();
     await visit('Settings, all apps but one', page);
@@ -157,15 +149,15 @@ const PARTS = {
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(['Notes', 'Mail', 'Maps', 'Music', 'Firefox'].map(name => ({ app: name.toLowerCase(), name }))) });
     for (const name of others) store.setWindowOn(name, false);
     await drawn();
-    await visit('Settings, four apps of five left out', page);
+    await visit('Settings, one app of five', page);
     for (const name of ['notes', ...others]) store.setWindowOn(name, true);        // (one that is off is in the list, whether it was seen or not)
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: '[]' });
     await until(() => focusOn('apps')?.getAttribute('aria-disabled') === 'true', 'no apps');
     await visit('Settings, no apps yet', page);
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(had.map(({ app: its, name, web }) => ({ app: its, name, ...(web && { web }) }))) });
-    for (const [is, key] of [['unasked', 'pictures.ask'], ['asking', 'pictures.asking'], ['allowed', 'access.on'], ['refused', 'pictures.refused']]) {
+    for (const [is, key] of [['unasked', 'pictures.ask'], ['asking', 'pictures.asking'], ['allowed', 'pictures.given'], ['refused', 'pictures.refused']]) {
       app.pictures = is;
-      await hears(() => one('[data-section="pictures"]').textContent.includes(t(key)), key);
+      await hears(says1(key), key);
       await visit(`Settings, the pictures on the desktop: ${is}`, page);
     }
     app.pictures = 'unasked';
@@ -881,7 +873,7 @@ const PARTS = {
     const name = longest(), what = t('frame.of', { name, what: t('looks.colors') });
     await go('everyone');
     await saidBelow('said for a moment', ...['frame.undone', 'frame.redone'].map(key => t(key, { what })), ...['frame.nothingToUndo', 'frame.nothingToRedo', 'reason.room', 'reason.paused', 'showFailed', 'moves.onScreen', 'moves.needsOther', 'moves.keepOne', 'moves.offForAll', 'everyone.ownOff', 'everyone.nobodyCan', 'weather.nobody',
-      'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
+      'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins', 'appsNone'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
     await until(() => !told()?.textContent, 'the last words to go before the next language');
   },
 };

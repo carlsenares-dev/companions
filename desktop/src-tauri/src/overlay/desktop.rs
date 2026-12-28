@@ -212,7 +212,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
             }
         }
         for o in st.overlays.iter_mut() {
-            o.fills(&snapshot);
+            o.fullscreen = snapshot.fullscreen.contains(&o.monitor.id);
         }
         let shows = shared.sync_pause(&mut st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
@@ -259,14 +259,13 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
         let mut st = shared.lock();
         let over = st.over_full_screen;
         let tray = st.pause.tray;
-        let rules = shared.apps.rules();
         let Some(o) = st.overlays.iter_mut().find(|o| o.label == label) else {
             // Gone again before it was ready (a monitor unplugged right after it came).
             drop(st);
             crate::take_down::take_down(window);
             return Ok(());
         };
-        let hidden = o.hidden(over, &rules, tray);
+        let hidden = o.hidden(over, tray);
         o.device_pixels = device_pixels;
         // macOS: in full-screen Spaces too while the overlays stay over full-screen apps. Under
         // the lock, so a change of the setting meanwhile can't be overtaken (it never waits).
@@ -448,8 +447,10 @@ pub(super) fn update(shared: &Shared, snapshot: Snapshot) -> Changes {
                     o.new_world(world, look);
                 }
             }
-            if o.fills(&snapshot) {
-                shared.log(json!({ "kind": "fullscreen", "overlay": o.label, "on": o.fullscreen }));
+            let full = snapshot.fullscreen.contains(&o.monitor.id);
+            if full != o.fullscreen {
+                o.fullscreen = full;
+                shared.log(json!({ "kind": "fullscreen", "overlay": o.label, "on": full }));
             }
         }
         // Only this watcher calls back, synchronously. A later wake may still be pending.
@@ -619,11 +620,11 @@ fn keep_on_top(shared: &Shared, st: &mut State, active: Option<u64>, taskbars: &
         st.on_top.pending = false;
     }
     let Some(fg) = active else { return Vec::new() };
-    let (over, rules) = (st.over_full_screen, shared.apps.rules());
+    let over = st.over_full_screen;
     let covered: Vec<platform::Native> = st
         .overlays
         .iter()
-        .filter(|o| !o.hidden(over, &rules, st.pause.tray))
+        .filter(|o| !o.hidden(over, st.pause.tray))
         .filter_map(|o| {
             let bars: Vec<u64> = taskbars.iter().filter(|t| t.monitor == o.monitor.id).map(|t| t.id).collect();
             o.native.as_ref().filter(|n| platform::should_raise(n, fg, o.area, &bars)).cloned()
@@ -683,8 +684,10 @@ pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
                 out.taskbars.push(system::Taskbar { monitor: id.clone(), ..t.clone() });
             }
             if snapshot.fullscreen.contains(&m.id) {
-                for owner in snapshot.fullscreen_owners.iter().filter(|o| o.monitor == m.id) {
-                    out.fullscreen_owners.push(system::FullScreenOwner { monitor: id.clone(), ..owner.clone() });
+                for (screen, owner) in &snapshot.fullscreen_owners {
+                    if screen == &m.id {
+                        out.fullscreen_owners.push((id.clone(), *owner));
+                    }
                 }
                 out.fullscreen.push(id);
             }
@@ -829,8 +832,7 @@ mod tests {
     #[test]
     fn the_split_halves_a_monitor_and_its_taskbar() {
         let mut screen = laptop();
-        let owner = |monitor: &str| system::FullScreenOwner { monitor: monitor.into(), window: 7, pid: 1 };
-        screen.fullscreen_owners.push(owner("L"));
+        screen.fullscreen_owners.push(("L".into(), 7));
         let s = split(&screen, Halves::Both);
         let ids: Vec<&str> = s.monitors.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(ids, ["L#1", "L#2"]);
@@ -838,7 +840,7 @@ mod tests {
         assert_eq!(s.monitors[1].work, Rect::new(960, 0, 1920, 1020));
         assert!(s.monitors[0].primary && !s.monitors[1].primary);
         assert_eq!(s.fullscreen, ["L#1", "L#2"]);
-        assert_eq!(s.fullscreen_owners, [owner("L#1"), owner("L#2")]);
+        assert_eq!(s.fullscreen_owners, [("L#1".to_string(), 7), ("L#2".to_string(), 7)]);
         // A window across the middle is on both halves, each with its own floor on the taskbar.
         let left = system::to_world(&s, "L#1", 0.0).unwrap();
         let right = system::to_world(&s, "L#2", 0.0).unwrap();
@@ -846,7 +848,7 @@ mod tests {
         assert_eq!(left.floor.y, 816.0);
         assert_eq!(right.floor.y, 816.0);
         let right_only = split(&screen, Halves::Right);
-        assert_eq!(right_only.fullscreen_owners, [owner("L#2")]);
+        assert_eq!(right_only.fullscreen_owners, [("L#2".to_string(), 7)]);
         assert_eq!(right_only.monitors.len(), 1);
         assert_eq!((right_only.monitors[0].id.as_str(), right_only.monitors[0].primary), ("L#2", false));
         let edge = |w: &World| w.surfaces.iter().find(|e| e.id == "win:7:top").map(|e| (e.x1, e.x2));

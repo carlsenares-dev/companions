@@ -16,7 +16,7 @@
 //!   its menus and Control Center. Notification banners share level 21 and come in front of the
 //!   overlays because they are ordered in later.
 //! - Spaces: on every Space, hidden by Mission Control (transient), never in the window cycle;
-//!   in full-screen apps' Spaces only while "Also in full screen" is on
+//!   in full-screen apps' Spaces only while "Show over full-screen apps" is on
 //!   (`fullScreenAuxiliary`; off, macOS keeps the overlays out of them).
 //! - Click-through: `ignoresMouseEvents`. The tracker records the decision under the state lock
 //!   (`want_click_through`); `sync_click_through` applies it on the main thread, as AppKit
@@ -82,7 +82,7 @@ pub struct Native {
     window: WebviewWindow,
     input: Arc<Input>,
     shown: Arc<AtomicBool>,
-    /// In full-screen Spaces too ("Also in full screen").
+    /// In full-screen Spaces too ("Show over full-screen apps").
     over_full_screen: Arc<AtomicBool>,
 }
 
@@ -206,7 +206,7 @@ fn spaces(over_full_screen: bool) -> NSWindowCollectionBehavior {
         | full_screen
 }
 
-/// "Also in full screen": the overlay joins full-screen Spaces (or leaves them). On the
+/// "Show over full-screen apps": the overlay joins full-screen Spaces (or leaves them). On the
 /// main thread, without waiting for it; the latest wish wins. A shown overlay is ordered in
 /// again, so it appears in (or goes from) the Space in front at once.
 pub fn over_full_screen(native: &Native, on: bool) {

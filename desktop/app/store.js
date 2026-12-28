@@ -55,7 +55,7 @@ function jsonList(text) {
 // `send(key, value)` returns a promise (the app's `store_set`). `frozen`: Alive stays off whatever
 // the settings say (the COMPANIONS_DEBUG=freeze test switch). `clickOpensByDefault`: the ids whose
 // click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
-// "Also in full screen" until switched (the app follows the saved value itself). `pagesOn`: the
+// "Show over full-screen apps" until switched (the app follows the saved value itself). `pagesOn`: the
 // engines whose apps have their web pages switched on until somebody chooses.
 export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
   overFullScreenDefault = false, pagesOn = [] }) {
@@ -339,9 +339,11 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     return jsonList(cache.get(key)).filter(a => typeof a === 'string').map(appKey).filter(Boolean);
   }
   function setListed(listKey, app, listed) {
-    const key = appKey(app), list = appList(listKey);
-    if (!key || list.includes(key) === listed) return;
-    storage.set(listKey, JSON.stringify(listed ? [...list, key] : list.filter(a => a !== key)));
+    const key = appKey(app);
+    if (!key) return;
+    const list = appList(listKey).filter(a => a !== key);
+    if (listed) list.push(key);
+    storage.set(listKey, JSON.stringify(list));
   }
   // The outside and inside choices are remembered separately, even while their master is off.
   function windowOn(app) {
@@ -366,8 +368,9 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     return appList(APPS_PAGES).includes(key) || pagesOn.includes(engineOf(key));
   }
   function setPageOn(app, on) {
-    setListed(APPS_PAGES, app, on === true);
-    setListed(APPS_PAGES_OFF, app, on === false);
+    for (const [list, listed] of [[APPS_PAGES, on === true], [APPS_PAGES_OFF, on === false]]) {
+      if (appList(list).includes(appKey(app)) !== listed) setListed(list, app, listed);
+    }
   }
   // What was chosen for its page: true, false, or null where nobody chose and its engine decides. setPageOn(app, null) goes back to that.
   function pageChoice(app) {

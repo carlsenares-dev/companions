@@ -887,28 +887,6 @@ fn a_store_apps_window_is_told_by_the_program_in_its_frame() {
 }
 
 #[test]
-fn whoever_fills_a_monitor_is_named_by_its_window_or_else_by_its_process() {
-    let whole = |left: i32| Rect::new(left, 0, left + 1920, 1080);
-    let owner = |monitor: &str, window: u64, pid: u32| FullScreenOwner { monitor: monitor.into(), window, pid };
-    let mut told = Told { programs: vec![(11, "game.exe"), (20, FRAMES), (21, "photos.exe")], in_frames: vec![(1, 21)], ..Told::default() };
-    let mut snap = two_monitors(vec![AppWindow { owner: FRAMES.into(), ..of(20, win(1, 1, whole(0))) }]);
-    let mut known = programs::Programs::default();
-    let mut named = |snap: &Snapshot, rules: &SpotRules| {
-        let snap = followed(&mut known, snap, rules, Instant::now(), &mut told);
-        ([PRIMARY, LAPTOP].map(|m| snap.filled_by(m).map(|p| p.app.clone())), snap.barred)
-    };
-    let app = |name: &str| Some(name.to_string());
-    assert_eq!(named(&snap, &SpotRules::default()), ([None, None], vec![]), "nothing is in full screen");
-    // A store app's window, and a game that is none of the windows. Nobody can stand on that one, so it is never barred.
-    snap.fullscreen_owners = vec![owner(PRIMARY, 1, 20), owner(LAPTOP, 2, 11)];
-    let off = SpotRules::default().with_windows_off(["game.exe", "photos.exe"]);
-    assert_eq!(named(&snap, &off), ([app("photos.exe"), app("game.exe")], vec![1]));
-    // One that can't be told, and our own.
-    snap.fullscreen_owners = vec![owner(PRIMARY, 3, 12), owner(LAPTOP, 4, std::process::id())];
-    assert_eq!(named(&snap, &SpotRules::default()).0, [None, None]);
-}
-
-#[test]
 fn each_process_is_asked_once_and_a_look_at_known_windows_asks_nothing() {
     let windows = |pids: &[u32]| {
         let window = |(i, pid): (usize, &u32)| of(*pid, win(i as u64 + 1, 90 - i as u32, Rect::new(100, 100, 900, 800)));
